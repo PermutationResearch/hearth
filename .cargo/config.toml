@@ -1,7 +1,8 @@
 # Static Linux binaries from a Mac with no cross toolchain: musl's CRT objects
-# ship with the target, and rust-lld does the link.
+# ship with the target, and rustup's rust-lld does the link. The wrapper fixes
+# rust-lld's libLLVM lookup on macOS and is a pass-through elsewhere.
 [target.aarch64-unknown-linux-musl]
-linker = "rust-lld"
+linker = "scripts/linker/rust-lld"
 
 [target.x86_64-unknown-linux-musl]
-linker = "rust-lld"
+linker = "scripts/linker/rust-lld"
