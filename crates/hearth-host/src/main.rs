@@ -1,0 +1,296 @@
+use std::os::unix::process::CommandExt;
+use std::path::PathBuf;
+use std::process::{Command, ExitCode};
+use std::time::Duration;
+
+use hearth_host::host::{CreateRequest, Host, HostConfig, Resize, StopOutcome};
+use hearth_host::model::{Machine, Power};
+use hearth_host::sys::RealSys;
+use hearth_host::{Error, Result, bail};
+
+const HELP: &str = "\
+hearth-host: manage persistent Firecracker machines on this host
+
+Every machine keeps its disk (a ZFS zvol), name and address across stop,
+start, resize and clone. Run as root on a Linux host with KVM and a ZFS pool.
+
+USAGE
+  hearth-host [GLOBAL FLAGS] <command> [args]
+
+COMMANDS
+  image import <name> --kernel <vmlinux> --rootfs-squashfs <file> [--size-gib 2] [--os ubuntu]
+  image list
+  machine create <name> --image <image> [--vcpus 2] [--mem-mib 1024] [--disk-gib <image size>]
+  machine start <name>              boot it and wait until SSH answers
+  machine stop <name>               ask the guest to power off; kill after --stop-timeout-secs
+  machine resize <name> [--vcpus N] [--mem-mib N] [--disk-gib N]   stopped only; disks only grow
+  machine clone <source> <new>      copy-on-write clone of a stopped machine
+  machine delete <name>             stopped only; clones of it keep their data
+  machine list
+  machine show <name>               JSON, including guest_ip, mac and dataset
+  machine ssh <name> [-- command...]
+
+GLOBAL FLAGS (or environment)
+  --root <dir>              HEARTH_ROOT         state directory (default /var/lib/hearth)
+  --pool <name>             HEARTH_POOL         ZFS pool (default hearth)
+  --firecracker <path>      HEARTH_FIRECRACKER  VMM binary (default firecracker on PATH)
+  --boot-timeout-secs <n>   default 90
+  --stop-timeout-secs <n>   default 30
+
+EXAMPLES
+  hearth-host image import ubuntu-24.04 --kernel vmlinux --rootfs-squashfs ubuntu-24.04.squashfs
+  hearth-host machine create dev --image ubuntu-24.04 --disk-gib 8
+  hearth-host machine start dev && hearth-host machine ssh dev -- uname -a
+  hearth-host machine stop dev && hearth-host machine resize dev --vcpus 4 --disk-gib 16
+  hearth-host machine clone dev dev-experiment
+
+Exit status is 0 on success and 1 on any error, with the reason on stderr.
+";
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match run(args) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("hearth-host: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Flags and positionals of one invocation. Everything after `--` is kept
+/// verbatim for `machine ssh`.
+struct Args {
+    positional: Vec<String>,
+    flags: Vec<(String, String)>,
+    rest: Vec<String>,
+}
+
+const BOOL_FLAGS: &[&str] = &["--help", "-h"];
+
+fn parse(raw: Vec<String>) -> Result<Args> {
+    let mut args = Args {
+        positional: Vec::new(),
+        flags: Vec::new(),
+        rest: Vec::new(),
+    };
+    let mut iter = raw.into_iter();
+    while let Some(arg) = iter.next() {
+        if arg == "--" {
+            args.rest = iter.collect();
+            break;
+        }
+        if BOOL_FLAGS.contains(&arg.as_str()) {
+            args.flags.push((arg, String::new()));
+        } else if let Some(stripped) = arg.strip_prefix("--") {
+            let (key, value) = match stripped.split_once('=') {
+                Some((k, v)) => (format!("--{k}"), v.to_string()),
+                None => match iter.next() {
+                    Some(v) => (arg.clone(), v),
+                    None => bail!("{arg} needs a value"),
+                },
+            };
+            args.flags.push((key, value));
+        } else {
+            args.positional.push(arg);
+        }
+    }
+    Ok(args)
+}
+
+impl Args {
+    fn take(&mut self, flag: &str) -> Option<String> {
+        let i = self.flags.iter().position(|(k, _)| k == flag)?;
+        Some(self.flags.remove(i).1)
+    }
+
+    fn take_num<T: std::str::FromStr>(&mut self, flag: &str) -> Result<Option<T>> {
+        match self.take(flag) {
+            None => Ok(None),
+            Some(v) => v
+                .parse()
+                .map(Some)
+                .map_err(|_| Error::msg(format!("{flag} expects a number, got {v:?}"))),
+        }
+    }
+
+    fn require(&mut self, flag: &str) -> Result<String> {
+        self.take(flag)
+            .ok_or_else(|| Error::msg(format!("missing {flag}")))
+    }
+
+    fn finish(&self) -> Result<()> {
+        if let Some((k, _)) = self.flags.first() {
+            bail!("unknown flag {k} (see hearth-host --help)");
+        }
+        Ok(())
+    }
+}
+
+fn positional(args: &[String], i: usize, what: &str) -> Result<String> {
+    args.get(i)
+        .cloned()
+        .ok_or_else(|| Error::msg(format!("missing {what} (see hearth-host --help)")))
+}
+
+fn env_or(flag: Option<String>, var: &str, default: &str) -> String {
+    flag.or_else(|| std::env::var(var).ok())
+        .unwrap_or_else(|| default.to_string())
+}
+
+fn run(raw: Vec<String>) -> Result<()> {
+    let mut args = parse(raw)?;
+    if args.take("--help").is_some() || args.take("-h").is_some() || args.positional.is_empty() {
+        print!("{HELP}");
+        return Ok(());
+    }
+    let cfg = HostConfig {
+        root: PathBuf::from(env_or(
+            args.take("--root"),
+            "HEARTH_ROOT",
+            "/var/lib/hearth",
+        )),
+        pool: env_or(args.take("--pool"), "HEARTH_POOL", "hearth"),
+        firecracker: PathBuf::from(env_or(
+            args.take("--firecracker"),
+            "HEARTH_FIRECRACKER",
+            "firecracker",
+        )),
+        boot_timeout: Duration::from_secs(args.take_num("--boot-timeout-secs")?.unwrap_or(90)),
+        stop_timeout: Duration::from_secs(args.take_num("--stop-timeout-secs")?.unwrap_or(30)),
+    };
+    let host = Host::new(cfg, RealSys);
+    let pos = args.positional.clone();
+    let group = pos[0].as_str();
+    let command = pos.get(1).map(String::as_str).unwrap_or("");
+
+    match (group, command) {
+        ("image", "import") => {
+            let name = positional(&pos, 2, "image name")?;
+            let kernel = PathBuf::from(args.require("--kernel")?);
+            let squashfs = PathBuf::from(args.require("--rootfs-squashfs")?);
+            let size = args.take_num("--size-gib")?.unwrap_or(2);
+            let os = args.take("--os").unwrap_or_else(|| "ubuntu".to_string());
+            args.finish()?;
+            let image = host.image_import(&name, &os, &kernel, &squashfs, size)?;
+            println!(
+                "imported image {} ({} GiB, {})",
+                image.name, image.size_gib, image.os
+            );
+        }
+        ("image", "list") => {
+            args.finish()?;
+            println!("{:<24} {:<10} {:>8}", "NAME", "OS", "SIZE");
+            for image in host.images()? {
+                println!(
+                    "{:<24} {:<10} {:>6}Gi",
+                    image.name, image.os, image.size_gib
+                );
+            }
+        }
+        ("machine", "create") => {
+            let req = CreateRequest {
+                name: positional(&pos, 2, "machine name")?,
+                image: args.require("--image")?,
+                vcpus: args.take_num("--vcpus")?.unwrap_or(2),
+                mem_mib: args.take_num("--mem-mib")?.unwrap_or(1024),
+                disk_gib: args.take_num("--disk-gib")?,
+            };
+            args.finish()?;
+            let m = host.create(&req)?;
+            println!("created {} ({}) at {}", m.name, m.image, m.slot.guest_ip());
+        }
+        ("machine", "start") => {
+            let name = positional(&pos, 2, "machine name")?;
+            args.finish()?;
+            let m = host.start(&name)?;
+            println!("started {} at {}", m.name, m.slot.guest_ip());
+        }
+        ("machine", "stop") => {
+            let name = positional(&pos, 2, "machine name")?;
+            args.finish()?;
+            match host.stop(&name)? {
+                StopOutcome::Clean => println!("stopped {name}"),
+                StopOutcome::Forced => {
+                    println!("stopped {name} (forced: the guest did not power off in time)")
+                }
+                StopOutcome::AlreadyStopped => println!("{name} was already stopped"),
+            }
+        }
+        ("machine", "resize") => {
+            let name = positional(&pos, 2, "machine name")?;
+            let resize = Resize {
+                vcpus: args.take_num("--vcpus")?,
+                mem_mib: args.take_num("--mem-mib")?,
+                disk_gib: args.take_num("--disk-gib")?,
+            };
+            args.finish()?;
+            if resize.vcpus.is_none() && resize.mem_mib.is_none() && resize.disk_gib.is_none() {
+                bail!("nothing to resize: pass --vcpus, --mem-mib or --disk-gib");
+            }
+            let m = host.resize(&name, &resize)?;
+            println!(
+                "{}: {} vCPU, {} MiB, {} GiB disk",
+                m.name, m.vcpus, m.mem_mib, m.disk_gib
+            );
+        }
+        ("machine", "clone") => {
+            let source = positional(&pos, 2, "source machine")?;
+            let target = positional(&pos, 3, "new machine name")?;
+            args.finish()?;
+            let m = host.clone_machine(&source, &target)?;
+            println!("cloned {source} to {} at {}", m.name, m.slot.guest_ip());
+        }
+        ("machine", "delete") => {
+            let name = positional(&pos, 2, "machine name")?;
+            args.finish()?;
+            host.delete(&name)?;
+            println!("deleted {name}");
+        }
+        ("machine", "list") => {
+            args.finish()?;
+            println!(
+                "{:<20} {:<9} {:<15} {:>4} {:>7} {:>6}  {:<16} FROM",
+                "NAME", "STATE", "ADDRESS", "CPU", "MEM", "DISK", "IMAGE"
+            );
+            for m in host.list()? {
+                println!(
+                    "{:<20} {:<9} {:<15} {:>4} {:>5}Mi {:>4}Gi  {:<16} {}",
+                    m.name,
+                    state_label(&m),
+                    m.slot.guest_ip(),
+                    m.vcpus,
+                    m.mem_mib,
+                    m.disk_gib,
+                    m.image,
+                    m.cloned_from.as_deref().unwrap_or("-")
+                );
+            }
+        }
+        ("machine", "show") => {
+            let name = positional(&pos, 2, "machine name")?;
+            args.finish()?;
+            let m = host.show(&name)?;
+            println!("{}", serde_json::to_string_pretty(&host.view(&m))?);
+        }
+        ("machine", "ssh") => {
+            let name = positional(&pos, 2, "machine name")?;
+            args.finish()?;
+            let argv = host.ssh_command(&name, &args.rest)?;
+            let err = Command::new(&argv[0]).args(&argv[1..]).exec();
+            bail!("could not exec ssh: {err}");
+        }
+        _ => bail!(
+            "unknown command {:?} (see hearth-host --help)",
+            pos.join(" ")
+        ),
+    }
+    Ok(())
+}
+
+fn state_label(m: &Machine) -> &'static str {
+    match m.power {
+        Power::Running { .. } => "running",
+        Power::Stopped { .. } => "stopped",
+    }
+}
