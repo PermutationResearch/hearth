@@ -219,7 +219,11 @@ Gaps nothing in Company OS covers:
 
 One slice at a time, each done when its tests pass and every new guard has a red proof (remove the guard and the test fails).
 
-1. **One host, one Linux machine.** *Status 2026-10-16: done except NixOS images.* `hearth-host` passes 15 unit tests, with red proofs for the resize, shrink, clone and promote guards. `scripts/smoke-slice1.sh` passes 22/22 on Firecracker v1.17.0 + ZFS 2.2.2 in a nested Lima VM (aarch64): stop/start persistence, fixed address, stopped resize, clone identity and divergence, crash reconcile, delete with promotion. Remaining: a NixOS image path.
+1. **One host, one Linux machine.** *Status 2026-10-16: done.* Tests: 19 unit tests, with red proofs for the resize, shrink, clone, promote, symlink-safety, mount-option and ext4-size guards. Smoke: `scripts/smoke-slice1.sh` passes on Firecracker v1.17.0 + ZFS 2.2.2 in a nested Lima VM (aarch64), covering:
+   - Ubuntu: stop/start persistence, fixed address, stopped resize, clone identity and divergence, crash reconcile, delete with promotion;
+   - NixOS 26.05 from `images/nixos` (no initrd, CI kernel): boot, store registration, filesystem growth, persistence, clone identity, no failed units.
+
+   Not covered: x86_64. Its CI kernel hash was pinned from a download, but the x86_64 rootfs was never built or booted. A NixOS-built kernel is also not covered.
    Original scope: `hearth-hostd` drives Firecracker on a ZFS zvol: create, start, stop, resize (stopped), clone, delete; Ubuntu and NixOS images; fixed IP; SSH in. Proof: a file written before stop is there after start, resize and clone; the clone diverges independently.
 2. **Control plane + CLI.** Postgres registry, names, OIDC login, SSH certificate gateway, activator wake-on-SSH. Proof: `ssh <machine>` on a stopped machine boots it and connects.
 3. **Keyless models + ledger.** Gateway (Anthropic + OpenAI Responses + a self-hosted OpenAI-compatible model), vsock token helper, Claude Code and Codex pre-installed with managed settings. Proof: both CLIs work on the machine; `grep -r` of the disk finds no provider key; every request has a ledger row; an exhausted budget refuses.

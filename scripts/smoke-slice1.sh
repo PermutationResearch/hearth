@@ -3,23 +3,28 @@
 # with KVM, ZFS and firecracker installed.
 #
 #   sudo scripts/smoke-slice1.sh --hearth-host ./hearth-host \
-#     --kernel vmlinux --rootfs-squashfs ubuntu-24.04.squashfs [--keep]
+#     --kernel vmlinux --rootfs-squashfs ubuntu-24.04.squashfs \
+#     [--nixos-kernel result-1 --nixos-rootfs-ext4 result] [--keep]
+#
+# The NixOS pair comes from `nix build ./images/nixos#rootfs ./images/nixos#kernel`.
 #
 # It uses its own state root and a file-backed pool, so it never touches a
 # real /var/lib/hearth or pool. Without --keep it removes both at the end.
 set -euo pipefail
 
-HH="" KERNEL="" SQUASH="" KEEP=0
+HH="" KERNEL="" SQUASH="" NIX_KERNEL="" NIX_EXT4="" KEEP=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --hearth-host) HH="$2"; shift 2 ;;
     --kernel) KERNEL="$2"; shift 2 ;;
     --rootfs-squashfs) SQUASH="$2"; shift 2 ;;
+    --nixos-kernel) NIX_KERNEL="$2"; shift 2 ;;
+    --nixos-rootfs-ext4) NIX_EXT4="$2"; shift 2 ;;
     --keep) KEEP=1; shift ;;
     *) echo "unknown argument $1" >&2; exit 2 ;;
   esac
 done
-[ -n "$HH" ] && [ -n "$KERNEL" ] && [ -n "$SQUASH" ] || { sed -n '2,9p' "$0"; exit 2; }
+[ -n "$HH" ] && [ -n "$KERNEL" ] && [ -n "$SQUASH" ] || { sed -n '2,11p' "$0"; exit 2; }
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 2; }
 
 export HEARTH_ROOT=/var/lib/hearth-smoke
@@ -34,6 +39,7 @@ expect() { # expect <description> <expected> <actual>
 }
 field() { hh machine show "$1" | jq -r "$2"; }
 on() { local m="$1"; shift; hh machine ssh "$m" -- "$@"; }
+hostname_of() { on "$1" cat /proc/sys/kernel/hostname; }
 
 cleanup() {
   [ "$KEEP" = 1 ] && return
@@ -55,7 +61,7 @@ echo "== create, start, write"
 hh machine create alpha --image ubuntu --vcpus 2 --mem-mib 512
 ip_before=$(field alpha .guest_ip)
 hh machine start alpha
-expect "hostname is the machine name" alpha "$(on alpha hostname)"
+expect "hostname is the machine name" alpha "$(hostname_of alpha)"
 on alpha 'echo persisted > /root/marker && sync'
 
 echo "== stop and start keep disk, name and address"
@@ -83,7 +89,7 @@ echo "== clone diverges and gets its own identity"
 hh machine clone alpha beta
 hh machine start alpha
 hh machine start beta
-expect "clone hostname" beta "$(on beta hostname)"
+expect "clone hostname" beta "$(hostname_of beta)"
 expect "clone inherited data" persisted "$(on beta cat /root/marker)"
 on beta 'echo beta-only > /root/beta-only && sync'
 expect "source does not see clone writes" absent "$(on alpha 'cat /root/beta-only 2>/dev/null || echo absent')"
@@ -107,6 +113,32 @@ expect "clone data after source deletion" beta-only "$(on beta cat /root/beta-on
 hh machine stop beta >/dev/null
 hh machine delete beta
 expect "no machines left" "" "$(ls "$HEARTH_ROOT/machines")"
+
+if [ -n "$NIX_KERNEL$NIX_EXT4" ]; then
+  [ -n "$NIX_KERNEL" ] && [ -n "$NIX_EXT4" ] || { echo "--nixos-kernel and --nixos-rootfs-ext4 go together" >&2; exit 2; }
+  echo "== NixOS image from the flake"
+  hh image import nixos --os nixos --kernel "$NIX_KERNEL" --rootfs-ext4 "$NIX_EXT4" --size-gib 4
+  hh machine create nix1 --image nixos --vcpus 2 --mem-mib 1024
+  hh machine start nix1
+  expect "NixOS hostname is the machine name" nix1 "$(hostname_of nix1)"
+  expect "it is NixOS" yes "$(on nix1 'test -e /etc/NIXOS && nixos-version >/dev/null && echo yes')"
+  expect "no failed systemd units" 0 "$(on nix1 'systemctl --failed --no-legend --plain | wc -l')"
+  expect "store registered on first boot" ok "$(on nix1 'nix-store --verify-path /run/current-system >/dev/null 2>&1 && echo ok')"
+  root_kib=$(on nix1 "df -k --output=size / | tail -1 | tr -d ' '")
+  [ "$root_kib" -gt 3800000 ] && pass "root filesystem fills the 4 GiB volume (${root_kib} KiB)" || fail "root filesystem ${root_kib} KiB"
+  on nix1 'echo nix-persisted > /root/marker && sync'
+  expect "NixOS stop is clean" "stopped nix1" "$(hh machine stop nix1)"
+  hh machine start nix1
+  expect "NixOS marker survived stop/start" nix-persisted "$(on nix1 cat /root/marker)"
+  hh machine stop nix1 >/dev/null
+  hh machine clone nix1 nix2
+  hh machine start nix2
+  expect "NixOS clone hostname" nix2 "$(hostname_of nix2)"
+  expect "NixOS clone inherited data" nix-persisted "$(on nix2 cat /root/marker)"
+  hh machine stop nix2 >/dev/null
+  hh machine delete nix1
+  hh machine delete nix2
+fi
 
 echo
 if [ "$fails" = 0 ]; then echo "SMOKE PASSED"; else echo "SMOKE FAILED: $fails check(s)"; exit 1; fi

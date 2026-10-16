@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-use hearth_host::host::{CreateRequest, Host, HostConfig, Resize, StopOutcome};
+use hearth_host::host::{CreateRequest, Host, HostConfig, Resize, RootfsSource, StopOutcome};
 use hearth_host::model::{Power, StopKind};
 use hearth_host::names;
 use hearth_host::sys::FakeSys;
@@ -48,7 +48,7 @@ fn host_with_image(tmp: &TempDir) -> Host<FakeSys> {
         "ubuntu",
         "ubuntu",
         &kernel,
-        &tmp.0.join("rootfs.squashfs"),
+        &RootfsSource::Squashfs(tmp.0.join("rootfs.squashfs")),
         2,
     )
     .expect("image import");
@@ -377,4 +377,129 @@ fn names_follow_dns_label_rules() {
             "{bad:?} should be invalid"
         );
     }
+}
+
+#[test]
+fn identity_writes_never_follow_symlinks_out_of_the_guest_disk() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    // A guest-controlled disk can hold absolute symlinks that point at the
+    // host while it is mounted there.
+    let outside = tmp.0.join("host-side");
+    std::fs::create_dir_all(outside.join("ssh")).unwrap();
+    std::fs::write(outside.join("hosts"), "host file\n").unwrap();
+    std::fs::write(outside.join("ssh/ssh_host_ed25519_key"), "host key\n").unwrap();
+    let mnt = host.layout().mount_point("alpha");
+    std::fs::create_dir_all(mnt.join("etc")).unwrap();
+    std::fs::create_dir_all(mnt.join("root")).unwrap();
+    std::os::unix::fs::symlink(outside.join("hosts"), mnt.join("etc/hosts")).unwrap();
+    std::os::unix::fs::symlink(outside.join("ssh"), mnt.join("etc/ssh")).unwrap();
+    std::os::unix::fs::symlink(&outside, mnt.join("root/.ssh")).unwrap();
+
+    create(&host, "alpha");
+
+    assert_eq!(
+        std::fs::read_to_string(outside.join("hosts")).unwrap(),
+        "host file\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(outside.join("ssh/ssh_host_ed25519_key")).unwrap(),
+        "host key\n",
+        "a host key outside the disk was removed or replaced"
+    );
+    assert!(
+        !outside.join("authorized_keys").exists(),
+        "operator key was written outside the disk"
+    );
+    assert!(!outside.join("ssh/ssh_host_ed25519_key.pub").exists());
+    let hosts = mnt.join("etc/hosts");
+    assert!(
+        !std::fs::symlink_metadata(&hosts)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    assert!(std::fs::read_to_string(&hosts).unwrap().contains("alpha"));
+    assert!(
+        std::fs::read_to_string(mnt.join("root/.ssh/authorized_keys"))
+            .unwrap()
+            .contains("hearth")
+    );
+}
+
+#[test]
+fn identity_disk_is_mounted_without_exec_suid_or_devices() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    let calls = host.sys().calls();
+    let mount = calls
+        .iter()
+        .find(|c| c.starts_with("mount "))
+        .expect("disk is mounted");
+    assert!(
+        mount.starts_with("mount -o nosuid,nodev,noexec "),
+        "{mount}"
+    );
+}
+
+#[test]
+fn ext4_import_copies_sparsely_and_grows_to_the_image_size() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    let image = tmp.0.join("nixos.ext4");
+    std::fs::write(&image, vec![0u8; 4096]).unwrap();
+    host.sys()
+        .fail_next("zfs list -H -o name tank/images/nixos", "does not exist", 1);
+    host.sys().clear_calls();
+    host.image_import(
+        "nixos",
+        "nixos",
+        &tmp.0.join("vmlinux"),
+        &RootfsSource::Ext4(image),
+        4,
+    )
+    .unwrap();
+    let calls = host.sys().calls();
+    let dd = calls
+        .iter()
+        .position(|c| c.starts_with("dd "))
+        .expect("dd ran");
+    assert!(
+        calls[dd].contains("of=/dev/zvol/tank/images/nixos") && calls[dd].contains("conv=sparse"),
+        "{}",
+        calls[dd]
+    );
+    let resize = calls
+        .iter()
+        .position(|c| c == "resize2fs /dev/zvol/tank/images/nixos")
+        .expect("filesystem grown");
+    let snap = calls
+        .iter()
+        .position(|c| c == "zfs snapshot tank/images/nixos@base")
+        .expect("snapshot");
+    assert!(dd < resize && resize < snap, "{calls:#?}");
+    assert!(!calls.iter().any(|c| c.starts_with("unsquashfs")));
+}
+
+#[test]
+fn ext4_image_larger_than_the_volume_is_refused() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    let image = tmp.0.join("big.ext4");
+    let file = std::fs::File::create(&image).unwrap();
+    file.set_len((1u64 << 30) + 1).unwrap(); // sparse, 1 GiB + 1 byte
+    host.sys()
+        .fail_next("zfs list -H -o name tank/images/big", "does not exist", 1);
+    let err = host
+        .image_import(
+            "big",
+            "nixos",
+            &tmp.0.join("vmlinux"),
+            &RootfsSource::Ext4(image),
+            1,
+        )
+        .unwrap_err();
+    assert!(err.message().contains("larger than"), "got: {err}");
+    assert!(host.images().unwrap().iter().all(|i| i.name != "big"));
 }

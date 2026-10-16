@@ -1,0 +1,87 @@
+# NixOS as a Hearth machine. hearth-host owns the per-machine identity it
+# writes into the disk at create/clone time (/etc/hostname, /etc/machine-id,
+# SSH host keys, root's authorized_keys), so this module must not manage those.
+{
+  config,
+  lib,
+  pkgs,
+  modulesPath,
+  ...
+}:
+{
+  imports = [ "${modulesPath}/profiles/minimal.nix" ];
+
+  # Firecracker loads the kernel directly; the root ext4 is /dev/vda, mounted
+  # read-write by the kernel, and the kernel runs /sbin/init (stage 2).
+  boot.kernel.enable = false;
+  boot.initrd.enable = false;
+  boot.loader.grub.enable = false;
+  fileSystems."/" = {
+    device = "/dev/vda";
+    fsType = "ext4";
+  };
+
+  # The image's store paths are registered with the Nix database on first boot,
+  # so nix and nixos-rebuild work inside the machine.
+  boot.postBootCommands = ''
+    if [ -f /nix-path-registration ]; then
+      ${config.nix.package.out}/bin/nix-store --load-db < /nix-path-registration
+      rm /nix-path-registration
+    fi
+  '';
+
+  # Empty hostName: NixOS leaves /etc/hostname to hearth-host.
+  networking.hostName = "";
+  networking.useDHCP = false;
+  # The NixOS firewall unit fails under the CI kernel (most likely missing
+  # netfilter support), and a machine's traffic is already confined to its
+  # host-side /30 TAP.
+  # Filtering belongs on the host, where the guest cannot change it.
+  networking.firewall.enable = false;
+  networking.usePredictableInterfaceNames = false;
+
+  # Same convention as Firecracker's fcnet-setup.sh: the guest MAC is
+  # 06:00:<ipv4 bytes>, and the address is the second of a /30.
+  systemd.services.hearth-net = {
+    description = "Configure eth0 from its Hearth MAC address";
+    wantedBy = [ "multi-user.target" ];
+    before = [
+      "network.target"
+      "sshd.service"
+    ];
+    wants = [ "network.target" ];
+    after = [ "sys-subsystem-net-devices-eth0.device" ];
+    bindsTo = [ "sys-subsystem-net-devices-eth0.device" ];
+    path = [ pkgs.iproute2 ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      mac=$(cat /sys/class/net/eth0/address)
+      case "$mac" in
+        06:00:*) ;;
+        *) echo "eth0 MAC $mac is not a Hearth address" >&2; exit 1 ;;
+      esac
+      IFS=: read -r _ _ a b c d <<< "$mac"
+      ip addr replace "$((16#$a)).$((16#$b)).$((16#$c)).$((16#$d))/30" dev eth0
+      ip link set eth0 up
+    '';
+  };
+
+  services.openssh = {
+    enable = true;
+    settings = {
+      PermitRootLogin = "prohibit-password";
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+    };
+  };
+
+  nix.settings.experimental-features = [
+    "nix-command"
+    "flakes"
+  ];
+
+  system.stateVersion = "26.05";
+}

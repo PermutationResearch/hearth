@@ -49,6 +49,14 @@ pub struct Resize {
     pub disk_gib: Option<u32>,
 }
 
+#[derive(Clone, Debug)]
+pub enum RootfsSource {
+    /// A squashfs tree, unpacked and written into a fresh ext4 filesystem.
+    Squashfs(PathBuf),
+    /// A bare ext4 filesystem image, copied as is and grown.
+    Ext4(PathBuf),
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StopOutcome {
     Clean,
@@ -78,15 +86,15 @@ impl<S: Sys> Host<S> {
 
     // ---- images -----------------------------------------------------------
 
-    /// Turn a squashfs root filesystem into a sparse ext4 zvol with a `@base`
-    /// snapshot that machines clone from. Baked-in SSH host keys are removed;
-    /// every machine gets its own at create time.
+    /// Turn a root filesystem into a sparse ext4 zvol with a `@base` snapshot
+    /// that machines clone from. Every machine gets its own SSH host keys at
+    /// create time, so baked-in ones are never used.
     pub fn image_import(
         &self,
         name: &str,
         os: &str,
         kernel: &Path,
-        squashfs: &Path,
+        source: &RootfsSource,
         size_gib: u32,
     ) -> Result<Image> {
         names::validate("image", name)?;
@@ -109,7 +117,12 @@ impl<S: Sys> Host<S> {
         }
         fs::create_dir_all(self.layout.tmp_dir())?;
 
-        let result = self.build_image_volume(&dataset, &staging, squashfs, size_gib);
+        let result = match source {
+            RootfsSource::Squashfs(squashfs) => {
+                self.volume_from_squashfs(&dataset, &staging, squashfs, size_gib)
+            }
+            RootfsSource::Ext4(image) => self.volume_from_ext4(&dataset, image, size_gib),
+        };
         let _ = fs::remove_dir_all(&staging);
         if let Err(err) = result {
             let _ = self.sys.run("zfs", &["destroy", "-r", &dataset]);
@@ -130,7 +143,7 @@ impl<S: Sys> Host<S> {
         Ok(image)
     }
 
-    fn build_image_volume(
+    fn volume_from_squashfs(
         &self,
         dataset: &str,
         staging: &Path,
@@ -145,6 +158,40 @@ impl<S: Sys> Host<S> {
         let dev = self.device(dataset);
         self.sys.wait_for_path(&dev, DEVICE_TIMEOUT)?;
         self.sh("mkfs.ext4", &["-q", "-F", "-d", staging_s, path_str(&dev)?])?;
+        self.sh("zfs", &["snapshot", &format!("{dataset}@base")])?;
+        Ok(())
+    }
+
+    /// A prebuilt bare ext4 filesystem (no partition table), such as the NixOS
+    /// flake's `rootfs`: copied sparsely onto the zvol, then grown to fill it.
+    fn volume_from_ext4(&self, dataset: &str, image: &Path, size_gib: u32) -> Result<()> {
+        let bytes = fs::metadata(image)
+            .map_err(|e| Error::msg(format!("cannot read {}: {e}", image.display())))?
+            .len();
+        if bytes > u64::from(size_gib) << 30 {
+            bail!(
+                "{} is {bytes} bytes, larger than the {size_gib} GiB image size",
+                image.display()
+            );
+        }
+        self.sh(
+            "zfs",
+            &["create", "-s", "-V", &format!("{size_gib}G"), dataset],
+        )?;
+        let dev = self.device(dataset);
+        self.sys.wait_for_path(&dev, DEVICE_TIMEOUT)?;
+        let dev_s = path_str(&dev)?;
+        self.sh(
+            "dd",
+            &[
+                &format!("if={}", path_str(image)?),
+                &format!("of={dev_s}"),
+                "bs=4M",
+                "conv=sparse,fsync",
+                "status=none",
+            ],
+        )?;
+        self.fill_filesystem(dev_s)?;
         self.sh("zfs", &["snapshot", &format!("{dataset}@base")])?;
         Ok(())
     }
@@ -610,7 +657,11 @@ impl<S: Sys> Host<S> {
     fn grow_disk(&self, dataset: &str, gib: u32) -> Result<()> {
         self.sh("zfs", &["set", &format!("volsize={gib}G"), dataset])?;
         let dev = self.device(dataset);
-        let dev_s = path_str(&dev)?;
+        self.fill_filesystem(path_str(&dev)?)
+    }
+
+    /// Check the ext4 filesystem on `dev_s`, then grow it to the device size.
+    fn fill_filesystem(&self, dev_s: &str) -> Result<()> {
         // e2fsck exits 1 when it corrected something, which is still a pass.
         let fsck = self.sys.run("e2fsck", &["-f", "-y", dev_s])?;
         if fsck.code > 1 {
@@ -675,7 +726,17 @@ impl<S: Sys> Host<S> {
         self.sys.wait_for_path(&dev, DEVICE_TIMEOUT)?;
         let mnt = self.layout.mount_point(&machine.name);
         fs::create_dir_all(&mnt)?;
-        self.sh("mount", &[path_str(&dev)?, path_str(&mnt)?])?;
+        // The disk's contents belong to whoever used the machine: never let
+        // them run anything or reach devices on the host.
+        self.sh(
+            "mount",
+            &[
+                "-o",
+                "nosuid,nodev,noexec",
+                path_str(&dev)?,
+                path_str(&mnt)?,
+            ],
+        )?;
         let written = self.write_identity(machine, &mnt, &operator);
         let unmounted = self.sh("umount", &[path_str(&mnt)?]);
         written?;
@@ -684,24 +745,27 @@ impl<S: Sys> Host<S> {
         Ok(())
     }
 
+    /// Every path here is inside a disk the guest controls. A symlink in it
+    /// is absolute or relative to the *host* while mounted, so directories are
+    /// made real and files are recreated, never written through a link.
     fn write_identity(&self, machine: &Machine, mnt: &Path, operator: &str) -> Result<()> {
         let name = &machine.name;
-        let etc = mnt.join("etc");
-        fs::create_dir_all(&etc)?;
-        fs::write(etc.join("hostname"), format!("{name}\n"))?;
-        fs::write(
-            etc.join("hosts"),
-            format!(
+        let etc = real_dir(mnt, "etc")?;
+        replace_file(&etc.join("hostname"), &format!("{name}\n"), 0o644)?;
+        replace_file(
+            &etc.join("hosts"),
+            &format!(
                 "127.0.0.1 localhost\n127.0.1.1 {name}\n::1 localhost ip6-localhost ip6-loopback\n"
             ),
+            0o644,
         )?;
-        fs::write(
-            etc.join("machine-id"),
-            format!("{}\n", self.sys.random_hex(16)?),
+        replace_file(
+            &etc.join("machine-id"),
+            &format!("{}\n", self.sys.random_hex(16)?),
+            0o444,
         )?;
 
-        let ssh_dir = etc.join("ssh");
-        fs::create_dir_all(&ssh_dir)?;
+        let ssh_dir = real_dir(mnt, "etc/ssh")?;
         remove_host_keys(&ssh_dir)?;
         self.sh("ssh-keygen", &["-A", "-f", path_str(mnt)?])?;
         let host_key = fs::read_to_string(ssh_dir.join("ssh_host_ed25519_key.pub"))?;
@@ -715,14 +779,56 @@ impl<S: Sys> Host<S> {
             format!("{} {kind} {key}\n", machine.slot.guest_ip()),
         )?;
 
-        let root_ssh = mnt.join("root/.ssh");
-        fs::create_dir_all(&root_ssh)?;
+        let root_ssh = real_dir(mnt, "root/.ssh")?;
         fs::set_permissions(&root_ssh, fs::Permissions::from_mode(0o700))?;
-        let authorized = root_ssh.join("authorized_keys");
-        fs::write(&authorized, format!("{operator}\n"))?;
-        fs::set_permissions(&authorized, fs::Permissions::from_mode(0o600))?;
+        replace_file(
+            &root_ssh.join("authorized_keys"),
+            &format!("{operator}\n"),
+            0o600,
+        )?;
         Ok(())
     }
+}
+
+/// `base/rel` as a real directory: each component that is a symlink or a
+/// non-directory is removed and recreated as a directory.
+fn real_dir(base: &Path, rel: &str) -> Result<PathBuf> {
+    let mut path = base.to_path_buf();
+    for component in rel.split('/') {
+        path.push(component);
+        match fs::symlink_metadata(&path) {
+            Ok(meta) if meta.is_dir() => {}
+            Ok(meta) => {
+                if meta.file_type().is_symlink() || meta.is_file() {
+                    fs::remove_file(&path)?;
+                } else {
+                    bail!("{} is neither a file nor a directory", path.display());
+                }
+                fs::create_dir(&path)?;
+            }
+            Err(_) => fs::create_dir(&path)?,
+        }
+    }
+    Ok(path)
+}
+
+/// Remove whatever is at `path` (a symlink is removed, not followed) and
+/// create a new file exclusively.
+fn replace_file(path: &Path, contents: &str, mode: u32) -> Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_dir() => bail!("{} is a directory", path.display()),
+        Ok(_) => fs::remove_file(path)?,
+        Err(_) => {}
+    }
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(mode)
+        .open(path)?;
+    file.write_all(contents.as_bytes())?;
+    Ok(())
 }
 
 fn remove_host_keys(ssh_dir: &Path) -> Result<()> {

@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 use std::time::Duration;
 
-use hearth_host::host::{CreateRequest, Host, HostConfig, Resize, StopOutcome};
+use hearth_host::host::{CreateRequest, Host, HostConfig, Resize, RootfsSource, StopOutcome};
 use hearth_host::model::{Machine, Power};
 use hearth_host::sys::RealSys;
 use hearth_host::{Error, Result, bail};
@@ -18,7 +18,9 @@ USAGE
   hearth-host [GLOBAL FLAGS] <command> [args]
 
 COMMANDS
-  image import <name> --kernel <vmlinux> --rootfs-squashfs <file> [--size-gib 2] [--os ubuntu]
+  image import <name> --kernel <vmlinux> (--rootfs-squashfs <file> | --rootfs-ext4 <file>)
+               [--size-gib 2] [--os ubuntu]
+                                    ext4 = a bare filesystem image, e.g. images/nixos `.#rootfs`
   image list
   machine create <name> --image <image> [--vcpus 2] [--mem-mib 1024] [--disk-gib <image size>]
   machine start <name>              boot it and wait until SSH answers
@@ -39,6 +41,7 @@ GLOBAL FLAGS (or environment)
 
 EXAMPLES
   hearth-host image import ubuntu-24.04 --kernel vmlinux --rootfs-squashfs ubuntu-24.04.squashfs
+  hearth-host image import nixos --os nixos --kernel result-1 --rootfs-ext4 result --size-gib 4
   hearth-host machine create dev --image ubuntu-24.04 --disk-gib 8
   hearth-host machine start dev && hearth-host machine ssh dev -- uname -a
   hearth-host machine stop dev && hearth-host machine resize dev --vcpus 4 --disk-gib 16
@@ -168,11 +171,15 @@ fn run(raw: Vec<String>) -> Result<()> {
         ("image", "import") => {
             let name = positional(&pos, 2, "image name")?;
             let kernel = PathBuf::from(args.require("--kernel")?);
-            let squashfs = PathBuf::from(args.require("--rootfs-squashfs")?);
+            let source = match (args.take("--rootfs-squashfs"), args.take("--rootfs-ext4")) {
+                (Some(path), None) => RootfsSource::Squashfs(PathBuf::from(path)),
+                (None, Some(path)) => RootfsSource::Ext4(PathBuf::from(path)),
+                _ => bail!("pass exactly one of --rootfs-squashfs and --rootfs-ext4"),
+            };
             let size = args.take_num("--size-gib")?.unwrap_or(2);
             let os = args.take("--os").unwrap_or_else(|| "ubuntu".to_string());
             args.finish()?;
-            let image = host.image_import(&name, &os, &kernel, &squashfs, size)?;
+            let image = host.image_import(&name, &os, &kernel, &source, size)?;
             println!(
                 "imported image {} ({} GiB, {})",
                 image.name, image.size_gib, image.os
