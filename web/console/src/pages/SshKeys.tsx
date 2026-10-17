@@ -3,6 +3,7 @@ import { Copy } from "../components/Copy";
 import { ErrorNote } from "../components/ErrorNote";
 import { ago, timestamp } from "../format";
 import { useCertificates } from "../queries";
+import { TableWrap } from "../components/TableWrap";
 
 /** There are no long-lived keys to list, by design: each connection gets a
  * five-minute certificate for one machine. This page shows those certificates. */
@@ -30,7 +31,7 @@ export function SshKeys() {
         {certs.error && <ErrorNote error={certs.error} what="your certificates" />}
         {certs.data?.length === 0 && <p className="dim">None yet. One is issued each time you connect to a machine.</p>}
         {certs.data && certs.data.length > 0 && (
-          <div className="table-wrap">
+          <TableWrap label="Certificates">
             <table>
               <thead>
                 <tr>
@@ -73,7 +74,7 @@ export function SshKeys() {
                 })}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         )}
       </section>
     </>

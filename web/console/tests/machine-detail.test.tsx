@@ -117,6 +117,16 @@ describe("machine detail", () => {
     ).toEqual([]);
   });
 
+  it("refuses to delete a running machine, as the host does", async () => {
+    serve(machine("owner", "running"));
+    const user = userEvent.setup();
+    show("/machines/acme/dev");
+    await user.click(await screen.findByRole("button", { name: "Delete…" }));
+    await user.type(screen.getByLabelText("Type dev to confirm"), "dev");
+    expect(screen.getByText("Stop dev before deleting it.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Delete machine" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("puts the cursor in the dialog's first field", async () => {
     serve(machine("owner"));
     const user = userEvent.setup();

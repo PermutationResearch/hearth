@@ -1,7 +1,8 @@
-import { type ReactElement, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router";
 import { Dialog } from "../components/Dialog";
 import { ErrorNote } from "../components/ErrorNote";
+import { Field } from "../components/Field";
 import { type CreateForm, createBody } from "../format";
 import { useCreateMachine, useImages } from "../queries";
 
@@ -74,25 +75,5 @@ function CreateForm({ team, onClose }: { team: string; onClose: () => void }) {
         </button>
       </footer>
     </form>
-  );
-}
-
-export function Field({
-  label,
-  error,
-  hint,
-  children,
-}: {
-  label: string;
-  error?: string | false;
-  hint?: string;
-  children: ReactElement;
-}) {
-  return (
-    <label className="field">
-      <span className="label">{label}</span>
-      {children}
-      {error ? <span className="field-error">{error}</span> : hint ? <span className="hint mono">{hint}</span> : null}
-    </label>
   );
 }

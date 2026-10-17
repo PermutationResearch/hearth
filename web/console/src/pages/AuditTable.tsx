@@ -1,5 +1,6 @@
 import { ago, timestamp } from "../format";
 import type { AuditRow } from "../types";
+import { TableWrap } from "../components/TableWrap";
 
 /** Audit rows as a table; `showMachine` adds the machine column and
  * `showDetail` the row's recorded detail (reasons for denials, for example). */
@@ -13,7 +14,7 @@ export function AuditTable({
   showDetail?: boolean;
 }) {
   return (
-    <div className="table-wrap">
+    <TableWrap label="Audit rows">
       <table>
         <thead>
           <tr>
@@ -44,7 +45,7 @@ export function AuditTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </TableWrap>
   );
 }
 

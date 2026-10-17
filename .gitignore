@@ -1,3 +1,4 @@
 /target
 /web/console/node_modules
 /web/console/dist
+/web/console/e2e-out

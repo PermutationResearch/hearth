@@ -4,7 +4,7 @@ import { ErrorNote } from "../components/ErrorNote";
 import { useAuditLog, useMachines, useMe } from "../queries";
 import type { AuditFilter } from "../types";
 import { AuditTable } from "./AuditTable";
-import { Field } from "./CreateMachineDialog";
+import { Field } from "../components/Field";
 
 const OUTCOMES = ["", "ok", "denied", "failed"] as const;
 

@@ -5,7 +5,7 @@ import { ErrorNote } from "../components/ErrorNote";
 import { nameProblem, whole } from "../format";
 import { useMachineActions } from "../queries";
 import type { Machine } from "../types";
-import { Field } from "./CreateMachineDialog";
+import { Field } from "../components/Field";
 
 const machineUrl = (team: string, name: string) => `/machines/${encodeURIComponent(team)}/${encodeURIComponent(name)}`;
 
@@ -156,16 +156,18 @@ export function DeleteDialog({ team, m, open, onClose }: { team: string; m: Mach
 }
 
 /** Deleting destroys the disk, so the name must be typed out. */
-export function DeleteForm({ team, m, onClose }: { team: string; m: Pick<Machine, "name">; onClose: () => void }) {
+export function DeleteForm({ team, m, onClose }: { team: string; m: Pick<Machine, "name" | "state">; onClose: () => void }) {
   const { remove } = useMachineActions(team, m.name);
   const navigate = useNavigate();
   const [typed, setTyped] = useState("");
   const confirmed = typed === m.name;
+  // The host refuses to delete a running machine.
+  const running = m.state !== "stopped";
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (!confirmed) return;
+        if (!confirmed || running) return;
         remove.mutate(undefined, {
           onSuccess: () => {
             onClose();
@@ -175,8 +177,9 @@ export function DeleteForm({ team, m, onClose }: { team: string; m: Pick<Machine
       }}
     >
       <p>
-        This stops <span className="mono">{m.name}</span> and destroys its disk. It cannot be undone.
+        This destroys <span className="mono">{m.name}</span> and its disk. It cannot be undone.
       </p>
+      {running && <p className="error">Stop {m.name} before deleting it.</p>}
       <Field label={`Type ${m.name} to confirm`}>
         <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} className="mono" />
       </Field>
@@ -185,7 +188,7 @@ export function DeleteForm({ team, m, onClose }: { team: string; m: Pick<Machine
         <button type="button" className="secondary" onClick={onClose}>
           Cancel
         </button>
-        <button type="submit" className="danger" disabled={!confirmed || remove.isPending}>
+        <button type="submit" className="danger" disabled={!confirmed || running || remove.isPending}>
           {remove.isPending ? "Deleting…" : "Delete machine"}
         </button>
       </footer>

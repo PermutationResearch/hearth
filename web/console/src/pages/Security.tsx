@@ -1,6 +1,7 @@
 import { ErrorNote } from "../components/ErrorNote";
 import { ago, clientName, timestamp } from "../format";
 import { useMe, useSessionActions, useSessions } from "../queries";
+import { TableWrap } from "../components/TableWrap";
 
 /** Who you are to this control plane, and every session signed in as you. */
 export function Security() {
@@ -53,7 +54,7 @@ export function Security() {
         {revoke.error && <ErrorNote error={revoke.error} what="that session" />}
         {revokeOthers.error && <ErrorNote error={revokeOthers.error} what="your other sessions" />}
         {sessions.data && (
-          <div className="table-wrap">
+          <TableWrap label="Sessions">
             <table>
               <thead>
                 <tr>
@@ -95,7 +96,7 @@ export function Security() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         )}
       </section>
     </>

@@ -11,6 +11,9 @@
 #                                                  sets E2E_HH (the hearth-host command)
 #   e2e_enroll_host                                enroll it, install the forced-command key
 #   e2e_cleanup_host                               undo both (also runs from e2e_cleanup)
+#   e2e_seed_team                                  alice and bob sign in once with the CLI
+#                                                  (sessions in $WORK/alice, $WORK/bob); team
+#                                                  acme: alice owner, bob member
 #
 # E2E_IDLE_SWEEP_SECS (default 60) is written into the control plane config.
 
@@ -61,6 +64,13 @@ e2e_cleanup_host() {
   if sudo test -e "$WORK/authorized_keys.orig"; then sudo cp "$WORK/authorized_keys.orig" "$E2E_AK"
   elif sudo test -e "$WORK/authorized_keys.absent"; then sudo rm -f "$E2E_AK"; fi
   E2E_HOST_READY=0
+}
+
+e2e_seed_team() {
+  e2e_login "$WORK/alice" alice@example.test >/dev/null
+  e2e_login "$WORK/bob" bob@example.test >/dev/null
+  XDG_CONFIG_HOME="$WORK/alice" "$HEARTH" team create acme Acme >/dev/null
+  XDG_CONFIG_HOME="$WORK/alice" "$HEARTH" team add acme bob@example.test --role member >/dev/null
 }
 
 e2e_wait_http() { # e2e_wait_http <url> [expected status]

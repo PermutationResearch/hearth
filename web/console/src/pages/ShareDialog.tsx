@@ -5,7 +5,7 @@ import { ago } from "../format";
 import { useGrantActions, useGrants } from "../queries";
 import { MACHINE_ROLES } from "../roles";
 import type { Machine, MachineRole } from "../types";
-import { Field } from "./CreateMachineDialog";
+import { Field } from "../components/Field";
 
 const ROLE_HELP: Record<MachineRole, string> = {
   viewer: "sees it",

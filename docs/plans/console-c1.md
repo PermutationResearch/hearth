@@ -1,6 +1,27 @@
 # Console C1: the web console over what slice 2 built — plan
 
-Status: **approved 2026-10-16 (C-D1, C-D2, C-D3); pieces 1–4 done.** Written 2026-10-16, after slice 2 closed (commit `74636f0`). It refines the "Console" section of [DESIGN.md](../DESIGN.md).
+Status: **approved 2026-10-16 (C-D1, C-D2, C-D3); all five pieces done (2026-10-17). C1 is complete.** Written 2026-10-16, after slice 2 closed (commit `74636f0`). It refines the "Console" section of [DESIGN.md](../DESIGN.md).
+
+Piece 5 evidence (2026-10-17):
+- `scripts/smoke-console.sh --kernel … --rootfs-squashfs … [--out DIR] [-- playwright args]`: Playwright 1.63 with Chromium in the dev VM, against Dex, Postgres, `hearth-control` with the embedded console, and a real Firecracker host. Spec: `web/console/e2e/console.spec.ts`. Two passes: desktop 1280 px in the light theme, phone 375 px (mobile, touch) in the dark theme.
+- The "done means" flow, every step asserted:
+  - alice signs in through Dex, creates a machine and starts it (a real boot);
+  - she shares it with bob as editor and stops it;
+  - bob, in his own browser context, sees it, cannot share it, and starts it;
+  - alice revokes; bob's open list drops the machine by itself (polling, no reload);
+  - the audit log, filtered to the machine, shows create, start, share, stop, bob's start and the revoke;
+  - delete is refused while the machine runs, then succeeds once it is stopped;
+  - sign-out lands on the signed-out page; `/me` answers 401, and so does a copy of the old session cookie replayed from a fresh client.
+- 13 pages and dialogs per pass get an axe scan (WCAG 2.0/2.1 A and AA, zero violations), a no-sideways-scroll check and a full-page screenshot: 26 screenshots per run.
+- Passed: `2 passed (1.8m)`, `CONSOLE SMOKE PASSED`.
+- 4 of 4 red proofs (mutating the VM copy, rebuilding the embedded console or server, phone pass): table scroll regions without focus; long commands scrolling instead of wrapping; the machine list not polling (bob keeps seeing a revoked machine); sign-out not revoking the session on the server. The last one first stayed green: the browser drops the cookie, so a 401 proved only that. The spec now replays the old cookie, and the mutation fails it.
+- Found and fixed by the smoke:
+  - form labels included their hints and errors in the control's accessible name ("Disk (GiB) Empty: the image's size"); `Field` now labels with `for` and describes with `aria-describedby` (unit test added);
+  - scrollable table areas could not take keyboard focus (`TableWrap`: a named, focusable region);
+  - long commands scrolled inside their box at phone width; they wrap now;
+  - the delete dialog said it would stop the machine, but the host refuses to delete a running machine; the dialog now says to stop it first and disables delete (unit test added).
+- 38 Vitest tests pass. Rust code did not change in this piece; its 99 tests last ran with piece 4.
+- **Not covered:** a dark desktop or light phone combination; screen-reader use beyond axe's checks; Firefox and WebKit. Audit details name people by user id, not email (server side).
 
 Piece 4 evidence (2026-10-17):
 - Pages: Overview (`/`: each team's machines with state and ssh name; recent audit rows for team admins), Members (`/teams/{team}`), Audit log (`/audit/{team}`: machine, person and outcome filters kept in the address; "Load older" pages by `next_before`; row detail shown), Security (`/account/security`: identity, every browser and CLI session, sign out one or all others), SSH keys (`/account/ssh-keys`: how certificates work, setup commands, certificates issued). The team switcher keeps the section. Navigation shows Audit only to team admins; the account menu lists only Security and SSH keys.

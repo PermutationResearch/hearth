@@ -141,7 +141,8 @@ td.actions { text-align: right; white-space: nowrap; }
 .outcome-denied, .outcome-failed { color: var(--warn); }
 
 .copy { display: flex; align-items: center; gap: 0.5rem; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.35rem 0.35rem 0.35rem 0.75rem; margin-bottom: 0.75rem; }
-.copy code { flex: 1; overflow-x: auto; white-space: nowrap; }
+/* Long commands wrap rather than scroll: a scroll box would need keyboard focus. */
+.copy code { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 /* Dialogs */
 dialog {

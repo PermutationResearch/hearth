@@ -6,7 +6,8 @@ import { ago } from "../format";
 import { useMe, useMemberActions, useMembers } from "../queries";
 import { assignableRoles, canChangeMember, isTeamAdmin } from "../roles";
 import type { Member, TeamRole } from "../types";
-import { Field } from "./CreateMachineDialog";
+import { Field } from "../components/Field";
+import { TableWrap } from "../components/TableWrap";
 
 const ROLE_HELP: Record<TeamRole, string> = {
   member: "creates machines and uses those shared with them",
@@ -36,7 +37,7 @@ export function Team() {
       {members.error && <ErrorNote error={members.error} what={`team ${team}`} />}
       {members.isPending && <p role="status">Loading members…</p>}
       {members.data && (
-        <div className="table-wrap">
+        <TableWrap label="Members">
           <table>
             <thead>
               <tr>
@@ -93,7 +94,7 @@ export function Team() {
               })}
             </tbody>
           </table>
-        </div>
+        </TableWrap>
       )}
       {error && <ErrorNote error={error} what={`team ${team}`} />}
       {isTeamAdmin(mine) && <AddMember team={team} mine={mine!} />}

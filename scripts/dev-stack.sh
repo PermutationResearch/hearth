@@ -48,11 +48,7 @@ fi
 E2E_EXTRA_CONFIG="${E2E_EXTRA_CONFIG:-}" e2e_start_control "$ALICE_ID" "$E2E_HH"
 if [ -n "$KERNEL" ]; then
   e2e_enroll_host
-  as() { local who="$1"; shift; XDG_CONFIG_HOME="$who" "$HEARTH" "$@"; }
-  e2e_login "$WORK/alice" alice@example.test >/dev/null
-  e2e_login "$WORK/bob" bob@example.test >/dev/null
-  as "$WORK/alice" team create acme Acme >/dev/null
-  as "$WORK/alice" team add acme bob@example.test --role member >/dev/null
+  e2e_seed_team
   echo "host enrolled with image ubuntu; team acme: alice (owner), bob (member)"
 fi
 install -m 600 /dev/null "$WORK/password"

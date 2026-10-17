@@ -6,6 +6,7 @@ import { minutes, size, sshHost } from "../format";
 import { useMachines, useMe } from "../queries";
 import { CreateMachineDialog } from "./CreateMachineDialog";
 import { PowerButton } from "./PowerButton";
+import { TableWrap } from "../components/TableWrap";
 
 export function MachinesList() {
   const { team = "" } = useParams();
@@ -37,7 +38,7 @@ export function MachinesList() {
         </section>
       )}
       {machines.data && machines.data.length > 0 && (
-        <div className="table-wrap">
+        <TableWrap label="Machines">
           <table>
             <thead>
               <tr>
@@ -75,7 +76,7 @@ export function MachinesList() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableWrap>
       )}
       <CreateMachineDialog team={team} open={creating} onClose={() => setCreating(false)} />
     </>
