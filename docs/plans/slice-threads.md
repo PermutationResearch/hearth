@@ -1,6 +1,18 @@
 # Threads: the built-in agent — plan
 
-Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–6 done; the live run is below.**
+Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–6 done, and one live run with a small self-hosted model (below); a run with a stronger model is still to do.**
+
+Live run (2026-10-17): `scripts/live-thread.sh` with Ollama on the Mac (`http://host.lima.internal:11434/v1`), a real Firecracker machine, the whole stack. Reported, not gated. Transcript and report: `~/hearth-console-e2e/live-thread-qwen2.5-1.5b-2026-10-17.log` on the Mac.
+- **`qwen2.5:7b` could not run:** its weights file is missing from the model store on the LaCie drive (the manifest is there, the blob is not), and Ollama answers "model not found". The platform recorded `turn.failed` with the provider's message, plus a `model_error` papercut.
+- **`qwen2.5:1.5b`, first attempt:** one reply with neither text nor a tool call. The client rejects that; the turn failed with the reason, and a papercut was recorded.
+- **`qwen2.5:1.5b`, second attempt (through a logging proxy, to see the exact requests):**
+  - Task: write `/root/fizz/fizzbuzz.py`, run it, report. `verify` checked lines 3 and 15 of the output.
+  - The model read the file before writing it (`read_file` failed: no such file), then described its plan in text without calling a tool, three times.
+  - Each time Hearth ran the check, which failed, and sent the failure back as a correction. After the third the run ended `failed`, with the command in the reason.
+  - 4 model calls, all `ok`; 8,227 input tokens, 739 output; **7,947 read from Ollama's prompt cache (96.6% of input)**; cost 0 (self-hosted, priced at zero); about 1,800 prompt tokens per request (system text, view, task, 17 tool definitions); 32 s wall time.
+  - **What the platform showed:** the request shape was right (the logging proxy confirmed it), tools and the check ran on the real guest, the prefix was stable enough for the provider's cache, and failures ended the turn with reasons and papercuts.
+  - **What it did not show:** a model finishing a real task. The 1.5B model talks instead of acting.
+- **Not done:** a run with a capable model. It needs either a re-download of `qwen2.5:7b` (about 4.7 GB from the Ollama registry, into the LaCie store) or an API key for a hosted model. Both are your call.
 
 Piece 6 evidence (2026-10-17):
 - **The console stays thin, as you asked:** the spawn, thread and check model, shown as it is, with plain lists and no graphs.
@@ -510,7 +522,7 @@ Then one **live run** against a real provider or a self-hosted model, recording 
 ## Needs from you
 
 1. Changes, if any, to T-D13 (the spawn payload as the definition, `verify`, no YAML), which piece 3 built from your notes.
-2. For the live run: an API key you want used, or a self-hosted model to point at. (The Ollama model store is on the LaCie drive, so it needs to be mounted.)
+2. For a live run with a capable model: an API key you want used, or permission to re-download `qwen2.5:7b` (about 4.7 GB) into the Ollama store on the LaCie drive. The run with `qwen2.5:1.5b` above shows the platform working, not the agent finishing a task.
 
 ## After this slice: learning skills from a team's own repo (not built here)
 
