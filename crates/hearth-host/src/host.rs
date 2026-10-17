@@ -4,6 +4,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::cert::CertAccess;
 use crate::firecracker;
 use crate::model::{Image, Machine, MachineView, Power, StopKind};
 use crate::names;
@@ -40,6 +41,7 @@ pub struct CreateRequest {
     pub mem_mib: u32,
     /// Defaults to the image size.
     pub disk_gib: Option<u32>,
+    pub cert_access: Option<CertAccess>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -225,6 +227,9 @@ impl<S: Sys> Host<S> {
         names::validate("machine", &req.name)?;
         check_range("vcpus", u32::from(req.vcpus), 1, u32::from(MAX_VCPUS))?;
         check_range("memory (MiB)", req.mem_mib, MIN_MEM_MIB, MAX_MEM_MIB)?;
+        if let Some(access) = &req.cert_access {
+            access.validate()?;
+        }
         let _lock = self.lock()?;
         let image = self.load_image(&req.image)?;
         let disk_gib = req.disk_gib.unwrap_or(image.size_gib);
@@ -249,6 +254,7 @@ impl<S: Sys> Host<S> {
             power: Power::Stopped { last_stop: None },
             cloned_from: None,
             created_at_unix: now_unix(),
+            cert_access: req.cert_access.clone(),
         };
         let built = self.sh("zfs", &["clone", &origin, &dataset]).and_then(|_| {
             if disk_gib > image.size_gib {
@@ -387,8 +393,18 @@ impl<S: Sys> Host<S> {
     /// Copy-on-write clone of a stopped machine. The clone gets its own name,
     /// address, SSH host keys and machine-id; its data starts identical and
     /// diverges from there.
-    pub fn clone_machine(&self, source: &str, target: &str) -> Result<Machine> {
+    /// `cert_access` is the clone's own: a clone never inherits its source's
+    /// principals, or a certificate for the source would open the clone.
+    pub fn clone_machine(
+        &self,
+        source: &str,
+        target: &str,
+        cert_access: Option<CertAccess>,
+    ) -> Result<Machine> {
         names::validate("machine", target)?;
+        if let Some(access) = &cert_access {
+            access.validate()?;
+        }
         let _lock = self.lock()?;
         let src = self.refresh(self.load(source)?)?;
         if src.is_running() {
@@ -405,6 +421,7 @@ impl<S: Sys> Host<S> {
             power: Power::Stopped { last_stop: None },
             cloned_from: Some(source.to_string()),
             created_at_unix: now_unix(),
+            cert_access,
             ..src
         };
         let built = self
@@ -477,6 +494,12 @@ impl<S: Sys> Host<S> {
             mac: machine.slot.mac(),
             tap: machine.slot.tap(),
             dataset: self.machine_dataset(&machine.name),
+            host_key: fs::read_to_string(self.layout.known_hosts(&machine.name))
+                .ok()
+                .and_then(|line| {
+                    let mut fields = line.split_whitespace().skip(1);
+                    Some(format!("{} {}", fields.next()?, fields.next()?))
+                }),
         }
     }
 
@@ -786,6 +809,35 @@ impl<S: Sys> Host<S> {
             &format!("{operator}\n"),
             0o600,
         )?;
+        self.write_cert_access(machine, mnt)
+    }
+
+    /// Certificate trust is exactly what this create/clone says: written when
+    /// given, removed when not, so a disk cloned from another machine never
+    /// keeps that machine's principals.
+    fn write_cert_access(&self, machine: &Machine, mnt: &Path) -> Result<()> {
+        let ssh_dir = real_dir(mnt, "etc/ssh")?;
+        let principals_dir = real_dir(mnt, "etc/ssh/hearth_principals")?;
+        let dropin_dir = real_dir(mnt, "etc/ssh/sshd_config.d")?;
+        let ca = ssh_dir.join("hearth_user_ca.pub");
+        let principals = principals_dir.join("root");
+        let dropin = dropin_dir.join("hearth.conf");
+        match &machine.cert_access {
+            Some(access) => {
+                replace_file(&ca, &format!("{}\n", access.ca_line()), 0o644)?;
+                replace_file(
+                    &principals,
+                    &format!("{}\n", access.principals.join("\n")),
+                    0o644,
+                )?;
+                replace_file(&dropin, SSHD_DROPIN, 0o644)?;
+            }
+            None => {
+                for path in [&ca, &principals, &dropin] {
+                    remove_entry(path)?;
+                }
+            }
+        }
         Ok(())
     }
 }
@@ -829,6 +881,25 @@ fn replace_file(path: &Path, contents: &str, mode: u32) -> Result<()> {
         .open(path)?;
     file.write_all(contents.as_bytes())?;
     Ok(())
+}
+
+/// sshd settings for certificate login. NixOS guests set the same two lines in
+/// `guest.nix`, since NixOS does not read `sshd_config.d`.
+pub const SSHD_DROPIN: &str = "\
+# Written by hearth-host. Certificates signed by the Hearth user CA log in as
+# the users whose principals file lists one of the certificate's principals.
+TrustedUserCAKeys /etc/ssh/hearth_user_ca.pub
+AuthorizedPrincipalsFile /etc/ssh/hearth_principals/%u
+";
+
+/// Remove a file or symlink if present. The parent must already be a real
+/// directory (see [`real_dir`]), so nothing outside the disk is touched.
+fn remove_entry(path: &Path) -> Result<()> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_dir() => bail!("{} is a directory", path.display()),
+        Ok(_) => Ok(fs::remove_file(path)?),
+        Err(_) => Ok(()),
+    }
 }
 
 fn remove_host_keys(ssh_dir: &Path) -> Result<()> {

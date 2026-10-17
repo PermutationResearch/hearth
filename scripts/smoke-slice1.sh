@@ -41,7 +41,25 @@ field() { hh machine show "$1" | jq -r "$2"; }
 on() { local m="$1"; shift; hh machine ssh "$m" -- "$@"; }
 hostname_of() { on "$1" cat /proc/sys/kernel/hostname; }
 
+# Certificate login as the control plane will hand it out: a user CA, and
+# short-lived certs whose principal names one machine.
+CERTS=$(mktemp -d)
+ssh-keygen -q -t ed25519 -N '' -C hearth-smoke-ca -f "$CERTS/ca"
+mkcert() { # mkcert <keyname> <principal>
+  ssh-keygen -q -t ed25519 -N '' -f "$CERTS/$1"
+  ssh-keygen -q -s "$CERTS/ca" -I "$1" -n "$2" -V -1m:+5m "$CERTS/$1.pub"
+}
+cert_ssh() { # cert_ssh <machine> <keyname> <command>
+  ssh -i "$CERTS/$2" -o CertificateFile="$CERTS/$2-cert.pub" -o IdentitiesOnly=yes \
+    -o UserKnownHostsFile="$HEARTH_ROOT/machines/$1/known_hosts" -o StrictHostKeyChecking=yes \
+    -o BatchMode=yes -o ConnectTimeout=5 -o LogLevel=ERROR "root@$(field "$1" .guest_ip)" "$3" 2>/dev/null
+}
+mkcert for-alpha m-alpha
+mkcert for-other m-other
+mkcert for-nix1 m-nix1
+
 cleanup() {
+  rm -rf "$CERTS"
   [ "$KEEP" = 1 ] && return
   for m in $(ls "$HEARTH_ROOT/machines" 2>/dev/null); do hh machine stop "$m" >/dev/null 2>&1 || true; done
   zpool destroy "$HEARTH_POOL" 2>/dev/null || true
@@ -58,11 +76,17 @@ echo "== image"
 hh image import ubuntu --kernel "$KERNEL" --rootfs-squashfs "$SQUASH" --size-gib 2
 
 echo "== create, start, write"
-hh machine create alpha --image ubuntu --vcpus 2 --mem-mib 512
+hh machine create alpha --image ubuntu --vcpus 2 --mem-mib 512 --user-ca "$CERTS/ca.pub" --principal m-alpha
 ip_before=$(field alpha .guest_ip)
 hh machine start alpha
 expect "hostname is the machine name" alpha "$(hostname_of alpha)"
 on alpha 'echo persisted > /root/marker && sync'
+
+echo "== certificate login"
+expect "cert with the machine's principal logs in" alpha "$(cert_ssh alpha for-alpha 'cat /proc/sys/kernel/hostname')"
+expect "cert for another principal is refused" refused "$(cert_ssh alpha for-other true && echo accepted || echo refused)"
+expect "rpc show reports the address" "$ip_before" "$(echo '{"op":"show","name":"alpha"}' | hh rpc | jq -r .result.guest_ip)"
+expect "rpc refuses unknown fields" false "$(echo '{"op":"show","name":"alpha","x":1}' | hh rpc | jq -r .ok)"
 
 echo "== stop and start keep disk, name and address"
 expect "stop is clean" "stopped alpha" "$(hh machine stop alpha)"
@@ -90,6 +114,8 @@ hh machine clone alpha beta
 hh machine start alpha
 hh machine start beta
 expect "clone hostname" beta "$(hostname_of beta)"
+expect "source's cert does not open the clone" refused "$(cert_ssh beta for-alpha true && echo accepted || echo refused)"
+expect "source's cert still opens the source" alpha "$(cert_ssh alpha for-alpha 'cat /proc/sys/kernel/hostname')"
 expect "clone inherited data" persisted "$(on beta cat /root/marker)"
 on beta 'echo beta-only > /root/beta-only && sync'
 expect "source does not see clone writes" absent "$(on alpha 'cat /root/beta-only 2>/dev/null || echo absent')"
@@ -118,9 +144,11 @@ if [ -n "$NIX_KERNEL$NIX_EXT4" ]; then
   [ -n "$NIX_KERNEL" ] && [ -n "$NIX_EXT4" ] || { echo "--nixos-kernel and --nixos-rootfs-ext4 go together" >&2; exit 2; }
   echo "== NixOS image from the flake"
   hh image import nixos --os nixos --kernel "$NIX_KERNEL" --rootfs-ext4 "$NIX_EXT4" --size-gib 4
-  hh machine create nix1 --image nixos --vcpus 2 --mem-mib 1024
+  hh machine create nix1 --image nixos --vcpus 2 --mem-mib 1024 --user-ca "$CERTS/ca.pub" --principal m-nix1
   hh machine start nix1
   expect "NixOS hostname is the machine name" nix1 "$(hostname_of nix1)"
+  expect "NixOS accepts its cert" nix1 "$(cert_ssh nix1 for-nix1 'cat /proc/sys/kernel/hostname')"
+  expect "NixOS refuses another principal" refused "$(cert_ssh nix1 for-other true && echo accepted || echo refused)"
   expect "it is NixOS" yes "$(on nix1 'test -e /etc/NIXOS && nixos-version >/dev/null && echo yes')"
   expect "no failed systemd units" 0 "$(on nix1 'systemctl --failed --no-legend --plain | wc -l')"
   expect "store registered on first boot" ok "$(on nix1 'nix-store --verify-path /run/current-system >/dev/null 2>&1 && echo ok')"

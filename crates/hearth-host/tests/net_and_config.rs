@@ -36,6 +36,7 @@ fn vm_config_wires_disk_network_and_size() {
         power: Power::Stopped { last_stop: None },
         cloned_from: None,
         created_at_unix: 0,
+        cert_access: None,
     };
     let cfg = vm_config(
         &machine,

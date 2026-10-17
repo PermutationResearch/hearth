@@ -1,89 +1,9 @@
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::Duration;
+mod common;
 
-use hearth_host::host::{CreateRequest, Host, HostConfig, Resize, RootfsSource, StopOutcome};
+use common::{TempDir, clone, create, host_with_image};
+use hearth_host::host::{CreateRequest, Resize, RootfsSource, StopOutcome};
 use hearth_host::model::{Power, StopKind};
 use hearth_host::names;
-use hearth_host::sys::FakeSys;
-
-static COUNTER: AtomicU32 = AtomicU32::new(0);
-
-struct TempDir(PathBuf);
-
-impl TempDir {
-    fn new() -> Self {
-        let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-        let path = std::env::temp_dir().join(format!("hearth-test-{}-{n}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
-        TempDir(path)
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-
-/// A host with one 2 GiB image named `ubuntu` already imported.
-fn host_with_image(tmp: &TempDir) -> Host<FakeSys> {
-    let fake = FakeSys::new();
-    // No dataset exists until the code creates it.
-    fake.fail_next("zfs list -H -o name", "dataset does not exist", 2);
-    let host = Host::new(
-        HostConfig {
-            root: tmp.0.join("state"),
-            pool: "tank".into(),
-            firecracker: "firecracker".into(),
-            boot_timeout: Duration::from_secs(5),
-            stop_timeout: Duration::from_secs(2),
-        },
-        fake,
-    );
-    let kernel = tmp.0.join("vmlinux");
-    std::fs::write(&kernel, b"kernel").unwrap();
-    host.image_import(
-        "ubuntu",
-        "ubuntu",
-        &kernel,
-        &RootfsSource::Squashfs(tmp.0.join("rootfs.squashfs")),
-        2,
-    )
-    .expect("image import");
-    host
-}
-
-fn create(host: &Host<FakeSys>, name: &str) {
-    // Each create probes the machine dataset (absent) before cloning.
-    host.sys().fail_next(
-        &format!("zfs list -H -o name tank/machines/{name}"),
-        "does not exist",
-        1,
-    );
-    host.create(&CreateRequest {
-        name: name.into(),
-        image: "ubuntu".into(),
-        vcpus: 2,
-        mem_mib: 512,
-        disk_gib: None,
-    })
-    .unwrap_or_else(|e| panic!("create {name}: {e}"));
-}
-
-fn clone(
-    host: &Host<FakeSys>,
-    src: &str,
-    dst: &str,
-) -> hearth_host::Result<hearth_host::model::Machine> {
-    host.sys().fail_next(
-        &format!("zfs list -H -o name tank/machines/{dst}"),
-        "does not exist",
-        1,
-    );
-    host.clone_machine(src, dst)
-}
 
 #[test]
 fn machines_get_distinct_addresses_that_survive_stop_and_start() {
@@ -120,6 +40,7 @@ fn duplicate_machine_name_is_refused() {
             vcpus: 1,
             mem_mib: 256,
             disk_gib: None,
+            cert_access: None,
         })
         .unwrap_err();
     assert!(err.message().contains("already exists"), "got: {err}");

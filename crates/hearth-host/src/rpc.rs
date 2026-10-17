@@ -1,0 +1,149 @@
+//! `hearth-host rpc`: the control plane's interface to a host.
+//!
+//! The control plane connects over SSH with a key that may only run
+//! `hearth-host rpc` (a forced command), writes one JSON request to stdin and
+//! reads one JSON response from stdout:
+//!
+//! ```text
+//! {"op":"start","name":"m-0123456789ab"}
+//! {"ok":true,"result":{ ...machine... }}
+//! {"ok":false,"error":"machine m-0123456789ab is already running"}
+//! ```
+//!
+//! Unknown operations and unknown fields are refused, so a caller can never
+//! believe an option took effect when it was ignored.
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::cert::CertAccess;
+use crate::host::{CreateRequest, Host, Resize, StopOutcome};
+use crate::sys::Sys;
+use crate::{Error, Result};
+
+/// Requests larger than this are refused before parsing.
+pub const MAX_REQUEST_BYTES: usize = 64 * 1024;
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Request {
+    Create {
+        name: String,
+        image: String,
+        vcpus: u8,
+        mem_mib: u32,
+        #[serde(default)]
+        disk_gib: Option<u32>,
+        #[serde(default)]
+        cert_access: Option<CertAccess>,
+    },
+    Start {
+        name: String,
+    },
+    Stop {
+        name: String,
+    },
+    Resize {
+        name: String,
+        #[serde(default)]
+        vcpus: Option<u8>,
+        #[serde(default)]
+        mem_mib: Option<u32>,
+        #[serde(default)]
+        disk_gib: Option<u32>,
+    },
+    Clone {
+        source: String,
+        target: String,
+        #[serde(default)]
+        cert_access: Option<CertAccess>,
+    },
+    Delete {
+        name: String,
+    },
+    Show {
+        name: String,
+    },
+    List,
+    Images,
+}
+
+/// Parse one request, run it, and render the response. Never panics on bad
+/// input; every failure becomes `{"ok":false,"error":…}`.
+pub fn handle_json<S: Sys>(host: &Host<S>, input: &str) -> String {
+    let response = if input.len() > MAX_REQUEST_BYTES {
+        Err(Error::msg(format!(
+            "request is larger than {MAX_REQUEST_BYTES} bytes"
+        )))
+    } else {
+        serde_json::from_str::<Request>(input)
+            .map_err(|e| Error::msg(format!("invalid request: {e}")))
+            .and_then(|req| handle(host, req))
+    };
+    let body = match response {
+        Ok(result) => json!({ "ok": true, "result": result }),
+        Err(err) => json!({ "ok": false, "error": err.message() }),
+    };
+    body.to_string()
+}
+
+pub fn handle<S: Sys>(host: &Host<S>, req: Request) -> Result<Value> {
+    let view =
+        |m: &crate::model::Machine| -> Result<Value> { Ok(serde_json::to_value(host.view(m))?) };
+    match req {
+        Request::Create {
+            name,
+            image,
+            vcpus,
+            mem_mib,
+            disk_gib,
+            cert_access,
+        } => view(&host.create(&CreateRequest {
+            name,
+            image,
+            vcpus,
+            mem_mib,
+            disk_gib,
+            cert_access,
+        })?),
+        Request::Start { name } => view(&host.start(&name)?),
+        Request::Stop { name } => {
+            let outcome = match host.stop(&name)? {
+                StopOutcome::Clean => "clean",
+                StopOutcome::Forced => "forced",
+                StopOutcome::AlreadyStopped => "already_stopped",
+            };
+            Ok(json!({ "outcome": outcome, "machine": view(&host.show(&name)?)? }))
+        }
+        Request::Resize {
+            name,
+            vcpus,
+            mem_mib,
+            disk_gib,
+        } => view(&host.resize(
+            &name,
+            &Resize {
+                vcpus,
+                mem_mib,
+                disk_gib,
+            },
+        )?),
+        Request::Clone {
+            source,
+            target,
+            cert_access,
+        } => view(&host.clone_machine(&source, &target, cert_access)?),
+        Request::Delete { name } => {
+            host.delete(&name)?;
+            Ok(json!({ "deleted": name }))
+        }
+        Request::Show { name } => view(&host.show(&name)?),
+        Request::List => {
+            let machines = host.list()?;
+            Ok(Value::Array(
+                machines.iter().map(view).collect::<Result<_>>()?,
+            ))
+        }
+        Request::Images => Ok(serde_json::to_value(host.images()?)?),
+    }
+}

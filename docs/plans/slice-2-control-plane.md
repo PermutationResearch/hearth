@@ -1,6 +1,13 @@
 # Slice 2: control plane — plan
 
-Status: **plan, not started.** Written 2026-10-16. It builds on slice 1 (`hearth-host`, commit `f42bfed`).
+Status: **approved 2026-10-16; step 1 done.** It builds on slice 1 (`hearth-host`, commit `f42bfed`).
+
+Step 1 evidence:
+- 27 unit tests.
+- Red proofs for three guards: clone principal removal, input validation, symlink-safe removal.
+- `smoke-slice1.sh` passes 38/38 in the VM, including certificate login on Ubuntu and NixOS, wrong-principal refusal, a clone refusing its source's certificate, and RPC.
+
+Hearth now builds and tests natively in the Lima VM (`scripts/lima-dev.sh`), outside the Mac's shared Rust build queue.
 
 ## Goal
 
@@ -131,7 +138,7 @@ Each decision states the recommendation. **D1, D2 and D3 need your OK.**
 One at a time. Each step is done when its tests pass and each new guard has a red proof.
 
 1. **`hearth-host` for the control plane.**
-   - `rpc` subcommand (JSON in/out: create, start, stop, resize, clone, delete, show, list) and `--json` output.
+   - `rpc` subcommand (JSON in/out: create, start, stop, resize, clone, delete, show, list, images). A separate `--json` flag was dropped: `rpc` is the machine interface, and the `show` result now includes the guest host key.
    - `machine create/clone --user-ca <pubkey> --principal <p>` writes the CA, principals file and sshd drop-in into the guest. This goes through the same symlink-safe writers.
    - `guest.nix` reads the drop-in paths.
    - Smoke extended: a cert signed by a test CA logs in as root; a cert with the wrong principal is refused.

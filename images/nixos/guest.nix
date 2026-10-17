@@ -75,6 +75,13 @@
       PermitRootLogin = "prohibit-password";
       PasswordAuthentication = false;
       KbdInteractiveAuthentication = false;
+      # Certificate login, same as hearth-host's sshd_config.d drop-in for other
+      # guests (NixOS does not read that directory). hearth-host writes or
+      # removes both files per machine; when they are absent no certificate is
+      # accepted. These must be `settings`, not `extraConfig`: the module emits
+      # `AuthorizedPrincipalsFile none` by default, and sshd keeps the first value.
+      TrustedUserCAKeys = "/etc/ssh/hearth_user_ca.pub";
+      AuthorizedPrincipalsFile = "/etc/ssh/hearth_principals/%u";
     };
   };
 

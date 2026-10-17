@@ -6,12 +6,14 @@
 //! ssh, spawning firecracker) goes through [`sys::Sys`], which keeps the
 //! lifecycle rules in [`host::Host`] testable without root, KVM or ZFS.
 
+pub mod cert;
 pub mod error;
 pub mod firecracker;
 pub mod host;
 pub mod model;
 pub mod names;
 pub mod net;
+pub mod rpc;
 pub mod store;
 pub mod sys;
 

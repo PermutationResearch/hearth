@@ -1,10 +1,13 @@
+use std::io::Read;
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 use std::time::Duration;
 
+use hearth_host::cert::CertAccess;
 use hearth_host::host::{CreateRequest, Host, HostConfig, Resize, RootfsSource, StopOutcome};
 use hearth_host::model::{Machine, Power};
+use hearth_host::rpc;
 use hearth_host::sys::RealSys;
 use hearth_host::{Error, Result, bail};
 
@@ -23,14 +26,23 @@ COMMANDS
                                     ext4 = a bare filesystem image, e.g. images/nixos `.#rootfs`
   image list
   machine create <name> --image <image> [--vcpus 2] [--mem-mib 1024] [--disk-gib <image size>]
+                 [--user-ca <ca.pub> --principal <p>...]
   machine start <name>              boot it and wait until SSH answers
   machine stop <name>               ask the guest to power off; kill after --stop-timeout-secs
   machine resize <name> [--vcpus N] [--mem-mib N] [--disk-gib N]   stopped only; disks only grow
-  machine clone <source> <new>      copy-on-write clone of a stopped machine
+  machine clone <source> <new> [--user-ca <ca.pub> --principal <p>...]
+                                    copy-on-write clone of a stopped machine
   machine delete <name>             stopped only; clones of it keep their data
   machine list
   machine show <name>               JSON, including guest_ip, mac and dataset
   machine ssh <name> [-- command...]
+  rpc                               one JSON request on stdin, one JSON response
+                                    on stdout (the control plane's interface)
+
+CERTIFICATE ACCESS
+  --user-ca names an OpenSSH CA public key file and --principal (repeatable) the
+  certificate principals that may log in as root. Without them, no certificate
+  is accepted, including on a clone whose source accepted some.
 
 GLOBAL FLAGS (or environment)
   --root <dir>              HEARTH_ROOT         state directory (default /var/lib/hearth)
@@ -117,6 +129,31 @@ impl Args {
         }
     }
 
+    fn take_all(&mut self, flag: &str) -> Vec<String> {
+        let mut values = Vec::new();
+        while let Some(v) = self.take(flag) {
+            values.push(v);
+        }
+        values
+    }
+
+    /// `--user-ca <file>` plus one or more `--principal`, or neither.
+    fn cert_access(&mut self) -> Result<Option<CertAccess>> {
+        let principals = self.take_all("--principal");
+        match (self.take("--user-ca"), principals.is_empty()) {
+            (None, true) => Ok(None),
+            (Some(path), false) => {
+                let user_ca = std::fs::read_to_string(&path)
+                    .map_err(|e| Error::msg(format!("cannot read --user-ca {path}: {e}")))?;
+                Ok(Some(CertAccess {
+                    user_ca: user_ca.trim().to_string(),
+                    principals,
+                }))
+            }
+            _ => bail!("--user-ca and --principal go together"),
+        }
+    }
+
     fn require(&mut self, flag: &str) -> Result<String> {
         self.take(flag)
             .ok_or_else(|| Error::msg(format!("missing {flag}")))
@@ -168,6 +205,14 @@ fn run(raw: Vec<String>) -> Result<()> {
     let command = pos.get(1).map(String::as_str).unwrap_or("");
 
     match (group, command) {
+        ("rpc", "") => {
+            args.finish()?;
+            let mut input = String::new();
+            std::io::stdin()
+                .take(rpc::MAX_REQUEST_BYTES as u64 + 1)
+                .read_to_string(&mut input)?;
+            println!("{}", rpc::handle_json(&host, &input));
+        }
         ("image", "import") => {
             let name = positional(&pos, 2, "image name")?;
             let kernel = PathBuf::from(args.require("--kernel")?);
@@ -202,6 +247,7 @@ fn run(raw: Vec<String>) -> Result<()> {
                 vcpus: args.take_num("--vcpus")?.unwrap_or(2),
                 mem_mib: args.take_num("--mem-mib")?.unwrap_or(1024),
                 disk_gib: args.take_num("--disk-gib")?,
+                cert_access: args.cert_access()?,
             };
             args.finish()?;
             let m = host.create(&req)?;
@@ -244,8 +290,9 @@ fn run(raw: Vec<String>) -> Result<()> {
         ("machine", "clone") => {
             let source = positional(&pos, 2, "source machine")?;
             let target = positional(&pos, 3, "new machine name")?;
+            let access = args.cert_access()?;
             args.finish()?;
-            let m = host.clone_machine(&source, &target)?;
+            let m = host.clone_machine(&source, &target, access)?;
             println!("cloned {source} to {} at {}", m.name, m.slot.guest_ip());
         }
         ("machine", "delete") => {

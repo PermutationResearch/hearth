@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::cert::CertAccess;
 use crate::net::Slot;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -42,6 +43,10 @@ pub struct Machine {
     pub power: Power,
     pub cloned_from: Option<String>,
     pub created_at_unix: u64,
+    /// Who may log in with a certificate. `None` means no certificate is
+    /// accepted; only the host's operator key works.
+    #[serde(default)]
+    pub cert_access: Option<CertAccess>,
 }
 
 impl Machine {
@@ -61,4 +66,6 @@ pub struct MachineView<'a> {
     pub mac: String,
     pub tap: String,
     pub dataset: String,
+    /// The guest's SSH host key (`<type> <key>`), for clients to pin.
+    pub host_key: Option<String>,
 }

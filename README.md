@@ -17,6 +17,9 @@ Self-hosted dev machines: persistent Firecracker microVMs that keep their disk, 
 | `machine clone` | Copy-on-write clone of a stopped machine, with its own name, address and identity |
 | `machine delete` | Stopped machines only. Clones of the machine are promoted first so they keep their data. |
 | `machine list` / `show` / `ssh` | Inspect, and SSH with a pinned host key |
+| `rpc` | One JSON request on stdin, one JSON response on stdout. This is the control plane's interface (slice 2), run as an SSH forced command. Unknown operations and fields are refused. |
+
+**Certificate access.** `machine create` and `machine clone` take `--user-ca <ca.pub>` and `--principal <p>` (repeatable). The guest then accepts OpenSSH certificates signed by that CA that carry one of those principals, as root. Without them no certificate is accepted. A clone never keeps its source's principals, so a certificate for one machine does not open its clones.
 
 A VMM that dies on its own shows up as `stopped` with `last_stop: crashed`, and its TAP device is removed.
 
@@ -30,13 +33,17 @@ Not in slice 1:
 
 ## Develop
 
+On a Linux host: `cargo test`. Every host side effect goes through the `Sys` trait, and `FakeSys` simulates it, so the unit tests need no root, KVM or ZFS.
+
+From a Mac, build and test inside a Lima VM, which is also where the smoke test runs:
+
 ```bash
-cargo test
+scripts/lima-dev.sh cargo test          # sync the working tree into the VM, then cargo there
+scripts/lima-dev.sh cargo clippy --all-targets -- -D warnings
+scripts/lima-dev.sh install             # release build, installs hearth-host in the VM
 ```
 
-Unit tests run anywhere. Every host side effect goes through the `Sys` trait, and `FakeSys` simulates it.
-
-Static Linux binary from a Mac (no cross toolchain):
+A static Linux binary for another host, built on the Mac without a cross toolchain:
 
 ```bash
 scripts/build-linux.sh aarch64
