@@ -96,6 +96,12 @@ impl Config {
         self.state_dir.join("control_ed25519")
     }
 
+    /// The SSH user CA's private key (0600). Machines created by this
+    /// control plane trust its public half.
+    pub fn user_ca_key(&self) -> PathBuf {
+        self.state_dir.join("user_ca_ed25519")
+    }
+
     pub fn known_hosts_dir(&self) -> PathBuf {
         self.state_dir.join("hosts")
     }

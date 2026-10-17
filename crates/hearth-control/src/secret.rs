@@ -7,13 +7,18 @@ use sha2::{Digest, Sha256};
 
 use crate::{Error, Result};
 
-/// `bytes` of OS randomness, base64url without padding.
-pub fn random_token(bytes: usize) -> Result<String> {
-    let mut buf = vec![0u8; bytes];
+/// `n` bytes of OS randomness.
+pub fn random_bytes(n: usize) -> Result<Vec<u8>> {
+    let mut buf = vec![0u8; n];
     std::fs::File::open("/dev/urandom")
         .and_then(|mut f| f.read_exact(&mut buf))
         .map_err(|e| Error::Internal(format!("randomness: {e}")))?;
-    Ok(base64url(&buf))
+    Ok(buf)
+}
+
+/// `bytes` of OS randomness, base64url without padding.
+pub fn random_token(bytes: usize) -> Result<String> {
+    Ok(base64url(&random_bytes(bytes)?))
 }
 
 pub fn sha256_hex(data: &str) -> String {

@@ -16,11 +16,28 @@ use crate::authz::{Action, Decision, MachineRole, Subject, TeamRole, authorize};
 use crate::hostrpc::HostRpc;
 use crate::principal::Principal;
 use crate::registry::{self, Host, MACHINE_COLUMNS, Machine, Team};
+use crate::secret::random_bytes;
+use crate::sshca::{SshCa, VALID_AFTER_SECS, VALID_BEFORE_SECS, validate_user_key};
 use crate::{Error, Result};
 
 pub struct Control<R: HostRpc> {
     pool: Pool,
     rpc: R,
+    ssh_ca: Option<SshCa>,
+}
+
+/// What `hearth ssh` needs to reach a machine: a fresh certificate, the host
+/// key to pin, and where to connect.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct IssuedCertificate {
+    pub certificate: String,
+    pub principal: String,
+    pub serial: u64,
+    pub valid_before_unix: i64,
+    pub host_alias: String,
+    pub host_key: Option<String>,
+    pub guest_ip: Option<String>,
+    pub state: String,
 }
 
 #[derive(Clone, Debug, serde::Serialize)]
@@ -67,7 +84,26 @@ struct Target {
 
 impl<R: HostRpc> Control<R> {
     pub fn new(pool: Pool, rpc: R) -> Self {
-        Control { pool, rpc }
+        Control {
+            pool,
+            rpc,
+            ssh_ca: None,
+        }
+    }
+
+    /// With a CA, new machines trust it for their own principal, and
+    /// [`Control::issue_ssh_certificate`] can sign for them.
+    pub fn with_ssh_ca(mut self, ca: SshCa) -> Self {
+        self.ssh_ca = Some(ca);
+        self
+    }
+
+    /// The `cert_access` a machine named `host_name` on its host gets.
+    fn cert_access(&self, host_name: &str) -> Value {
+        match &self.ssh_ca {
+            Some(ca) => json!({"user_ca": ca.public_key(), "principals": [host_name]}),
+            None => Value::Null,
+        }
     }
 
     pub fn rpc(&self) -> &R {
@@ -351,6 +387,7 @@ impl<R: HostRpc> Control<R> {
             "vcpus": req.vcpus,
             "mem_mib": req.mem_mib,
             "disk_gib": req.disk_gib,
+            "cert_access": self.cert_access(&host_name),
         });
         match self.rpc.call(&host, &request).await {
             Ok(view) => {
@@ -477,7 +514,13 @@ impl<R: HostRpc> Control<R> {
             machine: Some(id),
             ..src_target
         };
-        let request = json!({"op": "clone", "source": src.host_machine_name, "target": host_name});
+        // The clone gets its own principal; it never inherits the source's.
+        let request = json!({
+            "op": "clone",
+            "source": src.host_machine_name,
+            "target": host_name,
+            "cert_access": self.cert_access(&host_name),
+        });
         match self.rpc.call(&host, &request).await {
             Ok(view) => {
                 let machine = self.write_back(&client, id, &view).await?;
@@ -530,6 +573,86 @@ impl<R: HostRpc> Control<R> {
             json!({"name": name}),
         )
         .await
+    }
+
+    /// Sign `public_key` for one machine, for five minutes. Needs
+    /// `machine.ssh` (editor or above). Every certificate is recorded.
+    pub async fn issue_ssh_certificate(
+        &self,
+        who: &Principal,
+        team: &str,
+        name: &str,
+        public_key: &str,
+    ) -> Result<IssuedCertificate> {
+        let ca = self
+            .ssh_ca
+            .as_ref()
+            .ok_or_else(|| Error::Invalid("this control plane has no SSH CA".into()))?;
+        validate_user_key(public_key)?;
+        let (machine, _host, target) = self.machine_for(who, team, name, Action::Ssh).await?;
+        if machine.state == "creating" {
+            return Err(Error::Conflict(format!(
+                "{team}/{name} is still being created"
+            )));
+        }
+        let user = who
+            .user_id()
+            .ok_or_else(|| Error::Denied("only users receive SSH certificates".into()))?;
+        let client = self.pool.get().await?;
+        let email: Option<String> = client
+            .query_opt("SELECT email FROM users WHERE id = $1", &[&user])
+            .await?
+            .and_then(|r| r.get(0));
+        let serial = random_serial()?;
+        let who_text: String = email
+            .unwrap_or_else(|| user.to_string())
+            .chars()
+            .filter(|c| c.is_ascii_graphic())
+            .take(120)
+            .collect();
+        let key_id = format!("hearth user={who_text} machine={team}/{name} serial={serial}");
+        let signed = ca
+            .sign(public_key, &key_id, &machine.host_machine_name, serial)
+            .await?;
+        let row = client
+            .query_one(
+                "INSERT INTO ssh_certificates
+                    (id, serial, user_id, machine_id, principal, key_id, key_fingerprint, valid_after, valid_before)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7,
+                         clock_timestamp() + make_interval(secs => $8),
+                         clock_timestamp() + make_interval(secs => $9))
+                 RETURNING extract(epoch FROM valid_before)::bigint",
+                &[
+                    &Uuid::new_v4(),
+                    &(serial as i64),
+                    &user,
+                    &machine.id,
+                    &machine.host_machine_name,
+                    &key_id,
+                    &signed.fingerprint,
+                    &(VALID_AFTER_SECS as f64),
+                    &(VALID_BEFORE_SECS as f64),
+                ],
+            )
+            .await?;
+        self.audit(
+            who,
+            Action::Ssh,
+            Outcome::Ok,
+            target,
+            json!({"serial": serial.to_string(), "fingerprint": signed.fingerprint}),
+        )
+        .await?;
+        Ok(IssuedCertificate {
+            certificate: signed.certificate,
+            principal: machine.host_machine_name,
+            serial,
+            valid_before_unix: row.get(0),
+            host_alias: format!("{name}.{team}.hearth"),
+            host_key: machine.guest_host_key,
+            guest_ip: machine.guest_ip,
+            state: machine.state,
+        })
     }
 
     pub async fn show_machine(&self, who: &Principal, team: &str, name: &str) -> Result<Machine> {
@@ -940,4 +1063,12 @@ fn validate_host_key(key: &str) -> Result<()> {
             "host key must be one OpenSSH public key line".into(),
         ))
     }
+}
+
+/// A random positive 63-bit certificate serial (stored as bigint).
+fn random_serial() -> Result<u64> {
+    let bytes = random_bytes(8)?;
+    let mut buf = [0u8; 8];
+    buf.copy_from_slice(&bytes);
+    Ok(u64::from_be_bytes(buf) >> 1)
 }

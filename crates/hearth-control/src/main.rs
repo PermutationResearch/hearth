@@ -10,6 +10,7 @@ use hearth_control::config::Config;
 use hearth_control::hostrpc::{SshHostRpc, authorized_keys_line};
 use hearth_control::principal::Principal;
 use hearth_control::service::{Control, HostEnrollment};
+use hearth_control::sshca::SshCa;
 use hearth_control::{Error, Result, db, registry};
 
 const HELP: &str = "\
@@ -223,6 +224,7 @@ async fn serve(config: &Config) -> Result<()> {
 
     let pool = db::pool(&config.database_url, 16)?;
     db::check_current(&**pool.get().await?).await?;
+    let ca = SshCa::ensure(&config.user_ca_key())?;
     let control = Control::new(
         pool.clone(),
         SshHostRpc {
@@ -230,7 +232,8 @@ async fn serve(config: &Config) -> Result<()> {
             known_hosts_dir: config.known_hosts_dir(),
             timeout: config.rpc_timeout(),
         },
-    );
+    )
+    .with_ssh_ca(ca);
     let auth = Auth::new(
         pool,
         oidc,

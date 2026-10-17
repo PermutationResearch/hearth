@@ -251,6 +251,8 @@ pub fn user(id: Uuid) -> Principal {
 /// alice and bob are members, dave is a team admin, carol is not in the team.
 pub struct World {
     pub db: TestDb,
+    pub ca_public: String,
+    _ca_dir: TempDir,
     pub control: Control<FakeRpc>,
     pub team: Team,
     pub alice: Principal,
@@ -263,7 +265,10 @@ pub struct World {
 impl World {
     pub async fn new() -> World {
         let db = TestDb::new().await;
-        let control = Control::new(db.pool.clone(), FakeRpc::new());
+        let ca_dir = TempDir::new();
+        let ca = hearth_control::sshca::SshCa::ensure(&ca_dir.0.join("user_ca")).unwrap();
+        let ca_public = ca.public_key().to_string();
+        let control = Control::new(db.pool.clone(), FakeRpc::new()).with_ssh_ca(ca);
         let admin = Principal::LocalAdmin;
         let team = control.create_team(&admin, "acme", "Acme").await.unwrap();
         control
@@ -296,6 +301,8 @@ impl World {
         control.rpc().clear();
         World {
             db,
+            ca_public,
+            _ca_dir: ca_dir,
             control,
             team,
             alice: user(alice_id),
@@ -319,4 +326,37 @@ impl World {
             .map(|r| (r.get(0), r.get(1), r.get(2)))
             .collect()
     }
+}
+
+/// A fresh user key pair; returns the public key line.
+pub fn user_key(dir: &TempDir, name: &str) -> String {
+    let path = dir.0.join(name);
+    let status = std::process::Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "", "-C", name, "-f"])
+        .arg(&path)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    std::fs::read_to_string(path.with_extension("pub"))
+        .unwrap()
+        .trim()
+        .to_string()
+}
+
+/// `ssh-keygen -L` of a certificate line.
+pub fn inspect_certificate(dir: &TempDir, certificate: &str) -> String {
+    let path = dir.0.join("inspect-cert.pub");
+    std::fs::write(&path, format!("{certificate}\n")).unwrap();
+    let out = std::process::Command::new("ssh-keygen")
+        .arg("-L")
+        .arg("-f")
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).unwrap()
 }

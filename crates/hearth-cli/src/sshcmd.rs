@@ -1,0 +1,328 @@
+//! SSH to machines with short-lived certificates.
+//!
+//! Two pieces, because ssh loads `CertificateFile` before it runs the
+//! ProxyCommand:
+//! - `hearth cert <machine>.<team>.hearth` asks the control plane for a
+//!   five-minute certificate for this machine, writes it where the ssh config
+//!   points `CertificateFile`, and pins the machine's host key from the
+//!   registry under the alias. The ssh config runs it from `Match exec`, which
+//!   ssh evaluates while reading its configuration, before keys are loaded.
+//! - `hearth proxy <machine>.<team>.hearth` is the ProxyCommand: it looks up
+//!   the machine's address and relays ssh's bytes to it.
+//!
+//! `hearth ssh` and `hearth config ssh` both use them, so plain `ssh`, scp,
+//! rsync and VS Code Remote-SSH all work the same way.
+
+use std::os::unix::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use tokio::io::AsyncWriteExt;
+use tokio::net::TcpStream;
+
+use crate::Result;
+use crate::session::{Session, config_dir, private_dir, write_private};
+
+pub const SUFFIX: &str = ".hearth";
+
+/// `team/machine` or `machine.team.hearth`.
+pub fn parse_target(target: &str) -> Result<(String, String)> {
+    if let Some(alias) = target.strip_suffix(SUFFIX) {
+        if let Some((machine, team)) = alias.split_once('.')
+            && !machine.is_empty()
+            && !team.is_empty()
+            && !team.contains('.')
+        {
+            return Ok((team.to_string(), machine.to_string()));
+        }
+    } else if let Some((team, machine)) = target.split_once('/')
+        && !team.is_empty()
+        && !machine.is_empty()
+        && !machine.contains('/')
+    {
+        return Ok((team.to_string(), machine.to_string()));
+    }
+    Err(format!(
+        "{target:?} is not <team>/<machine> or <machine>.<team>{SUFFIX}"
+    ))
+}
+
+pub fn alias(team: &str, machine: &str) -> String {
+    format!("{machine}.{team}{SUFFIX}")
+}
+
+struct Paths {
+    key: PathBuf,
+    known_hosts: PathBuf,
+    certs: PathBuf,
+    ssh_config: PathBuf,
+}
+
+fn paths() -> Result<Paths> {
+    let dir = config_dir()?;
+    Ok(Paths {
+        key: dir.join("id_ed25519"),
+        known_hosts: dir.join("known_hosts"),
+        certs: dir.join("certs"),
+        ssh_config: dir.join("ssh_config"),
+    })
+}
+
+/// The key certificates are issued for. It is worthless on its own: no
+/// machine trusts it without a fresh certificate.
+fn ensure_key(p: &Paths) -> Result<String> {
+    if !p.key.exists() {
+        private_dir(p.key.parent().expect("key has a parent"))?;
+        let status = Command::new("ssh-keygen")
+            .args(["-q", "-t", "ed25519", "-N", "", "-C", "hearth", "-f"])
+            .arg(&p.key)
+            .status()
+            .map_err(|e| format!("ssh-keygen: {e}"))?;
+        if !status.success() {
+            return Err(format!("ssh-keygen failed ({status})"));
+        }
+    }
+    std::fs::read_to_string(p.key.with_extension("pub"))
+        .map(|s| s.trim().to_string())
+        .map_err(|e| e.to_string())
+}
+
+/// Get a fresh certificate for the machine and pin its host key.
+async fn refresh(team: &str, machine: &str) -> Result<Value> {
+    let p = paths()?;
+    let public_key = ensure_key(&p)?;
+    let session = Session::load()?;
+    let issued = session
+        .request(
+            reqwest::Method::POST,
+            &format!("/api/v1/teams/{team}/machines/{machine}/ssh-cert"),
+            Some(json!({"public_key": public_key})),
+        )
+        .await?;
+    let name = alias(team, machine);
+    let cert = issued["certificate"]
+        .as_str()
+        .ok_or("no certificate in reply")?;
+    write_private(
+        &p.certs.join(format!("{name}-cert.pub")),
+        &format!("{cert}\n"),
+    )?;
+    if let Some(host_key) = issued["host_key"].as_str() {
+        pin_host_key(&p.known_hosts, &name, host_key)?;
+    }
+    Ok(issued)
+}
+
+/// Replace the known_hosts line for `name` with the registry's key.
+fn pin_host_key(file: &Path, name: &str, host_key: &str) -> Result<()> {
+    let existing = std::fs::read_to_string(file).unwrap_or_default();
+    let mut lines: Vec<&str> = existing
+        .lines()
+        .filter(|l| l.split_whitespace().next() != Some(name))
+        .collect();
+    let line = format!("{name} {}", host_key.trim());
+    lines.push(&line);
+    write_private(file, &(lines.join("\n") + "\n"))
+}
+
+/// `Match exec` hook: fetch a certificate and pin the host key.
+pub async fn cert(target: &str) -> Result<()> {
+    let (team, machine) = parse_target(target)?;
+    refresh(&team, &machine).await.map(|_| ())
+}
+
+/// ssh's ProxyCommand: a byte relay to the machine.
+pub async fn proxy(target: &str) -> Result<()> {
+    let (team, machine) = parse_target(target)?;
+    let shown = Session::load()?
+        .request(
+            reqwest::Method::GET,
+            &format!("/api/v1/teams/{team}/machines/{machine}"),
+            None,
+        )
+        .await?;
+    if shown["state"] != "running" {
+        return Err(format!(
+            "{team}/{machine} is {}; start it with `hearth machine start {team}/{machine}`",
+            shown["state"].as_str().unwrap_or("unknown")
+        ));
+    }
+    let ip = shown["guest_ip"]
+        .as_str()
+        .ok_or("the machine has no address yet")?;
+    let stream = tokio::time::timeout(Duration::from_secs(10), TcpStream::connect((ip, 22)))
+        .await
+        .map_err(|_| format!("{ip}:22 did not answer"))?
+        .map_err(|e| format!("{ip}:22: {e}"))?;
+    let (mut from_machine, mut to_machine) = stream.into_split();
+    let mut stdin = tokio::io::stdin();
+    let mut stdout = tokio::io::stdout();
+    let upstream = async {
+        let _ = tokio::io::copy(&mut stdin, &mut to_machine).await;
+        let _ = to_machine.shutdown().await;
+    };
+    let downstream = async {
+        let _ = tokio::io::copy(&mut from_machine, &mut stdout).await;
+        let _ = stdout.flush().await;
+    };
+    tokio::pin!(upstream, downstream);
+    tokio::select! {
+        _ = &mut downstream => {}
+        _ = &mut upstream => downstream.await,
+    }
+    Ok(())
+}
+
+fn self_exe() -> Result<String> {
+    std::env::current_exe()
+        .map(|p| p.display().to_string())
+        .map_err(|e| e.to_string())
+}
+
+/// `hearth ssh team/machine [-- command]`: ssh with only Hearth's settings
+/// (`-F none`), so the user's own ssh config cannot interfere.
+pub async fn ssh(target: &str, command: &[String]) -> Result<()> {
+    let (team, machine) = parse_target(target)?;
+    // Fetch once up front so errors (no access, stopped) read as errors here
+    // rather than as an ssh connection failure.
+    refresh(&team, &machine).await?;
+    let p = paths()?;
+    let name = alias(&team, &machine);
+    let err = Command::new("ssh")
+        .args(["-F", "none"])
+        .arg("-o")
+        .arg(format!(
+            "ProxyCommand={} proxy %n",
+            shell_quote(&self_exe()?)
+        ))
+        .arg("-i")
+        .arg(&p.key)
+        .arg("-o")
+        .arg(format!(
+            "CertificateFile={}",
+            p.certs.join(format!("{name}-cert.pub")).display()
+        ))
+        .args([
+            "-o",
+            "IdentitiesOnly=yes",
+            "-o",
+            "StrictHostKeyChecking=yes",
+            "-o",
+            "User=root",
+        ])
+        .arg("-o")
+        .arg(format!("UserKnownHostsFile={}", p.known_hosts.display()))
+        .arg(&name)
+        .args(command)
+        .exec();
+    Err(format!("could not run ssh: {err}"))
+}
+
+/// Write `~/.config/hearth/ssh_config`; with `install`, also make
+/// `~/.ssh/config` include it (first line, so it applies to every host).
+pub fn config(install: bool) -> Result<String> {
+    let p = paths()?;
+    ensure_key(&p)?;
+    let exe = self_exe()?;
+    let exe = shell_quote(&exe);
+    let text = format!(
+        "# Written by `hearth config ssh`. Lets plain ssh, scp and VS Code reach\n\
+         # Hearth machines as <machine>.<team>{SUFFIX}.\n\
+         Host *{SUFFIX}\n    \
+             User root\n    \
+             ProxyCommand {exe} proxy %n\n    \
+             IdentityFile {}\n    \
+             IdentitiesOnly yes\n    \
+             UserKnownHostsFile {}\n    \
+             StrictHostKeyChecking yes\n\
+         \n\
+         # ssh evaluates this while reading its config, before it loads keys, so\n\
+         # the certificate fetched here is the one this connection presents.\n\
+         Match host *{SUFFIX} exec \"{exe} cert %n\"\n    \
+             CertificateFile {}/%n-cert.pub\n",
+        p.key.display(),
+        p.known_hosts.display(),
+        p.certs.display(),
+    );
+    write_private(&p.ssh_config, &text)?;
+    let include = format!("Include {}", p.ssh_config.display());
+    if !install {
+        return Ok(format!(
+            "Wrote {}.\nAdd this as the first line of ~/.ssh/config (or rerun with --install):\n  {include}",
+            p.ssh_config.display()
+        ));
+    }
+    let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
+    let user_config = PathBuf::from(home).join(".ssh").join("config");
+    let current = std::fs::read_to_string(&user_config).unwrap_or_default();
+    if current.lines().any(|l| l.trim() == include) {
+        return Ok(format!("{} already includes it.", user_config.display()));
+    }
+    if !current.is_empty() {
+        let backup = user_config.with_file_name("config.before-hearth");
+        std::fs::copy(&user_config, &backup)
+            .map_err(|e| format!("backup {}: {e}", backup.display()))?;
+    }
+    private_dir(user_config.parent().expect("has parent"))?;
+    write_private(&user_config, &format!("{include}\n\n{current}"))?;
+    Ok(format!(
+        "Wrote {} and added it to the top of {}.",
+        p.ssh_config.display(),
+        user_config.display()
+    ))
+}
+
+/// Quote for ssh_config / sh: ProxyCommand is run by the user's shell.
+fn shell_quote(s: &str) -> String {
+    if s.bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b"/._-".contains(&b))
+    {
+        s.to_string()
+    } else {
+        format!("'{}'", s.replace('\'', r"'\''"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn targets_parse_both_ways_and_reject_the_rest() {
+        assert_eq!(
+            parse_target("acme/dev").unwrap(),
+            ("acme".into(), "dev".into())
+        );
+        assert_eq!(
+            parse_target("dev.acme.hearth").unwrap(),
+            ("acme".into(), "dev".into())
+        );
+        for bad in [
+            "dev",
+            "acme/",
+            "/dev",
+            "a/b/c",
+            "dev.hearth",
+            "x.y.z.hearth",
+            ".acme.hearth",
+        ] {
+            assert!(parse_target(bad).is_err(), "{bad} should be refused");
+        }
+        assert_eq!(alias("acme", "dev"), "dev.acme.hearth");
+    }
+
+    #[test]
+    fn shell_quoting_survives_spaces_and_quotes() {
+        assert_eq!(
+            shell_quote("/usr/local/bin/hearth"),
+            "/usr/local/bin/hearth"
+        );
+        assert_eq!(
+            shell_quote("/Apps/My Tools/hearth"),
+            "'/Apps/My Tools/hearth'"
+        );
+        assert_eq!(shell_quote("/a'b"), r"'/a'\''b'");
+    }
+}

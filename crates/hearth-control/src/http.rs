@@ -106,6 +106,10 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             post(clone::<R, P>),
         )
         .route(
+            "/api/v1/teams/{team}/machines/{machine}/ssh-cert",
+            post(ssh_cert::<R, P>),
+        )
+        .route(
             "/api/v1/teams/{team}/machines/{machine}/grants/{email}",
             put(grant::<R, P>).delete(revoke::<R, P>),
         )
@@ -477,4 +481,24 @@ async fn revoke<R: HostRpc, P: IdentityProvider>(
     let user = app.control.user_by_email(&email).await?;
     app.control.revoke(&who, &team, &machine, user).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CertRequest {
+    public_key: String,
+}
+
+async fn ssh_cert<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+    Json(req): Json<CertRequest>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let issued = app
+        .control
+        .issue_ssh_certificate(&who, &team, &machine, &req.public_key)
+        .await?;
+    Ok(Json(json!(issued)))
 }

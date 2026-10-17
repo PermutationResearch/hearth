@@ -1,6 +1,6 @@
 # Slice 2: control plane — plan
 
-Status: **approved 2026-10-16; steps 1–3 done.** It builds on slice 1 (`hearth-host`, commit `f42bfed`).
+Status: **approved 2026-10-16; steps 1–4 done.** It builds on slice 1 (`hearth-host`, commit `f42bfed`).
 
 Step 1 evidence:
 - 27 unit tests.
@@ -18,6 +18,18 @@ Step 3 evidence:
 - 12 red proofs, 11 red. The exception is the algorithm allowlist: with it removed, jsonwebtoken still refuses HS256 against an EC key, so the allowlist is a second layer no current test isolates.
 - `scripts/smoke-login.sh` passes 11/11 against real Dex 2.45.1: `hearth login --no-browser`, with curl playing the browser through Dex's form.
 - Choices: reqwest uses rustls with the `ring` provider (aws-lc needs CMake), and jsonwebtoken 11 uses its `rust_crypto` backend. The `hearth` CLI lives in `crates/hearth-cli`.
+
+Step 4 evidence and changes to the plan:
+- 70 tests, including 6 certificate tests. These parse the signed certificate with `ssh-keygen -L`: principal, key ID, serial, signing CA, and a 6-minute window inside the certificate itself.
+- 8 of 8 guards proven red. The public-key check lives in two places, so its test goes red only when both are removed.
+- `scripts/smoke-ssh.sh` passes 11/11 on a real Firecracker machine: Dex login, create and start through the API, `hearth ssh` with a certificate, plain `ssh dev.acme.hearth` through the generated config, a member refused without a grant and let in after sharing, refused again after unsharing, certificates recorded, denials audited, stop and delete through the API.
+- **Changed from D7:** signing uses OpenSSH's own `ssh-keygen -s`, not the `ssh-key` crate. It is the reference implementation and adds no dependency.
+- **Discovered:** ssh loads `CertificateFile` before it runs `ProxyCommand`, so a certificate the proxy fetches arrives too late for that connection. The generated config therefore fetches it in a `Match host *.hearth exec "hearth cert %n"` block, which ssh evaluates while parsing. The proxy only relays.
+- **Known limits:**
+  - Revocation means "no new certificates": one already issued stays valid for its five minutes.
+  - The guest hostname is the host-side name (`m-…`), not the team's name for the machine.
+  - Machines created before the control plane had a CA trust no certificate and must be recreated.
+  - Until step 5, `hearth proxy` connects to the guest address directly, so it only works on the host itself.
 
 Hearth now builds and tests natively in the Lima VM (`scripts/lima-dev.sh`), outside the Mac's shared Rust build queue.
 

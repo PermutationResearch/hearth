@@ -17,12 +17,46 @@ pub struct Session {
     pub email: Option<String>,
 }
 
-fn path() -> Result<PathBuf> {
+/// `$XDG_CONFIG_HOME/hearth` or `~/.config/hearth`.
+pub fn config_dir() -> Result<PathBuf> {
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
         .ok_or("neither XDG_CONFIG_HOME nor HOME is set")?;
-    Ok(base.join("hearth").join("session.json"))
+    Ok(base.join("hearth"))
+}
+
+fn path() -> Result<PathBuf> {
+    Ok(config_dir()?.join("session.json"))
+}
+
+/// Create `dir` (and parents) with mode 0700.
+pub fn private_dir(dir: &std::path::Path) -> Result<()> {
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(dir)
+        .map_err(|e| format!("{}: {e}", dir.display()))
+}
+
+/// Replace `path` with `contents`, written 0600 through a temp file.
+pub fn write_private(path: &std::path::Path, contents: &str) -> Result<()> {
+    let dir = path.parent().expect("path has a parent");
+    private_dir(dir)?;
+    let tmp = dir.join(format!(
+        ".{}.tmp",
+        path.file_name().unwrap_or_default().to_string_lossy()
+    ));
+    let _ = std::fs::remove_file(&tmp);
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&tmp)
+        .map_err(|e| format!("{}: {e}", tmp.display()))?;
+    file.write_all(contents.as_bytes())
+        .map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 pub fn client() -> Result<reqwest::Client> {
@@ -45,28 +79,10 @@ impl Session {
 
     /// Written with mode 0600 in a 0700 directory: the token is a credential.
     pub fn save(&self) -> Result<()> {
-        let path = path()?;
-        let dir = path.parent().expect("session path has a parent");
-        std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(dir)
-            .map_err(|e| format!("{}: {e}", dir.display()))?;
-        let tmp = dir.join(".session.json.tmp");
-        let _ = std::fs::remove_file(&tmp);
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&tmp)
-            .map_err(|e| format!("{}: {e}", tmp.display()))?;
-        file.write_all(
-            serde_json::to_string_pretty(self)
-                .map_err(|e| e.to_string())?
-                .as_bytes(),
+        write_private(
+            &path()?,
+            &serde_json::to_string_pretty(self).map_err(|e| e.to_string())?,
         )
-        .map_err(|e| e.to_string())?;
-        std::fs::rename(&tmp, &path).map_err(|e| format!("{}: {e}", path.display()))
     }
 
     pub fn forget() -> Result<()> {

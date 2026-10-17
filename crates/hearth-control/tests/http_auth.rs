@@ -22,6 +22,7 @@ const CLI_REDIRECT: &str = "http://127.0.0.1:43123/callback";
 
 struct Harness {
     db: TestDb,
+    keys: common::TempDir,
     app: Arc<App<FakeRpc, FakeIdp>>,
     router: Router,
 }
@@ -29,7 +30,9 @@ struct Harness {
 impl Harness {
     async fn new() -> Harness {
         let db = TestDb::new().await;
-        let control = Control::new(db.pool.clone(), FakeRpc::new());
+        let keys = common::TempDir::new();
+        let ca = hearth_control::sshca::SshCa::ensure(&keys.0.join("user_ca")).unwrap();
+        let control = Control::new(db.pool.clone(), FakeRpc::new()).with_ssh_ca(ca);
         control
             .enroll_host(
                 &Principal::LocalAdmin,
@@ -57,7 +60,12 @@ impl Harness {
         );
         let app = Arc::new(App { control, auth });
         let router = router(app.clone());
-        Harness { db, app, router }
+        Harness {
+            db,
+            keys,
+            app,
+            router,
+        }
     }
 
     async fn call(
@@ -430,6 +438,37 @@ async fn admins_named_in_config_create_teams_and_members_run_machines() {
         StatusCode::FORBIDDEN,
         "members do not read the audit log"
     );
+    let key = common::user_key(&h.keys, "alice");
+    let (status, issued, _) = h
+        .call(
+            "POST",
+            "/api/v1/teams/acme/machines/dev/ssh-cert",
+            Some(&alice),
+            Some(json!({"public_key": key})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{issued}");
+    assert!(
+        issued["certificate"]
+            .as_str()
+            .unwrap()
+            .starts_with("ssh-ed25519-cert-v01@openssh.com ")
+    );
+    assert_eq!(issued["host_alias"], "dev.acme.hearth");
+    let (status, _, _) = h
+        .call(
+            "POST",
+            "/api/v1/teams/acme/machines/dev/ssh-cert",
+            Some(&bob),
+            Some(json!({"public_key": key})),
+        )
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "a non-member gets no certificate"
+    );
+
     let (status, rows, _) = h
         .call("GET", "/api/v1/teams/acme/audit", Some(&admin), None)
         .await;

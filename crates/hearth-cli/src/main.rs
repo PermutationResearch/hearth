@@ -2,6 +2,7 @@
 
 mod login;
 mod session;
+mod sshcmd;
 
 use std::process::ExitCode;
 
@@ -39,6 +40,14 @@ MACHINES (named <team>/<machine>)
   machine delete <team>/<name>
   machine share <team>/<name> <email> --role viewer|editor|owner
   machine unshare <team>/<name> <email>
+
+SSH (short-lived certificates; nothing to copy onto machines)
+  ssh <team>/<name> [-- command...]     ssh in as root with a fresh 5-minute certificate
+  config ssh [--install]                write an ssh config so plain `ssh <name>.<team>.hearth`,
+                                        scp and VS Code Remote-SSH work; --install adds an
+                                        Include line to the top of ~/.ssh/config (backup kept)
+  cert <name>.<team>.hearth             fetch a certificate (ssh config `Match exec` hook)
+  proxy <name>.<team>.hearth            ssh ProxyCommand used by the above
 
 The session is kept in $XDG_CONFIG_HOME/hearth/session.json (or
 ~/.config/hearth/session.json), readable only by you. Exit status is 0 on
@@ -149,6 +158,35 @@ async fn run(mut args: Vec<String>) -> Result<()> {
                 .request(reqwest::Method::GET, "/api/v1/me", None)
                 .await?;
             print_json(&me);
+            Ok(())
+        }
+        "ssh" => {
+            let target = positional(&mut args, "<team>/<machine>")?;
+            let command = match args.iter().position(|a| a == "--") {
+                Some(i) => args.split_off(i).into_iter().skip(1).collect(),
+                None => std::mem::take(&mut args),
+            };
+            done(&args)?;
+            sshcmd::ssh(&target, &command).await
+        }
+        "cert" => {
+            let target = positional(&mut args, "<machine>.<team>.hearth")?;
+            done(&args)?;
+            sshcmd::cert(&target).await
+        }
+        "proxy" => {
+            let target = positional(&mut args, "<machine>.<team>.hearth")?;
+            done(&args)?;
+            sshcmd::proxy(&target).await
+        }
+        "config" => {
+            let what = positional(&mut args, "what to configure (ssh)")?;
+            let install = take_switch(&mut args, "--install");
+            done(&args)?;
+            if what != "ssh" {
+                return Err(format!("unknown config target {what:?}; only `ssh`"));
+            }
+            println!("{}", sshcmd::config(install)?);
             Ok(())
         }
         "team" => team(args).await,

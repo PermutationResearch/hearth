@@ -23,7 +23,14 @@ in_vm() { # in_vm <shell snippet>
     HEARTH_TEST_DATABASE_URL='host=/var/run/postgresql dbname=postgres' && $1"
 }
 
+ensure_running() {
+  if [ "$(limactl list --format '{{.Status}}' "$VM" 2>/dev/null)" != Running ]; then
+    limactl start "$VM" >/dev/null
+  fi
+}
+
 sync() {
+  ensure_running
   # The VM copy is replaced whole so files deleted on the Mac disappear too.
   (cd "$ROOT" && git ls-files -z --cached --others --exclude-standard \
     | COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata --null -T - -czf -) \

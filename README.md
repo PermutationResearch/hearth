@@ -2,7 +2,7 @@
 
 Self-hosted dev machines: persistent Firecracker microVMs that keep their disk, name and address across stop, start, resize and clone, with a durable agent built in (later slices). The design is in [docs/DESIGN.md](docs/DESIGN.md).
 
-**Status: slice 1 done; slice 2 (control plane) in progress**, see [docs/plans/slice-2-control-plane.md](docs/plans/slice-2-control-plane.md). `hearth-host` manages machines on a single host. `hearth-control` keeps the registry (Postgres), decides every action in one `authorize` function, audits everything, and drives hosts over SSH. People sign in through the organisation's own OIDC provider with `hearth login` (PKCE, loopback redirect) and use the HTTP API through the `hearth` CLI. SSH certificates and wake-on-connect are next. There is no agent, model gateway or browser access yet.
+**Status: slice 1 done; slice 2 (control plane) in progress**, see [docs/plans/slice-2-control-plane.md](docs/plans/slice-2-control-plane.md). `hearth-host` manages machines on a single host. `hearth-control` keeps the registry (Postgres), decides every action in one `authorize` function, audits everything, and drives hosts over SSH. People sign in through the organisation's own OIDC provider with `hearth login` (PKCE, loopback redirect) and use the HTTP API through the `hearth` CLI. Access is by SSH certificate: the control plane's CA signs a five-minute certificate for one machine for anyone allowed `machine.ssh`, and `hearth ssh <team>/<machine>` or plain `ssh <machine>.<team>.hearth` (after `hearth config ssh --install`) uses it. Nothing is copied onto machines when people join or leave. Wake-on-connect and idle stop are next. There is no agent, model gateway or browser access yet.
 
 ## What works in slice 1
 

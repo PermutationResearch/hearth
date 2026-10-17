@@ -20,6 +20,7 @@ pub mod principal;
 pub mod registry;
 pub mod secret;
 pub mod service;
+pub mod sshca;
 pub mod tls;
 
 pub use error::{Error, Result};
