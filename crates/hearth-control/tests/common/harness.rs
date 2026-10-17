@@ -14,7 +14,7 @@ use hearth_control::models::Models;
 use hearth_control::principal::Principal;
 use hearth_control::secret::pkce_challenge;
 use hearth_control::service::{Control, HostEnrollment};
-use hearth_control::threads::Threads;
+use hearth_control::threads::{MachineAccess, Threads};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -41,7 +41,7 @@ impl Harness {
     }
 
     pub async fn with_console(console: Console) -> Harness {
-        Self::with_setup(console, |pool| {
+        Self::with_setup(console, |pool, _| {
             Threads::new(pool, Models::default(), std::time::Duration::from_secs(30))
         })
         .await
@@ -49,12 +49,20 @@ impl Harness {
 
     /// A harness whose thread service `make` builds (models, lease, limits).
     pub async fn with_threads(make: impl FnOnce(deadpool_postgres::Pool) -> Threads) -> Harness {
+        Self::with_setup(Console::Embedded, |pool, _| make(pool)).await
+    }
+
+    /// The same, and `make` also gets the directory holding the user CA
+    /// (`user_ca`, `user_ca.pub`), for a test sshd to trust.
+    pub async fn with_threads_and_keys(
+        make: impl FnOnce(deadpool_postgres::Pool, &std::path::Path) -> Threads,
+    ) -> Harness {
         Self::with_setup(Console::Embedded, make).await
     }
 
     async fn with_setup(
         console: Console,
-        make: impl FnOnce(deadpool_postgres::Pool) -> Threads,
+        make: impl FnOnce(deadpool_postgres::Pool, &std::path::Path) -> Threads,
     ) -> Harness {
         let db = TestDb::new().await;
         let keys = TempDir::new();
@@ -86,13 +94,15 @@ impl Harness {
             12,
         );
         let web = Web::from_public_url(ORIGIN, console).unwrap();
-        let threads = make(db.pool.clone());
+        let threads = make(db.pool.clone(), &keys.0);
         let app = Arc::new(App {
             control,
             auth,
             web,
             threads,
         });
+        let access: Arc<dyn MachineAccess> = app.clone();
+        app.threads.attach(Arc::downgrade(&access));
         let router = router(app.clone());
         Harness {
             db,

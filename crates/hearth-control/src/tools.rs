@@ -1,0 +1,514 @@
+//! The built-in agent's tools (Threads plan T-D2, T-D4, T-D12).
+//!
+//! Each tool is declared *inside* (its effect stays on the thread's machine
+//! or in Hearth's records of the thread) or *outside* (it leaves the machine
+//! through something Hearth holds or pays for), and as *changing* or not.
+//! In the default mode `auto`, inside calls run and outside calls wait for a
+//! person; in `ask`, every changing call waits.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use hearth_agent_tools::ToolDefinition;
+use serde_json::{Value, json};
+use tokio::sync::watch;
+
+use crate::sshexec::{AgentKey, Output, SshTarget, group_script, quote};
+
+/// Characters of a tool result the model sees (head and tail).
+pub const RESULT_CHARS: usize = 30_000;
+/// Files larger than this are not read or edited whole.
+const FILE_BYTES: usize = 2 * 1024 * 1024;
+const DEFAULT_TIMEOUT_SECS: u64 = 120;
+const MAX_TIMEOUT_SECS: u64 = 1800;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Class {
+    Inside,
+    Outside,
+}
+
+impl Class {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Class::Inside => "inside",
+            Class::Outside => "outside",
+        }
+    }
+}
+
+/// What a tool does, for the model and for the approval rule.
+#[derive(Clone)]
+pub struct Spec {
+    pub name: &'static str,
+    pub description: &'static str,
+    pub parameters: Value,
+    pub class: Class,
+    /// Changes something (so `ask` mode waits for it).
+    pub changes: bool,
+    /// Needs the machine (runs over SSH).
+    pub machine: bool,
+}
+
+/// A tool provided by the embedder rather than built in (tests use one to
+/// stand for an outside tool until real ones arrive with the Repos slice).
+#[derive(Clone)]
+pub struct Extra {
+    pub spec: Spec,
+    pub run: ExtraRun,
+}
+
+/// Runs an extra tool: its text, or an error text for the model.
+pub type ExtraRun = Arc<dyn Fn(&Value) -> Result<String, String> + Send + Sync>;
+
+/// Friction the control plane noticed while running a tool (T-D12).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Friction {
+    pub kind: &'static str,
+    pub category: &'static str,
+    pub summary: String,
+    pub detail: String,
+}
+
+/// What a call produced, for the model and the journal.
+#[derive(Clone, Debug)]
+pub struct Outcome {
+    pub text: String,
+    pub is_error: bool,
+    pub cancelled: bool,
+    pub friction: Vec<Friction>,
+}
+
+impl Outcome {
+    pub fn ok(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            is_error: false,
+            cancelled: false,
+            friction: Vec::new(),
+        }
+    }
+
+    pub fn error(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            is_error: true,
+            cancelled: false,
+            friction: Vec::new(),
+        }
+    }
+
+    fn with(mut self, friction: Friction) -> Self {
+        self.friction.push(friction);
+        self
+    }
+}
+
+pub fn builtin() -> Vec<Spec> {
+    vec![
+        Spec {
+            name: "bash",
+            description: "Run a shell command on the machine, in the thread's working directory, and get its exit status and output. Output beyond 30,000 characters is cut in the middle. Commands time out after timeout_secs (default 120, at most 1800); a timeout kills every process the command started.",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "command": {"type": "string", "description": "The command line, run by sh."},
+                    "timeout_secs": {"type": "integer", "minimum": 1, "maximum": MAX_TIMEOUT_SECS}
+                },
+                "required": ["command"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: true,
+            machine: true,
+        },
+        Spec {
+            name: "read_file",
+            description: "Read a text file on the machine. Relative paths are from the working directory. Long files are cut in the middle.",
+            parameters: json!({
+                "type": "object",
+                "properties": {"path": {"type": "string"}},
+                "required": ["path"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: false,
+            machine: true,
+        },
+        Spec {
+            name: "write_file",
+            description: "Write a whole file on the machine, creating its directory if needed. Replaces any existing file.",
+            parameters: json!({
+                "type": "object",
+                "properties": {"path": {"type": "string"}, "content": {"type": "string"}},
+                "required": ["path", "content"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: true,
+            machine: true,
+        },
+        Spec {
+            name: "edit_file",
+            description: "Replace one exact piece of text in a file on the machine. `old` must appear exactly once; include enough surrounding text to make it unique.",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "old": {"type": "string"},
+                    "new": {"type": "string"}
+                },
+                "required": ["path", "old", "new"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: true,
+            machine: true,
+        },
+        Spec {
+            name: "zoom",
+            description: "Open a line of the thread memory: zoom(id, n) gives the two lines of n/2 messages that line id+n was made from; zoom(id, 1) gives message id in full.",
+            parameters: json!({
+                "type": "object",
+                "properties": {"id": {"type": "integer", "minimum": 0}, "n": {"type": "integer", "minimum": 1}},
+                "required": ["id", "n"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: false,
+            machine: false,
+        },
+        Spec {
+            name: "date",
+            description: "When message id of the thread memory was written.",
+            parameters: json!({
+                "type": "object",
+                "properties": {"id": {"type": "integer", "minimum": 0}},
+                "required": ["id"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: false,
+            machine: false,
+        },
+        Spec {
+            name: "papercut",
+            description: "Record friction you hit that the platform should fix: a misleading error, missing or wrong docs, a missing tool, an awkward environment. Not for ordinary failures of your own work. Category: tool, environment, docs, access, model or other.",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "summary": {"type": "string", "maxLength": 500},
+                    "category": {"type": "string", "enum": crate::papercuts::CATEGORIES},
+                    "detail": {"type": "string", "maxLength": 2000}
+                },
+                "required": ["summary", "category"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: false,
+            machine: false,
+        },
+    ]
+}
+
+pub fn definitions(specs: &[Spec]) -> Vec<ToolDefinition> {
+    specs
+        .iter()
+        .map(|s| ToolDefinition::function(s.name, s.description, s.parameters.clone()))
+        .collect()
+}
+
+/// Does this call wait for a person, in this mode?
+pub fn needs_approval(spec: &Spec, mode: &str) -> bool {
+    spec.class == Class::Outside || (mode == "ask" && spec.changes)
+}
+
+/// Run a machine tool. `workdir` is the thread's working directory.
+pub async fn run_machine_tool(
+    key: &AgentKey,
+    target: &SshTarget,
+    workdir: &str,
+    name: &str,
+    args: &Value,
+    cancel: &mut watch::Receiver<bool>,
+) -> Outcome {
+    match name {
+        "bash" => bash(key, target, workdir, args, cancel).await,
+        "read_file" => read_file(key, target, workdir, args, cancel).await,
+        "write_file" => write_file(key, target, workdir, args, cancel).await,
+        "edit_file" => edit_file(key, target, workdir, args, cancel).await,
+        other => Outcome::error(format!("no machine tool {other}")),
+    }
+}
+
+fn text_arg<'a>(args: &'a Value, name: &str) -> Result<&'a str, Outcome> {
+    args.get(name)
+        .and_then(Value::as_str)
+        .ok_or_else(|| Outcome::error(format!("missing string argument `{name}`")))
+}
+
+async fn bash(
+    key: &AgentKey,
+    target: &SshTarget,
+    workdir: &str,
+    args: &Value,
+    cancel: &mut watch::Receiver<bool>,
+) -> Outcome {
+    let command = match text_arg(args, "command") {
+        Ok(c) => c,
+        Err(e) => return e,
+    };
+    let timeout = args
+        .get("timeout_secs")
+        .and_then(Value::as_u64)
+        .unwrap_or(DEFAULT_TIMEOUT_SECS)
+        .clamp(1, MAX_TIMEOUT_SECS);
+    let output = match key
+        .run(
+            target,
+            &group_script(workdir, command),
+            None,
+            Duration::from_secs(timeout),
+            cancel,
+        )
+        .await
+    {
+        Ok(o) => o,
+        Err(e) => return runner_failed(&e.to_string()),
+    };
+    if output.ssh_failed() {
+        return runner_failed(&String::from_utf8_lossy(&output.stderr));
+    }
+    let mut outcome = Outcome {
+        text: describe(&output, timeout),
+        is_error: output.status != Some(0),
+        cancelled: output.cancelled,
+        friction: Vec::new(),
+    };
+    if output.timed_out {
+        outcome.text.push_str(&format!(
+            "\n[timed out after {timeout} s; every process the command started was killed]"
+        ));
+    }
+    if outcome.text.chars().count() > RESULT_CHARS || output.dropped > 0 {
+        outcome = outcome.with(Friction {
+            kind: "output_cut",
+            category: "tool",
+            summary: "bash output was cut at the cap".into(),
+            detail: format!("command: {}", cut(command, 300)),
+        });
+    }
+    outcome.text = hearth_optchat::cap_text(&outcome.text, RESULT_CHARS);
+    outcome
+}
+
+fn describe(output: &Output, _timeout: u64) -> String {
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let mut text = match output.status {
+        Some(code) => format!("exit {code}\n"),
+        None if output.cancelled => "cancelled\n".to_owned(),
+        None => "killed\n".to_owned(),
+    };
+    if !stdout.is_empty() {
+        text.push_str(&stdout);
+        if !stdout.ends_with('\n') {
+            text.push('\n');
+        }
+    }
+    if !stderr.is_empty() {
+        text.push_str("[stderr]\n");
+        text.push_str(&stderr);
+    }
+    if output.dropped > 0 {
+        text.push_str(&format!(
+            "\n[{} more bytes of output were dropped]",
+            output.dropped
+        ));
+    }
+    text
+}
+
+async fn read_raw(
+    key: &AgentKey,
+    target: &SshTarget,
+    workdir: &str,
+    path: &str,
+    cancel: &mut watch::Receiver<bool>,
+) -> Result<Vec<u8>, Outcome> {
+    let script = format!(
+        "cd -- {} && size=$(wc -c < {p}) && if [ \"$size\" -gt {FILE_BYTES} ]; then echo \"hearth: file is $size bytes\" >&2; exit 3; fi && cat -- {p}",
+        quote(workdir),
+        p = quote(path)
+    );
+    let output = key
+        .run(target, &script, None, Duration::from_secs(60), cancel)
+        .await
+        .map_err(|e| runner_failed(&e.to_string()))?;
+    if output.ssh_failed() {
+        return Err(runner_failed(&String::from_utf8_lossy(&output.stderr)));
+    }
+    if output.status != Some(0) {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(Outcome::error(format!(
+            "cannot read {path}: {}",
+            stderr.trim()
+        )));
+    }
+    Ok(output.stdout)
+}
+
+async fn read_file(
+    key: &AgentKey,
+    target: &SshTarget,
+    workdir: &str,
+    args: &Value,
+    cancel: &mut watch::Receiver<bool>,
+) -> Outcome {
+    let path = match text_arg(args, "path") {
+        Ok(p) => p,
+        Err(e) => return e,
+    };
+    match read_raw(key, target, workdir, path, cancel).await {
+        Ok(bytes) => match String::from_utf8(bytes) {
+            Ok(text) => Outcome::ok(hearth_optchat::cap_text(&text, RESULT_CHARS)),
+            Err(_) => Outcome::error(format!("{path} is not UTF-8 text")),
+        },
+        Err(e) => e,
+    }
+}
+
+async fn write_raw(
+    key: &AgentKey,
+    target: &SshTarget,
+    workdir: &str,
+    path: &str,
+    content: Vec<u8>,
+    cancel: &mut watch::Receiver<bool>,
+) -> Result<(), Outcome> {
+    let script = format!(
+        "cd -- {w} && d=$(dirname -- {p}) && mkdir -p -- \"$d\" && t=$(mktemp \"$d/.hearth-XXXXXX\") && cat > \"$t\" && mv -f -- \"$t\" {p}",
+        w = quote(workdir),
+        p = quote(path)
+    );
+    let output = key
+        .run(
+            target,
+            &script,
+            Some(content),
+            Duration::from_secs(60),
+            cancel,
+        )
+        .await
+        .map_err(|e| runner_failed(&e.to_string()))?;
+    if output.ssh_failed() {
+        return Err(runner_failed(&String::from_utf8_lossy(&output.stderr)));
+    }
+    if output.status != Some(0) {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(Outcome::error(format!(
+            "cannot write {path}: {}",
+            stderr.trim()
+        )));
+    }
+    Ok(())
+}
+
+async fn write_file(
+    key: &AgentKey,
+    target: &SshTarget,
+    workdir: &str,
+    args: &Value,
+    cancel: &mut watch::Receiver<bool>,
+) -> Outcome {
+    let (path, content) = match (text_arg(args, "path"), text_arg(args, "content")) {
+        (Ok(p), Ok(c)) => (p, c),
+        (Err(e), _) | (_, Err(e)) => return e,
+    };
+    match write_raw(
+        key,
+        target,
+        workdir,
+        path,
+        content.as_bytes().to_vec(),
+        cancel,
+    )
+    .await
+    {
+        Ok(()) => Outcome::ok(format!("wrote {} bytes to {path}", content.len())),
+        Err(e) => e,
+    }
+}
+
+async fn edit_file(
+    key: &AgentKey,
+    target: &SshTarget,
+    workdir: &str,
+    args: &Value,
+    cancel: &mut watch::Receiver<bool>,
+) -> Outcome {
+    let (path, old, new) = match (
+        text_arg(args, "path"),
+        text_arg(args, "old"),
+        text_arg(args, "new"),
+    ) {
+        (Ok(p), Ok(o), Ok(n)) => (p, o, n),
+        (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => return e,
+    };
+    if old.is_empty() {
+        return Outcome::error("`old` must not be empty");
+    }
+    let bytes = match read_raw(key, target, workdir, path, cancel).await {
+        Ok(b) => b,
+        Err(e) => return e,
+    };
+    let Ok(text) = String::from_utf8(bytes) else {
+        return Outcome::error(format!("{path} is not UTF-8 text"));
+    };
+    let matches = text.matches(old).count();
+    if matches != 1 {
+        let (kind, said) = if matches == 0 {
+            (
+                "edit_no_match",
+                format!("`old` does not appear in {path}; read the file and copy the text exactly"),
+            )
+        } else {
+            (
+                "edit_many_matches",
+                format!(
+                    "`old` appears {matches} times in {path}; include more surrounding text so it appears once"
+                ),
+            )
+        };
+        return Outcome::error(said.clone()).with(Friction {
+            kind,
+            category: "tool",
+            summary: if matches == 0 {
+                "edit_file found no match".into()
+            } else {
+                "edit_file matched several places".into()
+            },
+            detail: said,
+        });
+    }
+    let updated = text.replacen(old, new, 1);
+    match write_raw(key, target, workdir, path, updated.into_bytes(), cancel).await {
+        Ok(()) => Outcome::ok(format!("edited {path}")),
+        Err(e) => e,
+    }
+}
+
+/// The SSH connection itself failed: the call did not run.
+pub fn runner_failed(why: &str) -> Outcome {
+    let why = why.trim();
+    Outcome::error(format!("could not reach the machine: {}", cut(why, 500))).with(Friction {
+        kind: "ssh",
+        category: "environment",
+        summary: "the control plane could not reach the machine over SSH".into(),
+        detail: cut(why, 1500),
+    })
+}
+
+pub fn cut(text: &str, chars: usize) -> String {
+    text.chars().take(chars).collect()
+}

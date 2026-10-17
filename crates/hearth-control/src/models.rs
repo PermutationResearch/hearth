@@ -99,6 +99,8 @@ pub struct Usage {
 #[derive(Clone, Debug)]
 pub struct Reply {
     pub text: String,
+    /// Tools the model asked to call, in order.
+    pub tool_calls: Vec<hearth_agent_transport::ProviderToolCall>,
     pub usage: Usage,
     pub truncated: bool,
 }
@@ -179,13 +181,30 @@ impl Model {
         idempotency_key: &str,
         on_delta: &mut (dyn FnMut(&str) + Send),
     ) -> std::result::Result<Reply, String> {
-        let (events, mut stream) = EventSink::channel(idempotency_key.to_owned());
-        let attempt = ProviderAttempt {
-            messages: vec![
+        self.converse(
+            vec![
                 ChatMessage::text(ChatRole::System, system),
                 ChatMessage::text(ChatRole::User, user),
             ],
-            tools: Vec::new(),
+            Vec::new(),
+            idempotency_key,
+            on_delta,
+        )
+        .await
+    }
+
+    /// One model call over a whole conversation, with tools on offer.
+    pub async fn converse(
+        &self,
+        messages: Vec<ChatMessage>,
+        tools: Vec<hearth_agent_tools::ToolDefinition>,
+        idempotency_key: &str,
+        on_delta: &mut (dyn FnMut(&str) + Send),
+    ) -> std::result::Result<Reply, String> {
+        let (events, mut stream) = EventSink::channel(idempotency_key.to_owned());
+        let attempt = ProviderAttempt {
+            messages,
+            tools,
             detached_call_ids: Vec::new(),
             tool_choice: ToolChoice::Auto,
             recovery_capability: RecoveryCapability::ReconcileOnly,
@@ -215,6 +234,7 @@ impl Model {
         let response = result.map_err(|e| format!("{e:?}"))?;
         Ok(Reply {
             text: response.message,
+            tool_calls: response.tool_calls,
             usage: self.usage(response.provider_usage.as_ref()),
             truncated: response.output_truncated,
         })

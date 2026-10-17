@@ -30,7 +30,8 @@ use crate::hostrpc::HostRpc;
 use crate::principal::Principal;
 use crate::secret::constant_time_eq;
 use crate::service::{AuditFilter, Control, MachineResize, NewMachine};
-use crate::threads::{Live, NewThread, Threads};
+use crate::service::{IssuedCertificate, TunnelTicket};
+use crate::threads::{Live, MachineAccess, NewThread, Threads};
 
 pub struct App<R: HostRpc, P: IdentityProvider> {
     pub control: Control<R>,
@@ -189,6 +190,23 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .route(
             "/api/v1/threads/{id}/model-calls",
             get(thread_model_calls::<R, P>),
+        )
+        .route(
+            "/api/v1/threads/{id}/tool-calls",
+            get(thread_tool_calls::<R, P>),
+        )
+        .route(
+            "/api/v1/threads/{id}/tool-calls/{call}/approve",
+            post(approve_tool::<R, P>),
+        )
+        .route(
+            "/api/v1/threads/{id}/tool-calls/{call}/deny",
+            post(deny_tool::<R, P>),
+        )
+        .route("/api/v1/teams/{team}/papercuts", get(papercuts::<R, P>))
+        .route(
+            "/api/v1/teams/{team}/papercuts/{id}/resolve",
+            post(resolve_papercut::<R, P>),
         )
         .route("/auth/web/login", get(web_login::<R, P>))
         .route("/auth/web/logout", post(web_logout::<R, P>))
@@ -974,6 +992,12 @@ struct CreateThreadBody {
     model: Option<String>,
     #[serde(default)]
     token_budget: Option<i64>,
+    #[serde(default)]
+    mode: Option<String>,
+    #[serde(default)]
+    workdir: Option<String>,
+    #[serde(default)]
+    verify: Option<String>,
 }
 
 async fn create_thread<R: HostRpc, P: IdentityProvider>(
@@ -995,6 +1019,9 @@ async fn create_thread<R: HostRpc, P: IdentityProvider>(
                 title: req.title,
                 model: req.model,
                 token_budget: req.token_budget,
+                mode: req.mode,
+                workdir: req.workdir,
+                verify: req.verify,
             },
         )
         .await?;
@@ -1023,11 +1050,23 @@ async fn show_thread<R: HostRpc, P: IdentityProvider>(
     Ok(Json(json!(app.threads.show(&app.control, &who, id).await?)))
 }
 
+/// Each field is changed only when present; `"token_budget": null` removes
+/// the budget.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PatchThreadBody {
-    /// `null` for no budget.
-    token_budget: Option<i64>,
+    #[serde(default, deserialize_with = "present")]
+    token_budget: Option<Option<i64>>,
+    #[serde(default)]
+    mode: Option<String>,
+}
+
+fn present<'de, D, T>(d: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(d).map(Some)
 }
 
 async fn patch_thread<R: HostRpc, P: IdentityProvider>(
@@ -1037,11 +1076,21 @@ async fn patch_thread<R: HostRpc, P: IdentityProvider>(
     Json(req): Json<PatchThreadBody>,
 ) -> ApiResult<Json<Value>> {
     let who = principal(&app, &headers).await?;
-    Ok(Json(json!(
-        app.threads
-            .set_budget(&app.control, &who, id, req.token_budget)
-            .await?
-    )))
+    if req.token_budget.is_none() && req.mode.is_none() {
+        return Err(Error::Invalid("nothing to change: send token_budget or mode".into()).into());
+    }
+    let mut thread = None;
+    if let Some(mode) = &req.mode {
+        thread = Some(app.threads.set_mode(&app.control, &who, id, mode).await?);
+    }
+    if let Some(budget) = req.token_budget {
+        thread = Some(
+            app.threads
+                .set_budget(&app.control, &who, id, budget)
+                .await?,
+        );
+    }
+    Ok(Json(json!(thread)))
 }
 
 #[derive(Deserialize)]
@@ -1082,6 +1131,106 @@ async fn thread_model_calls<R: HostRpc, P: IdentityProvider>(
     Ok(Json(json!(
         app.threads.model_calls(&app.control, &who, id).await?
     )))
+}
+
+async fn thread_tool_calls<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.threads.tool_calls(&app.control, &who, id).await?
+    )))
+}
+
+async fn approve_tool<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((id, call)): Path<(uuid::Uuid, String)>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.threads
+        .decide(&app.control, &who, id, &call, true)
+        .await?;
+    Ok(StatusCode::ACCEPTED)
+}
+
+async fn deny_tool<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((id, call)): Path<(uuid::Uuid, String)>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.threads
+        .decide(&app.control, &who, id, &call, false)
+        .await?;
+    Ok(StatusCode::ACCEPTED)
+}
+
+#[derive(Deserialize)]
+struct PapercutQuery {
+    #[serde(default)]
+    all: bool,
+}
+
+async fn papercuts<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+    Query(q): Query<PapercutQuery>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.control.papercuts(&who, &team, q.all).await?
+    )))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ResolveBody {
+    note: String,
+}
+
+async fn resolve_papercut<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, id)): Path<(String, i64)>,
+    Json(req): Json<ResolveBody>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.control
+        .resolve_papercut(&who, &team, id, &req.note)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// The thread runner reaches machines the way a person's tunnel does, as
+/// the thread's starter.
+#[async_trait::async_trait]
+impl<R: HostRpc + 'static, P: IdentityProvider + 'static> MachineAccess for App<R, P> {
+    async fn open(
+        &self,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+    ) -> crate::Result<TunnelTicket> {
+        self.control.open_tunnel(who, team, machine).await
+    }
+
+    async fn certificate(
+        &self,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        public_key: &str,
+        thread: uuid::Uuid,
+        call: &str,
+    ) -> crate::Result<IssuedCertificate> {
+        self.control
+            .issue_agent_certificate(who, team, machine, public_key, thread, call)
+            .await
+    }
 }
 
 #[derive(Deserialize)]

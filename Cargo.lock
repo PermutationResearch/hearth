@@ -1011,11 +1011,13 @@ dependencies = [
 name = "hearth-control"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum",
  "deadpool-postgres",
  "futures-util",
  "hearth-agent-core",
  "hearth-agent-provider-http",
+ "hearth-agent-tools",
  "hearth-agent-transport",
  "hearth-host",
  "hearth-optchat",

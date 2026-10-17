@@ -1,0 +1,1136 @@
+//! Threads: the built-in agent's conversations (docs/plans/slice-threads.md).
+//!
+//! A thread lives here, in the control plane, as an append-only journal
+//! (`thread_events`, whose `seq` clients resume from) and an OptChat memory
+//! (what the model sees). A person's message starts a *run*:
+//!
+//! 1. wait until the memory's view is summarized (`turn.started` records it);
+//! 2. ask the model, with the view, the message and the run's steps so far,
+//!    and the tools on offer; stream its text to everyone attached;
+//! 3. run the tools it asks for in the machine, over SSH (`sshexec`): in the
+//!    default mode `auto` calls that stay inside the machine run at once and
+//!    calls that leave it wait for a person; `ask` waits for every change;
+//! 4. repeat until it answers without tools; if the thread has a `verify`
+//!    command, run it, and send a failure back as a correction;
+//! 5. record the answer, the memory entries and the end in one transaction.
+//!
+//! Every step after (2) is rebuilt from the journal, so a run waiting for
+//! approval, cancelled, or cut short by a restart resumes from the same
+//! place. A run holds a lease on the thread row, renewed while it works; a
+//! control plane that finds an expired lease takes the run over. A tool call
+//! that was running when its control plane stopped is never run again: it
+//! becomes *uncertain* and the model is told so. Every model call is in the
+//! ledger, attempts that died included.
+
+use std::collections::HashMap;
+use std::net::SocketAddr;
+use std::sync::{Arc, Mutex as StdMutex, OnceLock, Weak};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use hearth_agent_transport::{ChatMessage, ChatRole, ProviderToolCall};
+use hearth_optchat::{
+    FALLBACK_AFTER_FAILURES, Limits, LogEntry, MessageKind, Part, Tree, Zoom, prompts,
+};
+use serde::Serialize;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use tokio::sync::{broadcast, watch};
+use tokio::task::JoinHandle;
+use tokio_postgres::GenericClient;
+use uuid::Uuid;
+
+use crate::authz::Action;
+use crate::hostrpc::HostRpc;
+use crate::ledger::{self, CallFor};
+use crate::memory;
+use crate::models::{Model, Models};
+use crate::papercuts::{self, Sighting};
+use crate::principal::Principal;
+use crate::service::{Control, IssuedCertificate, TunnelTicket};
+use crate::sshexec::{AgentKey, SshTarget, group_script};
+use crate::tools::{self, Extra, Friction, Outcome, Spec};
+use crate::{Error, Result};
+
+mod calls;
+mod journal;
+mod run;
+
+use calls::*;
+use journal::*;
+
+/// What the agent is told before its memory. `{workdir}` and `{verify}` are
+/// the thread's own; the text is stable for the life of a thread (it heads
+/// the cached prefix) and its digest is the thread's profile.
+const SYSTEM: &str = "You are the built-in agent of Hearth, a self-hosted platform of persistent \
+development machines. You work for the people of one team, in a thread that belongs to one of \
+their machines, and you act on that machine through your tools. Commands and relative paths \
+start in {workdir}. If that directory has an AGENTS.md, read it first: it says how the project \
+builds and tests. Do the work, check it the way the project checks things, and say plainly what \
+you did and what you did not verify.{verify}";
+
+/// Model calls one run may make before it gives up.
+const MAX_STEPS: usize = 40;
+/// Failed `verify` runs before the run gives up.
+const VERIFY_ATTEMPTS: usize = 3;
+const VERIFY_TIMEOUT: Duration = Duration::from_secs(600);
+/// Characters of a tool result kept in the thread memory.
+const MEMORY_TOOL_CHARS: usize = 2000;
+const UNCERTAIN: &str = "The control plane stopped while this call was running, so its result is \
+unknown and it was not run again. Check the machine's state before relying on it.";
+
+/// Live updates for attached clients: stored events (with their `seq`) and
+/// the model's text as it streams (not stored; the final message is).
+#[derive(Clone, Debug, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Live {
+    Event(StoredEvent),
+    Delta { text: String },
+}
+
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct StoredEvent {
+    pub seq: i64,
+    pub at_unix: i64,
+    pub actor_kind: String,
+    pub actor_user: Option<Uuid>,
+    pub kind: String,
+    pub payload: Value,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Thread {
+    pub id: Uuid,
+    pub team_id: Uuid,
+    pub machine_id: Uuid,
+    pub started_by: Uuid,
+    pub title: String,
+    pub model: String,
+    pub mode: String,
+    pub state: String,
+    pub token_budget: Option<i64>,
+    pub tokens_used: i64,
+    pub created_at_unix: i64,
+    pub updated_at_unix: i64,
+    pub workdir: String,
+    pub verify: Option<String>,
+}
+
+const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model, mode, state, \
+    token_budget, tokens_used, extract(epoch FROM created_at)::bigint, \
+    extract(epoch FROM updated_at)::bigint, workdir, verify";
+
+impl Thread {
+    fn from_row(row: &tokio_postgres::Row) -> Thread {
+        Thread {
+            id: row.get(0),
+            team_id: row.get(1),
+            machine_id: row.get(2),
+            started_by: row.get(3),
+            title: row.get(4),
+            model: row.get(5),
+            mode: row.get(6),
+            state: row.get(7),
+            token_budget: row.get(8),
+            tokens_used: row.get(9),
+            created_at_unix: row.get(10),
+            updated_at_unix: row.get(11),
+            workdir: row.get(12),
+            verify: row.get(13),
+        }
+    }
+
+    /// The thread acts as the person who started it.
+    fn starter(&self) -> Principal {
+        Principal::User {
+            id: self.started_by,
+            instance_admin: false,
+        }
+    }
+
+    fn system(&self) -> String {
+        let verify = match &self.verify {
+            Some(command) => format!(
+                " When you say you are done, Hearth runs `{command}` in {}; if it fails you get its \
+                 output and carry on.",
+                self.workdir
+            ),
+            None => String::new(),
+        };
+        format!(
+            "{}\n\n{}",
+            SYSTEM
+                .replace("{workdir}", &self.workdir)
+                .replace("{verify}", &verify),
+            prompts::VIEW_DOC
+        )
+    }
+}
+
+/// One API call starts an agent: this is the whole definition.
+pub struct NewThread {
+    pub message: String,
+    pub title: Option<String>,
+    pub model: Option<String>,
+    pub token_budget: Option<i64>,
+    /// `auto` (default) or `ask` (T-D4).
+    pub mode: Option<String>,
+    /// Where tools run (default `/root`).
+    pub workdir: Option<String>,
+    /// A command whose success means the work is done.
+    pub verify: Option<String>,
+}
+
+/// Terminal journal kinds: a run ends with exactly one.
+const TERMINAL: [&str; 4] = [
+    "turn.completed",
+    "turn.failed",
+    "turn.cancelled",
+    "turn.stopped",
+];
+
+/// How the runner reaches machines: wake one and count it as in use (as the
+/// thread's starter, so their access is checked on every call), and sign the
+/// agent key for it. `App` implements this over `Control`.
+#[async_trait::async_trait]
+pub trait MachineAccess: Send + Sync {
+    async fn open(&self, who: &Principal, team: &str, machine: &str) -> Result<TunnelTicket>;
+    async fn certificate(
+        &self,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        public_key: &str,
+        thread: Uuid,
+        call: &str,
+    ) -> Result<IssuedCertificate>;
+}
+
+/// Send every machine's SSH somewhere else (tests: a local sshd).
+#[derive(Clone, Debug)]
+pub struct SshOverride {
+    pub addr: SocketAddr,
+    pub user: String,
+    pub host_key: String,
+}
+
+#[derive(Clone)]
+pub struct Threads {
+    inner: Arc<Inner>,
+}
+
+struct Inner {
+    pool: deadpool_postgres::Pool,
+    models: Models,
+    /// This process, as a lease owner and ledger owner.
+    instance: String,
+    lease: Duration,
+    limits: Limits,
+    hub: StdMutex<HashMap<Uuid, broadcast::Sender<Live>>>,
+    runs: StdMutex<HashMap<Uuid, RunHandle>>,
+    next_run: std::sync::atomic::AtomicU64,
+    access: OnceLock<Weak<dyn MachineAccess>>,
+    agent_key: Option<AgentKey>,
+    ssh_user: String,
+    ssh_override: Option<SshOverride>,
+    extras: Vec<Extra>,
+}
+
+struct RunHandle {
+    /// Which run this is: a run that ends removes its own handle only, not
+    /// one a decision started after it.
+    token: u64,
+    cancel: watch::Sender<Option<Principal>>,
+    task: Option<JoinHandle<()>>,
+}
+
+/// Why a run stopped, and the state it leaves the thread in.
+enum Ending {
+    /// Answered; already recorded in the same transaction as the answer.
+    Completed,
+    Failed(String),
+    Cancelled(Option<Principal>),
+    BudgetStopped,
+    /// A call waits for a person; the run is open, the thread holds nothing
+    /// (recorded with the pause).
+    WaitingApproval,
+    /// A person cancelled a run that waits for approval: ends it only if it
+    /// still waits (an approval may have won).
+    CancelledWaiting(Option<Principal>),
+    /// The thread's starter can no longer use the machine.
+    AccessLost(String),
+    /// Nothing was open (it ended before the lease was let go).
+    Nothing,
+}
+
+/// The run in progress: the message that started it and, once the view was
+/// built, everything recorded since.
+struct OpenRun {
+    text: String,
+    started_seq: Option<i64>,
+    events: Vec<StoredEvent>,
+}
+
+impl Threads {
+    pub fn new(pool: deadpool_postgres::Pool, models: Models, lease: Duration) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                pool,
+                models,
+                instance: format!("control-{}", Uuid::new_v4().simple()),
+                lease,
+                limits: Limits::default(),
+                hub: StdMutex::new(HashMap::new()),
+                runs: StdMutex::new(HashMap::new()),
+                next_run: std::sync::atomic::AtomicU64::new(1),
+                access: OnceLock::new(),
+                agent_key: None,
+                ssh_user: "root".into(),
+                ssh_override: None,
+                extras: Vec::new(),
+            }),
+        }
+    }
+
+    fn configure(self, change: impl FnOnce(&mut Inner)) -> Self {
+        let mut inner = Arc::try_unwrap(self.inner)
+            .unwrap_or_else(|_| panic!("configure the thread service before sharing it"));
+        change(&mut inner);
+        Self {
+            inner: Arc::new(inner),
+        }
+    }
+
+    /// The same, with smaller memory limits (tests).
+    pub fn with_limits(self, limits: Limits) -> Self {
+        self.configure(|i| i.limits = limits)
+    }
+
+    /// The control plane's agent key (`state_dir/agent_ed25519`).
+    pub fn with_agent_key(self, key: AgentKey) -> Self {
+        self.configure(|i| i.agent_key = Some(key))
+    }
+
+    pub fn with_ssh_override(self, target: SshOverride) -> Self {
+        self.configure(|i| i.ssh_override = Some(target))
+    }
+
+    /// A tool beyond the built-in ones (tests stand one up as an outside
+    /// tool until real ones arrive).
+    #[doc(hidden)]
+    pub fn with_extra_tool(self, extra: Extra) -> Self {
+        self.configure(|i| i.extras.push(extra))
+    }
+
+    /// Give the runner its way to the machines. Weak: the access owns this
+    /// service.
+    pub fn attach(&self, access: Weak<dyn MachineAccess>) {
+        let _ = self.inner.access.set(access);
+    }
+
+    pub fn instance(&self) -> &str {
+        &self.inner.instance
+    }
+
+    fn specs(&self) -> Vec<Spec> {
+        let mut specs = tools::builtin();
+        specs.extend(self.inner.extras.iter().map(|e| e.spec.clone()));
+        specs
+    }
+
+    // ---- requests ---------------------------------------------------------
+
+    pub async fn create<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        new: NewThread,
+    ) -> Result<Thread> {
+        let user = who
+            .user_id()
+            .ok_or_else(|| Error::Denied("only people start threads".into()))?;
+        let (machine, _host, target) = control
+            .machine_for(who, team, machine, Action::CreateThread)
+            .await?;
+        let model = match &new.model {
+            Some(name) => name.clone(),
+            None => self
+                .inner
+                .models
+                .default_name()
+                .ok_or_else(|| Error::Invalid("no model is configured for threads".into()))?
+                .to_owned(),
+        };
+        if self.inner.models.get(&model).is_none() {
+            return Err(Error::Invalid(format!("no model named {model}")));
+        }
+        check_message(&new.message)?;
+        if new.token_budget.is_some_and(|b| b <= 0) {
+            return Err(Error::Invalid("token_budget must be positive".into()));
+        }
+        let mode = new.mode.unwrap_or_else(|| "auto".into());
+        check_mode(&mode)?;
+        let workdir = new.workdir.unwrap_or_else(|| "/root".into());
+        if !workdir.starts_with('/') || workdir.len() > 1024 || workdir.contains('\0') {
+            return Err(Error::Invalid("workdir is an absolute path".into()));
+        }
+        if let Some(verify) = &new.verify
+            && (verify.trim().is_empty() || verify.len() > 4096)
+        {
+            return Err(Error::Invalid(
+                "verify is a command of 1 to 4096 bytes".into(),
+            ));
+        }
+        let title = new
+            .title
+            .unwrap_or_else(|| title_from(&new.message))
+            .trim()
+            .to_owned();
+        if title.is_empty() || title.chars().count() > 200 {
+            return Err(Error::Invalid("a title has 1 to 200 characters".into()));
+        }
+        let id = Uuid::new_v4();
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        tx.execute(
+            "INSERT INTO threads (id, team_id, machine_id, started_by, title, model, token_budget,
+                                  profile_digest, mode, workdir, verify)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+            &[
+                &id,
+                &target.team.expect("machine_for sets the team"),
+                &machine.id,
+                &user,
+                &title,
+                &model,
+                &new.token_budget,
+                &profile_digest(),
+                &mode,
+                &workdir,
+                &new.verify,
+            ],
+        )
+        .await?;
+        let created = insert_event(
+            &*tx,
+            id,
+            who,
+            "thread.created",
+            json!({
+                "title": title, "model": model, "mode": mode, "token_budget": new.token_budget,
+                "workdir": workdir, "verify": new.verify,
+            }),
+        )
+        .await?;
+        tx.commit().await?;
+        self.publish(id, Live::Event(created));
+        control
+            .record_ok(
+                who,
+                Action::CreateThread,
+                target.team,
+                Some(machine.id),
+                json!({"thread": id}),
+            )
+            .await?;
+        self.start_run(id, who, &new.message).await?;
+        self.thread(id).await
+    }
+
+    /// A person's message: starts a run unless one is open.
+    pub async fn message<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+        text: &str,
+    ) -> Result<()> {
+        let thread = self
+            .authorized(control, who, id, Action::MessageThread)
+            .await?;
+        check_message(text)?;
+        self.start_run(id, who, text).await?;
+        control
+            .record_ok(
+                who,
+                Action::MessageThread,
+                Some(thread.team_id),
+                Some(thread.machine_id),
+                json!({"thread": id}),
+            )
+            .await
+    }
+
+    /// Cancel the open run: a running one stops (and kills a running
+    /// command); one waiting for approval ends.
+    pub async fn cancel<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+    ) -> Result<()> {
+        let thread = self
+            .authorized(control, who, id, Action::CancelThread)
+            .await?;
+        let sent = {
+            let runs = self.inner.runs.lock().unwrap();
+            runs.get(&id)
+                .map(|run| run.cancel.send(Some(who.clone())).is_ok())
+        };
+        if sent != Some(true) {
+            if thread.state != "waiting_approval" {
+                return Err(Error::Conflict("no turn is running in this thread".into()));
+            }
+            self.end_waiting(&thread, who).await?;
+        } else if self.thread(id).await?.state == "waiting_approval" {
+            // The run paused as the cancel was sent; whichever of us gets
+            // there first ends the pause.
+            match self.end_waiting(&thread, who).await {
+                Ok(()) | Err(Error::Conflict(_)) => {}
+                Err(err) => return Err(err),
+            }
+        }
+        control
+            .record_ok(
+                who,
+                Action::CancelThread,
+                Some(thread.team_id),
+                Some(thread.machine_id),
+                json!({"thread": id}),
+            )
+            .await
+    }
+
+    /// Change the token budget; a thread stopped by its budget can go on.
+    pub async fn set_budget<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+        budget: Option<i64>,
+    ) -> Result<Thread> {
+        let thread = self
+            .authorized(control, who, id, Action::MessageThread)
+            .await?;
+        if budget.is_some_and(|b| b <= 0) {
+            return Err(Error::Invalid("token_budget must be positive".into()));
+        }
+        {
+            let mut client = self.inner.pool.get().await?;
+            let tx = client.transaction().await?;
+            lock(&*tx, id).await?;
+            tx.execute(
+                "UPDATE threads SET token_budget = $2, updated_at = clock_timestamp(),
+                        state = CASE WHEN state = 'waiting_budget' THEN 'idle' ELSE state END
+                  WHERE id = $1",
+                &[&id, &budget],
+            )
+            .await?;
+            let event = insert_event(
+                &*tx,
+                id,
+                who,
+                "thread.budget",
+                json!({"token_budget": budget}),
+            )
+            .await?;
+            tx.commit().await?;
+            self.publish(id, Live::Event(event));
+        }
+        control
+            .record_ok(
+                who,
+                Action::MessageThread,
+                Some(thread.team_id),
+                Some(thread.machine_id),
+                json!({"thread": id, "token_budget": budget}),
+            )
+            .await?;
+        self.thread(id).await
+    }
+
+    /// Change the mode (T-D4). People only: the agent has no tool for it.
+    pub async fn set_mode<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+        mode: &str,
+    ) -> Result<Thread> {
+        let thread = self
+            .authorized(control, who, id, Action::SetThreadMode)
+            .await?;
+        check_mode(mode)?;
+        {
+            let mut client = self.inner.pool.get().await?;
+            let tx = client.transaction().await?;
+            lock(&*tx, id).await?;
+            tx.execute(
+                "UPDATE threads SET mode = $2, updated_at = clock_timestamp() WHERE id = $1",
+                &[&id, &mode],
+            )
+            .await?;
+            let event = insert_event(&*tx, id, who, "thread.mode", json!({"mode": mode})).await?;
+            tx.commit().await?;
+            self.publish(id, Live::Event(event));
+        }
+        control
+            .record_ok(
+                who,
+                Action::SetThreadMode,
+                Some(thread.team_id),
+                Some(thread.machine_id),
+                json!({"thread": id, "mode": mode}),
+            )
+            .await?;
+        self.thread(id).await
+    }
+
+    /// Decide a call that waits for approval. The first decision wins; the
+    /// run continues from there (an approved call runs exactly once, a
+    /// denied one goes back to the model as denied).
+    pub async fn decide<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+        call_id: &str,
+        approve: bool,
+    ) -> Result<()> {
+        let action = if approve {
+            Action::ApproveTool
+        } else {
+            Action::DenyTool
+        };
+        let thread = self.authorized(control, who, id, action).await?;
+        let user = who
+            .user_id()
+            .ok_or_else(|| Error::Denied("only people decide tool calls".into()))?;
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        let state: String = tx
+            .query_one("SELECT state FROM threads WHERE id = $1 FOR UPDATE", &[&id])
+            .await?
+            .get(0);
+        let call = tx
+            .query_opt(
+                "SELECT state, tool FROM thread_tool_calls WHERE thread_id = $1 AND call_id = $2",
+                &[&id, &call_id],
+            )
+            .await?
+            .ok_or_else(|| Error::NotFound(format!("no tool call {call_id} in this thread")))?;
+        let call_state: String = call.get(0);
+        let tool: String = call.get(1);
+        if call_state != "pending_approval" || state != "waiting_approval" {
+            return Err(Error::Conflict(format!(
+                "tool call {call_id} is not waiting for a decision (it is {call_state})"
+            )));
+        }
+        let decided = if approve { "approved" } else { "denied" };
+        tx.execute(
+            "UPDATE thread_tool_calls SET state = $3, decided_by = $4, decided_at = clock_timestamp()
+              WHERE thread_id = $1 AND call_id = $2",
+            &[&id, &call_id, &decided, &user],
+        )
+        .await?;
+        let mut events = vec![
+            insert_event(
+                &*tx,
+                id,
+                who,
+                if approve {
+                    "tool.approved"
+                } else {
+                    "tool.denied"
+                },
+                json!({"call_id": call_id, "tool": tool}),
+            )
+            .await?,
+        ];
+        if !approve {
+            let email: Option<String> = tx
+                .query_opt("SELECT email FROM users WHERE id = $1", &[&user])
+                .await?
+                .and_then(|r| r.get(0));
+            let result = insert_event(
+                &*tx,
+                id,
+                &Principal::System,
+                "tool.result",
+                json!({
+                    "call_id": call_id, "tool": tool, "is_error": true, "denied": true,
+                    "output": format!("Denied by {}. It did not run.", email.unwrap_or_else(|| "a person".into())),
+                }),
+            )
+            .await?;
+            papercuts::record(
+                &*tx,
+                Sighting {
+                    team: thread.team_id,
+                    machine: Some(thread.machine_id),
+                    thread: Some(id),
+                    seq: Some(result.seq),
+                    kind: "denied",
+                    category: "access",
+                    summary: &format!("a person denied a {tool} call"),
+                    detail: "",
+                    by_agent: false,
+                },
+            )
+            .await?;
+            events.push(result);
+        }
+        self.claim(&*tx, id).await?;
+        tx.commit().await?;
+        for event in events {
+            self.publish(id, Live::Event(event));
+        }
+        control
+            .record_ok(
+                who,
+                action,
+                Some(thread.team_id),
+                Some(thread.machine_id),
+                json!({"thread": id, "call": call_id, "tool": tool}),
+            )
+            .await?;
+        self.spawn_run(id);
+        Ok(())
+    }
+
+    pub async fn show<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+    ) -> Result<Thread> {
+        self.authorized(control, who, id, Action::ViewThread).await
+    }
+
+    pub async fn list<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+    ) -> Result<Vec<Thread>> {
+        let (machine, _, _) = control
+            .machine_for(who, team, machine, Action::ViewThread)
+            .await?;
+        let client = self.inner.pool.get().await?;
+        Ok(client
+            .query(
+                &format!(
+                    "SELECT {THREAD_COLUMNS} FROM threads WHERE machine_id = $1 ORDER BY updated_at DESC"
+                ),
+                &[&machine.id],
+            )
+            .await?
+            .iter()
+            .map(Thread::from_row)
+            .collect())
+    }
+
+    /// Stored events after `after`, and a receiver for what comes next.
+    /// Subscribes first, so nothing falls between the two; a client skips
+    /// live events it already has by `seq`.
+    pub async fn subscribe<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+        after: i64,
+    ) -> Result<(Vec<StoredEvent>, broadcast::Receiver<Live>)> {
+        self.authorized(control, who, id, Action::ViewThread)
+            .await?;
+        let receiver = self.sender(id).subscribe();
+        let events = self.events(id, after).await?;
+        Ok((events, receiver))
+    }
+
+    /// The thread's tool calls, newest first.
+    pub async fn tool_calls<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+    ) -> Result<Vec<Value>> {
+        self.authorized(control, who, id, Action::ViewThread)
+            .await?;
+        let client = self.inner.pool.get().await?;
+        Ok(client
+            .query(
+                "SELECT c.call_id, c.tool, c.arguments, c.class, c.state, u.email,
+                        extract(epoch FROM c.created_at)::bigint
+                   FROM thread_tool_calls c LEFT JOIN users u ON u.id = c.decided_by
+                  WHERE c.thread_id = $1 ORDER BY c.reply_seq DESC, c.position DESC",
+                &[&id],
+            )
+            .await?
+            .iter()
+            .map(|r| {
+                json!({
+                    "call_id": r.get::<_, String>(0),
+                    "tool": r.get::<_, String>(1),
+                    "arguments": r.get::<_, Value>(2),
+                    "class": r.get::<_, String>(3),
+                    "state": r.get::<_, String>(4),
+                    "decided_by": r.get::<_, Option<String>>(5),
+                    "created_at_unix": r.get::<_, i64>(6),
+                })
+            })
+            .collect())
+    }
+
+    /// The thread's ledger rows (people with view access see what it cost).
+    pub async fn model_calls<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+    ) -> Result<Vec<Value>> {
+        self.authorized(control, who, id, Action::ViewThread)
+            .await?;
+        let client = self.inner.pool.get().await?;
+        Ok(client
+            .query(
+                "SELECT id, purpose, model, outcome, input_tokens, output_tokens, cache_read_tokens,
+                        cache_write_tokens, cost_micros, error,
+                        extract(epoch FROM started_at)::bigint
+                   FROM model_calls WHERE thread_id = $1 ORDER BY id",
+                &[&id],
+            )
+            .await?
+            .iter()
+            .map(|r| {
+                json!({
+                    "id": r.get::<_, i64>(0),
+                    "purpose": r.get::<_, String>(1),
+                    "model": r.get::<_, String>(2),
+                    "outcome": r.get::<_, Option<String>>(3),
+                    "input_tokens": r.get::<_, Option<i64>>(4),
+                    "output_tokens": r.get::<_, Option<i64>>(5),
+                    "cache_read_tokens": r.get::<_, Option<i64>>(6),
+                    "cache_write_tokens": r.get::<_, Option<i64>>(7),
+                    "cost_micros": r.get::<_, Option<i64>>(8),
+                    "error": r.get::<_, Option<String>>(9),
+                    "started_at_unix": r.get::<_, i64>(10),
+                })
+            })
+            .collect())
+    }
+
+    // ---- recovery ---------------------------------------------------------
+
+    /// Take over runs whose lease expired (their process stopped), mark the
+    /// model calls they left unfinished `abandoned`, and carry each run on
+    /// from its journal. Called on start and then periodically. Returns how
+    /// many runs were taken over.
+    pub async fn recover(&self) -> Result<usize> {
+        let client = self.inner.pool.get().await?;
+        let lease = lease_interval(self.inner.lease);
+        let taken = client
+            .query(
+                "UPDATE threads SET lease_owner = $1, lease_expires_at = clock_timestamp() + make_interval(secs => $2)
+                  WHERE state = 'running' AND lease_expires_at < clock_timestamp()
+                  RETURNING id",
+                &[&self.inner.instance, &lease],
+            )
+            .await?;
+        let mut resumed = 0;
+        for row in taken {
+            let id: Uuid = row.get(0);
+            client
+                .execute(
+                    "UPDATE model_calls SET outcome = 'abandoned', finished_at = clock_timestamp(),
+                            error = 'the control plane stopped during the call'
+                      WHERE thread_id = $1 AND outcome IS NULL AND owner <> $2",
+                    &[&id, &self.inner.instance],
+                )
+                .await?;
+            self.append(
+                id,
+                &Principal::System,
+                "turn.resumed",
+                json!({"reason": "the control plane that ran this turn stopped"}),
+            )
+            .await?;
+            self.spawn_run(id);
+            resumed += 1;
+        }
+        Ok(resumed)
+    }
+
+    /// Stop every run of this process without letting go of anything, as
+    /// a crash would. For tests of recovery only.
+    #[doc(hidden)]
+    pub fn crash_for_tests(&self) {
+        for (_, run) in self.inner.runs.lock().unwrap().drain() {
+            if let Some(task) = run.task {
+                task.abort();
+            }
+        }
+    }
+
+    /// Wait until no run of this process is in flight (tests).
+    #[doc(hidden)]
+    pub async fn idle_for_tests(&self) {
+        loop {
+            if self.inner.runs.lock().unwrap().is_empty() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+
+    /// For tests that need a model directly.
+    #[doc(hidden)]
+    pub fn model(&self, name: &str) -> Option<Arc<Model>> {
+        self.inner.models.get(name)
+    }
+
+    // ---- internals ----------------------------------------------------------
+
+    async fn authorized<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+        action: Action,
+    ) -> Result<Thread> {
+        let thread = self.thread(id).await?;
+        control
+            .require_on(who, action, thread.team_id, thread.machine_id)
+            .await?;
+        Ok(thread)
+    }
+
+    async fn thread(&self, id: Uuid) -> Result<Thread> {
+        let client = self.inner.pool.get().await?;
+        client
+            .query_opt(
+                &format!("SELECT {THREAD_COLUMNS} FROM threads WHERE id = $1"),
+                &[&id],
+            )
+            .await?
+            .map(|row| Thread::from_row(&row))
+            .ok_or_else(|| Error::NotFound(format!("no thread {id}")))
+    }
+
+    async fn events(&self, id: Uuid, after: i64) -> Result<Vec<StoredEvent>> {
+        let client = self.inner.pool.get().await?;
+        Ok(client
+            .query(
+                "SELECT seq, extract(epoch FROM at)::bigint, actor_kind, actor_user, kind, payload
+                   FROM thread_events WHERE thread_id = $1 AND seq > $2 ORDER BY seq",
+                &[&id, &after],
+            )
+            .await?
+            .iter()
+            .map(event_from_row)
+            .collect())
+    }
+
+    /// Append one event under the thread's row lock, then publish it.
+    async fn append(
+        &self,
+        id: Uuid,
+        actor: &Principal,
+        kind: &str,
+        payload: Value,
+    ) -> Result<StoredEvent> {
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        lock(&*tx, id).await?;
+        let event = insert_event(&*tx, id, actor, kind, payload).await?;
+        tx.commit().await?;
+        self.publish(id, Live::Event(event.clone()));
+        Ok(event)
+    }
+
+    fn sender(&self, id: Uuid) -> broadcast::Sender<Live> {
+        self.inner
+            .hub
+            .lock()
+            .unwrap()
+            .entry(id)
+            .or_insert_with(|| broadcast::channel(1024).0)
+            .clone()
+    }
+
+    fn publish(&self, id: Uuid, live: Live) {
+        // No receivers is fine: nobody is attached.
+        let _ = self.sender(id).send(live);
+    }
+
+    /// Mark the thread running and leased to this process.
+    async fn claim(&self, tx: &impl GenericClient, id: Uuid) -> Result<()> {
+        tx.execute(
+            "UPDATE threads SET state = 'running', lease_owner = $2,
+                    lease_expires_at = clock_timestamp() + make_interval(secs => $3), updated_at = clock_timestamp()
+              WHERE id = $1",
+            &[&id, &self.inner.instance, &lease_interval(self.inner.lease)],
+        )
+        .await?;
+        Ok(())
+    }
+
+    /// Let go of the thread while a call waits for a person.
+    async fn pause(&self, tx: &impl GenericClient, id: Uuid) -> Result<()> {
+        tx.execute(
+            "UPDATE threads SET state = 'waiting_approval', lease_owner = NULL,
+                    lease_expires_at = NULL, updated_at = clock_timestamp()
+              WHERE id = $1 AND lease_owner = $2",
+            &[&id, &self.inner.instance],
+        )
+        .await?;
+        Ok(())
+    }
+
+    /// Claim the thread for a run (refused while one is open or the budget
+    /// is spent), record the message, and start.
+    async fn start_run(&self, id: Uuid, who: &Principal, text: &str) -> Result<()> {
+        if who.user_id().is_none() {
+            return Err(Error::Denied("only people send messages".into()));
+        }
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        let state: String = tx
+            .query_one("SELECT state FROM threads WHERE id = $1 FOR UPDATE", &[&id])
+            .await?
+            .get(0);
+        match state.as_str() {
+            "running" => return Err(Error::Conflict("a turn is running in this thread".into())),
+            "waiting_approval" => {
+                return Err(Error::Conflict(
+                    "a tool call waits for a decision; approve, deny or cancel it first".into(),
+                ));
+            }
+            "waiting_budget" => {
+                return Err(Error::Conflict(
+                    "this thread used its token budget; raise it to go on".into(),
+                ));
+            }
+            _ => {}
+        }
+        self.claim(&*tx, id).await?;
+        let event = insert_event(&*tx, id, who, "user.message", json!({"text": text})).await?;
+        tx.commit().await?;
+        self.publish(id, Live::Event(event));
+        self.spawn_run(id);
+        Ok(())
+    }
+
+    fn spawn_run(&self, id: Uuid) {
+        let (cancel, cancelled) = watch::channel(None);
+        let this = self.clone();
+        let token = self
+            .inner
+            .next_run
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        // Held while spawning, so the run cannot remove its handle before it
+        // is inserted.
+        let mut runs = self.inner.runs.lock().unwrap();
+        let task = tokio::spawn(async move {
+            this.run(id, cancelled).await;
+            let mut runs = this.inner.runs.lock().unwrap();
+            if runs.get(&id).is_some_and(|run| run.token == token) {
+                runs.remove(&id);
+            }
+        });
+        runs.insert(
+            id,
+            RunHandle {
+                token,
+                cancel,
+                task: Some(task),
+            },
+        );
+    }
+
+    async fn run(&self, id: Uuid, mut cancelled: watch::Receiver<Option<Principal>>) {
+        // Dropped with this future, so a run that dies (or is aborted) stops
+        // renewing its lease and another control plane can take over.
+        let _renewer = AbortOnDrop(self.renew_lease(id));
+        let ending = match self.drive(id, &mut cancelled).await {
+            Ok(ending) => ending,
+            Err(err) => Ending::Failed(err.to_string()),
+        };
+        let ending = match ending {
+            Ending::Completed => return,
+            // A cancel that arrived as the run paused ends the pause.
+            Ending::WaitingApproval => match cancelled.borrow().clone() {
+                Some(by) => Ending::CancelledWaiting(Some(by)),
+                None => return,
+            },
+            other => other,
+        };
+        let waiting = matches!(ending, Ending::CancelledWaiting(_));
+        match self.finish(id, ending).await {
+            Ok(()) => {}
+            // The person's own request ended the pause first.
+            Err(Error::Conflict(_)) if waiting => {}
+            Err(err) => {
+                eprintln!("hearth-control: thread {id}: could not record the end of a turn: {err}")
+            }
+        }
+    }
+
+    fn renew_lease(&self, id: Uuid) -> JoinHandle<()> {
+        let this = self.clone();
+        tokio::spawn(async move {
+            let every = this.inner.lease / 3;
+            loop {
+                tokio::time::sleep(every).await;
+                let Ok(client) = this.inner.pool.get().await else {
+                    continue;
+                };
+                let _ = client
+                    .execute(
+                        "UPDATE threads SET lease_expires_at = clock_timestamp() + make_interval(secs => $3)
+                          WHERE id = $1 AND lease_owner = $2",
+                        &[&id, &this.inner.instance, &lease_interval(this.inner.lease)],
+                    )
+                    .await;
+            }
+        })
+    }
+
+    /// The open run, from the journal: the last message after the last end.
+    async fn open_run(&self, id: Uuid) -> Result<Option<OpenRun>> {
+        let client = self.inner.pool.get().await?;
+        let Some(message) = client
+            .query_opt(
+                "SELECT seq, payload->>'text' FROM thread_events
+                  WHERE thread_id = $1 AND kind = 'user.message'
+                    AND seq > coalesce((SELECT max(seq) FROM thread_events
+                                         WHERE thread_id = $1 AND kind = ANY($2)), 0)
+                  ORDER BY seq DESC LIMIT 1",
+                &[&id, &TERMINAL.as_slice()],
+            )
+            .await?
+        else {
+            return Ok(None);
+        };
+        let message_seq: i64 = message.get(0);
+        let text: String = message.get::<_, Option<String>>(1).unwrap_or_default();
+        let started_seq: Option<i64> = client
+            .query_opt(
+                "SELECT min(seq) FROM thread_events
+                  WHERE thread_id = $1 AND kind = 'turn.started' AND seq > $2",
+                &[&id, &message_seq],
+            )
+            .await?
+            .and_then(|r| r.get(0));
+        let events = match started_seq {
+            Some(seq) => self.events(id, seq).await?,
+            None => Vec::new(),
+        };
+        Ok(Some(OpenRun {
+            text,
+            started_seq,
+            events,
+        }))
+    }
+}

@@ -52,10 +52,15 @@ pub enum Action {
     CreateThread,
     MessageThread,
     CancelThread,
+    ApproveTool,
+    DenyTool,
+    SetThreadMode,
+    ViewPapercuts,
+    ResolvePapercut,
 }
 
 impl Action {
-    pub const ALL: [Action; 19] = [
+    pub const ALL: [Action; 24] = [
         Action::CreateTeam,
         Action::EnrollHost,
         Action::ViewTeam,
@@ -75,6 +80,11 @@ impl Action {
         Action::CreateThread,
         Action::MessageThread,
         Action::CancelThread,
+        Action::ApproveTool,
+        Action::DenyTool,
+        Action::SetThreadMode,
+        Action::ViewPapercuts,
+        Action::ResolvePapercut,
     ];
 
     pub fn name(self) -> &'static str {
@@ -98,6 +108,11 @@ impl Action {
             Action::CreateThread => "thread.create",
             Action::MessageThread => "thread.message",
             Action::CancelThread => "thread.cancel",
+            Action::ApproveTool => "tool.approve",
+            Action::DenyTool => "tool.deny",
+            Action::SetThreadMode => "thread.mode",
+            Action::ViewPapercuts => "papercut.view",
+            Action::ResolvePapercut => "papercut.resolve",
         }
     }
 }
@@ -127,7 +142,8 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         // The local admin may add the first members to a team it created.
         Action::ManageMembers => subject.local_admin || team_admin(subject),
         Action::ViewTeam => subject.team_role.is_some(),
-        Action::ViewAudit => team_admin(subject),
+        Action::ViewAudit | Action::ResolvePapercut => team_admin(subject),
+        Action::ViewPapercuts => subject.team_role.is_some(),
         Action::CreateMachine => subject.team_role.is_some(),
         Action::ViewMachine | Action::ViewThread => machine_at_least(subject, MachineRole::Viewer),
         // A thread acts on its machine as the person who started it, so
@@ -137,7 +153,10 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         | Action::Stop
         | Action::CreateThread
         | Action::MessageThread
-        | Action::CancelThread => machine_at_least(subject, MachineRole::Editor),
+        | Action::CancelThread
+        | Action::ApproveTool
+        | Action::DenyTool
+        | Action::SetThreadMode => machine_at_least(subject, MachineRole::Editor),
         Action::Resize | Action::Clone | Action::Share | Action::Configure | Action::Delete => {
             machine_at_least(subject, MachineRole::Owner)
         }

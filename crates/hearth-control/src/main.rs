@@ -241,7 +241,12 @@ async fn serve(config: &Config) -> Result<()> {
         config.compressor_model.as_deref(),
     )?;
     let lease = std::time::Duration::from_secs(config.thread_lease_secs.max(3));
-    let threads = hearth_control::threads::Threads::new(pool.clone(), models, lease);
+    // The agent's own key: each tool call gets a five-minute certificate for
+    // it, so the agent reaches machines the way people do.
+    let agent_key =
+        hearth_control::sshexec::AgentKey::ensure(&config.state_dir.join("agent_ed25519"))?;
+    let threads = hearth_control::threads::Threads::new(pool.clone(), models, lease)
+        .with_agent_key(agent_key);
     let auth = Auth::new(
         pool,
         oidc,
@@ -260,6 +265,8 @@ async fn serve(config: &Config) -> Result<()> {
         web,
         threads,
     });
+    let access: Arc<dyn hearth_control::threads::MachineAccess> = app.clone();
+    app.threads.attach(Arc::downgrade(&access));
     // Runs whose control plane stopped resume once their lease expires.
     let recovery = app.threads.clone();
     tokio::spawn(async move {

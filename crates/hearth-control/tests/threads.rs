@@ -599,10 +599,10 @@ async fn a_run_whose_control_plane_stopped_is_resumed_once_and_answers_once() {
             "user.message",
             "turn.started",
             "turn.resumed",
-            "turn.started",
             "assistant.message",
             "turn.completed"
-        ]
+        ],
+        "the resumed run carries on from the view it recorded"
     );
     let outcomes: Vec<Value> = w
         .calls(&id)

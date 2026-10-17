@@ -1,6 +1,84 @@
 # Threads: the built-in agent — plan
 
-Status: **approved 2026-10-17 (T-D1 to T-D5 as written); pieces 0–2 done. Revised 2026-10-17, awaiting your OK: T-D4 (default `auto` inside the machine, `ask` for what leaves it), and new T-D11 (task graph), T-D12 (papercuts) and a later learn-skills job.**
+Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–3 done.**
+
+Piece 3 evidence (2026-10-17):
+- **Migration 0007:**
+  - `threads.mode` now defaults to `auto`; `threads` gains `workdir` (an absolute path, default `/root`) and `verify`.
+  - `thread_tool_calls`: a trigger lets the state only move forward (`proposed` → `pending_approval`, `running`, `failed` or `cancelled`; `pending_approval` → `approved`, `denied` or `cancelled`; `approved` → `running` or `cancelled`; `running` → `done`, `failed`, `uncertain` or `cancelled`). Only the state, the decision and the times may change, and rows cannot be deleted.
+  - `papercuts`, plus `papercut_occurrences`, which is append-only.
+- **The SSH runner (`sshexec.rs`):**
+  - The control plane has one agent key, `state_dir/agent_ed25519`. Each machine call gets its own certificate through the path people use (`issue_agent_certificate`). Its key id names the thread and the call, it is recorded in `ssh_certificates`, and it is audited as `machine.ssh`.
+  - The guest's host key is pinned, and `BatchMode` is on.
+  - Commands run under `setsid -w`, which reports the process group. A timeout or a cancel kills the whole group over a second connection.
+- **Tools (`tools.rs`):**
+  - `bash`: 120 s timeout by default, 1,800 s at most. Output is capped at 30,000 characters (head and tail) with a note of what was cut.
+  - `read_file` and `write_file`: 2 MiB limit; writes go to a temp file, then `mv`.
+  - `edit_file`: exactly one match.
+  - Also `zoom`, `date` and `papercut`.
+  - Each tool is declared inside or outside, and changing or not.
+- **The runner (`threads/`: `mod.rs` for requests, `run.rs` for the loop, `calls.rs` for tool calls, `journal.rs` for helpers):**
+  - A run is rebuilt from its journal every step: the replies, the tool results and the failed checks become the model's messages after `[system][view + message]`.
+  - Calls are worked through in order. In `auto`, inside calls run and outside calls pause. In `ask`, every changing call pauses. The mode is read at each call, so a change applies to the next one.
+  - The pause, the `tool.pending` event and the thread's `waiting_approval` state commit in one transaction, so an approval cannot arrive before the pause is visible.
+  - The first decision wins. An approved call runs exactly once. A denial goes back to the model as "Denied by <email>". A cancel ends a paused run.
+  - A call that was running when its control plane stopped becomes `uncertain` and is not run again; the model is told to check the machine.
+  - Every machine call opens the machine as the thread's starter, so their access is checked each time. A starter who lost access leaves the thread in `paused_access`, with no certificate issued. A message starts it again once access is back.
+  - A running call holds the machine open and keeps it awake. Waiting for a person or a model does not, and the next call wakes the machine again (T-D9).
+  - The `verify` loop (T-D13), with at most 40 model calls per run.
+  - The memory gets the person's message, each tool step (arguments up to 300 characters, output up to 2,000) and the answer.
+- **Recovery** now carries on the open run from its journal and the view it recorded, instead of starting it again. The piece 2 test was updated: there is no second `turn.started`, and the resumed request is still byte for byte the first one.
+- **Papercuts captured automatically:** SSH or wake failures, `edit_file` with no match or several, output cut at the cap, denials, unknown tools, uncertain calls, model errors, compressor fallbacks and budget stops. The agent's own reports come through `papercut`.
+- **HTTP:**
+  - `GET …/threads/{id}/tool-calls`;
+  - `POST …/tool-calls/{call}/approve` and `…/deny`;
+  - `PATCH /api/v1/threads/{id}` with `mode` and/or `token_budget`;
+  - `GET /api/v1/teams/{team}/papercuts?all=`;
+  - `POST …/papercuts/{id}/resolve` with a note;
+  - thread creation takes `mode`, `workdir` and `verify`.
+  - New policy actions: `tool.approve`, `tool.deny`, `thread.mode` (editor), `papercut.view` (team member), `papercut.resolve` (team admin). The authorization table now has 24 columns.
+- **14 tool tests**, against a real unprivileged OpenSSH server that trusts the harness CA, with the scripted model. All pass:
+  - auto runs bash, edit and read on the machine, with one certificate per call naming it;
+  - an outside call waits for an editor (a viewer gets 403), runs once, and a second approval gets 409;
+  - deny;
+  - ask pauses writes but not reads, and mode switching;
+  - a timeout kills the group, background job included;
+  - a cancel kills a running command;
+  - a cancel ends a pause;
+  - a call cut short by a restart is uncertain and ran once;
+  - lost access pauses the thread;
+  - papercuts are counted, resolved by an admin (a member gets 403), and reopened;
+  - the verify loop passes after a fix, and fails after three tries;
+  - unknown tools;
+  - bad definitions;
+  - only a running call keeps the machine awake.
+- **14 of 14 red proofs:**
+  - outside calls pausing in `auto`;
+  - `ask` pausing changes;
+  - the first decision winning;
+  - the group kill (both the timeout and the cancel test fail);
+  - never re-running an uncertain call;
+  - lost access pausing the thread;
+  - papercut deduplication;
+  - reopening;
+  - the output cap;
+  - verify before completing;
+  - commands starting in the workdir;
+  - each certificate naming its call;
+  - mode validation;
+  - a running call holding the machine awake. This one needed a stronger test: the first version backdated before the command reached the machine, so the mutation passed.
+- **Workspace:** 502 passed, 0 failed (`--no-fail-fast`); fmt and `clippy -D warnings` clean.
+- **Found while testing:**
+  - `cargo test --workspace` stops at the first failing binary, so totals only count with `--no-fail-fast`.
+  - The VM's Postgres was upgraded by unattended-upgrades (16.15) and restarted during one run.
+  - `DROP DATABASE … WITH (FORCE)` in the test helper was refused now and then, for a server process the test role may neither end nor see (its details read as NULL; likely autovacuum, not confirmed). The helper now waits for it and logs it.
+  - `scripts/lima-dev.sh sync` failed on a tracked file deleted in the working tree; it now skips those.
+- **Not done here:**
+  - There is no separate `tool.exec` audit action: machine calls are audited through their certificate (`machine.ssh`, naming thread and call), and the journal holds the arguments.
+  - SSH latency per call is not measured yet (the smoke in piece 6), and there is no ControlMaster reuse.
+  - No real guest has run a tool yet; that is the live smoke.
+  - Egress settings are not built (the accepted risk in T-D4).
+  - A model reply with tool arguments that are not JSON is handled but not tested: the scripted server always sends JSON.
 
 Piece 2 evidence (2026-10-17):
 - Migration 0006:
@@ -133,7 +211,7 @@ Out (later):
 - **Gate:** copy `docs/company-os/optchat.v1.conformance.json` and its two replays (`ranking_matches_the_reference_fixture`, `the_view_replays_the_reference_scenario`). The port is not done until both pass unchanged.
 - **Request shape:** `[system] [view + the new user message] [this run's steps]`, where a run is one task message and the model calls and tool calls that answer it. The run's messages enter the log when the run ends. The ledger's cache-read tokens then measure whether the cache really hits, which Company OS never measured.
 
-**T-D4 (revised 2026-10-17, needs your OK). Work inside the machine runs; anything that leaves it asks first.** Approvals still pause the thread (the pi-durable pattern). What changed is which calls pause by default.
+**T-D4 (revised and approved 2026-10-17). Work inside the machine runs; anything that leaves it asks first.** Approvals still pause the thread (the pi-durable pattern). What changed is which calls pause by default.
 - Every tool is declared **inside** or **outside**.
   - *Inside*: the effect stays on the thread's machine or in Hearth's own records of the thread. This covers `bash`, `read_file`, `write_file`, `edit_file`, `zoom`, `date`, the task tools (T-D11), `papercut` (T-D12) and subagents on the same machine (T-D7).
   - *Outside*: the effect leaves the machine through something Hearth holds or pays for. Examples: pushing or opening a pull request with a forge credential, sending a message, spending past the thread's budget, starting a clone. These arrive with the Repos and Orbs slices; none exists in this slice, so the tests register one to prove the rule.
@@ -185,7 +263,8 @@ Out (later):
 - A thread is executed under a row lease, so a restarted (or, later, a second) control plane never runs it twice.
 - On start: a model call in flight is issued again (both attempts are in the ledger); a tool call in flight becomes uncertain (T-D4); a thread waiting on approval or a person simply keeps waiting.
 
-**T-D11 (needs your OK). A task graph per machine, as agent tools: progress kept outside the context window.** It takes the shape of Beads but is built in.
+**T-D11 (approved). A task graph per machine, as agent tools: progress kept outside the context window.** It takes the shape of Beads but is built in.
+- **Data, not an orchestrator.** The graph answers "what can be worked on now" and records what was done. Nothing schedules agents from it: no runner walks the edges, no fan-out, no retries. An agent reads it, does one unit, writes the result back. Children (T-D7) start only when an agent calls `spawn_agent`. The deterministic stages (the `verify` check, approvals, accounting) belong to the platform (T-D4, T-D13), not to the graph.
 - **Scope:** one graph per machine, because a machine is where a project lives.
   - Every thread on the machine sees it, subagents included, and so does everyone with `viewer` access.
   - Tasks outlive the threads that made them, so a fresh thread picks up where the last one left off.
@@ -204,7 +283,7 @@ Out (later):
   - The governance Company OS built around it: 17 scripts and a 161-line operations doc.
   - Teams that use `bd` in their repos can still install it on their machines; there it is just a program.
 
-**T-D12 (needs your OK). Papercuts: friction is recorded without the agent having to remember to.** The point is a list of surfaces to sand down (the image, a tool, the docs), not more prompt rules.
+**T-D12 (approved). Papercuts: friction is recorded without the agent having to remember to.** The point is a list of surfaces to sand down (the image, a tool, the docs), not more prompt rules.
 - **The agent's tool:** `papercut(summary, category, detail?)` (*inside*), for what it notices: misleading docs, a confusing error, a missing tool. Categories are `tool`, `environment`, `docs`, `access`, `model` and `other`.
 - **Automatic capture** costs the model nothing. It comes from what the control plane already sees:
   - a tool runner failure (SSH, waking the machine, a timeout);
@@ -223,15 +302,23 @@ Out (later):
 - **Resolution:** a team admin resolves a papercut with a note on the fix; a recurrence afterwards reopens it. The console inbox comes in piece 6.
 - Adapted from Company OS's papercut ledger (`docs/company-os/PAPERCUTS.md`): the contract, not the code.
 
+**T-D13 (added in piece 3). The spawn payload is the agent's definition; the platform enforces the rest.**
+- One API call starts an agent. `POST …/threads` takes `message`, and optionally `title`, `model`, `token_budget`, `mode`, `workdir` and `verify`. Nothing else defines it: there are no agent YAML files.
+- **Instructions** are the project's own: the system prompt says where commands start and to read `AGENTS.md` there if it exists. Hearth adds no rules file of its own, and keeps its fixed prompt short; its digest is the thread's profile.
+- **What "done" means** is a command, not prose. With `verify` set, the agent's answer is not final until Hearth runs that command in the working directory. A failure goes back to the model as a short correction with the output (at most 4,000 characters). After three failures the run fails.
+- **Constraints** live in the platform, not in a prompt: permissions and approvals (T-D4), the token budget, the per-call certificate, and the machine image for tools and environment.
+- **Later profiles stay thin.** When the Bots and Orbs slices add saved agent profiles, a profile is a stored spawn payload (model, tools on offer, budget, mode, verify, workdir), regenerable and disposable, not a rules language. This holds for profiles written in the Lisp kernel too.
+- **The tool surface stays small.** The agent gets a shell and files on a real machine, plus the memory, task and papercut tools. Hearth does not grow one custom tool per service. When the agent later needs structured access to data or APIs, that goes through one typed interface the control plane validates, authorizes and compiles, never free-form text-to-SQL.
+
 ## Data model (Postgres, migration 0006)
 
 - `threads`: id, team, machine, started_by, parent_thread_id, depth, title, model, mode (`ask`/`auto`), state (`idle`, `running`, `waiting_approval`, `waiting_budget`, `paused_access`, `failed`, `stopped`), working directory, worktree branch, token budget, profile digest, lease owner and expiry, created and updated times.
 - `thread_events`: (thread, seq) dense from 1, at, actor (person, agent, system), kind, payload. Append-only (trigger). This is the journal and the source of AHP's `serverSeq`.
-- `thread_tool_calls`: (thread, call id), tool, arguments, state (`proposed` → `pending_approval` → `approved`/`denied` → `running` → `done`/`failed`/`uncertain`), decided by and when, result, started and finished times. Transitions enforced by a trigger.
+- `thread_tool_calls` (built in 0007): (thread, call id), the run and reply it belongs to, position, tool, arguments, class (`inside`/`outside`), state (`proposed` → `pending_approval` → `approved`/`denied` → `running` → `done`/`failed`/`uncertain`, and `cancelled` from any open state), decided by and when, started and finished times. A trigger allows only these transitions, and fixes every other column. Results are journal events (`tool.result`), not columns.
 - `thread_memory_log`, `thread_memory_nodes` (insert-only), `thread_memory_view` (parts, batch target): OptChat per thread.
 - `model_calls`: the ledger (T-D8).
 - Piece 3's migration (0007):
-  - sets the `threads.mode` default to `auto` (0006 created it as `ask`);
+  - sets the `threads.mode` default to `auto` (0006 created it as `ask`), and adds `workdir` and `verify` to `threads` (T-D13);
   - adds `thread_tool_calls` and each tool's `inside`/`outside` class;
   - adds `papercuts` and `papercut_occurrences` (T-D12).
 - Piece 5's migration adds `machine_tasks`, `task_links` and `task_events` (T-D11). The `task_events` table is append-only.
@@ -288,7 +375,7 @@ Then one **live run** against a real provider or a self-hosted model, recording 
 
 ## Needs from you
 
-1. OK or changes on the revised T-D4 (`auto` inside the machine, `ask` for what leaves it) and the new T-D11 (task graph) and T-D12 (papercuts). T-D1 to T-D3 and T-D5 were approved as written.
+1. Changes, if any, to T-D13 (the spawn payload as the definition, `verify`, no YAML), which piece 3 built from your notes.
 2. For the live run: an API key you want used, or a self-hosted model to point at. (The Ollama model store is on the LaCie drive, so it needs to be mounted.)
 
 ## After this slice: learning skills from a team's own repo (not built here)

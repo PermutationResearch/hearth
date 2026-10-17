@@ -25,6 +25,8 @@ hearth-optchat = { path = "../hearth-optchat" }
 hearth-agent-core = { path = "../agent/core" }
 hearth-agent-transport = { path = "../agent/transport" }
 hearth-agent-provider-http = { path = "../agent/provider-http" }
+hearth-agent-tools = { path = "../agent/tools" }
+async-trait = "0.1"
 
 [dev-dependencies]
 hearth-host = { path = "../hearth-host" }

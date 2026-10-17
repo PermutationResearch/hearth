@@ -8,6 +8,7 @@
 
 pub mod harness;
 pub mod idp;
+pub mod sshd;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -80,11 +81,58 @@ impl TestDb {
     pub async fn drop_db(mut self) {
         self.pool.close();
         let admin = Self::connect_url(&self.admin_url).await;
-        admin
-            .batch_execute(&format!("DROP DATABASE {} WITH (FORCE)", self.name))
-            .await
-            .unwrap();
+        drop_database(&admin, &self.name).await.unwrap();
         self.dropped = true;
+    }
+}
+
+/// `DROP DATABASE … WITH (FORCE)` ends our own connections, but the test role
+/// may not end a server process it does not own (an autovacuum worker that
+/// started on the fresh database): wait for that one to finish.
+async fn drop_database(
+    admin: &tokio_postgres::Client,
+    name: &str,
+) -> std::result::Result<(), tokio_postgres::Error> {
+    let mut tries = 0;
+    loop {
+        match admin
+            .batch_execute(&format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)"))
+            .await
+        {
+            Ok(()) => return Ok(()),
+            Err(err)
+                if tries < 100
+                    && err.code()
+                        == Some(&tokio_postgres::error::SqlState::INSUFFICIENT_PRIVILEGE) =>
+            {
+                if tries == 0 {
+                    let others = admin
+                        .query(
+                            "SELECT pid, coalesce(usename::text, '-'), coalesce(backend_type, '-') FROM pg_stat_activity
+                              WHERE datname = $1 AND pid <> pg_backend_pid()",
+                            &[&name],
+                        )
+                        .await
+                        .map(|rows| {
+                            rows.iter()
+                                .map(|r| {
+                                    format!(
+                                        "{} {} {}",
+                                        r.get::<_, i32>(0),
+                                        r.get::<_, String>(1),
+                                        r.get::<_, String>(2)
+                                    )
+                                })
+                                .collect::<Vec<_>>()
+                        })
+                        .unwrap_or_default();
+                    eprintln!("dropping {name} waits for processes it may not end: {others:?}");
+                }
+                tries += 1;
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            Err(err) => return Err(err),
+        }
     }
 }
 
@@ -105,9 +153,7 @@ impl Drop for TestDb {
             runtime.block_on(async {
                 if let Ok((client, conn)) = tokio_postgres::connect(&admin_url, NoTls).await {
                     tokio::spawn(conn);
-                    let _ = client
-                        .batch_execute(&format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)"))
-                        .await;
+                    let _ = drop_database(&client, &name).await;
                 }
             });
         })

@@ -20,12 +20,15 @@ pub mod ledger;
 pub mod memory;
 pub mod models;
 pub mod oidc;
+pub mod papercuts;
 pub mod principal;
 pub mod registry;
 pub mod secret;
 pub mod service;
 pub mod sshca;
+pub mod sshexec;
 pub mod threads;
 pub mod tls;
+pub mod tools;
 
 pub use error::{Error, Result};

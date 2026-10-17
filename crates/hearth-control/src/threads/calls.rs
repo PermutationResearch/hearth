@@ -1,0 +1,627 @@
+//! Tool calls: approval by mode, running them in the machine over SSH (or
+//! here, for the memory tools), the verify check, and friction capture.
+
+use super::*;
+
+impl Threads {
+    /// Work through the run's tool calls that are not finished, in order.
+    /// Returns an ending when the run must stop (a call waits for a person,
+    /// the starter lost access, a cancel).
+    pub(super) async fn resolve_calls(
+        &self,
+        thread: &Thread,
+        started_seq: i64,
+        specs: &[Spec],
+        cancelled: &mut watch::Receiver<Option<Principal>>,
+    ) -> Result<Option<Ending>> {
+        let mode = self.thread(thread.id).await?.mode;
+        let calls = {
+            let client = self.inner.pool.get().await?;
+            client
+                .query(
+                    "SELECT call_id, tool, arguments, state FROM thread_tool_calls
+                      WHERE thread_id = $1 AND run_seq = $2
+                        AND state IN ('proposed', 'pending_approval', 'approved', 'running')
+                      ORDER BY reply_seq, position",
+                    &[&thread.id, &started_seq],
+                )
+                .await?
+        };
+        for row in calls {
+            let call_id: String = row.get(0);
+            let tool: String = row.get(1);
+            let arguments: Value = row.get(2);
+            let state: String = row.get(3);
+            match state.as_str() {
+                "running" => {
+                    // Its control plane stopped mid-call: never run it again.
+                    let seq = self
+                        .call_result(thread, &call_id, &tool, "uncertain", UNCERTAIN, true)
+                        .await?;
+                    self.friction_now(
+                        thread,
+                        Some(seq),
+                        &Friction {
+                            kind: "uncertain",
+                            category: "environment",
+                            summary: "a tool call was cut short by a control plane restart".into(),
+                            detail: format!("{tool} {}", tools::cut(&arguments.to_string(), 300)),
+                        },
+                    )
+                    .await;
+                }
+                "pending_approval" => {
+                    // Found on resume: the pause was recorded but the thread
+                    // was running again (recovery).
+                    let mut client = self.inner.pool.get().await?;
+                    let tx = client.transaction().await?;
+                    lock(&*tx, thread.id).await?;
+                    self.pause(&*tx, thread.id).await?;
+                    tx.commit().await?;
+                    return Ok(Some(Ending::WaitingApproval));
+                }
+                "approved" => {
+                    if let Some(ending) = self
+                        .execute(thread, &call_id, &tool, &arguments, specs, cancelled)
+                        .await?
+                    {
+                        return Ok(Some(ending));
+                    }
+                }
+                _ => {
+                    let Some(spec) = specs.iter().find(|s| s.name == tool) else {
+                        let seq = self
+                            .call_result(
+                                thread,
+                                &call_id,
+                                &tool,
+                                "failed",
+                                &format!("There is no tool called {tool}."),
+                                true,
+                            )
+                            .await?;
+                        self.friction_now(
+                            thread,
+                            Some(seq),
+                            &Friction {
+                                kind: "bad_call",
+                                category: "model",
+                                summary: "the model called a tool that does not exist".into(),
+                                detail: tool.clone(),
+                            },
+                        )
+                        .await;
+                        continue;
+                    };
+                    if arguments.get("_unparsed").is_some() {
+                        let seq = self
+                            .call_result(
+                                thread,
+                                &call_id,
+                                &tool,
+                                "failed",
+                                "The arguments were not valid JSON.",
+                                true,
+                            )
+                            .await?;
+                        self.friction_now(
+                            thread,
+                            Some(seq),
+                            &Friction {
+                                kind: "bad_call",
+                                category: "model",
+                                summary: "the model sent tool arguments that are not JSON".into(),
+                                detail: tools::cut(&arguments.to_string(), 500),
+                            },
+                        )
+                        .await;
+                        continue;
+                    }
+                    if tools::needs_approval(spec, &mode) {
+                        let mut client = self.inner.pool.get().await?;
+                        let tx = client.transaction().await?;
+                        lock(&*tx, thread.id).await?;
+                        tx.execute(
+                            "UPDATE thread_tool_calls SET state = 'pending_approval'
+                              WHERE thread_id = $1 AND call_id = $2",
+                            &[&thread.id, &call_id],
+                        )
+                        .await?;
+                        self.pause(&*tx, thread.id).await?;
+                        let event = insert_event(
+                            &*tx,
+                            thread.id,
+                            &Principal::System,
+                            "tool.pending",
+                            json!({
+                                "call_id": call_id, "tool": tool, "arguments": arguments,
+                                "class": spec.class.as_str(), "mode": mode,
+                            }),
+                        )
+                        .await?;
+                        tx.commit().await?;
+                        self.publish(thread.id, Live::Event(event));
+                        return Ok(Some(Ending::WaitingApproval));
+                    }
+                    if let Some(ending) = self
+                        .execute(thread, &call_id, &tool, &arguments, specs, cancelled)
+                        .await?
+                    {
+                        return Ok(Some(ending));
+                    }
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    /// Run one call and record its result.
+    pub(super) async fn execute(
+        &self,
+        thread: &Thread,
+        call_id: &str,
+        tool: &str,
+        arguments: &Value,
+        specs: &[Spec],
+        cancelled: &mut watch::Receiver<Option<Principal>>,
+    ) -> Result<Option<Ending>> {
+        let spec = specs
+            .iter()
+            .find(|s| s.name == tool)
+            .ok_or_else(|| Error::Internal(format!("no tool {tool}")))?;
+        {
+            let mut client = self.inner.pool.get().await?;
+            let tx = client.transaction().await?;
+            lock(&*tx, thread.id).await?;
+            tx.execute(
+                "UPDATE thread_tool_calls SET state = 'running', started_at = clock_timestamp()
+                  WHERE thread_id = $1 AND call_id = $2",
+                &[&thread.id, &call_id],
+            )
+            .await?;
+            let event = insert_event(
+                &*tx,
+                thread.id,
+                &Principal::System,
+                "tool.started",
+                json!({"call_id": call_id, "tool": tool, "arguments": arguments}),
+            )
+            .await?;
+            tx.commit().await?;
+            self.publish(thread.id, Live::Event(event));
+        }
+        let outcome = if spec.machine {
+            match self.reach(thread, call_id, cancelled).await? {
+                Reach::Ready(mut session) => {
+                    let outcome = tools::run_machine_tool(
+                        &session.key,
+                        &session.target,
+                        &thread.workdir,
+                        tool,
+                        arguments,
+                        &mut session.flag,
+                    )
+                    .await;
+                    session.close().await;
+                    outcome
+                }
+                Reach::Unreachable(outcome) => outcome,
+                Reach::AccessLost(why) => {
+                    self.call_result(thread, call_id, tool, "failed", &why, true)
+                        .await?;
+                    return Ok(Some(Ending::AccessLost(why)));
+                }
+            }
+        } else {
+            self.run_local(thread, tool, arguments).await
+        };
+        let state = if outcome.cancelled {
+            "cancelled"
+        } else if outcome.is_error {
+            "failed"
+        } else {
+            "done"
+        };
+        let seq = self
+            .call_result(
+                thread,
+                call_id,
+                tool,
+                state,
+                &outcome.text,
+                outcome.is_error,
+            )
+            .await?;
+        for friction in &outcome.friction {
+            self.friction_now(thread, Some(seq), friction).await;
+        }
+        if outcome.cancelled {
+            return Ok(Some(Ending::Cancelled(cancelled.borrow().clone())));
+        }
+        Ok(None)
+    }
+
+    /// Wake the machine (as the starter) and sign the agent key for this
+    /// call. The machine counts as in use until the session is closed.
+    pub(super) async fn reach(
+        &self,
+        thread: &Thread,
+        call: &str,
+        cancelled: &watch::Receiver<Option<Principal>>,
+    ) -> Result<Reach> {
+        let access = self
+            .inner
+            .access
+            .get()
+            .and_then(Weak::upgrade)
+            .ok_or_else(|| Error::Internal("the thread service has no machine access".into()))?;
+        let key = self
+            .inner
+            .agent_key
+            .clone()
+            .ok_or_else(|| Error::Invalid("this control plane has no agent key".into()))?;
+        let (team, machine) = match self.names(thread).await {
+            Ok(names) => names,
+            Err(Error::NotFound(why)) => return Ok(Reach::AccessLost(lost(&why))),
+            Err(err) => return Err(err),
+        };
+        let starter = thread.starter();
+        let ticket = match access.open(&starter, &team, &machine).await {
+            Ok(ticket) => ticket,
+            Err(Error::Denied(why) | Error::NotFound(why)) => {
+                return Ok(Reach::AccessLost(lost(&why)));
+            }
+            Err(err) => return Ok(Reach::Unreachable(tools::runner_failed(&err.to_string()))),
+        };
+        let public_key = key.public_key()?;
+        let certificate = match access
+            .certificate(&starter, &team, &machine, &public_key, thread.id, call)
+            .await
+        {
+            Ok(c) => c,
+            Err(Error::Denied(why) | Error::NotFound(why)) => {
+                ticket.close().await;
+                return Ok(Reach::AccessLost(lost(&why)));
+            }
+            Err(err) => {
+                ticket.close().await;
+                return Ok(Reach::Unreachable(tools::runner_failed(&err.to_string())));
+            }
+        };
+        let target = match &self.inner.ssh_override {
+            Some(o) => SshTarget {
+                addr: o.addr,
+                user: o.user.clone(),
+                host_key: o.host_key.clone(),
+                certificate: certificate.certificate,
+            },
+            None => SshTarget {
+                addr: ticket.guest_addr,
+                user: self.inner.ssh_user.clone(),
+                host_key: certificate.host_key.unwrap_or_default(),
+                certificate: certificate.certificate,
+            },
+        };
+        // The tools take a plain flag; a person's cancel sets it.
+        let (flag_tx, flag) = watch::channel(false);
+        let mut watcher = cancelled.clone();
+        let bridge = AbortOnDrop(tokio::spawn(async move {
+            wait_cancelled(&mut watcher).await;
+            let _ = flag_tx.send(true);
+        }));
+        Ok(Reach::Ready(Session {
+            key,
+            target,
+            flag,
+            ticket,
+            _bridge: bridge,
+        }))
+    }
+
+    /// Tools that do not need the machine.
+    pub(super) async fn run_local(
+        &self,
+        thread: &Thread,
+        tool: &str,
+        arguments: &Value,
+    ) -> Outcome {
+        self.local_tool(thread, tool, arguments)
+            .await
+            .unwrap_or_else(|err| Outcome::error(err.to_string()))
+    }
+
+    pub(super) async fn local_tool(
+        &self,
+        thread: &Thread,
+        tool: &str,
+        arguments: &Value,
+    ) -> Result<Outcome> {
+        {
+            match tool {
+                "zoom" => {
+                    let (Some(id), Some(n)) = (
+                        arguments.get("id").and_then(Value::as_u64),
+                        arguments.get("n").and_then(Value::as_u64),
+                    ) else {
+                        return Ok(Outcome::error("zoom needs integer `id` and `n`"));
+                    };
+                    let client = self.inner.pool.get().await?;
+                    let tree = memory::load(&**client, thread.id, self.inner.limits).await?;
+                    Ok(match tree.zoom(id, n) {
+                        Zoom::Lines(lines) => Outcome::ok(lines),
+                        Zoom::Message(seq) => {
+                            match memory::message(&**client, thread.id, seq).await? {
+                                Some(text) => Outcome::ok(format!(
+                                    "{seq}+0|{}",
+                                    hearth_optchat::cap_text(&text, tools::RESULT_CHARS)
+                                )),
+                                None => Outcome::error(format!("no message {seq}")),
+                            }
+                        }
+                        Zoom::Refused(why) => Outcome::error(why),
+                    })
+                }
+                "date" => {
+                    let Some(id) = arguments.get("id").and_then(Value::as_u64) else {
+                        return Ok(Outcome::error("date needs an integer `id`"));
+                    };
+                    let client = self.inner.pool.get().await?;
+                    let tree = memory::load(&**client, thread.id, self.inner.limits).await?;
+                    Ok(match tree.date(id) {
+                        Some(at) => Outcome::ok(format!("{id}: {} UTC", utc(at))),
+                        None => Outcome::error(format!("no message {id}")),
+                    })
+                }
+                "papercut" => {
+                    let summary = arguments
+                        .get("summary")
+                        .and_then(Value::as_str)
+                        .unwrap_or("");
+                    let category = arguments
+                        .get("category")
+                        .and_then(Value::as_str)
+                        .unwrap_or("other");
+                    let detail = arguments
+                        .get("detail")
+                        .and_then(Value::as_str)
+                        .unwrap_or("");
+                    let client = self.inner.pool.get().await?;
+                    let recorded = papercuts::record(
+                        &**client,
+                        Sighting {
+                            team: thread.team_id,
+                            machine: Some(thread.machine_id),
+                            thread: Some(thread.id),
+                            seq: None,
+                            kind: "agent",
+                            category,
+                            summary,
+                            detail,
+                            by_agent: true,
+                        },
+                    )
+                    .await;
+                    Ok(match recorded {
+                        Ok(id) => {
+                            Outcome::ok(format!("Recorded papercut {id}. Carry on with the work."))
+                        }
+                        Err(err) => Outcome::error(err.to_string()),
+                    })
+                }
+                other => match self.inner.extras.iter().find(|e| e.spec.name == other) {
+                    Some(extra) => Ok(match (extra.run)(arguments) {
+                        Ok(text) => Outcome::ok(text),
+                        Err(text) => Outcome::error(text),
+                    }),
+                    None => Ok(Outcome::error(format!("no tool {other}"))),
+                },
+            }
+        }
+    }
+
+    /// Run the thread's verify command on the machine.
+    pub(super) async fn verify(
+        &self,
+        thread: &Thread,
+        command: &str,
+        cancelled: &mut watch::Receiver<Option<Principal>>,
+    ) -> Result<Verified> {
+        let script = group_script(&thread.workdir, command);
+        let call = format!("verify-{}", Uuid::new_v4().simple());
+        let mut session = match self.reach(thread, &call, cancelled).await? {
+            Reach::Ready(session) => session,
+            Reach::Unreachable(outcome) => return self.verify_unreachable(thread, outcome).await,
+            Reach::AccessLost(why) => return Ok(Verified::AccessLost(why)),
+        };
+        let ran = session
+            .key
+            .run(
+                &session.target,
+                &script,
+                None,
+                VERIFY_TIMEOUT,
+                &mut session.flag,
+            )
+            .await;
+        session.close().await;
+        let output = match ran {
+            Ok(output) if !output.ssh_failed() => output,
+            Ok(output) => {
+                let why = String::from_utf8_lossy(&output.stderr).into_owned();
+                return self
+                    .verify_unreachable(thread, tools::runner_failed(&why))
+                    .await;
+            }
+            Err(err) => {
+                return self
+                    .verify_unreachable(thread, tools::runner_failed(&err.to_string()))
+                    .await;
+            }
+        };
+        if output.cancelled {
+            return Ok(Verified::Cancelled(cancelled.borrow().clone()));
+        }
+        let mut text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        if output.timed_out {
+            text.push_str(&format!(
+                "\n[timed out after {} s]",
+                VERIFY_TIMEOUT.as_secs()
+            ));
+        }
+        let text = hearth_optchat::cap_text(&text, 4000);
+        Ok(match output.status {
+            Some(0) => Verified::Passed(text),
+            other => Verified::Failed(other, text),
+        })
+    }
+
+    /// The check could not run: record why; the model gets it as a failure.
+    pub(super) async fn verify_unreachable(
+        &self,
+        thread: &Thread,
+        outcome: Outcome,
+    ) -> Result<Verified> {
+        for friction in &outcome.friction {
+            self.friction_now(thread, None, friction).await;
+        }
+        Ok(Verified::Failed(None, outcome.text))
+    }
+
+    /// Finish a call and journal its result. Returns the result's seq.
+    pub(super) async fn call_result(
+        &self,
+        thread: &Thread,
+        call_id: &str,
+        tool: &str,
+        state: &str,
+        output: &str,
+        is_error: bool,
+    ) -> Result<i64> {
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        lock(&*tx, thread.id).await?;
+        tx.execute(
+            "UPDATE thread_tool_calls SET state = $3, finished_at = clock_timestamp()
+              WHERE thread_id = $1 AND call_id = $2",
+            &[&thread.id, &call_id, &state],
+        )
+        .await?;
+        let event = insert_event(
+            &*tx,
+            thread.id,
+            &Principal::System,
+            "tool.result",
+            json!({
+                "call_id": call_id, "tool": tool, "state": state,
+                "is_error": is_error, "output": output,
+            }),
+        )
+        .await?;
+        tx.commit().await?;
+        let seq = event.seq;
+        self.publish(thread.id, Live::Event(event));
+        Ok(seq)
+    }
+
+    /// Record friction; never fails the run.
+    pub(super) async fn friction_now(&self, thread: &Thread, seq: Option<i64>, f: &Friction) {
+        let Ok(client) = self.inner.pool.get().await else {
+            return;
+        };
+        if let Err(err) = papercuts::record(
+            &**client,
+            Sighting {
+                team: thread.team_id,
+                machine: Some(thread.machine_id),
+                thread: Some(thread.id),
+                seq,
+                kind: f.kind,
+                category: f.category,
+                summary: &f.summary,
+                detail: &f.detail,
+                by_agent: false,
+            },
+        )
+        .await
+        {
+            eprintln!(
+                "hearth-control: thread {}: papercut not recorded: {err}",
+                thread.id
+            );
+        }
+    }
+
+    /// The team slug and machine name a thread's tools act on.
+    pub(super) async fn names(&self, thread: &Thread) -> Result<(String, String)> {
+        let client = self.inner.pool.get().await?;
+        let row = client
+            .query_opt(
+                "SELECT t.slug, m.name FROM machines m JOIN teams t ON t.id = m.team_id WHERE m.id = $1",
+                &[&thread.machine_id],
+            )
+            .await?
+            .ok_or_else(|| Error::Denied("the thread's machine was deleted".into()))?;
+        Ok((row.get(0), row.get(1)))
+    }
+}
+
+/// A machine woken for one call, with the agent's certificate for it.
+pub(super) struct Session {
+    pub(super) key: AgentKey,
+    pub(super) target: SshTarget,
+    /// Set when a person cancels the run.
+    pub(super) flag: watch::Receiver<bool>,
+    pub(super) ticket: TunnelTicket,
+    pub(super) _bridge: AbortOnDrop,
+}
+
+impl Session {
+    pub(super) async fn close(self) {
+        self.ticket.close().await;
+    }
+}
+
+pub(super) enum Reach {
+    Ready(Session),
+    /// The machine could not be woken or the key not signed: nothing ran.
+    Unreachable(Outcome),
+    AccessLost(String),
+}
+
+pub(super) enum Verified {
+    Passed(String),
+    Failed(Option<i32>, String),
+    Cancelled(Option<Principal>),
+    AccessLost(String),
+}
+
+pub(super) fn lost(why: &str) -> String {
+    format!("the person who started this thread can no longer use the machine ({why})")
+}
+
+/// `YYYY-MM-DD HH:MM:SS` for unix seconds (proleptic Gregorian, UTC).
+pub(super) fn utc(unix: i64) -> String {
+    let days = unix.div_euclid(86_400);
+    let secs = unix.rem_euclid(86_400);
+    // Howard Hinnant's civil-from-days.
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    format!(
+        "{y:04}-{m:02}-{d:02} {:02}:{:02}:{:02}",
+        secs / 3600,
+        secs % 3600 / 60,
+        secs % 60
+    )
+}

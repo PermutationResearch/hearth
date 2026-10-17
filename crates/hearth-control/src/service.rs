@@ -910,6 +910,40 @@ impl<R: HostRpc> Control<R> {
         name: &str,
         public_key: &str,
     ) -> Result<IssuedCertificate> {
+        self.issue_certificate(who, team, name, public_key, None)
+            .await
+    }
+
+    /// A certificate for the control plane's agent key, acting for `who` in a
+    /// thread: the same checks and record as a person's, with the thread and
+    /// call in its key id so sshd logs and the record show which call it was.
+    pub async fn issue_agent_certificate(
+        &self,
+        who: &Principal,
+        team: &str,
+        name: &str,
+        public_key: &str,
+        thread: uuid::Uuid,
+        call: &str,
+    ) -> Result<IssuedCertificate> {
+        let call: String = call
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+            .take(80)
+            .collect();
+        let note = format!("thread={thread} call={call}");
+        self.issue_certificate(who, team, name, public_key, Some(&note))
+            .await
+    }
+
+    async fn issue_certificate(
+        &self,
+        who: &Principal,
+        team: &str,
+        name: &str,
+        public_key: &str,
+        note: Option<&str>,
+    ) -> Result<IssuedCertificate> {
         let ca = self
             .ssh_ca
             .as_ref()
@@ -936,7 +970,11 @@ impl<R: HostRpc> Control<R> {
             .filter(|c| c.is_ascii_graphic())
             .take(120)
             .collect();
-        let key_id = format!("hearth user={who_text} machine={team}/{name} serial={serial}");
+        let mut key_id = format!("hearth user={who_text} machine={team}/{name} serial={serial}");
+        if let Some(note) = note {
+            key_id.push(' ');
+            key_id.push_str(note);
+        }
         let signed = ca
             .sign(public_key, &key_id, &machine.host_machine_name, serial)
             .await?;
@@ -1496,6 +1534,58 @@ impl<R: HostRpc> Control<R> {
                 machine: Some(machine),
                 host: None,
             },
+        )
+        .await
+    }
+
+    /// A team the caller may see, and `action` authorized on it.
+    pub(crate) async fn team_for(
+        &self,
+        who: &Principal,
+        slug: &str,
+        action: Action,
+    ) -> Result<Team> {
+        let team = self.visible_team(who, slug).await?;
+        self.require(
+            who,
+            action,
+            Target {
+                team: Some(team.id),
+                machine: None,
+                host: None,
+            },
+        )
+        .await?;
+        Ok(team)
+    }
+
+    /// The team's papercuts (T-D12): open ones, or all with `all`.
+    pub async fn papercuts(&self, who: &Principal, team: &str, all: bool) -> Result<Vec<Value>> {
+        let team = self.team_for(who, team, Action::ViewPapercuts).await?;
+        let client = self.pool.get().await?;
+        crate::papercuts::list(&**client, team.id, all).await
+    }
+
+    /// Resolve a papercut with a note on the fix; team admins only.
+    pub async fn resolve_papercut(
+        &self,
+        who: &Principal,
+        team: &str,
+        id: i64,
+        note: &str,
+    ) -> Result<()> {
+        let team = self.team_for(who, team, Action::ResolvePapercut).await?;
+        let user = who
+            .user_id()
+            .ok_or_else(|| Error::Denied("only people resolve papercuts".into()))?;
+        let client = self.pool.get().await?;
+        crate::papercuts::resolve(&**client, team.id, id, user, note).await?;
+        self.record_ok(
+            who,
+            Action::ResolvePapercut,
+            Some(team.id),
+            None,
+            json!({"papercut": id}),
         )
         .await
     }

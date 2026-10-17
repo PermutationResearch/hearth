@@ -35,7 +35,9 @@ ensure_running() {
 sync() {
   ensure_running
   # The VM copy is replaced whole so files deleted on the Mac disappear too.
+  # Tracked files deleted (or renamed) but not yet committed are skipped.
   (cd "$ROOT" && git ls-files -z --cached --others --exclude-standard \
+    | while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done \
     | COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata --null -T - -czf -) \
     | limactl shell "$VM" -- bash -c \
       'rm -rf ~/hearth.new && mkdir ~/hearth.new && tar -xzf - -C ~/hearth.new &&
