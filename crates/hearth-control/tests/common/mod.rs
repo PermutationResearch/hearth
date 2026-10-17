@@ -1,0 +1,320 @@
+//! A fresh Postgres database per test, and a host RPC that runs a real
+//! `hearth-host` (on `FakeSys`) through its actual `rpc` handler.
+//!
+//! Needs `HEARTH_TEST_DATABASE_URL`, a connection string for a Postgres where
+//! the tests may create and drop databases, e.g.
+//! `host=/var/run/postgresql dbname=postgres`. `scripts/lima-dev.sh` sets it.
+#![allow(dead_code)]
+
+use std::path::PathBuf;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
+
+use deadpool_postgres::Pool;
+use hearth_control::authz::TeamRole;
+use hearth_control::hostrpc::{HostRpc, parse_reply};
+use hearth_control::principal::Principal;
+use hearth_control::registry::{self, Team};
+use hearth_control::service::{Control, HostEnrollment};
+use hearth_control::{Error, Result, db};
+use hearth_host::host::{Host, HostConfig, RootfsSource};
+use hearth_host::sys::FakeSys;
+use serde_json::Value;
+use tokio_postgres::NoTls;
+use uuid::Uuid;
+
+pub struct TestDb {
+    pub pool: Pool,
+    pub url: String,
+    name: String,
+    admin_url: String,
+    dropped: bool,
+}
+
+fn admin_url() -> String {
+    std::env::var("HEARTH_TEST_DATABASE_URL").expect(
+        "set HEARTH_TEST_DATABASE_URL to a Postgres where tests may create databases, \
+         e.g. `host=/var/run/postgresql dbname=postgres` (scripts/lima-dev.sh does this)",
+    )
+}
+
+impl TestDb {
+    pub async fn new() -> TestDb {
+        let admin_url = admin_url();
+        let name = format!("hearth_t_{}", Uuid::new_v4().simple());
+        let (admin, conn) = tokio_postgres::connect(&admin_url, NoTls)
+            .await
+            .expect("connect to test Postgres");
+        tokio::spawn(conn);
+        admin
+            .batch_execute(&format!("CREATE DATABASE {name}"))
+            .await
+            .unwrap();
+        let url = format!("{admin_url} dbname={name}");
+        let mut client = Self::connect_url(&url).await;
+        db::migrate(&mut client).await.expect("migrate");
+        let pool = db::pool(&url, 8).unwrap();
+        TestDb {
+            pool,
+            url,
+            name,
+            admin_url,
+            dropped: false,
+        }
+    }
+
+    async fn connect_url(url: &str) -> tokio_postgres::Client {
+        let (client, conn) = tokio_postgres::connect(url, NoTls).await.unwrap();
+        tokio::spawn(conn);
+        client
+    }
+
+    pub async fn connect(&self) -> tokio_postgres::Client {
+        Self::connect_url(&self.url).await
+    }
+
+    pub async fn drop_db(mut self) {
+        self.pool.close();
+        let admin = Self::connect_url(&self.admin_url).await;
+        admin
+            .batch_execute(&format!("DROP DATABASE {} WITH (FORCE)", self.name))
+            .await
+            .unwrap();
+        self.dropped = true;
+    }
+}
+
+/// A test that panics never reaches `drop_db`; drop its database anyway, on a
+/// thread of its own because `Drop` cannot await.
+impl Drop for TestDb {
+    fn drop(&mut self) {
+        if self.dropped {
+            return;
+        }
+        self.pool.close();
+        let (admin_url, name) = (self.admin_url.clone(), self.name.clone());
+        let _ = std::thread::spawn(move || {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("runtime for cleanup");
+            runtime.block_on(async {
+                if let Ok((client, conn)) = tokio_postgres::connect(&admin_url, NoTls).await {
+                    tokio::spawn(conn);
+                    let _ = client
+                        .batch_execute(&format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)"))
+                        .await;
+                }
+            });
+        })
+        .join();
+    }
+}
+
+static COUNTER: AtomicU32 = AtomicU32::new(0);
+
+pub struct TempDir(pub PathBuf);
+
+impl TempDir {
+    pub fn new() -> Self {
+        let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+        let path =
+            std::env::temp_dir().join(format!("hearth-control-test-{}-{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).unwrap();
+        TempDir(path)
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Host RPC served by an in-process `hearth-host` with an `ubuntu` image.
+pub struct FakeRpc {
+    host: Mutex<Host<FakeSys>>,
+    calls: Mutex<Vec<Value>>,
+    fail_next: Mutex<Option<String>>,
+    _dir: TempDir,
+}
+
+impl FakeRpc {
+    pub fn new() -> FakeRpc {
+        let dir = TempDir::new();
+        let fake = FakeSys::new();
+        fake.fail_next("zfs list -H -o name", "dataset does not exist", 2);
+        // Machine datasets never exist before their create/clone.
+        fake.fail_next(
+            "zfs list -H -o name tank/machines/",
+            "dataset does not exist",
+            100_000,
+        );
+        let host = Host::new(
+            HostConfig {
+                root: dir.0.join("state"),
+                pool: "tank".into(),
+                firecracker: "firecracker".into(),
+                boot_timeout: Duration::from_secs(5),
+                stop_timeout: Duration::from_secs(2),
+            },
+            fake,
+        );
+        let kernel = dir.0.join("vmlinux");
+        std::fs::write(&kernel, b"kernel").unwrap();
+        host.image_import(
+            "ubuntu",
+            "ubuntu",
+            &kernel,
+            &RootfsSource::Squashfs(dir.0.join("rootfs.squashfs")),
+            2,
+        )
+        .unwrap();
+        FakeRpc {
+            host: Mutex::new(host),
+            calls: Mutex::new(Vec::new()),
+            fail_next: Mutex::new(None),
+            _dir: dir,
+        }
+    }
+
+    pub fn calls(&self) -> Vec<Value> {
+        self.calls.lock().unwrap().clone()
+    }
+
+    pub fn ops(&self) -> Vec<String> {
+        self.calls()
+            .iter()
+            .map(|c| c["op"].as_str().unwrap_or("?").to_string())
+            .collect()
+    }
+
+    pub fn clear(&self) {
+        self.calls.lock().unwrap().clear();
+    }
+
+    pub fn fail_next(&self, error: &str) {
+        *self.fail_next.lock().unwrap() = Some(error.to_string());
+    }
+
+    pub fn host_machines(&self) -> Vec<String> {
+        self.host
+            .lock()
+            .unwrap()
+            .list()
+            .unwrap()
+            .into_iter()
+            .map(|m| m.name)
+            .collect()
+    }
+}
+
+impl HostRpc for FakeRpc {
+    async fn call(&self, _host: &registry::Host, request: &Value) -> Result<Value> {
+        self.calls.lock().unwrap().push(request.clone());
+        if let Some(error) = self.fail_next.lock().unwrap().take() {
+            return Err(Error::Host(error));
+        }
+        let reply = {
+            let host = self.host.lock().unwrap();
+            hearth_host::rpc::handle_json(&host, &request.to_string())
+        };
+        parse_reply(&reply)
+    }
+}
+
+pub async fn insert_user(pool: &Pool, email: &str) -> Uuid {
+    let id = Uuid::new_v4();
+    let client = pool.get().await.unwrap();
+    client
+        .execute(
+            "INSERT INTO users (id, oidc_issuer, oidc_subject, email) VALUES ($1, 'https://idp.test', $2, $3)",
+            &[&id, &email, &email],
+        )
+        .await
+        .unwrap();
+    id
+}
+
+pub fn user(id: Uuid) -> Principal {
+    Principal::User {
+        id,
+        instance_admin: false,
+    }
+}
+
+/// A team `acme` with an enrolled host and four people:
+/// alice and bob are members, dave is a team admin, carol is not in the team.
+pub struct World {
+    pub db: TestDb,
+    pub control: Control<FakeRpc>,
+    pub team: Team,
+    pub alice: Principal,
+    pub bob: Principal,
+    pub bob_id: Uuid,
+    pub carol: Principal,
+    pub dave: Principal,
+}
+
+impl World {
+    pub async fn new() -> World {
+        let db = TestDb::new().await;
+        let control = Control::new(db.pool.clone(), FakeRpc::new());
+        let admin = Principal::LocalAdmin;
+        let team = control.create_team(&admin, "acme", "Acme").await.unwrap();
+        control
+            .enroll_host(
+                &admin,
+                &HostEnrollment {
+                    name: "h1".into(),
+                    ssh_user: "root".into(),
+                    ssh_address: "127.0.0.1".into(),
+                    ssh_port: 22,
+                    ssh_host_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHostKeyForTests0123456789"
+                        .into(),
+                    region: "local".into(),
+                    arch: "aarch64".into(),
+                },
+            )
+            .await
+            .unwrap();
+        let alice_id = insert_user(&db.pool, "alice@test").await;
+        let bob_id = insert_user(&db.pool, "bob@test").await;
+        let carol_id = insert_user(&db.pool, "carol@test").await;
+        let dave_id = insert_user(&db.pool, "dave@test").await;
+        for (id, role) in [
+            (alice_id, TeamRole::Member),
+            (bob_id, TeamRole::Member),
+            (dave_id, TeamRole::Admin),
+        ] {
+            control.add_member(&admin, "acme", id, role).await.unwrap();
+        }
+        control.rpc().clear();
+        World {
+            db,
+            control,
+            team,
+            alice: user(alice_id),
+            bob: user(bob_id),
+            bob_id,
+            carol: user(carol_id),
+            dave: user(dave_id),
+        }
+    }
+
+    pub async fn audit(&self) -> Vec<(String, String, Option<Uuid>)> {
+        let client = self.db.connect().await;
+        client
+            .query(
+                "SELECT action, outcome, actor_user_id FROM audit_events ORDER BY id",
+                &[],
+            )
+            .await
+            .unwrap()
+            .iter()
+            .map(|r| (r.get(0), r.get(1), r.get(2)))
+            .collect()
+    }
+}

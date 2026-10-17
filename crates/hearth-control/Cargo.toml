@@ -1,0 +1,19 @@
+[package]
+name = "hearth-control"
+description = "Hearth control plane: registry, authorization, audit and host RPC"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-postgres.workspace = true
+deadpool-postgres.workspace = true
+uuid.workspace = true
+toml.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+hearth-host = { path = "../hearth-host" }

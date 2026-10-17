@@ -1,0 +1,63 @@
+use serde_json::Value;
+use tokio_postgres::GenericClient;
+use uuid::Uuid;
+
+use crate::Result;
+use crate::principal::Principal;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Ok,
+    Denied,
+    Failed,
+}
+
+impl Outcome {
+    fn as_str(self) -> &'static str {
+        match self {
+            Outcome::Ok => "ok",
+            Outcome::Denied => "denied",
+            Outcome::Failed => "failed",
+        }
+    }
+}
+
+/// One audit row. `team`, `machine` and `host` are ids only: the row must
+/// still make sense after those are deleted.
+#[derive(Clone, Debug)]
+pub struct Event<'a> {
+    pub actor: &'a Principal,
+    pub action: &'a str,
+    pub outcome: Outcome,
+    pub team: Option<Uuid>,
+    pub machine: Option<Uuid>,
+    pub host: Option<Uuid>,
+    pub detail: Value,
+}
+
+/// Write the row outside any caller transaction, so a denial or a failure is
+/// recorded even though the operation it describes rolls back.
+pub async fn record(client: &impl GenericClient, event: Event<'_>) -> Result<()> {
+    let (kind, user) = match event.actor {
+        Principal::User { id, .. } => ("user", Some(*id)),
+        Principal::LocalAdmin => ("local_admin", None),
+    };
+    client
+        .execute(
+            "INSERT INTO audit_events
+                (actor_kind, actor_user_id, action, team_id, machine_id, host_id, outcome, detail)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+            &[
+                &kind,
+                &user,
+                &event.action,
+                &event.team,
+                &event.machine,
+                &event.host,
+                &event.outcome.as_str(),
+                &event.detail,
+            ],
+        )
+        .await?;
+    Ok(())
+}

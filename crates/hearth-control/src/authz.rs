@@ -1,0 +1,138 @@
+//! Who may do what. One pure function decides every action; every API path,
+//! the SSH certificate minter and the tunnel call it, so there is one place
+//! to read and one table to test.
+//!
+//! Rules:
+//! - Instance-level actions (create a team, enroll a host) need an instance
+//!   admin, or the local admin running the `hearth-control` CLI on the host.
+//! - Team membership comes first. A machine grant counts only while its holder
+//!   is still a member of the machine's team, so removing someone from a team
+//!   removes all their machine access at once.
+//! - Machine grants are viewer < editor < owner. Team owners and admins act
+//!   as owner on every machine in the team.
+//! - Instance admins get no machine access by being admins: they manage the
+//!   installation, not what is inside the machines.
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TeamRole {
+    Member,
+    Admin,
+    Owner,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MachineRole {
+    Viewer,
+    Editor,
+    Owner,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    CreateTeam,
+    EnrollHost,
+    ManageMembers,
+    ViewAudit,
+    CreateMachine,
+    ViewMachine,
+    Ssh,
+    Start,
+    Stop,
+    Resize,
+    Clone,
+    Share,
+    Delete,
+}
+
+impl Action {
+    pub const ALL: [Action; 13] = [
+        Action::CreateTeam,
+        Action::EnrollHost,
+        Action::ManageMembers,
+        Action::ViewAudit,
+        Action::CreateMachine,
+        Action::ViewMachine,
+        Action::Ssh,
+        Action::Start,
+        Action::Stop,
+        Action::Resize,
+        Action::Clone,
+        Action::Share,
+        Action::Delete,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Action::CreateTeam => "team.create",
+            Action::EnrollHost => "host.enroll",
+            Action::ManageMembers => "team.members",
+            Action::ViewAudit => "audit.view",
+            Action::CreateMachine => "machine.create",
+            Action::ViewMachine => "machine.view",
+            Action::Ssh => "machine.ssh",
+            Action::Start => "machine.start",
+            Action::Stop => "machine.stop",
+            Action::Resize => "machine.resize",
+            Action::Clone => "machine.clone",
+            Action::Share => "machine.share",
+            Action::Delete => "machine.delete",
+        }
+    }
+}
+
+/// Everything the decision depends on, looked up by the caller.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Subject {
+    /// The `hearth-control` CLI run by root on the host.
+    pub local_admin: bool,
+    /// Named as an instance admin in the control plane's config.
+    pub instance_admin: bool,
+    /// Role in the team the action concerns, if a member.
+    pub team_role: Option<TeamRole>,
+    /// Grant on the machine the action concerns, if any.
+    pub machine_role: Option<MachineRole>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Decision {
+    Allow,
+    Deny,
+}
+
+pub fn authorize(subject: &Subject, action: Action) -> Decision {
+    let allowed = match action {
+        Action::CreateTeam | Action::EnrollHost => subject.local_admin || subject.instance_admin,
+        // The local admin may add the first members to a team it created.
+        Action::ManageMembers => subject.local_admin || team_admin(subject),
+        Action::ViewAudit => team_admin(subject),
+        Action::CreateMachine => subject.team_role.is_some(),
+        Action::ViewMachine => machine_at_least(subject, MachineRole::Viewer),
+        Action::Ssh | Action::Start | Action::Stop => {
+            machine_at_least(subject, MachineRole::Editor)
+        }
+        Action::Resize | Action::Clone | Action::Share | Action::Delete => {
+            machine_at_least(subject, MachineRole::Owner)
+        }
+    };
+    if allowed {
+        Decision::Allow
+    } else {
+        Decision::Deny
+    }
+}
+
+fn team_admin(subject: &Subject) -> bool {
+    subject.team_role >= Some(TeamRole::Admin)
+}
+
+fn machine_at_least(subject: &Subject, needed: MachineRole) -> bool {
+    match subject.team_role {
+        None => false,
+        Some(role) if role >= TeamRole::Admin => true,
+        Some(_) => subject.machine_role >= Some(needed),
+    }
+}

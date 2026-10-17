@@ -1,0 +1,841 @@
+//! Control plane operations. Each one:
+//! 1. looks up who is asking and their roles,
+//! 2. calls [`authorize`] (a denial is audited and stops here, before any
+//!    host is contacted),
+//! 3. asks the host to act,
+//! 4. writes back what the host reports, and
+//! 5. audits the outcome.
+
+use deadpool_postgres::Pool;
+use serde_json::{Value, json};
+use tokio_postgres::GenericClient;
+use uuid::Uuid;
+
+use crate::audit::{self, Event, Outcome};
+use crate::authz::{Action, Decision, MachineRole, Subject, TeamRole, authorize};
+use crate::hostrpc::HostRpc;
+use crate::principal::Principal;
+use crate::registry::{self, Host, MACHINE_COLUMNS, Machine, Team};
+use crate::{Error, Result};
+
+pub struct Control<R: HostRpc> {
+    pool: Pool,
+    rpc: R,
+}
+
+#[derive(Clone, Debug)]
+pub struct NewMachine {
+    pub name: String,
+    pub image: String,
+    pub vcpus: u8,
+    pub mem_mib: u32,
+    pub disk_gib: Option<u32>,
+}
+
+#[derive(Clone, Debug)]
+pub struct HostEnrollment {
+    pub name: String,
+    pub ssh_user: String,
+    pub ssh_address: String,
+    pub ssh_port: u16,
+    pub ssh_host_key: String,
+    pub region: String,
+    pub arch: String,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MachineResize {
+    pub vcpus: Option<u8>,
+    pub mem_mib: Option<u32>,
+    pub disk_gib: Option<u32>,
+}
+
+/// What an operation is about, for authorization and the audit row.
+#[derive(Clone, Copy, Debug, Default)]
+struct Target {
+    team: Option<Uuid>,
+    machine: Option<Uuid>,
+    host: Option<Uuid>,
+}
+
+impl<R: HostRpc> Control<R> {
+    pub fn new(pool: Pool, rpc: R) -> Self {
+        Control { pool, rpc }
+    }
+
+    pub fn rpc(&self) -> &R {
+        &self.rpc
+    }
+
+    // ---- teams and members ---------------------------------------------
+
+    pub async fn create_team(&self, who: &Principal, slug: &str, name: &str) -> Result<Team> {
+        validate_label("team", slug)?;
+        self.require(who, Action::CreateTeam, Target::default())
+            .await?;
+        let client = self.pool.get().await?;
+        let team = Team {
+            id: Uuid::new_v4(),
+            slug: slug.to_string(),
+            name: name.to_string(),
+        };
+        let inserted = client
+            .execute(
+                "INSERT INTO teams (id, slug, name) VALUES ($1, $2, $3)",
+                &[&team.id, &team.slug, &team.name],
+            )
+            .await;
+        if let Err(err) = inserted {
+            let err = conflict_as(Error::from(err), format!("team {slug} already exists"));
+            self.audit(
+                who,
+                Action::CreateTeam,
+                Outcome::Failed,
+                Target::default(),
+                json!({"slug": slug, "error": err.message()}),
+            )
+            .await?;
+            return Err(err);
+        }
+        let target = Target {
+            team: Some(team.id),
+            ..Target::default()
+        };
+        self.audit(
+            who,
+            Action::CreateTeam,
+            Outcome::Ok,
+            target,
+            json!({"slug": slug}),
+        )
+        .await?;
+        Ok(team)
+    }
+
+    pub async fn add_member(
+        &self,
+        who: &Principal,
+        team_slug: &str,
+        user: Uuid,
+        role: TeamRole,
+    ) -> Result<()> {
+        let team = self.visible_team(who, team_slug).await?;
+        let target = Target {
+            team: Some(team.id),
+            ..Target::default()
+        };
+        self.require(who, Action::ManageMembers, target).await?;
+        let client = self.pool.get().await?;
+        client
+            .execute(
+                "INSERT INTO team_members (team_id, user_id, role) VALUES ($1, $2, $3)
+                 ON CONFLICT (team_id, user_id) DO UPDATE SET role = EXCLUDED.role",
+                &[&team.id, &user, &registry::team_role_str(role)],
+            )
+            .await
+            .map_err(|e| match e.code() {
+                Some(c) if *c == tokio_postgres::error::SqlState::FOREIGN_KEY_VIOLATION => {
+                    Error::NotFound(format!("no user {user}"))
+                }
+                _ => Error::from(e),
+            })?;
+        self.audit(
+            who,
+            Action::ManageMembers,
+            Outcome::Ok,
+            target,
+            json!({"user": user, "role": registry::team_role_str(role)}),
+        )
+        .await
+    }
+
+    // ---- hosts -----------------------------------------------------------
+
+    pub async fn enroll_host(&self, who: &Principal, req: &HostEnrollment) -> Result<Host> {
+        validate_label("host", &req.name)?;
+        // A key file ends with a newline; one in the middle is an injection.
+        validate_host_key(req.ssh_host_key.trim())?;
+        self.require(who, Action::EnrollHost, Target::default())
+            .await?;
+        let client = self.pool.get().await?;
+        let id = Uuid::new_v4();
+        let port = i32::from(req.ssh_port);
+        client
+            .execute(
+                "INSERT INTO hosts (id, name, ssh_user, ssh_address, ssh_port, ssh_host_key, region, arch)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+                &[&id, &req.name, &req.ssh_user, &req.ssh_address, &port, &req.ssh_host_key.trim(), &req.region, &req.arch],
+            )
+            .await
+            .map_err(|e| match e.code() {
+                Some(c) if *c == tokio_postgres::error::SqlState::CHECK_VIOLATION => {
+                    Error::Invalid(format!("host enrollment rejected: {e}"))
+                }
+                _ => conflict_as(Error::from(e), format!("host {} already exists", req.name)),
+            })?;
+        let target = Target {
+            host: Some(id),
+            ..Target::default()
+        };
+        self.audit(
+            who,
+            Action::EnrollHost,
+            Outcome::Ok,
+            target,
+            json!({"name": req.name, "address": req.ssh_address}),
+        )
+        .await?;
+        registry::host_by_id(&**client, id)
+            .await?
+            .ok_or_else(|| Error::Internal("host vanished after insert".into()))
+    }
+
+    /// Round-trip to the host (list its images) and record that it answered.
+    pub async fn check_host(&self, who: &Principal, name: &str) -> Result<Value> {
+        self.require(who, Action::EnrollHost, Target::default())
+            .await?;
+        let client = self.pool.get().await?;
+        let host = registry::host_by_name(&**client, name)
+            .await?
+            .ok_or_else(|| Error::NotFound(format!("no host {name}")))?;
+        let images = self.rpc.call(&host, &json!({"op": "images"})).await?;
+        client
+            .execute(
+                "UPDATE hosts SET last_checked_at = clock_timestamp() WHERE id = $1",
+                &[&host.id],
+            )
+            .await?;
+        Ok(images)
+    }
+
+    // ---- machines --------------------------------------------------------
+
+    pub async fn create_machine(
+        &self,
+        who: &Principal,
+        team_slug: &str,
+        req: &NewMachine,
+    ) -> Result<Machine> {
+        validate_label("machine", &req.name)?;
+        let team = self.visible_team(who, team_slug).await?;
+        let target = Target {
+            team: Some(team.id),
+            ..Target::default()
+        };
+        self.require(who, Action::CreateMachine, target).await?;
+
+        let client = self.pool.get().await?;
+        let host = registry::hosts(&**client)
+            .await?
+            .into_iter()
+            .next()
+            .ok_or_else(|| Error::Invalid("no host is enrolled".into()))?;
+        let id = Uuid::new_v4();
+        let host_name = host_machine_name(id);
+        self.reserve_machine(
+            &client, who, id, &team, &req.name, &host, &host_name, req, None,
+        )
+        .await?;
+        let target = Target {
+            machine: Some(id),
+            host: Some(host.id),
+            ..target
+        };
+
+        let request = json!({
+            "op": "create",
+            "name": host_name,
+            "image": req.image,
+            "vcpus": req.vcpus,
+            "mem_mib": req.mem_mib,
+            "disk_gib": req.disk_gib,
+        });
+        match self.rpc.call(&host, &request).await {
+            Ok(view) => {
+                let machine = self.write_back(&client, id, &view).await?;
+                self.audit(
+                    who,
+                    Action::CreateMachine,
+                    Outcome::Ok,
+                    target,
+                    json!({"name": req.name, "image": req.image}),
+                )
+                .await?;
+                Ok(machine)
+            }
+            Err(err) => {
+                client
+                    .execute("DELETE FROM machines WHERE id = $1", &[&id])
+                    .await?;
+                self.audit(
+                    who,
+                    Action::CreateMachine,
+                    Outcome::Failed,
+                    target,
+                    json!({"name": req.name, "error": err.message()}),
+                )
+                .await?;
+                Err(err)
+            }
+        }
+    }
+
+    pub async fn start_machine(&self, who: &Principal, team: &str, name: &str) -> Result<Machine> {
+        let (machine, host, target) = self.machine_for(who, team, name, Action::Start).await?;
+        let reply = self
+            .host_call(
+                who,
+                Action::Start,
+                target,
+                &host,
+                json!({"op": "start", "name": machine.host_machine_name}),
+            )
+            .await?;
+        self.finish(who, Action::Start, target, machine.id, &reply)
+            .await
+    }
+
+    pub async fn stop_machine(&self, who: &Principal, team: &str, name: &str) -> Result<Machine> {
+        let (machine, host, target) = self.machine_for(who, team, name, Action::Stop).await?;
+        let reply = self
+            .host_call(
+                who,
+                Action::Stop,
+                target,
+                &host,
+                json!({"op": "stop", "name": machine.host_machine_name}),
+            )
+            .await?;
+        let view = reply.get("machine").cloned().unwrap_or(Value::Null);
+        self.finish(who, Action::Stop, target, machine.id, &view)
+            .await
+    }
+
+    pub async fn resize_machine(
+        &self,
+        who: &Principal,
+        team: &str,
+        name: &str,
+        resize: MachineResize,
+    ) -> Result<Machine> {
+        if resize.vcpus.is_none() && resize.mem_mib.is_none() && resize.disk_gib.is_none() {
+            return Err(Error::Invalid("nothing to resize".into()));
+        }
+        let (machine, host, target) = self.machine_for(who, team, name, Action::Resize).await?;
+        let request = json!({
+            "op": "resize",
+            "name": machine.host_machine_name,
+            "vcpus": resize.vcpus,
+            "mem_mib": resize.mem_mib,
+            "disk_gib": resize.disk_gib,
+        });
+        let reply = self
+            .host_call(who, Action::Resize, target, &host, request)
+            .await?;
+        self.finish(who, Action::Resize, target, machine.id, &reply)
+            .await
+    }
+
+    /// The clone lands on the source's host (it is a ZFS clone there).
+    pub async fn clone_machine(
+        &self,
+        who: &Principal,
+        team_slug: &str,
+        source: &str,
+        new_name: &str,
+    ) -> Result<Machine> {
+        validate_label("machine", new_name)?;
+        let (src, host, src_target) = self
+            .machine_for(who, team_slug, source, Action::Clone)
+            .await?;
+        let team = self.visible_team(who, team_slug).await?;
+        let client = self.pool.get().await?;
+        let id = Uuid::new_v4();
+        let host_name = host_machine_name(id);
+        let spec = NewMachine {
+            name: new_name.to_string(),
+            image: src.image.clone(),
+            vcpus: u8::try_from(src.vcpus).unwrap_or(1),
+            mem_mib: u32::try_from(src.mem_mib).unwrap_or(128),
+            disk_gib: src.disk_gib.and_then(|d| u32::try_from(d).ok()),
+        };
+        self.reserve_machine(
+            &client,
+            who,
+            id,
+            &team,
+            new_name,
+            &host,
+            &host_name,
+            &spec,
+            Some(src.id),
+        )
+        .await?;
+        let target = Target {
+            machine: Some(id),
+            ..src_target
+        };
+        let request = json!({"op": "clone", "source": src.host_machine_name, "target": host_name});
+        match self.rpc.call(&host, &request).await {
+            Ok(view) => {
+                let machine = self.write_back(&client, id, &view).await?;
+                self.audit(
+                    who,
+                    Action::Clone,
+                    Outcome::Ok,
+                    target,
+                    json!({"source": source, "name": new_name}),
+                )
+                .await?;
+                Ok(machine)
+            }
+            Err(err) => {
+                client
+                    .execute("DELETE FROM machines WHERE id = $1", &[&id])
+                    .await?;
+                self.audit(
+                    who,
+                    Action::Clone,
+                    Outcome::Failed,
+                    target,
+                    json!({"source": source, "name": new_name, "error": err.message()}),
+                )
+                .await?;
+                Err(err)
+            }
+        }
+    }
+
+    pub async fn delete_machine(&self, who: &Principal, team: &str, name: &str) -> Result<()> {
+        let (machine, host, target) = self.machine_for(who, team, name, Action::Delete).await?;
+        self.host_call(
+            who,
+            Action::Delete,
+            target,
+            &host,
+            json!({"op": "delete", "name": machine.host_machine_name}),
+        )
+        .await?;
+        let client = self.pool.get().await?;
+        client
+            .execute("DELETE FROM machines WHERE id = $1", &[&machine.id])
+            .await?;
+        self.audit(
+            who,
+            Action::Delete,
+            Outcome::Ok,
+            target,
+            json!({"name": name}),
+        )
+        .await
+    }
+
+    pub async fn show_machine(&self, who: &Principal, team: &str, name: &str) -> Result<Machine> {
+        Ok(self
+            .machine_for(who, team, name, Action::ViewMachine)
+            .await?
+            .0)
+    }
+
+    /// Machines in the team the caller may see: all of them for team admins,
+    /// otherwise those the caller holds a grant on.
+    pub async fn list_machines(&self, who: &Principal, team_slug: &str) -> Result<Vec<Machine>> {
+        let team = self.visible_team(who, team_slug).await?;
+        let Some(user) = who.user_id() else {
+            return Err(Error::Denied("only users list machines".into()));
+        };
+        let client = self.pool.get().await?;
+        let role = registry::team_role(&**client, team.id, user).await?;
+        let rows = match role {
+            None => return Err(denied_team(team_slug)),
+            Some(r) if r >= TeamRole::Admin => client
+                .query(
+                    &format!(
+                        "SELECT {MACHINE_COLUMNS} FROM machines WHERE team_id = $1 ORDER BY name"
+                    ),
+                    &[&team.id],
+                )
+                .await?,
+            Some(_) => {
+                client
+                    .query(
+                        &format!(
+                            "SELECT {} FROM machines m JOIN machine_grants g ON g.machine_id = m.id
+                             WHERE m.team_id = $1 AND g.user_id = $2 ORDER BY m.name",
+                            prefixed_columns("m")
+                        ),
+                        &[&team.id, &user],
+                    )
+                    .await?
+            }
+        };
+        Ok(rows.iter().map(Machine::from_row).collect())
+    }
+
+    /// Give a team member a role on a machine (or change it).
+    pub async fn grant(
+        &self,
+        who: &Principal,
+        team_slug: &str,
+        machine: &str,
+        user: Uuid,
+        role: MachineRole,
+    ) -> Result<()> {
+        let (m, _, target) = self
+            .machine_for(who, team_slug, machine, Action::Share)
+            .await?;
+        let client = self.pool.get().await?;
+        if registry::team_role(&**client, m.team_id, user)
+            .await?
+            .is_none()
+        {
+            return Err(Error::Invalid(format!(
+                "user {user} is not a member of team {team_slug}; add them to the team first"
+            )));
+        }
+        client
+            .execute(
+                "INSERT INTO machine_grants (machine_id, user_id, role) VALUES ($1, $2, $3)
+                 ON CONFLICT (machine_id, user_id) DO UPDATE SET role = EXCLUDED.role",
+                &[&m.id, &user, &registry::machine_role_str(role)],
+            )
+            .await?;
+        self.audit(
+            who,
+            Action::Share,
+            Outcome::Ok,
+            target,
+            json!({"user": user, "role": registry::machine_role_str(role)}),
+        )
+        .await
+    }
+
+    pub async fn revoke(
+        &self,
+        who: &Principal,
+        team_slug: &str,
+        machine: &str,
+        user: Uuid,
+    ) -> Result<()> {
+        let (m, _, target) = self
+            .machine_for(who, team_slug, machine, Action::Share)
+            .await?;
+        let client = self.pool.get().await?;
+        client
+            .execute(
+                "DELETE FROM machine_grants WHERE machine_id = $1 AND user_id = $2",
+                &[&m.id, &user],
+            )
+            .await?;
+        self.audit(
+            who,
+            Action::Share,
+            Outcome::Ok,
+            target,
+            json!({"user": user, "revoked": true}),
+        )
+        .await
+    }
+
+    // ---- internals -------------------------------------------------------
+
+    async fn subject(
+        &self,
+        client: &impl GenericClient,
+        who: &Principal,
+        target: Target,
+    ) -> Result<Subject> {
+        let mut subject = Subject::default();
+        match who {
+            Principal::LocalAdmin => subject.local_admin = true,
+            Principal::User { id, instance_admin } => {
+                subject.instance_admin = *instance_admin;
+                if let Some(team) = target.team {
+                    subject.team_role = registry::team_role(client, team, *id).await?;
+                }
+                if let Some(machine) = target.machine {
+                    subject.machine_role = registry::machine_role(client, machine, *id).await?;
+                }
+            }
+        }
+        Ok(subject)
+    }
+
+    /// Authorize, and audit a denial. Nothing past this point runs when it
+    /// returns `Err`.
+    async fn require(&self, who: &Principal, action: Action, target: Target) -> Result<()> {
+        let client = self.pool.get().await?;
+        let subject = self.subject(&**client, who, target).await?;
+        match authorize(&subject, action) {
+            Decision::Allow => Ok(()),
+            Decision::Deny => {
+                self.audit(who, action, Outcome::Denied, target, json!({}))
+                    .await?;
+                Err(Error::Denied(format!("not allowed to {}", action.name())))
+            }
+        }
+    }
+
+    /// The team named `slug`, as far as the caller may know it. A user who is
+    /// not a member gets the same denial whether or not the team exists.
+    async fn visible_team(&self, who: &Principal, slug: &str) -> Result<Team> {
+        let client = self.pool.get().await?;
+        let team = registry::team_by_slug(&**client, slug).await?;
+        match (who, team) {
+            (Principal::LocalAdmin, Some(team)) => Ok(team),
+            (Principal::LocalAdmin, None) => Err(Error::NotFound(format!("no team {slug}"))),
+            (Principal::User { id, .. }, Some(team)) => {
+                if registry::team_role(&**client, team.id, *id)
+                    .await?
+                    .is_some()
+                {
+                    Ok(team)
+                } else {
+                    Err(denied_team(slug))
+                }
+            }
+            (Principal::User { .. }, None) => Err(denied_team(slug)),
+        }
+    }
+
+    /// Resolve a machine and authorize `action` on it.
+    async fn machine_for(
+        &self,
+        who: &Principal,
+        team_slug: &str,
+        name: &str,
+        action: Action,
+    ) -> Result<(Machine, Host, Target)> {
+        let team = self.visible_team(who, team_slug).await?;
+        let client = self.pool.get().await?;
+        let machine = registry::machine_by_name(&**client, team.id, name).await?;
+        let Some(machine) = machine else {
+            // A member may learn a name is free; everyone else was stopped by
+            // visible_team already.
+            return Err(Error::NotFound(format!("no machine {team_slug}/{name}")));
+        };
+        let target = Target {
+            team: Some(team.id),
+            machine: Some(machine.id),
+            host: Some(machine.host_id),
+        };
+        self.require(who, action, target).await?;
+        let host = registry::host_by_id(&**client, machine.host_id)
+            .await?
+            .ok_or_else(|| Error::Internal(format!("machine {name} points at a missing host")))?;
+        Ok((machine, host, target))
+    }
+
+    async fn host_call(
+        &self,
+        who: &Principal,
+        action: Action,
+        target: Target,
+        host: &Host,
+        request: Value,
+    ) -> Result<Value> {
+        match self.rpc.call(host, &request).await {
+            Ok(reply) => Ok(reply),
+            Err(err) => {
+                self.audit(
+                    who,
+                    action,
+                    Outcome::Failed,
+                    target,
+                    json!({"error": err.message()}),
+                )
+                .await?;
+                Err(err)
+            }
+        }
+    }
+
+    async fn finish(
+        &self,
+        who: &Principal,
+        action: Action,
+        target: Target,
+        id: Uuid,
+        view: &Value,
+    ) -> Result<Machine> {
+        let client = self.pool.get().await?;
+        let machine = self.write_back(&client, id, view).await?;
+        self.audit(
+            who,
+            action,
+            Outcome::Ok,
+            target,
+            json!({"state": machine.state}),
+        )
+        .await?;
+        Ok(machine)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn reserve_machine(
+        &self,
+        client: &deadpool_postgres::Object,
+        who: &Principal,
+        id: Uuid,
+        team: &Team,
+        name: &str,
+        host: &Host,
+        host_name: &str,
+        spec: &NewMachine,
+        cloned_from: Option<Uuid>,
+    ) -> Result<()> {
+        let vcpus = i32::from(spec.vcpus);
+        let mem =
+            i32::try_from(spec.mem_mib).map_err(|_| Error::Invalid("memory too large".into()))?;
+        let disk = spec.disk_gib.map(|d| i32::try_from(d).unwrap_or(i32::MAX));
+        let creator = who.user_id();
+        let reserved = client
+            .execute(
+                "INSERT INTO machines (id, team_id, name, host_id, host_machine_name, image, vcpus, mem_mib,
+                                       disk_gib, state, cloned_from, created_by)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'creating', $10, $11)",
+                &[&id, &team.id, &name, &host.id, &host_name, &spec.image, &vcpus, &mem, &disk, &cloned_from, &creator],
+            )
+            .await;
+        if let Err(err) = reserved {
+            return Err(conflict_as(
+                Error::from(err),
+                format!("machine {}/{name} already exists", team.slug),
+            ));
+        }
+        if let Some(user) = creator {
+            client
+                .execute(
+                    "INSERT INTO machine_grants (machine_id, user_id, role) VALUES ($1, $2, 'owner')",
+                    &[&id, &user],
+                )
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// Store what the host says about a machine. The registry's state is a
+    /// cache of the host's answer, never the other way round.
+    async fn write_back(
+        &self,
+        client: &deadpool_postgres::Object,
+        id: Uuid,
+        view: &Value,
+    ) -> Result<Machine> {
+        let state = view
+            .pointer("/power/state")
+            .and_then(Value::as_str)
+            .filter(|s| matches!(*s, "running" | "stopped"))
+            .ok_or_else(|| Error::Host(format!("host reply has no machine state: {view}")))?;
+        let last_stop = view.pointer("/power/last_stop").and_then(Value::as_str);
+        let int = |key: &str| {
+            view.get(key)
+                .and_then(Value::as_i64)
+                .and_then(|v| i32::try_from(v).ok())
+        };
+        let row = client
+            .query_one(
+                &format!(
+                    "UPDATE machines SET state = $2, last_stop = $3, guest_ip = $4, guest_host_key = $5,
+                         vcpus = COALESCE($6, vcpus), mem_mib = COALESCE($7, mem_mib),
+                         disk_gib = COALESCE($8, disk_gib), state_checked_at = clock_timestamp()
+                     WHERE id = $1 RETURNING {MACHINE_COLUMNS}"
+                ),
+                &[
+                    &id,
+                    &state,
+                    &last_stop,
+                    &view.get("guest_ip").and_then(Value::as_str),
+                    &view.get("host_key").and_then(Value::as_str),
+                    &int("vcpus"),
+                    &int("mem_mib"),
+                    &int("disk_gib"),
+                ],
+            )
+            .await?;
+        Ok(Machine::from_row(&row))
+    }
+
+    async fn audit(
+        &self,
+        who: &Principal,
+        action: Action,
+        outcome: Outcome,
+        target: Target,
+        detail: Value,
+    ) -> Result<()> {
+        let client = self.pool.get().await?;
+        audit::record(
+            &**client,
+            Event {
+                actor: who,
+                action: action.name(),
+                outcome,
+                team: target.team,
+                machine: target.machine,
+                host: target.host,
+                detail,
+            },
+        )
+        .await
+    }
+}
+
+/// `m-` plus 12 hex digits of the machine id.
+pub fn host_machine_name(id: Uuid) -> String {
+    format!("m-{}", &id.simple().to_string()[..12])
+}
+
+fn denied_team(slug: &str) -> Error {
+    Error::Denied(format!("no team {slug}, or no access to it"))
+}
+
+fn conflict_as(err: Error, message: String) -> Error {
+    match err {
+        Error::Conflict(_) => Error::Conflict(message),
+        other => other,
+    }
+}
+
+fn prefixed_columns(alias: &str) -> String {
+    MACHINE_COLUMNS
+        .split(", ")
+        .map(|c| format!("{alias}.{c}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Team, host and machine names are DNS labels (same rule as `hearth-host`).
+pub fn validate_label(kind: &str, name: &str) -> Result<()> {
+    let b = name.as_bytes();
+    let ok = !b.is_empty()
+        && b.len() <= 40
+        && b[0].is_ascii_lowercase()
+        && b[b.len() - 1] != b'-'
+        && b.iter()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-');
+    if ok {
+        Ok(())
+    } else {
+        Err(Error::Invalid(format!(
+            "invalid {kind} name {name:?}: use 1-40 of a-z, 0-9 and '-', starting with a letter"
+        )))
+    }
+}
+
+fn validate_host_key(key: &str) -> Result<()> {
+    let mut fields = key.split_whitespace();
+    let ok = matches!(
+        (fields.next(), fields.next()),
+        (Some(kind), Some(material))
+            if (kind.starts_with("ssh-") || kind.starts_with("ecdsa-"))
+                && material.bytes().all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b))
+    ) && !key.contains('\n');
+    if ok {
+        Ok(())
+    } else {
+        Err(Error::Invalid(
+            "host key must be one OpenSSH public key line".into(),
+        ))
+    }
+}

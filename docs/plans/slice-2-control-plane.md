@@ -1,11 +1,17 @@
 # Slice 2: control plane — plan
 
-Status: **approved 2026-10-16; step 1 done.** It builds on slice 1 (`hearth-host`, commit `f42bfed`).
+Status: **approved 2026-10-16; steps 1–2 done.** It builds on slice 1 (`hearth-host`, commit `f42bfed`).
 
 Step 1 evidence:
 - 27 unit tests.
 - Red proofs for three guards: clone principal removal, input validation, symlink-safe removal.
 - `smoke-slice1.sh` passes 38/38 in the VM, including certificate login on Ubuntu and NixOS, wrong-principal refusal, a clone refusing its source's certificate, and RPC.
+
+Step 2 evidence:
+- `hearth-control` has 17 tests against real Postgres 16 in the VM: the full `authorize` table, migrations (idempotent, edited-migration and newer-database refusal), and 13 service tests that drive a real `hearth-host` through its `rpc` handler.
+- 8 red proofs. The leave-the-team rule is enforced twice (`visible_team` and `authorize`); its service test goes red only when both are removed, and the table test catches `authorize` alone.
+- `scripts/smoke-host-rpc.sh` passes 5/5 over real SSH: enroll, forced-command round trip, no shell for the control key, a mismatched host key refused, audit rows.
+- The smoke caught a bug, fixed here: enrollment refused real key files because of their trailing newline.
 
 Hearth now builds and tests natively in the Lima VM (`scripts/lima-dev.sh`), outside the Mac's shared Rust build queue.
 

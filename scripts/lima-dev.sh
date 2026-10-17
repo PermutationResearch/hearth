@@ -6,18 +6,21 @@
 #
 #   scripts/lima-dev.sh sync              copy the working tree into the VM
 #   scripts/lima-dev.sh cargo <args...>   sync, then run cargo in the VM copy
-#   scripts/lima-dev.sh install           sync, release build, install hearth-host
+#   scripts/lima-dev.sh install           sync, release build of everything, install hearth-host
 #   scripts/lima-dev.sh shell <cmd...>    sync, then run a command in the VM copy
 #
 # HEARTH_LIMA_VM (default fcnest) picks the VM; the copy lives at ~/hearth and
-# build output at ~/hearth-target inside it.
+# build output at ~/hearth-target inside it. Control plane DB tests use the VM's
+# Postgres over its local socket.
 set -euo pipefail
 
 VM="${HEARTH_LIMA_VM:-fcnest}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 in_vm() { # in_vm <shell snippet>
-  limactl shell "$VM" -- bash -lc ". ~/.cargo/env && export CARGO_TARGET_DIR=\$HOME/hearth-target && $1"
+  # The control plane's DB tests create throwaway databases here (role with CREATEDB).
+  limactl shell "$VM" -- bash -lc ". ~/.cargo/env && export CARGO_TARGET_DIR=\$HOME/hearth-target \
+    HEARTH_TEST_DATABASE_URL='host=/var/run/postgresql dbname=postgres' && $1"
 }
 
 sync() {
@@ -38,7 +41,7 @@ case "$cmd" in
   shell) sync; in_vm "cd ~/hearth && $(quote "$@")" ;;
   install)
     sync
-    in_vm "cd ~/hearth && cargo build --release -p hearth-host && sudo install -m 755 \$CARGO_TARGET_DIR/release/hearth-host /usr/local/bin/hearth-host && hearth-host --help | head -1"
+    in_vm "cd ~/hearth && cargo build --release && sudo install -m 755 \$CARGO_TARGET_DIR/release/hearth-host /usr/local/bin/hearth-host && hearth-host --help | head -1"
     ;;
   *) sed -n '2,14p' "$0"; exit 2 ;;
 esac

@@ -2,7 +2,7 @@
 
 Self-hosted dev machines: persistent Firecracker microVMs that keep their disk, name and address across stop, start, resize and clone, with a durable agent built in (later slices). The design is in [docs/DESIGN.md](docs/DESIGN.md).
 
-**Status: slice 1 done.** `hearth-host` manages machines on a single host. There is no control plane, agent, model gateway or browser access yet.
+**Status: slice 1 done; slice 2 (control plane) in progress**, see [docs/plans/slice-2-control-plane.md](docs/plans/slice-2-control-plane.md). `hearth-host` manages machines on a single host. `hearth-control` keeps the registry (Postgres), decides every action in one `authorize` function, audits everything, and drives hosts over SSH. It has no HTTP API or sign-in yet. There is no agent, model gateway or browser access yet.
 
 ## What works in slice 1
 
