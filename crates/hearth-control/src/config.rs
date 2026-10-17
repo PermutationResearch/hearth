@@ -17,6 +17,7 @@ use crate::{Error, Result};
 /// listen = "127.0.0.1:8080"
 /// public_url = "https://hearth.example.org"        # what browsers and the CLI reach
 /// session_hours = 12
+/// idle_sweep_secs = 60                             # machines stop after idle_stop_minutes
 ///
 /// [oidc]
 /// issuer = "https://idp.example.org"
@@ -49,6 +50,10 @@ pub struct Config {
     pub oidc: Option<OidcConfig>,
     #[serde(default)]
     pub instance_admins: Vec<AdminRef>,
+    /// How often the idle sweep runs. Machines stop after their own
+    /// `idle_stop_minutes` without an open tunnel (default 30).
+    #[serde(default = "default_idle_sweep")]
+    pub idle_sweep_secs: u64,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -78,6 +83,10 @@ fn default_rpc_timeout() -> u64 {
 
 fn default_listen() -> SocketAddr {
     SocketAddr::from(([127, 0, 0, 1], 8080))
+}
+
+fn default_idle_sweep() -> u64 {
+    60
 }
 
 fn default_session_hours() -> u32 {

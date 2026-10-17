@@ -7,6 +7,12 @@
 #   e2e_start_control <admin uuid> [hearth_host_bin]
 #   e2e_login <xdg dir> <email>                    leaves a session in <xdg dir>
 #   e2e_sub <uuid>                                 Dex's `sub` for a password user
+#   e2e_setup_host <kernel> <rootfs.squashfs>      own pool + state root + image;
+#                                                  sets E2E_HH (the hearth-host command)
+#   e2e_enroll_host                                enroll it, install the forced-command key
+#   e2e_cleanup_host                               undo both (also runs from e2e_cleanup)
+#
+# E2E_IDLE_SWEEP_SECS (default 60) is written into the control plane config.
 
 E2E_PIDS=()
 E2E_DB="hearth_e2e_$$"
@@ -16,9 +22,45 @@ TARGET="${CARGO_TARGET_DIR:-$HOME/hearth-target}"
 HC="$TARGET/release/hearth-control"
 HEARTH="$TARGET/release/hearth"
 
+E2E_HROOT=/var/lib/hearth-e2e
+E2E_HPOOL=hearthe2e
+E2E_HPOOL_FILE=/var/lib/hearthe2e.img
+E2E_HH="/usr/local/bin/hearth-host --root $E2E_HROOT --pool $E2E_HPOOL"
+E2E_AK=/root/.ssh/authorized_keys
+E2E_HOST_READY=0
+
 e2e_cleanup() {
+  [ "$E2E_HOST_READY" = 1 ] && e2e_cleanup_host
   for pid in "${E2E_PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done
   dropdb --if-exists "$E2E_DB" 2>/dev/null || true
+}
+
+e2e_setup_host() { # e2e_setup_host <kernel> <rootfs.squashfs>
+  E2E_HOST_READY=1
+  sudo truncate -s 8G "$E2E_HPOOL_FILE"
+  sudo zpool create -f "$E2E_HPOOL" "$E2E_HPOOL_FILE"
+  sudo $E2E_HH image import ubuntu --kernel "$1" --rootfs-squashfs "$2" --size-gib 2 >/dev/null
+}
+
+e2e_enroll_host() { # after e2e_start_control
+  if sudo test -e "$E2E_AK"; then sudo cp "$E2E_AK" "$WORK/authorized_keys.orig"; else sudo touch "$WORK/authorized_keys.absent"; fi
+  sudo cat /etc/ssh/ssh_host_ed25519_key.pub > "$WORK/host.pub"
+  "$HC" --config "$WORK/control.toml" host enroll local --ssh root@127.0.0.1 --host-key-file "$WORK/host.pub" \
+    | tail -1 | sudo tee -a "$E2E_AK" >/dev/null
+  sudo chmod 600 "$E2E_AK"
+}
+
+e2e_cleanup_host() {
+  set +e
+  for m in $(sudo ls "$E2E_HROOT/machines" 2>/dev/null); do
+    sudo $E2E_HH machine stop "$m" >/dev/null 2>&1
+    sudo $E2E_HH machine delete "$m" >/dev/null 2>&1
+  done
+  sudo zpool destroy "$E2E_HPOOL" 2>/dev/null
+  sudo rm -rf "$E2E_HROOT" "$E2E_HPOOL_FILE"
+  if sudo test -e "$WORK/authorized_keys.orig"; then sudo cp "$WORK/authorized_keys.orig" "$E2E_AK"
+  elif sudo test -e "$WORK/authorized_keys.absent"; then sudo rm -f "$E2E_AK"; fi
+  E2E_HOST_READY=0
 }
 
 e2e_wait_http() { # e2e_wait_http <url> [expected status]
@@ -84,6 +126,7 @@ database_url = "host=/var/run/postgresql dbname=$E2E_DB"
 listen = "127.0.0.1:8080"
 public_url = "$E2E_SERVER"
 hearth_host_bin = "${2:-/usr/local/bin/hearth-host}"
+idle_sweep_secs = ${E2E_IDLE_SWEEP_SECS:-60}
 
 [oidc]
 issuer = "http://127.0.0.1:5556/dex"

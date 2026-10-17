@@ -23,45 +23,18 @@ done
 
 WORK=$(mktemp -d)
 source "$(dirname "$0")/lib/e2e.sh"
-HROOT=/var/lib/hearth-e2e
-HPOOL=hearthe2e
-HPOOL_FILE=/var/lib/hearthe2e.img
-HH="/usr/local/bin/hearth-host --root $HROOT --pool $HPOOL"
-AK=/root/.ssh/authorized_keys
+trap 'e2e_cleanup; sudo rm -rf "$WORK"' EXIT
+HROOT=$E2E_HROOT
 fails=0
 pass() { echo "PASS  $*"; }
 fail() { echo "FAIL  $*"; fails=$((fails + 1)); }
 
-cleanup() {
-  set +e
-  for m in $(sudo ls "$HROOT/machines" 2>/dev/null); do
-    sudo $HH machine stop "$m" >/dev/null 2>&1
-    sudo $HH machine delete "$m" >/dev/null 2>&1
-  done
-  sudo zpool destroy "$HPOOL" 2>/dev/null
-  sudo rm -rf "$HROOT" "$HPOOL_FILE"
-  if sudo test -e "$WORK/authorized_keys.orig"; then sudo cp "$WORK/authorized_keys.orig" "$AK"
-  elif sudo test -e "$WORK/authorized_keys.absent"; then sudo rm -f "$AK"; fi
-  e2e_cleanup
-  sudo rm -rf "$WORK"
-}
-trap cleanup EXIT
-
-# --- host with an image ----------------------------------------------------
-sudo truncate -s 8G "$HPOOL_FILE"
-sudo zpool create -f "$HPOOL" "$HPOOL_FILE"
-sudo $HH image import ubuntu --kernel "$KERNEL" --rootfs-squashfs "$SQUASH" --size-gib 2 >/dev/null
-
-# --- identity provider, control plane, host enrollment -----------------------
 ALICE_ID=08a8684b-db88-4b73-90a9-3cd1661f5466
 BOB_ID=41331323-6f44-45e6-b3b9-2c4b60c02be5
+e2e_setup_host "$KERNEL" "$SQUASH"
 e2e_start_dex "alice:$ALICE_ID" "bob:$BOB_ID"
-e2e_start_control "$ALICE_ID" "$HH"
-hc() { "$HC" --config "$WORK/control.toml" "$@"; }
-if sudo test -e "$AK"; then sudo cp "$AK" "$WORK/authorized_keys.orig"; else sudo touch "$WORK/authorized_keys.absent"; fi
-sudo cat /etc/ssh/ssh_host_ed25519_key.pub > "$WORK/host.pub"
-hc host enroll local --ssh root@127.0.0.1 --host-key-file "$WORK/host.pub" | tail -1 | sudo tee -a "$AK" >/dev/null
-sudo chmod 600 "$AK"
+e2e_start_control "$ALICE_ID" "$E2E_HH"
+e2e_enroll_host
 
 ALICE="$WORK/alice"; BOB="$WORK/bob"
 as() { local who="$1"; shift; XDG_CONFIG_HOME="$who" "$HEARTH" "$@"; }

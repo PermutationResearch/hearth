@@ -201,6 +201,14 @@ impl FakeRpc {
         *self.fail_next.lock().unwrap() = Some(error.to_string());
     }
 
+    /// Make the VMM of `host_name` die, as a crash would.
+    pub fn crash(&self, host_name: &str) {
+        let host = self.host.lock().unwrap();
+        if let hearth_host::model::Power::Running { pid } = host.show(host_name).unwrap().power {
+            host.sys().kill_process(pid);
+        }
+    }
+
     pub fn host_machines(&self) -> Vec<String> {
         self.host
             .lock()

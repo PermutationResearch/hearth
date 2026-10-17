@@ -7,8 +7,9 @@
 //!   points `CertificateFile`, and pins the machine's host key from the
 //!   registry under the alias. The ssh config runs it from `Match exec`, which
 //!   ssh evaluates while reading its configuration, before keys are loaded.
-//! - `hearth proxy <machine>.<team>.hearth` is the ProxyCommand: it looks up
-//!   the machine's address and relays ssh's bytes to it.
+//! - `hearth proxy <machine>.<team>.hearth` is the ProxyCommand: it relays
+//!   ssh's bytes over a WebSocket through the control plane, which wakes the
+//!   machine if it is stopped.
 //!
 //! `hearth ssh` and `hearth config ssh` both use them, so plain `ssh`, scp,
 //! rsync and VS Code Remote-SSH all work the same way.
@@ -16,11 +17,14 @@
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Duration;
 
+use futures_util::{SinkExt, StreamExt};
+use rustls_platform_verifier::ConfigVerifierExt;
 use serde_json::{Value, json};
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 
 use crate::Result;
 use crate::session::{Session, config_dir, private_dir, write_private};
@@ -133,39 +137,102 @@ pub async fn cert(target: &str) -> Result<()> {
     refresh(&team, &machine).await.map(|_| ())
 }
 
-/// ssh's ProxyCommand: a byte relay to the machine.
+/// ssh's ProxyCommand: relay ssh's bytes over a WebSocket through the
+/// control plane, which checks access, starts the machine if it is stopped,
+/// and keeps it from idling out while the connection is open.
 pub async fn proxy(target: &str) -> Result<()> {
     let (team, machine) = parse_target(target)?;
-    let shown = Session::load()?
-        .request(
-            reqwest::Method::GET,
-            &format!("/api/v1/teams/{team}/machines/{machine}"),
-            None,
-        )
-        .await?;
-    if shown["state"] != "running" {
-        return Err(format!(
-            "{team}/{machine} is {}; start it with `hearth machine start {team}/{machine}`",
-            shown["state"].as_str().unwrap_or("unknown")
-        ));
-    }
-    let ip = shown["guest_ip"]
+    let session = Session::load()?;
+    let mut url = url::Url::parse(&session.server).map_err(|e| format!("server URL: {e}"))?;
+    let tls = match url.scheme() {
+        "https" => true,
+        "http" => false,
+        other => return Err(format!("unsupported server scheme {other}")),
+    };
+    url.set_scheme(if tls { "wss" } else { "ws" })
+        .map_err(|_| "cannot build the tunnel URL".to_string())?;
+    url.set_path(&format!("/api/v1/teams/{team}/machines/{machine}/tunnel"));
+    let host = url.host_str().ok_or("server URL has no host")?.to_string();
+    let port = url
+        .port_or_known_default()
+        .ok_or("server URL has no port")?;
+
+    let mut request = url
         .as_str()
-        .ok_or("the machine has no address yet")?;
-    let stream = tokio::time::timeout(Duration::from_secs(10), TcpStream::connect((ip, 22)))
+        .into_client_request()
+        .map_err(|e| format!("tunnel request: {e}"))?;
+    request.headers_mut().insert(
+        "Authorization",
+        format!("Bearer {}", session.token)
+            .parse()
+            .map_err(|_| "session token is not a valid header".to_string())?,
+    );
+
+    let tcp = TcpStream::connect((host.as_str(), port))
         .await
-        .map_err(|_| format!("{ip}:22 did not answer"))?
-        .map_err(|e| format!("{ip}:22: {e}"))?;
-    let (mut from_machine, mut to_machine) = stream.into_split();
+        .map_err(|e| format!("{host}:{port}: {e}"))?;
+    let stream: Box<dyn Io> = if tls {
+        crate::session::client()?; // installs the ring crypto provider
+        let config =
+            rustls::ClientConfig::with_platform_verifier().map_err(|e| format!("TLS: {e}"))?;
+        let name = rustls::pki_types::ServerName::try_from(host.clone())
+            .map_err(|e| format!("TLS name {host}: {e}"))?;
+        let tls = tokio_rustls::TlsConnector::from(std::sync::Arc::new(config))
+            .connect(name, tcp)
+            .await
+            .map_err(|e| format!("TLS to {host}: {e}"))?;
+        Box::new(tls)
+    } else {
+        Box::new(tcp)
+    };
+    let (socket, _) = tokio_tungstenite::client_async(request, stream)
+        .await
+        .map_err(|e| match e {
+            tokio_tungstenite::tungstenite::Error::Http(response) => {
+                let body = response
+                    .body()
+                    .as_deref()
+                    .map(String::from_utf8_lossy)
+                    .unwrap_or_default();
+                let message = serde_json::from_str::<Value>(&body)
+                    .ok()
+                    .and_then(|v| v["error"].as_str().map(str::to_string))
+                    .unwrap_or(body.into_owned());
+                format!("{}: {message}", response.status())
+            }
+            other => format!("tunnel: {other}"),
+        })?;
+
+    let (mut ws_tx, mut ws_rx) = socket.split();
     let mut stdin = tokio::io::stdin();
     let mut stdout = tokio::io::stdout();
     let upstream = async {
-        let _ = tokio::io::copy(&mut stdin, &mut to_machine).await;
-        let _ = to_machine.shutdown().await;
+        let mut buf = vec![0u8; 32 * 1024];
+        loop {
+            match stdin.read(&mut buf).await {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    let frame = Message::Binary(buf[..n].to_vec().into());
+                    if ws_tx.send(frame).await.is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+        let _ = ws_tx.send(Message::Close(None)).await;
     };
     let downstream = async {
-        let _ = tokio::io::copy(&mut from_machine, &mut stdout).await;
-        let _ = stdout.flush().await;
+        while let Some(Ok(message)) = ws_rx.next().await {
+            match message {
+                Message::Binary(bytes) => {
+                    if stdout.write_all(&bytes).await.is_err() || stdout.flush().await.is_err() {
+                        break;
+                    }
+                }
+                Message::Close(_) => break,
+                _ => {}
+            }
+        }
     };
     tokio::pin!(upstream, downstream);
     tokio::select! {
@@ -174,6 +241,10 @@ pub async fn proxy(target: &str) -> Result<()> {
     }
     Ok(())
 }
+
+/// A byte stream: plain TCP or TLS over it.
+trait Io: AsyncRead + AsyncWrite + Unpin + Send {}
+impl<T: AsyncRead + AsyncWrite + Unpin + Send> Io for T {}
 
 fn self_exe() -> Result<String> {
     std::env::current_exe()

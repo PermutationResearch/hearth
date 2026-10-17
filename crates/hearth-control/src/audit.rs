@@ -41,6 +41,7 @@ pub async fn record(client: &impl GenericClient, event: Event<'_>) -> Result<()>
     let (kind, user) = match event.actor {
         Principal::User { id, .. } => ("user", Some(*id)),
         Principal::LocalAdmin => ("local_admin", None),
+        Principal::System => ("system", None),
     };
     client
         .execute(

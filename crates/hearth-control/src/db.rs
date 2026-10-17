@@ -37,6 +37,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "ssh_certificates",
         sql: include_str!("../migrations/0003_ssh_certificates.sql"),
     },
+    Migration {
+        version: 4,
+        name: "machine_activity",
+        sql: include_str!("../migrations/0004_machine_activity.sql"),
+    },
 ];
 
 /// Any key works; it only has to be the same for every control plane process

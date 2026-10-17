@@ -6,8 +6,12 @@
 //! 4. writes back what the host reports, and
 //! 5. audits the outcome.
 
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex as StdMutex};
+
 use deadpool_postgres::Pool;
 use serde_json::{Value, json};
+use tokio::sync::Mutex as AsyncMutex;
 use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
@@ -24,6 +28,93 @@ pub struct Control<R: HostRpc> {
     pool: Pool,
     rpc: R,
     ssh_ca: Option<SshCa>,
+    activity: Arc<Activity>,
+}
+
+/// Open tunnels per machine, and one lock per machine that serializes waking
+/// it against stopping it for idleness. In memory: one control plane per
+/// installation (D3); a restart forgets open tunnels, which close with it.
+#[derive(Default)]
+pub struct Activity {
+    open: StdMutex<HashMap<Uuid, usize>>,
+    locks: StdMutex<HashMap<Uuid, Arc<AsyncMutex<()>>>>,
+}
+
+impl Activity {
+    fn lock_for(&self, machine: Uuid) -> Arc<AsyncMutex<()>> {
+        self.locks
+            .lock()
+            .unwrap()
+            .entry(machine)
+            .or_default()
+            .clone()
+    }
+
+    pub fn open_count(&self, machine: Uuid) -> usize {
+        self.open
+            .lock()
+            .unwrap()
+            .get(&machine)
+            .copied()
+            .unwrap_or(0)
+    }
+
+    fn open_machines(&self) -> Vec<Uuid> {
+        self.open
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(_, n)| **n > 0)
+            .map(|(id, _)| *id)
+            .collect()
+    }
+
+    fn opened(&self, machine: Uuid) {
+        *self.open.lock().unwrap().entry(machine).or_default() += 1;
+    }
+
+    fn closed(&self, machine: Uuid) {
+        let mut open = self.open.lock().unwrap();
+        if let Some(n) = open.get_mut(&machine) {
+            *n = n.saturating_sub(1);
+            if *n == 0 {
+                open.remove(&machine);
+            }
+        }
+    }
+}
+
+/// One open tunnel. It counts as activity until [`TunnelTicket::close`]
+/// (or drop), which also records the time it closed.
+pub struct TunnelTicket {
+    pub machine_id: Uuid,
+    pub guest_addr: std::net::SocketAddr,
+    activity: Arc<Activity>,
+    pool: Pool,
+    closed: bool,
+}
+
+impl TunnelTicket {
+    pub async fn close(mut self) {
+        self.closed = true;
+        self.activity.closed(self.machine_id);
+        if let Ok(client) = self.pool.get().await {
+            let _ = client
+                .execute(
+                    "UPDATE machines SET last_activity_at = clock_timestamp() WHERE id = $1",
+                    &[&self.machine_id],
+                )
+                .await;
+        }
+    }
+}
+
+impl Drop for TunnelTicket {
+    fn drop(&mut self) {
+        if !self.closed {
+            self.activity.closed(self.machine_id);
+        }
+    }
 }
 
 /// What `hearth ssh` needs to reach a machine: a fresh certificate, the host
@@ -88,6 +179,7 @@ impl<R: HostRpc> Control<R> {
             pool,
             rpc,
             ssh_ca: None,
+            activity: Arc::new(Activity::default()),
         }
     }
 
@@ -108,6 +200,10 @@ impl<R: HostRpc> Control<R> {
 
     pub fn rpc(&self) -> &R {
         &self.rpc
+    }
+
+    pub fn activity(&self) -> &Activity {
+        &self.activity
     }
 
     // ---- teams and members ---------------------------------------------
@@ -655,6 +751,160 @@ impl<R: HostRpc> Control<R> {
         })
     }
 
+    /// Open a tunnel to a machine's SSH port: needs `machine.ssh`. A stopped
+    /// machine is started first (audited as a start with reason "wake"). The
+    /// returned ticket keeps the machine from being stopped for idleness.
+    pub async fn open_tunnel(
+        &self,
+        who: &Principal,
+        team: &str,
+        name: &str,
+    ) -> Result<TunnelTicket> {
+        let (machine, host, target) = self.machine_for(who, team, name, Action::Ssh).await?;
+        let lock = self.activity.lock_for(machine.id);
+        let _serial = lock.lock().await;
+        self.activity.opened(machine.id);
+        let mut ticket = TunnelTicket {
+            machine_id: machine.id,
+            guest_addr: std::net::SocketAddr::from(([0, 0, 0, 0], 22)),
+            activity: self.activity.clone(),
+            pool: self.pool.clone(),
+            closed: false,
+        };
+        let client = self.pool.get().await?;
+        // Ask the host, not the cache: a VMM that crashed shows as stopped
+        // there, and gets started instead of dialled.
+        let shown = self
+            .host_call(
+                who,
+                Action::Ssh,
+                target,
+                &host,
+                json!({"op": "show", "name": machine.host_machine_name}),
+            )
+            .await?;
+        let current = self.write_back(&client, machine.id, &shown).await?;
+        let running = match current.state.as_str() {
+            "running" => current,
+            "creating" => {
+                return Err(Error::Conflict(format!(
+                    "{team}/{name} is still being created"
+                )));
+            }
+            _ => {
+                let reply = self
+                    .host_call(
+                        who,
+                        Action::Start,
+                        target,
+                        &host,
+                        json!({"op": "start", "name": current.host_machine_name}),
+                    )
+                    .await?;
+                let woken = self.write_back(&client, current.id, &reply).await?;
+                self.audit(
+                    who,
+                    Action::Start,
+                    Outcome::Ok,
+                    target,
+                    json!({"reason": "wake"}),
+                )
+                .await?;
+                woken
+            }
+        };
+        let ip: std::net::Ipv4Addr = running
+            .guest_ip
+            .as_deref()
+            .and_then(|ip| ip.parse().ok())
+            .ok_or_else(|| Error::Host(format!("{team}/{name} has no address")))?;
+        ticket.guest_addr = std::net::SocketAddr::from((ip, 22));
+        client
+            .execute(
+                "UPDATE machines SET last_activity_at = clock_timestamp() WHERE id = $1",
+                &[&machine.id],
+            )
+            .await?;
+        self.audit(
+            who,
+            Action::Ssh,
+            Outcome::Ok,
+            target,
+            json!({"tunnel": "open"}),
+        )
+        .await?;
+        Ok(ticket)
+    }
+
+    /// Stop running machines that nobody is using: no open tunnel, and both
+    /// their last tunnel activity and their last state change older than
+    /// their `idle_stop_minutes`. Returns the machines stopped.
+    pub async fn idle_sweep(&self) -> Result<Vec<Uuid>> {
+        let client = self.pool.get().await?;
+        let idle = |extra: &str| {
+            format!(
+                "SELECT {MACHINE_COLUMNS} FROM machines
+                 WHERE state = 'running'
+                   AND GREATEST(COALESCE(last_activity_at, created_at), COALESCE(state_checked_at, created_at))
+                       < clock_timestamp() - make_interval(mins => idle_stop_minutes)
+                   {extra}"
+            )
+        };
+        let open = self.activity.open_machines();
+        let candidates: Vec<Machine> = client
+            .query(&idle("AND NOT (id = ANY($1))"), &[&open])
+            .await?
+            .iter()
+            .map(Machine::from_row)
+            .collect();
+        let mut stopped = Vec::new();
+        for candidate in candidates {
+            let lock = self.activity.lock_for(candidate.id);
+            let _serial = lock.lock().await;
+            // A tunnel may have opened, or the machine changed, while we waited.
+            if self.activity.open_count(candidate.id) > 0 {
+                continue;
+            }
+            let still_idle = client
+                .query_opt(&idle("AND id = $1"), &[&candidate.id])
+                .await?
+                .is_some();
+            if !still_idle {
+                continue;
+            }
+            let Some(host) = registry::host_by_id(&**client, candidate.host_id).await? else {
+                continue;
+            };
+            let target = Target {
+                team: Some(candidate.team_id),
+                machine: Some(candidate.id),
+                host: Some(host.id),
+            };
+            let reply = self
+                .host_call(
+                    &Principal::System,
+                    Action::Stop,
+                    target,
+                    &host,
+                    json!({"op": "stop", "name": candidate.host_machine_name}),
+                )
+                .await;
+            let Ok(reply) = reply else { continue };
+            let view = reply.get("machine").cloned().unwrap_or(Value::Null);
+            self.write_back(&client, candidate.id, &view).await?;
+            self.audit(
+                &Principal::System,
+                Action::Stop,
+                Outcome::Ok,
+                target,
+                json!({"reason": "idle", "idle_stop_minutes": candidate.idle_stop_minutes}),
+            )
+            .await?;
+            stopped.push(candidate.id);
+        }
+        Ok(stopped)
+    }
+
     pub async fn show_machine(&self, who: &Principal, team: &str, name: &str) -> Result<Machine> {
         Ok(self
             .machine_for(who, team, name, Action::ViewMachine)
@@ -773,6 +1023,8 @@ impl<R: HostRpc> Control<R> {
         let mut subject = Subject::default();
         match who {
             Principal::LocalAdmin => subject.local_admin = true,
+            // No roles at all: authorize() denies System everything.
+            Principal::System => {}
             Principal::User { id, instance_admin } => {
                 subject.instance_admin = *instance_admin;
                 if let Some(team) = target.team {
@@ -807,8 +1059,10 @@ impl<R: HostRpc> Control<R> {
         let client = self.pool.get().await?;
         let team = registry::team_by_slug(&**client, slug).await?;
         match (who, team) {
-            (Principal::LocalAdmin, Some(team)) => Ok(team),
-            (Principal::LocalAdmin, None) => Err(Error::NotFound(format!("no team {slug}"))),
+            (Principal::LocalAdmin | Principal::System, Some(team)) => Ok(team),
+            (Principal::LocalAdmin | Principal::System, None) => {
+                Err(Error::NotFound(format!("no team {slug}")))
+            }
             (Principal::User { id, .. }, Some(team)) => {
                 if registry::team_role(&**client, team.id, *id)
                     .await?

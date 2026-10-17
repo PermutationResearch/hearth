@@ -1,6 +1,6 @@
 # Slice 2: control plane — plan
 
-Status: **approved 2026-10-16; steps 1–4 done.** It builds on slice 1 (`hearth-host`, commit `f42bfed`).
+Status: **approved 2026-10-16; steps 1–5 done.** It builds on slice 1 (`hearth-host`, commit `f42bfed`).
 
 Step 1 evidence:
 - 27 unit tests.
@@ -30,6 +30,27 @@ Step 4 evidence and changes to the plan:
   - The guest hostname is the host-side name (`m-…`), not the team's name for the machine.
   - Machines created before the control plane had a CA trust no certificate and must be recreated.
   - Until step 5, `hearth proxy` connects to the guest address directly, so it only works on the host itself.
+
+Step 5 evidence:
+- 77 tests, 7 of them for tunnels and idle stop:
+  - waking on connect, exactly once under concurrent connects;
+  - viewers cannot open tunnels or wake machines;
+  - idle versus recently used machines;
+  - an open tunnel holding the machine up;
+  - a crashed VMM is started, not dialled;
+  - `System` is denied on every user-facing path.
+- 8 of 8 guards proven red. Where a guard has two layers (the sweep filters open tunnels in SQL and re-checks under the lock), the mutation removes both.
+- `scripts/smoke-wake.sh` passes 8/8 on a real machine:
+  - plain `ssh` to a stopped machine wakes it in 15 s under nested virt;
+  - an open session keeps it running past a one-minute limit;
+  - the sweep stops it once idle, audited as `system`/`idle`;
+  - the next `ssh` wakes it with its disk intact.
+- `smoke-ssh.sh` (11/11) and `smoke-login.sh` still pass, with every SSH connection going through the tunnel.
+- **Design notes:**
+  - The tunnel asks the host (`show`) before deciding, so the registry stays a cache and a crash is handled on the next connect.
+  - Waking and idle-stopping a machine take the same per-machine lock.
+  - `hearth proxy` speaks WebSocket over TLS with the OS trust store (`rustls-platform-verifier`, ring provider).
+- **Fixed in this step:** builds moved into the VM at step 1, but the committed `Cargo.lock` was never updated after that. The commits for steps 2–4 carried the slice-1 lockfile. `lima-dev.sh` now copies the VM's lockfile back after every cargo run; the one committed here is the one all tests and smokes used, and it builds with `--locked`.
 
 Hearth now builds and tests natively in the Lima VM (`scripts/lima-dev.sh`), outside the Mac's shared Rust build queue.
 

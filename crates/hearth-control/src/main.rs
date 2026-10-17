@@ -242,6 +242,20 @@ async fn serve(config: &Config) -> Result<()> {
         config.session_hours,
     );
     let app = Arc::new(App { control, auth });
+    let sweeper = app.clone();
+    let every = std::time::Duration::from_secs(config.idle_sweep_secs.max(1));
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(every).await;
+            match sweeper.control.idle_sweep().await {
+                Ok(stopped) if !stopped.is_empty() => {
+                    println!("idle sweep stopped {} machine(s)", stopped.len())
+                }
+                Ok(_) => {}
+                Err(e) => eprintln!("hearth-control: idle sweep: {e}"),
+            }
+        }
+    });
     let listener = tokio::net::TcpListener::bind(config.listen).await?;
     println!(
         "hearth-control listening on {} as {public_url}",

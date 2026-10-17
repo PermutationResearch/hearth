@@ -7,12 +7,17 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::Router;
+use axum::body::Bytes;
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post, put};
+use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpStream;
 
 use crate::Error;
 use crate::auth::{Auth, IdentityProvider};
@@ -104,6 +109,10 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .route(
             "/api/v1/teams/{team}/machines/{machine}/clone",
             post(clone::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/tunnel",
+            get(tunnel::<R, P>),
         )
         .route(
             "/api/v1/teams/{team}/machines/{machine}/ssh-cert",
@@ -501,4 +510,68 @@ async fn ssh_cert<R: HostRpc, P: IdentityProvider>(
         .issue_ssh_certificate(&who, &team, &machine, &req.public_key)
         .await?;
     Ok(Json(json!(issued)))
+}
+
+/// A WebSocket carrying one SSH connection to the machine's port 22. The
+/// machine is started first if it is stopped; while the socket is open the
+/// machine is not stopped for idleness. Binary frames carry the bytes.
+async fn tunnel<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+    ws: WebSocketUpgrade,
+) -> ApiResult<Response> {
+    let who = principal(&app, &headers).await?;
+    let ticket = app.control.open_tunnel(&who, &team, &machine).await?;
+    let addr = ticket.guest_addr;
+    let tcp = tokio::time::timeout(std::time::Duration::from_secs(15), TcpStream::connect(addr))
+        .await
+        .map_err(|_| Error::Host(format!("{addr} did not answer")))?
+        .map_err(|e| Error::Host(format!("{addr}: {e}")))?;
+    Ok(ws.on_upgrade(move |socket| async move {
+        splice(socket, tcp).await;
+        ticket.close().await;
+    }))
+}
+
+async fn splice(socket: WebSocket, tcp: TcpStream) {
+    let (mut ws_tx, mut ws_rx) = socket.split();
+    let (mut tcp_rx, mut tcp_tx) = tcp.into_split();
+    let to_machine = async {
+        while let Some(Ok(message)) = ws_rx.next().await {
+            match message {
+                Message::Binary(bytes) => {
+                    if tcp_tx.write_all(&bytes).await.is_err() {
+                        break;
+                    }
+                }
+                Message::Close(_) => break,
+                _ => {}
+            }
+        }
+        let _ = tcp_tx.shutdown().await;
+    };
+    let to_client = async {
+        let mut buf = vec![0u8; 32 * 1024];
+        loop {
+            match tcp_rx.read(&mut buf).await {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    if ws_tx
+                        .send(Message::Binary(Bytes::copy_from_slice(&buf[..n])))
+                        .await
+                        .is_err()
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+        let _ = ws_tx.send(Message::Close(None)).await;
+    };
+    // Either side closing ends the tunnel.
+    tokio::select! {
+        _ = to_machine => {}
+        _ = to_client => {}
+    }
 }

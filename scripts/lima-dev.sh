@@ -40,15 +40,22 @@ sync() {
 
 quote() { printf '%q ' "$@"; }
 
+# Cargo resolves and updates Cargo.lock inside the VM copy; bring it back so
+# the lockfile in the repo is the one the builds and tests used.
+pull_lock() {
+  limactl copy "$VM:hearth/Cargo.lock" "$ROOT/Cargo.lock"
+}
+
 cmd="${1:-}"
 [ $# -gt 0 ] && shift
 case "$cmd" in
   sync) sync ;;
-  cargo) sync; in_vm "cd ~/hearth && cargo $(quote "$@")" ;;
+  cargo) sync; status=0; in_vm "cd ~/hearth && cargo $(quote "$@")" || status=$?; pull_lock; exit $status ;;
   shell) sync; in_vm "cd ~/hearth && $(quote "$@")" ;;
   install)
     sync
     in_vm "cd ~/hearth && cargo build --release && sudo install -m 755 \$CARGO_TARGET_DIR/release/hearth-host /usr/local/bin/hearth-host && hearth-host --help | head -1"
+    pull_lock
     ;;
   *) sed -n '2,14p' "$0"; exit 2 ;;
 esac
