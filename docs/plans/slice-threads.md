@@ -1,6 +1,48 @@
 # Threads: the built-in agent — plan
 
-Status: **approved 2026-10-17 (T-D1 to T-D5 as written); pieces 0–1 done.**
+Status: **approved 2026-10-17 (T-D1 to T-D5 as written); pieces 0–2 done.**
+
+Piece 2 evidence (2026-10-17):
+- Migration 0006:
+  - `threads`;
+  - `thread_events`: the journal, append-only, with seq dense from 1 enforced by a trigger;
+  - `thread_memory_log` and `thread_memory_nodes`: append-only;
+  - `thread_memory_view`: the stored view;
+  - `model_calls`: the ledger, written before each call and finished once, both enforced by a trigger.
+  - Threads keep their machine's id without a foreign key, so their history outlives the machine.
+- `models.rs`: `[[models]]` in the control plane's config (`anthropic`, `openai-compatible`, `openai-responses`), keys read from files, prices per million tokens. Usage is normalized: Anthropic reports cached input apart, OpenAI includes it. The cost is in micro-dollars, and a budget counts every input token, cached or not, plus output.
+- `memory.rs`: the OptChat store. It loads with `Tree::restore` (never re-folds), loads message text only for leaves still to summarize, and stores nodes insert-only.
+- `threads.rs`, chat only:
+  - a message claims the thread (refused while a run is going or the budget is spent) and starts a run;
+  - the run waits until every view line has a summary and no batch is half done, so the view is complete and in budget. Compressor calls are in the ledger and count against the budget; 10 failures leave the fixed cut;
+  - it sends `[system + view doc][view + message]` and streams the text to subscribers;
+  - the answer, the ledger row, the tokens, the memory entries, `turn.completed` and the lease release commit in one transaction, so a crash never answers twice;
+  - cancel, the budget stop (raised again with `PATCH`), and failures all record the person's message in memory.
+  - A run holds a lease renewed every third of its length. Recovery takes over only expired leases, marks the dead attempt's ledger row `abandoned`, and runs the message again; `main.rs` checks every half lease.
+- HTTP:
+  - `GET`/`POST /api/v1/teams/{team}/machines/{machine}/threads`;
+  - `GET`/`PATCH /api/v1/threads/{id}`;
+  - `POST …/messages` and `…/cancel`;
+  - `GET …/events`: SSE that replays from `after` or `Last-Event-ID`, then goes live; stored events carry their seq as the SSE id, `delta` events stream text, and `resync` tells a client that fell behind to reconnect;
+  - `GET …/model-calls`.
+  - New policy actions: `thread.view` needs viewer; `thread.create`, `thread.message` and `thread.cancel` need editor. All are in the authorization table test and audited.
+- 9 thread tests (scripted models), all passing:
+  - streaming plus a dense journal, with a priced ledger row (1,500 micro-dollars, checked by hand);
+  - memory carrying between turns, with a long message summarized by the compressor model;
+  - a failing compressor leaving the fixed cut after 10 tries;
+  - cancel by a person, recorded as theirs;
+  - budget stop and raise;
+  - recovery after a crash: resumed once, the same request bytes sent again, `abandoned` then `ok` in the ledger;
+  - viewers versus editors;
+  - no model configured;
+  - append-only and dense guards in SQL.
+- 10 of 10 red proofs: cancel, budget stop, lease expiry before takeover, abandoning dead attempts, waiting for summaries, ten tries before the cut, streamed text reaching clients, steering needing editor, the dense journal, the finish-once ledger. Workspace: 488 passed, 0 failed; fmt and clippy clean.
+- **Live, in the VM:** `dev-stack.sh` with a real host and `hearth-testmodel` running as a process.
+  - A thread over curl streamed 4 text pieces and journaled `thread.created … turn.completed`.
+  - `kill -9` of `hearth-control` in the middle of a slow turn, then a restart: the control log says "resumed 1 thread run(s)", the journal shows `turn.resumed`, then the answer and `turn.completed`.
+  - The ledger shows `ok`, `abandoned`, `ok`; the thread ended idle at 144 tokens.
+- Found while testing: the lifted client requires idempotency keys of the form `session:turn`; Hearth now uses `thread-<id>:<call>`.
+- **Not done here:** summaries are built when the next turn starts, not in the background after a turn, so a long message delays the next answer. No retries on 429 or 5xx: a failed turn is recorded, and the person sends again. Tools, approvals and AHP come in pieces 3 and 4.
 
 Piece 1 evidence (2026-10-17):
 - `crates/hearth-optchat`: the Company OS Rust core (`main` `5da7e66ce`), pure, no dependencies. Before changing it, the unchanged copy passed its own 14 tests here, both fixture replays included.

@@ -142,6 +142,16 @@ pub async fn machine_by_name(
         .map(|row| Machine::from_row(&row)))
 }
 
+pub async fn machine_by_id(client: &impl GenericClient, id: Uuid) -> Result<Option<Machine>> {
+    Ok(client
+        .query_opt(
+            &format!("SELECT {MACHINE_COLUMNS} FROM machines WHERE id = $1"),
+            &[&id],
+        )
+        .await?
+        .map(|row| Machine::from_row(&row)))
+}
+
 pub async fn host_by_id(client: &impl GenericClient, id: Uuid) -> Result<Option<Host>> {
     Ok(client
         .query_opt(

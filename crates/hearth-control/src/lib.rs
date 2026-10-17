@@ -16,12 +16,16 @@ pub mod db;
 pub mod error;
 pub mod hostrpc;
 pub mod http;
+pub mod ledger;
+pub mod memory;
+pub mod models;
 pub mod oidc;
 pub mod principal;
 pub mod registry;
 pub mod secret;
 pub mod service;
 pub mod sshca;
+pub mod threads;
 pub mod tls;
 
 pub use error::{Error, Result};

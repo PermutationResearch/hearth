@@ -235,6 +235,13 @@ async fn serve(config: &Config) -> Result<()> {
         },
     )
     .with_ssh_ca(ca);
+    let models = hearth_control::models::Models::from_config(
+        &config.models,
+        config.default_model.as_deref(),
+        config.compressor_model.as_deref(),
+    )?;
+    let lease = std::time::Duration::from_secs(config.thread_lease_secs.max(3));
+    let threads = hearth_control::threads::Threads::new(pool.clone(), models, lease);
     let auth = Auth::new(
         pool,
         oidc,
@@ -247,7 +254,24 @@ async fn serve(config: &Config) -> Result<()> {
         None => Console::Embedded,
     };
     let web = Web::from_public_url(public_url, console)?;
-    let app = Arc::new(App { control, auth, web });
+    let app = Arc::new(App {
+        control,
+        auth,
+        web,
+        threads,
+    });
+    // Runs whose control plane stopped resume once their lease expires.
+    let recovery = app.threads.clone();
+    tokio::spawn(async move {
+        loop {
+            match recovery.recover().await {
+                Ok(n) if n > 0 => println!("resumed {n} thread run(s)"),
+                Ok(_) => {}
+                Err(e) => eprintln!("hearth-control: thread recovery: {e}"),
+            }
+            tokio::time::sleep(lease / 2).await;
+        }
+    });
     let sweeper = app.clone();
     let every = std::time::Duration::from_secs(config.idle_sweep_secs.max(1));
     tokio::spawn(async move {

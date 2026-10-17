@@ -30,11 +30,13 @@ use crate::hostrpc::HostRpc;
 use crate::principal::Principal;
 use crate::secret::constant_time_eq;
 use crate::service::{AuditFilter, Control, MachineResize, NewMachine};
+use crate::threads::{Live, NewThread, Threads};
 
 pub struct App<R: HostRpc, P: IdentityProvider> {
     pub control: Control<R>,
     pub auth: Auth<P>,
     pub web: Web,
+    pub threads: Threads,
 }
 
 /// What the browser side needs to know about where it is served.
@@ -172,6 +174,21 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .route(
             "/api/v1/teams/{team}/machines/{machine}/grants/{email}",
             put(grant::<R, P>).delete(revoke::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/threads",
+            get(list_threads::<R, P>).post(create_thread::<R, P>),
+        )
+        .route(
+            "/api/v1/threads/{id}",
+            get(show_thread::<R, P>).patch(patch_thread::<R, P>),
+        )
+        .route("/api/v1/threads/{id}/messages", post(post_message::<R, P>))
+        .route("/api/v1/threads/{id}/cancel", post(cancel_thread::<R, P>))
+        .route("/api/v1/threads/{id}/events", get(thread_events::<R, P>))
+        .route(
+            "/api/v1/threads/{id}/model-calls",
+            get(thread_model_calls::<R, P>),
         )
         .route("/auth/web/login", get(web_login::<R, P>))
         .route("/auth/web/logout", post(web_logout::<R, P>))
@@ -943,4 +960,194 @@ async fn my_certificates<R: HostRpc, P: IdentityProvider>(
             .my_certificates(&who, q.limit.unwrap_or(100))
             .await?
     )))
+}
+
+// ---- threads -------------------------------------------------------------------
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CreateThreadBody {
+    message: String,
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    model: Option<String>,
+    #[serde(default)]
+    token_budget: Option<i64>,
+}
+
+async fn create_thread<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+    Json(req): Json<CreateThreadBody>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let thread = app
+        .threads
+        .create(
+            &app.control,
+            &who,
+            &team,
+            &machine,
+            NewThread {
+                message: req.message,
+                title: req.title,
+                model: req.model,
+                token_budget: req.token_budget,
+            },
+        )
+        .await?;
+    Ok((StatusCode::CREATED, Json(json!(thread))))
+}
+
+async fn list_threads<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.threads
+            .list(&app.control, &who, &team, &machine)
+            .await?
+    )))
+}
+
+async fn show_thread<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(app.threads.show(&app.control, &who, id).await?)))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PatchThreadBody {
+    /// `null` for no budget.
+    token_budget: Option<i64>,
+}
+
+async fn patch_thread<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+    Json(req): Json<PatchThreadBody>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.threads
+            .set_budget(&app.control, &who, id, req.token_budget)
+            .await?
+    )))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MessageBody {
+    text: String,
+}
+
+async fn post_message<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+    Json(req): Json<MessageBody>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.threads
+        .message(&app.control, &who, id, &req.text)
+        .await?;
+    Ok(StatusCode::ACCEPTED)
+}
+
+async fn cancel_thread<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.threads.cancel(&app.control, &who, id).await?;
+    Ok(StatusCode::ACCEPTED)
+}
+
+async fn thread_model_calls<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.threads.model_calls(&app.control, &who, id).await?
+    )))
+}
+
+#[derive(Deserialize)]
+struct AfterQuery {
+    after: Option<i64>,
+}
+
+/// The thread as server-sent events: every stored event after `after` (or
+/// the `Last-Event-ID` a reconnecting browser sends), then live ones as they
+/// happen. Stored events carry their `seq` as the SSE id; `delta` events are
+/// the model's text streaming and carry none. A client that falls too far
+/// behind gets `resync` and reconnects from its last id.
+async fn thread_events<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+    Query(q): Query<AfterQuery>,
+) -> ApiResult<Response> {
+    use axum::response::sse::{Event, KeepAlive, Sse};
+    use tokio::sync::broadcast::error::RecvError;
+
+    let who = principal(&app, &headers).await?;
+    let last_event_id = headers
+        .get("last-event-id")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<i64>().ok());
+    let after = q.after.or(last_event_id).unwrap_or(0).max(0);
+    let (stored, receiver) = app.threads.subscribe(&app.control, &who, id, after).await?;
+    let last = stored.last().map_or(after, |e| e.seq);
+    let sse = |live: &Live| -> Event {
+        match live {
+            Live::Event(e) => Event::default()
+                .id(e.seq.to_string())
+                .event("event")
+                .json_data(e)
+                .unwrap_or_default(),
+            Live::Delta { text } => Event::default()
+                .event("delta")
+                .json_data(json!({ "text": text }))
+                .unwrap_or_default(),
+        }
+    };
+    let replay = futures_util::stream::iter(
+        stored
+            .into_iter()
+            .map(move |e| Ok::<_, std::convert::Infallible>(sse(&Live::Event(e)))),
+    );
+    let live = futures_util::stream::unfold(Some((receiver, last)), move |state| async move {
+        let (mut receiver, last) = state?;
+        loop {
+            match receiver.recv().await {
+                Ok(Live::Event(e)) if e.seq <= last => continue,
+                Ok(Live::Event(e)) => {
+                    let seq = e.seq;
+                    return Some((Ok(sse(&Live::Event(e))), Some((receiver, seq))));
+                }
+                Ok(delta) => return Some((Ok(sse(&delta)), Some((receiver, last)))),
+                Err(RecvError::Lagged(_)) => {
+                    let resync = Event::default().event("resync").data(last.to_string());
+                    return Some((Ok(resync), None));
+                }
+                Err(RecvError::Closed) => return None,
+            }
+        }
+    });
+    Ok(Sse::new(replay.chain(live))
+        .keep_alive(KeepAlive::default())
+        .into_response())
 }

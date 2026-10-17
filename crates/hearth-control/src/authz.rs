@@ -48,10 +48,14 @@ pub enum Action {
     Share,
     Configure,
     Delete,
+    ViewThread,
+    CreateThread,
+    MessageThread,
+    CancelThread,
 }
 
 impl Action {
-    pub const ALL: [Action; 15] = [
+    pub const ALL: [Action; 19] = [
         Action::CreateTeam,
         Action::EnrollHost,
         Action::ViewTeam,
@@ -67,6 +71,10 @@ impl Action {
         Action::Share,
         Action::Configure,
         Action::Delete,
+        Action::ViewThread,
+        Action::CreateThread,
+        Action::MessageThread,
+        Action::CancelThread,
     ];
 
     pub fn name(self) -> &'static str {
@@ -86,6 +94,10 @@ impl Action {
             Action::Share => "machine.share",
             Action::Configure => "machine.configure",
             Action::Delete => "machine.delete",
+            Action::ViewThread => "thread.view",
+            Action::CreateThread => "thread.create",
+            Action::MessageThread => "thread.message",
+            Action::CancelThread => "thread.cancel",
         }
     }
 }
@@ -117,10 +129,15 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         Action::ViewTeam => subject.team_role.is_some(),
         Action::ViewAudit => team_admin(subject),
         Action::CreateMachine => subject.team_role.is_some(),
-        Action::ViewMachine => machine_at_least(subject, MachineRole::Viewer),
-        Action::Ssh | Action::Start | Action::Stop => {
-            machine_at_least(subject, MachineRole::Editor)
-        }
+        Action::ViewMachine | Action::ViewThread => machine_at_least(subject, MachineRole::Viewer),
+        // A thread acts on its machine as the person who started it, so
+        // starting and steering one needs what connecting does.
+        Action::Ssh
+        | Action::Start
+        | Action::Stop
+        | Action::CreateThread
+        | Action::MessageThread
+        | Action::CancelThread => machine_at_least(subject, MachineRole::Editor),
         Action::Resize | Action::Clone | Action::Share | Action::Configure | Action::Delete => {
             machine_at_least(subject, MachineRole::Owner)
         }

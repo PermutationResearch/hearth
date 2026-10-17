@@ -10,9 +10,11 @@ use hearth_control::auth::Auth;
 use hearth_control::config::AdminRef;
 use hearth_control::console::Console;
 use hearth_control::http::{App, Web, router};
+use hearth_control::models::Models;
 use hearth_control::principal::Principal;
 use hearth_control::secret::pkce_challenge;
 use hearth_control::service::{Control, HostEnrollment};
+use hearth_control::threads::Threads;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -39,6 +41,21 @@ impl Harness {
     }
 
     pub async fn with_console(console: Console) -> Harness {
+        Self::with_setup(console, |pool| {
+            Threads::new(pool, Models::default(), std::time::Duration::from_secs(30))
+        })
+        .await
+    }
+
+    /// A harness whose thread service `make` builds (models, lease, limits).
+    pub async fn with_threads(make: impl FnOnce(deadpool_postgres::Pool) -> Threads) -> Harness {
+        Self::with_setup(Console::Embedded, make).await
+    }
+
+    async fn with_setup(
+        console: Console,
+        make: impl FnOnce(deadpool_postgres::Pool) -> Threads,
+    ) -> Harness {
         let db = TestDb::new().await;
         let keys = TempDir::new();
         let ca = hearth_control::sshca::SshCa::ensure(&keys.0.join("user_ca")).unwrap();
@@ -69,7 +86,13 @@ impl Harness {
             12,
         );
         let web = Web::from_public_url(ORIGIN, console).unwrap();
-        let app = Arc::new(App { control, auth, web });
+        let threads = make(db.pool.clone());
+        let app = Arc::new(App {
+            control,
+            auth,
+            web,
+            threads,
+        });
         let router = router(app.clone());
         Harness {
             db,

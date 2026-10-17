@@ -197,10 +197,10 @@ pub struct MachineResize {
 
 /// What an operation is about, for authorization and the audit row.
 #[derive(Clone, Copy, Debug, Default)]
-struct Target {
-    team: Option<Uuid>,
-    machine: Option<Uuid>,
-    host: Option<Uuid>,
+pub(crate) struct Target {
+    pub(crate) team: Option<Uuid>,
+    pub(crate) machine: Option<Uuid>,
+    pub(crate) host: Option<Uuid>,
 }
 
 impl<R: HostRpc> Control<R> {
@@ -1473,8 +1473,58 @@ impl<R: HostRpc> Control<R> {
         }
     }
 
+    /// Authorize `action` on a machine known by id (a thread's machine).
+    /// A machine that no longer exists refuses everything but viewing.
+    pub(crate) async fn require_on(
+        &self,
+        who: &Principal,
+        action: Action,
+        team: Uuid,
+        machine: Uuid,
+    ) -> Result<()> {
+        if action != Action::ViewThread {
+            let client = self.pool.get().await?;
+            if registry::machine_by_id(&**client, machine).await?.is_none() {
+                return Err(Error::NotFound("the thread's machine was deleted".into()));
+            }
+        }
+        self.require(
+            who,
+            action,
+            Target {
+                team: Some(team),
+                machine: Some(machine),
+                host: None,
+            },
+        )
+        .await
+    }
+
+    /// An audit row for something that succeeded.
+    pub(crate) async fn record_ok(
+        &self,
+        who: &Principal,
+        action: Action,
+        team: Option<Uuid>,
+        machine: Option<Uuid>,
+        detail: Value,
+    ) -> Result<()> {
+        self.audit(
+            who,
+            action,
+            Outcome::Ok,
+            Target {
+                team,
+                machine,
+                host: None,
+            },
+            detail,
+        )
+        .await
+    }
+
     /// Resolve a machine and authorize `action` on it.
-    async fn machine_for(
+    pub(crate) async fn machine_for(
         &self,
         who: &Principal,
         team_slug: &str,

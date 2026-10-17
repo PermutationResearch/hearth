@@ -1,0 +1,769 @@
+//! Threads, chat only (Threads plan piece 2): the journal, streaming, the
+//! OptChat memory, the ledger, cancel, the token budget and recovery after
+//! the control plane stops. Models are scripted servers (hearth-testmodel).
+
+mod common;
+
+use std::time::Duration;
+
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use common::harness::Harness;
+use hearth_control::models::{ModelConfig, ModelKind, Models};
+use hearth_control::threads::Threads;
+use hearth_testmodel::{Reply, ScriptedModel, Usage};
+use http_body_util::BodyExt;
+use serde_json::{Value, json};
+use tower::ServiceExt;
+
+fn model(name: &str, server: &ScriptedModel) -> ModelConfig {
+    ModelConfig {
+        name: name.into(),
+        kind: ModelKind::OpenaiCompatible,
+        base_url: server.base_url(),
+        model: format!("{name}-v1"),
+        key_file: None,
+        input_usd_per_mtok: 3.0,
+        output_usd_per_mtok: 15.0,
+        cache_read_usd_per_mtok: 0.3,
+        cache_write_usd_per_mtok: 3.75,
+        max_output_tokens: 1024,
+        timeout_secs: 10,
+    }
+}
+
+fn usage() -> Usage {
+    Usage {
+        input_tokens: 1200,
+        output_tokens: 40,
+        cache_read_tokens: 1000,
+        cache_write_tokens: 0,
+    }
+}
+
+struct World {
+    h: Harness,
+    chat: ScriptedModel,
+    compressor: ScriptedModel,
+    alice: String,
+    bob: String,
+}
+
+/// Team acme: alice (member) owns machine `dev`; bob is a member with a
+/// viewer grant on it.
+async fn world(chat: Vec<Reply>, compress: Vec<Reply>, lease: Duration) -> World {
+    let chat = ScriptedModel::start(chat).await.unwrap();
+    let compressor = ScriptedModel::start(compress).await.unwrap();
+    let configs = vec![model("chat", &chat), model("small", &compressor)];
+    let h = Harness::with_threads(move |pool| {
+        Threads::new(
+            pool,
+            Models::from_config(&configs, Some("chat"), Some("small")).unwrap(),
+            lease,
+        )
+    })
+    .await;
+    let admin = h.login("root-admin").await;
+    let alice = h.login("alice").await;
+    let bob = h.login("bob").await;
+    let b = |t: &str| format!("Bearer {t}");
+    h.send(
+        "POST",
+        "/api/v1/teams",
+        &[("authorization", &b(&admin))],
+        Some(json!({"slug": "acme", "name": "Acme"})),
+    )
+    .await;
+    for email in ["alice@example.test", "bob@example.test"] {
+        h.send(
+            "POST",
+            "/api/v1/teams/acme/members",
+            &[("authorization", &b(&admin))],
+            Some(json!({"email": email, "role": "member"})),
+        )
+        .await;
+    }
+    let (status, m, _) = h
+        .send(
+            "POST",
+            "/api/v1/teams/acme/machines",
+            &[("authorization", &b(&alice))],
+            Some(json!({"name": "dev", "image": "ubuntu"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{m}");
+    h.send(
+        "PUT",
+        "/api/v1/teams/acme/machines/dev/grants/bob@example.test",
+        &[("authorization", &b(&alice))],
+        Some(json!({"role": "viewer"})),
+    )
+    .await;
+    World {
+        h,
+        chat,
+        compressor,
+        alice,
+        bob,
+    }
+}
+
+impl World {
+    async fn call(
+        &self,
+        token: &str,
+        method: &str,
+        uri: &str,
+        body: Option<Value>,
+    ) -> (StatusCode, Value) {
+        let (status, value, _) = self
+            .h
+            .send(
+                method,
+                uri,
+                &[("authorization", &format!("Bearer {token}"))],
+                body,
+            )
+            .await;
+        (status, value)
+    }
+
+    async fn start(&self, message: &str, extra: Value) -> String {
+        let mut body = json!({"message": message});
+        body.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        let (status, thread) = self
+            .call(
+                &self.alice,
+                "POST",
+                "/api/v1/teams/acme/machines/dev/threads",
+                Some(body),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{thread}");
+        thread["id"].as_str().unwrap().to_owned()
+    }
+
+    async fn settled(&self, id: &str) -> Value {
+        self.h.app.threads.idle_for_tests().await;
+        self.call(&self.alice, "GET", &format!("/api/v1/threads/{id}"), None)
+            .await
+            .1
+    }
+
+    async fn kinds(&self, id: &str) -> Vec<String> {
+        let client = self.h.db.connect().await;
+        client
+            .query(
+                "SELECT kind FROM thread_events WHERE thread_id = $1::text::uuid ORDER BY seq",
+                &[&id],
+            )
+            .await
+            .unwrap()
+            .iter()
+            .map(|r| r.get(0))
+            .collect()
+    }
+
+    async fn calls(&self, id: &str) -> Vec<Value> {
+        self.call(
+            &self.alice,
+            "GET",
+            &format!("/api/v1/threads/{id}/model-calls"),
+            None,
+        )
+        .await
+        .1
+        .as_array()
+        .unwrap()
+        .clone()
+    }
+}
+
+/// Read a thread's SSE stream until an event of kind `until` (or `resync`).
+async fn sse(
+    router: Router,
+    token: String,
+    uri: String,
+    until: &'static str,
+) -> Vec<(String, Value)> {
+    let request = Request::builder()
+        .uri(uri)
+        .header("authorization", format!("Bearer {token}"))
+        .body(Body::empty())
+        .unwrap();
+    let response = router.oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()["content-type"], "text/event-stream");
+    let mut body = response.into_body();
+    let mut buffer = String::new();
+    let mut events = Vec::new();
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        let frame = tokio::time::timeout_at(deadline, body.frame())
+            .await
+            .expect("the stream stalled")
+            .expect("the stream ended early")
+            .unwrap();
+        if let Ok(data) = frame.into_data() {
+            buffer.push_str(&String::from_utf8_lossy(&data));
+        }
+        while let Some(end) = buffer.find("\n\n") {
+            let block: String = buffer.drain(..end + 2).collect();
+            let mut name = String::new();
+            let mut data = String::new();
+            for line in block.lines() {
+                if let Some(v) = line.strip_prefix("event: ") {
+                    name = v.to_owned();
+                } else if let Some(v) = line.strip_prefix("data: ") {
+                    data.push_str(v);
+                }
+            }
+            if name.is_empty() {
+                continue; // keep-alive comment
+            }
+            let value: Value = serde_json::from_str(&data).unwrap_or(Value::String(data));
+            let done = name == "resync" || value["kind"] == until;
+            events.push((name, value));
+            if done {
+                return events;
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_turn_streams_to_clients_and_is_journaled_and_metered() {
+    let reply = "Hello Alice. The build fails because the rounding test expects half-up.";
+    let w = world(
+        vec![Reply::text(reply).with_usage(usage()).slow(10)],
+        vec![],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("hello, why does the build fail?", json!({})).await;
+    let events = sse(
+        w.h.router.clone(),
+        w.alice.clone(),
+        format!("/api/v1/threads/{id}/events?after=0"),
+        "turn.completed",
+    )
+    .await;
+
+    let stored: Vec<&str> = events
+        .iter()
+        .filter(|(name, _)| name == "event")
+        .map(|(_, e)| e["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        stored,
+        [
+            "thread.created",
+            "user.message",
+            "turn.started",
+            "assistant.message",
+            "turn.completed"
+        ]
+    );
+    let seqs: Vec<i64> = events
+        .iter()
+        .filter(|(n, _)| n == "event")
+        .map(|(_, e)| e["seq"].as_i64().unwrap())
+        .collect();
+    assert_eq!(seqs, [1, 2, 3, 4, 5], "the journal is dense and in order");
+    let deltas: String = events
+        .iter()
+        .filter(|(name, _)| name == "delta")
+        .map(|(_, d)| d["text"].as_str().unwrap())
+        .collect();
+    assert!(
+        events.iter().filter(|(n, _)| n == "delta").count() >= 2,
+        "the text streams in pieces"
+    );
+    assert_eq!(deltas, reply, "the streamed pieces make the whole answer");
+
+    let thread = w.settled(&id).await;
+    assert_eq!(thread["state"], "idle");
+    assert_eq!(
+        thread["tokens_used"], 1240,
+        "every input token, cached or not, plus output"
+    );
+
+    let calls = w.calls(&id).await;
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0]["purpose"], "turn");
+    assert_eq!(calls[0]["outcome"], "ok");
+    assert_eq!(calls[0]["cache_read_tokens"], 1000);
+    // 200 uncached × $3 + 40 × $15 + 1000 cached × $0.30, per million tokens.
+    assert_eq!(calls[0]["cost_micros"], 1500);
+
+    let request = &w.chat.requests()[0].body;
+    assert!(
+        request["messages"][0]["content"]
+            .as_str()
+            .unwrap()
+            .contains("## Thread memory")
+    );
+    assert_eq!(
+        request["messages"][1]["content"], "<chat>\n</chat>\n\nhello, why does the build fail?",
+        "a new thread's view is empty; the message follows it"
+    );
+}
+
+#[tokio::test]
+async fn the_memory_carries_the_thread_and_long_messages_are_summarized() {
+    let long = format!(
+        "Here is the full log: {}",
+        "error[E0308]: mismatched types ".repeat(40)
+    );
+    let w = world(
+        vec![
+            Reply::text("Short answer one."),
+            Reply::text("Short answer two.").expecting("0+1|user: first question"),
+            Reply::text("Third.").expecting("SUMMARY-OF-THE-LOG"),
+        ],
+        vec![
+            Reply::text(
+                "user: pasted a build log full of E0308 mismatched types; SUMMARY-OF-THE-LOG",
+            )
+            .expecting("Write this message as one line"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("first question", json!({})).await;
+    w.settled(&id).await;
+    w.call(
+        &w.alice,
+        "POST",
+        &format!("/api/v1/threads/{id}/messages"),
+        Some(json!({"text": long})),
+    )
+    .await;
+    w.settled(&id).await;
+    let (status, _) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{id}/messages"),
+            Some(json!({"text": "and now?"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    w.settled(&id).await;
+
+    assert_eq!(
+        w.chat.remaining(),
+        0,
+        "every scripted turn was asked for, with its expected memory"
+    );
+    let third = w.chat.requests()[2].body["messages"][1]["content"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(
+        third.starts_with("<chat>\n0+1|user: first question\n1+1|talk: Short answer one.\n"),
+        "{third}"
+    );
+    assert!(
+        !third.contains("E0308]: mismatched types error"),
+        "the long message is summarized, not pasted"
+    );
+    let purposes: Vec<String> = w
+        .calls(&id)
+        .await
+        .iter()
+        .map(|c| c["purpose"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(purposes, ["turn", "turn", "compress", "turn"]);
+    assert_eq!(w.compressor.requests().len(), 1);
+}
+
+#[tokio::test]
+async fn a_compressor_that_keeps_failing_leaves_a_fixed_cut() {
+    let long = "x".repeat(2_000);
+    let w = world(
+        vec![
+            Reply::text("one"),
+            Reply::text("two"),
+            Reply::text("three").expecting("[cut: the compressor kept failing]"),
+        ],
+        (0..10).map(|_| Reply::error(503, "overloaded")).collect(),
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("hi", json!({})).await;
+    w.settled(&id).await;
+    w.call(
+        &w.alice,
+        "POST",
+        &format!("/api/v1/threads/{id}/messages"),
+        Some(json!({"text": long})),
+    )
+    .await;
+    w.settled(&id).await;
+    w.call(
+        &w.alice,
+        "POST",
+        &format!("/api/v1/threads/{id}/messages"),
+        Some(json!({"text": "go on"})),
+    )
+    .await;
+    let thread = w.settled(&id).await;
+    assert_eq!(thread["state"], "idle");
+    assert_eq!(w.compressor.requests().len(), 10, "ten tries, then the cut");
+    let outcomes: Vec<Value> = w
+        .calls(&id)
+        .await
+        .iter()
+        .filter(|c| c["purpose"] == "compress")
+        .map(|c| c["outcome"].clone())
+        .collect();
+    assert_eq!(outcomes, vec![json!("error"); 10]);
+    assert_eq!(w.chat.remaining(), 0);
+}
+
+#[tokio::test]
+async fn a_running_turn_can_be_cancelled() {
+    let slow = Reply::text("word ".repeat(80)).slow(100); // ~2.6 s of streaming
+    let w = world(
+        vec![slow, Reply::text("after the cancel")],
+        vec![],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("write a lot", json!({})).await;
+    let stream = tokio::spawn(sse(
+        w.h.router.clone(),
+        w.bob.clone(),
+        format!("/api/v1/threads/{id}/events"),
+        "turn.cancelled",
+    ));
+    // Wait until the model call is under way.
+    for _ in 0..100 {
+        if !w.chat.requests().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{id}/cancel"),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    let events = stream.await.unwrap();
+    let cancelled = events
+        .iter()
+        .find(|(_, e)| e["kind"] == "turn.cancelled")
+        .unwrap();
+    assert_eq!(
+        cancelled.1["actor_kind"], "user",
+        "the person who cancelled is on record"
+    );
+    assert!(
+        events.iter().any(|(n, _)| n == "delta"),
+        "it was streaming when cancelled"
+    );
+    assert!(!events.iter().any(|(_, e)| e["kind"] == "assistant.message"));
+
+    let thread = w.settled(&id).await;
+    assert_eq!(thread["state"], "idle");
+    assert_eq!(w.calls(&id).await[0]["outcome"], "cancelled");
+    let (status, _) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{id}/cancel"),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT, "nothing left to cancel");
+    w.call(
+        &w.alice,
+        "POST",
+        &format!("/api/v1/threads/{id}/messages"),
+        Some(json!({"text": "short please"})),
+    )
+    .await;
+    w.settled(&id).await;
+    assert_eq!(w.kinds(&id).await.last().unwrap(), "turn.completed");
+}
+
+#[tokio::test]
+async fn a_thread_stops_at_its_token_budget_until_it_is_raised() {
+    let w = world(
+        vec![
+            Reply::text("first").with_usage(usage()),
+            Reply::text("after the raise"),
+        ],
+        vec![],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("hi", json!({"token_budget": 1000})).await;
+    assert_eq!(w.settled(&id).await["tokens_used"], 1240);
+    w.call(
+        &w.alice,
+        "POST",
+        &format!("/api/v1/threads/{id}/messages"),
+        Some(json!({"text": "more"})),
+    )
+    .await;
+    let thread = w.settled(&id).await;
+    assert_eq!(thread["state"], "waiting_budget");
+    assert_eq!(w.kinds(&id).await.last().unwrap(), "turn.stopped");
+    assert_eq!(w.chat.requests().len(), 1, "no model call past the budget");
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{id}/messages"),
+            Some(json!({"text": "please"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert!(body["error"].as_str().unwrap().contains("budget"));
+
+    let (status, thread) = w
+        .call(
+            &w.alice,
+            "PATCH",
+            &format!("/api/v1/threads/{id}"),
+            Some(json!({"token_budget": 10_000})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{thread}");
+    assert_eq!(thread["state"], "idle");
+    w.call(
+        &w.alice,
+        "POST",
+        &format!("/api/v1/threads/{id}/messages"),
+        Some(json!({"text": "go on"})),
+    )
+    .await;
+    w.settled(&id).await;
+    assert_eq!(w.chat.requests().len(), 2);
+    assert_eq!(w.kinds(&id).await.last().unwrap(), "turn.completed");
+}
+
+#[tokio::test]
+async fn a_run_whose_control_plane_stopped_is_resumed_once_and_answers_once() {
+    let lease = Duration::from_millis(1500);
+    let slow = Reply::text("a slow answer that never arrives ".repeat(10)).slow(150);
+    let w = world(
+        vec![
+            slow,
+            Reply::text("the answer, after the restart").with_usage(usage()),
+        ],
+        vec![],
+        lease,
+    )
+    .await;
+    let id = w.start("hello", json!({})).await;
+    for _ in 0..100 {
+        if !w.chat.requests().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    w.h.app.threads.crash_for_tests();
+
+    // Another control plane over the same database.
+    let configs = vec![model("chat", &w.chat), model("small", &w.compressor)];
+    let next = Threads::new(
+        w.h.db.pool.clone(),
+        Models::from_config(&configs, Some("chat"), Some("small")).unwrap(),
+        lease,
+    );
+    assert_eq!(
+        next.recover().await.unwrap(),
+        0,
+        "the lease has not expired yet"
+    );
+    tokio::time::sleep(lease + Duration::from_millis(300)).await;
+    assert_eq!(next.recover().await.unwrap(), 1);
+    next.idle_for_tests().await;
+    assert_eq!(next.recover().await.unwrap(), 0, "taken over once");
+
+    assert_eq!(
+        w.kinds(&id).await,
+        [
+            "thread.created",
+            "user.message",
+            "turn.started",
+            "turn.resumed",
+            "turn.started",
+            "assistant.message",
+            "turn.completed"
+        ]
+    );
+    let outcomes: Vec<Value> = w
+        .calls(&id)
+        .await
+        .iter()
+        .map(|c| c["outcome"].clone())
+        .collect();
+    assert_eq!(
+        outcomes,
+        [json!("abandoned"), json!("ok")],
+        "both attempts are on record"
+    );
+    let requests = w.chat.requests();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(
+        requests[0].body["messages"], requests[1].body["messages"],
+        "the resumed run sends exactly what the first one did"
+    );
+    let thread = w
+        .call(&w.alice, "GET", &format!("/api/v1/threads/{id}"), None)
+        .await
+        .1;
+    assert_eq!(thread["state"], "idle");
+    assert_eq!(thread["tokens_used"], 1240);
+}
+
+#[tokio::test]
+async fn viewers_watch_threads_but_only_editors_steer_them() {
+    let w = world(vec![Reply::text("hi")], vec![], Duration::from_secs(30)).await;
+    let id = w.start("hello", json!({})).await;
+    w.settled(&id).await;
+    let (status, _) = w
+        .call(&w.bob, "GET", &format!("/api/v1/threads/{id}"), None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "a viewer sees the thread");
+    let events = sse(
+        w.h.router.clone(),
+        w.bob.clone(),
+        format!("/api/v1/threads/{id}/events"),
+        "turn.completed",
+    )
+    .await;
+    assert_eq!(
+        events.last().unwrap().1["kind"],
+        "turn.completed",
+        "and its events"
+    );
+    for (method, uri, body) in [
+        (
+            "POST",
+            format!("/api/v1/threads/{id}/messages"),
+            Some(json!({"text": "x"})),
+        ),
+        ("POST", format!("/api/v1/threads/{id}/cancel"), None),
+        (
+            "PATCH",
+            format!("/api/v1/threads/{id}"),
+            Some(json!({"token_budget": 5})),
+        ),
+        (
+            "POST",
+            "/api/v1/teams/acme/machines/dev/threads".to_owned(),
+            Some(json!({"message": "x"})),
+        ),
+    ] {
+        let (status, body) = w.call(&w.bob, method, &uri, body).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{method} {uri}: {body}");
+    }
+    let carol = w.h.login("carol").await;
+    let (status, _) = w
+        .call(&carol, "GET", &format!("/api/v1/threads/{id}"), None)
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "not a member");
+    let client = w.h.db.connect().await;
+    let actions: Vec<String> = client
+        .query(
+            "SELECT action || ':' || outcome FROM audit_events WHERE action LIKE 'thread.%' ORDER BY id",
+            &[],
+        )
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| r.get(0))
+        .collect();
+    assert!(
+        actions.contains(&"thread.create:ok".to_owned()),
+        "{actions:?}"
+    );
+    assert!(
+        actions.contains(&"thread.message:denied".to_owned()),
+        "{actions:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_thread_needs_a_configured_model() {
+    let h = Harness::new().await;
+    let admin = h.login("root-admin").await;
+    let alice = h.login("alice").await;
+    let b = |t: &str| format!("Bearer {t}");
+    h.send(
+        "POST",
+        "/api/v1/teams",
+        &[("authorization", &b(&admin))],
+        Some(json!({"slug": "acme", "name": "Acme"})),
+    )
+    .await;
+    h.send(
+        "POST",
+        "/api/v1/teams/acme/members",
+        &[("authorization", &b(&admin))],
+        Some(json!({"email": "alice@example.test", "role": "member"})),
+    )
+    .await;
+    h.send(
+        "POST",
+        "/api/v1/teams/acme/machines",
+        &[("authorization", &b(&alice))],
+        Some(json!({"name": "dev", "image": "ubuntu"})),
+    )
+    .await;
+    let (status, body, _) = h
+        .send(
+            "POST",
+            "/api/v1/teams/acme/machines/dev/threads",
+            &[("authorization", &b(&alice))],
+            Some(json!({"message": "hi"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert!(body["error"].as_str().unwrap().contains("no model"));
+}
+
+#[tokio::test]
+async fn the_journal_and_the_ledger_cannot_be_rewritten() {
+    let w = world(vec![Reply::text("hi")], vec![], Duration::from_secs(30)).await;
+    let id = w.start("hello", json!({})).await;
+    w.settled(&id).await;
+    let client = w.h.db.connect().await;
+    for (sql, why) in [
+        (
+            "UPDATE thread_events SET payload = '{}' WHERE thread_id = $1::text::uuid",
+            "events are append-only",
+        ),
+        (
+            "DELETE FROM thread_events WHERE thread_id = $1::text::uuid",
+            "events are append-only",
+        ),
+        (
+            "INSERT INTO thread_events (thread_id, seq, actor_kind, kind) VALUES ($1::text::uuid, 99, 'system', 'x')",
+            "the journal is dense",
+        ),
+        (
+            "UPDATE thread_memory_log SET text = 'x' WHERE thread_id = $1::text::uuid",
+            "the memory log is append-only",
+        ),
+        (
+            "UPDATE model_calls SET cost_micros = 0 WHERE thread_id = $1::text::uuid",
+            "a finished ledger row never changes",
+        ),
+    ] {
+        assert!(client.execute(sql, &[&id]).await.is_err(), "{why}: {sql}");
+    }
+}

@@ -58,6 +58,18 @@ pub struct Config {
     /// into the binary (development, or a customised console).
     #[serde(default)]
     pub console_dir: Option<PathBuf>,
+    /// Models the built-in agent may use (see `models.rs`).
+    #[serde(default)]
+    pub models: Vec<crate::models::ModelConfig>,
+    #[serde(default)]
+    pub default_model: Option<String>,
+    /// The model that writes thread memory summaries.
+    #[serde(default)]
+    pub compressor_model: Option<String>,
+    /// How long a thread's run is leased to this control plane before
+    /// another may take it over (renewed while it runs).
+    #[serde(default = "default_thread_lease")]
+    pub thread_lease_secs: u64,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -91,6 +103,10 @@ fn default_listen() -> SocketAddr {
 
 fn default_idle_sweep() -> u64 {
     60
+}
+
+fn default_thread_lease() -> u64 {
+    30
 }
 
 fn default_session_hours() -> u32 {
