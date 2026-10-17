@@ -1,0 +1,105 @@
+# Console C1: the web console over what slice 2 built — plan
+
+Status: **proposal, not started.** Written 2026-10-16, after slice 2 closed (commit `74636f0`). It refines the "Console" section of [DESIGN.md](../DESIGN.md).
+
+## Goal
+
+A person opens the control plane's URL in a browser, signs in with the organisation's identity provider, and does in the browser everything the `hearth` CLI does today:
+- see and manage their teams' machines, members and grants;
+- read the audit log;
+- see their sessions and certificates;
+- copy a one-line command, or open VS Code, to connect.
+
+Every page shows real data from the API. A page whose data does not exist yet is absent from the navigation, never mocked (DESIGN rule).
+
+**Done means:** a browser test in the dev VM, driven by Playwright against real Dex, Postgres, `hearth-control` and a real Firecracker machine:
+- sign in;
+- create a machine and start it;
+- share it with a second user;
+- the second user (in another browser context) sees it and starts it;
+- the first user revokes, and the second user's page shows it gone;
+- the audit page shows those rows;
+- sign out ends the session;
+- every page passes an accessibility scan;
+- the same flows work at phone width.
+
+## What C1 shows, and what waits
+
+| Area | Page | C1 | Data |
+|---|---|---|---|
+| Workspace | Overview | Machines grouped by team with state and address; recent audit rows for team admins. No prompt box: there are no threads to send it to. | API today |
+| | Machines | List, create, start, stop, resize, clone, delete, share; detail: state, address, host key fingerprint, idle limit (editable), connect instructions (`hearth ssh`, ssh config, `vscode://vscode-remote/ssh-remote+<name>.<team>.hearth/root`), audit rows for this machine | API today + small additions |
+| | Teams | Members and roles, add by email, change role, remove | needs member endpoints |
+| | Audit | Team audit log, filter by machine, actor, outcome | API today |
+| | Threads, AI usage, Integrations, Git worktrees, Bots | **Not in C1**: no data yet (slices 3–6) | — |
+| Account | Security | Your sessions (created, expires, user agent), revoke one, sign out everywhere; your identity at the provider | needs session endpoints |
+| | SSH keys | Certificates issued to you (machine, serial, validity, key fingerprint); the setup commands. There are no long-lived user keys to list, by design. | needs a certificates endpoint |
+| | Browser extension, Field notes, HLDD | **Not in C1** | — |
+
+Machine CPU, memory and disk graphs from the reference screenshots are **not in C1**. The host does not report them yet; that needs a host `stats` operation (Firecracker metrics and the zvol's used space) and is proposed as C2.
+
+## Decisions
+
+**C-D1 (needs your OK). Stack: React + TypeScript + Vite, as a static single-page app.**
+- The Company OS console already uses React and TypeScript, so the skills and patterns carry over.
+- Styling: plain CSS with design tokens (custom properties); no component library, no Tailwind runtime. The screenshots' dark, dense, monospace-accented look is built from a small set of components.
+- Routing: React Router; data: fetch plus a small cache (TanStack Query).
+- *Alternatives:* SolidJS or Svelte (smaller runtime, less shared knowledge), or server-rendered HTML with htmx (no build step, but live updates and the later thread view get awkward).
+
+**C-D2 (needs your OK). Serving: the control plane serves the built files itself.**
+- The build output is embedded into the `hearth-control` binary at compile time (`include_dir`), so an install stays one binary plus Postgres.
+- A `console_dir` config option serves from disk instead, for development and for operators who customise it.
+- In development, Vite's dev server proxies `/api`, `/auth` and the tunnel to the control plane.
+
+**C-D3 (needs your OK). Browser sign-in: a cookie session, separate from CLI tokens.**
+- `GET /auth/web/login` starts the same OIDC flow as the CLI. Our PKCE leg runs server-side, since the browser cannot hold a loopback listener.
+- On success the callback sets `hearth_session`, a cookie that is HttpOnly, SameSite=Lax, Secure under https, and path `/`. It holds a session row like the CLI's, marked `kind = 'web'`. Default lifetime is 12 h, with idle expiry.
+- Every state-changing request authenticated by cookie must carry an `Origin` header equal to `public_url` and a `X-Hearth-CSRF` header matching a per-session token, otherwise 403. The tunnel WebSocket checks `Origin` the same way. Without that, a hostile page could drive a signed-in browser (cross-site WebSocket hijacking).
+- Bearer tokens keep working for the CLI and never come from cookies.
+
+**C-D4. Visual direction.**
+- Dark by default, with a light theme; dense tables; monospace for names, addresses and serials.
+- No gradients, no glassmorphism, no stock illustrations.
+- The lighthouse header image in the reference is someone else's art and is not reused. If the home page wants a header, it is drawn for Hearth or left out.
+
+## API additions C1 needs
+
+All go through `authorize()` and the audit log like every existing endpoint; each gets service tests and red proofs.
+
+| Endpoint | Who | Notes |
+|---|---|---|
+| `GET /auth/web/login`, cookie-setting `/auth/callback` branch, `POST /auth/web/logout` | anyone / session | C-D3 |
+| `GET /api/v1/csrf` | cookie session | Returns the session's CSRF token for the SPA |
+| `GET /api/v1/teams/{team}/members` | member | Email, display name, role |
+| `PATCH /api/v1/teams/{team}/members/{email}` `{role}`, `DELETE` | team admin | Refuse removing or demoting the last owner |
+| `GET /api/v1/teams/{team}/machines/{machine}/grants` | owner | For the share dialog |
+| `PATCH /api/v1/teams/{team}/machines/{machine}` `{idle_stop_minutes}` | owner | 1–1440 |
+| `GET /api/v1/me/sessions`, `DELETE /api/v1/me/sessions/{id}`, `DELETE /api/v1/me/sessions` | self | Revoke one or all others |
+| `GET /api/v1/me/certificates?limit=` | self | From `ssh_certificates` |
+| `GET /api/v1/teams/{team}/audit?machine=&actor=&outcome=&before=` | team admin | Filters plus cursor paging on the existing endpoint |
+
+## Pieces of work
+
+One at a time; each is done when its tests pass and new guards have red proofs.
+
+1. **Browser sign-in and safety.** Web login, cookie sessions, CSRF token, `Origin` checks on mutations and on the tunnel upgrade, and static serving (embedded plus `console_dir`).
+   - Tests:
+     - a cross-origin POST is refused;
+     - a request without the CSRF header is refused;
+     - a cookie never authenticates the CLI's bearer path, and the other way round;
+     - logout clears the cookie and revokes the row;
+     - a WebSocket upgrade from a foreign `Origin` is refused.
+2. **API additions** in the table above, with service and HTTP tests.
+3. **Shell and Machines.** `web/console`: layout, sign-in redirect, team switcher, the Machines list and detail, create, actions, share dialog, connect panel. Component tests with Vitest for the pieces that hold logic, such as the state badge rules and the form validation.
+4. **Teams, Audit, Account (Security, SSH keys), Overview.**
+5. **Browser end-to-end** (`scripts/smoke-console.sh`): Playwright in the VM against the real stack, running the "done means" flow. It also runs an axe accessibility scan per page and a phone-width pass. Screenshots of each page go to the PR for review.
+
+## Risks
+
+| Risk | Response |
+|---|---|
+| Cookie sessions add a CSRF and cross-site WebSocket surface the CLI never had | C-D3 checks in one middleware; tests for each refusal; the tunnel `Origin` check gets its own red proof |
+| Building and bundling JS from the Mac | Build and test in the VM like the Rust code (`lima-dev.sh` gains `npm` support); `node_modules` stays in the VM |
+| Disk on the Mac (6.8 GiB free at the end of slice 2) | Node toolchain and Playwright's browser live in the VM. The browser for e2e is installed once in the VM (~0.5 GB). |
+| Building pages ahead of their data | Navigation only lists pages whose data exists; enforced by a test over the route table |
+| Visual polish takes unbounded time | C1 targets clear and consistent, not final. A design pass (with the `ui-ux-pro-max` or `frontend-design` skill) is a separate step after the flows work. |

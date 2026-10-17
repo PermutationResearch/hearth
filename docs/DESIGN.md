@@ -225,7 +225,8 @@ One slice at a time, each done when its tests pass and every new guard has a red
 
    Not covered: x86_64. Its CI kernel hash was pinned from a download, but the x86_64 rootfs was never built or booted. A NixOS-built kernel is also not covered.
    Original scope: `hearth-hostd` drives Firecracker on a ZFS zvol: create, start, stop, resize (stopped), clone, delete; Ubuntu and NixOS images; fixed IP; SSH in. Proof: a file written before stop is there after start, resize and clone; the clone diverges independently.
-2. **Control plane + CLI.** Postgres registry, names, OIDC login, SSH certificate gateway, activator wake-on-SSH. Proof: `ssh <machine>` on a stopped machine boots it and connects.
+2. **Control plane + CLI.** *Status 2026-10-16: done.* See [plans/slice-2-control-plane.md](plans/slice-2-control-plane.md). Delivered: OIDC sign-in, a Postgres registry with one `authorize()`, append-only audit, five-minute SSH certificates, and a WebSocket tunnel with wake-on-connect and idle stop. `scripts/smoke-slice2.sh` passes 30 end-to-end checks, and 77 tests pass.
+   Original scope: Postgres registry, names, OIDC login, SSH certificate gateway, activator wake-on-SSH. Proof: `ssh <machine>` on a stopped machine boots it and connects.
 3. **Keyless models + ledger.** Gateway (Anthropic + OpenAI Responses + a self-hosted OpenAI-compatible model), vsock token helper, Claude Code and Codex pre-installed with managed settings. Proof: both CLIs work on the machine; `grep -r` of the disk finds no provider key; every request has a ledger row; an exhausted budget refuses.
 4. **Threads.** Built-in agent on the Rust chain + OptChat, AHP host, minimal web UI, wake for tool calls, idle stop. Proof: start a thread, close the client, the machine stops while the thread waits, the thread wakes it for its next tool call, and the client `reconnect`s to a complete history.
 5. **Repos and sharing.** Forgejo + GitHub credential helper, open repo/branch/PR into a fresh machine from a prebuild, machine ACL, openvscode-server in the browser.
@@ -264,6 +265,8 @@ The console needs an API, and `hearth-host` is a per-host CLI. So the console st
 Codebase map (churn treemap, hottest files): a thread can produce it as an artifact from git history. It is not a fixed page.
 
 Stack and serving: decided when the console starts. The default proposal is a static SPA served by the control plane, talking to its HTTP API plus AHP over WebSocket, with no separate Node server, to stay self-hostable as one binary plus Postgres.
+
+The first console slice (C1, over what slice 2 built) is planned in [plans/console-c1.md](plans/console-c1.md).
 
 ## 7. Risks
 

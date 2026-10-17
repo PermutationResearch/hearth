@@ -1,6 +1,6 @@
 # Slice 2: control plane — plan
 
-Status: **approved 2026-10-16; steps 1–5 done.** It builds on slice 1 (`hearth-host`, commit `f42bfed`).
+Status: **done 2026-10-16.** All six steps are complete. Next is the web console: [console-c1.md](console-c1.md). It builds on slice 1 (`hearth-host`, commit `f42bfed`).
 
 Step 1 evidence:
 - 27 unit tests.
@@ -51,6 +51,24 @@ Step 5 evidence:
   - Waking and idle-stopping a machine take the same per-machine lock.
   - `hearth proxy` speaks WebSocket over TLS with the OS trust store (`rustls-platform-verifier`, ring provider).
 - **Fixed in this step:** builds moved into the VM at step 1, but the committed `Cargo.lock` was never updated after that. The commits for steps 2–4 carried the slice-1 lockfile. `lima-dev.sh` now copies the VM's lockfile back after every cargo run; the one committed here is the one all tests and smokes used, and it builds with `--locked`.
+
+Step 6 (owner decision, 2026-10-16): covered by the three end-to-end smoke tests rather than a separate one. `scripts/smoke-slice2.sh` runs them in sequence and passed in the VM:
+- login, 11 checks;
+- ssh, 11 checks;
+- wake, 8 checks.
+
+That is 30 checks in about 3.5 minutes.
+
+How the "done means" list is covered:
+
+| Done means | Covered by |
+|---|---|
+| log in | `smoke-login.sh` (and the logins inside the other two) |
+| create a machine, stop it | `smoke-ssh.sh` (create, start, stop, delete through the API); `smoke-wake.sh` (created stopped) |
+| `ssh` to it by name, which wakes it | `smoke-wake.sh` |
+| write a file, disconnect, idle stop, reconnect, file still there | `smoke-wake.sh` |
+| a second user without a grant is refused, then gets in after a grant | `smoke-ssh.sh` (also refused again after unsharing) |
+| every step leaves an audit row | **Partly end to end.** The smokes check the rows for denials, wake (`machine.start`, reason `wake`) and idle stop (`system`, `idle`). Rows for the other actions are asserted by the service and HTTP tests, not by a smoke. |
 
 Hearth now builds and tests natively in the Lima VM (`scripts/lima-dev.sh`), outside the Mac's shared Rust build queue.
 
@@ -203,7 +221,7 @@ One at a time. Each step is done when its tests pass and each new guard has a re
 5. **Tunnel, wake-on-connect, idle stop.**
    - WebSocket ↔ TCP splice, with the open-tunnel count per machine.
    - The reaper stops a machine after it has been idle; a connect during a stop waits, then starts it again.
-6. **End-to-end smoke** (`scripts/smoke-slice2.sh`, in the VM, all on one host): the "done means" list above. A curl script fills in Dex's login form, so no test-only bypass exists in the product.
+6. **End-to-end smoke** (`scripts/smoke-slice2.sh`, in the VM, all on one host): runs `smoke-login.sh`, `smoke-ssh.sh` and `smoke-wake.sh`, which together cover the "done means" list (see the table at the top). A curl script fills in Dex's login form, so no test-only bypass exists in the product.
 
 ## Dev environment
 
