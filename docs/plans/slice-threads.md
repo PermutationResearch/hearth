@@ -1,6 +1,32 @@
 # Threads: the built-in agent — plan
 
-Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–7 done (piece 7, changes and worktrees, added at your request), and the live run passed with Claude Sonnet 5.5 via OpenRouter (below). T-D15, prompt caching on OpenAI-compatible routes, done after the live run. Piece 8, routines (T-D16), done from your note on persistent teammates.**
+Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–7 done (piece 7, changes and worktrees, added at your request), and the live run passed with Claude Sonnet 5.5 via OpenRouter (below). T-D15, prompt caching on OpenAI-compatible routes, done after the live run. Piece 8, routines (T-D16), done from your note on persistent teammates. Piece 9, pictures in replies (T-D17: incremental SVG and Pele diagrams), done at your request.**
+
+Piece 9 evidence (2026-10-17): pictures in replies (T-D17).
+- **Console:**
+  - `visuals.ts`: fences, the prefix-closing SVG parser, marks and titles.
+  - `components/AgentText.tsx`: prose, code, `Drawing`, `Diagram` and the double-buffered `Picture`.
+  - `mermaid.ts`, `mermaid.worker.ts` and `mermaidRender.ts`: Pele in a worker with a 3 s limit.
+  - The thread view uses all of it, for stored replies and the live stream.
+  - Pele is a separate chunk (about 238 KB gzipped), loaded only when a diagram appears.
+- **Server:** one sentence in the system prompt (it changes the profile digest of new threads).
+- **Tests:**
+  - 6 unit tests on the parser, including one that every prefix of a sample chart parses as well-formed SVG, character by character;
+  - 6 component tests: the title as alt text, mid-stream drawing, no inline SVG and no script in the page, double-buffering, nothing shown before marks, source for an undrawable SVG;
+  - 4 diagram tests with Pele itself;
+  - 81 console tests in all.
+- **Red proofs:** 11 of 11 (closing open elements, waiting on a partial tag, a quoted `>`, a cut entity, the namespace, image not inline SVG, skipping a broken version, swapping only once drawn, nothing to see, Mermaid lines, Mermaid drawn).
+- **`scripts/smoke-visuals.sh`:** Playwright 4 of 4 at phone and desktop widths, against the whole stack with a slowly streaming scripted model.
+  - An SVG chart is drawn mid-stream with bars but not yet its last label, then finished and named by its `<title>`.
+  - A Mermaid flowchart is drawn mid-stream with its first nodes, then finished by Pele.
+  - The browser decoded each image (`naturalWidth > 0`). axe found no violations; nothing scrolls sideways.
+  - Screenshots, including mid-stream ones: `~/hearth-console-e2e/visuals-2026-10-17` on the Mac.
+- **Found and fixed by the smoke:**
+  - a viewBox-only SVG stretched to the full column (now at most 40rem);
+  - blank frames while the image swapped (now double-buffered);
+  - early versions with nothing to see (now skipped).
+- **Workspace:** 550 passed, 0 failed; clippy clean.
+- **Not tested:** the 3 s worker stop on a hostile diagram (jsdom has no workers, and no smoke sends one); Firefox and WebKit.
 
 Piece 8 evidence (2026-10-17): routines (T-D16).
 - **Migration 0011:** `routines` and `routine_firings`, plus `threads.routine_firing_id`.
@@ -603,6 +629,23 @@ Out (later):
 - **Records:** `routines` (migration 0011), changed in place, with removal kept rather than deleted; `routine_firings`, one per firing, whose outcome is written once (`started`, `skipped_busy`, `skipped_access`, `failed`); the thread points at its firing. New editor actions: `routine.create`, `routine.update`, `routine.remove`, `routine.run`. Viewing needs viewer.
 - **Calm surface:** the console lists routines on the machine's threads page, with the schedule, the next time, who it runs as, and the last firing linked to its thread. A thread a routine started says so.
 - **Not here:** triggers other than time (webhooks, pushes, pull requests), routines that keep one long thread, and notifications when a firing needs a person.
+
+**T-D17 (piece 9, at your request: T3 Chat's incremental SVG and pele.run). Pictures in replies, drawn as they stream.**
+- **What counts as a picture:** a fenced ```svg block in the agent's reply, or an ```xml block whose content is an `<svg>`. The system prompt says so in one sentence, so a model draws a diagram, chart or layout when that explains better than words.
+- **Drawn while it streams:** the console closes the source written so far at its last complete tag, closing every element still open, and draws that. A partial tag, comment or entity waits for its end. Every prefix of a stream is a well-formed picture (tested for each character of a sample), and the picture is redrawn only when a tag completes. A version the browser cannot draw keeps the last one it could.
+- **Safe by construction:** the picture is an `<img src="data:image/svg+xml,…">`, never inline SVG in the page. A browser runs no scripts, follows no links and loads nothing external for an SVG image. So a reply, possibly shaped by prompt injection (see Risks), cannot run code in the console or call out of it, and nothing has to be sanitized. The console's CSP already allows `data:` images; nothing is loosened.
+- **Calm:** it sits on paper in both themes, since its colours are the model's. Its own `<title>` is the text alternative. The source is one click away. Above 200 KB, or when it cannot be drawn, the source shows instead.
+- **Diagrams with Pele:** a ```mermaid block is rendered by [Pele](https://pele.run). It is kepano's Mermaid-to-SVG renderer from Obsidian: MIT, `pele@1.6.0` pinned, with no runtime dependencies and no `eval`.
+  - Pele cannot render partial input, but Mermaid is written a line at a time. So while the reply streams, the diagram is redrawn from its complete lines, keeping the last version that rendered.
+  - Once the reply is done, a diagram that does not render shows its source and Pele's reason.
+  - Pele's SVG carries its own default colours, so it shows as an image on the same paper.
+- **Pele runs in a Web Worker,** loaded the first time a diagram appears, as Pele's security notes advise.
+  - The page's thread never parses a reply's diagram. One that takes more than 3 s is stopped by ending the worker.
+  - Its options are fixed (no links, no images, a source limit), so a reply chooses the diagram, never how it is rendered.
+  - The worker is served from the console's own origin, which `script-src 'self'` already allows.
+- **No blank frames:** each new version loads out of sight and replaces the shown one only once the browser has drawn it (double-buffering, as CORS Chat does). A version with nothing to see yet (the root and its title, a Mermaid header alone) is not shown.
+- **Sources:** no primary description of T3 Chat's incremental SVG was found. The nearest open implementation is Simon Willison's CORS Chat (Apache-2.0: tag-closing, throttling, sandboxed iframes), which this follows in idea, not code. Hearth's parser handles quoted `>` in attribute values, and shows pictures as images rather than iframes.
+- **Elsewhere:** the CLI and AHP clients see the reply's text as written.
 
 ## Data model (Postgres, migration 0006)
 

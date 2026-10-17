@@ -280,7 +280,7 @@ The first console slice (C1, over what slice 2 built) is planned in [plans/conso
 
 ## 8. Licenses of what this depends on
 
-Firecracker Apache-2.0 · Cloud Hypervisor Apache-2.0/BSD-3 · AHP MIT · Headscale BSD-3 · Tailscale CLI BSD-3 (Windows/macOS GUIs proprietary; not required here) · microvm.nix MIT · openvscode-server MIT · Guacamole Apache-2.0 · ZFS CDDL · lifted Company OS code is yours. omp-optchat has no license: ideas only.
+Firecracker Apache-2.0 · Cloud Hypervisor Apache-2.0/BSD-3 · AHP MIT · Headscale BSD-3 · Tailscale CLI BSD-3 (Windows/macOS GUIs proprietary; not required here) · microvm.nix MIT · openvscode-server MIT · Guacamole Apache-2.0 · ZFS CDDL · lifted Company OS code is yours. Pele (Mermaid to SVG in the console) MIT. omp-optchat has no license: ideas only.
 
 ## 9. Needs from you before slice 1
 

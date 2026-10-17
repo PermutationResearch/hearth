@@ -186,6 +186,12 @@ td.detail { color: var(--dim); max-width: 28rem; overflow-wrap: anywhere; }
 .j-user { align-self: flex-end; max-width: 85%; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 0.75rem; }
 .j-agent { padding: 0.25rem 0; }
 .j-agent.streaming { color: var(--dim); }
+.j-prose { display: block; }
+/* Pictures the agent draws sit on paper in both themes: their colours are the model's. */
+.drawing { margin: 0.5rem 0; white-space: normal; }
+.drawing img { display: block; width: 100%; max-width: 40rem; height: auto; max-height: 32rem; object-fit: contain; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem; }
+.drawing figcaption { margin-top: 0.25rem; }
+.drawing details summary { cursor: pointer; }
 .j-call { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--idle); border-radius: var(--radius); padding: 0.5rem 0.75rem; white-space: normal; }
 .j-call.call-pending { border-left-color: var(--warn); }
 .j-call.call-running, .j-call.call-approved { border-left-color: var(--busy); }

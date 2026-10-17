@@ -73,7 +73,9 @@ development machines. You work for the people of one team, in a thread that belo
 their machines, and you act on that machine through your tools. Commands and relative paths \
 start in {workdir}. If that directory has an AGENTS.md, read it first: it says how the project \
 builds and tests. Do the work, check it the way the project checks things, and say plainly what \
-you did and what you did not verify.{verify}";
+you did and what you did not verify. When a picture explains better than words, draw it: a \
+diagram or chart in a ```mermaid block, anything else as an SVG in a ```svg block. People see it \
+drawn as you write it.{verify}";
 
 /// Model calls one run may make before it gives up.
 const MAX_STEPS: usize = 40;

@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
+import { AgentText } from "../components/AgentText";
 import { ErrorNote } from "../components/ErrorNote";
 import { Field } from "../components/Field";
 import { parseDiff, statusEntries } from "../diff";
@@ -158,7 +159,7 @@ function Loaded({ t }: { t: Thread }) {
         ))}
         {live.streaming && (
           <li className="j-agent streaming" aria-live="polite">
-            {live.streaming}
+            <AgentText text={live.streaming} streaming />
           </li>
         )}
       </ol>
@@ -210,7 +211,11 @@ function JournalItem({
     case "user":
       return <li className="j-user">{item.text}</li>;
     case "agent":
-      return <li className="j-agent">{item.text}</li>;
+      return (
+        <li className="j-agent">
+          <AgentText text={item.text} />
+        </li>
+      );
     case "call":
       return (
         <li className={`j-call call-${item.status}`}>
