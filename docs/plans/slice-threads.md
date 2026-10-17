@@ -1,6 +1,23 @@
 # Threads: the built-in agent — plan
 
-Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–6 done, and one live run with a small self-hosted model (below); a run with a stronger model is still to do.**
+Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–6 done, and the live run passed with Claude Sonnet 5.5 via OpenRouter (below).**
+
+Live run with a capable model (2026-10-17): `scripts/live-thread.sh --base-url https://openrouter.ai/api/v1 --model anthropic/claude-sonnet-5.5 --key-file … --prices 2,10,0.1,2.5 --budget 200000`, on a real Firecracker machine through the whole stack. Transcript and report: `~/hearth-console-e2e/live-thread-claude-sonnet-5.5-openrouter-2026-10-17.log` on the Mac.
+- **Why OpenRouter and not a subscription:** the Claude and Codex subscriptions cannot power Hearth's agent. Anthropic's terms forbid intermediating Claude.ai credentials or routing requests through a user's subscription (OpenAI's ChatGPT terms likewise), and T-D8 says API keys or self-hosted models only. OpenRouter is an ordinary API key.
+- **The key:** read from the Company OS `.env` into a mode-0600 file in the VM, never printed, and deleted after the run. It was found on none of the 2 machine disks scanned.
+- **What the agent did:**
+  - `cat /root/AGENTS.md; ls /root /root/fizz` (the system prompt's hint; exit 2, since neither exists);
+  - `write_file /root/fizz/fizzbuzz.py`;
+  - `python3 /root/fizz/fizzbuzz.py` (exit 0, the 15 lines);
+  - then a plain answer that said it had not run the check itself.
+  - **Hearth's `verify` passed on its first run**, and the turn completed.
+- **The numbers:**
+  - 3 model calls, all `ok`, and 3 tool calls; 10,579 input tokens and 512 output; 21 s wall time.
+  - Hearth's ledger prices it at $0.0263 with the configured table.
+  - OpenRouter's account usage had not caught up when checked straight after the run.
+- **Found:**
+  - **Cache reads were 0%.** Anthropic models through OpenRouter's OpenAI-compatible endpoint cache only with explicit `cache_control` breakpoints, which the client does not send. The prefix itself is stable: Ollama read 96.6% from cache on the same requests.
+  - **Follow-up:** add cache breakpoints for Anthropic models on OpenAI-compatible routes, or use the `anthropic` kind with Anthropic's API directly.
 
 Live run (2026-10-17): `scripts/live-thread.sh` with Ollama on the Mac (`http://host.lima.internal:11434/v1`), a real Firecracker machine, the whole stack. Reported, not gated. Transcript and report: `~/hearth-console-e2e/live-thread-qwen2.5-1.5b-2026-10-17.log` on the Mac.
 - **`qwen2.5:7b` could not run:** its weights file is missing from the model store on the LaCie drive (the manifest is there, the blob is not), and Ollama answers "model not found". The platform recorded `turn.failed` with the provider's message, plus a `model_error` papercut.
@@ -522,7 +539,7 @@ Then one **live run** against a real provider or a self-hosted model, recording 
 ## Needs from you
 
 1. Changes, if any, to T-D13 (the spawn payload as the definition, `verify`, no YAML), which piece 3 built from your notes.
-2. For a live run with a capable model: an API key you want used, or permission to re-download `qwen2.5:7b` (about 4.7 GB) into the Ollama store on the LaCie drive. The run with `qwen2.5:1.5b` above shows the platform working, not the agent finishing a task.
+2. Whether to add prompt-cache breakpoints for Anthropic models on OpenAI-compatible routes (OpenRouter), since the live run read nothing from cache there.
 
 ## After this slice: learning skills from a team's own repo (not built here)
 

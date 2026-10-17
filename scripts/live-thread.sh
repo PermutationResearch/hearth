@@ -5,12 +5,15 @@
 #
 #   scripts/live-thread.sh --kernel vmlinux --rootfs-squashfs ubuntu.squashfs \
 #     --base-url http://host.lima.internal:11434/v1 --model qwen2.5:7b [--key-file FILE] [--kind openai-compatible]
+#     [--prices IN,OUT,CACHE_READ,CACHE_WRITE] [--budget TOKENS]
 #
 # With a self-hosted model (Ollama, vLLM, llama.cpp) no key is needed and the
-# prices are zero. Uses the smoke tests' ports and pool; never run beside one.
+# prices are zero. --prices (USD per million tokens) makes the ledger's cost
+# real for a hosted model; --budget caps the thread (default 200000 tokens).
+# Uses the smoke tests' ports and pool; never run beside one.
 set -euo pipefail
 
-KERNEL="" SQUASH="" BASE_URL="" MODEL="" KEY_FILE="" KIND="openai-compatible"
+KERNEL="" SQUASH="" BASE_URL="" MODEL="" KEY_FILE="" KIND="openai-compatible" PRICES="0,0,0,0" BUDGET=200000
 while [ $# -gt 0 ]; do
   case "$1" in
     --kernel) KERNEL="$2"; shift 2 ;;
@@ -19,6 +22,8 @@ while [ $# -gt 0 ]; do
     --model) MODEL="$2"; shift 2 ;;
     --key-file) KEY_FILE="$2"; shift 2 ;;
     --kind) KIND="$2"; shift 2 ;;
+    --prices) PRICES="$2"; shift 2 ;;
+    --budget) BUDGET="$2"; shift 2 ;;
     *) sed -n '2,11p' "$0"; exit 2 ;;
   esac
 done
@@ -42,6 +47,10 @@ base_url = \"$BASE_URL\"
 model = \"$MODEL\"
 timeout_secs = 600
 max_output_tokens = 2048
+input_usd_per_mtok = $(cut -d, -f1 <<<"$PRICES")
+output_usd_per_mtok = $(cut -d, -f2 <<<"$PRICES")
+cache_read_usd_per_mtok = $(cut -d, -f3 <<<"$PRICES")
+cache_write_usd_per_mtok = $(cut -d, -f4 <<<"$PRICES")
 ${KEY_FILE:+key_file = \"$KEY_FILE\"}" e2e_start_control "$ALICE_ID" "$E2E_HH"
 e2e_enroll_host
 e2e_seed_team
@@ -51,7 +60,7 @@ as machine create acme/dev --image ubuntu --mem-mib 1024 > /dev/null
 TASK='Write /root/fizz/fizzbuzz.py: it prints the numbers 1 to 15, one per line, but Fizz for multiples of 3, Buzz for multiples of 5 and FizzBuzz for multiples of both. Run it to check, then say what it printed.'
 VERIFY='test "$(python3 /root/fizz/fizzbuzz.py | sed -n 15p)" = FizzBuzz && test "$(python3 /root/fizz/fizzbuzz.py | sed -n 3p)" = Fizz'
 start=$SECONDS
-as thread new acme/dev "$TASK" --verify "$VERIFY" --attach > "$WORK/out.txt" 2> "$WORK/err.txt" || true
+as thread new acme/dev "$TASK" --verify "$VERIFY" --budget "$BUDGET" --attach > "$WORK/out.txt" 2> "$WORK/err.txt" || true
 T=$(sed -n 's/^thread //p' "$WORK/err.txt")
 # --attach returns when the turn ends or waits for a person; wait for the end.
 for _ in $(seq 1 600); do
@@ -76,6 +85,14 @@ echo "tool calls:       $(sql "SELECT count(*) || ': ' || string_agg(tool || ' '
 echo "verify:           $(sql "SELECT count(*) FILTER (WHERE kind = 'verify.failed') || ' failed, ' || count(*) FILTER (WHERE kind = 'verify.passed') || ' passed' FROM thread_events WHERE thread_id = '$T'")"
 echo "on the machine:"
 as ssh acme/dev -- python3 /root/fizz/fizzbuzz.py 2>&1 | sed 's/^/  /' || echo "  (no script)"
+if [ -n "$KEY_FILE" ]; then
+  found=0 scanned=0
+  for dev in $(sudo find /dev/zvol/$E2E_HPOOL -type l 2>/dev/null); do
+    scanned=$((scanned + 1))
+    sudo grep -a -q -F -f "$KEY_FILE" "$dev" && found=$((found + 1))
+  done
+  echo "provider key:     on $found of $scanned machine disks"
+fi
 echo "papercuts:"
 curl -s -H "Authorization: Bearer $(jq -r .token "$WORK/alice/hearth/session.json")" \
   "$E2E_SERVER/api/v1/teams/acme/papercuts" | jq -r '.[] | "  \(.kind) x\(.occurrences): \(.summary)"'
