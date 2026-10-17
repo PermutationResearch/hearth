@@ -1,6 +1,22 @@
 # Console C1: the web console over what slice 2 built — plan
 
-Status: **approved 2026-10-16 (C-D1, C-D2, C-D3); piece 1 done.** Written 2026-10-16, after slice 2 closed (commit `74636f0`). It refines the "Console" section of [DESIGN.md](../DESIGN.md).
+Status: **approved 2026-10-16 (C-D1, C-D2, C-D3); pieces 1–2 done.** Written 2026-10-16, after slice 2 closed (commit `74636f0`). It refines the "Console" section of [DESIGN.md](../DESIGN.md).
+
+Piece 2 evidence:
+- 97 tests, 10 of them new.
+- 14 of 14 rules proven red:
+  - only owners make or unmake owners;
+  - a team keeps at least one owner (checked under a row lock);
+  - removing a member drops their grants on the team's machines;
+  - adding never changes an existing member's role (it used to upsert, which let an admin promote someone to owner);
+  - `team.view` is limited to members;
+  - grants are listed only to whoever may share;
+  - the idle limit is owner-only and bounded to 1–1440 minutes;
+  - people revoke only their own sessions, and "revoke others" keeps the current one;
+  - certificate serials travel as strings (63-bit values lose precision as JavaScript numbers);
+  - audit pages do not overlap;
+  - the actor filter is case-insensitive.
+- **Not re-run after this piece:** the SSH smoke test. Its last run stopped on the VM's disk filling up (the build cache had reached 12 GB), not on a test failure. `hearth team audit` changed to read the new `{rows, next_before}` reply.
 
 Piece 1 evidence:
 - 87 tests, 10 of them browser-auth tests through the real router:

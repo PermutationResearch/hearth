@@ -28,3 +28,11 @@ tokio-tungstenite = { version = "0.30", default-features = false, features = ["h
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
 rustls-platform-verifier = "0.7"
 include_dir = "0.7"
+
+# Keep build output small: the dev VM's disk is a sparse file on a small Mac
+# disk. Line tables are enough for backtraces.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

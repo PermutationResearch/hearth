@@ -15,7 +15,7 @@ use axum::http::Method;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Redirect, Response};
-use axum::routing::{get, post, put};
+use axum::routing::{delete, get, patch, post, put};
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -29,7 +29,7 @@ use crate::console::Console;
 use crate::hostrpc::HostRpc;
 use crate::principal::Principal;
 use crate::secret::constant_time_eq;
-use crate::service::{Control, MachineResize, NewMachine};
+use crate::service::{AuditFilter, Control, MachineResize, NewMachine};
 
 pub struct App<R: HostRpc, P: IdentityProvider> {
     pub control: Control<R>,
@@ -115,7 +115,24 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             "/api/v1/teams",
             get(teams::<R, P>).post(create_team::<R, P>),
         )
-        .route("/api/v1/teams/{team}/members", post(add_member::<R, P>))
+        .route(
+            "/api/v1/teams/{team}/members",
+            get(list_members::<R, P>).post(add_member::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/members/{email}",
+            patch(set_member_role::<R, P>).delete(remove_member::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/grants",
+            get(list_grants::<R, P>),
+        )
+        .route(
+            "/api/v1/me/sessions",
+            get(my_sessions::<R, P>).delete(revoke_other_sessions::<R, P>),
+        )
+        .route("/api/v1/me/sessions/{id}", delete(revoke_session::<R, P>))
+        .route("/api/v1/me/certificates", get(my_certificates::<R, P>))
         .route("/api/v1/teams/{team}/audit", get(audit::<R, P>))
         .route(
             "/api/v1/teams/{team}/machines",
@@ -123,7 +140,9 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         )
         .route(
             "/api/v1/teams/{team}/machines/{machine}",
-            get(show_machine::<R, P>).delete(delete_machine::<R, P>),
+            get(show_machine::<R, P>)
+                .patch(configure_machine::<R, P>)
+                .delete(delete_machine::<R, P>),
         )
         .route(
             "/api/v1/teams/{team}/machines/{machine}/start",
@@ -486,6 +505,10 @@ async fn add_member<R: HostRpc, P: IdentityProvider>(
 #[derive(Deserialize)]
 struct AuditQuery {
     limit: Option<i64>,
+    machine: Option<String>,
+    actor: Option<String>,
+    outcome: Option<String>,
+    before: Option<i64>,
 }
 
 async fn audit<R: HostRpc, P: IdentityProvider>(
@@ -495,10 +518,15 @@ async fn audit<R: HostRpc, P: IdentityProvider>(
     Query(q): Query<AuditQuery>,
 ) -> ApiResult<Json<Value>> {
     let who = principal(&app, &headers).await?;
+    let filter = AuditFilter {
+        machine: q.machine,
+        actor: q.actor,
+        outcome: q.outcome,
+        before: q.before,
+        limit: q.limit.unwrap_or(100),
+    };
     Ok(Json(json!(
-        app.control
-            .audit_log(&who, &team, q.limit.unwrap_or(100))
-            .await?
+        app.control.audit_log(&who, &team, &filter).await?
     )))
 }
 
@@ -755,4 +783,134 @@ async fn splice(socket: WebSocket, tcp: TcpStream) {
         _ = to_machine => {}
         _ = to_client => {}
     }
+}
+
+async fn list_members<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(app.control.list_members(&who, &team).await?)))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RoleBody {
+    role: TeamRole,
+}
+
+async fn set_member_role<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, email)): Path<(String, String)>,
+    Json(req): Json<RoleBody>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    let user = app.control.user_by_email(&email).await?;
+    app.control
+        .set_member_role(&who, &team, user, req.role)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn remove_member<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, email)): Path<(String, String)>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    let user = app.control.user_by_email(&email).await?;
+    app.control.remove_member(&who, &team, user).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn list_grants<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.control.list_grants(&who, &team, &machine).await?
+    )))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MachineSettings {
+    idle_stop_minutes: Option<i32>,
+}
+
+async fn configure_machine<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+    Json(req): Json<MachineSettings>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let m = app
+        .control
+        .configure_machine(&who, &team, &machine, req.idle_stop_minutes)
+        .await?;
+    Ok(Json(json!(m)))
+}
+
+/// The caller's user id and the token of this request.
+async fn me_and_token<R: HostRpc, P: IdentityProvider>(
+    app: &App<R, P>,
+    headers: &HeaderMap,
+) -> ApiResult<(uuid::Uuid, String)> {
+    let (token, kind) = credential(headers).ok_or(ApiError::Unauthenticated)?;
+    let me = app
+        .auth
+        .me(&token, kind)
+        .await
+        .map_err(|_| ApiError::Unauthenticated)?;
+    Ok((me.id, token))
+}
+
+async fn my_sessions<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let (user, token) = me_and_token(&app, &headers).await?;
+    Ok(Json(json!(app.auth.sessions(user, &token).await?)))
+}
+
+async fn revoke_session<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+) -> ApiResult<StatusCode> {
+    let (user, _) = me_and_token(&app, &headers).await?;
+    app.auth.revoke_session(user, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn revoke_other_sessions<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let (user, token) = me_and_token(&app, &headers).await?;
+    let revoked = app.auth.revoke_other_sessions(user, &token).await?;
+    Ok(Json(json!({ "revoked": revoked })))
+}
+
+#[derive(Deserialize)]
+struct LimitQuery {
+    limit: Option<i64>,
+}
+
+async fn my_certificates<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Query(q): Query<LimitQuery>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.control
+            .my_certificates(&who, q.limit.unwrap_or(100))
+            .await?
+    )))
 }

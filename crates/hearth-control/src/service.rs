@@ -123,12 +123,42 @@ impl Drop for TunnelTicket {
 pub struct IssuedCertificate {
     pub certificate: String,
     pub principal: String,
+    /// Serialized as a string: 63-bit serials do not survive JavaScript numbers.
+    #[serde(serialize_with = "u64_as_string")]
     pub serial: u64,
     pub valid_before_unix: i64,
     pub host_alias: String,
     pub host_key: Option<String>,
     pub guest_ip: Option<String>,
     pub state: String,
+}
+
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct Member {
+    pub email: Option<String>,
+    pub display_name: Option<String>,
+    pub role: String,
+    pub added_at_unix: i64,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct AuditFilter {
+    /// A machine's current name in the team.
+    pub machine: Option<String>,
+    /// An actor's email.
+    pub actor: Option<String>,
+    /// `ok`, `denied` or `failed`.
+    pub outcome: Option<String>,
+    /// Rows with an id below this (the previous page's `next_before`).
+    pub before: Option<i64>,
+    pub limit: i64,
+}
+
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct AuditPage {
+    pub rows: Vec<Value>,
+    /// Pass as `before` for the next page; absent on the last one.
+    pub next_before: Option<i64>,
 }
 
 #[derive(Clone, Debug, serde::Serialize)]
@@ -260,6 +290,9 @@ impl<R: HostRpc> Control<R> {
         Ok(team)
     }
 
+    /// Add someone to a team. People already in the team are refused: their
+    /// role changes through [`Control::set_member_role`], which enforces the
+    /// owner rules.
     pub async fn add_member(
         &self,
         who: &Principal,
@@ -274,10 +307,14 @@ impl<R: HostRpc> Control<R> {
         };
         self.require(who, Action::ManageMembers, target).await?;
         let client = self.pool.get().await?;
-        client
+        if role == TeamRole::Owner {
+            self.require_owner_rights(&**client, who, team.id, target)
+                .await?;
+        }
+        let inserted = client
             .execute(
                 "INSERT INTO team_members (team_id, user_id, role) VALUES ($1, $2, $3)
-                 ON CONFLICT (team_id, user_id) DO UPDATE SET role = EXCLUDED.role",
+                 ON CONFLICT (team_id, user_id) DO NOTHING",
                 &[&team.id, &user, &registry::team_role_str(role)],
             )
             .await
@@ -287,6 +324,11 @@ impl<R: HostRpc> Control<R> {
                 }
                 _ => Error::from(e),
             })?;
+        if inserted == 0 {
+            return Err(Error::Conflict(
+                "already a member of this team; change their role instead".into(),
+            ));
+        }
         self.audit(
             who,
             Action::ManageMembers,
@@ -295,6 +337,158 @@ impl<R: HostRpc> Control<R> {
             json!({"user": user, "role": registry::team_role_str(role)}),
         )
         .await
+    }
+
+    /// Members of a team, for anyone in it.
+    pub async fn list_members(&self, who: &Principal, team_slug: &str) -> Result<Vec<Member>> {
+        let team = self.visible_team(who, team_slug).await?;
+        let target = Target {
+            team: Some(team.id),
+            ..Target::default()
+        };
+        self.require(who, Action::ViewTeam, target).await?;
+        let client = self.pool.get().await?;
+        let rows = client
+            .query(
+                "SELECT u.email, u.display_name, m.role, extract(epoch FROM m.added_at)::bigint
+                 FROM team_members m JOIN users u ON u.id = m.user_id
+                 WHERE m.team_id = $1
+                 ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, lower(u.email)",
+                &[&team.id],
+            )
+            .await?;
+        Ok(rows
+            .iter()
+            .map(|r| Member {
+                email: r.get(0),
+                display_name: r.get(1),
+                role: r.get(2),
+                added_at_unix: r.get(3),
+            })
+            .collect())
+    }
+
+    /// Change a member's role. Granting or taking away `owner` needs an owner,
+    /// and the team's last owner cannot be demoted.
+    pub async fn set_member_role(
+        &self,
+        who: &Principal,
+        team_slug: &str,
+        user: Uuid,
+        role: TeamRole,
+    ) -> Result<()> {
+        self.change_membership(who, team_slug, user, Some(role))
+            .await
+    }
+
+    /// Remove someone from a team, together with their grants on its
+    /// machines (so re-adding them later grants nothing by surprise). The
+    /// last owner cannot be removed.
+    pub async fn remove_member(&self, who: &Principal, team_slug: &str, user: Uuid) -> Result<()> {
+        self.change_membership(who, team_slug, user, None).await
+    }
+
+    async fn change_membership(
+        &self,
+        who: &Principal,
+        team_slug: &str,
+        user: Uuid,
+        new_role: Option<TeamRole>,
+    ) -> Result<()> {
+        let team = self.visible_team(who, team_slug).await?;
+        let target = Target {
+            team: Some(team.id),
+            ..Target::default()
+        };
+        self.require(who, Action::ManageMembers, target).await?;
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        // Lock the team's memberships so two changes cannot both remove "the
+        // other" owner.
+        let roles: Vec<(Uuid, String)> = tx
+            .query(
+                "SELECT user_id, role FROM team_members WHERE team_id = $1 FOR UPDATE",
+                &[&team.id],
+            )
+            .await?
+            .iter()
+            .map(|r| (r.get(0), r.get(1)))
+            .collect();
+        let current = roles
+            .iter()
+            .find(|(id, _)| *id == user)
+            .map(|(_, role)| registry::parse_team_role(role))
+            .ok_or_else(|| Error::NotFound("not a member of this team".into()))?;
+        if current == TeamRole::Owner || new_role == Some(TeamRole::Owner) {
+            self.require_owner_rights(&*tx, who, team.id, target)
+                .await?;
+        }
+        let owners = roles.iter().filter(|(_, r)| r == "owner").count();
+        if current == TeamRole::Owner && new_role != Some(TeamRole::Owner) && owners <= 1 {
+            return Err(Error::Conflict(
+                "a team must keep at least one owner".into(),
+            ));
+        }
+        match new_role {
+            Some(role) => {
+                tx.execute(
+                    "UPDATE team_members SET role = $3 WHERE team_id = $1 AND user_id = $2",
+                    &[&team.id, &user, &registry::team_role_str(role)],
+                )
+                .await?;
+            }
+            None => {
+                tx.execute(
+                    "DELETE FROM machine_grants WHERE user_id = $1
+                       AND machine_id IN (SELECT id FROM machines WHERE team_id = $2)",
+                    &[&user, &team.id],
+                )
+                .await?;
+                tx.execute(
+                    "DELETE FROM team_members WHERE team_id = $1 AND user_id = $2",
+                    &[&team.id, &user],
+                )
+                .await?;
+            }
+        }
+        tx.commit().await?;
+        let detail = match new_role {
+            Some(role) => json!({"user": user, "role": registry::team_role_str(role)}),
+            None => json!({"user": user, "removed": true}),
+        };
+        self.audit(who, Action::ManageMembers, Outcome::Ok, target, detail)
+            .await
+    }
+
+    /// Only an owner (or the local admin) may make or unmake owners.
+    async fn require_owner_rights(
+        &self,
+        client: &impl GenericClient,
+        who: &Principal,
+        team: Uuid,
+        target: Target,
+    ) -> Result<()> {
+        let allowed = match who {
+            Principal::LocalAdmin => true,
+            Principal::User { id, .. } => {
+                registry::team_role(client, team, *id).await? == Some(TeamRole::Owner)
+            }
+            Principal::System => false,
+        };
+        if allowed {
+            return Ok(());
+        }
+        self.audit(
+            who,
+            Action::ManageMembers,
+            Outcome::Denied,
+            target,
+            json!({"needs": "owner"}),
+        )
+        .await?;
+        Err(Error::Denied(
+            "only a team owner can grant or remove the owner role".into(),
+        ))
     }
 
     /// Teams the caller belongs to, with their role.
@@ -341,20 +535,36 @@ impl<R: HostRpc> Control<R> {
         }
     }
 
-    /// Most recent audit rows for a team, newest first. Team admins only.
+    /// Audit rows for a team, newest first, filtered and paged by id. Team
+    /// admins only.
     pub async fn audit_log(
         &self,
         who: &Principal,
         team_slug: &str,
-        limit: i64,
-    ) -> Result<Vec<Value>> {
+        filter: &AuditFilter,
+    ) -> Result<AuditPage> {
         let team = self.visible_team(who, team_slug).await?;
         let target = Target {
             team: Some(team.id),
             ..Target::default()
         };
         self.require(who, Action::ViewAudit, target).await?;
+        if let Some(outcome) = &filter.outcome
+            && !matches!(outcome.as_str(), "ok" | "denied" | "failed")
+        {
+            return Err(Error::Invalid("outcome is ok, denied or failed".into()));
+        }
         let client = self.pool.get().await?;
+        let machine = match &filter.machine {
+            Some(name) => Some(
+                registry::machine_by_name(&**client, team.id, name)
+                    .await?
+                    .ok_or_else(|| Error::NotFound(format!("no machine {team_slug}/{name}")))?
+                    .id,
+            ),
+            None => None,
+        };
+        let limit = filter.limit.clamp(1, 500);
         let rows = client
             .query(
                 "SELECT a.id, extract(epoch FROM a.at)::bigint, a.actor_kind, u.email, a.action,
@@ -362,25 +572,45 @@ impl<R: HostRpc> Control<R> {
                  FROM audit_events a
                  LEFT JOIN users u ON u.id = a.actor_user_id
                  LEFT JOIN machines m ON m.id = a.machine_id
-                 WHERE a.team_id = $1 ORDER BY a.id DESC LIMIT $2",
-                &[&team.id, &limit.clamp(1, 1000)],
+                 WHERE a.team_id = $1
+                   AND ($2::uuid IS NULL OR a.machine_id = $2)
+                   AND ($3::text IS NULL OR lower(u.email) = lower($3))
+                   AND ($4::text IS NULL OR a.outcome = $4)
+                   AND ($5::bigint IS NULL OR a.id < $5)
+                 ORDER BY a.id DESC LIMIT $6",
+                &[
+                    &team.id,
+                    &machine,
+                    &filter.actor,
+                    &filter.outcome,
+                    &filter.before,
+                    &limit,
+                ],
             )
             .await?;
-        Ok(rows
-            .iter()
-            .map(|r| {
-                json!({
-                    "id": r.get::<_, i64>(0),
-                    "at_unix": r.get::<_, i64>(1),
-                    "actor_kind": r.get::<_, String>(2),
-                    "actor_email": r.get::<_, Option<String>>(3),
-                    "action": r.get::<_, String>(4),
-                    "machine": r.get::<_, Option<String>>(5),
-                    "outcome": r.get::<_, String>(6),
-                    "detail": r.get::<_, Value>(7),
+        let next_before = if rows.len() as i64 == limit {
+            rows.last().map(|r| r.get::<_, i64>(0))
+        } else {
+            None
+        };
+        Ok(AuditPage {
+            rows: rows
+                .iter()
+                .map(|r| {
+                    json!({
+                        "id": r.get::<_, i64>(0),
+                        "at_unix": r.get::<_, i64>(1),
+                        "actor_kind": r.get::<_, String>(2),
+                        "actor_email": r.get::<_, Option<String>>(3),
+                        "action": r.get::<_, String>(4),
+                        "machine": r.get::<_, Option<String>>(5),
+                        "outcome": r.get::<_, String>(6),
+                        "detail": r.get::<_, Value>(7),
+                    })
                 })
-            })
-            .collect())
+                .collect(),
+            next_before,
+        })
     }
 
     // ---- hosts -----------------------------------------------------------
@@ -905,6 +1135,105 @@ impl<R: HostRpc> Control<R> {
         Ok(stopped)
     }
 
+    /// Who holds which role on a machine; for whoever may share it.
+    pub async fn list_grants(
+        &self,
+        who: &Principal,
+        team: &str,
+        name: &str,
+    ) -> Result<Vec<Member>> {
+        let (machine, _, _) = self.machine_for(who, team, name, Action::Share).await?;
+        let client = self.pool.get().await?;
+        let rows = client
+            .query(
+                "SELECT u.email, u.display_name, g.role, extract(epoch FROM g.granted_at)::bigint
+                 FROM machine_grants g JOIN users u ON u.id = g.user_id
+                 WHERE g.machine_id = $1 ORDER BY lower(u.email)",
+                &[&machine.id],
+            )
+            .await?;
+        Ok(rows
+            .iter()
+            .map(|r| Member {
+                email: r.get(0),
+                display_name: r.get(1),
+                role: r.get(2),
+                added_at_unix: r.get(3),
+            })
+            .collect())
+    }
+
+    /// Change a machine's settings (today: its idle limit, 1 to 1440 minutes).
+    pub async fn configure_machine(
+        &self,
+        who: &Principal,
+        team: &str,
+        name: &str,
+        idle_stop_minutes: Option<i32>,
+    ) -> Result<Machine> {
+        let Some(minutes) = idle_stop_minutes else {
+            return Err(Error::Invalid("nothing to change".into()));
+        };
+        if !(1..=1440).contains(&minutes) {
+            return Err(Error::Invalid(
+                "idle_stop_minutes must be between 1 and 1440".into(),
+            ));
+        }
+        let (machine, _, target) = self.machine_for(who, team, name, Action::Configure).await?;
+        let client = self.pool.get().await?;
+        let row = client
+            .query_one(
+                &format!("UPDATE machines SET idle_stop_minutes = $2 WHERE id = $1 RETURNING {MACHINE_COLUMNS}"),
+                &[&machine.id, &minutes],
+            )
+            .await?;
+        self.audit(
+            who,
+            Action::Configure,
+            Outcome::Ok,
+            target,
+            json!({"idle_stop_minutes": minutes}),
+        )
+        .await?;
+        Ok(Machine::from_row(&row))
+    }
+
+    /// Certificates issued to the caller, newest first. Serials are strings:
+    /// they are 63-bit and JavaScript numbers are not.
+    pub async fn my_certificates(&self, who: &Principal, limit: i64) -> Result<Vec<Value>> {
+        let user = who
+            .user_id()
+            .ok_or_else(|| Error::Denied("only users have certificates".into()))?;
+        let client = self.pool.get().await?;
+        let rows = client
+            .query(
+                "SELECT c.serial, c.principal, c.key_fingerprint,
+                        extract(epoch FROM c.valid_after)::bigint, extract(epoch FROM c.valid_before)::bigint,
+                        extract(epoch FROM c.issued_at)::bigint, t.slug, m.name
+                 FROM ssh_certificates c
+                 LEFT JOIN machines m ON m.id = c.machine_id
+                 LEFT JOIN teams t ON t.id = m.team_id
+                 WHERE c.user_id = $1 ORDER BY c.issued_at DESC LIMIT $2",
+                &[&user, &limit.clamp(1, 500)],
+            )
+            .await?;
+        Ok(rows
+            .iter()
+            .map(|r| {
+                json!({
+                    "serial": r.get::<_, i64>(0).to_string(),
+                    "principal": r.get::<_, String>(1),
+                    "key_fingerprint": r.get::<_, String>(2),
+                    "valid_after_unix": r.get::<_, i64>(3),
+                    "valid_before_unix": r.get::<_, i64>(4),
+                    "issued_at_unix": r.get::<_, i64>(5),
+                    "team": r.get::<_, Option<String>>(6),
+                    "machine": r.get::<_, Option<String>>(7),
+                })
+            })
+            .collect())
+    }
+
     pub async fn show_machine(&self, who: &Principal, team: &str, name: &str) -> Result<Machine> {
         Ok(self
             .machine_for(who, team, name, Action::ViewMachine)
@@ -1325,4 +1654,11 @@ fn random_serial() -> Result<u64> {
     let mut buf = [0u8; 8];
     buf.copy_from_slice(&bytes);
     Ok(u64::from_be_bytes(buf) >> 1)
+}
+
+fn u64_as_string<S: serde::Serializer>(
+    value: &u64,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    serializer.serialize_str(&value.to_string())
 }

@@ -250,7 +250,7 @@ async fn team(mut args: Vec<String>) -> Result<()> {
                     None,
                 )
                 .await?;
-            for r in rows.as_array().into_iter().flatten() {
+            for r in rows["rows"].as_array().into_iter().flatten() {
                 println!(
                     "{:>12}  {:<8} {:<26} {:<16} {:<16} {}",
                     r["at_unix"],

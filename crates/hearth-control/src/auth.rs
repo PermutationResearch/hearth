@@ -15,6 +15,7 @@ use std::net::IpAddr;
 
 use deadpool_postgres::Pool;
 use serde::Serialize;
+use serde_json::json;
 use uuid::Uuid;
 
 use crate::config::AdminRef;
@@ -307,6 +308,85 @@ impl<P: IdentityProvider> Auth<P> {
         })
     }
 
+    /// The caller's live sessions, marking the one making this request.
+    pub async fn sessions(&self, user: Uuid, current_token: &str) -> Result<Vec<SessionInfo>> {
+        let client = self.pool.get().await?;
+        let current = sha256_hex(current_token);
+        let rows = client
+            .query(
+                "SELECT id, kind, extract(epoch FROM created_at)::bigint,
+                        extract(epoch FROM expires_at)::bigint, user_agent, token_sha256 = $2
+                 FROM sessions
+                 WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > clock_timestamp()
+                 ORDER BY created_at DESC",
+                &[&user, &current],
+            )
+            .await?;
+        Ok(rows
+            .iter()
+            .map(|r| SessionInfo {
+                id: r.get(0),
+                kind: r.get(1),
+                created_at_unix: r.get(2),
+                expires_at_unix: r.get(3),
+                user_agent: r.get(4),
+                current: r.get(5),
+            })
+            .collect())
+    }
+
+    /// Revoke one of the caller's own sessions. Another person's session id
+    /// is "not found", the same as an unknown one.
+    pub async fn revoke_session(&self, user: Uuid, id: Uuid) -> Result<()> {
+        let client = self.pool.get().await?;
+        let n = client
+            .execute(
+                "UPDATE sessions SET revoked_at = clock_timestamp()
+                 WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL",
+                &[&id, &user],
+            )
+            .await?;
+        if n == 0 {
+            return Err(Error::NotFound("no such session".into()));
+        }
+        self.audit_session(user, json!({"revoked": id})).await
+    }
+
+    /// Revoke every session of the caller's except the current one.
+    pub async fn revoke_other_sessions(&self, user: Uuid, current_token: &str) -> Result<u64> {
+        let client = self.pool.get().await?;
+        let n = client
+            .execute(
+                "UPDATE sessions SET revoked_at = clock_timestamp()
+                 WHERE user_id = $1 AND token_sha256 <> $2 AND revoked_at IS NULL",
+                &[&user, &sha256_hex(current_token)],
+            )
+            .await?;
+        self.audit_session(user, json!({"revoked_others": n}))
+            .await?;
+        Ok(n)
+    }
+
+    async fn audit_session(&self, user: Uuid, detail: serde_json::Value) -> Result<()> {
+        let client = self.pool.get().await?;
+        crate::audit::record(
+            &**client,
+            crate::audit::Event {
+                actor: &Principal::User {
+                    id: user,
+                    instance_admin: false,
+                },
+                action: "session.revoke",
+                outcome: crate::audit::Outcome::Ok,
+                team: None,
+                machine: None,
+                host: None,
+                detail,
+            },
+        )
+        .await
+    }
+
     pub async fn logout(&self, token: &str) -> Result<()> {
         let client = self.pool.get().await?;
         client
@@ -337,6 +417,17 @@ impl SessionKind {
             SessionKind::Web => "web",
         }
     }
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct SessionInfo {
+    pub id: Uuid,
+    pub kind: String,
+    pub created_at_unix: i64,
+    pub expires_at_unix: i64,
+    pub user_agent: Option<String>,
+    /// The session this request was made with.
+    pub current: bool,
 }
 
 pub enum Finished {

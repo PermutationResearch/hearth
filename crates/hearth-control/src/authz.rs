@@ -35,6 +35,7 @@ pub enum MachineRole {
 pub enum Action {
     CreateTeam,
     EnrollHost,
+    ViewTeam,
     ManageMembers,
     ViewAudit,
     CreateMachine,
@@ -45,13 +46,15 @@ pub enum Action {
     Resize,
     Clone,
     Share,
+    Configure,
     Delete,
 }
 
 impl Action {
-    pub const ALL: [Action; 13] = [
+    pub const ALL: [Action; 15] = [
         Action::CreateTeam,
         Action::EnrollHost,
+        Action::ViewTeam,
         Action::ManageMembers,
         Action::ViewAudit,
         Action::CreateMachine,
@@ -62,6 +65,7 @@ impl Action {
         Action::Resize,
         Action::Clone,
         Action::Share,
+        Action::Configure,
         Action::Delete,
     ];
 
@@ -69,6 +73,7 @@ impl Action {
         match self {
             Action::CreateTeam => "team.create",
             Action::EnrollHost => "host.enroll",
+            Action::ViewTeam => "team.view",
             Action::ManageMembers => "team.members",
             Action::ViewAudit => "audit.view",
             Action::CreateMachine => "machine.create",
@@ -79,6 +84,7 @@ impl Action {
             Action::Resize => "machine.resize",
             Action::Clone => "machine.clone",
             Action::Share => "machine.share",
+            Action::Configure => "machine.configure",
             Action::Delete => "machine.delete",
         }
     }
@@ -108,13 +114,14 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         Action::CreateTeam | Action::EnrollHost => subject.local_admin || subject.instance_admin,
         // The local admin may add the first members to a team it created.
         Action::ManageMembers => subject.local_admin || team_admin(subject),
+        Action::ViewTeam => subject.team_role.is_some(),
         Action::ViewAudit => team_admin(subject),
         Action::CreateMachine => subject.team_role.is_some(),
         Action::ViewMachine => machine_at_least(subject, MachineRole::Viewer),
         Action::Ssh | Action::Start | Action::Stop => {
             machine_at_least(subject, MachineRole::Editor)
         }
-        Action::Resize | Action::Clone | Action::Share | Action::Delete => {
+        Action::Resize | Action::Clone | Action::Share | Action::Configure | Action::Delete => {
             machine_at_least(subject, MachineRole::Owner)
         }
     };

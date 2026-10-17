@@ -21,48 +21,48 @@ fn every_subject_against_every_action() {
     use TeamRole as T;
 
     // Columns, in order:
-    // CreateTeam EnrollHost ManageMembers ViewAudit CreateMachine
-    // ViewMachine Ssh Start Stop Resize Clone Share Delete
-    let rows: Vec<(&str, Subject, [Decision; 13])> = vec![
+    // CreateTeam EnrollHost ViewTeam ManageMembers ViewAudit CreateMachine
+    // ViewMachine Ssh Start Stop Resize Clone Share Configure Delete
+    let rows: Vec<(&str, Subject, [Decision; 15])> = vec![
         (
             "stranger",
             subject(None, None),
-            [D, D, D, D, D, D, D, D, D, D, D, D, D],
+            [D, D, D, D, D, D, D, D, D, D, D, D, D, D, D],
         ),
         (
             "ex-member who kept an owner grant",
             subject(None, Some(M::Owner)),
-            [D, D, D, D, D, D, D, D, D, D, D, D, D],
+            [D, D, D, D, D, D, D, D, D, D, D, D, D, D, D],
         ),
         (
             "member, no grant",
             subject(Some(T::Member), None),
-            [D, D, D, D, A, D, D, D, D, D, D, D, D],
+            [D, D, A, D, D, A, D, D, D, D, D, D, D, D, D],
         ),
         (
             "member, viewer",
             subject(Some(T::Member), Some(M::Viewer)),
-            [D, D, D, D, A, A, D, D, D, D, D, D, D],
+            [D, D, A, D, D, A, A, D, D, D, D, D, D, D, D],
         ),
         (
             "member, editor",
             subject(Some(T::Member), Some(M::Editor)),
-            [D, D, D, D, A, A, A, A, A, D, D, D, D],
+            [D, D, A, D, D, A, A, A, A, A, D, D, D, D, D],
         ),
         (
             "member, owner",
             subject(Some(T::Member), Some(M::Owner)),
-            [D, D, D, D, A, A, A, A, A, A, A, A, A],
+            [D, D, A, D, D, A, A, A, A, A, A, A, A, A, A],
         ),
         (
             "team admin, no grant",
             subject(Some(T::Admin), None),
-            [D, D, A, A, A, A, A, A, A, A, A, A, A],
+            [D, D, A, A, A, A, A, A, A, A, A, A, A, A, A],
         ),
         (
             "team owner, no grant",
             subject(Some(T::Owner), None),
-            [D, D, A, A, A, A, A, A, A, A, A, A, A],
+            [D, D, A, A, A, A, A, A, A, A, A, A, A, A, A],
         ),
         (
             "instance admin, not a member",
@@ -70,7 +70,7 @@ fn every_subject_against_every_action() {
                 instance_admin: true,
                 ..Subject::default()
             },
-            [A, A, D, D, D, D, D, D, D, D, D, D, D],
+            [A, A, D, D, D, D, D, D, D, D, D, D, D, D, D],
         ),
         (
             "instance admin with a stale grant",
@@ -79,7 +79,7 @@ fn every_subject_against_every_action() {
                 machine_role: Some(M::Owner),
                 ..Subject::default()
             },
-            [A, A, D, D, D, D, D, D, D, D, D, D, D],
+            [A, A, D, D, D, D, D, D, D, D, D, D, D, D, D],
         ),
         (
             "local admin (CLI on the host)",
@@ -87,13 +87,14 @@ fn every_subject_against_every_action() {
                 local_admin: true,
                 ..Subject::default()
             },
-            [A, A, A, D, D, D, D, D, D, D, D, D, D],
+            [A, A, D, A, D, D, D, D, D, D, D, D, D, D, D],
         ),
     ];
 
     let actions = [
         CreateTeam,
         EnrollHost,
+        ViewTeam,
         ManageMembers,
         ViewAudit,
         CreateMachine,
@@ -104,6 +105,7 @@ fn every_subject_against_every_action() {
         Resize,
         Clone,
         Share,
+        Configure,
         Delete,
     ];
     assert_eq!(

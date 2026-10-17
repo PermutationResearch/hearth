@@ -302,7 +302,8 @@ async fn admins_named_in_config_create_teams_and_members_run_machines() {
         .await;
     assert_eq!(status, StatusCode::OK);
     assert!(
-        rows.as_array()
+        rows["rows"]
+            .as_array()
             .unwrap()
             .iter()
             .any(|r| r["action"] == "machine.start" && r["actor_email"] == "alice@example.test"),

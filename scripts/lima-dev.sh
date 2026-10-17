@@ -11,7 +11,8 @@
 #
 # HEARTH_LIMA_VM (default fcnest) picks the VM; the copy lives at ~/hearth and
 # build output at ~/hearth-target inside it. Control plane DB tests use the VM's
-# Postgres over its local socket.
+# Postgres over its local socket. Incremental compilation is off: its caches
+# grew the VM's disk (a sparse file on the Mac) by gigabytes per day.
 set -euo pipefail
 
 VM="${HEARTH_LIMA_VM:-fcnest}"
@@ -19,7 +20,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 in_vm() { # in_vm <shell snippet>
   # The control plane's DB tests create throwaway databases here (role with CREATEDB).
-  limactl shell "$VM" -- bash -lc ". ~/.cargo/env && export CARGO_TARGET_DIR=\$HOME/hearth-target \
+  limactl shell "$VM" -- bash -lc ". ~/.cargo/env && export CARGO_TARGET_DIR=\$HOME/hearth-target CARGO_INCREMENTAL=0 \
     HEARTH_TEST_DATABASE_URL='host=/var/run/postgresql dbname=postgres' && $1"
 }
 
