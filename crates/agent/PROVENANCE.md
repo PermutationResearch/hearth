@@ -48,3 +48,7 @@ Twelve files derive from [nanocodex](https://github.com/gakonst/nanocodex) at co
 In the dev VM on 2026-10-17, `cargo test` over the seven crates: 354 passed, 0 failed, 1 ignored (ignored upstream too); `hearth-agent-tools --features full`: 52 passed.
 
 Fixes found later should be made here; nothing syncs these copies with Company OS.
+
+## Changed here since the lift
+
+- `provider-http/src/openai.rs`: optional Anthropic-style prompt caching on OpenAI-compatible routes (`prompt_cache`: a breakpoint after the system prompt and the top-level marker, as OpenRouter accepts for Claude models), and cache writes read from `prompt_tokens_details.cache_write_tokens` too ([plan](../../docs/plans/slice-threads.md) T-D15).

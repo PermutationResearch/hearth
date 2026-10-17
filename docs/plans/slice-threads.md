@@ -1,6 +1,22 @@
 # Threads: the built-in agent — plan
 
-Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–7 done (piece 7, changes and worktrees, added at your request), and the live run passed with Claude Sonnet 5.5 via OpenRouter (below).**
+Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–7 done (piece 7, changes and worktrees, added at your request), and the live run passed with Claude Sonnet 5.5 via OpenRouter (below). T-D15, prompt caching on OpenAI-compatible routes, done after the live run.**
+
+Prompt caching evidence (2026-10-17, T-D15).
+- **Code:**
+  - `provider-http` (the lifted OpenAI-compatible client) takes `prompt_cache`: a breakpoint on the system prompt and the top-level marker. It also reads cache writes from `prompt_tokens_details.cache_write_tokens`, where OpenRouter reports them.
+  - `models.rs` turns caching on for the `anthropic` kind and for Claude models on OpenAI-compatible routes; `prompt_cache` per model overrides it.
+  - `hearth-testmodel` now reports cache writes the way OpenRouter does.
+- **Tests:** 2 Rust tests against the scripted server:
+  - markers for a Claude model, and none for another model or when turned off;
+  - cache writes counted and priced.
+- **Red proofs:** 5 of 5 (each marker, the default, the override, the write field).
+- **Live re-run:** the same task as the live run below, through OpenRouter, on a real Firecracker machine. Transcript and report: `~/hearth-console-e2e/live-thread-claude-sonnet-5.5-openrouter-cache-2026-10-17.log` on the Mac.
+  - 4 model calls, all `ok`; verify passed first time.
+  - 14,246 input tokens: 10,441 read from the cache (73.3% overall; 96 to 97% on every call after the first) and 3,795 written.
+  - Per call (input, read, written, output): 3,335/0/3,331/76, then 3,456/3,331/123/171, 3,658/3,454/202/76, 3,797/3,656/139/191.
+  - **Cost: 15,692 micro-dollars for 4 calls, against 26,278 for 3 calls without caching.** OpenRouter's account usage rose by $0.0156916: the ledger matches to the micro-dollar. This also confirms the price table: OpenRouter bills Sonnet 5.5 cache reads at $0.10 and writes at $2.50 per million tokens.
+  - The key was handled as before: a mode-0600 file in the VM, never printed, deleted after; found on none of the 2 machine disks.
 
 Piece 7 evidence (2026-10-17): changes and worktrees (T-D14).
 - **Migration 0010** (`machine_worktrees`). Triggers: only the removal may be written, once, and nothing is deleted.
@@ -524,6 +540,15 @@ Out (later):
 - **The console stays calm**, after your note on keeping internal tool noise off the surface. Finished tool calls fold into one line per run ("3 tool calls: bash ×2, edit_file"); a call that waits, is approved or runs stays in view. The Changes panel and the Worktrees list are plain views.
 - **Not here:** pushing a branch or opening a pull request (the Repos slice), and routines as scheduled prompts (a later piece; see your note on persistent teammates).
 
+**T-D15 (added after the live run, at your request). Prompt caching on OpenAI-compatible routes.**
+- **What is sent.** Claude models reached through an OpenAI-compatible route (OpenRouter's `anthropic/…`) get the pair the `anthropic` kind already sends:
+  - a breakpoint on the system prompt (tools render before it, so both are cached);
+  - the top-level `cache_control`, which follows the conversation's tail on every call.
+  - That is two of Anthropic's four breakpoints, with the 5-minute lifetime. The 1-hour one is not used, since its writes cost twice the input price.
+- **When.** On by default for the `anthropic` kind and for OpenAI-compatible models whose id names Claude. Off for other models, which cache on their own (Ollama read 96.6% without markers). `prompt_cache = true` or `false` on a model overrides the default.
+- **Accounting.** Cache writes are read where OpenRouter reports them, so the ledger prices reads and writes separately. A budget still counts every input token, cached or not.
+- **Why it matters:** the memory design (T-D3) keeps the prefix byte-stable precisely so that it can be cached. Without the markers, the live run read nothing.
+
 ## Data model (Postgres, migration 0006)
 
 - `threads`: id, team, machine, started_by, parent_thread_id, depth, title, model, mode (`ask`/`auto`), state (`idle`, `running`, `waiting_approval`, `waiting_budget`, `paused_access`, `failed`, `stopped`), working directory, worktree branch, token budget, profile digest, lease owner and expiry, created and updated times.
@@ -590,7 +615,6 @@ Then one **live run** against a real provider or a self-hosted model, recording 
 ## Needs from you
 
 1. Changes, if any, to T-D13 (the spawn payload as the definition, `verify`, no YAML), which piece 3 built from your notes.
-2. Whether to add prompt-cache breakpoints for Anthropic models on OpenAI-compatible routes (OpenRouter), since the live run read nothing from cache there.
 
 ## After this slice: learning skills from a team's own repo (not built here)
 

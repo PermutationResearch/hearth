@@ -431,8 +431,12 @@ fn openai_usage(usage: &Usage) -> Value {
         "prompt_tokens": usage.input_tokens,
         "completion_tokens": usage.output_tokens,
         "total_tokens": usage.input_tokens + usage.output_tokens,
-        "prompt_tokens_details": {"cached_tokens": usage.cache_read_tokens},
-        "cache_creation_input_tokens": usage.cache_write_tokens,
+        // As OpenRouter reports them: cached and written tokens are part of
+        // `prompt_tokens`.
+        "prompt_tokens_details": {
+            "cached_tokens": usage.cache_read_tokens,
+            "cache_write_tokens": usage.cache_write_tokens,
+        },
     })
 }
 

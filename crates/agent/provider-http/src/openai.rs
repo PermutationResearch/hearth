@@ -27,6 +27,11 @@ pub struct OpenAiCompatibleConfig {
     pub max_request_body_bytes: usize,
     pub max_response_body_bytes: usize,
     pub max_error_preview_bytes: usize,
+    /// Anthropic-style prompt caching (Hearth): a breakpoint after the system
+    /// prompt, and the top-level marker that follows the conversation's
+    /// tail, as OpenRouter accepts for Claude models. Off by default: other
+    /// OpenAI-compatible servers cache on their own.
+    pub prompt_cache: bool,
 }
 
 impl OpenAiCompatibleConfig {
@@ -44,7 +49,14 @@ impl OpenAiCompatibleConfig {
             max_request_body_bytes: DEFAULT_MAX_REQUEST_BODY_BYTES,
             max_response_body_bytes: DEFAULT_MAX_RESPONSE_BODY_BYTES,
             max_error_preview_bytes: DEFAULT_MAX_ERROR_PREVIEW_BYTES,
+            prompt_cache: false,
         }
+    }
+
+    #[must_use]
+    pub fn with_prompt_cache(mut self, enabled: bool) -> Self {
+        self.prompt_cache = enabled;
+        self
     }
 
     #[must_use]
@@ -76,6 +88,7 @@ impl std::fmt::Debug for OpenAiCompatibleConfig {
             .field("api_key", &self.api_key.as_ref().map(|_| "[redacted]"))
             .field("model", &self.model)
             .field("request_timeout", &self.request_timeout)
+            .field("prompt_cache", &self.prompt_cache)
             .finish_non_exhaustive()
     }
 }
@@ -83,13 +96,33 @@ impl std::fmt::Debug for OpenAiCompatibleConfig {
 #[derive(Clone)]
 struct OpenAiCodec {
     model: String,
+    prompt_cache: bool,
 }
 
 impl HttpCodec for OpenAiCodec {
     fn encode(&self, attempt: &ProviderAttempt) -> Result<Vec<u8>, String> {
-        serde_json::to_vec(&json!({
+        let mut messages = attempt
+            .messages
+            .iter()
+            .map(openai_message)
+            .collect::<Vec<_>>();
+        if self.prompt_cache {
+            // Tools render before the system prompt, so this breakpoint caches
+            // both; the top-level marker below moves with the tail each call.
+            if let Some(system) = messages.first_mut().filter(|m| {
+                m["role"] == "system" && m["content"].as_str().is_some_and(|c| !c.is_empty())
+            }) {
+                let text = system["content"].take();
+                system["content"] = json!([{
+                    "type": "text",
+                    "text": text,
+                    "cache_control": {"type": "ephemeral"},
+                }]);
+            }
+        }
+        let mut body = json!({
             "model": self.model,
-            "messages": attempt.messages.iter().map(openai_message).collect::<Vec<_>>(),
+            "messages": messages,
             "tools": attempt.tools.iter().map(|tool| json!({
                 "type": "function",
                 "function": {
@@ -100,8 +133,11 @@ impl HttpCodec for OpenAiCodec {
             })).collect::<Vec<_>>(),
             "stream": true,
             "stream_options": { "include_usage": true },
-        }))
-        .map_err(|error| error.to_string())
+        });
+        if self.prompt_cache {
+            body["cache_control"] = json!({"type": "ephemeral"});
+        }
+        serde_json::to_vec(&body).map_err(|error| error.to_string())
     }
 
     fn decode(&self, response: &[u8]) -> Result<ChatResponse, String> {
@@ -121,8 +157,7 @@ impl HttpCodec for OpenAiCodec {
                     .as_u64()
                     .or_else(|| parsed["usage"]["prompt_cache_hit_tokens"].as_u64()),
                 cache_miss_input_tokens: parsed["usage"]["prompt_cache_miss_tokens"].as_u64(),
-                cache_creation_input_tokens: parsed["usage"]["cache_creation_input_tokens"]
-                    .as_u64(),
+                cache_creation_input_tokens: cache_writes(&parsed["usage"]),
                 reported_cost_usd: reported_cost_usd(&parsed["usage"]),
             }),
             time_to_first_token_ms: None,
@@ -207,13 +242,20 @@ impl HttpCodec for OpenAiCodec {
                     .as_u64()
                     .or_else(|| parsed["usage"]["prompt_cache_hit_tokens"].as_u64()),
                 cache_miss_input_tokens: parsed["usage"]["prompt_cache_miss_tokens"].as_u64(),
-                cache_creation_input_tokens: parsed["usage"]["cache_creation_input_tokens"]
-                    .as_u64(),
+                cache_creation_input_tokens: cache_writes(&parsed["usage"]),
                 reported_cost_usd: reported_cost_usd(&parsed["usage"]),
             });
         }
         Ok(events)
     }
+}
+
+/// Tokens written to the prompt cache: OpenRouter reports them in
+/// `prompt_tokens_details.cache_write_tokens` (Hearth), others at the top.
+fn cache_writes(usage: &serde_json::Value) -> Option<u64> {
+    usage["cache_creation_input_tokens"]
+        .as_u64()
+        .or_else(|| usage["prompt_tokens_details"]["cache_write_tokens"].as_u64())
 }
 
 fn openai_message(message: &ChatMessage) -> serde_json::Value {
@@ -304,6 +346,7 @@ impl OpenAiCompatibleModel {
             transport,
             OpenAiCodec {
                 model: config.model,
+                prompt_cache: config.prompt_cache,
             },
         )?))
     }
@@ -317,6 +360,7 @@ impl OpenAiCompatibleModel {
             transport,
             OpenAiCodec {
                 model: config.model,
+                prompt_cache: config.prompt_cache,
             },
             journal,
         )?))
@@ -344,6 +388,7 @@ mod tests {
     fn codec() -> OpenAiCodec {
         OpenAiCodec {
             model: "local-test".into(),
+            prompt_cache: false,
         }
     }
 

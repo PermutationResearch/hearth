@@ -17,6 +17,8 @@
 //! output_usd_per_mtok = 15.0
 //! cache_read_usd_per_mtok = 0.3
 //! cache_write_usd_per_mtok = 3.75
+//! # prompt_cache = false          # on for Anthropic and for Claude models on
+//!                                 # OpenAI-compatible routes (OpenRouter)
 //! ```
 
 use std::collections::HashMap;
@@ -63,6 +65,25 @@ pub struct ModelConfig {
     pub max_output_tokens: u32,
     #[serde(default = "default_timeout_secs")]
     pub timeout_secs: u64,
+    /// Mark the prompt for Anthropic's cache (T-D15). Unset: on for the
+    /// `anthropic` kind and for Claude models on OpenAI-compatible routes,
+    /// off otherwise.
+    #[serde(default)]
+    pub prompt_cache: Option<bool>,
+}
+
+impl ModelConfig {
+    /// Whether requests carry cache breakpoints.
+    pub fn caches_prompt(&self) -> bool {
+        self.prompt_cache.unwrap_or(match self.kind {
+            ModelKind::Anthropic => true,
+            ModelKind::OpenaiCompatible => {
+                let model = self.model.to_ascii_lowercase();
+                model.starts_with("anthropic/") || model.contains("claude")
+            }
+            ModelKind::OpenaiResponses => false,
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -143,6 +164,7 @@ impl Model {
                     timeout,
                 );
                 anthropic.max_output_tokens = config.max_output_tokens;
+                let anthropic = anthropic.with_prompt_cache(config.caches_prompt());
                 HttpModel::Anthropic(AnthropicModel::new(anthropic).map_err(invalid)?)
             }
             ModelKind::OpenaiCompatible => HttpModel::OpenAiCompatible(
@@ -152,7 +174,8 @@ impl Model {
                         config.model.clone(),
                         timeout,
                     )
-                    .with_api_key(key),
+                    .with_api_key(key)
+                    .with_prompt_cache(config.caches_prompt()),
                 )
                 .map_err(invalid)?,
             ),
