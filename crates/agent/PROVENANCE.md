@@ -1,0 +1,50 @@
+# The agent chain: where it comes from
+
+These crates are copies of the Company OS agent chain, lifted for Hearth's built-in agent ([plan](../../docs/plans/slice-threads.md), decision T-D6).
+
+| | |
+|---|---|
+| Source | Company OS (`hyper-stigmergic-morphogenesisII`), local `main` |
+| Source commit | `5da7e66ce3c2f3df26a6fd4eb07f49fc734a4f78` (2026-10-16) |
+| Taken with | `git archive main crates/hsm-agent-…` (committed content only, nothing from a working tree) |
+| Lifted on | 2026-10-17 |
+| Source licence | MIT, Copyright (c) 2026 Permutation Research: [LICENSES/company-os/LICENSE](LICENSES/company-os/LICENSE) |
+
+| Here | Was |
+|---|---|
+| `core` (`hearth-agent-core`) | `crates/hsm-agent-core` |
+| `tools` (`hearth-agent-tools`) | `crates/hsm-agent-tools` |
+| `tools-macros` (`hearth-agent-tools-macros`) | `crates/hsm-agent-tools-macros` |
+| `transport` (`hearth-agent-transport`) | `crates/hsm-agent-transport` |
+| `provider-http` (`hearth-agent-provider-http`) | `crates/hsm-agent-provider-http` |
+| `context` (`hearth-agent-context`) | `crates/hsm-agent-context` |
+| `runtime` (`hearth-agent-runtime`) | `crates/hsm-agent-runtime` |
+
+`runtime` came along earlier than the plan said: the transport crate's own tests use it, and they are the evidence that the lift works. It holds the session kernel (`rewind`, `fork_at`) that the Orbs slice needs anyway.
+
+## nanocodex
+
+Twelve files derive from [nanocodex](https://github.com/gakonst/nanocodex) at commit `81386c9885c96c91fba235d634e391b198e660f1`, licensed `MIT OR Apache-2.0`. Each keeps its "Provenance (Apache-2.0 §4)" header listing what changed from upstream. The licence texts and Company OS's record of that copy are in [LICENSES/nanocodex](LICENSES/nanocodex). The upstream source itself was not copied here; the headers' mention of `third_party/nanocodex/` refers to the Company OS repository.
+
+- `context/src/estimate.rs`, `context/src/manager.rs`
+- `core/src/agent.rs`, `core/src/events.rs`
+- `tools-macros/src/lib.rs`
+- `tools/src/lib.rs`, `tools/src/mcp_config.rs`, `tools/src/mcp_protocol.rs`, `tools/src/tool_search.rs`
+- `transport/src/attempt.rs`, `transport/src/executor.rs`, `transport/src/retry.rs`
+
+## What changed in the lift
+
+- **Names.** Package and crate names `hsm-agent-*` / `hsm_agent_*` became `hearth-agent-*` / `hearth_agent_*`; path dependencies point at the new directories. No other identifiers, wire strings or schema names were changed.
+- **TLS.** `provider-http` uses the workspace's `reqwest` 0.13 (rustls without a bundled provider) instead of `reqwest` 0.12 with its default TLS, and `ReqwestTransport::new` installs rustls's `ring` provider if none is installed. The test servers use the workspace's `axum` 0.8 instead of 0.7.
+- **Left out:**
+  - `tools`: the `code-mode` protocol (`code_mode.rs`) and the `web-search` wire (`web_search_wire.rs`), with their features;
+  - `provider-http`: the browser Fetch and WASI transports (`js_fetch.rs`, `wasi_http.rs`), their wasm dependencies and features, the WASI probe example and its live test script;
+  - `transport`: the `observation_projection_experiment` example.
+- **Not lifted at all:** `hsm-agent-cli` (its ACP server is agent-side and carries Company OS scopes and handoff), `hsm-agent-adapters`, `-bindings`, `-web`, and `company-os-run-capability`.
+- **Lints.** The crates keep `lints.workspace = true`; Hearth's workspace now carries the same `unsafe`/clippy lint table Company OS had.
+
+## Evidence
+
+In the dev VM on 2026-10-17, `cargo test` over the seven crates: 354 passed, 0 failed, 1 ignored (ignored upstream too); `hearth-agent-tools --features full`: 52 passed.
+
+Fixes found later should be made here; nothing syncs these copies with Company OS.

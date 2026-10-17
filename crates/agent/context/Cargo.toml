@@ -1,0 +1,24 @@
+[package]
+name = "hearth-agent-context"
+version = "0.1.0"
+edition = "2021"
+description = "Token-budgeted agent context management (nanocodex adoption Phase 3): estimates, receipted truncation, turn boundaries, and compaction planning that only applies under an explicit admission-gate decision. Pure library — no I/O (except loading a tokenizer.json under the opt-in `hf-tokenizers` feature), no Postgres."
+license = "MIT"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+regex = "1"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "1.0"
+# Exact counts from a model's tokenizer.json. Pure-Rust regex backend: the
+# crate's default `onig`/`esaxx_fast` features compile C/C++.
+tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"], optional = true }
+
+[features]
+hf-tokenizers = ["dep:tokenizers"]
+
+[lints]
+workspace = true

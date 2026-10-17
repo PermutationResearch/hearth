@@ -1,0 +1,29 @@
+[package]
+name = "hearth-agent-transport"
+version = "0.1.0"
+edition = "2021"
+description = "Composable Tower transport for hearth-agent-core turn execution: capability-gated retry bound to the provider-recovery contract. No Postgres, no provider SDK."
+license = "MIT"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+async-trait = "0.1"
+hearth-agent-core = { path = "../core" }
+hearth-agent-context = { path = "../context" }
+hearth-agent-tools = { path = "../tools", default-features = false, features = ["tool-search"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+thiserror = "1.0"
+tokio = { version = "1.36", features = ["sync", "rt", "time", "macros"] }
+tower = { version = "0.5", features = ["retry", "util"] }
+
+[dev-dependencies]
+hearth-agent-runtime = { path = "../runtime" }
+hearth-agent-tools = { path = "../tools", features = ["schema"] }
+tokio = { version = "1.36", features = ["full", "test-util"] }
+
+[lints]
+workspace = true

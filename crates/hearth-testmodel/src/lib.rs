@@ -1,0 +1,584 @@
+//! A scripted model server for tests.
+//!
+//! It speaks two wire formats, both streaming (server-sent events) and not:
+//! - OpenAI chat completions, at `/v1/chat/completions`;
+//! - Anthropic Messages, at `/v1/messages`.
+//!
+//! Replies come from a script, in order, whichever format a request uses. A
+//! reply can be text, tool calls, or both, with the token usage to report; it
+//! can require the request to contain some text, fail with an HTTP status, or
+//! stream slowly. Every request is recorded. Nothing is random, so a test run
+//! is the same every time.
+//!
+//! A request after the script runs out, or one missing its expected text, gets
+//! an HTTP 400 that names the problem, so a test fails loudly instead of
+//! hanging or quietly reusing a reply.
+
+use std::{
+    collections::VecDeque,
+    convert::Infallible,
+    io::Write,
+    net::SocketAddr,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use axum::{
+    Router,
+    body::{Body, Bytes},
+    extract::State,
+    http::{HeaderMap, StatusCode, header},
+    response::{IntoResponse, Response},
+    routing::post,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+/// Characters per streamed text delta: small enough that every reply of a few
+/// words arrives in several pieces.
+const TEXT_CHUNK_CHARS: usize = 16;
+
+/// One scripted model reply.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Reply {
+    /// The assistant's text (may be empty when it only calls tools).
+    #[serde(default)]
+    pub text: String,
+    /// Tool calls, in order.
+    #[serde(default)]
+    pub tool_calls: Vec<ScriptedCall>,
+    /// Token usage to report.
+    #[serde(default)]
+    pub usage: Usage,
+    /// Text the raw request body must contain, or the reply is refused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expect: Option<String>,
+    /// Report the output as cut off at the token limit.
+    #[serde(default)]
+    pub truncated: bool,
+    /// Answer with this HTTP error instead of a reply.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<ScriptedError>,
+    /// Pause between streamed events, in milliseconds.
+    #[serde(default)]
+    pub chunk_delay_ms: u64,
+}
+
+/// A tool call the model makes.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ScriptedCall {
+    pub id: String,
+    pub name: String,
+    pub arguments: Value,
+}
+
+/// Token usage as a provider reports it.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Usage {
+    #[serde(default)]
+    pub input_tokens: u64,
+    #[serde(default)]
+    pub output_tokens: u64,
+    #[serde(default)]
+    pub cache_read_tokens: u64,
+    #[serde(default)]
+    pub cache_write_tokens: u64,
+}
+
+/// An HTTP error in place of a reply (for example 429 or 529).
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ScriptedError {
+    pub status: u16,
+    pub message: String,
+}
+
+impl Reply {
+    pub fn text(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            ..Self::default()
+        }
+    }
+
+    pub fn tool(id: impl Into<String>, name: impl Into<String>, arguments: Value) -> Self {
+        Self::default().and_tool(id, name, arguments)
+    }
+
+    pub fn error(status: u16, message: impl Into<String>) -> Self {
+        Self {
+            error: Some(ScriptedError {
+                status,
+                message: message.into(),
+            }),
+            ..Self::default()
+        }
+    }
+
+    #[must_use]
+    pub fn and_tool(
+        mut self,
+        id: impl Into<String>,
+        name: impl Into<String>,
+        arguments: Value,
+    ) -> Self {
+        self.tool_calls.push(ScriptedCall {
+            id: id.into(),
+            name: name.into(),
+            arguments,
+        });
+        self
+    }
+
+    #[must_use]
+    pub fn expecting(mut self, text: impl Into<String>) -> Self {
+        self.expect = Some(text.into());
+        self
+    }
+
+    #[must_use]
+    pub fn with_usage(mut self, usage: Usage) -> Self {
+        self.usage = usage;
+        self
+    }
+
+    #[must_use]
+    pub fn truncated(mut self) -> Self {
+        self.truncated = true;
+        self
+    }
+
+    #[must_use]
+    pub fn slow(mut self, chunk_delay_ms: u64) -> Self {
+        self.chunk_delay_ms = chunk_delay_ms;
+        self
+    }
+}
+
+/// Which wire format a request used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Api {
+    OpenAiChat,
+    AnthropicMessages,
+}
+
+/// One request as the server saw it.
+#[derive(Clone, Debug, Serialize)]
+pub struct Recorded {
+    pub api: Api,
+    /// Header names in lower case, with their values.
+    pub headers: Vec<(String, String)>,
+    pub body: Value,
+    /// The script position that answered it; `None` when it was refused.
+    pub reply: Option<usize>,
+}
+
+impl Recorded {
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(n, _)| n.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
+    }
+}
+
+struct Shared {
+    replies: VecDeque<Reply>,
+    served: usize,
+    requests: Vec<Recorded>,
+    record_to: Option<PathBuf>,
+}
+
+/// A running scripted model server. It stops when dropped.
+pub struct ScriptedModel {
+    addr: SocketAddr,
+    shared: Arc<Mutex<Shared>>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl ScriptedModel {
+    /// Serve `script` on a free loopback port.
+    pub async fn start(script: Vec<Reply>) -> std::io::Result<Self> {
+        Self::serve(SocketAddr::from(([127, 0, 0, 1], 0)), script, None).await
+    }
+
+    /// Serve `script` on `addr`, also appending each request as one JSON line
+    /// to `record_to` when given.
+    pub async fn serve(
+        addr: SocketAddr,
+        script: Vec<Reply>,
+        record_to: Option<PathBuf>,
+    ) -> std::io::Result<Self> {
+        let shared = Arc::new(Mutex::new(Shared {
+            replies: script.into(),
+            served: 0,
+            requests: Vec::new(),
+            record_to,
+        }));
+        let router = Router::new()
+            .route("/v1/chat/completions", post(openai))
+            .route("/v1/messages", post(anthropic))
+            .fallback(|| async { refuse(StatusCode::NOT_FOUND, "scripted model: no such route") })
+            .with_state(shared.clone());
+        let listener = tokio::net::TcpListener::bind(addr).await?;
+        let addr = listener.local_addr()?;
+        let task = tokio::spawn(async move {
+            let _ = axum::serve(listener, router).await;
+        });
+        Ok(Self { addr, shared, task })
+    }
+
+    /// The base URL both clients take: `http://127.0.0.1:<port>/v1`.
+    pub fn base_url(&self) -> String {
+        format!("http://{}/v1", self.addr)
+    }
+
+    pub fn addr(&self) -> SocketAddr {
+        self.addr
+    }
+
+    /// Every request so far, in arrival order.
+    pub fn requests(&self) -> Vec<Recorded> {
+        self.shared.lock().unwrap().requests.clone()
+    }
+
+    /// Replies not yet used.
+    pub fn remaining(&self) -> usize {
+        self.shared.lock().unwrap().replies.len()
+    }
+}
+
+impl Drop for ScriptedModel {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+async fn openai(
+    State(shared): State<Arc<Mutex<Shared>>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    answer(&shared, Api::OpenAiChat, &headers, &body)
+}
+
+async fn anthropic(
+    State(shared): State<Arc<Mutex<Shared>>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    answer(&shared, Api::AnthropicMessages, &headers, &body)
+}
+
+fn answer(shared: &Mutex<Shared>, api: Api, headers: &HeaderMap, raw: &[u8]) -> Response {
+    let Ok(body) = serde_json::from_slice::<Value>(raw) else {
+        return refuse(
+            StatusCode::BAD_REQUEST,
+            "scripted model: the request body is not JSON",
+        );
+    };
+    let raw_text = String::from_utf8_lossy(raw);
+    let (reply, position) = {
+        let mut shared = shared.lock().unwrap();
+        let next = shared.replies.pop_front();
+        let position = shared.served;
+        if next.is_some() {
+            shared.served += 1;
+        }
+        let refused = match &next {
+            None => true,
+            Some(reply) => reply
+                .expect
+                .as_deref()
+                .is_some_and(|want| !raw_text.contains(want)),
+        };
+        let recorded = Recorded {
+            api,
+            headers: headers
+                .iter()
+                .map(|(n, v)| {
+                    (
+                        n.as_str().to_owned(),
+                        String::from_utf8_lossy(v.as_bytes()).into_owned(),
+                    )
+                })
+                .collect(),
+            body: body.clone(),
+            reply: (!refused).then_some(position),
+        };
+        if let Some(path) = &shared.record_to
+            && let Ok(mut file) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path)
+        {
+            let _ = writeln!(
+                file,
+                "{}",
+                serde_json::to_string(&recorded).unwrap_or_default()
+            );
+        }
+        shared.requests.push(recorded);
+        (next, position)
+    };
+    let Some(reply) = reply else {
+        return refuse(
+            StatusCode::BAD_REQUEST,
+            &format!("scripted model: script exhausted after {position} replies"),
+        );
+    };
+    if let Some(want) = &reply.expect
+        && !raw_text.contains(want.as_str())
+    {
+        return refuse(
+            StatusCode::BAD_REQUEST,
+            &format!("scripted model: reply {position} expected the request to contain {want:?}"),
+        );
+    }
+    if let Some(error) = &reply.error {
+        let status =
+            StatusCode::from_u16(error.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+        return refuse(status, &error.message);
+    }
+    let stream = body["stream"].as_bool() == Some(true);
+    let model = body["model"].as_str().unwrap_or("scripted").to_owned();
+    match (api, stream) {
+        (Api::OpenAiChat, false) => json_response(openai_json(&reply, &model, position)),
+        (Api::OpenAiChat, true) => sse_response(
+            openai_events(&reply, &model, position),
+            reply.chunk_delay_ms,
+        ),
+        (Api::AnthropicMessages, false) => json_response(anthropic_json(&reply, &model, position)),
+        (Api::AnthropicMessages, true) => sse_response(
+            anthropic_events(&reply, &model, position),
+            reply.chunk_delay_ms,
+        ),
+    }
+}
+
+fn refuse(status: StatusCode, message: &str) -> Response {
+    (
+        status,
+        [(header::CONTENT_TYPE, "application/json")],
+        json!({"error": {"type": "scripted_model_error", "message": message}}).to_string(),
+    )
+        .into_response()
+}
+
+fn json_response(body: Value) -> Response {
+    (
+        [(header::CONTENT_TYPE, "application/json")],
+        body.to_string(),
+    )
+        .into_response()
+}
+
+/// Server-sent events, one frame per item, optionally paced.
+fn sse_response(frames: Vec<String>, delay_ms: u64) -> Response {
+    let delay = Duration::from_millis(delay_ms);
+    let stream = futures_util::stream::unfold(frames.into_iter(), move |mut frames| async move {
+        let frame = frames.next()?;
+        if !delay.is_zero() {
+            tokio::time::sleep(delay).await;
+        }
+        Some((Ok::<_, Infallible>(Bytes::from(frame)), frames))
+    });
+    (
+        [
+            (header::CONTENT_TYPE, "text/event-stream"),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        Body::from_stream(stream),
+    )
+        .into_response()
+}
+
+fn text_pieces(text: &str) -> Vec<String> {
+    let chars: Vec<char> = text.chars().collect();
+    chars
+        .chunks(TEXT_CHUNK_CHARS)
+        .map(|c| c.iter().collect())
+        .collect()
+}
+
+/// Tool arguments as JSON text, split in two so clients must join deltas.
+fn argument_halves(arguments: &Value) -> (String, String) {
+    let text = arguments.to_string();
+    let mid = text
+        .char_indices()
+        .nth(text.chars().count() / 2)
+        .map_or(text.len(), |(i, _)| i);
+    (text[..mid].to_owned(), text[mid..].to_owned())
+}
+
+fn openai_finish(reply: &Reply) -> &'static str {
+    if reply.truncated {
+        "length"
+    } else if reply.tool_calls.is_empty() {
+        "stop"
+    } else {
+        "tool_calls"
+    }
+}
+
+fn openai_usage(usage: &Usage) -> Value {
+    json!({
+        "prompt_tokens": usage.input_tokens,
+        "completion_tokens": usage.output_tokens,
+        "total_tokens": usage.input_tokens + usage.output_tokens,
+        "prompt_tokens_details": {"cached_tokens": usage.cache_read_tokens},
+        "cache_creation_input_tokens": usage.cache_write_tokens,
+    })
+}
+
+fn openai_json(reply: &Reply, model: &str, position: usize) -> Value {
+    let mut message = json!({"role": "assistant", "content": reply.text});
+    if !reply.tool_calls.is_empty() {
+        message["tool_calls"] = reply
+            .tool_calls
+            .iter()
+            .map(|c| json!({"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.arguments.to_string()}}))
+            .collect();
+    }
+    json!({
+        "id": format!("chatcmpl-scripted-{position}"),
+        "object": "chat.completion",
+        "model": model,
+        "choices": [{"index": 0, "message": message, "finish_reason": openai_finish(reply)}],
+        "usage": openai_usage(&reply.usage),
+    })
+}
+
+fn openai_events(reply: &Reply, model: &str, position: usize) -> Vec<String> {
+    let id = format!("chatcmpl-scripted-{position}");
+    let chunk = |delta: Value, finish: Value| {
+        let data = json!({
+            "id": id, "object": "chat.completion.chunk", "model": model,
+            "choices": [{"index": 0, "delta": delta, "finish_reason": finish}],
+        });
+        format!("data: {data}\n\n")
+    };
+    let mut frames = vec![chunk(
+        json!({"role": "assistant", "content": ""}),
+        Value::Null,
+    )];
+    for piece in text_pieces(&reply.text) {
+        frames.push(chunk(json!({"content": piece}), Value::Null));
+    }
+    for (index, call) in reply.tool_calls.iter().enumerate() {
+        let (first, second) = argument_halves(&call.arguments);
+        frames.push(chunk(
+            json!({"tool_calls": [{"index": index, "id": call.id, "type": "function", "function": {"name": call.name, "arguments": first}}]}),
+            Value::Null,
+        ));
+        frames.push(chunk(
+            json!({"tool_calls": [{"index": index, "function": {"arguments": second}}]}),
+            Value::Null,
+        ));
+    }
+    frames.push(chunk(json!({}), json!(openai_finish(reply))));
+    let usage = json!({"id": id, "object": "chat.completion.chunk", "model": model, "choices": [], "usage": openai_usage(&reply.usage)});
+    frames.push(format!("data: {usage}\n\n"));
+    frames.push("data: [DONE]\n\n".to_owned());
+    frames
+}
+
+fn anthropic_stop(reply: &Reply) -> &'static str {
+    if reply.truncated {
+        "max_tokens"
+    } else if reply.tool_calls.is_empty() {
+        "end_turn"
+    } else {
+        "tool_use"
+    }
+}
+
+fn anthropic_json(reply: &Reply, model: &str, position: usize) -> Value {
+    let mut content = Vec::new();
+    if !reply.text.is_empty() {
+        content.push(json!({"type": "text", "text": reply.text}));
+    }
+    for call in &reply.tool_calls {
+        content.push(
+            json!({"type": "tool_use", "id": call.id, "name": call.name, "input": call.arguments}),
+        );
+    }
+    json!({
+        "id": format!("msg_scripted_{position}"),
+        "type": "message",
+        "role": "assistant",
+        "model": model,
+        "content": content,
+        "stop_reason": anthropic_stop(reply),
+        "usage": {
+            "input_tokens": reply.usage.input_tokens,
+            "output_tokens": reply.usage.output_tokens,
+            "cache_read_input_tokens": reply.usage.cache_read_tokens,
+            "cache_creation_input_tokens": reply.usage.cache_write_tokens,
+        },
+    })
+}
+
+fn anthropic_events(reply: &Reply, model: &str, position: usize) -> Vec<String> {
+    let event = |name: &str, data: Value| format!("event: {name}\ndata: {data}\n\n");
+    let mut frames = vec![event(
+        "message_start",
+        json!({"type": "message_start", "message": {
+            "id": format!("msg_scripted_{position}"), "type": "message", "role": "assistant",
+            "model": model, "content": [], "stop_reason": null,
+            "usage": {
+                "input_tokens": reply.usage.input_tokens,
+                "output_tokens": 0,
+                "cache_read_input_tokens": reply.usage.cache_read_tokens,
+                "cache_creation_input_tokens": reply.usage.cache_write_tokens,
+            },
+        }}),
+    )];
+    let mut index = 0;
+    if !reply.text.is_empty() {
+        frames.push(event(
+            "content_block_start",
+            json!({"type": "content_block_start", "index": index, "content_block": {"type": "text", "text": ""}}),
+        ));
+        for piece in text_pieces(&reply.text) {
+            frames.push(event(
+                "content_block_delta",
+                json!({"type": "content_block_delta", "index": index, "delta": {"type": "text_delta", "text": piece}}),
+            ));
+        }
+        frames.push(event(
+            "content_block_stop",
+            json!({"type": "content_block_stop", "index": index}),
+        ));
+        index += 1;
+    }
+    for call in &reply.tool_calls {
+        let (first, second) = argument_halves(&call.arguments);
+        frames.push(event(
+            "content_block_start",
+            json!({"type": "content_block_start", "index": index, "content_block": {"type": "tool_use", "id": call.id, "name": call.name, "input": {}}}),
+        ));
+        for part in [first, second] {
+            frames.push(event(
+                "content_block_delta",
+                json!({"type": "content_block_delta", "index": index, "delta": {"type": "input_json_delta", "partial_json": part}}),
+            ));
+        }
+        frames.push(event(
+            "content_block_stop",
+            json!({"type": "content_block_stop", "index": index}),
+        ));
+        index += 1;
+    }
+    frames.push(event(
+        "message_delta",
+        json!({"type": "message_delta", "delta": {"stop_reason": anthropic_stop(reply)}, "usage": {"output_tokens": reply.usage.output_tokens}}),
+    ));
+    frames.push(event("message_stop", json!({"type": "message_stop"})));
+    frames
+}

@@ -1,0 +1,33 @@
+[package]
+name = "hearth-agent-tools"
+version = "0.1.0"
+edition = "2021"
+description = "Typed tool trait + heterogeneous registry for the embeddable agent stack (nanocodex adoption Phase 4). The #[tool] macro derives JSON Schema from async fn signatures; the registry validates names at build time. Facade over the monolith registry lives in the monolith."
+license = "MIT"
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+# The crate's default is the typed tool ABI only. Product hosts must opt into
+# the capability modules they actually compose; Company OS requests `full`
+# explicitly during its migration from the monolith facade.
+default = []
+full = ["tool-search", "mcp", "schema"]
+tool-search = []
+mcp = ["tool-search"]
+schema = ["dep:hearth-agent-tools-macros", "dep:schemars"]
+
+[dependencies]
+async-trait = "0.1"
+hearth-agent-tools-macros = { path = "../tools-macros", optional = true }
+schemars = { version = "0.8", optional = true }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["raw_value"] }
+thiserror = "1.0"
+
+[dev-dependencies]
+tokio = { version = "1.36", features = ["macros", "rt"] }
+
+[lints]
+workspace = true

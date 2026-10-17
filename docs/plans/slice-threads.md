@@ -1,6 +1,14 @@
 # Threads: the built-in agent — plan
 
-Status: **proposed 2026-10-17, not started.** Decisions T-D1 to T-D5 need your OK. This refines DESIGN.md D5 (the agent), D6 (journal) and D7 (recursion) for the first agent slice. It builds on slice 2 (control plane, commit `1683653`) and the console (`51b2a26`).
+Status: **approved 2026-10-17 (T-D1 to T-D5 as written); piece 0 done.**
+
+Piece 0 evidence (2026-10-17):
+- The agent chain is in `crates/agent/` (core, tools, tools-macros, transport, provider-http, context, and runtime, which the transport tests need), taken with `git archive` from Company OS `main` `5da7e66ce`. Names changed to `hearth-agent-*`; reqwest moved to the workspace's rustls 0.13 (the lockfile has one reqwest and no OpenSSL or aws-lc); code mode, the web-search wire and the browser/WASI transports were left out. Provenance, the nanocodex headers and both licences are recorded in `crates/agent/PROVENANCE.md`.
+- Three changes to lifted code for the VM's newer clippy, behaviour unchanged: a `?` in `context/src/deferred.rs`, a match guard in `runtime/src/diagnostics.rs`, an explicit allow on an eight-argument constructor in `runtime/src/resume.rs`; plus a struct literal and a type alias in two lifted tests.
+- `crates/hearth-testmodel`: a scripted model server (OpenAI chat completions and Anthropic Messages, streaming and not), replies from a script, every request recorded; a request past the script or without its expected text gets an HTTP 400 naming the problem. A `hearth-testmodel` binary serves a JSON script for smoke tests and can append requests to a JSONL file.
+- Tests: the lifted crates' own 354 pass (1 ignored upstream); 5 wire tests drive the lifted Anthropic and OpenAI-compatible clients against the server (text, two tool calls with split arguments, usage including cache reads and writes, errors, truncation); 2 run the whole agent loop over HTTP with a real tool and an in-memory tool journal, on both wire formats. The workspace: 460 passed, 0 failed; fmt and clippy clean.
+- 5 of 5 red proofs: a request past the script, the expected-text check, refused requests recorded without a reply, cache reads on each wire.
+- Found: the lifted loop refuses to run tools without a durable `ToolExecutionJournal`. That is the seam T-D4 implements on Postgres in piece 3; the tests supply an in-memory one. This refines DESIGN.md D5 (the agent), D6 (journal) and D7 (recursion) for the first agent slice. It builds on slice 2 (control plane, commit `1683653`) and the console (`51b2a26`).
 
 ## Goal
 
