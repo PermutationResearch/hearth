@@ -95,6 +95,8 @@ pub struct StoredEvent {
     pub actor_user: Option<Uuid>,
     pub kind: String,
     pub payload: Value,
+    /// The event's place among all events on its machine (migration 0008).
+    pub machine_seq: i64,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -113,11 +115,20 @@ pub struct Thread {
     pub updated_at_unix: i64,
     pub workdir: String,
     pub verify: Option<String>,
+    /// The newest journal seq: a client attaches after it to see only what
+    /// comes next.
+    pub last_seq: i64,
+    pub team: String,
+    /// `None` once the machine is deleted (the thread outlives it).
+    pub machine: Option<String>,
 }
 
 const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model, mode, state, \
     token_budget, tokens_used, extract(epoch FROM created_at)::bigint, \
-    extract(epoch FROM updated_at)::bigint, workdir, verify";
+    extract(epoch FROM updated_at)::bigint, workdir, verify,
+    (SELECT coalesce(max(e.seq), 0) FROM thread_events e WHERE e.thread_id = threads.id),
+    (SELECT slug FROM teams WHERE teams.id = threads.team_id),
+    (SELECT name FROM machines WHERE machines.id = threads.machine_id)";
 
 impl Thread {
     fn from_row(row: &tokio_postgres::Row) -> Thread {
@@ -136,6 +147,9 @@ impl Thread {
             updated_at_unix: row.get(11),
             workdir: row.get(12),
             verify: row.get(13),
+            last_seq: row.get(14),
+            team: row.get(15),
+            machine: row.get(16),
         }
     }
 
@@ -167,6 +181,7 @@ impl Thread {
 }
 
 /// One API call starts an agent: this is the whole definition.
+#[derive(Clone, Debug)]
 pub struct NewThread {
     pub message: String,
     pub title: Option<String>,
@@ -178,6 +193,10 @@ pub struct NewThread {
     pub workdir: Option<String>,
     /// A command whose success means the work is done.
     pub verify: Option<String>,
+    /// The thread's id, when the client chose it (an AHP session URI).
+    pub id: Option<Uuid>,
+    /// The client's id for the first turn (AHP `turnId`).
+    pub turn_id: Option<String>,
 }
 
 /// Terminal journal kinds: a run ends with exactly one.
@@ -226,6 +245,9 @@ struct Inner {
     lease: Duration,
     limits: Limits,
     hub: StdMutex<HashMap<Uuid, broadcast::Sender<Live>>>,
+    /// Bumped after every stored event is published, on any thread: AHP
+    /// connections wake on it and read what is new from Postgres.
+    changed: watch::Sender<u64>,
     runs: StdMutex<HashMap<Uuid, RunHandle>>,
     next_run: std::sync::atomic::AtomicU64,
     access: OnceLock<Weak<dyn MachineAccess>>,
@@ -280,6 +302,7 @@ impl Threads {
                 lease,
                 limits: Limits::default(),
                 hub: StdMutex::new(HashMap::new()),
+                changed: watch::channel(0).0,
                 runs: StdMutex::new(HashMap::new()),
                 next_run: std::sync::atomic::AtomicU64::new(1),
                 access: OnceLock::new(),
@@ -390,9 +413,17 @@ impl Threads {
         if title.is_empty() || title.chars().count() > 200 {
             return Err(Error::Invalid("a title has 1 to 200 characters".into()));
         }
-        let id = Uuid::new_v4();
+        let turn_id = check_turn_id(new.turn_id)?;
+        let id = new.id.unwrap_or_else(Uuid::new_v4);
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
+        if tx
+            .query_opt("SELECT 1 FROM threads WHERE id = $1", &[&id])
+            .await?
+            .is_some()
+        {
+            return Err(Error::Conflict(format!("thread {id} already exists")));
+        }
         tx.execute(
             "INSERT INTO threads (id, team_id, machine_id, started_by, title, model, token_budget,
                                   profile_digest, mode, workdir, verify)
@@ -434,7 +465,7 @@ impl Threads {
                 json!({"thread": id}),
             )
             .await?;
-        self.start_run(id, who, &new.message).await?;
+        self.start_run(id, who, &new.message, turn_id).await?;
         self.thread(id).await
     }
 
@@ -446,11 +477,24 @@ impl Threads {
         id: Uuid,
         text: &str,
     ) -> Result<()> {
+        self.message_turn(control, who, id, text, None).await
+    }
+
+    /// The same, with the client's id for the turn (AHP `turnId`).
+    pub async fn message_turn<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+        text: &str,
+        turn_id: Option<String>,
+    ) -> Result<()> {
         let thread = self
             .authorized(control, who, id, Action::MessageThread)
             .await?;
         check_message(text)?;
-        self.start_run(id, who, text).await?;
+        let turn_id = check_turn_id(turn_id)?;
+        self.start_run(id, who, text, turn_id).await?;
         control
             .record_ok(
                 who,
@@ -922,8 +966,10 @@ impl Threads {
         let client = self.inner.pool.get().await?;
         Ok(client
             .query(
-                "SELECT seq, extract(epoch FROM at)::bigint, actor_kind, actor_user, kind, payload
-                   FROM thread_events WHERE thread_id = $1 AND seq > $2 ORDER BY seq",
+                &format!(
+                    "SELECT {EVENT_COLUMNS} FROM thread_events
+                      WHERE thread_id = $1 AND seq > $2 ORDER BY seq"
+                ),
                 &[&id, &after],
             )
             .await?
@@ -960,8 +1006,84 @@ impl Threads {
     }
 
     fn publish(&self, id: Uuid, live: Live) {
+        let stored = matches!(live, Live::Event(_));
         // No receivers is fine: nobody is attached.
         let _ = self.sender(id).send(live);
+        if stored {
+            self.inner.changed.send_modify(|n| *n = n.wrapping_add(1));
+        }
+    }
+
+    // ---- reads for the AHP host (it authorizes per machine) -----------------
+
+    /// Wakes after any thread event was stored and published.
+    pub(crate) fn changes(&self) -> watch::Receiver<u64> {
+        self.inner.changed.subscribe()
+    }
+
+    /// The machine's newest event number (0 before any).
+    pub(crate) async fn machine_head(&self, machine: Uuid) -> Result<i64> {
+        let client = self.inner.pool.get().await?;
+        Ok(client
+            .query_opt(
+                "SELECT seq FROM machine_event_counters WHERE machine_id = $1",
+                &[&machine],
+            )
+            .await?
+            .map_or(0, |r| r.get(0)))
+    }
+
+    /// Events on the machine after `after`, in machine order, with their
+    /// thread. Committed events only, so the result never has a gap.
+    pub(crate) async fn machine_events(
+        &self,
+        machine: Uuid,
+        after: i64,
+        limit: i64,
+    ) -> Result<Vec<(Uuid, StoredEvent)>> {
+        let client = self.inner.pool.get().await?;
+        Ok(client
+            .query(
+                &format!(
+                    "SELECT {EVENT_COLUMNS}, thread_id FROM thread_events
+                      WHERE machine_id = $1 AND machine_seq > $2 ORDER BY machine_seq LIMIT $3"
+                ),
+                &[&machine, &after, &limit],
+            )
+            .await?
+            .iter()
+            .map(|row| (row.get(7), event_from_row(row)))
+            .collect())
+    }
+
+    /// One thread's events up to machine number `upto`, in order.
+    pub(crate) async fn thread_events_upto(&self, id: Uuid, upto: i64) -> Result<Vec<StoredEvent>> {
+        let client = self.inner.pool.get().await?;
+        Ok(client
+            .query(
+                &format!(
+                    "SELECT {EVENT_COLUMNS} FROM thread_events
+                      WHERE thread_id = $1 AND machine_seq <= $2 ORDER BY seq"
+                ),
+                &[&id, &upto],
+            )
+            .await?
+            .iter()
+            .map(event_from_row)
+            .collect())
+    }
+
+    /// The thread, if it exists, without an access check.
+    pub(crate) async fn find(&self, id: Uuid) -> Result<Option<Thread>> {
+        match self.thread(id).await {
+            Ok(thread) => Ok(Some(thread)),
+            Err(Error::NotFound(_)) => Ok(None),
+            Err(err) => Err(err),
+        }
+    }
+
+    pub(crate) fn model_names(&self) -> Vec<String> {
+        self.inner.models.names()
     }
 
     /// Mark the thread running and leased to this process.
@@ -990,7 +1112,13 @@ impl Threads {
 
     /// Claim the thread for a run (refused while one is open or the budget
     /// is spent), record the message, and start.
-    async fn start_run(&self, id: Uuid, who: &Principal, text: &str) -> Result<()> {
+    async fn start_run(
+        &self,
+        id: Uuid,
+        who: &Principal,
+        text: &str,
+        turn_id: Option<String>,
+    ) -> Result<()> {
         if who.user_id().is_none() {
             return Err(Error::Denied("only people send messages".into()));
         }
@@ -1015,7 +1143,11 @@ impl Threads {
             _ => {}
         }
         self.claim(&*tx, id).await?;
-        let event = insert_event(&*tx, id, who, "user.message", json!({"text": text})).await?;
+        let mut payload = json!({"text": text});
+        if let Some(turn) = turn_id {
+            payload["turn_id"] = json!(turn);
+        }
+        let event = insert_event(&*tx, id, who, "user.message", payload).await?;
         tx.commit().await?;
         self.publish(id, Live::Event(event));
         self.spawn_run(id);

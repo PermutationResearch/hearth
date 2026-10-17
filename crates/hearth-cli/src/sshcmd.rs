@@ -143,66 +143,11 @@ pub async fn cert(target: &str) -> Result<()> {
 pub async fn proxy(target: &str) -> Result<()> {
     let (team, machine) = parse_target(target)?;
     let session = Session::load()?;
-    let mut url = url::Url::parse(&session.server).map_err(|e| format!("server URL: {e}"))?;
-    let tls = match url.scheme() {
-        "https" => true,
-        "http" => false,
-        other => return Err(format!("unsupported server scheme {other}")),
-    };
-    url.set_scheme(if tls { "wss" } else { "ws" })
-        .map_err(|_| "cannot build the tunnel URL".to_string())?;
-    url.set_path(&format!("/api/v1/teams/{team}/machines/{machine}/tunnel"));
-    let host = url.host_str().ok_or("server URL has no host")?.to_string();
-    let port = url
-        .port_or_known_default()
-        .ok_or("server URL has no port")?;
-
-    let mut request = url
-        .as_str()
-        .into_client_request()
-        .map_err(|e| format!("tunnel request: {e}"))?;
-    request.headers_mut().insert(
-        "Authorization",
-        format!("Bearer {}", session.token)
-            .parse()
-            .map_err(|_| "session token is not a valid header".to_string())?,
-    );
-
-    let tcp = TcpStream::connect((host.as_str(), port))
-        .await
-        .map_err(|e| format!("{host}:{port}: {e}"))?;
-    let stream: Box<dyn Io> = if tls {
-        crate::session::client()?; // installs the ring crypto provider
-        let config =
-            rustls::ClientConfig::with_platform_verifier().map_err(|e| format!("TLS: {e}"))?;
-        let name = rustls::pki_types::ServerName::try_from(host.clone())
-            .map_err(|e| format!("TLS name {host}: {e}"))?;
-        let tls = tokio_rustls::TlsConnector::from(std::sync::Arc::new(config))
-            .connect(name, tcp)
-            .await
-            .map_err(|e| format!("TLS to {host}: {e}"))?;
-        Box::new(tls)
-    } else {
-        Box::new(tcp)
-    };
-    let (socket, _) = tokio_tungstenite::client_async(request, stream)
-        .await
-        .map_err(|e| match e {
-            tokio_tungstenite::tungstenite::Error::Http(response) => {
-                let body = response
-                    .body()
-                    .as_deref()
-                    .map(String::from_utf8_lossy)
-                    .unwrap_or_default();
-                let message = serde_json::from_str::<Value>(&body)
-                    .ok()
-                    .and_then(|v| v["error"].as_str().map(str::to_string))
-                    .unwrap_or(body.into_owned());
-                format!("{}: {message}", response.status())
-            }
-            other => format!("tunnel: {other}"),
-        })?;
-
+    let socket = websocket(
+        &session,
+        &format!("/api/v1/teams/{team}/machines/{machine}/tunnel"),
+    )
+    .await?;
     let (mut ws_tx, mut ws_rx) = socket.split();
     let mut stdin = tokio::io::stdin();
     let mut stdout = tokio::io::stdout();
@@ -242,8 +187,77 @@ pub async fn proxy(target: &str) -> Result<()> {
     Ok(())
 }
 
+/// A WebSocket to the control plane at `path`, over TLS when the server is
+/// https, signed in with the session. A refused upgrade becomes the server's
+/// error message.
+pub async fn websocket(
+    session: &Session,
+    path: &str,
+) -> Result<tokio_tungstenite::WebSocketStream<Box<dyn Io>>> {
+    let mut url = url::Url::parse(&session.server).map_err(|e| format!("server URL: {e}"))?;
+    let tls = match url.scheme() {
+        "https" => true,
+        "http" => false,
+        other => return Err(format!("unsupported server scheme {other}")),
+    };
+    url.set_scheme(if tls { "wss" } else { "ws" })
+        .map_err(|_| "cannot build the WebSocket URL".to_string())?;
+    url.set_path(path);
+    let host = url.host_str().ok_or("server URL has no host")?.to_string();
+    let port = url
+        .port_or_known_default()
+        .ok_or("server URL has no port")?;
+
+    let mut request = url
+        .as_str()
+        .into_client_request()
+        .map_err(|e| format!("WebSocket request: {e}"))?;
+    request.headers_mut().insert(
+        "Authorization",
+        format!("Bearer {}", session.token)
+            .parse()
+            .map_err(|_| "session token is not a valid header".to_string())?,
+    );
+
+    let tcp = TcpStream::connect((host.as_str(), port))
+        .await
+        .map_err(|e| format!("{host}:{port}: {e}"))?;
+    let stream: Box<dyn Io> = if tls {
+        crate::session::client()?; // installs the ring crypto provider
+        let config =
+            rustls::ClientConfig::with_platform_verifier().map_err(|e| format!("TLS: {e}"))?;
+        let name = rustls::pki_types::ServerName::try_from(host.clone())
+            .map_err(|e| format!("TLS name {host}: {e}"))?;
+        let tls = tokio_rustls::TlsConnector::from(std::sync::Arc::new(config))
+            .connect(name, tcp)
+            .await
+            .map_err(|e| format!("TLS to {host}: {e}"))?;
+        Box::new(tls)
+    } else {
+        Box::new(tcp)
+    };
+    let (socket, _) = tokio_tungstenite::client_async(request, stream)
+        .await
+        .map_err(|e| match e {
+            tokio_tungstenite::tungstenite::Error::Http(response) => {
+                let body = response
+                    .body()
+                    .as_deref()
+                    .map(String::from_utf8_lossy)
+                    .unwrap_or_default();
+                let message = serde_json::from_str::<Value>(&body)
+                    .ok()
+                    .and_then(|v| v["error"].as_str().map(str::to_string))
+                    .unwrap_or(body.into_owned());
+                format!("{}: {message}", response.status())
+            }
+            other => format!("WebSocket: {other}"),
+        })?;
+    Ok(socket)
+}
+
 /// A byte stream: plain TCP or TLS over it.
-trait Io: AsyncRead + AsyncWrite + Unpin + Send {}
+pub trait Io: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Io for T {}
 
 fn self_exe() -> Result<String> {

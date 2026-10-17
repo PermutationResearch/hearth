@@ -19,7 +19,10 @@ pub(super) async fn lock(tx: &impl GenericClient, id: Uuid) -> Result<()> {
 }
 
 /// Append one journal event. Call it holding the thread's row lock
-/// ([`lock`]); the retry covers a writer that did not.
+/// ([`lock`]), inside a transaction: the event takes the thread's next seq and
+/// its machine's next number, whose counter row stays locked until commit
+/// (migration 0008). One transaction appends to one thread only, so two
+/// transactions never wait on each other's counters in opposite orders.
 pub(super) async fn insert_event(
     client: &impl GenericClient,
     thread: Uuid,
@@ -31,30 +34,35 @@ pub(super) async fn insert_event(
         Principal::User { id, .. } => ("user", Some(*id)),
         Principal::System | Principal::LocalAdmin => ("system", None),
     };
-    let mut tries = 0;
-    loop {
-        let result = client
-            .query_one(
-                "INSERT INTO thread_events (thread_id, seq, actor_kind, actor_user, kind, payload)
+    let counter = client
+        .query_one(
+            "INSERT INTO machine_event_counters (machine_id, seq)
+             SELECT machine_id, 1 FROM threads WHERE id = $1
+             ON CONFLICT (machine_id) DO UPDATE SET seq = machine_event_counters.seq + 1
+             RETURNING machine_id, seq",
+            &[&thread],
+        )
+        .await?;
+    let machine: Uuid = counter.get(0);
+    let machine_seq: i64 = counter.get(1);
+    let row = client
+        .query_one(
+            &format!(
+                "INSERT INTO thread_events
+                    (thread_id, seq, machine_id, machine_seq, actor_kind, actor_user, kind, payload)
                  VALUES ($1, (SELECT coalesce(max(seq), 0) + 1 FROM thread_events WHERE thread_id = $1),
-                         $2, $3, $4, $5)
-                 RETURNING seq, extract(epoch FROM at)::bigint, actor_kind, actor_user, kind, payload",
-                &[&thread, &actor_kind, &actor_user, &kind, &payload],
-            )
-            .await;
-        match result {
-            Ok(row) => return Ok(event_from_row(&row)),
-            // Two writers took the same next seq; the loser takes the one after.
-            Err(err)
-                if tries < 5
-                    && err.code() == Some(&tokio_postgres::error::SqlState::UNIQUE_VIOLATION) =>
-            {
-                tries += 1;
-            }
-            Err(err) => return Err(err.into()),
-        }
-    }
+                         $2, $3, $4, $5, $6, $7)
+                 RETURNING {EVENT_COLUMNS}"
+            ),
+            &[&thread, &machine, &machine_seq, &actor_kind, &actor_user, &kind, &payload],
+        )
+        .await?;
+    Ok(event_from_row(&row))
 }
+
+/// The columns [`event_from_row`] reads, in order.
+pub(super) const EVENT_COLUMNS: &str =
+    "seq, extract(epoch FROM at)::bigint, actor_kind, actor_user, kind, payload, machine_seq";
 
 pub(super) fn event_from_row(row: &tokio_postgres::Row) -> StoredEvent {
     StoredEvent {
@@ -64,6 +72,7 @@ pub(super) fn event_from_row(row: &tokio_postgres::Row) -> StoredEvent {
         actor_user: row.get(3),
         kind: row.get(4),
         payload: row.get(5),
+        machine_seq: row.get(6),
     }
 }
 
@@ -89,6 +98,16 @@ pub(super) fn check_message(text: &str) -> Result<()> {
         return Err(Error::Invalid("a message has at most 200,000 bytes".into()));
     }
     Ok(())
+}
+
+/// A client's turn id: short, printable.
+pub(super) fn check_turn_id(turn: Option<String>) -> Result<Option<String>> {
+    match turn {
+        Some(t) if t.is_empty() || t.len() > 200 || t.chars().any(char::is_control) => Err(
+            Error::Invalid("a turn id has 1 to 200 printable characters".into()),
+        ),
+        other => Ok(other),
+    }
 }
 
 pub(super) fn check_mode(mode: &str) -> Result<()> {

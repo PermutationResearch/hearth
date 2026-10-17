@@ -42,6 +42,9 @@ tokio-tungstenite = { version = "0.30", default-features = false, features = ["h
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
 rustls-platform-verifier = "0.7"
 include_dir = "0.7"
+# The Agent Host Protocol: wire types and the reference reducers (MIT, Microsoft), pinned.
+ahp = "=1.0.0"
+jiff = { version = "0.2", default-features = false, features = ["std"] }
 
 # The lifted agent crates opt into these (as they did in Company OS).
 [workspace.lints.rust]

@@ -340,4 +340,11 @@ impl Models {
     pub fn compressor(&self) -> Option<Arc<Model>> {
         self.compressor.as_deref().and_then(|name| self.get(name))
     }
+
+    /// Every model's name, sorted.
+    pub fn names(&self) -> Vec<String> {
+        let mut names: Vec<String> = self.by_name.keys().cloned().collect();
+        names.sort();
+        names
+    }
 }

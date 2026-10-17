@@ -7,6 +7,7 @@
 //! ([`auth`], [`oidc`]) and use the HTTP API ([`http`]); root on the host
 //! uses the local admin CLI.
 
+pub mod ahp_host;
 pub mod audit;
 pub mod auth;
 pub mod authz;

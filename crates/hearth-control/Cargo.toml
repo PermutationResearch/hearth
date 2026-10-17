@@ -27,9 +27,12 @@ hearth-agent-transport = { path = "../agent/transport" }
 hearth-agent-provider-http = { path = "../agent/provider-http" }
 hearth-agent-tools = { path = "../agent/tools" }
 async-trait = "0.1"
+ahp.workspace = true
+jiff.workspace = true
 
 [dev-dependencies]
 hearth-host = { path = "../hearth-host" }
 tower.workspace = true
 http-body-util.workspace = true
 hearth-testmodel = { path = "../hearth-testmodel" }
+tokio-tungstenite.workspace = true

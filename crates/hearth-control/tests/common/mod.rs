@@ -6,6 +6,7 @@
 //! `host=/var/run/postgresql dbname=postgres`. `scripts/lima-dev.sh` sets it.
 #![allow(dead_code)]
 
+pub mod agent;
 pub mod harness;
 pub mod idp;
 pub mod sshd;
@@ -45,6 +46,11 @@ fn admin_url() -> String {
 
 impl TestDb {
     pub async fn new() -> TestDb {
+        Self::with_migrations(db::MIGRATIONS).await
+    }
+
+    /// A database migrated only this far (tests of a later migration).
+    pub async fn with_migrations(migrations: &[db::Migration]) -> TestDb {
         let admin_url = admin_url();
         let name = format!("hearth_t_{}", Uuid::new_v4().simple());
         let (admin, conn) = tokio_postgres::connect(&admin_url, NoTls)
@@ -57,7 +63,9 @@ impl TestDb {
             .unwrap();
         let url = format!("{admin_url} dbname={name}");
         let mut client = Self::connect_url(&url).await;
-        db::migrate(&mut client).await.expect("migrate");
+        db::migrate_with(&mut client, migrations)
+            .await
+            .expect("migrate");
         let pool = db::pool(&url, 8).unwrap();
         TestDb {
             pool,

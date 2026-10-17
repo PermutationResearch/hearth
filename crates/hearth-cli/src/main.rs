@@ -1,8 +1,10 @@
 //! `hearth`: sign in to a Hearth control plane and manage machines.
 
+mod attach;
 mod login;
 mod session;
 mod sshcmd;
+mod threads;
 
 use std::process::ExitCode;
 
@@ -41,6 +43,26 @@ MACHINES (named <team>/<machine>)
   machine share <team>/<name> <email> --role viewer|editor|owner
   machine unshare <team>/<name> <email>
 
+THREADS (the machine's agent; a thread is named by its id)
+  thread new <team>/<machine> '<task>' [--mode auto|ask] [--workdir DIR] [--verify CMD]
+             [--model NAME] [--budget TOKENS] [--title T] [--attach]
+                                        start the agent; prints the thread id. In `auto`
+                                        (the default) work inside the machine runs and
+                                        anything that leaves it waits for a person; `ask`
+                                        waits for every change. --verify is a command that
+                                        must pass before the agent is done
+  thread list <team>/<machine>
+  thread show <id>
+  thread attach <id> [--follow]         print the thread and follow its turn (--follow: keep
+                                        following later turns)
+  thread send <id> '<message>' [--attach]
+  thread calls <id>                     tool calls, with the ids approve and deny take
+  thread approve <id> <call> [--attach]
+  thread deny <id> <call> [--attach]
+  thread mode <id> auto|ask
+  thread budget <id> <tokens>|none
+  thread cancel <id>
+
 SSH (short-lived certificates; nothing to copy onto machines)
   ssh <team>/<name> [-- command...]     ssh in as root with a fresh 5-minute certificate
   config ssh [--install]                write an ssh config so plain `ssh <name>.<team>.hearth`,
@@ -68,7 +90,7 @@ async fn main() -> ExitCode {
 
 pub type Result<T> = std::result::Result<T, String>;
 
-fn take_flag(args: &mut Vec<String>, name: &str) -> Result<Option<String>> {
+pub(crate) fn take_flag(args: &mut Vec<String>, name: &str) -> Result<Option<String>> {
     let Some(i) = args.iter().position(|a| a == name) else {
         return Ok(None);
     };
@@ -80,7 +102,7 @@ fn take_flag(args: &mut Vec<String>, name: &str) -> Result<Option<String>> {
     Ok(Some(value))
 }
 
-fn take_switch(args: &mut Vec<String>, name: &str) -> bool {
+pub(crate) fn take_switch(args: &mut Vec<String>, name: &str) -> bool {
     match args.iter().position(|a| a == name) {
         Some(i) => {
             args.remove(i);
@@ -90,7 +112,7 @@ fn take_switch(args: &mut Vec<String>, name: &str) -> bool {
     }
 }
 
-fn take_num(args: &mut Vec<String>, name: &str) -> Result<Option<u64>> {
+pub(crate) fn take_num(args: &mut Vec<String>, name: &str) -> Result<Option<u64>> {
     take_flag(args, name)?
         .map(|v| {
             v.parse()
@@ -99,14 +121,14 @@ fn take_num(args: &mut Vec<String>, name: &str) -> Result<Option<u64>> {
         .transpose()
 }
 
-fn positional(args: &mut Vec<String>, what: &str) -> Result<String> {
+pub(crate) fn positional(args: &mut Vec<String>, what: &str) -> Result<String> {
     if args.is_empty() || args[0].starts_with("--") {
         return Err(format!("missing {what} (see hearth --help)"));
     }
     Ok(args.remove(0))
 }
 
-fn done(args: &[String]) -> Result<()> {
+pub(crate) fn done(args: &[String]) -> Result<()> {
     match args.first() {
         None => Ok(()),
         Some(extra) => Err(format!("unexpected argument {extra:?} (see hearth --help)")),
@@ -114,7 +136,7 @@ fn done(args: &[String]) -> Result<()> {
 }
 
 /// `team/machine`.
-fn machine_ref(value: &str) -> Result<(String, String)> {
+pub(crate) fn machine_ref(value: &str) -> Result<(String, String)> {
     match value.split_once('/') {
         Some((team, name)) if !team.is_empty() && !name.is_empty() && !name.contains('/') => {
             Ok((team.to_string(), name.to_string()))
@@ -191,6 +213,7 @@ async fn run(mut args: Vec<String>) -> Result<()> {
         }
         "team" => team(args).await,
         "machine" => machine(args).await,
+        "thread" => threads::thread(args).await,
         other => Err(format!("unknown command {other:?} (see hearth --help)")),
     }
 }
@@ -402,18 +425,18 @@ async fn machine(mut args: Vec<String>) -> Result<()> {
 }
 
 /// A string field, or empty.
-fn s<'a>(value: &'a Value, key: &str) -> &'a str {
+pub(crate) fn s<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
 /// One URL path segment, percent-encoded.
-fn seg(value: &str) -> String {
+pub(crate) fn seg(value: &str) -> String {
     url::form_urlencoded::byte_serialize(value.as_bytes())
         .collect::<String>()
         .replace('+', "%20")
 }
 
-fn print_json(value: &Value) {
+pub(crate) fn print_json(value: &Value) {
     println!(
         "{}",
         serde_json::to_string_pretty(value).unwrap_or_default()

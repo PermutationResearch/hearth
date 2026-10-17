@@ -203,6 +203,10 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             "/api/v1/threads/{id}/tool-calls/{call}/deny",
             post(deny_tool::<R, P>),
         )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/ahp",
+            get(ahp_socket::<R, P>),
+        )
         .route("/api/v1/teams/{team}/papercuts", get(papercuts::<R, P>))
         .route(
             "/api/v1/teams/{team}/papercuts/{id}/resolve",
@@ -290,7 +294,7 @@ fn bearer(headers: &HeaderMap) -> Option<&str> {
         .filter(|t| !t.is_empty())
 }
 
-async fn principal<R: HostRpc, P: IdentityProvider>(
+pub(crate) async fn principal<R: HostRpc, P: IdentityProvider>(
     app: &App<R, P>,
     headers: &HeaderMap,
 ) -> ApiResult<Principal> {
@@ -1022,6 +1026,8 @@ async fn create_thread<R: HostRpc, P: IdentityProvider>(
                 mode: req.mode,
                 workdir: req.workdir,
                 verify: req.verify,
+                id: None,
+                turn_id: None,
             },
         )
         .await?;
@@ -1203,6 +1209,25 @@ async fn resolve_papercut<R: HostRpc, P: IdentityProvider>(
         .resolve_papercut(&who, &team, id, &req.note)
         .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// The machine's agent over the Agent Host Protocol (`ahp_host`). Watching
+/// needs viewer on the machine; each action checks its own permission.
+async fn ahp_socket<R: HostRpc + 'static, P: IdentityProvider + 'static>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+    ws: WebSocketUpgrade,
+) -> ApiResult<Response> {
+    let who = principal(&app, &headers).await?;
+    let (record, _, _) = app
+        .control
+        .machine_for(&who, &team, &machine, crate::authz::Action::ViewThread)
+        .await?;
+    let ids = (record.team_id, record.id);
+    Ok(ws.on_upgrade(move |socket| {
+        crate::ahp_host::serve(app, headers, who, team, machine, ids, socket)
+    }))
 }
 
 /// The thread runner reaches machines the way a person's tunnel does, as

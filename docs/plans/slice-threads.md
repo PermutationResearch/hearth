@@ -1,6 +1,58 @@
 # Threads: the built-in agent — plan
 
-Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–3 done.**
+Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–4 done.**
+
+Piece 4 evidence (2026-10-17):
+- **Migration 0008:**
+  - `thread_events` gains `machine_id` and `machine_seq`; `machine_event_counters` holds one row per machine.
+  - Existing events are numbered per machine in the order they were written.
+  - Triggers keep the order honest: an event's number must be its machine's counter, stepped in the same transaction (unique per machine); the counter only steps by one and cannot be deleted.
+  - Each journal append steps the counter, then inserts. The counter's row lock lasts until commit, so numbers become visible in order and a machine's events read back without gaps.
+- **The AHP host (`ahp_host/`):** WebSocket at `/api/v1/teams/{team}/machines/{machine}/ahp` (T-D5 as refined above).
+  - `initialize` picks the highest 1.x version offered, as written; anything else gets `-32005` with `supportedVersions` and the socket closes.
+  - The subset: `ping`, `reconnect`, `listSessions` (with an offset cursor), `createSession`, `subscribe`, `unsubscribe` and `dispatchAction`. Other methods get `-32601`, and methods before `initialize` get `-32600`.
+  - Accepted client actions: `chat/turnStarted` (the first one turns a created session into a thread with the client's id and turn id), `chat/turnCancelled` (only for the active turn), and `chat/toolCallConfirmed` (an approval must carry `confirmed`, a denial `reason`). Their echoes carry the client's `origin`; everything else is rejected with a reason.
+  - `project.rs` turns journal events into chat actions: turn start, end, error and cancel; text parts; tool call start, ready, confirmed and complete; verify results. It adds `session/chatUpdated` whenever the chat's summary changes.
+  - Both states are kept with the protocol's own reducers. In debug builds, an action the reducer does nothing with is an error, so tests catch projection mistakes.
+  - Access is checked at the upgrade (viewer on the machine), on every dispatched action (the session is resolved again), and before every batch of new events.
+- **The CLI:**
+  - `hearth thread new|list|show|attach|send|calls|approve|deny|mode|budget|cancel`.
+  - `attach` is an AHP client. With `--attach`, `send`, `approve` and `deny` subscribe first and then act, so everything the action causes is printed live, until the turn ends or waits for a decision.
+  - The WebSocket dial, TLS included, is shared with `hearth proxy`.
+  - Threads now report `team`, `machine` and `last_seq`.
+- **Tests:**
+  - 6 AHP tests over a real socket, all passing:
+    - version negotiation and the pre-`initialize` rules;
+    - a session created over AHP becoming a thread whose turn streams, with the echo, rising `serverSeq` and the fresh snapshot equal to the folded actions;
+    - a confirmation flow: a viewer is refused with a reason, a malformed approval is refused, the approval runs the call once, and a late approval is refused;
+    - deny and cancel: a denied call ends cancelled with no result, and a cancel naming the wrong turn is refused;
+    - **reconnect from every `serverSeq` of a two-turn thread with an approval in it replays exactly the rest**, a late subscriber's snapshot is the folded history, and a client ahead of the host gets snapshots;
+    - strangers refused at the upgrade (403), lost access closing the connection at the next event, and a signed-out client refused and disconnected.
+  - Every envelope is read back through `ahp-types` and must serialize back unchanged.
+  - A migration test for 0008: the backfill order and both trigger guards.
+  - 3 CLI rendering tests.
+- **11 of 11 red proofs:**
+  - echo origin;
+  - rejections reaching the client;
+  - `confirmed` required on approvals;
+  - replay strictly after `lastSeenServerSeq`;
+  - the access re-check;
+  - the session re-check;
+  - 1.x-only negotiation;
+  - a denied call getting no result. That needed a stronger test: the reference reducer accepts a result for a cancelled call without changing the state, so only the wire shows it;
+  - created-session options;
+  - the client's turn id;
+  - the machine counter guard.
+- **Workspace:** 512 passed, 0 failed (`--no-fail-fast`, `-j 2`); fmt and `clippy -D warnings` clean.
+- **Found while testing:**
+  - Linking all test binaries in parallel ran the 3.9 GiB VM out of memory (the linker got SIGKILL); `-j 2` fixes it.
+  - The red-proof driver restores files on the Mac only: run `scripts/lima-dev.sh sync` before testing in the VM directly.
+- **Not done here:**
+  - No streamed text over AHP (above).
+  - No `disposeSession`, `createChat` or `fetchTurns`.
+  - Session-level `status` is not recomputed from the chat after the session snapshot.
+  - The CLI has not been run against a live stack yet (the smoke in piece 6).
+  - No AHP client other than ours has been tried (VS Code's agent host would be the real check).
 
 Piece 3 evidence (2026-10-17):
 - **Migration 0007:**
@@ -233,11 +285,17 @@ Out (later):
 - A call that was **running** when the control plane stopped becomes **uncertain**: it is never re-run, and the model is told the result is unknown and should check the machine's state. (The lifted chain's `ToolExecutionJournal` has exactly this `admit → Execute | Replay | ReconciliationRequired` seam; Hearth implements it on Postgres.)
 - A thread acts **as the person who started it**. Every tool call re-checks that they still have `editor` on the machine; if not, the thread pauses with that reason.
 
-**T-D5 (needs your OK). Clients speak a small AHP host subset that Hearth implements itself.**
+**T-D5 (approved; refined in piece 4, below). Clients speak a small AHP host subset that Hearth implements itself.**
 - The recorded Rust crates (`ahp`, `ahp-types`, `ahp-ws` 1.0.0) are client-side: wire types and reducers, no server, sequencing or subscriptions. The host side is ours: `initialize`, `listSessions`, `createSession`, `subscribe` (snapshot), `dispatchAction` (send a message, cancel, confirm or deny a tool call), and notifications carrying `serverSeq`. A reconnect replays from the client's last sequence number, straight from the journal.
 - Use `ahp-types` for the wire types if its licence and state check out at step 4; otherwise our own serde types. Everything AHP lives in one module, because the spec is two weeks old with many open issues.
 - Same authentication as the rest of the API: the CLI's bearer token, or the browser cookie with the Origin check on the WebSocket upgrade.
 - *Alternative:* our own JSON-over-WebSocket protocol now, AHP later. Cheaper today, but Claude Code and Codex will come through an AHP host anyway.
+- **Refined in piece 4:**
+  - **One host per machine.** The endpoint is `/api/v1/teams/{team}/machines/{machine}/ahp`. Each thread is a session with one chat (`ahp-session:/<thread>`, `ahp-chat:/<thread>`).
+  - **`serverSeq` from the journal.** AHP orders everything a host sends with one rising number across all channels; the journal's seq counts per thread. Migration 0008 numbers a machine's events densely in commit order: the counter row is updated in the same transaction and stays locked until commit. The actions of machine event `m` are `m << 16 | i`, so snapshots, live actions and a reconnect's replay all come from Postgres and agree.
+  - **The reference reducers, not a copy of their rules.** `ahp-types` 1.0.0 checked out (MIT, Microsoft, serde only, both directions), and the host also uses the `ahp` crate's reducers (MIT; adds jiff and tracing) to keep each chat's state. A snapshot is therefore exactly what a client computes from the actions. Both are pinned with `=1.0.0`.
+  - **No streamed text over AHP yet.** A model step arrives whole once stored; streamed deltas are not in the journal, so they cannot be replayed. The console streams over SSE.
+  - **Choices where the specification is silent:** a session created over AHP is `ready` at once and becomes a thread with its first message. Its options come from `_meta.hearth` (`mode`, `verify`, `model`, `title`, `token_budget`) and its working directory from `workingDirectories`. A rejection carries the current `serverSeq` and goes only to the client that sent the action.
 
 **T-D6. Lift the agent chain as copies with provenance, and prune.**
 - Copy `hsm-agent-core`, `-tools`, `-transport`, `-provider-http` and `-context` (about 21,000 lines; none depends on the Company OS crate, Postgres or tenancy) into `crates/agent/` as `hearth-agent-*`.

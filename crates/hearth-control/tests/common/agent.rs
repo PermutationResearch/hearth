@@ -1,0 +1,338 @@
+//! A team, a machine and a thread service whose "machine" is a local sshd,
+//! with a scripted model and an outside `deploy` tool: the world the agent
+//! tests share (thread_tools.rs, ahp.rs).
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
+
+use axum::http::StatusCode;
+use hearth_control::models::{ModelConfig, ModelKind, Models};
+use hearth_control::sshexec::AgentKey;
+use hearth_control::threads::{SshOverride, Threads};
+use hearth_control::tools::{Class, Extra, Spec};
+use hearth_testmodel::{Reply, ScriptedModel};
+use serde_json::{Value, json};
+
+use super::harness::Harness;
+use super::sshd::TestSshd;
+
+pub fn model(name: &str, server: &ScriptedModel) -> ModelConfig {
+    ModelConfig {
+        name: name.into(),
+        kind: ModelKind::OpenaiCompatible,
+        base_url: server.base_url(),
+        model: format!("{name}-v1"),
+        key_file: None,
+        input_usd_per_mtok: 3.0,
+        output_usd_per_mtok: 15.0,
+        cache_read_usd_per_mtok: 0.3,
+        cache_write_usd_per_mtok: 3.75,
+        max_output_tokens: 1024,
+        timeout_secs: 10,
+    }
+}
+
+pub struct World {
+    pub h: Harness,
+    pub sshd: TestSshd,
+    pub chat: ScriptedModel,
+    pub compressor: ScriptedModel,
+    pub key: AgentKey,
+    pub deploys: Arc<AtomicUsize>,
+    pub lease: Duration,
+    pub admin: String,
+    pub alice: String,
+    pub bob: String,
+    pub carol: String,
+}
+
+/// An outside tool standing for anything that leaves the machine.
+pub fn deploy_tool(count: Arc<AtomicUsize>) -> Extra {
+    Extra {
+        spec: Spec {
+            name: "deploy",
+            description: "Deploy the project to an environment.",
+            parameters: json!({
+                "type": "object",
+                "properties": {"env": {"type": "string"}},
+                "required": ["env"]
+            }),
+            class: Class::Outside,
+            changes: true,
+            machine: false,
+        },
+        run: Arc::new(move |args: &Value| {
+            count.fetch_add(1, Ordering::SeqCst);
+            Ok(format!("deployed {}", args["env"].as_str().unwrap_or("?")))
+        }),
+    }
+}
+
+pub fn service(
+    pool: deadpool_postgres::Pool,
+    configs: &[ModelConfig],
+    lease: Duration,
+    key: &AgentKey,
+    sshd: &TestSshd,
+    deploys: &Arc<AtomicUsize>,
+) -> Threads {
+    Threads::new(
+        pool,
+        Models::from_config(configs, Some("chat"), Some("small")).unwrap(),
+        lease,
+    )
+    .with_agent_key(key.clone())
+    .with_ssh_override(SshOverride {
+        addr: sshd.addr,
+        user: sshd.user.clone(),
+        host_key: sshd.host_key.clone(),
+    })
+    .with_extra_tool(deploy_tool(deploys.clone()))
+}
+
+/// Team acme: alice (member) owns machine `dev`; bob is a member with a
+/// viewer grant; carol is a team admin.
+pub async fn world(chat: Vec<Reply>, lease: Duration) -> World {
+    let chat = ScriptedModel::start(chat).await.unwrap();
+    let compressor = ScriptedModel::start(vec![]).await.unwrap();
+    let configs = vec![model("chat", &chat), model("small", &compressor)];
+    let deploys = Arc::new(AtomicUsize::new(0));
+    let mut parts = None;
+    let h = {
+        let deploys = deploys.clone();
+        let parts = &mut parts;
+        Harness::with_threads_and_keys(move |pool, keys| {
+            let sshd = TestSshd::start(&keys.join("user_ca.pub"));
+            let key = AgentKey::ensure(&sshd.dir.0.join("agent_ed25519")).unwrap();
+            let threads = service(pool, &configs, lease, &key, &sshd, &deploys);
+            *parts = Some((sshd, key));
+            threads
+        })
+        .await
+    };
+    let (sshd, key) = parts.unwrap();
+    let admin = h.login("root-admin").await;
+    let alice = h.login("alice").await;
+    let bob = h.login("bob").await;
+    let carol = h.login("carol").await;
+    let w = World {
+        h,
+        sshd,
+        chat,
+        compressor,
+        key,
+        deploys,
+        lease,
+        admin,
+        alice,
+        bob,
+        carol,
+    };
+    let admin = w.admin.clone();
+    let (status, body) = w
+        .call(
+            &admin,
+            "POST",
+            "/api/v1/teams",
+            Some(json!({"slug": "acme", "name": "Acme"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    for (email, role) in [
+        ("alice@example.test", "member"),
+        ("bob@example.test", "member"),
+        ("carol@example.test", "admin"),
+    ] {
+        let (status, body) = w
+            .call(
+                &admin,
+                "POST",
+                "/api/v1/teams/acme/members",
+                Some(json!({"email": email, "role": role})),
+            )
+            .await;
+        assert!(status.is_success(), "{email}: {status} {body}");
+    }
+    let (status, m) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/teams/acme/machines",
+            Some(json!({"name": "dev", "image": "ubuntu"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{m}");
+    w.grant("bob", "viewer").await;
+    let client = w.h.db.connect().await;
+    let principal: String = client
+        .query_one(
+            "SELECT host_machine_name FROM machines WHERE name = 'dev'",
+            &[],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    w.sshd.allow(&principal);
+    w
+}
+
+impl World {
+    pub async fn call(
+        &self,
+        token: &str,
+        method: &str,
+        uri: &str,
+        body: Option<Value>,
+    ) -> (StatusCode, Value) {
+        let (status, value, _) = self
+            .h
+            .send(
+                method,
+                uri,
+                &[("authorization", &format!("Bearer {token}"))],
+                body,
+            )
+            .await;
+        (status, value)
+    }
+
+    pub async fn grant(&self, who: &str, role: &str) {
+        let (status, body) = self
+            .call(
+                &self.alice,
+                "PUT",
+                &format!("/api/v1/teams/acme/machines/dev/grants/{who}@example.test"),
+                Some(json!({"role": role})),
+            )
+            .await;
+        assert!(status.is_success(), "grant {who} {role}: {status} {body}");
+    }
+
+    /// Start a thread as `token` in the test workdir; extra fields merge in.
+    pub async fn start_as(&self, token: &str, message: &str, extra: Value) -> String {
+        let mut body =
+            json!({"message": message, "workdir": self.sshd.work().display().to_string()});
+        body.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        let (status, thread) = self
+            .call(
+                token,
+                "POST",
+                "/api/v1/teams/acme/machines/dev/threads",
+                Some(body),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{thread}");
+        thread["id"].as_str().unwrap().to_owned()
+    }
+
+    pub async fn start(&self, message: &str, extra: Value) -> String {
+        self.start_as(&self.alice.clone(), message, extra).await
+    }
+
+    pub async fn settled(&self, id: &str) -> Value {
+        self.h.app.threads.idle_for_tests().await;
+        self.thread(id).await
+    }
+
+    pub async fn thread(&self, id: &str) -> Value {
+        self.call(&self.alice, "GET", &format!("/api/v1/threads/{id}"), None)
+            .await
+            .1
+    }
+
+    pub async fn events(&self, id: &str) -> Vec<(String, Value)> {
+        let client = self.h.db.connect().await;
+        client
+            .query(
+                "SELECT kind, payload FROM thread_events WHERE thread_id = $1::text::uuid ORDER BY seq",
+                &[&id],
+            )
+            .await
+            .unwrap()
+            .iter()
+            .map(|r| (r.get(0), r.get(1)))
+            .collect()
+    }
+
+    pub async fn kinds(&self, id: &str) -> Vec<String> {
+        self.events(id).await.into_iter().map(|(k, _)| k).collect()
+    }
+
+    pub async fn calls(&self, id: &str) -> Vec<Value> {
+        self.call(
+            &self.alice,
+            "GET",
+            &format!("/api/v1/threads/{id}/tool-calls"),
+            None,
+        )
+        .await
+        .1
+        .as_array()
+        .unwrap()
+        .clone()
+    }
+
+    pub async fn call_state(&self, id: &str, call: &str) -> String {
+        self.calls(id)
+            .await
+            .iter()
+            .find(|c| c["call_id"] == call)
+            .unwrap_or_else(|| panic!("no call {call}"))["state"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    pub async fn decide(&self, token: &str, id: &str, call: &str, verb: &str) -> StatusCode {
+        self.call(
+            token,
+            "POST",
+            &format!("/api/v1/threads/{id}/tool-calls/{call}/{verb}"),
+            None,
+        )
+        .await
+        .0
+    }
+
+    pub async fn results(&self, id: &str) -> Vec<Value> {
+        self.events(id)
+            .await
+            .into_iter()
+            .filter(|(k, _)| k == "tool.result")
+            .map(|(_, p)| p)
+            .collect()
+    }
+
+    pub async fn papercuts(&self, all: bool) -> Vec<Value> {
+        let (status, body) = self
+            .call(
+                &self.alice,
+                "GET",
+                &format!("/api/v1/teams/acme/papercuts?all={all}"),
+                None,
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        body.as_array().unwrap().clone()
+    }
+
+    pub async fn papercut(&self, kind: &str) -> Option<Value> {
+        self.papercuts(true)
+            .await
+            .into_iter()
+            .find(|p| p["kind"] == kind)
+    }
+
+    pub async fn wait_for(&self, id: &str, kind: &str) {
+        for _ in 0..500 {
+            if self.kinds(id).await.iter().any(|k| k == kind) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("no {kind} in {:?}", self.kinds(id).await);
+    }
+}
