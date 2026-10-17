@@ -1,6 +1,23 @@
 # Threads: the built-in agent — plan
 
-Status: **approved 2026-10-17 (T-D1 to T-D5 as written); piece 0 done.**
+Status: **approved 2026-10-17 (T-D1 to T-D5 as written); pieces 0–1 done.**
+
+Piece 1 evidence (2026-10-17):
+- `crates/hearth-optchat`: the Company OS Rust core (`main` `5da7e66ce`), pure, no dependencies. Before changing it, the unchanged copy passed its own 14 tests here, both fixture replays included.
+- The four changes:
+  - **persisted view:** `Tree::state()` / `Tree::restore()`. `restore` checks that the stored lines tile the log and that every merged line has its node;
+  - **waiting for summaries:** an unbuilt line counts as the reference's placeholder, and `render()` refuses while one is in the view. After `FALLBACK_AFTER_FAILURES` (10) compressor failures, `give_up()` resolves the node with its deterministic cut. Nothing is dropped from a rendered view;
+  - **our own prompts** in `src/prompts.rs`, written for a coding agent on a machine. The scale line is exactly 512 bytes, as before;
+  - **a `tool` kind.**
+- Also: retention and moderation hiding were removed, and timestamps are unix seconds instead of `chrono`.
+- The gate: the reference fixture is copied unchanged (a test checks its SHA-256 against Company OS's), and both replays pass: 5 ranking cases and the 95-step scenario. Every step that can render renders exactly the counted bytes.
+- 19 tests. Two numbers from them:
+  - **re-folding from message 0:** in 7 of 40 threads where summaries arrived late, re-folding gave a different view than the live one. Restoring gave the identical view, and the thread carried on identically;
+  - **a 600-message thread** under the default 128,000-byte budget: 3 batch reductions, and 596 steps that only appended, each view starting byte for byte with the previous one; all 600 turns had to wait for their new line's summary.
+- 9 of 9 red proofs: restore re-folding, render showing unbuilt lines (it fails both the prefix test and the unit test), a batch starting before every line is built, the tool kind, the two restore checks, the tie rule, and an edited fixture.
+- The tie rule needed a new test. The reference fixture pins only a near-tie, so flipping "strictly greater" to "greater or equal" passed it; a new exact-tie case (7 messages, two pairs both due 2) now fails that mutation.
+- Workspace: 479 passed, 0 failed; fmt and clippy clean.
+- Not done here: the Postgres store, the compressor calls and the wait deadline belong to piece 2. The prompts' summary quality is unmeasured (see Risks).
 
 Piece 0 evidence (2026-10-17):
 - The agent chain is in `crates/agent/` (core, tools, tools-macros, transport, provider-http, context, and runtime, which the transport tests need), taken with `git archive` from Company OS `main` `5da7e66ce`. Names changed to `hearth-agent-*`; reqwest moved to the workspace's rustls 0.13 (the lockfile has one reqwest and no OpenSSL or aws-lc); code mode, the web-search wire and the browser/WASI transports were left out. Provenance, the nanocodex headers and both licences are recorded in `crates/agent/PROVENANCE.md`.
