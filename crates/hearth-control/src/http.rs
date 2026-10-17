@@ -138,6 +138,11 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             get(my_sessions::<R, P>).delete(revoke_other_sessions::<R, P>),
         )
         .route("/api/v1/me/sessions/{id}", delete(revoke_session::<R, P>))
+        .route("/api/v1/me/notifications", get(my_notifications::<R, P>))
+        .route(
+            "/api/v1/me/notifications/read",
+            post(read_notifications::<R, P>),
+        )
         .route("/api/v1/me/certificates", get(my_certificates::<R, P>))
         .route("/api/v1/images", get(images::<R, P>))
         .route("/api/v1/teams/{team}/audit", get(audit::<R, P>))
@@ -1457,6 +1462,34 @@ async fn cancel_ask<R: HostRpc, P: IdentityProvider>(
     ))
 }
 
+async fn my_notifications<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Query(q): Query<AllQuery>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(app.threads.notifications(&who, q.all).await?))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct ReadBody {
+    /// These notifications; all unread ones when absent.
+    #[serde(default)]
+    ids: Option<Vec<i64>>,
+}
+
+async fn read_notifications<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    body: Option<Json<ReadBody>>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let ids = body.and_then(|Json(b)| b.ids);
+    let n = app.threads.read_notifications(&who, ids).await?;
+    Ok(Json(json!({"read": n})))
+}
+
 #[derive(Deserialize)]
 struct AllQuery {
     #[serde(default)]
@@ -1570,6 +1603,10 @@ impl<R: HostRpc + 'static, P: IdentityProvider + 'static> MachineAccess for App<
             .machine_for(who, team, machine, action)
             .await
             .map(|_| ())
+    }
+
+    async fn dispatch_teammate(&self, mate: uuid::Uuid) -> crate::Result<bool> {
+        self.threads.dispatch_teammate(&self.control, mate).await
     }
 
     async fn record(

@@ -139,6 +139,20 @@ impl Threads {
                             }),
                         )
                         .await?;
+                        notifications::notify(
+                            &*tx,
+                            notifications::Note {
+                                user: thread.started_by,
+                                team: Some(thread.team_id),
+                                kind: "approval",
+                                title: format!("\"{}\" waits for your decision", thread.title),
+                                body: tools::cut(&format!("{tool}: {arguments}"), 300),
+                                thread: Some(thread.id),
+                                teammate: thread.teammate_id,
+                                routine: None,
+                            },
+                        )
+                        .await?;
                         tx.commit().await?;
                         self.publish(thread.id, Live::Event(event));
                         // A subagent's approval shows in its parent too (T-D7).
@@ -359,6 +373,8 @@ impl Threads {
             "spawn_agent" | "agent_result" | "steer_agent" | "stop_agent" | "list_agents"
         ) {
             self.agent_tool(thread, tool, arguments, cancelled).await
+        } else if matches!(tool, "ask_teammate" | "teammate_result") {
+            self.teammate_tool(thread, tool, arguments, cancelled).await
         } else {
             self.local_tool(thread, tool, arguments).await
         };

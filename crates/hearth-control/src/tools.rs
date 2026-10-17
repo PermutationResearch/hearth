@@ -348,6 +348,38 @@ pub fn builtin() -> Vec<Spec> {
             changes: false,
             machine: false,
         },
+        Spec {
+            name: "ask_teammate",
+            description: "Hand a teammate (a named agent with its own machine; give its handle) a task, as the person this thread works for. A person allows each ask. It waits up to 10 minutes for the teammate's answer; otherwise read it later with teammate_result. A teammate already part of this chain of asks cannot be asked.",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "handle": {"type": "string", "maxLength": 32},
+                    "message": {"type": "string", "maxLength": 20000}
+                },
+                "required": ["handle", "message"],
+                "additionalProperties": false
+            }),
+            class: Class::Outside,
+            changes: true,
+            machine: false,
+        },
+        Spec {
+            name: "teammate_result",
+            description: "How an ask you made with ask_teammate stands and, once its thread has answered, the answer. wait_secs (at most 600) waits for it.",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "ask": {"type": "integer"},
+                    "wait_secs": {"type": "integer", "minimum": 0, "maximum": 600}
+                },
+                "required": ["ask"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: false,
+            machine: false,
+        },
     ]
 }
 

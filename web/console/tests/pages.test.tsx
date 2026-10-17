@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { routes } from "../src/routes";
 import type {
   AuditRow,
+  HearthNotification,
+  Inbox,
   Machine,
   Teammate,
   TeammateDetail,
@@ -316,7 +318,13 @@ describe("thread", () => {
     // The journal says what happened next.
     FakeEventSource.last?.emit("event", { ...journal[2], seq: 4, kind: "tool.approved" });
     expect(await screen.findByText("approved")).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: "Message" })).toHaveProperty("disabled", true);
+    // While the agent waits, only a message addressed to a teammate can go.
+    const send = screen.getByRole("button", { name: "Send" });
+    await userEvent.type(screen.getByRole("textbox", { name: "Message" }), "more please");
+    expect(send).toHaveProperty("disabled", true);
+    await userEvent.clear(screen.getByRole("textbox", { name: "Message" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Message" }), "@reviewer have a look");
+    expect(send).toHaveProperty("disabled", false);
   });
 
   it("shows a viewer the pending call without the buttons", async () => {
@@ -803,6 +811,117 @@ describe("teammates", () => {
     await userEvent.click(within(form).getByRole("button", { name: "Add routine" }));
     await waitFor(() =>
       expect((requests.find((r) => r.method === "POST")?.body as { teammate: string }).teammate).toBe("reviewer"),
+    );
+  });
+});
+
+const note = (over: Partial<HearthNotification>): HearthNotification => ({
+  id: 1,
+  kind: "approval",
+  title: '"deploy" waits for your decision',
+  body: 'deploy: {"env":"prod"}',
+  thread: "th1",
+  teammate: null,
+  routine: null,
+  team: "acme",
+  routine_machine: null,
+  created_at_unix: 1_800_000_000,
+  read_at_unix: null,
+  ...over,
+});
+
+describe("inbox", () => {
+  const items = [
+    note({ id: 3, kind: "routine_paused", title: 'Routine "nightly" paused', thread: null, routine: "r1", routine_machine: "dev", body: "denied: not allowed to thread.create" }),
+    note({ id: 2, kind: "ask_failed", title: "@reviewer could not start your ask", thread: null, teammate: "reviewer" }),
+    note({ id: 1 }),
+  ];
+
+  it("shows the unread count and leads each notification to what it is about", async () => {
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/me/notifications": () => ({ body: { unread: 3, items } satisfies Inbox }),
+      "POST /api/v1/me/notifications/read": () => ({ body: { read: 1 } }),
+    });
+    show("/inbox");
+    const account = await screen.findByRole("navigation", { name: "Account" });
+    expect(await within(account).findByRole("link", { name: "Inbox, 3 unread" })).toBeTruthy();
+    const link = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
+    expect(await screen.findByText("routine paused")).toBeTruthy();
+    expect(link('Routine "nightly" paused')).toBe("/machines/acme/dev/threads#routines");
+    expect(link("@reviewer could not start your ask")).toBe("/teammates/acme/reviewer");
+    expect(link('"deploy" waits for your decision')).toBe("/threads/th1");
+    await userEvent.click(screen.getByRole("link", { name: '"deploy" waits for your decision' }));
+    await waitFor(() => expect(requests.find((r) => r.method === "POST")?.body).toEqual({ ids: [1] }));
+  });
+
+  it("marks everything read at once", async () => {
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/me/notifications": () => ({ body: { unread: 3, items } }),
+      "POST /api/v1/me/notifications/read": () => ({ body: { read: 3 } }),
+    });
+    show("/inbox");
+    await userEvent.click(await screen.findByRole("button", { name: "Mark all read" }));
+    await waitFor(() => expect(requests.find((r) => r.method === "POST")?.body).toEqual({}));
+  });
+
+  it("shows browser notifications only once opted in, and only for new ones", async () => {
+    const shown: string[] = [];
+    class FakeNotification {
+      static permission = "default";
+      static requestPermission = async () => {
+        FakeNotification.permission = "granted";
+        return "granted";
+      };
+      onclick: (() => void) | null = null;
+      constructor(title: string) {
+        shown.push(title);
+      }
+    }
+    vi.stubGlobal("Notification", FakeNotification);
+    localStorage.removeItem("hearth.alerts");
+    let current: HearthNotification[] = [note({ id: 1 })];
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/me/notifications": () => ({ body: { unread: current.length, items: current } }),
+      "POST /api/v1/me/notifications/read": () => ({ body: { read: 0 } }),
+    });
+    show("/inbox");
+    await screen.findByRole("link", { name: '"deploy" waits for your decision' });
+    expect(shown, "what was there before is not announced").toEqual([]);
+    await userEvent.click(screen.getByRole("checkbox", { name: /browser notifications/ }));
+    expect(localStorage.getItem("hearth.alerts")).toBe("on");
+    current = [note({ id: 4, kind: "done", title: "@reviewer finished \"logs\"", thread: "th4" }), note({ id: 1 })];
+    await userEvent.click(screen.getByRole("button", { name: "Mark all read" }));
+    await waitFor(() => expect(shown).toEqual(['@reviewer finished "logs"']));
+  });
+});
+
+describe("mentions in a thread", () => {
+  it("shows an addressed message and what became of each mention", async () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/threads/th1": () => ({ body: thread("idle") }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("editor") }),
+      "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [] }),
+      "GET /api/v1/me/notifications": () => ({ body: { unread: 0, items: [] } }),
+    });
+    show("/threads/th1");
+    await screen.findByRole("heading", { name: "ship it" });
+    await waitFor(() => expect(FakeEventSource.last?.url).toBe("/api/v1/threads/th1/events"));
+    const ev = (seq: number, kind: string, payload: Record<string, unknown>) =>
+      FakeEventSource.last?.emit("event", { seq, at_unix: seq, actor_kind: "user", actor_user: "u1", kind, payload });
+    ev(1, "user.note", { text: "@reviewer @builder look at this", to: ["reviewer", "builder"] });
+    ev(2, "mention.sent", { handle: "reviewer", ask: 7, state: "started", thread: "th9" });
+    ev(3, "mention.refused", { handle: "builder", reason: "denied: not allowed to teammate.ask" });
+    expect(await screen.findByText(/To @reviewer, @builder/)).toBeTruthy();
+    const sent = screen.getByText(/^Asked/).closest("li") as HTMLElement;
+    expect(within(sent).getByRole("link", { name: "@reviewer" }).getAttribute("href")).toBe("/teammates/acme/reviewer");
+    expect(within(sent).getByRole("link", { name: "its thread" }).getAttribute("href")).toBe("/threads/th9");
+    expect(screen.getByText(/Could not ask/).closest("li")?.textContent).toBe(
+      "Could not ask @builder: denied: not allowed to teammate.ask",
     );
   });
 });

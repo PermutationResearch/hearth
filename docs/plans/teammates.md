@@ -1,6 +1,6 @@
 # Teammates: named agents with their own machine, memory and inbox — plan
 
-Status: **written and built 2026-10-17, at your request ("write that plan and implement it"). All four pieces are done.** It follows the Threads slice ([slice-threads.md](slice-threads.md), pieces 0–8) and refines the "Bots" row of the console table in [DESIGN.md](../DESIGN.md).
+Status: **written and built 2026-10-17, at your request ("write that plan and implement it"). All four pieces are done; phase 2 (mentions, agents asking teammates, notifications) done the same day.** It follows the Threads slice ([slice-threads.md](slice-threads.md), pieces 0–8) and refines the "Bots" row of the console table in [DESIGN.md](../DESIGN.md).
 
 Evidence (2026-10-17):
 - **Migration 0012:** `teammates`, `teammate_asks`, the thread columns (`teammate_id`, `teammate_ask_id`, `preamble`) and `routines.teammate_id`.
@@ -96,6 +96,84 @@ No model writes this summary, so it cannot drift. The agent reads more with its 
 - A teammate's page shows the brief and defaults, an Ask box, the inbox with Cancel, and recent work linked to its threads.
 - A teammate's thread says whose work it is and who asked. Its system prompt (brief and memory) is shown folded.
 
+## Phase 2: mentions, agents asking teammates, notifications
+
+Asked for on 2026-10-17 ("build this: @handle mentions inside thread messages, a tool for agents to ask a teammate (groups of agents), and notifications"). Same rule as TM-D1: nothing here acts with authority of its own.
+
+**TM-D8. A person's `@handle` in a thread message hands that teammate an ask.**
+- **What counts:**
+  - Only messages people send to an existing thread; an agent's reply never triggers work.
+  - Only handles of the team's live teammates, written as a word (`@reviewer`, not `bob@reviewer` or `` `@reviewer` ``); code spans and blocks are skipped.
+  - Each teammate is asked once per message.
+- **Addressed or mentioned:**
+  - A message that **starts with** handles is addressed to them. It is recorded in the thread (`user.note`), and the thread's own agent does not run a turn for it.
+  - A handle elsewhere in the message hands an ask *and* the message goes to the thread's agent as usual.
+- **The ask** is the person's message, asked by them (TM-D1: they need editor on the teammate's home). It carries the thread it came from, and the teammate's thread is told that thread's title and latest answer.
+- **The source thread records** each mention: `mention.sent` (the ask, and its thread once started) or `mention.refused` (why, for example "not an editor on its machine"). The person sees the outcome where they wrote.
+
+**TM-D9. Agents ask teammates through a tool: `ask_teammate` and `teammate_result` (groups of agents).**
+- `ask_teammate {handle, message}` hands an ask from the thread, as the thread's starter, and waits up to 10 minutes for the teammate's answer, as `spawn_agent` waits. `teammate_result {ask, wait_secs}` reads it later.
+- **Outside class (T-D4):** the work happens on another machine, so in either mode a person allows each ask.
+- **No deadlocks:** a thread may not ask a teammate already in its own chain of asks (itself, whoever asked it, and so on, through subagents). The chain is at most four deep.
+- **Notifications:** asks made by agents send none (the agent gets the answer); people's asks and mentions do.
+
+**TM-D10. Notifications: an inbox in the console, for what needs or concerns a person.**
+- **Kinds and recipients:**
+  - `approval`: a call waits for a decision; to the thread's starter.
+  - `budget`: a thread stopped at its budget; to the starter.
+  - `failed`: a run failed; to the starter.
+  - `access`: a thread paused because its starter lost access; to the starter.
+  - `done`: a teammate finished an ask a person made; to the asker.
+  - `ask_failed`: an ask could not start; to the asker.
+  - `routine_paused`: Hearth paused a routine; to the person it runs as and its creator.
+- **Written in the same transaction** as the event they describe.
+- **Not a flood:** one unread notification per person, thread and kind, refreshed in place.
+- **Delivery:**
+  - The console polls the unread count (every 20 s) and shows it on an Inbox link; the Inbox page lists notifications and marks them read.
+  - Opt-in browser notifications while a console tab is open (the Notification API: no service worker, no push service).
+  - `hearth inbox` in the CLI.
+- **Not here:** push to closed browsers (Web Push needs a vendor's push service), and email, chat or webhook delivery (BYO later, behind an SSRF guard).
+
+Phase 2 evidence (2026-10-17):
+- **Server:**
+  - `message_turn`: parses mentions, addressed versus in passing, `user.note`, `mention.sent` and `mention.refused`.
+  - In `threads/teammates.rs`:
+    - `ask_from` with `Via`;
+    - `insert_ask` with source and via;
+    - the source context added to the preamble;
+    - `ask_teammate` and `teammate_result` (an outside tool, a person's permission checked through `MachineAccess`, the chain of asks capped at 4, a 10-minute wait);
+    - a new `MachineAccess::dispatch_teammate`.
+  - `notifications.rs`: notify with refresh-in-place, list, mark read. Hooks sit at a pending approval, a failed, budget-stopped or access-lost ending, a person's ask completed, a person's ask failed, and a routine paused.
+  - `GET /api/v1/me/notifications`, `POST /api/v1/me/notifications/read`, and `hearth inbox`.
+  - The agent offers 19 built-in tools; the pinned tool list was updated.
+- **Console:**
+  - an Inbox link with the unread count in the header (polled every 20 s);
+  - the Inbox page: links to the thread, teammate or routine, mark read on open, mark all read, show read;
+  - opt-in browser notifications for new ones only, while a tab is open;
+  - "To @…" on addressed messages, and "Asked @… · its thread" or "Could not ask @…: why" in the thread;
+  - the message box takes an addressed message while the agent works.
+- **Tests:**
+  - 8 Rust tests against Postgres and the scripted model: addressed handover with context and a done notification; mentions in passing, with code, email addresses and unknown handles left alone; a refused mention; an agent's ask (approval, the answer, no done notification); an agent asks only where its person may; no self-chains; notifications (one unread per thread, refreshed, failed and budget, own only, read once); a paused routine and a failed ask.
+  - 4 new console tests, 85 in all.
+- **Red proofs:** 22 of 22 (16 server, 6 console).
+  - One stayed green at first: the agent-permission test used a person with no access at all, so a weaker permission refused him too. The test now gives him a viewer grant, and the mutation fails it.
+- **`scripts/smoke-groups.sh` on a real Firecracker machine: 16 of 16 checks, plus Playwright 3 of 3.**
+  - @reviewer, addressed in a thread, answered from the thread's context, and that thread's agent did not run.
+  - An agent's `ask_teammate` waited for alice's approval, then returned the reviewer's answer.
+  - `hearth inbox` listed the approval and the finished ask.
+  - The browser showed the inbox and the mention notes. A browser notification arrived for an ask finished while the page was open (recorded through Playwright's notification permission).
+- **Found and fixed by the smoke:**
+  - the folded preamble scrolled without keyboard access;
+  - inbox links on the page background fell below AA contrast (now in a card);
+  - the phone header squeezed the account row (now it wraps);
+  - the browser-notification checkbox broke from its label.
+- **Also re-run:** `smoke-teammates.sh` 26 of 26. Workspace 558 passed, 0 failed (70 suites); clippy clean.
+- **Not done:** push to closed browsers, email, chat and webhook delivery. Notifications are kept forever, with no retention yet.
+
+Data (migration 0013):
+- `teammate_asks` gains `source_thread` and `via` (`person`, `mention`, `agent`); the ask trigger covers them.
+- `notifications`: person, team, kind, title, body, thread, teammate or routine, created and read times. Only `read_at` may change, and only once.
+
 ## Data model (migration 0012)
 
 - **`teammates`:** id, team, handle (unique per team among those not removed; `^[a-z][a-z0-9-]{0,30}$`), name, home machine (unique among those not removed), brief, model, mode, workdir, verify, token budget, created by and when, updated at, removed at and by.
@@ -145,9 +223,7 @@ One at a time, tests and red proofs with each:
 
 ## Not in this plan
 
-- `@handle` mentions inside a thread's messages.
-- An `ask_teammate` tool for agents (groups of agents).
-- Teammate-to-teammate handoffs.
-- Notifications.
+- Mentions, agents asking teammates, and notifications: built in phase 2 (above).
+- Teammate-to-teammate handoffs other than an agent's `ask_teammate`.
 - Bot accounts on forges (slice 5).
 - Profiles in the Lisp kernel (D7).

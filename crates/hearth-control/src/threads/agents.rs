@@ -455,7 +455,7 @@ impl Threads {
     }
 
     /// What the parent's model is told about a subagent.
-    async fn report(&self, id: Uuid) -> Result<String> {
+    pub(super) async fn report(&self, id: Uuid) -> Result<String> {
         let child = self.thread(id).await?;
         let tokens = format!("({} tokens so far)", child.tokens_used);
         if child.state == "running" {
@@ -527,7 +527,7 @@ impl Threads {
         )
     }
 
-    fn access(&self) -> Result<Arc<dyn MachineAccess>> {
+    pub(super) fn access(&self) -> Result<Arc<dyn MachineAccess>> {
         self.inner
             .access
             .get()

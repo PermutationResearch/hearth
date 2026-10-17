@@ -80,6 +80,10 @@ ROUTINES (scheduled prompts; each firing starts a fresh thread)
   routine firings <id>                  when it fired, what happened, and the threads
   routine rm <id>
 
+INBOX (what needs you: approvals, failures, finished asks, paused routines)
+  inbox [--all]                         unread notifications (--all: read ones too)
+  inbox read [ID...]                    mark these read, or all of them
+
 TEAMMATES (named agents: a home machine, a brief, an inbox; each thread acts as whoever asked)
   teammate list <team>
   teammate add <team>/<machine> <handle> --brief '<what it is for>' [--name N] [--mode auto|ask]
@@ -245,8 +249,68 @@ async fn run(mut args: Vec<String>) -> Result<()> {
         "thread" => threads::thread(args).await,
         "routine" => routines::routine(args).await,
         "teammate" => teammates::teammate(args).await,
+        "inbox" => inbox(args).await,
         other => Err(format!("unknown command {other:?} (see hearth --help)")),
     }
+}
+
+/// `hearth inbox [--all]`, `hearth inbox read [ID...]`: notifications.
+async fn inbox(mut args: Vec<String>) -> Result<()> {
+    let session = Session::load()?;
+    if args.first().map(String::as_str) == Some("read") {
+        args.remove(0);
+        let ids: Vec<i64> = args
+            .iter()
+            .map(|a| {
+                a.parse()
+                    .map_err(|_| format!("{a:?} is not a notification id"))
+            })
+            .collect::<Result<_>>()?;
+        let body = if ids.is_empty() {
+            serde_json::json!({})
+        } else {
+            serde_json::json!({"ids": ids})
+        };
+        let r = session
+            .request(
+                reqwest::Method::POST,
+                "/api/v1/me/notifications/read",
+                Some(body),
+            )
+            .await?;
+        println!("marked {} read", r["read"]);
+        return Ok(());
+    }
+    let all = take_switch(&mut args, "--all");
+    done(&args)?;
+    let r = session
+        .request(
+            reqwest::Method::GET,
+            &format!(
+                "/api/v1/me/notifications{}",
+                if all { "?all=true" } else { "" }
+            ),
+            None,
+        )
+        .await?;
+    println!("{} unread", r["unread"]);
+    for n in r["items"].as_array().into_iter().flatten() {
+        println!(
+            "{:>6} {:<14} {}{}",
+            n["id"],
+            s(n, "kind"),
+            s(n, "title"),
+            if n["read_at_unix"].is_null() {
+                ""
+            } else {
+                " (read)"
+            }
+        );
+        if let Some(thread) = n["thread"].as_str() {
+            println!("       thread {thread}");
+        }
+    }
+    Ok(())
 }
 
 async fn team(mut args: Vec<String>) -> Result<()> {

@@ -44,6 +44,7 @@ use crate::hostrpc::HostRpc;
 use crate::ledger::{self, CallFor};
 use crate::memory;
 use crate::models::{Model, Models};
+use crate::notifications;
 use crate::papercuts::{self, Sighting};
 use crate::principal::Principal;
 use crate::service::{Control, IssuedCertificate, TunnelTicket};
@@ -291,6 +292,8 @@ pub trait MachineAccess: Send + Sync {
         machine: &str,
         action: Action,
     ) -> Result<()>;
+    /// Start a teammate's next ask now if it is free (TM-D9).
+    async fn dispatch_teammate(&self, mate: Uuid) -> Result<bool>;
     /// Audit something the runner did for `who`.
     async fn record(
         &self,
@@ -645,7 +648,22 @@ impl Threads {
             .await?;
         check_message(text)?;
         let turn_id = check_turn_id(turn_id)?;
-        self.start_run(id, who, text, turn_id).await?;
+        // A person's `@handle` hands that teammate an ask (TM-D8); a message
+        // that opens with handles is addressed to them, not to this agent.
+        let mates = self
+            .live_mates(thread.team_id, &teammates::mentioned(text))
+            .await?;
+        let leading = teammates::leading(text);
+        let addressed =
+            !leading.is_empty() && leading.iter().all(|h| mates.iter().any(|m| &m.handle == h));
+        if addressed {
+            self.append(id, who, "user.note", json!({"text": text, "to": leading}))
+                .await?;
+        } else {
+            self.start_run(id, who, text, turn_id).await?;
+        }
+        self.hand_mentions(control, who, &thread, text, &mates)
+            .await?;
         control
             .record_ok(
                 who,
@@ -1231,6 +1249,24 @@ impl Threads {
             Err(Error::NotFound(_)) => Ok(None),
             Err(err) => Err(err),
         }
+    }
+
+    /// The person's notifications (TM-D10).
+    pub async fn notifications(&self, who: &Principal, all: bool) -> Result<Value> {
+        let user = who
+            .user_id()
+            .ok_or_else(|| Error::Denied("only people have notifications".into()))?;
+        let client = self.inner.pool.get().await?;
+        notifications::list(&**client, user, all).await
+    }
+
+    /// Mark the person's notifications read: these, or all.
+    pub async fn read_notifications(&self, who: &Principal, ids: Option<Vec<i64>>) -> Result<u64> {
+        let user = who
+            .user_id()
+            .ok_or_else(|| Error::Denied("only people have notifications".into()))?;
+        let client = self.inner.pool.get().await?;
+        notifications::mark_read(&**client, user, ids.as_deref()).await
     }
 
     pub(crate) fn model_names(&self) -> Vec<String> {

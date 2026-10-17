@@ -290,14 +290,40 @@ impl Threads {
         }
         let mut tree = memory::load(&*tx, id, self.inner.limits).await?;
         let mut entries = memory_entries(&run.text, &run.events);
-        if let Some(text) = final_text
+        if let Some(text) = &final_text
             && !text.is_empty()
         {
-            entries.push(LogEntry::new(MessageKind::Talk, text, now()));
+            entries.push(LogEntry::new(MessageKind::Talk, text.clone(), now()));
         }
         memory::append(&*tx, id, &mut tree, entries).await?;
         published
             .push(insert_event(&*tx, id, &Principal::System, "turn.completed", json!({})).await?);
+        // A teammate finished what a person asked of it (TM-D10); an agent's
+        // ask gets its answer through the tool instead.
+        if let Some(row) = tx
+            .query_opt(
+                "SELECT m.handle FROM teammate_asks a JOIN teammates m ON m.id = a.teammate_id
+                  WHERE a.id = (SELECT teammate_ask_id FROM threads WHERE id = $1) AND a.via <> 'agent'",
+                &[&id],
+            )
+            .await?
+        {
+            let handle: String = row.get(0);
+            notifications::notify(
+                &*tx,
+                notifications::Note {
+                    user: thread.started_by,
+                    team: Some(thread.team_id),
+                    kind: "done",
+                    title: format!("@{handle} finished \"{}\"", thread.title),
+                    body: final_text.unwrap_or_default(),
+                    thread: Some(id),
+                    teammate: thread.teammate_id,
+                    routine: None,
+                },
+            )
+            .await?;
+        }
         let released = tx
             .execute(
                 "UPDATE threads SET state = 'idle', lease_owner = NULL, lease_expires_at = NULL,
@@ -498,6 +524,41 @@ impl Threads {
             memory::append(&*tx, id, &mut tree, memory_entries(&run.text, &run.events)).await?;
         }
         let event = insert_event(&*tx, id, &actor, kind, payload).await?;
+        // What the starter has to know about (TM-D10).
+        let note = match &ending {
+            Ending::Failed(error) => Some((
+                "failed",
+                format!("\"{}\" failed", thread.title),
+                error.clone(),
+            )),
+            Ending::BudgetStopped => Some((
+                "budget",
+                format!("\"{}\" used its token budget", thread.title),
+                "Raise its budget to let it go on.".to_owned(),
+            )),
+            Ending::AccessLost(why) => Some((
+                "access",
+                format!("\"{}\" paused: its starter lost access", thread.title),
+                why.clone(),
+            )),
+            _ => None,
+        };
+        if let Some((kind, title, body)) = note {
+            notifications::notify(
+                &*tx,
+                notifications::Note {
+                    user: thread.started_by,
+                    team: Some(thread.team_id),
+                    kind,
+                    title,
+                    body,
+                    thread: Some(id),
+                    teammate: thread.teammate_id,
+                    routine: None,
+                },
+            )
+            .await?;
+        }
         tx.execute(
             "UPDATE threads SET state = $3, lease_owner = NULL, lease_expires_at = NULL,
                     updated_at = clock_timestamp()

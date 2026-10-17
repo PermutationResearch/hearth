@@ -1,6 +1,9 @@
+import { useEffect, useRef } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { ApiError } from "../api";
-import { useMe, useSignOut } from "../queries";
+import { alertsOn, notificationLink } from "../pages/InboxPage";
+import { useInbox, useMe, useSignOut } from "../queries";
+import type { Inbox } from "../types";
 import { accountNav, nav, teamInPath, teamSwitchTarget } from "../routes";
 import { ErrorNote } from "./ErrorNote";
 
@@ -12,6 +15,8 @@ export function Shell() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const signOut = useSignOut();
+  const inbox = useInbox();
+  useBrowserAlerts(inbox.data);
   const teams = me.data?.teams ?? [];
   const inPath = teamInPath(pathname);
   const team = inPath ?? teams[0]?.slug;
@@ -60,6 +65,14 @@ export function Shell() {
         </nav>
         <div className="account">
           <nav aria-label="Account" className="nav">
+            <NavLink to="/inbox" aria-label={inbox.data?.unread ? `Inbox, ${inbox.data.unread} unread` : "Inbox"}>
+              Inbox
+              {!!inbox.data?.unread && (
+                <span className="count" aria-hidden="true">
+                  {inbox.data.unread}
+                </span>
+              )}
+            </NavLink>
             {accountNav.map((item) => (
               <NavLink key={item.label} to={item.to}>
                 {item.label}
@@ -89,4 +102,30 @@ export function Shell() {
       </main>
     </div>
   );
+}
+
+/** Show notifications that arrive while the console is open, if this
+ * browser opted in (InboxPage). The first load only notes what is there. */
+function useBrowserAlerts(inbox: Inbox | undefined) {
+  const seen = useRef<number | null>(null);
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!inbox) return;
+    const newest = inbox.items.reduce((max, n) => Math.max(max, n.id), 0);
+    if (seen.current === null) {
+      seen.current = newest;
+      return;
+    }
+    if (alertsOn()) {
+      for (const n of [...inbox.items].reverse()) {
+        if (n.id <= seen.current || n.read_at_unix != null) continue;
+        const shown = new Notification(n.title, { body: n.body, tag: `hearth-${n.id}` });
+        shown.onclick = () => {
+          window.focus();
+          navigate(notificationLink(n));
+        };
+      }
+    }
+    seen.current = Math.max(seen.current, newest);
+  }, [inbox, navigate]);
 }

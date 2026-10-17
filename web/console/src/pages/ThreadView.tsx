@@ -101,7 +101,10 @@ function Loaded({ t }: { t: Thread }) {
           {t.preamble && (
             <details className="told small">
               <summary>What @{t.teammate_handle ?? "the teammate"} was told as it started</summary>
-              <pre className="output">{t.preamble}</pre>
+              {/* Long: a named, focusable region, so a keyboard can scroll it. */}
+              <pre className="output" tabIndex={0} aria-label={`What @${t.teammate_handle ?? "the teammate"} was told`}>
+                {t.preamble}
+              </pre>
             </details>
           )}
           {t.routine_name && (
@@ -152,6 +155,7 @@ function Loaded({ t }: { t: Thread }) {
             key={`${item.kind}-${item.seq}-${item.kind === "call" ? item.id : ""}`}
             item={item}
             steer={steer}
+            team={t.team}
             onApprove={(call) => actions.approve.mutate(call)}
             onDeny={(call) => actions.deny.mutate(call)}
             deciding={actions.approve.isPending || actions.deny.isPending}
@@ -172,6 +176,7 @@ function Loaded({ t }: { t: Thread }) {
 
 type ItemProps = {
   steer: boolean;
+  team: string;
   onApprove: (call: string) => void;
   onDeny: (call: string) => void;
   deciding: boolean;
@@ -197,19 +202,54 @@ function ShownItem({ item, ...rest }: { item: Shown } & ItemProps) {
 function JournalItem({
   item,
   steer,
+  team,
   onApprove,
   onDeny,
   deciding,
 }: {
   item: Item;
   steer: boolean;
+  team: string;
   onApprove: (call: string) => void;
   onDeny: (call: string) => void;
   deciding: boolean;
 }) {
   switch (item.kind) {
     case "user":
-      return <li className="j-user">{item.text}</li>;
+      return (
+        <li className="j-user">
+          {item.to && item.to.length > 0 && (
+            <span className="j-to small">To {item.to.map((h) => `@${h}`).join(", ")} · </span>
+          )}
+          {item.text}
+        </li>
+      );
+    case "mention": {
+      const mate = (
+        <Link to={`/teammates/${encodeURIComponent(team)}/${encodeURIComponent(item.handle)}`}>@{item.handle}</Link>
+      );
+      return (
+        <li className="j-note small">
+          {item.reason ? (
+            <>
+              Could not ask {mate}: {item.reason}
+            </>
+          ) : (
+            <>
+              Asked {mate}
+              {item.thread ? (
+                <>
+                  {" "}
+                  · <Link to={`/threads/${encodeURIComponent(item.thread)}`}>its thread</Link>
+                </>
+              ) : (
+                " · waiting in its inbox"
+              )}
+            </>
+          )}
+        </li>
+      );
+    }
     case "agent":
       return (
         <li className="j-agent">
@@ -401,7 +441,10 @@ const END_LABEL = {
 
 function MessageForm({ t, onSend }: { t: Thread; onSend: (text: string) => Promise<unknown> }) {
   const [text, setText] = useState("");
-  const open = acceptsMessages(t.state);
+  // A message that opens with @handle goes to teammates, so it can be sent
+  // while this agent works (TM-D8).
+  const addressed = /^\s*@[a-z]/.test(text);
+  const open = acceptsMessages(t.state) || addressed;
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!text.trim()) return;
@@ -410,8 +453,8 @@ function MessageForm({ t, onSend }: { t: Thread; onSend: (text: string) => Promi
   }
   return (
     <form className="card" onSubmit={submit}>
-      <Field label="Message">
-        <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} disabled={!open} />
+      <Field label="Message" hint="start with @handle to hand it to a teammate instead">
+        <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} />
       </Field>
       <div className="button-row">
         <button type="submit" disabled={!open || !text.trim()}>

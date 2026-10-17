@@ -15,7 +15,8 @@ export type CallStatus =
   | "cancelled";
 
 export type Item =
-  | { kind: "user"; seq: number; text: string; at: number }
+  | { kind: "user"; seq: number; text: string; at: number; to?: string[] }
+  | { kind: "mention"; seq: number; handle: string; thread?: string; reason?: string }
   | { kind: "agent"; seq: number; text: string }
   | {
       kind: "call";
@@ -55,6 +56,18 @@ export function timeline(events: ThreadEvent[]): Item[] {
     switch (e.kind) {
       case "user.message":
         items.push({ kind: "user", seq: e.seq, text: str(p.text), at: e.at_unix });
+        break;
+      case "user.note": {
+        // Addressed to teammates: this thread's agent did not take it.
+        const to = Array.isArray(p.to) ? p.to.map(str) : [];
+        items.push({ kind: "user", seq: e.seq, text: str(p.text), at: e.at_unix, to });
+        break;
+      }
+      case "mention.sent":
+        items.push({ kind: "mention", seq: e.seq, handle: str(p.handle), thread: str(p.thread) || undefined });
+        break;
+      case "mention.refused":
+        items.push({ kind: "mention", seq: e.seq, handle: str(p.handle), reason: str(p.reason) });
         break;
       case "assistant.message": {
         if (str(p.text).trim()) items.push({ kind: "agent", seq: e.seq, text: str(p.text) });

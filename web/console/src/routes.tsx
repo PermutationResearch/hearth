@@ -1,6 +1,7 @@
 import type { RouteObject } from "react-router";
 import { Shell } from "./components/Shell";
 import { Audit } from "./pages/Audit";
+import { InboxPage } from "./pages/InboxPage";
 import { MachineDetail } from "./pages/MachineDetail";
 import { MachineThreads } from "./pages/MachineThreads";
 import { MachinesList } from "./pages/MachinesList";
@@ -32,6 +33,7 @@ export const routes: RouteObject[] = [
       { path: "papercuts/:team", element: <Papercuts /> },
       { path: "teams/:team", element: <Team /> },
       { path: "audit/:team", element: <Audit /> },
+      { path: "inbox", element: <InboxPage /> },
       { path: "account/security", element: <Security /> },
       { path: "account/ssh-keys", element: <SshKeys /> },
       { path: "*", element: <NotFound /> },

@@ -333,3 +333,27 @@ export interface TeammateFields {
   verify: string;
   token_budget: number;
 }
+
+export type NotificationKind = "approval" | "budget" | "failed" | "access" | "done" | "ask_failed" | "routine_paused";
+
+/** Something that needs or concerns the signed-in person. */
+export interface HearthNotification {
+  id: number;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  thread: string | null;
+  /** A teammate's handle. */
+  teammate: string | null;
+  routine: string | null;
+  team: string | null;
+  /** The machine a routine lives on. */
+  routine_machine: string | null;
+  created_at_unix: number;
+  read_at_unix: number | null;
+}
+
+export interface Inbox {
+  unread: number;
+  items: HearthNotification[];
+}

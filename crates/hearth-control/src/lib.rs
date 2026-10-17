@@ -20,6 +20,7 @@ pub mod http;
 pub mod ledger;
 pub mod memory;
 pub mod models;
+pub mod notifications;
 pub mod oidc;
 pub mod papercuts;
 pub mod principal;

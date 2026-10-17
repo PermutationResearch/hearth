@@ -839,15 +839,43 @@ async fn busy(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Result<b
         .get(0))
 }
 
+/// Pause a routine Hearth cannot fire, and tell the person it runs as and
+/// its creator (TM-D10).
 async fn pause(client: &impl tokio_postgres::GenericClient, id: Uuid, why: &str) -> Result<()> {
-    client
-        .execute(
+    let Some(row) = client
+        .query_opt(
             "UPDATE routines SET enabled = false, paused_reason = $2, next_due_at = NULL,
                     updated_at = clock_timestamp()
-              WHERE id = $1 AND removed_at IS NULL",
+              WHERE id = $1 AND removed_at IS NULL
+              RETURNING name, team_id, runs_as, created_by",
             &[&id, &clip(why)],
         )
+        .await?
+    else {
+        return Ok(());
+    };
+    let (name, team, runs_as, creator): (String, Uuid, Uuid, Uuid) =
+        (row.get(0), row.get(1), row.get(2), row.get(3));
+    let mut people = vec![runs_as];
+    if creator != runs_as {
+        people.push(creator);
+    }
+    for user in people {
+        crate::notifications::notify(
+            client,
+            crate::notifications::Note {
+                user,
+                team: Some(team),
+                kind: "routine_paused",
+                title: format!("Routine \"{name}\" paused"),
+                body: why.to_owned(),
+                thread: None,
+                teammate: None,
+                routine: Some(id),
+            },
+        )
         .await?;
+    }
     Ok(())
 }
 

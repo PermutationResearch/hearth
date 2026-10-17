@@ -391,7 +391,26 @@ impl Threads {
         handle: &str,
         ask: NewAsk,
     ) -> Result<Value> {
+        self.ask_from(control, who, team, handle, ask, Via::Person)
+            .await
+    }
+
+    /// An ask from a person, or from a thread where they mentioned the
+    /// teammate (`source`, TM-D8).
+    pub(super) async fn ask_from<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        handle: &str,
+        ask: NewAsk,
+        via: Via,
+    ) -> Result<Value> {
         let user = person(who)?;
+        let (source, via) = match via {
+            Via::Person => (None, "person"),
+            Via::Mention(thread) => (Some(thread), "mention"),
+        };
         let m = self
             .mate_for(control, who, team, handle, Action::AskTeammate)
             .await?;
@@ -403,21 +422,23 @@ impl Threads {
             other => other,
         };
         let client = self.inner.pool.get().await?;
-        let id: i64 = client
-            .query_one(
-                "INSERT INTO teammate_asks (teammate_id, asked_by, message, title)
-                 VALUES ($1, $2, $3, $4) RETURNING id",
-                &[&m.id, &user, &ask.message, &title],
-            )
-            .await?
-            .get(0);
+        let id = insert_ask(
+            &**client,
+            m.id,
+            user,
+            &ask.message,
+            title.as_deref(),
+            source,
+            via,
+        )
+        .await?;
         control
             .record_ok(
                 who,
                 Action::AskTeammate,
                 Some(m.team),
                 Some(m.machine),
-                json!({"teammate": m.id, "ask": id}),
+                json!({"teammate": m.id, "ask": id, "via": via, "thread": source}),
             )
             .await?;
         drop(client);
@@ -501,6 +522,16 @@ impl Threads {
         Ok(started)
     }
 
+    /// Start the teammate's next ask now, if it is free (the control plane
+    /// does this for an agent's ask_teammate).
+    pub async fn dispatch_teammate<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        mate: Uuid,
+    ) -> Result<bool> {
+        self.dispatch(control, mate).await
+    }
+
     /// Start the teammate's oldest waiting ask if it is free. An ask that
     /// cannot start (its asker lost access, the machine is gone) fails, and
     /// the next one gets its turn. True when a thread started.
@@ -539,6 +570,25 @@ impl Threads {
                 Err(e @ (Error::Denied(_) | Error::NotFound(_) | Error::Invalid(_))) => {
                     let detail: String = e.to_string().chars().take(500).collect();
                     set_state(&self.inner.pool, ask.id, "failed", Some(&detail)).await?;
+                    // A person who asked hears of it; an agent's ask_teammate
+                    // reads the failure itself.
+                    if ask.via != "agent" {
+                        let client = self.inner.pool.get().await?;
+                        crate::notifications::notify(
+                            &**client,
+                            crate::notifications::Note {
+                                user: ask.asked_by,
+                                team: Some(m.team),
+                                kind: "ask_failed",
+                                title: format!("@{} could not start your ask", m.handle),
+                                body: format!("\"{}\": {detail}", one_line(&ask.message, 120)),
+                                thread: None,
+                                teammate: Some(m.id),
+                                routine: None,
+                            },
+                        )
+                        .await?;
+                    }
                 }
                 Err(e) => {
                     set_state(&self.inner.pool, ask.id, "queued", None).await?;
@@ -568,7 +618,7 @@ impl Threads {
         }
         let Some(row) = tx
             .query_opt(
-                "SELECT id, asked_by, message, title FROM teammate_asks
+                "SELECT id, asked_by, message, title, via FROM teammate_asks
                   WHERE teammate_id = $1 AND state = 'queued' ORDER BY id LIMIT 1 FOR UPDATE",
                 &[&m.id],
             )
@@ -581,6 +631,7 @@ impl Threads {
             asked_by: row.get(1),
             message: row.get(2),
             title: row.get(3),
+            via: row.get(4),
         };
         tx.execute(
             "UPDATE teammate_asks SET state = 'starting', started_at = clock_timestamp()
@@ -612,7 +663,10 @@ impl Threads {
             .await?
             .ok_or_else(|| Error::NotFound(format!("@{}'s home machine was deleted", m.handle)))?;
         let (team, machine): (String, String) = (names.get(0), names.get(1));
-        let preamble = preamble(&**client, m).await?;
+        let mut preamble = preamble(&**client, m).await?;
+        if let Some(ask) = ask {
+            preamble.push_str(&source_context(&**client, ask).await?);
+        }
         drop(client);
         self.create_from(
             control,
@@ -684,11 +738,405 @@ impl Threads {
     }
 }
 
+impl Threads {
+    /// A person's message to a thread named teammates (TM-D8): hand each an
+    /// ask from that thread, and record in it what became of each.
+    pub(super) async fn hand_mentions<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        thread: &super::Thread,
+        text: &str,
+        mates: &[Mate],
+    ) -> Result<()> {
+        for m in mates {
+            let asked = self
+                .ask_from(
+                    control,
+                    who,
+                    &thread.team,
+                    &m.handle,
+                    NewAsk {
+                        message: text.to_owned(),
+                        title: None,
+                    },
+                    Via::Mention(thread.id),
+                )
+                .await;
+            let (kind, payload) = match asked {
+                Ok(ask) => (
+                    "mention.sent",
+                    json!({"handle": m.handle, "ask": ask["id"], "state": ask["state"],
+                           "thread": ask["thread"]["id"]}),
+                ),
+                Err(e) => (
+                    "mention.refused",
+                    json!({"handle": m.handle, "reason": e.to_string()}),
+                ),
+            };
+            self.append(thread.id, &Principal::System, kind, payload)
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// The live teammates of a team among these handles, in order.
+    pub(super) async fn live_mates(&self, team: Uuid, handles: &[String]) -> Result<Vec<Mate>> {
+        let client = self.inner.pool.get().await?;
+        let mut out = Vec::new();
+        for h in handles {
+            match mate_by_handle(&**client, team, h).await {
+                Ok(m) => out.push(m),
+                Err(Error::NotFound(_)) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(out)
+    }
+
+    /// `ask_teammate` and `teammate_result` (TM-D9): an agent hands a
+    /// teammate work, as the person its thread acts for, and reads the answer.
+    pub(super) async fn teammate_tool(
+        &self,
+        thread: &super::Thread,
+        tool: &str,
+        args: &Value,
+        cancelled: &mut tokio::sync::watch::Receiver<Option<Principal>>,
+    ) -> Result<crate::tools::Outcome> {
+        use crate::tools::Outcome;
+        match tool {
+            "ask_teammate" => {
+                let handle = args["handle"].as_str().unwrap_or("");
+                let message = args["message"].as_str().unwrap_or("");
+                check_message(message)?;
+                let client = self.inner.pool.get().await?;
+                let m = mate_by_handle(&**client, thread.team_id, handle).await?;
+                let chain = self.ask_chain(thread).await?;
+                if chain.contains(&m.id) {
+                    return Err(Error::Conflict(format!(
+                        "@{} is already part of this chain of asks; asking it would wait on itself",
+                        m.handle
+                    )));
+                }
+                if chain.len() >= MAX_CHAIN {
+                    return Err(Error::Conflict(format!(
+                        "asks go at most {MAX_CHAIN} teammates deep"
+                    )));
+                }
+                let machine: String = client
+                    .query_opt("SELECT name FROM machines WHERE id = $1", &[&m.machine])
+                    .await?
+                    .map(|r| r.get(0))
+                    .ok_or_else(|| {
+                        Error::NotFound(format!("@{}'s home machine was deleted", m.handle))
+                    })?;
+                let starter = thread.starter();
+                let access = self.access()?;
+                access
+                    .allowed(&starter, &thread.team, &machine, Action::AskTeammate)
+                    .await?;
+                let id = insert_ask(
+                    &**client,
+                    m.id,
+                    thread.started_by,
+                    message,
+                    None,
+                    Some(thread.id),
+                    "agent",
+                )
+                .await?;
+                drop(client);
+                access
+                    .record(
+                        &starter,
+                        Action::AskTeammate,
+                        m.team,
+                        m.machine,
+                        json!({"teammate": m.id, "ask": id, "via": "agent", "thread": thread.id}),
+                    )
+                    .await?;
+                access.dispatch_teammate(m.id).await?;
+                let report = self.wait_ask(id, &m.handle, ASK_WAIT, cancelled).await?;
+                Ok(Outcome::ok(format!(
+                    "Asked @{} (ask {id}). {report}",
+                    m.handle
+                )))
+            }
+            "teammate_result" => {
+                let id = args["ask"]
+                    .as_i64()
+                    .ok_or_else(|| Error::Invalid("ask is the number ask_teammate gave".into()))?;
+                let client = self.inner.pool.get().await?;
+                let handle: String = client
+                    .query_opt(
+                        "SELECT m.handle FROM teammate_asks a JOIN teammates m ON m.id = a.teammate_id
+                          WHERE a.id = $1 AND a.source_thread = $2",
+                        &[&id, &thread.id],
+                    )
+                    .await?
+                    .map(|r| r.get(0))
+                    .ok_or_else(|| Error::NotFound(format!("this thread made no ask {id}")))?;
+                drop(client);
+                let wait = std::time::Duration::from_secs(
+                    args["wait_secs"]
+                        .as_u64()
+                        .unwrap_or(0)
+                        .min(ASK_WAIT.as_secs()),
+                );
+                Ok(Outcome::ok(
+                    self.wait_ask(id, &handle, wait, cancelled).await?,
+                ))
+            }
+            other => Err(Error::Internal(format!("no teammate tool {other}"))),
+        }
+    }
+
+    /// Wait for an ask's thread to end its turn (or need a person), up to
+    /// `timeout`, and say how it stands.
+    async fn wait_ask(
+        &self,
+        ask: i64,
+        handle: &str,
+        timeout: std::time::Duration,
+        cancelled: &mut tokio::sync::watch::Receiver<Option<Principal>>,
+    ) -> Result<String> {
+        let deadline = std::time::Instant::now() + timeout;
+        loop {
+            let row = self
+                .inner
+                .pool
+                .get()
+                .await?
+                .query_one(
+                    "SELECT a.state, a.detail, t.id, t.state FROM teammate_asks a
+                       LEFT JOIN threads t ON t.teammate_ask_id = a.id WHERE a.id = $1",
+                    &[&ask],
+                )
+                .await?;
+            let (state, detail, thread, thread_state): (
+                String,
+                Option<String>,
+                Option<Uuid>,
+                Option<String>,
+            ) = (row.get(0), row.get(1), row.get(2), row.get(3));
+            match (state.as_str(), thread, thread_state.as_deref()) {
+                ("cancelled" | "failed", _, _) => {
+                    return Ok(format!(
+                        "It did not start: {}",
+                        detail.unwrap_or_else(|| state.clone())
+                    ));
+                }
+                ("started", Some(t), Some(s)) if s != "running" => {
+                    return Ok(format!("Its thread {t}: {}", self.report(t).await?));
+                }
+                _ if std::time::Instant::now() >= deadline => {
+                    return Ok(match thread {
+                        Some(t) => format!(
+                            "It is still working (thread {t}); read its answer later with teammate_result (ask {ask})."
+                        ),
+                        None => format!(
+                            "It waits in @{handle}'s inbox behind other work; read its answer later with teammate_result (ask {ask})."
+                        ),
+                    });
+                }
+                _ => {}
+            }
+            tokio::select! {
+                _ = tokio::time::sleep(std::time::Duration::from_millis(300)) => {}
+                _ = super::wait_cancelled(cancelled) => return Ok("Stopped waiting.".into()),
+            }
+        }
+    }
+
+    /// The teammates whose work this thread is part of: through subagents up
+    /// to their parent, and through asks to the thread that made them.
+    async fn ask_chain(&self, thread: &super::Thread) -> Result<Vec<Uuid>> {
+        let client = self.inner.pool.get().await?;
+        let mut out = Vec::new();
+        let mut current = Some(thread.id);
+        for _ in 0..16 {
+            let Some(id) = current else { break };
+            let row = client
+                .query_one(
+                    "SELECT parent_thread_id, teammate_id,
+                            (SELECT source_thread FROM teammate_asks a WHERE a.id = threads.teammate_ask_id)
+                       FROM threads WHERE id = $1",
+                    &[&id],
+                )
+                .await?;
+            let (parent, mate, source): (Option<Uuid>, Option<Uuid>, Option<Uuid>) =
+                (row.get(0), row.get(1), row.get(2));
+            if let Some(mate) = mate
+                && !out.contains(&mate)
+            {
+                out.push(mate);
+            }
+            current = parent.or(source);
+        }
+        Ok(out)
+    }
+}
+
+/// Where a person's ask came from.
+pub(super) enum Via {
+    /// Asked directly (the Ask box, the CLI, the API).
+    Person,
+    /// Mentioned in a message to this thread (TM-D8).
+    Mention(Uuid),
+}
+
+/// How long ask_teammate waits for an answer; teammate_result waits at most
+/// this long too.
+const ASK_WAIT: std::time::Duration = std::time::Duration::from_secs(600);
+/// How many teammates deep a chain of asks may go.
+const MAX_CHAIN: usize = 4;
+
+async fn insert_ask(
+    client: &impl tokio_postgres::GenericClient,
+    mate: Uuid,
+    asked_by: Uuid,
+    message: &str,
+    title: Option<&str>,
+    source: Option<Uuid>,
+    via: &str,
+) -> Result<i64> {
+    Ok(client
+        .query_one(
+            "INSERT INTO teammate_asks (teammate_id, asked_by, message, title, source_thread, via)
+             VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+            &[&mate, &asked_by, &message, &title, &source, &via],
+        )
+        .await?
+        .get(0))
+}
+
+/// What a teammate's thread is told about the thread an ask came from.
+async fn source_context(client: &impl tokio_postgres::GenericClient, ask: i64) -> Result<String> {
+    let Some(row) = client
+        .query_opt(
+            "SELECT a.via, t.title,
+                    (SELECT e.payload->>'text' FROM thread_events e
+                      WHERE e.thread_id = t.id AND e.kind = 'assistant.message'
+                        AND coalesce(e.payload->>'text', '') <> ''
+                      ORDER BY e.seq DESC LIMIT 1)
+               FROM teammate_asks a JOIN threads t ON t.id = a.source_thread WHERE a.id = $1",
+            &[&ask],
+        )
+        .await?
+    else {
+        return Ok(String::new());
+    };
+    let (via, title, answer): (String, String, Option<String>) =
+        (row.get(0), row.get(1), row.get(2));
+    let who = if via == "agent" {
+        "the agent of the thread"
+    } else {
+        "a person in the thread"
+    };
+    let mut out = format!("\n\nThis ask came from {who} \"{title}\".");
+    if let Some(answer) = answer {
+        out.push_str(&format!(
+            " Its latest answer there: {}",
+            one_line(&answer, SOURCE_CHARS)
+        ));
+    }
+    Ok(out)
+}
+
+const SOURCE_CHARS: usize = 600;
+
+/// The handles a message mentions, in order and once each: `@name` as a
+/// word, outside code spans and blocks (TM-D8).
+pub(super) fn mentioned(text: &str) -> Vec<String> {
+    let prose = without_code(text);
+    let chars: Vec<char> = prose.chars().collect();
+    let mut out: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let starts_word = i == 0
+            || !(chars[i - 1].is_alphanumeric()
+                || matches!(chars[i - 1], '_' | '@' | '.' | '/' | '-'));
+        if chars[i] != '@' || !starts_word {
+            i += 1;
+            continue;
+        }
+        let mut j = i + 1;
+        while j < chars.len()
+            && (chars[j].is_ascii_lowercase() || chars[j].is_ascii_digit() || chars[j] == '-')
+        {
+            j += 1;
+        }
+        let handle: String = chars[i + 1..j]
+            .iter()
+            .collect::<String>()
+            .trim_end_matches('-')
+            .to_owned();
+        let ends_word = j >= chars.len() || !(chars[j].is_alphanumeric() || chars[j] == '_');
+        if ends_word
+            && handle.len() <= 31
+            && handle.starts_with(|c: char| c.is_ascii_lowercase())
+            && !out.contains(&handle)
+        {
+            out.push(handle);
+        }
+        i = j.max(i + 1);
+    }
+    out
+}
+
+/// The handles a message opens with ("@a, @b: …"): it is addressed to them.
+pub(super) fn leading(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = text.trim_start();
+    while let Some(after) = rest.strip_prefix('@') {
+        let end = after
+            .find(|c: char| !(c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'))
+            .unwrap_or(after.len());
+        let handle = &after[..end];
+        if handle.is_empty() || !handle.starts_with(|c: char| c.is_ascii_lowercase()) {
+            break;
+        }
+        out.push(handle.to_owned());
+        rest = after[end..]
+            .trim_start_matches(|c: char| c.is_whitespace() || matches!(c, ',' | ':' | ';'));
+    }
+    out
+}
+
+/// The text with code blocks and spans blanked out.
+fn without_code(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut fenced = false;
+    for line in text.split_inclusive('\n') {
+        let fence = line.trim_start().starts_with("```") || line.trim_start().starts_with("~~~");
+        if fence {
+            fenced = !fenced;
+            out.push('\n');
+            continue;
+        }
+        if fenced {
+            out.push('\n');
+            continue;
+        }
+        let mut in_span = false;
+        for c in line.chars() {
+            if c == '`' {
+                in_span = !in_span;
+                out.push(' ');
+            } else {
+                out.push(if in_span { ' ' } else { c });
+            }
+        }
+    }
+    out
+}
+
 struct Claimed {
     id: i64,
     asked_by: Uuid,
     message: String,
     title: Option<String>,
+    via: String,
 }
 
 /// What a teammate's thread is told about itself as it starts (TM-D3,
