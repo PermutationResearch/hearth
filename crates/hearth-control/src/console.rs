@@ -1,0 +1,135 @@
+//! Serving the web console: the copy embedded at build time, or a directory
+//! named by `console_dir`. Paths without a file extension fall back to
+//! `index.html` (client-side routes). Every response carries a strict
+//! Content-Security-Policy: scripts, styles and connections from this origin
+//! only, no framing.
+
+use std::path::{Component, Path, PathBuf};
+
+use axum::http::{HeaderValue, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use include_dir::{Dir, include_dir};
+
+static EMBEDDED: Dir<'static> = include_dir!("$HEARTH_CONSOLE_DIST");
+
+pub const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; \
+                       font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; \
+                       frame-ancestors 'none'; form-action 'self'";
+
+pub enum Console {
+    Embedded,
+    Dir(PathBuf),
+}
+
+impl Console {
+    pub fn serve(&self, path: &str) -> Response {
+        let Some(relative) = clean(path) else {
+            return not_found();
+        };
+        let found = self.read(&relative).or_else(|| {
+            // A client-side route such as /machines/acme/dev has no extension.
+            let last = relative.rsplit('/').next().unwrap_or("");
+            if last.contains('.') {
+                None
+            } else {
+                self.read("index.html")
+                    .map(|(_, bytes)| ("index.html".to_string(), bytes))
+            }
+        });
+        match found {
+            Some((name, bytes)) => respond(&name, bytes),
+            None => not_found(),
+        }
+    }
+
+    fn read(&self, relative: &str) -> Option<(String, Vec<u8>)> {
+        let relative = if relative.is_empty() {
+            "index.html"
+        } else {
+            relative
+        };
+        match self {
+            Console::Embedded => EMBEDDED
+                .get_file(relative)
+                .map(|f| (relative.to_string(), f.contents().to_vec())),
+            Console::Dir(root) => {
+                let root = root.canonicalize().ok()?;
+                let full = root.join(relative).canonicalize().ok()?;
+                // Also catches symlinks that point out of the directory.
+                if !full.starts_with(&root) || !full.is_file() {
+                    return None;
+                }
+                std::fs::read(&full)
+                    .ok()
+                    .map(|bytes| (relative.to_string(), bytes))
+            }
+        }
+    }
+}
+
+/// The request path as a relative file path, or `None` if it tries to leave
+/// the console's directory or is otherwise not a plain path.
+fn clean(path: &str) -> Option<String> {
+    if path.contains('\\') || path.contains('\0') {
+        return None;
+    }
+    let mut parts = Vec::new();
+    for component in Path::new(path.trim_start_matches('/')).components() {
+        match component {
+            Component::Normal(p) => parts.push(p.to_str()?.to_string()),
+            Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    Some(parts.join("/"))
+}
+
+fn respond(name: &str, bytes: Vec<u8>) -> Response {
+    let content_type = match name.rsplit('.').next().unwrap_or("") {
+        "html" => "text/html; charset=utf-8",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "json" | "map" => "application/json",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "ico" => "image/x-icon",
+        "woff2" => "font/woff2",
+        "txt" => "text/plain; charset=utf-8",
+        _ => "application/octet-stream",
+    };
+    // Vite fingerprints everything under assets/; index.html must always be
+    // fetched fresh so a new build is picked up.
+    let cache = if name.starts_with("assets/") {
+        "public, max-age=31536000, immutable"
+    } else {
+        "no-cache"
+    };
+    let mut response = (StatusCode::OK, bytes).into_response();
+    let headers = response.headers_mut();
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
+    security_headers(headers);
+    response
+}
+
+fn not_found() -> Response {
+    let mut response = (StatusCode::NOT_FOUND, "Not found").into_response();
+    security_headers(response.headers_mut());
+    response
+}
+
+fn security_headers(headers: &mut axum::http::HeaderMap) {
+    headers.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(CSP),
+    );
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("same-origin"),
+    );
+    headers.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+}

@@ -54,6 +54,10 @@ pub struct Config {
     /// `idle_stop_minutes` without an open tunnel (default 30).
     #[serde(default = "default_idle_sweep")]
     pub idle_sweep_secs: u64,
+    /// Serve the web console from this directory instead of the copy built
+    /// into the binary (development, or a customised console).
+    #[serde(default)]
+    pub console_dir: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

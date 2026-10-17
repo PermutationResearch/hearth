@@ -3,7 +3,8 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use hearth_control::auth::Auth;
-use hearth_control::http::{self, App};
+use hearth_control::console::Console;
+use hearth_control::http::{self, App, Web};
 use hearth_control::oidc::Oidc;
 
 use hearth_control::config::Config;
@@ -241,7 +242,12 @@ async fn serve(config: &Config) -> Result<()> {
         config.instance_admins.clone(),
         config.session_hours,
     );
-    let app = Arc::new(App { control, auth });
+    let console = match &config.console_dir {
+        Some(dir) => Console::Dir(dir.clone()),
+        None => Console::Embedded,
+    };
+    let web = Web::from_public_url(public_url, console)?;
+    let app = Arc::new(App { control, auth, web });
     let sweeper = app.clone();
     let every = std::time::Duration::from_secs(config.idle_sweep_secs.max(1));
     tokio::spawn(async move {

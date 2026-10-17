@@ -133,26 +133,48 @@ impl<P: IdentityProvider> Auth<P> {
             .await
     }
 
-    /// Step 2. Returns where to send the browser: the CLI's loopback.
-    pub async fn finish_login(&self, state: &str, code: &str) -> Result<String> {
+    /// Browser sign-in, step 1. `return_to` is where the console wants to be
+    /// after sign-in: a path on this site, never another site.
+    pub async fn start_web_login(&self, return_to: &str) -> Result<String> {
+        check_return_to(return_to)?;
+        let state = random_token(32)?;
+        let nonce = random_token(32)?;
+        let verifier = random_token(48)?;
+        let client = self.pool.get().await?;
+        client
+            .execute(
+                "INSERT INTO login_requests (state, nonce, idp_code_verifier, kind, web_return_to, expires_at)
+                 VALUES ($1, $2, $3, 'web', $4, clock_timestamp() + make_interval(mins => $5))",
+                &[&state, &nonce, &verifier, &return_to, &LOGIN_MINUTES],
+            )
+            .await?;
+        self.provider
+            .authorize_url(&state, &nonce, &pkce_challenge(&verifier))
+            .await
+    }
+
+    /// Step 2. For a CLI login, returns the CLI's loopback URL with a one-time
+    /// code; for a browser login, creates the web session directly.
+    pub async fn finish_login(
+        &self,
+        state: &str,
+        code: &str,
+        user_agent: Option<&str>,
+    ) -> Result<Finished> {
         let client = self.pool.get().await?;
         // Consumed whether or not the rest succeeds: a callback replays never.
         let row = client
             .query_opt(
                 "UPDATE login_requests SET consumed_at = clock_timestamp()
                  WHERE state = $1 AND consumed_at IS NULL AND expires_at > clock_timestamp()
-                 RETURNING nonce, idp_code_verifier, cli_redirect_uri, cli_state, cli_code_challenge",
+                 RETURNING nonce, idp_code_verifier, kind, cli_redirect_uri, cli_state,
+                           cli_code_challenge, web_return_to",
                 &[&state],
             )
             .await?
             .ok_or_else(|| Error::Denied("unknown, expired or already used login".into()))?;
-        let (nonce, verifier, redirect, cli_state, challenge): (
-            String,
-            String,
-            String,
-            String,
-            String,
-        ) = (row.get(0), row.get(1), row.get(2), row.get(3), row.get(4));
+        let (nonce, verifier, kind): (String, String, String) =
+            (row.get(0), row.get(1), row.get(2));
 
         let identity = self.provider.complete(code, &verifier, &nonce).await?;
         if identity.issuer.trim_end_matches('/') != self.issuer {
@@ -160,6 +182,16 @@ impl<P: IdentityProvider> Auth<P> {
         }
         let user = upsert_user(&client, &identity).await?;
 
+        if kind == "web" {
+            let return_to: String = row.get(6);
+            let session = self
+                .create_session(&client, user, SessionKind::Web, user_agent)
+                .await?;
+            return Ok(Finished::Web { session, return_to });
+        }
+
+        let (redirect, cli_state, challenge): (String, String, String) =
+            (row.get(3), row.get(4), row.get(5));
         let login_code = random_token(32)?;
         client
             .execute(
@@ -177,7 +209,45 @@ impl<P: IdentityProvider> Auth<P> {
         url.query_pairs_mut()
             .append_pair("code", &login_code)
             .append_pair("state", &cli_state);
-        Ok(url.to_string())
+        Ok(Finished::Cli {
+            redirect: url.to_string(),
+        })
+    }
+
+    async fn create_session(
+        &self,
+        client: &deadpool_postgres::Object,
+        user: Uuid,
+        kind: SessionKind,
+        user_agent: Option<&str>,
+    ) -> Result<Session> {
+        let token = random_token(32)?;
+        let row = client
+            .query_one(
+                "INSERT INTO sessions (id, user_id, token_sha256, expires_at, user_agent, kind)
+                 VALUES ($1, $2, $3, clock_timestamp() + make_interval(hours => $4), $5, $6)
+                 RETURNING extract(epoch FROM expires_at)::bigint,
+                           (SELECT email FROM users WHERE id = $2)",
+                &[
+                    &Uuid::new_v4(),
+                    &user,
+                    &sha256_hex(&token),
+                    &self.session_hours,
+                    &user_agent,
+                    &kind.as_str(),
+                ],
+            )
+            .await?;
+        Ok(Session {
+            token,
+            expires_at_unix: row.get(0),
+            user_id: user,
+            email: row.get(1),
+        })
+    }
+
+    pub fn session_seconds(&self) -> i64 {
+        i64::from(self.session_hours) * 3600
     }
 
     /// Step 3. A one-time code plus the CLI's PKCE verifier becomes a session.
@@ -205,43 +275,25 @@ impl<P: IdentityProvider> Auth<P> {
                 "code_verifier does not match this login".into(),
             ));
         }
-        let token = random_token(32)?;
-        let row = client
-            .query_one(
-                "INSERT INTO sessions (id, user_id, token_sha256, expires_at, user_agent)
-                 VALUES ($1, $2, $3, clock_timestamp() + make_interval(hours => $4), $5)
-                 RETURNING extract(epoch FROM expires_at)::bigint,
-                           (SELECT email FROM users WHERE id = $2)",
-                &[
-                    &Uuid::new_v4(),
-                    &user,
-                    &sha256_hex(&token),
-                    &self.session_hours,
-                    &user_agent,
-                ],
-            )
-            .await?;
-        Ok(Session {
-            token,
-            expires_at_unix: row.get(0),
-            user_id: user,
-            email: row.get(1),
-        })
+        self.create_session(&client, user, SessionKind::Cli, user_agent)
+            .await
     }
 
-    /// The principal behind a bearer token, or `Denied`.
-    pub async fn authenticate(&self, token: &str) -> Result<Principal> {
-        Ok(self.me(token).await?.principal())
+    /// The principal behind a session token of the given kind, or `Denied`.
+    /// A CLI token is not accepted as a cookie, nor a web token as a bearer.
+    pub async fn authenticate(&self, token: &str, kind: SessionKind) -> Result<Principal> {
+        Ok(self.me(token, kind).await?.principal())
     }
 
-    pub async fn me(&self, token: &str) -> Result<Me> {
+    pub async fn me(&self, token: &str, kind: SessionKind) -> Result<Me> {
         let client = self.pool.get().await?;
         let row = client
             .query_opt(
                 "SELECT u.id, u.email, u.display_name, u.oidc_issuer, u.oidc_subject
                  FROM sessions s JOIN users u ON u.id = s.user_id
-                 WHERE s.token_sha256 = $1 AND s.revoked_at IS NULL AND s.expires_at > clock_timestamp()",
-                &[&sha256_hex(token)],
+                 WHERE s.token_sha256 = $1 AND s.kind = $2
+                   AND s.revoked_at IS NULL AND s.expires_at > clock_timestamp()",
+                &[&sha256_hex(token), &kind.as_str()],
             )
             .await?
             .ok_or_else(|| Error::Denied("not signed in, or the session expired".into()))?;
@@ -265,6 +317,56 @@ impl<P: IdentityProvider> Auth<P> {
             )
             .await?;
         Ok(())
+    }
+}
+
+/// How a session was created, and so where it is accepted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SessionKind {
+    /// `hearth login`: sent as `Authorization: Bearer`.
+    Cli,
+    /// Browser sign-in: sent as the `hearth_session` cookie, and only with
+    /// a matching Origin and CSRF header on anything that changes state.
+    Web,
+}
+
+impl SessionKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SessionKind::Cli => "cli",
+            SessionKind::Web => "web",
+        }
+    }
+}
+
+pub enum Finished {
+    Cli { redirect: String },
+    Web { session: Session, return_to: String },
+}
+
+/// The CSRF token for a web session: derived from the session secret, so it
+/// needs no storage, and the hash kept in the database cannot produce it. The
+/// console reads it from `/api/v1/csrf` (same origin only) and sends it back
+/// as `X-Hearth-CSRF`.
+pub fn csrf_token(session_token: &str) -> String {
+    sha256_hex(&format!("hearth-csrf:{session_token}"))
+}
+
+/// Where a browser may be sent after sign-in: a path on this site. Refuses
+/// `//host`, `/\\host` (both read as another host by browsers), schemes and
+/// control characters.
+pub fn check_return_to(path: &str) -> Result<()> {
+    let ok = path.starts_with('/')
+        && !path.starts_with("//")
+        && !path.starts_with("/\\")
+        && path.len() <= 2048
+        && !path.chars().any(|c| c.is_control() || c == '\\');
+    if ok {
+        Ok(())
+    } else {
+        Err(Error::Invalid(format!(
+            "return_to {path:?} must be a path on this site"
+        )))
     }
 }
 

@@ -6,6 +6,7 @@
 //! `host=/var/run/postgresql dbname=postgres`. `scripts/lima-dev.sh` sets it.
 #![allow(dead_code)]
 
+pub mod harness;
 pub mod idp;
 
 use std::path::PathBuf;

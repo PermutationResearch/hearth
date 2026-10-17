@@ -1,0 +1,264 @@
+//! An HTTP harness: the real router, real Postgres, the in-process
+//! `hearth-host` behind `FakeRpc`, and `FakeIdp` signing real ID tokens.
+
+use std::sync::Arc;
+
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Request, StatusCode, header};
+use hearth_control::auth::Auth;
+use hearth_control::config::AdminRef;
+use hearth_control::console::Console;
+use hearth_control::http::{App, Web, router};
+use hearth_control::principal::Principal;
+use hearth_control::secret::pkce_challenge;
+use hearth_control::service::{Control, HostEnrollment};
+use http_body_util::BodyExt;
+use serde_json::{Value, json};
+use tower::ServiceExt;
+
+use super::idp::{FakeIdp, ISSUER, Signer, claims, sign};
+use super::{FakeRpc, TempDir, TestDb};
+
+/// Where the control plane is served in these tests.
+pub const ORIGIN: &str = "http://control.test";
+
+pub const CLI_VERIFIER: &str = "cli-verifier-0123456789-abcdefghijklmnopqrstuvwxyz";
+pub const CLI_REDIRECT: &str = "http://127.0.0.1:43123/callback";
+
+pub struct Harness {
+    pub db: TestDb,
+    pub keys: TempDir,
+    pub app: Arc<App<FakeRpc, FakeIdp>>,
+    pub router: Router,
+}
+
+impl Harness {
+    pub async fn new() -> Harness {
+        Self::with_console(Console::Embedded).await
+    }
+
+    pub async fn with_console(console: Console) -> Harness {
+        let db = TestDb::new().await;
+        let keys = TempDir::new();
+        let ca = hearth_control::sshca::SshCa::ensure(&keys.0.join("user_ca")).unwrap();
+        let control = Control::new(db.pool.clone(), FakeRpc::new()).with_ssh_ca(ca);
+        control
+            .enroll_host(
+                &Principal::LocalAdmin,
+                &HostEnrollment {
+                    name: "h1".into(),
+                    ssh_user: "root".into(),
+                    ssh_address: "127.0.0.1".into(),
+                    ssh_port: 22,
+                    ssh_host_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHostKeyForTests0123456789"
+                        .into(),
+                    region: "local".into(),
+                    arch: "aarch64".into(),
+                },
+            )
+            .await
+            .unwrap();
+        let auth = Auth::new(
+            db.pool.clone(),
+            FakeIdp::new(),
+            ISSUER,
+            vec![AdminRef {
+                subject: "root-admin".into(),
+            }],
+            12,
+        );
+        let web = Web::from_public_url(ORIGIN, console).unwrap();
+        let app = Arc::new(App { control, auth, web });
+        let router = router(app.clone());
+        Harness {
+            db,
+            keys,
+            app,
+            router,
+        }
+    }
+
+    pub async fn call(
+        &self,
+        method: &str,
+        uri: &str,
+        token: Option<&str>,
+        body: Option<Value>,
+    ) -> (StatusCode, Value, Option<String>) {
+        let mut req = Request::builder().method(method).uri(uri);
+        if let Some(t) = token {
+            req = req.header(header::AUTHORIZATION, format!("Bearer {t}"));
+        }
+        let req = match body {
+            Some(b) => req
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(b.to_string())),
+            None => req.body(Body::empty()),
+        }
+        .unwrap();
+        let resp = self.router.clone().oneshot(req).await.unwrap();
+        let status = resp.status();
+        let location = resp
+            .headers()
+            .get(header::LOCATION)
+            .map(|v| v.to_str().unwrap().to_string());
+        let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+        let value = serde_json::from_slice(&bytes)
+            .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&bytes).into()));
+        (status, value, location)
+    }
+
+    /// Like `call`, with arbitrary request headers, returning the response
+    /// headers too.
+    pub async fn send(
+        &self,
+        method: &str,
+        uri: &str,
+        headers: &[(&str, &str)],
+        body: Option<Value>,
+    ) -> (StatusCode, Value, axum::http::HeaderMap) {
+        let mut req = Request::builder().method(method).uri(uri);
+        for (name, value) in headers {
+            req = req.header(*name, *value);
+        }
+        let req = match body {
+            Some(b) => req
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(b.to_string())),
+            None => req.body(Body::empty()),
+        }
+        .unwrap();
+        let resp = self.router.clone().oneshot(req).await.unwrap();
+        let status = resp.status();
+        let headers = resp.headers().clone();
+        let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+        let value = serde_json::from_slice(&bytes)
+            .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&bytes).into()));
+        (status, value, headers)
+    }
+
+    /// Browser sign-in for `subject`, returning the session cookie's value,
+    /// the full Set-Cookie header and where the browser was sent.
+    pub async fn web_login(&self, subject: &str, return_to: &str) -> (String, String, String) {
+        let uri = format!(
+            "/auth/web/login?return_to={}",
+            url::form_urlencoded::byte_serialize(return_to.as_bytes()).collect::<String>()
+        );
+        let (status, body, _) = self.send("GET", &uri, &[], None).await;
+        assert_eq!(status, StatusCode::SEE_OTHER, "{body}");
+        let (state, nonce, _) = self.app.auth.provider.last_authorize();
+        self.app
+            .auth
+            .provider
+            .issue("idp-code", sign(&claims(subject, &nonce), Signer::Provider));
+        let (status, body, headers) = self
+            .send(
+                "GET",
+                &format!("/auth/callback?code=idp-code&state={state}"),
+                &[],
+                None,
+            )
+            .await;
+        assert_eq!(status, StatusCode::SEE_OTHER, "{body}");
+        let set_cookie = headers
+            .get(header::SET_COOKIE)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        let token = set_cookie
+            .split(';')
+            .next()
+            .unwrap()
+            .strip_prefix("hearth_session=")
+            .unwrap()
+            .to_string();
+        let location = headers
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        (token, set_cookie, location)
+    }
+
+    pub fn login_uri(redirect: &str) -> String {
+        let mut url = url::Url::parse("http://control.test/auth/login").unwrap();
+        url.query_pairs_mut()
+            .append_pair("redirect_uri", redirect)
+            .append_pair("state", "cli-state-1")
+            .append_pair("code_challenge", &pkce_challenge(CLI_VERIFIER))
+            .append_pair("code_challenge_method", "S256");
+        format!("{}?{}", url.path(), url.query().unwrap())
+    }
+
+    /// Steps 1 and 2: returns the provider state and the CLI's loopback URL.
+    pub async fn sign_in_at_provider(
+        &self,
+        subject: &str,
+        signer: Signer,
+        nonce_override: Option<&str>,
+    ) -> (String, (StatusCode, Value, Option<String>)) {
+        let (status, _, location) = self
+            .call("GET", &Self::login_uri(CLI_REDIRECT), None, None)
+            .await;
+        assert_eq!(
+            status,
+            StatusCode::SEE_OTHER,
+            "login should redirect to the provider"
+        );
+        assert!(location.unwrap().starts_with("https://idp.test/authorize"));
+        let (state, nonce, _) = self.app.auth.provider.last_authorize();
+        self.app.auth.provider.issue(
+            "idp-code",
+            sign(&claims(subject, nonce_override.unwrap_or(&nonce)), signer),
+        );
+        let callback = self
+            .call(
+                "GET",
+                &format!("/auth/callback?code=idp-code&state={state}"),
+                None,
+                None,
+            )
+            .await;
+        (state, callback)
+    }
+
+    /// The whole flow; returns a session token.
+    pub async fn login(&self, subject: &str) -> String {
+        let (_, (status, body, location)) = self
+            .sign_in_at_provider(subject, Signer::Provider, None)
+            .await;
+        assert_eq!(status, StatusCode::SEE_OTHER, "callback failed: {body}");
+        let code = loopback_code(&location.unwrap());
+        let (status, body, _) = self
+            .call(
+                "POST",
+                "/auth/token",
+                None,
+                Some(json!({"code": code, "code_verifier": CLI_VERIFIER})),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        body["token"].as_str().unwrap().to_string()
+    }
+}
+
+/// The one-time code from a redirect to the CLI's loopback; checks the state.
+pub fn loopback_code(location: &str) -> String {
+    assert!(location.starts_with(CLI_REDIRECT), "{location}");
+    let url = url::Url::parse(location).unwrap();
+    let get = |k: &str| {
+        url.query_pairs()
+            .find(|(n, _)| n == k)
+            .map(|(_, v)| v.into_owned())
+            .unwrap()
+    };
+    assert_eq!(
+        get("state"),
+        "cli-state-1",
+        "the CLI's state must come back unchanged"
+    );
+    get("code")
+}

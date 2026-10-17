@@ -8,9 +8,12 @@ use std::sync::Arc;
 use axum::Json;
 use axum::Router;
 use axum::body::Bytes;
+use axum::extract::Request;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, Query, State};
+use axum::http::Method;
 use axum::http::{HeaderMap, StatusCode, header};
+use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post, put};
 use futures_util::{SinkExt, StreamExt};
@@ -20,16 +23,44 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
 use crate::Error;
-use crate::auth::{Auth, IdentityProvider};
+use crate::auth::{Auth, Finished, IdentityProvider, SessionKind, csrf_token};
 use crate::authz::{MachineRole, TeamRole};
+use crate::console::Console;
 use crate::hostrpc::HostRpc;
 use crate::principal::Principal;
+use crate::secret::constant_time_eq;
 use crate::service::{Control, MachineResize, NewMachine};
 
 pub struct App<R: HostRpc, P: IdentityProvider> {
     pub control: Control<R>,
     pub auth: Auth<P>,
+    pub web: Web,
 }
+
+/// What the browser side needs to know about where it is served.
+pub struct Web {
+    /// `scheme://host[:port]` of `public_url`: the only Origin a cookie-
+    /// authenticated request that changes state is accepted from.
+    pub origin: String,
+    /// Mark the session cookie `Secure` (public_url is https).
+    pub secure_cookies: bool,
+    pub console: Console,
+}
+
+impl Web {
+    pub fn from_public_url(public_url: &str, console: Console) -> crate::Result<Web> {
+        let url =
+            url::Url::parse(public_url).map_err(|e| Error::Invalid(format!("public_url: {e}")))?;
+        Ok(Web {
+            origin: url.origin().ascii_serialization(),
+            secure_cookies: url.scheme() == "https",
+            console,
+        })
+    }
+}
+
+pub const SESSION_COOKIE: &str = "hearth_session";
+pub const CSRF_HEADER: &str = "x-hearth-csrf";
 
 type Shared<R, P> = State<Arc<App<R, P>>>;
 
@@ -122,7 +153,76 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             "/api/v1/teams/{team}/machines/{machine}/grants/{email}",
             put(grant::<R, P>).delete(revoke::<R, P>),
         )
+        .route("/auth/web/login", get(web_login::<R, P>))
+        .route("/auth/web/logout", post(web_logout::<R, P>))
+        .route("/api/v1/csrf", get(csrf::<R, P>))
+        .fallback(console_or_404::<R, P>)
+        .layer(middleware::from_fn_with_state(app.clone(), guard::<R, P>))
         .with_state(app)
+}
+
+/// The one place cross-site requests are stopped. A request that carries the
+/// session cookie (and no bearer token) is refused unless:
+/// - it changes state or upgrades to a WebSocket, and its `Origin` is ours;
+/// - it changes state, and it carries the session's CSRF token.
+///
+/// Bearer requests (the CLI) are not affected: browsers cannot attach that
+/// header cross-site without a CORS preflight, which this server never grants.
+async fn guard<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let headers = request.headers();
+    if bearer(headers).is_none()
+        && let Some(token) = session_cookie(headers)
+    {
+        let changes_state = !matches!(
+            *request.method(),
+            Method::GET | Method::HEAD | Method::OPTIONS
+        );
+        let upgrade = headers.contains_key(header::UPGRADE);
+        if changes_state || upgrade {
+            let origin = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok());
+            if origin != Some(app.web.origin.as_str()) {
+                return refuse("cross-site request refused (Origin)");
+            }
+        }
+        if changes_state {
+            let sent = headers
+                .get(CSRF_HEADER)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("");
+            if !constant_time_eq(sent, &csrf_token(&token)) {
+                return refuse("missing or wrong CSRF token");
+            }
+        }
+    }
+    next.run(request).await
+}
+
+fn refuse(message: &str) -> Response {
+    (StatusCode::FORBIDDEN, Json(json!({ "error": message }))).into_response()
+}
+
+fn session_cookie(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(';'))
+        .filter_map(|pair| pair.trim().split_once('='))
+        .find(|(name, _)| *name == SESSION_COOKIE)
+        .map(|(_, value)| value.to_string())
+        .filter(|v| !v.is_empty())
+}
+
+/// The caller's session token and the kind it must be.
+fn credential(headers: &HeaderMap) -> Option<(String, SessionKind)> {
+    match bearer(headers) {
+        Some(token) => Some((token.to_string(), SessionKind::Cli)),
+        None => session_cookie(headers).map(|t| (t, SessionKind::Web)),
+    }
 }
 
 fn bearer(headers: &HeaderMap) -> Option<&str> {
@@ -139,9 +239,9 @@ async fn principal<R: HostRpc, P: IdentityProvider>(
     app: &App<R, P>,
     headers: &HeaderMap,
 ) -> ApiResult<Principal> {
-    let token = bearer(headers).ok_or(ApiError::Unauthenticated)?;
+    let (token, kind) = credential(headers).ok_or(ApiError::Unauthenticated)?;
     app.auth
-        .authenticate(token)
+        .authenticate(&token, kind)
         .await
         .map_err(|_| ApiError::Unauthenticated)
 }
@@ -183,6 +283,7 @@ struct CallbackQuery {
 /// request data.
 async fn callback<R: HostRpc, P: IdentityProvider>(
     State(app): Shared<R, P>,
+    headers: HeaderMap,
     Query(q): Query<CallbackQuery>,
 ) -> Response {
     let text = |status: StatusCode, message: String| {
@@ -202,8 +303,16 @@ async fn callback<R: HostRpc, P: IdentityProvider>(
     let (Some(code), Some(state)) = (q.code, q.state) else {
         return text(StatusCode::BAD_REQUEST, "Missing code or state.".into());
     };
-    match app.auth.finish_login(&state, &code).await {
-        Ok(url) => Redirect::to(&url).into_response(),
+    let agent = headers
+        .get(header::USER_AGENT)
+        .and_then(|v| v.to_str().ok());
+    match app.auth.finish_login(&state, &code, agent).await {
+        Ok(Finished::Cli { redirect }) => Redirect::to(&redirect).into_response(),
+        Ok(Finished::Web { session, return_to }) => {
+            let cookie =
+                session_cookie_header(&app.web, &session.token, app.auth.session_seconds());
+            ([(header::SET_COOKIE, cookie)], Redirect::to(&return_to)).into_response()
+        }
         Err(err) => text(
             StatusCode::BAD_REQUEST,
             format!("Sign-in failed: {}", err.message()),
@@ -242,16 +351,88 @@ async fn logout<R: HostRpc, P: IdentityProvider>(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[derive(Deserialize)]
+struct WebLoginQuery {
+    return_to: Option<String>,
+}
+
+/// Browser sign-in: off to the provider, then back to `return_to` (a path on
+/// this site) with the session cookie set.
+async fn web_login<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    Query(q): Query<WebLoginQuery>,
+) -> ApiResult<Redirect> {
+    let url = app
+        .auth
+        .start_web_login(q.return_to.as_deref().unwrap_or("/"))
+        .await?;
+    Ok(Redirect::to(&url))
+}
+
+/// Revoke the browser session and clear the cookie. Reaching here already
+/// passed the Origin and CSRF checks in [`guard`].
+async fn web_logout<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+) -> ApiResult<Response> {
+    let token = session_cookie(&headers).ok_or(ApiError::Unauthenticated)?;
+    app.auth.logout(&token).await?;
+    let clear = session_cookie_header(&app.web, "", 0);
+    Ok(([(header::SET_COOKIE, clear)], StatusCode::NO_CONTENT).into_response())
+}
+
+/// The CSRF token for the caller's browser session. Same-origin pages can
+/// read the reply; other sites cannot (no CORS headers are ever sent).
+async fn csrf<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let token = session_cookie(&headers).ok_or(ApiError::Unauthenticated)?;
+    app.auth
+        .authenticate(&token, SessionKind::Web)
+        .await
+        .map_err(|_| ApiError::Unauthenticated)?;
+    Ok(Json(json!({ "csrf": csrf_token(&token) })))
+}
+
+fn session_cookie_header(web: &Web, token: &str, max_age: i64) -> String {
+    format!(
+        "{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}{}",
+        if web.secure_cookies { "; Secure" } else { "" }
+    )
+}
+
+/// Anything that is not an API route: the console's files for a GET, a JSON
+/// 404 under `/api` and `/auth` (never the console's index page).
+async fn console_or_404<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    method: Method,
+    uri: axum::http::Uri,
+) -> Response {
+    let path = uri.path();
+    if path.starts_with("/api/")
+        || path.starts_with("/auth/")
+        || !matches!(method, Method::GET | Method::HEAD)
+    {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "no such route" })),
+        )
+            .into_response();
+    }
+    app.web.console.serve(path)
+}
+
 // ---- people and teams ----------------------------------------------------
 
 async fn me<R: HostRpc, P: IdentityProvider>(
     State(app): Shared<R, P>,
     headers: HeaderMap,
 ) -> ApiResult<Json<Value>> {
-    let token = bearer(&headers).ok_or(ApiError::Unauthenticated)?;
+    let (token, kind) = credential(&headers).ok_or(ApiError::Unauthenticated)?;
     let me = app
         .auth
-        .me(token)
+        .me(&token, kind)
         .await
         .map_err(|_| ApiError::Unauthenticated)?;
     let teams = app.control.my_teams(&me.principal()).await?;

@@ -1,6 +1,28 @@
 # Console C1: the web console over what slice 2 built — plan
 
-Status: **proposal, not started.** Written 2026-10-16, after slice 2 closed (commit `74636f0`). It refines the "Console" section of [DESIGN.md](../DESIGN.md).
+Status: **approved 2026-10-16 (C-D1, C-D2, C-D3); piece 1 done.** Written 2026-10-16, after slice 2 closed (commit `74636f0`). It refines the "Console" section of [DESIGN.md](../DESIGN.md).
+
+Piece 1 evidence:
+- 87 tests, 10 of them browser-auth tests through the real router:
+  - cookie attributes;
+  - `return_to` stays on this site;
+  - each missing or wrong Origin or CSRF case is refused on mutations;
+  - a foreign-Origin tunnel upgrade is refused before the host is asked;
+  - CLI and web sessions do not cross;
+  - sign-out revokes and clears;
+  - CSRF tokens differ per session;
+  - the console is served with CSP, SPA fallback, and no escape by `..` or symlink;
+  - the API never answers with the console page.
+- 11 of 11 guards proven red.
+- **A real browser** (the built-in browser pane) signed in through Dex from the Mac, with the VM's ports forwarded:
+  - it landed back on `/`;
+  - page script cannot see the session cookie;
+  - `/api/v1/me` answers with the cookie;
+  - a POST without the CSRF header gets 403 and one with it gets 201;
+  - the page carries the CSP and `X-Frame-Options: DENY`;
+  - sign-out returns 204, after which `/me` returns 401.
+- `scripts/dev-stack.sh` runs Dex and the control plane for console work.
+- **Not done from C-D3:** idle expiry of web sessions. They expire after `session_hours` (12 h) regardless of use. Idle expiry needs a last-seen write per request and is left for piece 2 or later.
 
 ## Goal
 

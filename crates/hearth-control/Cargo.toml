@@ -20,6 +20,7 @@ rustls.workspace = true
 jsonwebtoken.workspace = true
 url.workspace = true
 futures-util.workspace = true
+include_dir.workspace = true
 
 [dev-dependencies]
 hearth-host = { path = "../hearth-host" }

@@ -127,6 +127,7 @@ listen = "127.0.0.1:8080"
 public_url = "$E2E_SERVER"
 hearth_host_bin = "${2:-/usr/local/bin/hearth-host}"
 idle_sweep_secs = ${E2E_IDLE_SWEEP_SECS:-60}
+${E2E_EXTRA_CONFIG:-}
 
 [oidc]
 issuer = "http://127.0.0.1:5556/dex"
