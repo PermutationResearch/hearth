@@ -128,6 +128,24 @@ pub(super) fn check_turn_id(turn: Option<String>) -> Result<Option<String>> {
     }
 }
 
+pub(super) fn check_workdir(workdir: &str) -> Result<()> {
+    if !workdir.starts_with('/') || workdir.len() > 1024 || workdir.contains('\0') {
+        return Err(Error::Invalid("workdir is an absolute path".into()));
+    }
+    Ok(())
+}
+
+pub(super) fn check_verify(verify: Option<&str>) -> Result<()> {
+    if let Some(verify) = verify
+        && (verify.trim().is_empty() || verify.len() > 4096)
+    {
+        return Err(Error::Invalid(
+            "verify is a command of 1 to 4096 bytes".into(),
+        ));
+    }
+    Ok(())
+}
+
 pub(super) fn check_mode(mode: &str) -> Result<()> {
     match mode {
         "auto" | "ask" => Ok(()),

@@ -44,7 +44,9 @@ rustls-platform-verifier = "0.7"
 include_dir = "0.7"
 # The Agent Host Protocol: wire types and the reference reducers (MIT, Microsoft), pinned.
 ahp = "=1.0.0"
-jiff = { version = "0.2", default-features = false, features = ["std"] }
+# Time zones for routine schedules: the system's zoneinfo first, a bundled
+# copy where the host has none.
+jiff = { version = "0.2", default-features = false, features = ["std", "tzdb-zoneinfo", "tzdb-bundle-always"] }
 
 # The lifted agent crates opt into these (as they did in Company OS).
 [workspace.lints.rust]

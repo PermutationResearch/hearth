@@ -246,7 +246,10 @@ async fn serve(config: &Config) -> Result<()> {
     let agent_key =
         hearth_control::sshexec::AgentKey::ensure(&config.state_dir.join("agent_ed25519"))?;
     let threads = hearth_control::threads::Threads::new(pool.clone(), models, lease)
-        .with_agent_key(agent_key);
+        .with_agent_key(agent_key)
+        .with_routine_min_interval(std::time::Duration::from_secs(
+            config.routine_min_interval_secs,
+        ));
     let auth = Auth::new(
         pool,
         oidc,
@@ -290,6 +293,23 @@ async fn serve(config: &Config) -> Result<()> {
                 }
                 Ok(_) => {}
                 Err(e) => eprintln!("hearth-control: idle sweep: {e}"),
+            }
+        }
+    });
+    // Routines (T-D16): each due one starts a thread as the person it runs as.
+    let routines = app.clone();
+    let tick = std::time::Duration::from_secs(config.routine_tick_secs.max(1));
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(tick).await;
+            match routines
+                .threads
+                .fire_due_routines(&routines.control, jiff::Timestamp::now())
+                .await
+            {
+                Ok(n) if n > 0 => println!("routines started {n} thread(s)"),
+                Ok(_) => {}
+                Err(e) => eprintln!("hearth-control: routines: {e}"),
             }
         }
     });

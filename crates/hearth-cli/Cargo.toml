@@ -21,3 +21,4 @@ futures-util.workspace = true
 tokio-tungstenite.workspace = true
 tokio-rustls.workspace = true
 rustls-platform-verifier.workspace = true
+jiff.workspace = true

@@ -1,0 +1,865 @@
+//! Routines: scheduled prompts (T-D16). A routine is a stored spawn payload
+//! (T-D13) and a schedule; each firing starts a fresh thread, as the person
+//! the routine runs as, through the same `create` a person's request goes
+//! through. Nothing else defines what a routine does.
+//!
+//! - A scheduled time fires at most once (a unique row per routine and time).
+//! - A firing while the routine's last thread still works is recorded as
+//!   skipped, never queued.
+//! - Missed times (the control plane was down) fire once, late, not once per
+//!   missed time.
+//! - If the person it runs as can no longer start threads on the machine,
+//!   the routine pauses and says why.
+
+use std::time::Duration;
+
+use jiff::Timestamp;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+use super::{NewThread, Threads, check_message, check_mode, check_verify, check_workdir};
+use crate::authz::Action;
+use crate::hostrpc::HostRpc;
+use crate::principal::Principal;
+use crate::schedule::Schedule;
+use crate::service::Control;
+use crate::{Error, Result};
+
+/// A firing's thread budget when the routine names none.
+pub const DEFAULT_TOKEN_BUDGET: i64 = 200_000;
+/// Firings come at least this far apart unless the operator says otherwise.
+pub const DEFAULT_MIN_INTERVAL: Duration = Duration::from_secs(300);
+/// A firing still being started after this long was cut off by a restart.
+const STARTING_TIMEOUT_SECS: i64 = 300;
+/// Thread states in which a routine's last thread still works.
+const BUSY: &str = "('running', 'waiting_approval', 'waiting_budget')";
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewRoutine {
+    pub name: String,
+    pub schedule: String,
+    /// An IANA zone; UTC when omitted.
+    #[serde(default)]
+    pub time_zone: Option<String>,
+    pub message: String,
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub mode: Option<String>,
+    #[serde(default)]
+    pub workdir: Option<String>,
+    #[serde(default)]
+    pub verify: Option<String>,
+    #[serde(default)]
+    pub token_budget: Option<i64>,
+}
+
+/// A change to a routine. An empty `model` or `verify` clears it.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RoutineChange {
+    pub name: Option<String>,
+    pub schedule: Option<String>,
+    pub time_zone: Option<String>,
+    pub message: Option<String>,
+    pub model: Option<String>,
+    pub mode: Option<String>,
+    pub workdir: Option<String>,
+    pub verify: Option<String>,
+    pub token_budget: Option<i64>,
+    /// False pauses, true resumes.
+    pub enabled: Option<bool>,
+}
+
+/// What a routine is, as stored.
+struct Stored {
+    id: Uuid,
+    team: Uuid,
+    machine: Uuid,
+    name: String,
+    schedule: String,
+    time_zone: String,
+    message: String,
+    model: Option<String>,
+    mode: String,
+    workdir: String,
+    verify: Option<String>,
+    token_budget: i64,
+    runs_as: Uuid,
+    enabled: bool,
+    removed: bool,
+}
+
+const STORED: &str = "id, team_id, machine_id, name, schedule, time_zone, message, model, mode, \
+    workdir, verify, token_budget, runs_as, enabled, removed_at IS NOT NULL";
+
+impl Stored {
+    fn from_row(r: &tokio_postgres::Row) -> Self {
+        Self {
+            id: r.get(0),
+            team: r.get(1),
+            machine: r.get(2),
+            name: r.get(3),
+            schedule: r.get(4),
+            time_zone: r.get(5),
+            message: r.get(6),
+            model: r.get(7),
+            mode: r.get(8),
+            workdir: r.get(9),
+            verify: r.get(10),
+            token_budget: r.get(11),
+            runs_as: r.get(12),
+            enabled: r.get(13),
+            removed: r.get(14),
+        }
+    }
+}
+
+impl Threads {
+    /// The machine's routines, each with its last firing.
+    pub async fn routines<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+    ) -> Result<Vec<Value>> {
+        let (machine, _, _) = control
+            .machine_for(who, team, machine, Action::ViewThread)
+            .await?;
+        let client = self.inner.pool.get().await?;
+        let ids: Vec<Uuid> = client
+            .query(
+                "SELECT id FROM routines WHERE machine_id = $1 AND removed_at IS NULL
+                  ORDER BY lower(name)",
+                &[&machine.id],
+            )
+            .await?
+            .iter()
+            .map(|r| r.get(0))
+            .collect();
+        let mut out = Vec::with_capacity(ids.len());
+        for id in ids {
+            out.push(routine_json(&**client, id).await?);
+        }
+        Ok(out)
+    }
+
+    pub async fn create_routine<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        new: NewRoutine,
+    ) -> Result<Value> {
+        let user = person(who)?;
+        let (machine, _, target) = control
+            .machine_for(who, team, machine, Action::CreateRoutine)
+            .await?;
+        let name = check_name(&new.name)?;
+        let zone = new.time_zone.unwrap_or_else(|| "UTC".into());
+        let schedule = self.check_schedule(&new.schedule, &zone)?;
+        let model = self.check_model(new.model)?;
+        check_message(&new.message)?;
+        let mode = new.mode.unwrap_or_else(|| "auto".into());
+        check_mode(&mode)?;
+        let workdir = new.workdir.unwrap_or_else(|| "/root".into());
+        check_workdir(&workdir)?;
+        let verify = new.verify.filter(|v| !v.is_empty());
+        check_verify(verify.as_deref())?;
+        let budget = check_budget(new.token_budget.unwrap_or(DEFAULT_TOKEN_BUDGET))?;
+        let next = unix(schedule.next_after(Timestamp::now()));
+        let id = Uuid::new_v4();
+        let client = self.inner.pool.get().await?;
+        client
+            .execute(
+                "INSERT INTO routines (id, team_id, machine_id, name, schedule, time_zone, message,
+                                       model, mode, workdir, verify, token_budget, runs_as,
+                                       next_due_at, created_by)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
+                         to_timestamp($14::bigint), $13)",
+                &[
+                    &id,
+                    &machine.team_id,
+                    &machine.id,
+                    &name,
+                    &schedule.expression(),
+                    &zone,
+                    &new.message,
+                    &model,
+                    &mode,
+                    &workdir,
+                    &verify,
+                    &budget,
+                    &user,
+                    &next,
+                ],
+            )
+            .await
+            .map_err(|e| taken(e, &name))?;
+        control
+            .record_ok(
+                who,
+                Action::CreateRoutine,
+                target.team,
+                Some(machine.id),
+                json!({"routine": id, "name": name, "schedule": schedule.expression(), "time_zone": zone}),
+            )
+            .await?;
+        routine_json(&**client, id).await
+    }
+
+    /// Change, pause or resume a routine. Changing what it does, or
+    /// resuming it, makes the person asking the one it runs as.
+    pub async fn update_routine<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+        change: RoutineChange,
+    ) -> Result<Value> {
+        let user = person(who)?;
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        let mut r = locked(&*tx, id).await?;
+        control
+            .require_on(who, Action::UpdateRoutine, r.team, r.machine)
+            .await?;
+        let mut reschedule = false;
+        let mut takes_over = false;
+        if let Some(name) = &change.name {
+            r.name = check_name(name)?;
+        }
+        if change.schedule.is_some() || change.time_zone.is_some() {
+            r.schedule = change.schedule.unwrap_or(r.schedule);
+            r.time_zone = change.time_zone.unwrap_or(r.time_zone);
+            reschedule = true;
+            takes_over = true;
+        }
+        let schedule = self.check_schedule(&r.schedule, &r.time_zone)?;
+        r.schedule = schedule.expression().to_owned();
+        if let Some(message) = change.message {
+            check_message(&message)?;
+            r.message = message;
+            takes_over = true;
+        }
+        if let Some(model) = change.model {
+            r.model = self.check_model(Some(model).filter(|m| !m.is_empty()))?;
+            takes_over = true;
+        }
+        if let Some(mode) = change.mode {
+            check_mode(&mode)?;
+            r.mode = mode;
+            takes_over = true;
+        }
+        if let Some(workdir) = change.workdir {
+            check_workdir(&workdir)?;
+            r.workdir = workdir;
+            takes_over = true;
+        }
+        if let Some(verify) = change.verify {
+            let verify = Some(verify).filter(|v| !v.is_empty());
+            check_verify(verify.as_deref())?;
+            r.verify = verify;
+            takes_over = true;
+        }
+        if let Some(budget) = change.token_budget {
+            r.token_budget = check_budget(budget)?;
+            takes_over = true;
+        }
+        match change.enabled {
+            Some(true) if !r.enabled => {
+                r.enabled = true;
+                reschedule = true;
+                takes_over = true;
+            }
+            Some(false) => r.enabled = false,
+            _ => {}
+        }
+        if takes_over {
+            r.runs_as = user;
+        }
+        let next = if !r.enabled {
+            None
+        } else if reschedule {
+            // Never a time that already fired, even if this clock is behind
+            // the one that fired it.
+            let last: Option<i64> = tx
+                .query_one(
+                    "SELECT extract(epoch FROM max(due_at))::bigint FROM routine_firings
+                      WHERE routine_id = $1 AND manual_by IS NULL",
+                    &[&id],
+                )
+                .await?
+                .get(0);
+            let now = Timestamp::now();
+            let from = last
+                .and_then(|s| Timestamp::from_second(s).ok())
+                .map_or(now, |last| last.max(now));
+            unix(schedule.next_after(from))
+        } else {
+            tx.query_one(
+                "SELECT extract(epoch FROM next_due_at)::bigint FROM routines WHERE id = $1",
+                &[&id],
+            )
+            .await?
+            .get(0)
+        };
+        tx.execute(
+            "UPDATE routines SET name = $2, schedule = $3, time_zone = $4, message = $5, model = $6,
+                    mode = $7, workdir = $8, verify = $9, token_budget = $10, runs_as = $11,
+                    enabled = $12, paused_reason = NULL, next_due_at = to_timestamp($13::bigint),
+                    updated_at = clock_timestamp()
+              WHERE id = $1",
+            &[
+                &id,
+                &r.name,
+                &r.schedule,
+                &r.time_zone,
+                &r.message,
+                &r.model,
+                &r.mode,
+                &r.workdir,
+                &r.verify,
+                &r.token_budget,
+                &r.runs_as,
+                &r.enabled,
+                &next,
+            ],
+        )
+        .await
+        .map_err(|e| taken(e, &r.name))?;
+        tx.commit().await?;
+        control
+            .record_ok(
+                who,
+                Action::UpdateRoutine,
+                Some(r.team),
+                Some(r.machine),
+                json!({"routine": id, "enabled": r.enabled, "runs_as": r.runs_as}),
+            )
+            .await?;
+        routine_json(&**client, id).await
+    }
+
+    /// Remove a routine. Its firings and threads stay; a thread it started
+    /// carries on.
+    pub async fn remove_routine<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+    ) -> Result<()> {
+        let user = person(who)?;
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        let r = locked(&*tx, id).await?;
+        control
+            .require_on(who, Action::RemoveRoutine, r.team, r.machine)
+            .await?;
+        tx.execute(
+            "UPDATE routines SET enabled = false, paused_reason = NULL, next_due_at = NULL,
+                    removed_at = clock_timestamp(), removed_by = $2, updated_at = clock_timestamp()
+              WHERE id = $1",
+            &[&id, &user],
+        )
+        .await?;
+        tx.commit().await?;
+        control
+            .record_ok(
+                who,
+                Action::RemoveRoutine,
+                Some(r.team),
+                Some(r.machine),
+                json!({"routine": id, "name": r.name}),
+            )
+            .await
+    }
+
+    /// Fire a routine now, as the person asking. Refused while its last
+    /// thread still works.
+    pub async fn run_routine<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+    ) -> Result<Uuid> {
+        let user = person(who)?;
+        let (r, firing) = {
+            let mut client = self.inner.pool.get().await?;
+            let tx = client.transaction().await?;
+            let r = locked(&*tx, id).await?;
+            control
+                .require_on(who, Action::RunRoutine, r.team, r.machine)
+                .await?;
+            if busy(&*tx, id).await? {
+                return Err(Error::Conflict(format!(
+                    "{}'s last thread is still working",
+                    r.name
+                )));
+            }
+            let firing: i64 = tx
+                .query_one(
+                    "INSERT INTO routine_firings (routine_id, due_at, manual_by)
+                     VALUES ($1, clock_timestamp(), $2) RETURNING id",
+                    &[&id, &user],
+                )
+                .await?
+                .get(0);
+            tx.commit().await?;
+            (r, firing)
+        };
+        control
+            .record_ok(
+                who,
+                Action::RunRoutine,
+                Some(r.team),
+                Some(r.machine),
+                json!({"routine": id, "firing": firing}),
+            )
+            .await?;
+        self.start_firing(control, who, &r, firing, None).await
+    }
+
+    /// A routine's firings, newest first.
+    pub async fn routine_firings<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+    ) -> Result<Vec<Value>> {
+        let client = self.inner.pool.get().await?;
+        let row = client
+            .query_opt(
+                "SELECT team_id, machine_id FROM routines WHERE id = $1",
+                &[&id],
+            )
+            .await?
+            .ok_or_else(|| Error::NotFound(format!("no routine {id}")))?;
+        control
+            .require_on(who, Action::ViewThread, row.get(0), row.get(1))
+            .await?;
+        Ok(client
+            .query(
+                &format!("{FIRINGS} WHERE f.routine_id = $1 ORDER BY f.id DESC LIMIT 100"),
+                &[&id],
+            )
+            .await?
+            .iter()
+            .map(firing_json)
+            .collect())
+    }
+
+    /// Fire every routine due by `now`; returns how many threads started.
+    /// The control plane calls it every few seconds; tests pass their own
+    /// clock.
+    pub async fn fire_due_routines<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        now: Timestamp,
+    ) -> Result<usize> {
+        self.settle_cut_off_firings().await?;
+        let mut started = 0;
+        // Bounded per call, so one sweep cannot run away.
+        for _ in 0..100 {
+            let Some((r, firing, due)) = self.claim_due(now).await? else {
+                break;
+            };
+            let Some(firing) = firing else { continue };
+            let who = Principal::User {
+                id: r.runs_as,
+                instance_admin: false,
+            };
+            match self
+                .start_firing(control, &who, &r, firing, Some(due))
+                .await
+            {
+                Ok(_) => started += 1,
+                Err(e) => eprintln!("hearth-control: routine {} did not start: {e}", r.id),
+            }
+        }
+        Ok(started)
+    }
+
+    /// Take the routine due soonest, move it to its next time, and record
+    /// its firing: settled as skipped when its last thread still works, else
+    /// open for [`start_firing`]. `None` when nothing is due; a firing of
+    /// `None` when this time had already fired.
+    async fn claim_due(&self, now: Timestamp) -> Result<Option<(Stored, Option<i64>, Timestamp)>> {
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        let Some(row) = tx
+            .query_opt(
+                &format!(
+                    "SELECT {STORED}, extract(epoch FROM next_due_at)::bigint FROM routines
+                      WHERE next_due_at <= to_timestamp($1::bigint)
+                      ORDER BY next_due_at LIMIT 1 FOR UPDATE SKIP LOCKED"
+                ),
+                &[&now.as_second()],
+            )
+            .await?
+        else {
+            return Ok(None);
+        };
+        let r = Stored::from_row(&row);
+        let due_unix: i64 = row.get(15);
+        let due = Timestamp::from_second(due_unix).map_err(|e| Error::Internal(e.to_string()))?;
+        let schedule = match Schedule::parse(&r.schedule, &r.time_zone) {
+            Ok(s) => s,
+            Err(why) => {
+                pause(&*tx, r.id, &format!("its schedule no longer reads: {why}")).await?;
+                tx.commit().await?;
+                return Ok(Some((r, None, due)));
+            }
+        };
+        // Missed times fire once: the next time counts from now.
+        let next = unix(schedule.next_after(due.max(now)));
+        tx.execute(
+            "UPDATE routines SET next_due_at = to_timestamp($2::bigint) WHERE id = $1",
+            &[&r.id, &next],
+        )
+        .await?;
+        let is_busy = busy(&*tx, r.id).await?;
+        let firing: Option<i64> = tx
+            .query_opt(
+                "INSERT INTO routine_firings (routine_id, due_at, outcome, detail)
+                 VALUES ($1, to_timestamp($2::bigint), $3, $4)
+                 ON CONFLICT (routine_id, due_at) DO NOTHING RETURNING id",
+                &[
+                    &r.id,
+                    &due_unix,
+                    &is_busy.then_some("skipped_busy"),
+                    &is_busy.then_some("its last thread was still working"),
+                ],
+            )
+            .await?
+            .map(|row| row.get(0));
+        tx.commit().await?;
+        Ok(Some((r, firing.filter(|_| !is_busy), due)))
+    }
+
+    /// Start a firing's thread as `who` and settle the firing; `due` is
+    /// `None` when a person ran it by hand. A refusal pauses the routine: it
+    /// would be refused every time.
+    async fn start_firing<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        r: &Stored,
+        firing: i64,
+        due: Option<Timestamp>,
+    ) -> Result<Uuid> {
+        match self.fire(control, who, r, firing, due).await {
+            Ok(thread) => {
+                settle(&self.inner.pool, firing, "started", None).await?;
+                Ok(thread)
+            }
+            Err(e) => {
+                let (outcome, pauses) = match &e {
+                    Error::Denied(_) | Error::NotFound(_) => ("skipped_access", true),
+                    Error::Invalid(_) => ("failed", true),
+                    _ => ("failed", false),
+                };
+                let detail = clip(&e.to_string());
+                settle(&self.inner.pool, firing, outcome, Some(&detail)).await?;
+                if pauses {
+                    let client = self.inner.pool.get().await?;
+                    pause(&**client, r.id, &detail).await?;
+                    control
+                        .record_ok(
+                            &Principal::System,
+                            Action::UpdateRoutine,
+                            Some(r.team),
+                            Some(r.machine),
+                            json!({"routine": r.id, "paused": detail}),
+                        )
+                        .await?;
+                }
+                Err(e)
+            }
+        }
+    }
+
+    async fn fire<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        r: &Stored,
+        firing: i64,
+        due: Option<Timestamp>,
+    ) -> Result<Uuid> {
+        let client = self.inner.pool.get().await?;
+        let names = client
+            .query_opt(
+                "SELECT t.slug, m.name FROM teams t, machines m WHERE t.id = $1 AND m.id = $2",
+                &[&r.team, &r.machine],
+            )
+            .await?
+            .ok_or_else(|| Error::NotFound("the routine's machine was deleted".into()))?;
+        let (team, machine): (String, String) = (names.get(0), names.get(1));
+        drop(client);
+        let at = due.unwrap_or_else(Timestamp::now);
+        let when = jiff::tz::TimeZone::get(&r.time_zone)
+            .map(|tz| at.to_zoned(tz).strftime("%Y-%m-%d %H:%M %Z").to_string())
+            .unwrap_or_else(|_| at.strftime("%Y-%m-%d %H:%M UTC").to_string());
+        let by_hand = if due.is_none() { " (by hand)" } else { "" };
+        let title: String = format!("{} · {when}{by_hand}", r.name)
+            .chars()
+            .take(200)
+            .collect();
+        let thread = self
+            .create_from(
+                control,
+                who,
+                &team,
+                &machine,
+                NewThread {
+                    message: r.message.clone(),
+                    title: Some(title),
+                    model: r.model.clone(),
+                    token_budget: Some(r.token_budget),
+                    mode: Some(r.mode.clone()),
+                    workdir: Some(r.workdir.clone()),
+                    verify: r.verify.clone(),
+                    id: None,
+                    turn_id: None,
+                },
+                Some(firing),
+            )
+            .await?;
+        Ok(thread.id)
+    }
+
+    /// Firings a restart cut off while their thread was being started.
+    async fn settle_cut_off_firings(&self) -> Result<()> {
+        let client = self.inner.pool.get().await?;
+        client
+            .execute(
+                &format!(
+                    "UPDATE routine_firings f
+                        SET outcome = CASE WHEN EXISTS (SELECT 1 FROM threads t
+                                                         WHERE t.routine_firing_id = f.id)
+                                           THEN 'started' ELSE 'failed' END,
+                            detail = CASE WHEN EXISTS (SELECT 1 FROM threads t
+                                                        WHERE t.routine_firing_id = f.id)
+                                          THEN NULL
+                                          ELSE 'the control plane stopped while starting it' END
+                      WHERE f.outcome IS NULL
+                        AND f.fired_at < clock_timestamp() - interval '{STARTING_TIMEOUT_SECS} seconds'"
+                ),
+                &[],
+            )
+            .await?;
+        Ok(())
+    }
+
+    fn check_schedule(&self, expression: &str, zone: &str) -> Result<Schedule> {
+        let schedule = Schedule::parse(expression, zone).map_err(Error::Invalid)?;
+        let min = self.inner.routine_min_interval;
+        let times = schedule.upcoming(Timestamp::now(), 50);
+        if let Some(gap) = times
+            .windows(2)
+            .map(|w| w[1].as_second() - w[0].as_second())
+            .find(|gap| *gap < min.as_secs() as i64)
+        {
+            return Err(Error::Invalid(format!(
+                "{:?} fires {} apart; routines fire at most every {}",
+                schedule.expression(),
+                minutes(gap),
+                minutes(min.as_secs() as i64)
+            )));
+        }
+        Ok(schedule)
+    }
+
+    fn check_model(&self, model: Option<String>) -> Result<Option<String>> {
+        if let Some(name) = &model
+            && self.inner.models.get(name).is_none()
+        {
+            return Err(Error::Invalid(format!("no model named {name}")));
+        }
+        if model.is_none() && self.inner.models.default_name().is_none() {
+            return Err(Error::Invalid("no model is configured for threads".into()));
+        }
+        Ok(model)
+    }
+}
+
+fn person(who: &Principal) -> Result<Uuid> {
+    who.user_id()
+        .ok_or_else(|| Error::Denied("only people manage routines".into()))
+}
+
+fn check_name(name: &str) -> Result<String> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control) {
+        return Err(Error::Invalid(
+            "a routine's name has 1 to 100 printable characters".into(),
+        ));
+    }
+    Ok(name.to_owned())
+}
+
+fn check_budget(budget: i64) -> Result<i64> {
+    if budget <= 0 {
+        return Err(Error::Invalid("token_budget must be positive".into()));
+    }
+    Ok(budget)
+}
+
+fn unix(t: Option<Timestamp>) -> Option<i64> {
+    t.map(|t| t.as_second())
+}
+
+fn minutes(secs: i64) -> String {
+    match secs {
+        s if s % 3600 == 0 => format!("{} h", s / 3600),
+        s if s % 60 == 0 => format!("{} min", s / 60),
+        s => format!("{s} s"),
+    }
+}
+
+fn clip(text: &str) -> String {
+    text.chars().take(500).collect()
+}
+
+/// A routine for change, locked; refused once removed.
+async fn locked(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Result<Stored> {
+    let row = client
+        .query_opt(
+            &format!("SELECT {STORED} FROM routines WHERE id = $1 FOR UPDATE"),
+            &[&id],
+        )
+        .await?
+        .ok_or_else(|| Error::NotFound(format!("no routine {id}")))?;
+    let r = Stored::from_row(&row);
+    if r.removed {
+        return Err(Error::NotFound(format!("routine {id} was removed")));
+    }
+    Ok(r)
+}
+
+/// Whether the routine's last thread still works, or a firing is still
+/// starting one.
+async fn busy(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Result<bool> {
+    Ok(client
+        .query_one(
+            &format!(
+                "SELECT EXISTS (
+                    SELECT 1 FROM routine_firings f
+                     WHERE f.routine_id = $1
+                       AND (f.outcome IS NULL
+                            OR EXISTS (SELECT 1 FROM threads t
+                                        WHERE t.routine_firing_id = f.id AND t.state IN {BUSY})))"
+            ),
+            &[&id],
+        )
+        .await?
+        .get(0))
+}
+
+async fn pause(client: &impl tokio_postgres::GenericClient, id: Uuid, why: &str) -> Result<()> {
+    client
+        .execute(
+            "UPDATE routines SET enabled = false, paused_reason = $2, next_due_at = NULL,
+                    updated_at = clock_timestamp()
+              WHERE id = $1 AND removed_at IS NULL",
+            &[&id, &clip(why)],
+        )
+        .await?;
+    Ok(())
+}
+
+async fn settle(
+    pool: &deadpool_postgres::Pool,
+    firing: i64,
+    outcome: &str,
+    detail: Option<&str>,
+) -> Result<()> {
+    pool.get()
+        .await?
+        .execute(
+            "UPDATE routine_firings SET outcome = $2, detail = $3 WHERE id = $1",
+            &[&firing, &outcome, &detail],
+        )
+        .await?;
+    Ok(())
+}
+
+/// A routine's name is taken on its machine.
+fn taken(e: tokio_postgres::Error, name: &str) -> Error {
+    if e.code() == Some(&tokio_postgres::error::SqlState::UNIQUE_VIOLATION) {
+        Error::Conflict(format!("this machine already has a routine named {name:?}"))
+    } else {
+        e.into()
+    }
+}
+
+const FIRINGS: &str = "SELECT f.id, f.outcome, extract(epoch FROM f.due_at)::bigint,
+        extract(epoch FROM f.fired_at)::bigint, (SELECT email FROM users WHERE id = f.manual_by),
+        f.detail, t.id, t.title, t.state
+   FROM routine_firings f LEFT JOIN threads t ON t.routine_firing_id = f.id";
+
+fn firing_json(r: &tokio_postgres::Row) -> Value {
+    let thread: Option<Uuid> = r.get(6);
+    json!({
+        "id": r.get::<_, i64>(0),
+        // None while its thread is being started.
+        "outcome": r.get::<_, Option<String>>(1),
+        "due_at_unix": r.get::<_, i64>(2),
+        "fired_at_unix": r.get::<_, i64>(3),
+        "manual_by": r.get::<_, Option<String>>(4),
+        "detail": r.get::<_, Option<String>>(5),
+        "thread": thread.map(|id| json!({
+            "id": id,
+            "title": r.get::<_, String>(7),
+            "state": r.get::<_, String>(8),
+        })),
+    })
+}
+
+async fn routine_json(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Result<Value> {
+    let r = client
+        .query_one(
+            "SELECT r.id, r.name, r.schedule, r.time_zone, r.message, r.model, r.mode, r.workdir,
+                    r.verify, r.token_budget, r.runs_as, u.email, r.enabled, r.paused_reason,
+                    extract(epoch FROM r.next_due_at)::bigint,
+                    extract(epoch FROM r.created_at)::bigint,
+                    extract(epoch FROM r.updated_at)::bigint
+               FROM routines r JOIN users u ON u.id = r.runs_as
+              WHERE r.id = $1",
+            &[&id],
+        )
+        .await?;
+    let last = client
+        .query_opt(
+            &format!("{FIRINGS} WHERE f.routine_id = $1 ORDER BY f.id DESC LIMIT 1"),
+            &[&id],
+        )
+        .await?
+        .as_ref()
+        .map(firing_json);
+    Ok(json!({
+        "id": r.get::<_, Uuid>(0),
+        "name": r.get::<_, String>(1),
+        "schedule": r.get::<_, String>(2),
+        "time_zone": r.get::<_, String>(3),
+        "message": r.get::<_, String>(4),
+        "model": r.get::<_, Option<String>>(5),
+        "mode": r.get::<_, String>(6),
+        "workdir": r.get::<_, String>(7),
+        "verify": r.get::<_, Option<String>>(8),
+        "token_budget": r.get::<_, i64>(9),
+        "runs_as": r.get::<_, Uuid>(10),
+        "runs_as_email": r.get::<_, Option<String>>(11),
+        "enabled": r.get::<_, bool>(12),
+        "paused_reason": r.get::<_, Option<String>>(13),
+        "next_due_at_unix": r.get::<_, Option<i64>>(14),
+        "created_at_unix": r.get::<_, i64>(15),
+        "updated_at_unix": r.get::<_, i64>(16),
+        "last": last,
+    }))
+}

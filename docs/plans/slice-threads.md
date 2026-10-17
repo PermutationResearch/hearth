@@ -1,6 +1,49 @@
 # Threads: the built-in agent — plan
 
-Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–7 done (piece 7, changes and worktrees, added at your request), and the live run passed with Claude Sonnet 5.5 via OpenRouter (below). T-D15, prompt caching on OpenAI-compatible routes, done after the live run.**
+Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–7 done (piece 7, changes and worktrees, added at your request), and the live run passed with Claude Sonnet 5.5 via OpenRouter (below). T-D15, prompt caching on OpenAI-compatible routes, done after the live run. Piece 8, routines (T-D16), done from your note on persistent teammates.**
+
+Piece 8 evidence (2026-10-17): routines (T-D16).
+- **Migration 0011:** `routines` and `routine_firings`, plus `threads.routine_firing_id`.
+  - A routine keeps its identity, and a removed one stays removed.
+  - A firing's outcome is written once; nothing is deleted or truncated.
+  - Each routine and due time is unique.
+- **`schedule.rs`:** five-field cron on `jiff`, with shorthands, names, steps and lists. Both day fields restricted means either one; 7 is Sunday.
+  - Times in a daylight-saving gap fire once the clocks have moved; a repeated time fires the first time only.
+  - The search looks five years ahead, so `0 0 30 2 *` is refused as "never fires".
+  - `jiff` now uses the system's zoneinfo, with a bundled copy as fallback.
+- **`threads/routines.rs`:**
+  - create, change, pause, resume, remove, run now, and the firing history;
+  - the scheduler (`fire_due_routines`, every `routine_tick_secs`, default 15 s);
+  - the busy skip, missed times firing once, pausing on a refusal, and settling firings cut off by a restart;
+  - the five-minute minimum interval (`routine_min_interval_secs`).
+  - Firings go through the same `create` as a person's thread, titled with the routine's name and local time; a firing run by hand is marked "(by hand)".
+  - Resuming never schedules a time that already fired.
+- **HTTP:** `GET`/`POST /api/v1/teams/{t}/machines/{m}/routines`, `PATCH`/`DELETE /api/v1/routines/{id}`, `POST …/{id}/run` and `GET …/{id}/firings`. The authorization table now has 31 columns. Threads carry `routine_id` and `routine_name`.
+- **CLI:** `hearth routine list|add|edit|pause|resume|run|firings|rm`.
+- **Console:**
+  - a Routines card on the machine's threads page: schedule and zone, the next time, who it runs as, the last firing linked to its thread, why Hearth paused it, and Run now, Pause/Resume, Edit… and Remove… for editors;
+  - a form that sends only what changed;
+  - "Started by the routine …" on its threads.
+- **Found and fixed on the way:**
+  - At phone width the header has run past the screen's edge since piece 6, and the worktree path in a thread's subtitle since piece 7 (409 and 422 px wide in a 375 px viewport).
+  - The e2e sideways-scroll check compared against `window.innerWidth`, which mobile emulation widens to fit overflowing content, so it never caught them.
+  - It now compares against the configured viewport. Nav links and subtitles wrap.
+- **Tests:**
+  - Rust: 7 schedule tests (exact instants in New York across both 2026 clock changes), 7 routine tests against Postgres and the scripted model, and the authorization table.
+  - Console: 6 Vitest tests.
+- **Red proofs:**
+  - 15 of 15 in `routines.rs`, the migration and the thread link;
+  - 5 of 5 in the cron evaluator (including a firing time in the past during the repeated hour);
+  - 6 of 6 in the console;
+  - the new width check fails with the header fix removed ("routines scrolls sideways (409 > 375)").
+- **`scripts/smoke-routines.sh` on a real Firecracker machine: 26 of 26 checks, plus Playwright 3 of 3 at phone and desktop widths.**
+  - The scheduler fired `* * * * *` on its whole minute, 0 s late; its thread wrote to `/root/routine.log` on the machine, as alice, titled `logger · <date> <time> UTC`.
+  - Paused; a viewer could not run it; "run now" ran it again (2 lines in the log, "run by alice@example.test").
+  - The browser read the card and the thread, then added, paused, resumed and removed a second routine.
+  - The paused routine did not fire in the next minute. Removal kept the firings; all four routine actions were audited; the ledger matched the requests.
+  - Screenshots: `~/hearth-console-e2e/routines-2026-10-17` on the Mac.
+- **Re-run with the stricter width check:** `smoke-changes.sh` 24 of 24 plus Playwright 3 of 3; `smoke-console.sh` 4 of 4.
+- **Workspace:** 542 passed, 0 failed (68 suites, `--no-fail-fast`, `-j 2`); fmt and `clippy -D warnings` clean. `smoke-threads.sh` 36 of 36.
 
 Prompt caching evidence (2026-10-17, T-D15).
 - **Code:**
@@ -538,7 +581,7 @@ Out (later):
   - Uncommitted changes are discarded only on a second, explicit confirmation (`force`).
   - The branch and its commits stay. The removal is recorded once (who, and whether forced) and audited.
 - **The console stays calm**, after your note on keeping internal tool noise off the surface. Finished tool calls fold into one line per run ("3 tool calls: bash ×2, edit_file"); a call that waits, is approved or runs stays in view. The Changes panel and the Worktrees list are plain views.
-- **Not here:** pushing a branch or opening a pull request (the Repos slice), and routines as scheduled prompts (a later piece; see your note on persistent teammates).
+- **Not here:** pushing a branch or opening a pull request (the Repos slice). Routines came next, as piece 8 (T-D16).
 
 **T-D15 (added after the live run, at your request). Prompt caching on OpenAI-compatible routes.**
 - **What is sent.** Claude models reached through an OpenAI-compatible route (OpenRouter's `anthropic/…`) get the pair the `anthropic` kind already sends:
@@ -548,6 +591,18 @@ Out (later):
 - **When.** On by default for the `anthropic` kind and for OpenAI-compatible models whose id names Claude. Off for other models, which cache on their own (Ollama read 96.6% without markers). `prompt_cache = true` or `false` on a model overrides the default.
 - **Accounting.** Cache writes are read where OpenRouter reports them, so the ledger prices reads and writes separately. A budget still counts every input token, cached or not.
 - **Why it matters:** the memory design (T-D3) keeps the prefix byte-stable precisely so that it can be cached. Without the markers, the live run read nothing.
+
+**T-D16 (piece 8, from your note on persistent teammates). Routines: scheduled prompts, not a workflow engine.**
+- **A routine is a stored spawn payload plus a schedule.** The payload is what `POST …/threads` takes (T-D13): message, model, mode, workdir, verify, token budget. The schedule is a five-field cron expression (or `@daily` and the like) in an IANA time zone, UTC by default. There are no steps, branches or graphs. A routine that needs stages writes them as tasks (T-D11) or runs `verify`.
+- **Each firing starts a fresh thread** through the same `create` a person's request goes through, titled with the routine's name and the local time. Nothing carries over in the context window; what lasts lives on the machine, in the repository and in the task graph.
+- **It runs as a person:** whoever last created, changed or resumed it (shown as "runs as"). Their access is checked at every firing, as for any thread. If they can no longer start threads on the machine, or the payload stopped being valid (a model removed from the config), the routine pauses and says why. "Run now" runs as the person who pressed it.
+- **No pile-ups.** A firing while the routine's last thread still works (running, or waiting for an approval or budget) is recorded as skipped, never queued. "Run now" is refused then.
+- **Missed times fire once.** If the control plane was down, a due routine fires once, late, and the next time counts from now. Each scheduled time fires at most once, guaranteed by a unique row per routine and time, even with two control planes.
+- **Cost guards:** every firing's thread has a token budget (200,000 unless set), and a schedule may not fire more often than every five minutes (`routine_min_interval_secs`).
+- **Clock rules:** wall-clock times in the routine's zone. A time skipped by a daylight-saving change fires once the clocks have moved (02:30 becomes 03:30); a time that happens twice fires the first time only. Hearth evaluates cron itself on `jiff`, with the system's zoneinfo and a bundled copy as fallback.
+- **Records:** `routines` (migration 0011), changed in place, with removal kept rather than deleted; `routine_firings`, one per firing, whose outcome is written once (`started`, `skipped_busy`, `skipped_access`, `failed`); the thread points at its firing. New editor actions: `routine.create`, `routine.update`, `routine.remove`, `routine.run`. Viewing needs viewer.
+- **Calm surface:** the console lists routines on the machine's threads page, with the schedule, the next time, who it runs as, and the last firing linked to its thread. A thread a routine started says so.
+- **Not here:** triggers other than time (webhooks, pushes, pull requests), routines that keep one long thread, and notifications when a firing needs a person.
 
 ## Data model (Postgres, migration 0006)
 
@@ -579,6 +634,9 @@ Out (later):
 | `task.release` | `editor` on the machine |
 | viewing papercuts | team member |
 | `papercut.resolve` | team admin |
+| viewing a machine's routines and their firings | `viewer` on the machine |
+| `routine.create`, `routine.update` (change, pause, resume), `routine.remove`, `routine.run` | `editor` on the machine |
+| a routine's firing | the person it runs as, still `editor` (checked at each firing; the routine pauses if not) |
 
 ## Pieces of work
 
@@ -595,6 +653,9 @@ One at a time; each ends with its tests passing and every new guard proven red.
 4. **AHP host subset and CLI.** T-D5; `hearth thread new <team>/<machine> "<task>"`, `attach`, `approve`, `deny`, `mode`, `cancel`, `list`. Test: reconnect from every sequence number in a recorded thread gives the same history.
 5. **Subagents, worktrees and the task graph.** T-D7 with its limits, and T-D11. Children claim tasks from their parent's machine graph.
 6. **Console Threads page and the smoke.** Thread list per machine and team, live view with streaming, pending approvals with approve and deny, mode switch; a machine's task graph; the team's papercut inbox. `scripts/smoke-threads.sh` for the "done means" list, plus the console's Playwright flow extended to approve a call from the browser.
+
+7. **Changes and worktrees** (added at your request; T-D14).
+8. **Routines** (from your note on persistent teammates; T-D16): schedules, firings, the scheduler, HTTP and CLI, the console's Routines card, and `scripts/smoke-routines.sh` on a real machine.
 
 Then one **live run** against a real provider or a self-hosted model, recording turns, tool calls, cost and the cache-read share. It is reported, not gated (real models are not deterministic).
 

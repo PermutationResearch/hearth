@@ -18,6 +18,8 @@ import type {
   ThreadMode,
   ToolCall,
   ThreadEvent,
+  Routine,
+  RoutineFields,
   Worktree,
 } from "./types";
 
@@ -38,6 +40,7 @@ export const keys = {
   tasks: (team: string, machine: string, all: boolean) => ["tasks", team, machine, all] as const,
   papercuts: (team: string, all: boolean) => ["papercuts", team, all] as const,
   worktrees: (team: string, machine: string) => ["worktrees", team, machine] as const,
+  routines: (team: string, machine: string) => ["routines", team, machine] as const,
 };
 
 /** The audit endpoint for one page: filters left out when empty, `before`
@@ -335,4 +338,37 @@ export function useRemoveWorktree(team: string, machine: string) {
       api.post(`${machinePath(team, machine)}/worktrees/${id}/remove`, { force }),
     onSettled: () => qc.invalidateQueries({ queryKey: keys.worktrees(team, machine) }),
   });
+}
+
+export function useRoutines(team: string, machine: string) {
+  return useQuery({
+    queryKey: keys.routines(team, machine),
+    queryFn: () => api.get<Routine[]>(`${machinePath(team, machine)}/routines`),
+  });
+}
+
+export function useCreateRoutine(team: string, machine: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (fields: RoutineFields) => api.post<Routine>(`${machinePath(team, machine)}/routines`, fields),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.routines(team, machine) }),
+  });
+}
+
+/** Change, pause, resume, run or remove one routine. */
+export function useRoutine(team: string, machine: string, id: string) {
+  const qc = useQueryClient();
+  const path = `/api/v1/routines/${p(id)}`;
+  const settle = () => {
+    qc.invalidateQueries({ queryKey: keys.routines(team, machine) });
+    qc.invalidateQueries({ queryKey: keys.threads(team, machine) });
+  };
+  return {
+    update: useMutation({
+      mutationFn: (change: Partial<RoutineFields> & { enabled?: boolean }) => api.patch<Routine>(path, change),
+      onSettled: settle,
+    }),
+    run: useMutation({ mutationFn: () => api.post<{ thread: string }>(`${path}/run`), onSettled: settle }),
+    remove: useMutation({ mutationFn: () => api.del(path), onSettled: settle }),
+  };
 }

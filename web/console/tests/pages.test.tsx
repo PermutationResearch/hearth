@@ -4,7 +4,18 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation, useRoutes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { routes } from "../src/routes";
-import type { AuditRow, Machine, MachineRole, Me, Member, SessionInfo, TeamRole, Thread, ThreadEvent } from "../src/types";
+import type {
+  AuditRow,
+  Machine,
+  MachineRole,
+  Me,
+  Member,
+  Routine,
+  SessionInfo,
+  TeamRole,
+  Thread,
+  ThreadEvent,
+} from "../src/types";
 
 type Handler = (url: URL, body: unknown) => { status?: number; body?: unknown };
 let requests: { method: string; url: string; body: unknown }[];
@@ -253,6 +264,8 @@ const thread = (state: Thread["state"]): Thread => ({
   machine: "dev",
   parent_thread_id: null,
   depth: 0,
+  routine_id: null,
+  routine_name: null,
 });
 
 const machineAs = (role: MachineRole) => ({ name: "dev", state: "running", my_role: role }) as unknown as Machine;
@@ -410,5 +423,183 @@ describe("changes and worktrees", () => {
     await waitFor(() => expect(calls).toBe(2));
     const bodies = requests.filter((r) => r.url.endsWith("/worktrees/7/remove")).map((r) => r.body);
     expect(bodies).toEqual([{ force: false }, { force: true }]);
+  });
+});
+
+const routine = (over: Partial<Routine> = {}): Routine => ({
+  id: "r1",
+  name: "nightly",
+  schedule: "0 3 * * *",
+  time_zone: "UTC",
+  message: "check the build\nand say what broke",
+  model: null,
+  mode: "auto",
+  workdir: "/root",
+  verify: null,
+  token_budget: 200_000,
+  runs_as: "u1",
+  runs_as_email: "alice@example.test",
+  enabled: true,
+  paused_reason: null,
+  next_due_at_unix: Math.round(Date.now() / 1000) + 3 * 3600,
+  created_at_unix: 1_800_000_000,
+  updated_at_unix: 1_800_000_000,
+  last: {
+    id: 4,
+    outcome: "started",
+    due_at_unix: 1_800_000_000,
+    fired_at_unix: 1_800_000_000,
+    manual_by: null,
+    detail: null,
+    thread: { id: "th8", title: "nightly · 2027-01-15 03:00 UTC", state: "idle" },
+  },
+  ...over,
+});
+
+/** The machine's threads page with `routines`, as `role`. */
+function machinePage(role: MachineRole, routines: Routine[], more: Record<string, Handler> = {}) {
+  serve({
+    "GET /api/v1/me": () => ({ body: me("member") }),
+    "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs(role) }),
+    "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [] }),
+    "GET /api/v1/teams/acme/machines/dev/tasks": () => ({ body: [] }),
+    "GET /api/v1/teams/acme/machines/dev/worktrees": () => ({ body: [] }),
+    "GET /api/v1/teams/acme/machines/dev/routines": () => ({ body: routines }),
+    ...more,
+  });
+  show("/machines/acme/dev/threads");
+}
+
+async function routinesCard() {
+  return (await screen.findByRole("heading", { name: "Routines" })).closest("section") as HTMLElement;
+}
+
+describe("routines", () => {
+  it("shows a routine's schedule, runner and last thread; an editor pauses and runs it", async () => {
+    machinePage("editor", [routine()], {
+      "PATCH /api/v1/routines/r1": (_url, body) => ({ body: routine({ ...(body as object), next_due_at_unix: null }) }),
+      "POST /api/v1/routines/r1/run": () => ({ status: 201, body: { thread: "th9" } }),
+    });
+    const card = await routinesCard();
+    await within(card).findByText("nightly");
+    expect(within(card).getByText("0 3 * * *")).toBeTruthy();
+    expect(within(card).getByText("next in 3 hours")).toBeTruthy();
+    expect(within(card).getByText("check the build"), "the task's first line").toBeTruthy();
+    expect(within(card).getByText(/Runs as alice@example.test/)).toBeTruthy();
+    expect(within(card).getByRole("link", { name: "nightly · 2027-01-15 03:00 UTC" }).getAttribute("href")).toBe(
+      "/threads/th8",
+    );
+    await userEvent.click(within(card).getByRole("button", { name: "Pause" }));
+    await waitFor(() =>
+      expect(requests.find((r) => r.method === "PATCH")?.body, "pausing sends only that").toEqual({ enabled: false }),
+    );
+    await userEvent.click(within(card).getByRole("button", { name: "Run now" }));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/threads/th9"));
+  });
+
+  it("shows a viewer routines without the buttons, and why Hearth paused one", async () => {
+    machinePage("viewer", [
+      routine({
+        enabled: false,
+        next_due_at_unix: null,
+        paused_reason: "not allowed to thread.create",
+        last: { ...routine().last!, outcome: "skipped_access", thread: null, detail: "not allowed to thread.create" },
+      }),
+    ]);
+    const card = await routinesCard();
+    await within(card).findByText("nightly");
+    expect(within(card).getByText("paused")).toBeTruthy();
+    expect(within(card).getByText("Paused by Hearth: not allowed to thread.create")).toBeTruthy();
+    expect(within(card).getByText(/last: skipped: no access/)).toBeTruthy();
+    expect(within(card).queryByRole("button"), "viewers change nothing").toBeNull();
+  });
+
+  it("hides the card from a viewer when there are no routines", async () => {
+    machinePage("viewer", []);
+    await screen.findByRole("heading", { name: "Threads on this machine" });
+    await waitFor(() => expect(requests.some((r) => r.url.endsWith("/routines"))).toBe(true));
+    expect(screen.queryByRole("heading", { name: "Routines" })).toBeNull();
+  });
+
+  it("adds a routine, showing the server's reason for refusing a schedule", async () => {
+    let posts = 0;
+    machinePage("editor", [], {
+      "POST /api/v1/teams/acme/machines/dev/routines": (_url, body) => {
+        posts += 1;
+        return (body as { schedule: string }).schedule === "* * * * *"
+          ? { status: 400, body: { error: '"* * * * *" fires 1 min apart; routines fire at most every 5 min' } }
+          : { status: 201, body: routine() };
+      },
+    });
+    const card = await routinesCard();
+    await within(card).findByText("No routines yet.");
+    await userEvent.click(within(card).getByRole("button", { name: "New routine" }));
+    const form = within(card).getByRole("form", { name: "New routine" });
+    await userEvent.click(within(form).getByRole("button", { name: "Add routine" }));
+    expect(within(form).getByText("Name it."), "checked before sending").toBeTruthy();
+    expect(posts).toBe(0);
+    await userEvent.type(within(form).getByLabelText("Name"), "nightly");
+    const schedule = within(form).getByLabelText("Schedule");
+    await userEvent.clear(schedule);
+    await userEvent.type(schedule, "* * * * *");
+    const zone = within(form).getByLabelText("Time zone");
+    await userEvent.clear(zone);
+    await userEvent.type(zone, "Europe/Paris");
+    await userEvent.type(within(form).getByLabelText("Task"), "check the build");
+    await userEvent.click(within(form).getByRole("button", { name: "Add routine" }));
+    await within(form).findByText(/routines fire at most every 5 min/);
+    await userEvent.clear(schedule);
+    await userEvent.type(schedule, "0 3 * * *");
+    await userEvent.click(within(form).getByRole("button", { name: "Add routine" }));
+    await waitFor(() => expect(within(card).queryByRole("form")).toBeNull());
+    expect(requests.filter((r) => r.method === "POST").at(-1)?.body).toEqual({
+      name: "nightly",
+      schedule: "0 3 * * *",
+      time_zone: "Europe/Paris",
+      message: "check the build",
+      mode: "auto",
+      workdir: "/root",
+      verify: "",
+      token_budget: 200000,
+    });
+  });
+
+  it("edits only what changed, and removes after confirming", async () => {
+    let removed = false;
+    machinePage("editor", [routine()], {
+      "PATCH /api/v1/routines/r1": () => ({ body: routine() }),
+      "DELETE /api/v1/routines/r1": () => {
+        removed = true;
+        return { status: 204 };
+      },
+    });
+    const card = await routinesCard();
+    await userEvent.click(await within(card).findByRole("button", { name: "Edit…" }));
+    const form = within(card).getByRole("form", { name: "Edit nightly" });
+    expect(within(form).getByText("Saving a change to what it does makes it run as you.")).toBeTruthy();
+    const schedule = within(form).getByLabelText("Schedule");
+    await userEvent.clear(schedule);
+    await userEvent.type(schedule, "30 2 * * *");
+    await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(requests.find((r) => r.method === "PATCH")?.body).toEqual({ schedule: "30 2 * * *" }));
+    await userEvent.click(within(card).getByRole("button", { name: "Remove…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Remove nightly" });
+    expect(within(dialog).getByText(/threads it started, and its record of firings, stay/)).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(removed).toBe(true));
+  });
+
+  it("says on a thread which routine started it", async () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/threads/th1": () => ({ body: { ...thread("idle"), routine_id: "r1", routine_name: "nightly" } }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("viewer") }),
+      "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [] }),
+    });
+    show("/threads/th1");
+    const link = await screen.findByRole("link", { name: "nightly" });
+    expect(link.getAttribute("href")).toBe("/machines/acme/dev/threads#routines");
+    expect(link.closest("p")?.textContent).toBe("Started by the routine nightly.");
   });
 });

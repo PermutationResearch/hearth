@@ -60,10 +60,14 @@ pub enum Action {
     ReleaseTask,
     RefreshChanges,
     RemoveWorktree,
+    CreateRoutine,
+    UpdateRoutine,
+    RemoveRoutine,
+    RunRoutine,
 }
 
 impl Action {
-    pub const ALL: [Action; 27] = [
+    pub const ALL: [Action; 31] = [
         Action::CreateTeam,
         Action::EnrollHost,
         Action::ViewTeam,
@@ -91,6 +95,10 @@ impl Action {
         Action::ReleaseTask,
         Action::RefreshChanges,
         Action::RemoveWorktree,
+        Action::CreateRoutine,
+        Action::UpdateRoutine,
+        Action::RemoveRoutine,
+        Action::RunRoutine,
     ];
 
     pub fn name(self) -> &'static str {
@@ -122,6 +130,10 @@ impl Action {
             Action::ReleaseTask => "task.release",
             Action::RefreshChanges => "thread.changes",
             Action::RemoveWorktree => "worktree.remove",
+            Action::CreateRoutine => "routine.create",
+            Action::UpdateRoutine => "routine.update",
+            Action::RemoveRoutine => "routine.remove",
+            Action::RunRoutine => "routine.run",
         }
     }
 }
@@ -168,7 +180,11 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         | Action::SetThreadMode
         | Action::ReleaseTask
         | Action::RefreshChanges
-        | Action::RemoveWorktree => machine_at_least(subject, MachineRole::Editor),
+        | Action::RemoveWorktree
+        | Action::CreateRoutine
+        | Action::UpdateRoutine
+        | Action::RemoveRoutine
+        | Action::RunRoutine => machine_at_least(subject, MachineRole::Editor),
         Action::Resize | Action::Clone | Action::Share | Action::Configure | Action::Delete => {
             machine_at_least(subject, MachineRole::Owner)
         }

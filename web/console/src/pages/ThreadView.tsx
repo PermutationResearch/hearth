@@ -88,6 +88,19 @@ function Loaded({ t }: { t: Thread }) {
             )}
             {!connected && <span className="dim"> · reconnecting…</span>}
           </p>
+          {t.routine_name && (
+            <p className="sub small">
+              Started by the routine{" "}
+              {t.machine ? (
+                <Link to={`/machines/${encodeURIComponent(t.team)}/${encodeURIComponent(t.machine)}/threads#routines`}>
+                  {t.routine_name}
+                </Link>
+              ) : (
+                t.routine_name
+              )}
+              .
+            </p>
+          )}
           {t.parent_thread_id && (
             <p className="sub small">
               A subagent of <Link to={`/threads/${encodeURIComponent(t.parent_thread_id)}`}>its parent thread</Link>.

@@ -18,6 +18,8 @@ use crate::{Error, Result};
 /// public_url = "https://hearth.example.org"        # what browsers and the CLI reach
 /// session_hours = 12
 /// idle_sweep_secs = 60                             # machines stop after idle_stop_minutes
+/// routine_tick_secs = 15                           # how often due routines fire
+/// routine_min_interval_secs = 300                  # routines fire at most this often
 ///
 /// [oidc]
 /// issuer = "https://idp.example.org"
@@ -70,6 +72,12 @@ pub struct Config {
     /// another may take it over (renewed while it runs).
     #[serde(default = "default_thread_lease")]
     pub thread_lease_secs: u64,
+    /// How often due routines are looked for (T-D16).
+    #[serde(default = "default_routine_tick")]
+    pub routine_tick_secs: u64,
+    /// The shortest time a routine's schedule may leave between firings.
+    #[serde(default = "default_routine_min_interval")]
+    pub routine_min_interval_secs: u64,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -107,6 +115,14 @@ fn default_idle_sweep() -> u64 {
 
 fn default_thread_lease() -> u64 {
     30
+}
+
+fn default_routine_tick() -> u64 {
+    15
+}
+
+fn default_routine_min_interval() -> u64 {
+    300
 }
 
 fn default_session_hours() -> u32 {

@@ -55,7 +55,10 @@ mod agents;
 mod calls;
 mod changes;
 mod journal;
+mod routines;
 mod run;
+
+pub use routines::{NewRoutine, RoutineChange};
 
 use calls::*;
 use journal::*;
@@ -126,6 +129,9 @@ pub struct Thread {
     /// The thread that started this one as a subagent (T-D7).
     pub parent_thread_id: Option<Uuid>,
     pub depth: i32,
+    /// The routine whose firing started it (T-D16).
+    pub routine_id: Option<Uuid>,
+    pub routine_name: Option<String>,
 }
 
 const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model, mode, state, \
@@ -133,7 +139,10 @@ const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model,
     extract(epoch FROM updated_at)::bigint, workdir, verify,
     (SELECT coalesce(max(e.seq), 0) FROM thread_events e WHERE e.thread_id = threads.id),
     (SELECT slug FROM teams WHERE teams.id = threads.team_id),
-    (SELECT name FROM machines WHERE machines.id = threads.machine_id), parent_thread_id, depth";
+    (SELECT name FROM machines WHERE machines.id = threads.machine_id), parent_thread_id, depth,
+    (SELECT f.routine_id FROM routine_firings f WHERE f.id = threads.routine_firing_id),
+    (SELECT r.name FROM routine_firings f JOIN routines r ON r.id = f.routine_id
+      WHERE f.id = threads.routine_firing_id)";
 
 impl Thread {
     fn from_row(row: &tokio_postgres::Row) -> Thread {
@@ -157,6 +166,8 @@ impl Thread {
             machine: row.get(16),
             parent_thread_id: row.get(17),
             depth: row.get(18),
+            routine_id: row.get(19),
+            routine_name: row.get(20),
         }
     }
 
@@ -220,6 +231,8 @@ pub(super) struct ThreadRow {
     pub verify: Option<String>,
     pub parent: Option<Uuid>,
     pub depth: i32,
+    /// The routine firing that started it (T-D16).
+    pub routine_firing: Option<i64>,
 }
 
 /// Terminal journal kinds: a run ends with exactly one.
@@ -297,6 +310,8 @@ struct Inner {
     extras: Vec<Extra>,
     /// Where subagents' git worktrees go (default `$HOME/.hearth/worktrees`).
     worktree_root: Option<String>,
+    /// The shortest time allowed between a routine's firings (T-D16).
+    routine_min_interval: Duration,
 }
 
 struct RunHandle {
@@ -353,6 +368,7 @@ impl Threads {
                 ssh_override: None,
                 extras: Vec::new(),
                 worktree_root: None,
+                routine_min_interval: routines::DEFAULT_MIN_INTERVAL,
             }),
         }
     }
@@ -393,6 +409,12 @@ impl Threads {
         self.configure(|i| i.worktree_root = Some(root))
     }
 
+    /// The shortest time allowed between a routine's firings (default five
+    /// minutes).
+    pub fn with_routine_min_interval(self, min: Duration) -> Self {
+        self.configure(|i| i.routine_min_interval = min)
+    }
+
     /// Give the runner its way to the machines. Weak: the access owns this
     /// service.
     pub fn attach(&self, access: Weak<dyn MachineAccess>) {
@@ -419,6 +441,20 @@ impl Threads {
         machine: &str,
         new: NewThread,
     ) -> Result<Thread> {
+        self.create_from(control, who, team, machine, new, None)
+            .await
+    }
+
+    /// Start a thread; `firing` when a routine started it.
+    pub(super) async fn create_from<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        new: NewThread,
+        firing: Option<i64>,
+    ) -> Result<Thread> {
         let user = who
             .user_id()
             .ok_or_else(|| Error::Denied("only people start threads".into()))?;
@@ -444,16 +480,8 @@ impl Threads {
         let mode = new.mode.unwrap_or_else(|| "auto".into());
         check_mode(&mode)?;
         let workdir = new.workdir.unwrap_or_else(|| "/root".into());
-        if !workdir.starts_with('/') || workdir.len() > 1024 || workdir.contains('\0') {
-            return Err(Error::Invalid("workdir is an absolute path".into()));
-        }
-        if let Some(verify) = &new.verify
-            && (verify.trim().is_empty() || verify.len() > 4096)
-        {
-            return Err(Error::Invalid(
-                "verify is a command of 1 to 4096 bytes".into(),
-            ));
-        }
+        check_workdir(&workdir)?;
+        check_verify(new.verify.as_deref())?;
         let title = new
             .title
             .unwrap_or_else(|| title_from(&new.message))
@@ -479,6 +507,7 @@ impl Threads {
                 verify: new.verify,
                 parent: None,
                 depth: 0,
+                routine_firing: firing,
             },
         )
         .await?;
@@ -488,7 +517,10 @@ impl Threads {
                 Action::CreateThread,
                 target.team,
                 Some(machine.id),
-                json!({"thread": id}),
+                match firing {
+                    Some(firing) => json!({"thread": id, "routine_firing": firing}),
+                    None => json!({"thread": id}),
+                },
             )
             .await?;
         self.start_run(id, who, &new.message, turn_id).await?;
@@ -508,8 +540,9 @@ impl Threads {
         }
         tx.execute(
             "INSERT INTO threads (id, team_id, machine_id, started_by, title, model, token_budget,
-                                  profile_digest, mode, workdir, verify, parent_thread_id, depth)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+                                  profile_digest, mode, workdir, verify, parent_thread_id, depth,
+                                  routine_firing_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
             &[
                 &row.id,
                 &row.team,
@@ -524,6 +557,7 @@ impl Threads {
                 &row.verify,
                 &row.parent,
                 &row.depth,
+                &row.routine_firing,
             ],
         )
         .await?;
@@ -534,6 +568,9 @@ impl Threads {
         if let Some(parent) = row.parent {
             payload["parent"] = json!(parent);
             payload["depth"] = json!(row.depth);
+        }
+        if let Some(firing) = row.routine_firing {
+            payload["routine_firing"] = json!(firing);
         }
         let created = insert_event(&*tx, row.id, actor, "thread.created", payload).await?;
         tx.commit().await?;

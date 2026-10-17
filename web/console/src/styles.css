@@ -69,7 +69,8 @@ p { margin: 0 0 0.75rem; }
   padding: 0.6rem 16px; border-bottom: 1px solid var(--border); background: var(--surface);
 }
 .brand { display: flex; align-items: center; gap: 0.5rem; color: var(--text); text-decoration: none; font-weight: 600; }
-.nav { display: flex; gap: 0.25rem; }
+/* Links wrap at phone width rather than run past the edge. */
+.nav { display: flex; flex-wrap: wrap; gap: 0.25rem; min-width: 0; }
 .nav a { color: var(--dim); text-decoration: none; padding: 0.3rem 0.6rem; border-radius: var(--radius); }
 .nav a:hover { color: var(--text); background: var(--surface-2); }
 .nav a.active { color: var(--text); background: var(--surface-2); }
@@ -78,7 +79,7 @@ p { margin: 0 0 0.75rem; }
 .page { max-width: 72rem; margin: 0 auto; padding: 1.25rem 16px 3rem; }
 .loading { padding: 2rem 16px; color: var(--dim); }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
-.sub { color: var(--dim); margin: 0.15rem 0 0; }
+.sub { color: var(--dim); margin: 0.15rem 0 0; overflow-wrap: anywhere; }
 /* On the page background the accent is below AA for text; links in a subtitle use the text colour. */
 .sub a { color: var(--text); text-decoration: underline; }
 .head-actions, .button-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
@@ -197,6 +198,8 @@ td.detail { color: var(--dim); max-width: 28rem; overflow-wrap: anywhere; }
 .j-end.end-failed, .j-end.end-stopped { color: var(--warn); }
 .output { font-family: var(--mono); font-size: 0.8rem; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 20rem; overflow-y: auto; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem; margin: 0.35rem 0 0; }
 .task-list { list-style: none; margin: 0; padding: 0; }
+.routine-form { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.75rem; margin: 0.5rem 0 1rem; }
+.routine-form h3 { margin-top: 0; }
 .task-list li { padding: 0.35rem 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .task-list li:last-child { border-bottom: 0; }
 .papercuts { list-style: none; margin: 0; padding: 0; }

@@ -125,6 +125,9 @@ export interface Thread {
   /** The thread that started this one as a subagent. */
   parent_thread_id: string | null;
   depth: number;
+  /** The routine whose firing started it. */
+  routine_id: string | null;
+  routine_name: string | null;
 }
 
 /** One entry of a thread's journal. */
@@ -217,4 +220,54 @@ export interface Worktree {
   uncommitted: number | null;
   commits: number | null;
   checked_at_unix: number | null;
+}
+
+export type FiringOutcome = "started" | "skipped_busy" | "skipped_access" | "failed";
+
+/** One firing of a routine: the thread it started, or why it did not. */
+export interface RoutineFiring {
+  id: number;
+  /** Null while its thread is being started. */
+  outcome: FiringOutcome | null;
+  due_at_unix: number;
+  fired_at_unix: number;
+  /** Who pressed "Run now"; null for a scheduled firing. */
+  manual_by: string | null;
+  detail: string | null;
+  thread: { id: string; title: string; state: ThreadState } | null;
+}
+
+/** A scheduled prompt: a thread's definition plus a schedule. */
+export interface Routine {
+  id: string;
+  name: string;
+  /** Five-field cron or @daily and the like, in `time_zone`. */
+  schedule: string;
+  time_zone: string;
+  message: string;
+  model: string | null;
+  mode: ThreadMode;
+  workdir: string;
+  verify: string | null;
+  token_budget: number;
+  runs_as: string;
+  runs_as_email: string | null;
+  enabled: boolean;
+  /** Why Hearth paused it; null when a person did, or it runs. */
+  paused_reason: string | null;
+  next_due_at_unix: number | null;
+  created_at_unix: number;
+  updated_at_unix: number;
+  last: RoutineFiring | null;
+}
+
+export interface RoutineFields {
+  name: string;
+  schedule: string;
+  time_zone: string;
+  message: string;
+  mode: ThreadMode;
+  workdir: string;
+  verify: string;
+  token_budget: number;
 }

@@ -24,6 +24,7 @@ pub mod oidc;
 pub mod papercuts;
 pub mod principal;
 pub mod registry;
+pub mod schedule;
 pub mod secret;
 pub mod service;
 pub mod sshca;

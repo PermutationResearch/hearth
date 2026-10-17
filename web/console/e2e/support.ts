@@ -31,8 +31,12 @@ export async function check(page: Page, name: string) {
     (v) => `${v.id} (${v.impact}): ${v.help}\n    ${v.nodes.map((n) => n.target.join(" ")).join("\n    ")}`,
   );
   expect(problems, `axe on ${name}`).toEqual([]);
-  const width = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
-  expect(width[0], `${name} scrolls sideways (${width[0]} > ${width[1]})`).toBeLessThanOrEqual(width[1]);
+  // Against the configured width: with mobile emulation the browser widens
+  // window.innerWidth to fit content that overflows, which hid a header that
+  // ran past the edge of a phone.
+  const viewport = page.viewportSize()?.width ?? 0;
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width, `${name} scrolls sideways (${width} > ${viewport})`).toBeLessThanOrEqual(viewport);
   mkdirSync(`${OUT}/screens/${project}`, { recursive: true });
   await page.screenshot({ path: `${OUT}/screens/${project}/${name}.png`, fullPage: true });
 }

@@ -31,7 +31,7 @@ use crate::principal::Principal;
 use crate::secret::constant_time_eq;
 use crate::service::{AuditFilter, Control, MachineResize, NewMachine};
 use crate::service::{IssuedCertificate, TunnelTicket};
-use crate::threads::{Live, MachineAccess, NewThread, Threads};
+use crate::threads::{Live, MachineAccess, NewRoutine, NewThread, RoutineChange, Threads};
 
 pub struct App<R: HostRpc, P: IdentityProvider> {
     pub control: Control<R>,
@@ -230,6 +230,19 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .route(
             "/api/v1/teams/{team}/machines/{machine}/worktrees/{id}/remove",
             post(remove_worktree::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/routines",
+            get(list_routines::<R, P>).post(create_routine::<R, P>),
+        )
+        .route(
+            "/api/v1/routines/{id}",
+            patch(update_routine::<R, P>).delete(remove_routine::<R, P>),
+        )
+        .route("/api/v1/routines/{id}/run", post(run_routine::<R, P>))
+        .route(
+            "/api/v1/routines/{id}/firings",
+            get(routine_firings::<R, P>),
         )
         .route("/api/v1/teams/{team}/papercuts", get(papercuts::<R, P>))
         .route(
@@ -1258,6 +1271,78 @@ async fn remove_worktree<R: HostRpc, P: IdentityProvider>(
         .remove_worktree(&app.control, &who, &team, &machine, id, force)
         .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+async fn list_routines<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.threads
+            .routines(&app.control, &who, &team, &machine)
+            .await?
+    )))
+}
+
+async fn create_routine<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+    Json(req): Json<NewRoutine>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let routine = app
+        .threads
+        .create_routine(&app.control, &who, &team, &machine, req)
+        .await?;
+    Ok((StatusCode::CREATED, Json(routine)))
+}
+
+async fn update_routine<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+    Json(req): Json<RoutineChange>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.threads
+            .update_routine(&app.control, &who, id, req)
+            .await?,
+    ))
+}
+
+async fn remove_routine<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.threads.remove_routine(&app.control, &who, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn run_routine<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let thread = app.threads.run_routine(&app.control, &who, id).await?;
+    Ok((StatusCode::CREATED, Json(json!({"thread": thread}))))
+}
+
+async fn routine_firings<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.threads.routine_firings(&app.control, &who, id).await?
+    )))
 }
 
 #[derive(Deserialize)]

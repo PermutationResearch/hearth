@@ -2,6 +2,7 @@
 
 mod attach;
 mod login;
+mod routines;
 mod session;
 mod sshcmd;
 mod threads;
@@ -62,6 +63,21 @@ THREADS (the machine's agent; a thread is named by its id)
   thread mode <id> auto|ask
   thread budget <id> <tokens>|none
   thread cancel <id>
+
+ROUTINES (scheduled prompts; each firing starts a fresh thread)
+  routine list <team>/<machine>
+  routine add <team>/<machine> <name> '<schedule>' '<task>' [--zone TZ] [--mode auto|ask]
+              [--workdir DIR] [--verify CMD] [--model NAME] [--budget TOKENS]
+                                        the schedule is cron (minute hour day month weekday,
+                                        e.g. '0 9 * * 1-5') or @hourly/@daily/@weekly, in
+                                        --zone (default UTC); firings run as you
+  routine edit <id> [--schedule S] [--message M] [--zone TZ] [--name N] [--mode ...]
+                                        changing what it does makes it run as you
+  routine pause <id>
+  routine resume <id>                   resuming makes it run as you
+  routine run <id> [--attach]           fire it now, as you
+  routine firings <id>                  when it fired, what happened, and the threads
+  routine rm <id>
 
 SSH (short-lived certificates; nothing to copy onto machines)
   ssh <team>/<name> [-- command...]     ssh in as root with a fresh 5-minute certificate
@@ -214,6 +230,7 @@ async fn run(mut args: Vec<String>) -> Result<()> {
         "team" => team(args).await,
         "machine" => machine(args).await,
         "thread" => threads::thread(args).await,
+        "routine" => routines::routine(args).await,
         other => Err(format!("unknown command {other:?} (see hearth --help)")),
     }
 }
