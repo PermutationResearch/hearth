@@ -1,0 +1,383 @@
+//! `hearth`: sign in to a Hearth control plane and manage machines.
+
+mod login;
+mod session;
+
+use std::process::ExitCode;
+
+use serde_json::{Value, json};
+
+use crate::session::Session;
+
+const HELP: &str = "\
+hearth: sign in to a Hearth control plane and manage machines
+
+USAGE
+  hearth <command> [args]
+
+SIGN-IN
+  login --server <url> [--no-browser]   sign in through your organisation's identity
+                                        provider; prints a link if no browser opens
+  logout                                end this session on the server and forget it here
+  whoami                                who you are and which teams you are in
+
+TEAMS
+  team list
+  team create <slug> <name>             instance admins only; you become the owner
+  team add <team> <email> [--role member|admin|owner]
+                                        the person must have signed in once
+  team audit <team> [--limit 100]       team admins only
+
+MACHINES (named <team>/<machine>)
+  machine list <team>
+  machine create <team>/<name> --image <image> [--vcpus 2] [--mem-mib 1024] [--disk-gib N]
+  machine show <team>/<name>
+  machine start <team>/<name>           boots it and waits for SSH
+  machine stop <team>/<name>
+  machine resize <team>/<name> [--vcpus N] [--mem-mib N] [--disk-gib N]   stopped only
+  machine clone <team>/<name> <new-name>                                   stopped only
+  machine delete <team>/<name>
+  machine share <team>/<name> <email> --role viewer|editor|owner
+  machine unshare <team>/<name> <email>
+
+The session is kept in $XDG_CONFIG_HOME/hearth/session.json (or
+~/.config/hearth/session.json), readable only by you. Exit status is 0 on
+success and 1 on any error, with the reason on stderr.
+";
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match run(args).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("hearth: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+pub type Result<T> = std::result::Result<T, String>;
+
+fn take_flag(args: &mut Vec<String>, name: &str) -> Result<Option<String>> {
+    let Some(i) = args.iter().position(|a| a == name) else {
+        return Ok(None);
+    };
+    if i + 1 >= args.len() {
+        return Err(format!("{name} needs a value"));
+    }
+    let value = args.remove(i + 1);
+    args.remove(i);
+    Ok(Some(value))
+}
+
+fn take_switch(args: &mut Vec<String>, name: &str) -> bool {
+    match args.iter().position(|a| a == name) {
+        Some(i) => {
+            args.remove(i);
+            true
+        }
+        None => false,
+    }
+}
+
+fn take_num(args: &mut Vec<String>, name: &str) -> Result<Option<u64>> {
+    take_flag(args, name)?
+        .map(|v| {
+            v.parse()
+                .map_err(|_| format!("{name} expects a number, got {v:?}"))
+        })
+        .transpose()
+}
+
+fn positional(args: &mut Vec<String>, what: &str) -> Result<String> {
+    if args.is_empty() || args[0].starts_with("--") {
+        return Err(format!("missing {what} (see hearth --help)"));
+    }
+    Ok(args.remove(0))
+}
+
+fn done(args: &[String]) -> Result<()> {
+    match args.first() {
+        None => Ok(()),
+        Some(extra) => Err(format!("unexpected argument {extra:?} (see hearth --help)")),
+    }
+}
+
+/// `team/machine`.
+fn machine_ref(value: &str) -> Result<(String, String)> {
+    match value.split_once('/') {
+        Some((team, name)) if !team.is_empty() && !name.is_empty() && !name.contains('/') => {
+            Ok((team.to_string(), name.to_string()))
+        }
+        _ => Err(format!("{value:?} is not <team>/<machine>")),
+    }
+}
+
+async fn run(mut args: Vec<String>) -> Result<()> {
+    if args.is_empty() || args.iter().any(|a| a == "--help" || a == "-h") {
+        print!("{HELP}");
+        return Ok(());
+    }
+    let group = args.remove(0);
+    match group.as_str() {
+        "login" => {
+            let server = take_flag(&mut args, "--server")?.ok_or("missing --server <url>")?;
+            let no_browser = take_switch(&mut args, "--no-browser");
+            done(&args)?;
+            let session = login::login(&server, no_browser).await?;
+            session.save()?;
+            println!(
+                "Signed in as {} until {}.",
+                session.email.as_deref().unwrap_or("(no email)"),
+                session.expires_at_unix
+            );
+            Ok(())
+        }
+        "logout" => {
+            done(&args)?;
+            let session = Session::load()?;
+            let result = session
+                .request(reqwest::Method::POST, "/auth/logout", None)
+                .await;
+            Session::forget()?;
+            result.map(|_| println!("Signed out."))
+        }
+        "whoami" => {
+            done(&args)?;
+            let me = Session::load()?
+                .request(reqwest::Method::GET, "/api/v1/me", None)
+                .await?;
+            print_json(&me);
+            Ok(())
+        }
+        "team" => team(args).await,
+        "machine" => machine(args).await,
+        other => Err(format!("unknown command {other:?} (see hearth --help)")),
+    }
+}
+
+async fn team(mut args: Vec<String>) -> Result<()> {
+    let session = Session::load()?;
+    let command = positional(&mut args, "team command")?;
+    match command.as_str() {
+        "list" => {
+            done(&args)?;
+            let teams = session
+                .request(reqwest::Method::GET, "/api/v1/teams", None)
+                .await?;
+            println!("{:<24} {:<8} NAME", "TEAM", "ROLE");
+            for t in teams.as_array().into_iter().flatten() {
+                println!("{:<24} {:<8} {}", s(t, "slug"), s(t, "role"), s(t, "name"));
+            }
+            Ok(())
+        }
+        "create" => {
+            let slug = positional(&mut args, "team slug")?;
+            let name = positional(&mut args, "team name")?;
+            done(&args)?;
+            let team = session
+                .request(
+                    reqwest::Method::POST,
+                    "/api/v1/teams",
+                    Some(json!({"slug": slug, "name": name})),
+                )
+                .await?;
+            println!("created team {}", s(&team, "slug"));
+            Ok(())
+        }
+        "add" => {
+            let team = positional(&mut args, "team")?;
+            let email = positional(&mut args, "email")?;
+            let role = take_flag(&mut args, "--role")?.unwrap_or_else(|| "member".into());
+            done(&args)?;
+            session
+                .request(
+                    reqwest::Method::POST,
+                    &format!("/api/v1/teams/{}/members", seg(&team)),
+                    Some(json!({"email": email, "role": role})),
+                )
+                .await?;
+            println!("{email} is now {role} of {team}");
+            Ok(())
+        }
+        "audit" => {
+            let team = positional(&mut args, "team")?;
+            let limit = take_num(&mut args, "--limit")?.unwrap_or(100);
+            done(&args)?;
+            let rows = session
+                .request(
+                    reqwest::Method::GET,
+                    &format!("/api/v1/teams/{}/audit?limit={limit}", seg(&team)),
+                    None,
+                )
+                .await?;
+            for r in rows.as_array().into_iter().flatten() {
+                println!(
+                    "{:>12}  {:<8} {:<26} {:<16} {:<16} {}",
+                    r["at_unix"],
+                    s(r, "outcome"),
+                    r["actor_email"]
+                        .as_str()
+                        .unwrap_or(r["actor_kind"].as_str().unwrap_or("")),
+                    s(r, "action"),
+                    r["machine"].as_str().unwrap_or("-"),
+                    r["detail"]
+                );
+            }
+            Ok(())
+        }
+        other => Err(format!("unknown team command {other:?}")),
+    }
+}
+
+async fn machine(mut args: Vec<String>) -> Result<()> {
+    let session = Session::load()?;
+    let command = positional(&mut args, "machine command")?;
+    if command == "list" {
+        let team = positional(&mut args, "team")?;
+        done(&args)?;
+        let machines = session
+            .request(
+                reqwest::Method::GET,
+                &format!("/api/v1/teams/{}/machines", seg(&team)),
+                None,
+            )
+            .await?;
+        println!(
+            "{:<20} {:<9} {:<15} {:>4} {:>7} {:>6}  IMAGE",
+            "NAME", "STATE", "ADDRESS", "CPU", "MEM", "DISK"
+        );
+        for m in machines.as_array().into_iter().flatten() {
+            println!(
+                "{:<20} {:<9} {:<15} {:>4} {:>5}Mi {:>4}Gi  {}",
+                s(m, "name"),
+                s(m, "state"),
+                m["guest_ip"].as_str().unwrap_or("-"),
+                m["vcpus"],
+                m["mem_mib"],
+                m["disk_gib"],
+                s(m, "image")
+            );
+        }
+        return Ok(());
+    }
+
+    let (team, name) = machine_ref(&positional(&mut args, "<team>/<machine>")?)?;
+    let base = format!("/api/v1/teams/{}/machines", seg(&team));
+    let this = format!("{base}/{}", seg(&name));
+    let reply = match command.as_str() {
+        "create" => {
+            let image = take_flag(&mut args, "--image")?.ok_or("missing --image")?;
+            let mut body = json!({"name": name, "image": image});
+            for (flag, key) in [
+                ("--vcpus", "vcpus"),
+                ("--mem-mib", "mem_mib"),
+                ("--disk-gib", "disk_gib"),
+            ] {
+                if let Some(v) = take_num(&mut args, flag)? {
+                    body[key] = json!(v);
+                }
+            }
+            done(&args)?;
+            session
+                .request(reqwest::Method::POST, &base, Some(body))
+                .await?
+        }
+        "show" => {
+            done(&args)?;
+            session.request(reqwest::Method::GET, &this, None).await?
+        }
+        "start" | "stop" => {
+            done(&args)?;
+            session
+                .request(reqwest::Method::POST, &format!("{this}/{command}"), None)
+                .await?
+        }
+        "resize" => {
+            let mut body = json!({});
+            for (flag, key) in [
+                ("--vcpus", "vcpus"),
+                ("--mem-mib", "mem_mib"),
+                ("--disk-gib", "disk_gib"),
+            ] {
+                if let Some(v) = take_num(&mut args, flag)? {
+                    body[key] = json!(v);
+                }
+            }
+            done(&args)?;
+            session
+                .request(reqwest::Method::POST, &format!("{this}/resize"), Some(body))
+                .await?
+        }
+        "clone" => {
+            let new_name = positional(&mut args, "new machine name")?;
+            done(&args)?;
+            session
+                .request(
+                    reqwest::Method::POST,
+                    &format!("{this}/clone"),
+                    Some(json!({"name": new_name})),
+                )
+                .await?
+        }
+        "delete" => {
+            done(&args)?;
+            session
+                .request(reqwest::Method::DELETE, &this, None)
+                .await?;
+            println!("deleted {team}/{name}");
+            return Ok(());
+        }
+        "share" => {
+            let email = positional(&mut args, "email")?;
+            let role =
+                take_flag(&mut args, "--role")?.ok_or("missing --role viewer|editor|owner")?;
+            done(&args)?;
+            session
+                .request(
+                    reqwest::Method::PUT,
+                    &format!("{this}/grants/{}", seg(&email)),
+                    Some(json!({"role": role})),
+                )
+                .await?;
+            println!("{email} is now {role} of {team}/{name}");
+            return Ok(());
+        }
+        "unshare" => {
+            let email = positional(&mut args, "email")?;
+            done(&args)?;
+            session
+                .request(
+                    reqwest::Method::DELETE,
+                    &format!("{this}/grants/{}", seg(&email)),
+                    None,
+                )
+                .await?;
+            println!("{email} no longer has access to {team}/{name}");
+            return Ok(());
+        }
+        other => return Err(format!("unknown machine command {other:?}")),
+    };
+    print_json(&reply);
+    Ok(())
+}
+
+/// A string field, or empty.
+fn s<'a>(value: &'a Value, key: &str) -> &'a str {
+    value.get(key).and_then(Value::as_str).unwrap_or("")
+}
+
+/// One URL path segment, percent-encoded.
+fn seg(value: &str) -> String {
+    url::form_urlencoded::byte_serialize(value.as_bytes())
+        .collect::<String>()
+        .replace('+', "%20")
+}
+
+fn print_json(value: &Value) {
+    println!(
+        "{}",
+        serde_json::to_string_pretty(value).unwrap_or_default()
+    );
+}

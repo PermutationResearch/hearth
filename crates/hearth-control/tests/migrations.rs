@@ -15,11 +15,15 @@ async fn migrating_twice_changes_nothing() {
 async fn a_migration_edited_after_it_was_applied_is_refused() {
     let db = TestDb::new().await;
     let mut client = db.connect().await;
-    let edited = [Migration {
-        version: MIGRATIONS[0].version,
-        name: MIGRATIONS[0].name,
-        sql: "SELECT 1",
-    }];
+    // Every migration as shipped, except that 1 now has different text.
+    let edited: Vec<Migration> = MIGRATIONS
+        .iter()
+        .map(|m| Migration {
+            version: m.version,
+            name: m.name,
+            sql: if m.version == 1 { "SELECT 1" } else { m.sql },
+        })
+        .collect();
     let err = migrate_with(&mut client, &edited).await.unwrap_err();
     assert!(
         err.message().contains("changed after it was applied"),

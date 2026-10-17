@@ -1,6 +1,6 @@
 # Slice 2: control plane — plan
 
-Status: **approved 2026-10-16; steps 1–2 done.** It builds on slice 1 (`hearth-host`, commit `f42bfed`).
+Status: **approved 2026-10-16; steps 1–3 done.** It builds on slice 1 (`hearth-host`, commit `f42bfed`).
 
 Step 1 evidence:
 - 27 unit tests.
@@ -12,6 +12,12 @@ Step 2 evidence:
 - 8 red proofs. The leave-the-team rule is enforced twice (`visible_team` and `authorize`); its service test goes red only when both are removed, and the table test catches `authorize` alone.
 - `scripts/smoke-host-rpc.sh` passes 5/5 over real SSH: enroll, forced-command round trip, no shell for the control key, a mismatched host key refused, audit rows.
 - The smoke caught a bug, fixed here: enrollment refused real key files because of their trailing newline.
+
+Step 3 evidence:
+- 62 tests in the VM. They include 9 ID-token checks on real ES256 tokens: forged key, expiry with skew, issuer, audience, `azp`, nonce, HS256 confusion, unknown `kid`, unverified email. There are 8 HTTP sign-in tests through the real router: hashed tokens, callback replay, loopback-only redirects, single-use codes bound to the CLI verifier, foreign nonce or key, logout, admin by `sub`, and refusal of insecure serving configs.
+- 12 red proofs, 11 red. The exception is the algorithm allowlist: with it removed, jsonwebtoken still refuses HS256 against an EC key, so the allowlist is a second layer no current test isolates.
+- `scripts/smoke-login.sh` passes 11/11 against real Dex 2.45.1: `hearth login --no-browser`, with curl playing the browser through Dex's form.
+- Choices: reqwest uses rustls with the `ring` provider (aws-lc needs CMake), and jsonwebtoken 11 uses its `rust_crypto` backend. The `hearth` CLI lives in `crates/hearth-cli`.
 
 Hearth now builds and tests natively in the Lima VM (`scripts/lima-dev.sh`), outside the Mac's shared Rust build queue.
 

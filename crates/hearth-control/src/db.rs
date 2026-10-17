@@ -21,11 +21,18 @@ impl Migration {
     }
 }
 
-pub const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "registry",
-    sql: include_str!("../migrations/0001_registry.sql"),
-}];
+pub const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "registry",
+        sql: include_str!("../migrations/0001_registry.sql"),
+    },
+    Migration {
+        version: 2,
+        name: "sessions",
+        sql: include_str!("../migrations/0002_sessions.sql"),
+    },
+];
 
 /// Any key works; it only has to be the same for every control plane process
 /// sharing a database.
@@ -47,6 +54,27 @@ pub fn pool(database_url: &str, max_size: usize) -> Result<Pool> {
         .max_size(max_size)
         .build()
         .map_err(|e| Error::Internal(format!("database pool: {e}")))
+}
+
+/// Refuse to serve against a schema older (or newer) than this binary.
+pub async fn check_current(client: &Client) -> Result<()> {
+    let latest = MIGRATIONS.iter().map(|m| m.version).max().unwrap_or(0);
+    let applied: Option<i32> = client
+        .query_opt("SELECT max(version) FROM schema_migrations", &[])
+        .await
+        .map_err(|_| {
+            Error::Invalid("the database has no schema; run `hearth-control migrate`".into())
+        })?
+        .and_then(|row| row.get(0));
+    match applied {
+        Some(v) if v == latest => Ok(()),
+        Some(v) if v > latest => Err(Error::Invalid(format!(
+            "the database schema ({v}) is newer than this binary ({latest})"
+        ))),
+        _ => Err(Error::Invalid(
+            "the database schema is behind this binary; run `hearth-control migrate`".into(),
+        )),
+    }
 }
 
 pub async fn migrate(client: &mut Client) -> Result<Vec<i32>> {

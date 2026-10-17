@@ -1,3 +1,4 @@
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -12,6 +13,18 @@ use crate::{Error, Result};
 /// database_url = "host=/var/run/postgresql dbname=hearth"
 /// hearth_host_bin = "/usr/local/bin/hearth-host"   # path on enrolled hosts
 /// rpc_timeout_secs = 180
+///
+/// listen = "127.0.0.1:8080"
+/// public_url = "https://hearth.example.org"        # what browsers and the CLI reach
+/// session_hours = 12
+///
+/// [oidc]
+/// issuer = "https://idp.example.org"
+/// client_id = "hearth"
+/// client_secret_file = "/etc/hearth/oidc-client-secret"
+///
+/// [[instance_admins]]
+/// subject = "the admin's `sub` at the issuer"
 /// ```
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -22,6 +35,37 @@ pub struct Config {
     pub hearth_host_bin: String,
     #[serde(default = "default_rpc_timeout")]
     pub rpc_timeout_secs: u64,
+    #[serde(default = "default_listen")]
+    pub listen: SocketAddr,
+    #[serde(default)]
+    pub public_url: Option<String>,
+    /// Serving plain HTTP off loopback sends session tokens in the clear.
+    /// Only for a network you trust completely; default refuses.
+    #[serde(default)]
+    pub allow_insecure_http: bool,
+    #[serde(default = "default_session_hours")]
+    pub session_hours: u32,
+    #[serde(default)]
+    pub oidc: Option<OidcConfig>,
+    #[serde(default)]
+    pub instance_admins: Vec<AdminRef>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OidcConfig {
+    pub issuer: String,
+    pub client_id: String,
+    /// The secret lives in its own file (mode 0600), never in this config.
+    pub client_secret_file: PathBuf,
+}
+
+/// An instance admin, by their stable `sub` at the configured issuer. Not
+/// by email: emails can be reassigned or unverified.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct AdminRef {
+    pub subject: String,
 }
 
 fn default_hearth_host_bin() -> String {
@@ -30,6 +74,14 @@ fn default_hearth_host_bin() -> String {
 
 fn default_rpc_timeout() -> u64 {
     180
+}
+
+fn default_listen() -> SocketAddr {
+    SocketAddr::from(([127, 0, 0, 1], 8080))
+}
+
+fn default_session_hours() -> u32 {
+    12
 }
 
 impl Config {
@@ -51,4 +103,48 @@ impl Config {
     pub fn rpc_timeout(&self) -> Duration {
         Duration::from_secs(self.rpc_timeout_secs)
     }
+
+    /// Refuse configurations that would leak sessions: plain HTTP reachable
+    /// from other machines, or a plain-HTTP identity provider off loopback.
+    pub fn check_serving(&self) -> Result<(&str, &OidcConfig)> {
+        let public_url = self
+            .public_url
+            .as_deref()
+            .ok_or_else(|| Error::Invalid("public_url is required to serve".into()))?;
+        let oidc = self
+            .oidc
+            .as_ref()
+            .ok_or_else(|| Error::Invalid("an [oidc] section is required to serve".into()))?;
+        if !self.allow_insecure_http {
+            if !public_url.starts_with("https://") && !is_loopback_url(public_url) {
+                return Err(Error::Invalid(format!(
+                    "public_url {public_url} is plain HTTP off loopback; use https (or set allow_insecure_http)"
+                )));
+            }
+            if !self.listen.ip().is_loopback() && !public_url.starts_with("https://") {
+                return Err(Error::Invalid(format!(
+                    "listening on {} without TLS in front; use https in public_url (or set allow_insecure_http)",
+                    self.listen
+                )));
+            }
+            if !oidc.issuer.starts_with("https://") && !is_loopback_url(&oidc.issuer) {
+                return Err(Error::Invalid(format!(
+                    "OIDC issuer {} is plain HTTP off loopback",
+                    oidc.issuer
+                )));
+            }
+        }
+        Ok((public_url, oidc))
+    }
+}
+
+pub fn is_loopback_url(url: &str) -> bool {
+    url::Url::parse(url).is_ok_and(|u| {
+        u.scheme() == "http"
+            && match u.host() {
+                Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+                Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+                _ => false,
+            }
+    })
 }

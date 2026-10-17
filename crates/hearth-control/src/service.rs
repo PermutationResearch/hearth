@@ -23,6 +23,13 @@ pub struct Control<R: HostRpc> {
     rpc: R,
 }
 
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct Membership {
+    pub slug: String,
+    pub name: String,
+    pub role: String,
+}
+
 #[derive(Clone, Debug)]
 pub struct NewMachine {
     pub name: String,
@@ -97,6 +104,15 @@ impl<R: HostRpc> Control<R> {
             .await?;
             return Err(err);
         }
+        // A user who creates a team owns it; the local admin adds owners itself.
+        if let Some(user) = who.user_id() {
+            client
+                .execute(
+                    "INSERT INTO team_members (team_id, user_id, role) VALUES ($1, $2, 'owner')",
+                    &[&team.id, &user],
+                )
+                .await?;
+        }
         let target = Target {
             team: Some(team.id),
             ..Target::default()
@@ -147,6 +163,92 @@ impl<R: HostRpc> Control<R> {
             json!({"user": user, "role": registry::team_role_str(role)}),
         )
         .await
+    }
+
+    /// Teams the caller belongs to, with their role.
+    pub async fn my_teams(&self, who: &Principal) -> Result<Vec<Membership>> {
+        let Some(user) = who.user_id() else {
+            return Ok(Vec::new());
+        };
+        let client = self.pool.get().await?;
+        let rows = client
+            .query(
+                "SELECT t.slug, t.name, m.role FROM team_members m JOIN teams t ON t.id = m.team_id
+                 WHERE m.user_id = $1 ORDER BY t.slug",
+                &[&user],
+            )
+            .await?;
+        Ok(rows
+            .iter()
+            .map(|r| Membership {
+                slug: r.get(0),
+                name: r.get(1),
+                role: r.get(2),
+            })
+            .collect())
+    }
+
+    /// The user with this email. People are added by email because that is
+    /// what a teammate knows; they must have signed in once to exist.
+    pub async fn user_by_email(&self, email: &str) -> Result<Uuid> {
+        let client = self.pool.get().await?;
+        let rows = client
+            .query(
+                "SELECT id FROM users WHERE lower(email) = lower($1)",
+                &[&email],
+            )
+            .await?;
+        match rows.as_slice() {
+            [row] => Ok(row.get(0)),
+            [] => Err(Error::NotFound(format!(
+                "no user with email {email}; they must sign in once first"
+            ))),
+            _ => Err(Error::Conflict(format!(
+                "more than one user has email {email}"
+            ))),
+        }
+    }
+
+    /// Most recent audit rows for a team, newest first. Team admins only.
+    pub async fn audit_log(
+        &self,
+        who: &Principal,
+        team_slug: &str,
+        limit: i64,
+    ) -> Result<Vec<Value>> {
+        let team = self.visible_team(who, team_slug).await?;
+        let target = Target {
+            team: Some(team.id),
+            ..Target::default()
+        };
+        self.require(who, Action::ViewAudit, target).await?;
+        let client = self.pool.get().await?;
+        let rows = client
+            .query(
+                "SELECT a.id, extract(epoch FROM a.at)::bigint, a.actor_kind, u.email, a.action,
+                        m.name, a.outcome, a.detail
+                 FROM audit_events a
+                 LEFT JOIN users u ON u.id = a.actor_user_id
+                 LEFT JOIN machines m ON m.id = a.machine_id
+                 WHERE a.team_id = $1 ORDER BY a.id DESC LIMIT $2",
+                &[&team.id, &limit.clamp(1, 1000)],
+            )
+            .await?;
+        Ok(rows
+            .iter()
+            .map(|r| {
+                json!({
+                    "id": r.get::<_, i64>(0),
+                    "at_unix": r.get::<_, i64>(1),
+                    "actor_kind": r.get::<_, String>(2),
+                    "actor_email": r.get::<_, Option<String>>(3),
+                    "action": r.get::<_, String>(4),
+                    "machine": r.get::<_, Option<String>>(5),
+                    "outcome": r.get::<_, String>(6),
+                    "detail": r.get::<_, Value>(7),
+                })
+            })
+            .collect())
     }
 
     // ---- hosts -----------------------------------------------------------

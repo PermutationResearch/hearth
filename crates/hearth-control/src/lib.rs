@@ -3,17 +3,23 @@
 //! The registry of teams, hosts and machines lives in Postgres. Every
 //! operation goes through [`authz::authorize`] and leaves an audit row, and
 //! machine operations are carried out by `hearth-host rpc` on the machine's
-//! host ([`hostrpc`]). The HTTP API and sign-in arrive in a later step; until
-//! then the only entry point outside tests is the local admin CLI.
+//! host ([`hostrpc`]). People sign in through the operator's OIDC provider
+//! ([`auth`], [`oidc`]) and use the HTTP API ([`http`]); root on the host
+//! uses the local admin CLI.
 
 pub mod audit;
+pub mod auth;
 pub mod authz;
 pub mod config;
 pub mod db;
 pub mod error;
 pub mod hostrpc;
+pub mod http;
+pub mod oidc;
 pub mod principal;
 pub mod registry;
+pub mod secret;
 pub mod service;
+pub mod tls;
 
 pub use error::{Error, Result};

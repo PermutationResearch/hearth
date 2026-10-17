@@ -6,6 +6,8 @@
 //! `host=/var/run/postgresql dbname=postgres`. `scripts/lima-dev.sh` sets it.
 #![allow(dead_code)]
 
+pub mod idp;
+
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};

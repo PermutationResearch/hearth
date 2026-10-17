@@ -1,5 +1,10 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
+
+use hearth_control::auth::Auth;
+use hearth_control::http::{self, App};
+use hearth_control::oidc::Oidc;
 
 use hearth_control::config::Config;
 use hearth_control::hostrpc::{SshHostRpc, authorized_keys_line};
@@ -18,6 +23,7 @@ USAGE
 
 COMMANDS
   migrate                     create or upgrade the database schema
+  serve                       run the HTTP API (needs public_url and [oidc] in the config)
   key                         print the control plane's SSH public key (created on first use)
   host enroll <name> --ssh <user@address[:port]> --host-key-file <file>
               [--region local] [--arch aarch64|x86_64]
@@ -37,7 +43,7 @@ ENROLLING A HOST
   4. hearth-control host check h1
 ";
 
-#[tokio::main(flavor = "current_thread")]
+#[tokio::main]
 async fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match run(args).await {
@@ -94,6 +100,10 @@ async fn run(mut args: Vec<String>) -> Result<()> {
             } else {
                 println!("applied migrations {ran:?}");
             }
+        }
+        ["serve"] => {
+            no_more(&args)?;
+            serve(&config).await?;
         }
         ["key"] => {
             no_more(&args)?;
@@ -191,6 +201,52 @@ async fn host_command(config: &Config, words: &[&str], mut args: Vec<String>) ->
         _ => return Err(Error::Invalid("unknown host command (see --help)".into())),
     }
     Ok(())
+}
+
+async fn serve(config: &Config) -> Result<()> {
+    let (public_url, oidc_config) = config.check_serving()?;
+    let secret = std::fs::read_to_string(&oidc_config.client_secret_file).map_err(|e| {
+        Error::Invalid(format!(
+            "cannot read {}: {e}",
+            oidc_config.client_secret_file.display()
+        ))
+    })?;
+    let callback = format!("{}/auth/callback", public_url.trim_end_matches('/'));
+    let oidc = Oidc::new(
+        &oidc_config.issuer,
+        &oidc_config.client_id,
+        secret.trim(),
+        &callback,
+    )?;
+    // Fail at startup, not at the first sign-in, if the provider is unreachable.
+    oidc.discovery().await?;
+
+    let pool = db::pool(&config.database_url, 16)?;
+    db::check_current(&**pool.get().await?).await?;
+    let control = Control::new(
+        pool.clone(),
+        SshHostRpc {
+            key: config.control_key(),
+            known_hosts_dir: config.known_hosts_dir(),
+            timeout: config.rpc_timeout(),
+        },
+    );
+    let auth = Auth::new(
+        pool,
+        oidc,
+        &oidc_config.issuer,
+        config.instance_admins.clone(),
+        config.session_hours,
+    );
+    let app = Arc::new(App { control, auth });
+    let listener = tokio::net::TcpListener::bind(config.listen).await?;
+    println!(
+        "hearth-control listening on {} as {public_url}",
+        config.listen
+    );
+    axum::serve(listener, http::router(app))
+        .await
+        .map_err(|e| Error::Internal(format!("server: {e}")))
 }
 
 /// `user@address[:port]`.
