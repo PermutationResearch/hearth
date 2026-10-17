@@ -1,6 +1,9 @@
+import { ArrowUp, Box, ChevronDown, Server, SlidersHorizontal } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useId, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
+import { STROKE } from "../components/Glyphs";
+import { ModeControl } from "../components/ModeControl";
 import { useWorkspace } from "../components/Shell";
 import { StateBadge } from "../components/StateBadge";
 import { sshHost } from "../format";
@@ -156,14 +159,15 @@ function StartThread({ fallback }: { fallback: string }) {
             id={ids.task}
             rows={3}
             value={message}
-            placeholder="Describe the task. The agent works on the machine as you."
+            placeholder="Describe a task, ask a question, or share an idea…"
             aria-invalid={tried && !message.trim() ? true : undefined}
             onChange={(e) => setMessage(e.target.value)}
             onKeyDown={onKey}
           />
           <div className="composer-foot">
-            <label className="mode small">
-              <span className="dim">Machine</span>
+            <label className="control">
+              <Server size={15} strokeWidth={STROKE} aria-hidden="true" />
+              <span className="visually-hidden">Machine</span>
               <select value={on} onChange={(e) => setMachine(e.target.value)}>
                 {steerable.map((m) => (
                   <option key={m.id} value={m.name}>
@@ -171,19 +175,15 @@ function StartThread({ fallback }: { fallback: string }) {
                   </option>
                 ))}
               </select>
+              <ChevronDown size={14} strokeWidth={STROKE} aria-hidden="true" />
             </label>
-            <label className="mode small">
-              <span className="dim">Mode</span>
-              <select value={mode} onChange={(e) => setMode(e.target.value as ThreadMode)}>
-                <option value="auto">auto</option>
-                <option value="ask">ask</option>
-              </select>
-            </label>
+            <ModeControl mode={mode} onChange={setMode} />
             {models.data && models.data.models.length > 1 && (
-              <label className="mode small">
-                <span className="dim">Model</span>
+              <label className="control">
+                <Box size={15} strokeWidth={STROKE} aria-hidden="true" />
+                <span className="visually-hidden">Model</span>
                 <select value={model} onChange={(e) => setModel(e.target.value)}>
-                  <option value="">{models.data.default} (default)</option>
+                  <option value="">{models.data.default}</option>
                   {models.data.models
                     .filter((m) => m !== models.data.default)
                     .map((m) => (
@@ -192,15 +192,25 @@ function StartThread({ fallback }: { fallback: string }) {
                       </option>
                     ))}
                 </select>
+                <ChevronDown size={14} strokeWidth={STROKE} aria-hidden="true" />
               </label>
             )}
             <span className="composer-status" />
-            <button type="submit" disabled={start.isPending || !on}>
-              {start.isPending ? "Starting…" : "Start"}
+            <button
+              type="submit"
+              className="round send"
+              aria-label="Start"
+              title="Start"
+              disabled={start.isPending || !on}
+            >
+              <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <details className="options small" open={tried && badDir}>
-            <summary>Where it starts, and how it checks its work</summary>
+          <details className="options" open={tried && badDir}>
+            <summary>
+              <SlidersHorizontal size={13} strokeWidth={STROKE} aria-hidden="true" />
+              Where it starts, and how it checks its work
+            </summary>
             <div className="row">
               <div className="field">
                 <label htmlFor={ids.dir} className="label">

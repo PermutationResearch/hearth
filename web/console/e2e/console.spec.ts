@@ -177,7 +177,7 @@ test("a thread from the browser, approved by someone else", async ({ browser }) 
   await alice.getByRole("button", { name: "Start", exact: true }).click();
   await expect(alice).toHaveURL(/\/threads\/[0-9a-f-]{36}$/);
   const threadUrl = new URL(alice.url()).pathname;
-  const call = alice.getByRole("listitem").filter({ hasText: "bash: echo hello-from-the-agent" });
+  const call = alice.getByRole("listitem").filter({ hasText: "echo hello-from-the-agent" });
   await expect(call.getByText("waits for approval")).toBeVisible({ timeout: 30_000 });
   await check(alice, "thread-waiting");
 
@@ -190,16 +190,16 @@ test("a thread from the browser, approved by someone else", async ({ browser }) 
   const bobContext = await newContext(browser);
   const bob = await signIn(bobContext, BOB);
   await bob.goto(threadUrl);
-  const bobCall = bob.getByRole("listitem").filter({ hasText: "bash: echo hello-from-the-agent" });
+  const bobCall = bob.getByRole("listitem").filter({ hasText: "echo hello-from-the-agent" });
   await expect(bobCall.getByText("waits for approval")).toBeVisible();
   await bob.getByRole("region", { name: "Run bash?" }).getByRole("button", { name: "Approve" }).click();
   // The first call wakes the machine; then the answer and the end of the turn.
   await expect(bob.getByText("said hello from the machine")).toBeVisible({ timeout: BOOT });
-  await expect(bob.getByText("Turn done")).toBeVisible();
-  // Once it ran, the call folds into one line with the others; open it.
-  await bob.getByText("1 tool call: bash").click();
-  await bobCall.getByText("Output").click();
-  await expect(bobCall.getByText("hello-from-the-agent", { exact: false }).last()).toBeVisible();
+  await expect(bob.locator(".chat-meta")).toContainText("Idle");
+  // Once it ran, the call folds into the work summary; open it, then the row.
+  await bob.getByText("Ran 1 command").click();
+  await bob.locator("summary.work-row", { hasText: "echo hello-from-the-agent" }).click();
+  await expect(bob.getByLabel("Output of Run echo hello-from-the-agent")).toContainText("hello-from-the-agent");
   await check(bob, "thread-done");
 
   // Alice's open page followed along, live.

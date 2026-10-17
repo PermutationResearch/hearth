@@ -1,5 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  CircleAlert,
+  CircleCheck,
+  FileDiff,
+  PanelRight,
+  ShieldAlert,
+  Square,
+  X,
+} from "lucide-react";
+import {
   type FormEvent,
   type KeyboardEvent,
   type RefObject,
@@ -13,7 +26,9 @@ import {
 import { Link, useParams, useSearchParams } from "react-router";
 import { AgentText } from "../components/AgentText";
 import { ErrorNote } from "../components/ErrorNote";
+import { PixelSpinner, STROKE, StatusGlyph, ToolIcon } from "../components/Glyphs";
 import { HtmlRenderFrame } from "../components/HtmlRenderFrame";
+import { ModeControl } from "../components/ModeControl";
 import { useWorkspace } from "../components/Shell";
 import { parseDiff, statusEntries } from "../diff";
 import { ago } from "../format";
@@ -33,13 +48,14 @@ import {
   THREAD_STATE,
   acceptsMessages,
   callDetail,
-  callSummary,
-  describeCall,
+  callKind,
+  callRow,
   fold,
   lastSeq,
   latestChanges,
   pendingCalls,
   timeline,
+  workSummary,
 } from "../threads";
 import type { Thread, ThreadMode } from "../types";
 import { useThreadEvents } from "../useThreadEvents";
@@ -116,41 +132,40 @@ function Loaded({ t }: { t: Thread }) {
         <header className="chat-head">
           <div className="chat-title">
             <h1>{t.title}</h1>
-            <p className="sub small">
-              <span className={`badge badge-${s.tone}`}>
-                <span className="dot" aria-hidden="true" />
+            <p className="chat-meta">
+              <span className={`state state-${s.tone}`}>
+                <StatusGlyph state={t.state} />
                 {s.label}
               </span>
-              {" · "}
               {t.machine ? (
-                <Link to={`/machines/${encodeURIComponent(t.team)}/${encodeURIComponent(t.machine)}`} className="mono">
-                  {t.machine}
-                </Link>
+                <Link to={`/machines/${encodeURIComponent(t.team)}/${encodeURIComponent(t.machine)}`}>{t.machine}</Link>
               ) : (
-                <span className="dim">deleted machine</span>
+                <span>deleted machine</span>
               )}
-              {" · "}
-              {t.tokens_used.toLocaleString()}
-              {t.token_budget != null && ` of ${t.token_budget.toLocaleString()}`} tokens · in{" "}
               <span className="mono">{t.workdir}</span>
+              <span>
+                {t.tokens_used.toLocaleString()}
+                {t.token_budget != null && ` of ${t.token_budget.toLocaleString()}`} tokens
+              </span>
               {t.verify && (
-                <>
-                  {" "}
-                  · checked with <span className="mono">{t.verify}</span>
-                </>
+                <span>
+                  checked with <span className="mono">{t.verify}</span>
+                </span>
               )}
-              {!connected && <span className="dim"> · reconnecting…</span>}
+              {!connected && <span>reconnecting…</span>}
             </p>
           </div>
           <div className="head-actions">
             <button
               type="button"
-              className="secondary"
+              className="icon-button"
+              aria-label="Changes"
+              title="Changes"
               aria-expanded={panel}
               aria-controls="changes-panel"
               onClick={() => showPanel(!panel)}
             >
-              Changes
+              <PanelRight size={16} strokeWidth={STROKE} aria-hidden="true" />
               {files > 0 && (
                 <span className="count" aria-hidden="true">
                   {files}
@@ -180,6 +195,7 @@ function Loaded({ t }: { t: Thread }) {
             )}
             {running && !live.streaming && !liveCall && (
               <li className="j-working" role="status">
+                <PixelSpinner />
                 Working…
               </li>
             )}
@@ -189,7 +205,8 @@ function Loaded({ t }: { t: Thread }) {
 
         <div className="composer-dock">
           {!atEnd && (
-            <button type="button" className="secondary to-end" onClick={toEnd}>
+            <button type="button" className="to-end" onClick={toEnd}>
+              <ArrowDown size={14} strokeWidth={STROKE} aria-hidden="true" />
               Scroll to end
             </button>
           )}
@@ -221,8 +238,14 @@ function Loaded({ t }: { t: Thread }) {
       {panel && (
         <aside id="changes-panel" className="changes-panel" aria-label="What this thread changed">
           <div className="panel-head">
-            <button type="button" className="quiet" aria-label="Close the changes" onClick={() => showPanel(false)}>
-              Close
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Close the changes"
+              title="Close"
+              onClick={() => showPanel(false)}
+            >
+              <X size={16} strokeWidth={STROKE} aria-hidden="true" />
             </button>
           </div>
           <Changes id={t.id} changes={changes} steer={steer} />
@@ -324,19 +347,60 @@ function Intro({ t }: { t: Thread }) {
 
 type ItemProps = { steer: boolean; team: string; onChanges: () => void };
 
-/** Finished tool calls fold into one work row; the rest show as they are. */
+/** Finished tool calls fold into one work summary (Zeron's "Ran 2
+ * commands · Edited 1 file"); opened, each is a row. The rest show as they
+ * are. */
 function ShownItem({ item, ...rest }: { item: Shown } & ItemProps) {
   if (item.kind !== "calls") return <JournalItem item={item} {...rest} />;
   return (
-    <li className="j-calls">
+    <li className="j-work">
       <details>
-        <summary className="small">{callSummary(item.calls)}</summary>
-        <ol className="journal nested">
+        <summary>
+          <ChevronRight className="chevron" size={14} strokeWidth={STROKE} aria-hidden="true" />
+          {workSummary(item.calls)}
+        </summary>
+        <ol className="work-rows">
           {item.calls.map((c) => (
             <JournalItem key={c.id} item={c} {...rest} />
           ))}
         </ol>
       </details>
+    </li>
+  );
+}
+
+/** One call: its kind's icon (or the spinner while it runs), a verb, what
+ * it acts on, and its state; the output opens below it. */
+function CallRow({ item, steer }: { item: CallItem; steer: boolean }) {
+  const { verb, detail } = callRow(item.tool, item.args);
+  const live = item.status === "running" || item.status === "approved";
+  const bad = ["failed", "uncertain", "denied"].includes(item.status);
+  const head = (
+    <>
+      <span className="work-icon">
+        {live ? <PixelSpinner /> : bad ? <CircleAlert size={15} strokeWidth={STROKE} aria-hidden="true" /> : <ToolIcon kind={callKind(item.tool)} />}
+      </span>
+      <span className="work-verb">{verb}</span>
+      <span className="work-detail">{detail}</span>
+      {item.status !== "done" && <span className="work-state">{CALL_LABEL[item.status]}</span>}
+    </>
+  );
+  return (
+    <li className={`j-call call-${item.status}`}>
+      {item.output !== undefined ? (
+        <details>
+          <summary className="work-row">
+            {head}
+            <ChevronDown className="chevron" size={13} strokeWidth={STROKE} aria-hidden="true" />
+          </summary>
+          <pre className="work-output" tabIndex={0} aria-label={`Output of ${verb} ${detail}`}>
+            {item.output || "(no output)"}
+          </pre>
+        </details>
+      ) : (
+        <div className="work-row">{head}</div>
+      )}
+      {item.status === "pending" && !steer && <p className="work-note">Waits for an editor of this machine.</p>}
     </li>
   );
 }
@@ -385,21 +449,7 @@ function JournalItem({ item, steer, team, onChanges }: { item: Item } & ItemProp
         </li>
       );
     case "call":
-      return (
-        <li className={`j-call call-${item.status}`}>
-          <div className="j-call-head">
-            <span className="mono">{describeCall(item.tool, item.args)}</span>
-            <span className="tag">{CALL_LABEL[item.status]}</span>
-          </div>
-          {item.status === "pending" && !steer && <p className="dim small">Waits for an editor of this machine.</p>}
-          {item.output !== undefined && (
-            <details>
-              <summary className="small">Output</summary>
-              <pre className="output">{item.output}</pre>
-            </details>
-          )}
-        </li>
-      );
+      return <CallRow item={item} steer={steer} />;
     case "render":
       return (
         <li className="j-render">
@@ -408,15 +458,24 @@ function JournalItem({ item, steer, team, onChanges }: { item: Item } & ItemProp
       );
     case "verify":
       return (
-        <li className={`j-note ${item.passed ? "" : "error"}`}>
-          {item.passed ? "Check passed" : `Check failed${item.exit != null ? ` (exit ${item.exit})` : ""}`}:{" "}
-          <span className="mono">{item.command}</span>
-          {!item.passed && item.output && (
-            <details>
-              <summary className="small">Output</summary>
-              <pre className="output">{item.output}</pre>
-            </details>
+        <li className={`j-note ${item.passed ? "passed" : "error"}`}>
+          {item.passed ? (
+            <CircleCheck size={15} strokeWidth={STROKE} aria-hidden="true" />
+          ) : (
+            <CircleAlert size={15} strokeWidth={STROKE} aria-hidden="true" />
           )}
+          <span>
+            {item.passed ? "Check passed" : `Check failed${item.exit != null ? ` (exit ${item.exit})` : ""}`}:{" "}
+            <span className="mono">{item.command}</span>
+            {!item.passed && item.output && (
+              <details>
+                <summary>Output</summary>
+                <pre className="work-output" tabIndex={0} aria-label="Output of the check">
+                  {item.output}
+                </pre>
+              </details>
+            )}
+          </span>
         </li>
       );
     case "waiting":
@@ -427,6 +486,8 @@ function JournalItem({ item, steer, team, onChanges }: { item: Item } & ItemProp
         </li>
       );
     case "end":
+      // A turn that completed ends quietly, as in Zeron and T3 Code.
+      if (item.outcome === "completed") return null;
       return (
         <li className={`j-end end-${item.outcome}`}>
           {END_LABEL[item.outcome]}
@@ -436,15 +497,18 @@ function JournalItem({ item, steer, team, onChanges }: { item: Item } & ItemProp
     case "note":
       return <li className="j-note dim">{item.text}</li>;
     case "changes":
-      return item.repo ? (
+      // Outside a repository there is nothing to review; the panel says so.
+      if (!item.repo) return null;
+      return (
         <li className="j-changed">
-          <span>Changed files · {item.files} not committed</span>
-          <button type="button" className="quiet small" onClick={onChanges}>
+          <span className="changed-title">
+            <FileDiff size={15} strokeWidth={STROKE} aria-hidden="true" />
+            {item.files} uncommitted {item.files === 1 ? "file" : "files"}
+          </span>
+          <button type="button" className="ghost small" onClick={onChanges}>
             View changes
           </button>
         </li>
-      ) : (
-        <li className="j-note dim">The working directory is not a git repository.</li>
       );
   }
 }
@@ -468,19 +532,21 @@ function Approval({
   return (
     <section className="composer approval" aria-labelledby={id}>
       <div className="approval-head">
-        <h2 id={id} className="small">
-          Run <span className="mono">{call.tool}</span>?
-        </h2>
-        <span className="pill pill-attention">{count > 1 ? `1 of ${count} waiting` : "Waits for you"}</span>
+        <ShieldAlert size={15} strokeWidth={STROKE} aria-hidden="true" />
+        <span>Approval needed</span>
+        {count > 1 && <span className="approval-count">1 of {count}</span>}
       </div>
-      <pre className="output approval-detail" tabIndex={0} aria-label="What it would run">
+      <h2 id={id}>
+        Run <span className="mono">{call.tool}</span>?
+      </h2>
+      <pre className="approval-detail" tabIndex={0} aria-label="What it would run">
         {callDetail(call.tool, call.args)}
       </pre>
-      <div className="button-row approval-actions">
-        <button type="button" className="secondary" disabled={deciding} onClick={onDeny}>
+      <div className="approval-actions">
+        <button type="button" className="secondary small" disabled={deciding} onClick={onDeny}>
           Deny
         </button>
-        <button type="button" disabled={deciding} onClick={onApprove}>
+        <button type="button" className="small" disabled={deciding} onClick={onApprove}>
           Approve
         </button>
       </div>
@@ -564,7 +630,7 @@ function Composer({
         ref={box}
         rows={2}
         value={text}
-        placeholder={busy ? "Working… @handle hands a message to a teammate" : "Ask for more, or @handle a teammate"}
+        placeholder={busy ? "Working… @handle hands a message to a teammate" : "Ask anything, or @handle a teammate"}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKey}
       />
@@ -584,23 +650,15 @@ function Composer({
         </div>
       )}
       <div className="composer-foot">
-        <label className="mode small">
-          <span className="dim">Mode</span>
-          <select value={t.mode} disabled={modeBusy} onChange={(e) => onMode(e.target.value as ThreadMode)}>
-            <option value="auto">auto</option>
-            <option value="ask">ask</option>
-          </select>
-        </label>
-        <span className="dim small composer-status">
-          {busy ? "The agent is working." : <span className="keys-hint">Enter sends · Shift+Enter for a new line</span>}
-        </span>
+        <ModeControl mode={t.mode} disabled={modeBusy} onChange={onMode} />
+        <span className="composer-status" />
         {busy && (
-          <button type="button" className="secondary" onClick={onStop}>
-            Stop
+          <button type="button" className="round stop" aria-label="Stop" title="Stop" onClick={onStop}>
+            <Square size={11} strokeWidth={0} fill="currentColor" aria-hidden="true" />
           </button>
         )}
-        <button type="submit" disabled={!open || !text.trim()}>
-          Send
+        <button type="submit" className="round send" aria-label="Send" title="Send" disabled={!open || !text.trim()}>
+          <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
         </button>
       </div>
     </form>

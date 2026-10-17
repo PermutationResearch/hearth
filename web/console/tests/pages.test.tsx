@@ -309,7 +309,8 @@ describe("thread", () => {
 
   it("lets an editor approve the call that waits", async () => {
     await open("editor");
-    const call = await screen.findByText('deploy: {"env":"prod"}');
+    const call = await screen.findByText('{"env":"prod"}');
+    expect(within(call.closest("li") as HTMLElement).getByText("deploy")).toBeTruthy();
     expect(within(call.closest("li") as HTMLElement).getByText("waits for approval")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Approve" }));
     await waitFor(() =>
@@ -329,7 +330,7 @@ describe("thread", () => {
 
   it("shows a viewer the pending call without the buttons", async () => {
     await open("viewer");
-    await screen.findByText('deploy: {"env":"prod"}');
+    await screen.findByText('{"env":"prod"}');
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
     expect(screen.getByText("Waits for an editor of this machine.")).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: "Message" }), "viewers watch; they do not steer").toBeNull();
@@ -461,7 +462,7 @@ describe("the chat", () => {
     const frame = (await screen.findByTitle("Build times")) as HTMLIFrameElement;
     expect(frame.getAttribute("src")).toBe("/api/v1/renders/3");
     expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
-    expect(screen.getByText("Changed files · 2 not committed")).toBeTruthy();
+    expect(screen.getByText("2 uncommitted files")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "View changes" }));
     expect(await screen.findByRole("heading", { name: "Changes" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Changes" }).getAttribute("aria-expanded")).toBe("true");

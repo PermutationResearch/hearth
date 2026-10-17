@@ -26,7 +26,7 @@ test("what a subagent changed on its branch", async ({ browser }) => {
   await check(alice, "changes");
   await alice.getByRole("button", { name: "Close the changes" }).click();
   // Finished tool calls are folded into one line.
-  await expect(alice.getByText(/^1 tool call: bash/)).toBeVisible();
+  await expect(alice.getByText(/^Ran 1 command/)).toBeVisible();
   await alice.goto("/machines/acme/dev/threads");
   await expect(alice.getByRole("heading", { name: "Worktrees" })).toBeVisible();
   await check(alice, "worktrees");

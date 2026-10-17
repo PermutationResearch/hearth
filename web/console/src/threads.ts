@@ -313,11 +313,81 @@ export function fold(items: Item[]): Shown[] {
   return out;
 }
 
-/** "bash ×2, edit_file" */
-export function callSummary(calls: { tool: string; status: CallStatus }[]): string {
-  const counts = new Map<string, number>();
-  for (const c of calls) counts.set(c.tool, (counts.get(c.tool) ?? 0) + 1);
-  const tools = [...counts].map(([tool, n]) => (n > 1 ? `${tool} ×${n}` : tool)).join(", ");
-  const failed = calls.filter((c) => c.status !== "done").length;
-  return `${calls.length} tool call${calls.length === 1 ? "" : "s"}: ${tools}${failed ? ` (${failed} not done)` : ""}`;
+/** The kind of work a call is, for its icon and its verb. */
+export type CallKind = "command" | "read" | "write" | "edit" | "agent" | "teammate" | "page" | "tasks" | "other";
+
+export function callKind(tool: string): CallKind {
+  if (tool === "bash") return "command";
+  if (tool === "read_file") return "read";
+  if (tool === "write_file") return "write";
+  if (tool === "edit_file") return "edit";
+  if (["spawn_agent", "agent_result", "list_agents"].includes(tool)) return "agent";
+  if (["ask_teammate", "teammate_result"].includes(tool)) return "teammate";
+  if (tool === "html_render") return "page";
+  if (tool.startsWith("task_") || tool.endsWith("_task") || tool.endsWith("_tasks")) return "tasks";
+  return "other";
+}
+
+const VERB: Record<CallKind, string> = {
+  command: "Run",
+  read: "Read",
+  write: "Write",
+  edit: "Edit",
+  agent: "Subagent",
+  teammate: "Ask",
+  page: "Show",
+  tasks: "Tasks",
+  other: "Use",
+};
+
+/** One call as a work row (Zeron's): a verb and what it acts on. */
+export function callRow(tool: string, args: unknown): { verb: string; detail: string } {
+  const a = (args ?? {}) as Record<string, unknown>;
+  const kind = callKind(tool);
+  const first = (v: unknown) => str(v).split("\n")[0];
+  switch (kind) {
+    case "command":
+      return { verb: VERB[kind], detail: first(a.command) };
+    case "read":
+    case "write":
+    case "edit":
+      return { verb: VERB[kind], detail: str(a.path) };
+    case "agent":
+      return { verb: VERB[kind], detail: first(a.title) || first(a.task) || first(a.agent) || tool };
+    case "teammate":
+      return { verb: VERB[kind], detail: [a.handle ? `@${str(a.handle)}` : "", first(a.message)].filter(Boolean).join(" ") || tool };
+    case "page":
+      return { verb: VERB[kind], detail: first(a.title) || "a page" };
+    default:
+      return { verb: kind === "tasks" ? VERB[kind] : tool, detail: JSON.stringify(args ?? {}) };
+  }
+}
+
+const NOUN: Record<CallKind, [string, string, string]> = {
+  command: ["Ran", "command", "commands"],
+  read: ["Read", "file", "files"],
+  write: ["Wrote", "file", "files"],
+  edit: ["Edited", "file", "files"],
+  agent: ["Worked with", "subagent", "subagents"],
+  teammate: ["Asked", "teammate", "teammates"],
+  page: ["Showed", "page", "pages"],
+  tasks: ["Updated", "task", "tasks"],
+  other: ["Used", "tool", "tools"],
+};
+
+/** Zeron's summary of a run of calls: "Ran 2 commands · Edited 1 file · 1 failed". */
+export function workSummary(calls: { tool: string; status: CallStatus }[]): string {
+  const counts = new Map<CallKind, number>();
+  for (const c of calls) counts.set(callKind(c.tool), (counts.get(callKind(c.tool)) ?? 0) + 1);
+  const parts = [...counts].map(([kind, n]) => {
+    const [verb, one, many] = NOUN[kind];
+    return `${verb} ${n} ${n === 1 ? one : many}`;
+  });
+  const failed = calls.filter((c) => c.status === "failed" || c.status === "uncertain").length;
+  const denied = calls.filter((c) => c.status === "denied").length;
+  const cancelled = calls.filter((c) => c.status === "cancelled").length;
+  if (failed) parts.push(`${failed} failed`);
+  if (denied) parts.push(`${denied} denied`);
+  if (cancelled) parts.push(`${cancelled} cancelled`);
+  return parts.join(" · ");
 }

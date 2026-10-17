@@ -19,8 +19,8 @@ export function CodeBlock({ code, lang }: { code: string; lang: string }) {
   }, [code, lang]);
   return (
     <div className="code-block">
-      <div className="code-head small">
-        <span className="dim">{lang || "text"}</span>
+      <div className="code-head">
+        <span className="code-lang">{lang || "text"}</span>
         <CopyButton text={code} label={`Copy the ${lang || "text"} code`} />
       </div>
       {/* Long lines scroll: a named, focusable region, so a keyboard can scroll it. */}

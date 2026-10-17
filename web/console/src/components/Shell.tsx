@@ -1,3 +1,19 @@
+import {
+  Building2,
+  ChevronDown,
+  House,
+  Inbox as InboxIcon,
+  KeyRound,
+  LogOut,
+  type LucideIcon,
+  Menu,
+  ScrollText,
+  Scissors,
+  Server,
+  Shield,
+  SquarePen,
+  Users,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 import { ApiError } from "../api";
@@ -8,6 +24,23 @@ import { accountNav, nav, teamInPath, teamSwitchTarget } from "../routes";
 import { threadPill } from "../threads";
 import type { Inbox, Thread } from "../types";
 import { ErrorNote } from "./ErrorNote";
+import { STROKE, StatusGlyph } from "./Glyphs";
+
+const NAV_ICON: Record<string, LucideIcon> = {
+  Overview: House,
+  Machines: Server,
+  Teammates: Users,
+  Teams: Building2,
+  Papercuts: Scissors,
+  Audit: ScrollText,
+};
+
+const ACCOUNT_ICON: Record<string, LucideIcon> = {
+  Security: Shield,
+  "SSH keys": KeyRound,
+};
+
+const icon = (Icon: LucideIcon, size = 16) => <Icon size={size} strokeWidth={STROKE} aria-hidden="true" />;
 
 /** What pages know of the workspace: the team the sidebar shows, and a way
  * to show another (a thread shows its own team's). */
@@ -89,7 +122,7 @@ export function Shell() {
       <aside className="sidebar" id="sidebar" aria-label="Sidebar">
         <div className="side-top">
           <Link to="/" className="brand" aria-label="Hearth home">
-            <img src="/favicon.svg" alt="" width="20" height="20" />
+            <img src="/favicon.svg" alt="" width="18" height="18" />
             <span>Hearth</span>
           </Link>
           {teams.length > 0 && (
@@ -109,27 +142,35 @@ export function Shell() {
                   </option>
                 ))}
               </select>
+              {icon(ChevronDown, 14)}
             </label>
           )}
         </div>
-        {teams.length > 0 && (
-          <Link to="/" className="button new-thread">
-            New thread
-          </Link>
-        )}
-        {membership && <ThreadList team={membership.slug} current={pathname} />}
         <nav aria-label="Workspace" className="side-nav">
           {nav
             .filter((item) => item.show(context))
             .map((item) => (
               <NavLink key={item.label} to={item.to(team ?? "")} end>
+                {icon(NAV_ICON[item.label] ?? House)}
                 {item.label}
               </NavLink>
             ))}
         </nav>
+        {membership && (
+          <>
+            <div className="side-section">
+              <span>Threads</span>
+              <Link to="/" className="icon-button" aria-label="New thread" title="New thread">
+                {icon(SquarePen, 15)}
+              </Link>
+            </div>
+            <ThreadList team={membership.slug} current={pathname} />
+          </>
+        )}
         <div className="side-foot">
           <nav aria-label="Account" className="side-nav">
             <NavLink to="/inbox" aria-label={unread ? `Inbox, ${unread} unread` : "Inbox"}>
+              {icon(InboxIcon)}
               Inbox
               {unread > 0 && (
                 <span className="count" aria-hidden="true">
@@ -139,21 +180,27 @@ export function Shell() {
             </NavLink>
             {accountNav.map((item) => (
               <NavLink key={item.label} to={item.to}>
+                {icon(ACCOUNT_ICON[item.label] ?? Shield)}
                 {item.label}
               </NavLink>
             ))}
           </nav>
           <div className="who-row">
+            <span className="avatar" aria-hidden="true">
+              {(me.data.user.display_name ?? me.data.user.email ?? "?").slice(0, 1).toUpperCase()}
+            </span>
             <span className="who" title={me.data.user.email ?? undefined}>
               {me.data.user.display_name ?? me.data.user.email}
             </span>
             <button
               type="button"
-              className="quiet"
+              className="icon-button"
+              aria-label="Sign out"
+              title="Sign out"
               disabled={signOut.isPending}
               onClick={() => signOut.mutate(undefined, { onSuccess: () => navigate("/signed-out", { replace: true }) })}
             >
-              Sign out
+              {icon(LogOut, 15)}
             </button>
           </div>
         </div>
@@ -163,18 +210,14 @@ export function Shell() {
         <header className="mobilebar">
           <button
             type="button"
-            className="secondary"
+            className="icon-button"
             aria-expanded={drawer}
             aria-controls="sidebar"
             aria-label={unread ? `Menu, ${unread} unread` : "Menu"}
             onClick={() => setDrawer(!drawer)}
           >
-            Menu
-            {unread > 0 && (
-              <span className="count" aria-hidden="true">
-                {unread}
-              </span>
-            )}
+            {icon(Menu, 18)}
+            {unread > 0 && <span className="count dot-count" aria-hidden="true" />}
           </button>
           <Link to="/" className="brand" aria-label="Hearth home">
             <img src="/favicon.svg" alt="" width="18" height="18" />
@@ -217,11 +260,12 @@ function ThreadList({ team, current }: { team: string; current: string }) {
         <div key={g.machine ?? ""} className="thread-group">
           <h2 className="group-name">
             {g.machine ? (
-              <Link to={`/machines/${slug}/${encodeURIComponent(g.machine)}/threads`} className="mono">
+              <Link to={`/machines/${slug}/${encodeURIComponent(g.machine)}/threads`}>
+                {icon(Server, 13)}
                 {g.machine}
               </Link>
             ) : (
-              <span className="dim">deleted machine</span>
+              <span>deleted machine</span>
             )}
           </h2>
           <ul>
@@ -231,6 +275,9 @@ function ThreadList({ team, current }: { team: string; current: string }) {
               return (
                 <li key={t.id}>
                   <Link to={to} className="thread-link" aria-current={current === to ? "page" : undefined}>
+                    <span className="thread-status">
+                      <StatusGlyph state={t.state} />
+                    </span>
                     <span className="thread-title">{t.title}</span>
                     {pill ? (
                       <span className={`pill pill-${pill.tone}`}>{pill.label}</span>

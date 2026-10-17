@@ -46,7 +46,10 @@ describe("an agent's reply", () => {
         text={`${fence}svg\n<svg onload="alert(1)"><script>alert(2)</script><a href="https://evil.test"><rect/></a></svg>\n${fence}`}
       />,
     );
-    expect(container.querySelector("svg"), "no inline SVG").toBeNull();
+    // The only inline SVGs are Hearth's own icons, never the reply's.
+    const inline = [...container.querySelectorAll("svg")];
+    expect(inline.every((s) => s.classList.contains("lucide") && s.getAttribute("aria-hidden") === "true"), "no reply SVG inline").toBe(true);
+    expect(container.querySelector("[onload]"), "no handler from the reply").toBeNull();
     expect(container.querySelector("script")).toBeNull();
     expect(container.querySelector("a")).toBeNull();
     drawAll(container);

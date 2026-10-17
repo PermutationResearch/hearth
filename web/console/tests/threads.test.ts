@@ -3,7 +3,7 @@ import {
   acceptsMessages,
   addDelta,
   addEvent,
-  callSummary,
+  callRow,
   describeCall,
   emptyLive,
   fold,
@@ -11,6 +11,7 @@ import {
   latestChanges,
   pendingCalls,
   threadPill,
+  workSummary,
   timeline,
 } from "../src/threads";
 import type { ThreadEvent } from "../src/types";
@@ -120,7 +121,7 @@ describe("a calm journal", () => {
     );
     expect(shown.map((s) => s.kind)).toEqual(["user", "calls", "agent", "call", "changes"]);
     const calls = shown[1];
-    expect(calls.kind === "calls" && callSummary(calls.calls)).toBe("3 tool calls: bash ×2, edit_file (1 not done)");
+    expect(calls.kind === "calls" && workSummary(calls.calls)).toBe("Ran 2 commands · Edited 1 file · 1 failed");
     expect(shown[3]).toMatchObject({ kind: "call", id: "d", status: "pending" });
     expect(shown[4]).toMatchObject({ kind: "changes", files: 2, repo: true });
   });
@@ -171,5 +172,24 @@ describe("pages and pills", () => {
     expect(threadPill("failed")?.tone).toBe("failed");
     expect(threadPill("idle")).toBeNull();
     expect(threadPill("stopped")).toBeNull();
+  });
+});
+
+describe("work rows", () => {
+  it("says what each call does with a verb and its target", () => {
+    expect(callRow("bash", { command: "cargo test\n--release" })).toEqual({ verb: "Run", detail: "cargo test" });
+    expect(callRow("edit_file", { path: "/root/a.rs" })).toEqual({ verb: "Edit", detail: "/root/a.rs" });
+    expect(callRow("ask_teammate", { handle: "reviewer", message: "look" })).toEqual({ verb: "Ask", detail: "@reviewer look" });
+    expect(callRow("html_render", { title: "Build times", html: "x" })).toEqual({ verb: "Show", detail: "Build times" });
+    expect(callRow("deploy", { env: "prod" })).toEqual({ verb: "deploy", detail: '{"env":"prod"}' });
+  });
+
+  it("summarises a run of calls by kind, and what did not get done", () => {
+    const c = (tool: string, status: "done" | "failed" | "denied" | "cancelled" = "done") => ({ tool, status });
+    expect(workSummary([c("bash")])).toBe("Ran 1 command");
+    expect(workSummary([c("read_file"), c("read_file"), c("html_render"), c("deploy", "denied")])).toBe(
+      "Read 2 files · Showed 1 page · Used 1 tool · 1 denied",
+    );
+    expect(workSummary([c("spawn_agent", "cancelled")])).toBe("Worked with 1 subagent · 1 cancelled");
   });
 });

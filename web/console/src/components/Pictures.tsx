@@ -1,9 +1,11 @@
+import { Code2, Image, Maximize2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { completeLines, renderMermaid } from "../mermaid";
 import type { Rendered } from "../mermaidRender";
 import { drawable, hasMarks, svgDataUrl, svgTitle } from "../visuals";
 import { CopyButton } from "./CopyButton";
 import { Dialog } from "./Dialog";
+import { STROKE } from "./Glyphs";
 
 /** One SVG picture. While it streams it is redrawn at each complete tag. */
 export function Drawing({ source, done }: { source: string; done: boolean }) {
@@ -106,19 +108,29 @@ function Framed({
       <figcaption className="picture-bar small">
         {done ? (
           <>
-            <span className="dim">{kind}</span>
-            <button type="button" className="quiet small" onClick={() => setCode(!code)}>
-              {code ? "Show picture" : "Show code"}
+            <span className="picture-kind">{kind}</span>
+            <button
+              type="button"
+              className="icon-button small"
+              aria-label={code ? "Show picture" : "Show code"}
+              title={code ? "Show picture" : "Show code"}
+              onClick={() => setCode(!code)}
+            >
+              {code ? (
+                <Image size={13} strokeWidth={STROKE} aria-hidden="true" />
+              ) : (
+                <Code2 size={13} strokeWidth={STROKE} aria-hidden="true" />
+              )}
             </button>
             <CopyButton text={source} label={`Copy the ${kind} source`} />
             {shown && (
-              <button type="button" className="quiet small" onClick={() => setBig(true)}>
-                Expand
+              <button type="button" className="icon-button small" aria-label="Expand" title="Expand" onClick={() => setBig(true)}>
+                <Maximize2 size={13} strokeWidth={STROKE} aria-hidden="true" />
               </button>
             )}
           </>
         ) : (
-          <span className="dim">Drawing as it is written.</span>
+          <span className="picture-kind">Drawing as it is written.</span>
         )}
       </figcaption>
       <Dialog open={big} onClose={() => setBig(false)} title={alt} wide>

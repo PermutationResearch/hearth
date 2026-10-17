@@ -1,5 +1,7 @@
+import { Maximize2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Dialog } from "./Dialog";
+import { STROKE } from "./Glyphs";
 
 /** The frame's height limits, as the server keeps them (renders.rs). */
 export const MIN_HEIGHT = 80;
@@ -46,10 +48,16 @@ export function HtmlRenderFrame({ id, title, height }: { id: number; title: stri
         loading="lazy"
         height={frameHeight(height, reported)}
       />
-      <figcaption className="picture-bar small">
-        <span className="dim">{title}</span>
-        <button type="button" className="quiet small" onClick={() => setBig(true)}>
-          Open full screen
+      <figcaption className="picture-bar">
+        <span className="picture-kind">{title}</span>
+        <button
+          type="button"
+          className="icon-button small"
+          aria-label="Open full screen"
+          title="Open full screen"
+          onClick={() => setBig(true)}
+        >
+          <Maximize2 size={13} strokeWidth={STROKE} aria-hidden="true" />
         </button>
       </figcaption>
       <Dialog open={big} onClose={() => setBig(false)} title={title} wide>

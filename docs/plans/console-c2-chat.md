@@ -64,6 +64,28 @@ Studied: T3 Code (`pingdotgg/t3code`, MIT, commit `13aa882`), read from source, 
 - The home page is a composer ("What should your agents work on?") with pickers for the machine (those the person can steer), the mode and the model (`GET /api/v1/models`), and the working directory and check command folded under it.
 - Follow-the-end scrolling, with a "Scroll to end" pill when you have scrolled up.
 
+**C2-D6. The look: Zeron's tokens with T3 Code's web details** (added 2026-10-17 after your review: "how is this even near zeron / t3 code kinda of UI?").
+
+The first pass copied T3's layout but not its visual language: warm greys, an orange accent on large buttons, text buttons and admin-style cards. Both apps were then read from source: Zeron in `external/company-os-desktop/crates/{theme,ui}`, T3 Code at `13aa882`. They share one system, and Hearth now uses it:
+- **Colour:**
+  - Zeron's resolved tokens. Dark: canvas `#060606`, shell (sidebar) `#0d0d0d`, card `#0e0e0e`, text `#e8e8ea`, muted `#a9a9ae`, hairlines white at 10% (strong 18%), hover white at 11%, accent `#8b7cf6`. Light: `#ffffff`, `#f3f3f5`, `#303035`, `#62626a`, black at 12%, black at 6%, `#5b43e8`.
+  - Colour marks status only: working is the accent, an approval is amber, a failure is red. The send button is solid text-on-canvas; there is no orange chrome.
+- **Type:** Geist and Geist Mono (Zeron's; OFL, bundled, so `font-src 'self'` holds).
+  - 14/22 for replies and the composer; 13 medium for the sidebar and controls; 11–12 for meta.
+  - Headings at 600: 19 / 16 / 15.
+- **Shape:**
+  - 8 px radius for controls and rows; 16 px for the user bubble; 10 px for code blocks.
+  - 22 px for the composer, frosted with `backdrop-filter`, as both apps do.
+- **Icons:** lucide (T3's set; ISC), at 1.75 stroke, near Zeron's Solar Linear. Icons replace text for new thread, send (round, arrow up), stop (round, square), copy, show code, expand, the changes panel, the menu and the account links. Every icon button keeps its accessible name.
+- **Sidebar:**
+  - 256 px. Brand and team switcher, then the workspace pages as 13 px icon rows.
+  - "Threads" with a new-thread icon. Threads grouped by machine in 29 px rows: a status glyph (a pixel spinner while working, a dot when it waits or failed), the title, then the status word or a short time.
+  - The account sits at the foot.
+- **Timeline:**
+  - Tool calls fold into Zeron's work summary ("Ran 2 commands · Edited 1 file · 1 failed"). Opened, each call is one row: an icon for its kind, a verb (Run, Read, Edit…), the detail, and its output on demand.
+  - A completed turn ends quietly; a failed, stopped or cancelled one says so.
+  - Changed files is T3's small card with "View changes".
+
 ## Not in this plan
 
 - T3's rich editor (TipTap), attachments, slash commands, the model fan-out and the terminal drawer.
@@ -96,3 +118,23 @@ Run in the Lima VM (`fcnest`) against real Firecracker guests, Dex, Postgres and
 - **Caught on the way:**
   - axe flagged an accent-coloured link on the page background (below AA). Links on the home page and in the chat now use the text colour.
   - The sidebar showed "Working" on a finished thread until its next poll. It now refreshes when the open thread's state changes.
+
+## Evidence for C2-D6 (2026-10-17)
+
+- **Specs:** written from source by two read-only agents: Zeron's theme seeds, sidebar, transcript, composer and icons; T3 Code's `index.css`, sidebar, WorkLog, composer and header. Zeron's own screenshot is behind a permission rule and was not opened.
+- **Unit tests:** Vitest 117. New ones cover work summaries and work rows. The guard "no reply SVG inline" now allows only Hearth's own `aria-hidden` icons; it goes red when a reply's SVG is put into the page.
+- **`tsc`:** clean, for the app and for the e2e specs.
+- **Browser smokes on the final build**, with axe at phone (dark) and desktop (light):
+
+  | Smoke | Checks | Playwright |
+  |---|---|---|
+  | visuals | 7/7 | 6/6 |
+  | console | n/a | 4/4 |
+  | groups | 16/16 | 3/3 |
+  | teammates | 26/26 | 3/3 |
+  | routines | 26/26 | 3/3 |
+  | changes | 24/24 | 3/3 |
+  | threads | 36/36 | n/a |
+- **Dependencies added:**
+  - `lucide-react` 1.50.0 (ISC);
+  - `@fontsource-variable/geist` and `@fontsource-variable/geist-mono` 5.3.0 (OFL-1.1), bundled and served from Hearth's own origin.
