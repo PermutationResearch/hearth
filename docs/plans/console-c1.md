@@ -1,6 +1,31 @@
 # Console C1: the web console over what slice 2 built — plan
 
-Status: **approved 2026-10-16 (C-D1, C-D2, C-D3); pieces 1–2 done.** Written 2026-10-16, after slice 2 closed (commit `74636f0`). It refines the "Console" section of [DESIGN.md](../DESIGN.md).
+Status: **approved 2026-10-16 (C-D1, C-D2, C-D3); pieces 1–3 done.** Written 2026-10-16, after slice 2 closed (commit `74636f0`). It refines the "Console" section of [DESIGN.md](../DESIGN.md).
+
+Piece 3 evidence:
+- `web/console`: React 19, React Router 8 (declarative), TanStack Query 5, Vite 8, TypeScript 7, plain CSS tokens (dark default, light by system preference). Built and tested in the VM (`scripts/lima-dev.sh npm …`; `install` builds it before `cargo build --release`, which embeds `dist/`). The build is one external script and one stylesheet, so it runs under the strict CSP unchanged.
+- API additions for it: machine replies carry `my_role` (team admins and owners act as owner; others get their grant's role while still members) and `GET /api/v1/images` lists host images without host paths. 3 of 3 red.
+- 23 Vitest tests, 16 of 16 rules proven red:
+  - mutations carry the CSRF token; a CSRF refusal refreshes it and retries once, other refusals do not retry;
+  - a 401 sends the browser to sign in and back to the same page;
+  - host key fingerprints match `ssh-keygen -l`;
+  - machine names follow the host's rule; crash and forced stops are called out;
+  - controls follow the role (viewer: none; editor: start, stop, connect; owner: also share, resize, clone, delete);
+  - delete needs the exact name, and the deleted machine is not fetched again;
+  - dialogs put the cursor in their first field;
+  - the team switcher navigates; the navigation lists only Machines;
+  - a server clock slightly ahead reads as "now".
+- **A real browser** (the built-in pane) against `scripts/dev-stack.sh --kernel … --rootfs-squashfs …` (real Dex, Postgres, `hearth-control` with the embedded console, a real Firecracker host):
+  - signed out → Dex → back on the team's machines;
+  - alice created `dev`, started it, shared it with bob as editor, changed its idle limit, stopped it;
+  - resize refused a shrink in the form, then grew memory and disk on the host;
+  - clone made `dev-copy` with its own address and host key, then delete (after typing the name) removed it;
+  - the page's host key fingerprint equalled `ssh-keygen -lf` on the same key;
+  - recent activity showed the audit rows;
+  - after sign-out (`/me` 401), bob saw `dev` as editor (Start and Connect, no Share, Manage or activity) and started it;
+  - at 375 px wide, list and detail pages had no horizontal page scroll (the first try found a hidden table header widening the page, fixed).
+- Found in the browser and fixed with tests: dialog focus (React `autoFocus` fires before `showModal()`), page width at phone size, a refetch of a just-deleted machine, "in 1 second" from clock skew.
+- **Not done:** the post-delete refetch fix is proven by its test, not re-checked in the browser. No accessibility scan yet (piece 5). `npm run dev` with the proxy needs `public_url` set to the Vite origin and was not exercised.
 
 Piece 2 evidence:
 - 97 tests, 10 of them new.

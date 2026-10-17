@@ -1,0 +1,136 @@
+import type { Machine } from "./types";
+
+export const MAX_NAME_LEN = 40;
+
+/** The host's name rule (hearth-host `names::validate`); null when valid. */
+export function nameProblem(name: string): string | null {
+  if (name === "") return "Enter a name.";
+  if (name.length > MAX_NAME_LEN) return `Use at most ${MAX_NAME_LEN} characters.`;
+  if (!/^[a-z][a-z0-9-]*$/.test(name)) return "Use a-z, 0-9 and '-', starting with a letter.";
+  if (name.endsWith("-")) return "Don't end with '-'.";
+  return null;
+}
+
+export interface Badge {
+  label: string;
+  tone: "ok" | "idle" | "busy" | "warn";
+  /** Why it is in this state, when that is worth saying. */
+  note?: string;
+}
+
+export function stateBadge(m: Pick<Machine, "state" | "last_stop">): Badge {
+  switch (m.state) {
+    case "running":
+      return { label: "Running", tone: "ok" };
+    case "creating":
+      return { label: "Creating", tone: "busy" };
+    case "stopped":
+      if (m.last_stop === "crashed") return { label: "Stopped", tone: "warn", note: "The VM exited without being asked." };
+      if (m.last_stop === "forced") return { label: "Stopped", tone: "warn", note: "The guest did not shut down in time and was killed." };
+      return { label: "Stopped", tone: "idle" };
+    default:
+      return { label: m.state, tone: "warn" };
+  }
+}
+
+export function memory(mib: number): string {
+  return mib % 1024 === 0 ? `${mib / 1024} GiB` : `${mib} MiB`;
+}
+
+export function size(m: Pick<Machine, "vcpus" | "mem_mib" | "disk_gib">): string {
+  return `${m.vcpus} vCPU · ${memory(m.mem_mib)} · ${m.disk_gib} GiB disk`;
+}
+
+export function minutes(n: number): string {
+  if (n % 60 === 0) return n === 60 ? "1 hour" : `${n / 60} hours`;
+  return n === 1 ? "1 minute" : `${n} minutes`;
+}
+
+const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+
+export function ago(unixSeconds: number, now = Date.now()): string {
+  let seconds = Math.round(unixSeconds - now / 1000);
+  // The server's clock may run a little ahead of this one; that is "now".
+  if (seconds > 0 && seconds < 60) seconds = 0;
+  const steps: [Intl.RelativeTimeFormatUnit, number][] = [
+    ["day", 86400],
+    ["hour", 3600],
+    ["minute", 60],
+  ];
+  for (const [unit, length] of steps) {
+    if (Math.abs(seconds) >= length) return relative.format(Math.round(seconds / length), unit);
+  }
+  return relative.format(seconds, "second");
+}
+
+export function timestamp(unixSeconds: number): string {
+  return new Date(unixSeconds * 1000).toISOString().replace("T", " ").slice(0, 19) + " UTC";
+}
+
+/** OpenSSH's `SHA256:` fingerprint of a public key line ("type base64 [comment]").
+ * Null when the key is not a key line, or when the browser offers no SubtleCrypto
+ * (it does only on https or localhost). */
+export async function sshFingerprint(publicKey: string): Promise<string | null> {
+  const blob = publicKey.trim().split(/\s+/)[1];
+  if (!blob || !globalThis.crypto?.subtle) return null;
+  let bytes: Uint8Array<ArrayBuffer>;
+  try {
+    bytes = Uint8Array.from(atob(blob), (c) => c.charCodeAt(0));
+  } catch {
+    return null;
+  }
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return "SHA256:" + btoa(String.fromCharCode(...digest)).replace(/=+$/, "");
+}
+
+/** The ssh host name `hearth config ssh` sets up for a machine. */
+export function sshHost(team: string, name: string): string {
+  return `${name}.${team}.hearth`;
+}
+
+export function vscodeUrl(team: string, name: string): string {
+  return `vscode://vscode-remote/ssh-remote+${sshHost(team, name)}/root`;
+}
+
+export interface CreateForm {
+  name: string;
+  image: string;
+  vcpus: string;
+  mem_mib: string;
+  disk_gib: string;
+}
+
+export interface CreateBody {
+  name: string;
+  image: string;
+  vcpus: number;
+  mem_mib: number;
+  disk_gib?: number;
+}
+
+/** Validate the create form; the server checks again and has the last word. */
+export function createBody(form: CreateForm): { body?: CreateBody; errors: Partial<Record<keyof CreateForm, string>> } {
+  const errors: Partial<Record<keyof CreateForm, string>> = {};
+  const name = nameProblem(form.name);
+  if (name) errors.name = name;
+  if (!form.image) errors.image = "Pick an image.";
+  const vcpus = whole(form.vcpus);
+  if (vcpus === null || vcpus < 1 || vcpus > 32) errors.vcpus = "Use 1 to 32.";
+  const mem = whole(form.mem_mib);
+  if (mem === null || mem < 256) errors.mem_mib = "Use at least 256 MiB.";
+  let disk: number | undefined;
+  if (form.disk_gib.trim() !== "") {
+    const d = whole(form.disk_gib);
+    if (d === null || d < 1) errors.disk_gib = "Use a whole number of GiB, or leave empty for the image's size.";
+    else disk = d;
+  }
+  if (Object.keys(errors).length > 0) return { errors };
+  return {
+    errors,
+    body: { name: form.name, image: form.image, vcpus: vcpus!, mem_mib: mem!, ...(disk ? { disk_gib: disk } : {}) },
+  };
+}
+
+export function whole(s: string): number | null {
+  return /^\d+$/.test(s.trim()) ? Number(s.trim()) : null;
+}
