@@ -13,8 +13,7 @@ Live run with a capable model (2026-10-17): `scripts/live-thread.sh --base-url h
   - **Hearth's `verify` passed on its first run**, and the turn completed.
 - **The numbers:**
   - 3 model calls, all `ok`, and 3 tool calls; 10,579 input tokens and 512 output; 21 s wall time.
-  - Hearth's ledger prices it at $0.0263 with the configured table.
-  - OpenRouter's account usage had not caught up when checked straight after the run.
+  - Hearth's ledger: 26,278 micro-dollars with the configured price table. **OpenRouter's account usage rose by $0.026278: the same to the micro-dollar.**
 - **Found:**
   - **Cache reads were 0%.** Anthropic models through OpenRouter's OpenAI-compatible endpoint cache only with explicit `cache_control` breakpoints, which the client does not send. The prefix itself is stable: Ollama read 96.6% from cache on the same requests.
   - **Follow-up:** add cache breakpoints for Anthropic models on OpenAI-compatible routes, or use the `anthropic` kind with Anthropic's API directly.
