@@ -511,3 +511,110 @@ async fn people_list_and_revoke_only_their_own_sessions() {
     );
     h.db.drop_db().await;
 }
+
+#[tokio::test]
+async fn machine_replies_carry_the_callers_effective_role() {
+    let h = Harness::new().await;
+    let admin = h.login("root-admin").await;
+    let alice = h.login("alice").await;
+    let bob = h.login("bob").await;
+    let carol = h.login("carol").await;
+    let b = |t: &str| format!("Bearer {t}");
+    h.send(
+        "POST",
+        "/api/v1/teams",
+        &[("authorization", &b(&admin))],
+        Some(serde_json::json!({"slug": "acme", "name": "Acme"})),
+    )
+    .await;
+    for (email, role) in [
+        ("alice@example.test", "member"),
+        ("bob@example.test", "member"),
+        ("carol@example.test", "admin"),
+    ] {
+        h.send(
+            "POST",
+            "/api/v1/teams/acme/members",
+            &[("authorization", &b(&admin))],
+            Some(serde_json::json!({"email": email, "role": role})),
+        )
+        .await;
+    }
+    h.send(
+        "POST",
+        "/api/v1/teams/acme/machines",
+        &[("authorization", &b(&alice))],
+        Some(serde_json::json!({"name": "dev", "image": "ubuntu"})),
+    )
+    .await;
+    h.send(
+        "PUT",
+        "/api/v1/teams/acme/machines/dev/grants/bob@example.test",
+        &[("authorization", &b(&alice))],
+        Some(serde_json::json!({"role": "viewer"})),
+    )
+    .await;
+
+    let role = |t: String| {
+        let h = &h;
+        async move {
+            let (status, m, _) = h
+                .send(
+                    "GET",
+                    "/api/v1/teams/acme/machines/dev",
+                    &[("authorization", &format!("Bearer {t}"))],
+                    None,
+                )
+                .await;
+            assert_eq!(status, StatusCode::OK, "{m}");
+            m["my_role"].clone()
+        }
+    };
+    assert_eq!(role(alice.clone()).await, "owner");
+    assert_eq!(role(bob.clone()).await, "viewer");
+    assert_eq!(
+        role(admin.clone()).await,
+        "owner",
+        "the team's owner acts as owner on every machine"
+    );
+    assert_eq!(
+        role(carol.clone()).await,
+        "owner",
+        "a team admin acts as owner on every machine"
+    );
+    let (_, list, _) = h
+        .send(
+            "GET",
+            "/api/v1/teams/acme/machines",
+            &[("authorization", &b(&bob))],
+            None,
+        )
+        .await;
+    assert_eq!(list[0]["my_role"], "viewer");
+    h.db.drop_db().await;
+}
+
+#[tokio::test]
+async fn signed_in_people_see_the_hosts_images() {
+    let h = Harness::new().await;
+    let t = h.login("alice").await;
+    let (status, images, _) = h
+        .send(
+            "GET",
+            "/api/v1/images",
+            &[("authorization", &format!("Bearer {t}"))],
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{images}");
+    assert_eq!(images[0]["name"], "ubuntu");
+    assert!(
+        images[0].get("kernel_path").is_none(),
+        "host paths stay on the host"
+    );
+    assert_eq!(
+        h.send("GET", "/api/v1/images", &[], None).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    h.db.drop_db().await;
+}

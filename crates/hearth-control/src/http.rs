@@ -133,6 +133,7 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         )
         .route("/api/v1/me/sessions/{id}", delete(revoke_session::<R, P>))
         .route("/api/v1/me/certificates", get(my_certificates::<R, P>))
+        .route("/api/v1/images", get(images::<R, P>))
         .route("/api/v1/teams/{team}/audit", get(audit::<R, P>))
         .route(
             "/api/v1/teams/{team}/machines",
@@ -538,7 +539,8 @@ async fn list_machines<R: HostRpc, P: IdentityProvider>(
     Path(team): Path<String>,
 ) -> ApiResult<Json<Value>> {
     let who = principal(&app, &headers).await?;
-    Ok(Json(json!(app.control.list_machines(&who, &team).await?)))
+    let machines = app.control.list_machines(&who, &team).await?;
+    Ok(Json(json!(with_roles(&app, &who, machines).await?)))
 }
 
 #[derive(Deserialize)]
@@ -586,9 +588,37 @@ async fn show_machine<R: HostRpc, P: IdentityProvider>(
     Path((team, machine)): Path<(String, String)>,
 ) -> ApiResult<Json<Value>> {
     let who = principal(&app, &headers).await?;
-    Ok(Json(json!(
-        app.control.show_machine(&who, &team, &machine).await?
-    )))
+    let m = app.control.show_machine(&who, &team, &machine).await?;
+    let mut list = with_roles(&app, &who, vec![m]).await?;
+    Ok(Json(list.remove(0)))
+}
+
+/// Machines as JSON, each with the caller's effective `my_role`.
+async fn with_roles<R: HostRpc, P: IdentityProvider>(
+    app: &App<R, P>,
+    who: &Principal,
+    machines: Vec<crate::registry::Machine>,
+) -> ApiResult<Vec<Value>> {
+    let roles = app.control.my_roles(who, &machines).await?;
+    Ok(machines
+        .into_iter()
+        .map(|m| {
+            let role = roles
+                .get(&m.id)
+                .map(|r| crate::registry::machine_role_str(*r));
+            let mut v = json!(m);
+            v["my_role"] = json!(role);
+            v
+        })
+        .collect())
+}
+
+async fn images<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(app.control.list_images(&who).await?)))
 }
 
 async fn delete_machine<R: HostRpc, P: IdentityProvider>(

@@ -6,7 +6,9 @@
 #
 #   scripts/lima-dev.sh sync              copy the working tree into the VM
 #   scripts/lima-dev.sh cargo <args...>   sync, then run cargo in the VM copy
-#   scripts/lima-dev.sh install           sync, release build of everything, install hearth-host
+#   scripts/lima-dev.sh install           sync, build the console, release build of everything,
+#                                         install hearth-host
+#   scripts/lima-dev.sh npm <args...>     sync, then run npm in web/console (node_modules stay in the VM)
 #   scripts/lima-dev.sh shell <cmd...>    sync, then run a command in the VM copy
 #
 # HEARTH_LIMA_VM (default fcnest) picks the VM; the copy lives at ~/hearth and
@@ -36,7 +38,10 @@ sync() {
   (cd "$ROOT" && git ls-files -z --cached --others --exclude-standard \
     | COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata --null -T - -czf -) \
     | limactl shell "$VM" -- bash -c \
-      'rm -rf ~/hearth.new && mkdir ~/hearth.new && tar -xzf - -C ~/hearth.new && rm -rf ~/hearth && mv ~/hearth.new ~/hearth'
+      'rm -rf ~/hearth.new && mkdir ~/hearth.new && tar -xzf - -C ~/hearth.new &&
+       { [ -d ~/hearth/web/console/node_modules ] && mv ~/hearth/web/console/node_modules ~/.hearth-node-modules || true; } &&
+       rm -rf ~/hearth && mv ~/hearth.new ~/hearth &&
+       { [ -d ~/.hearth-node-modules ] && mkdir -p ~/hearth/web/console && mv ~/.hearth-node-modules ~/hearth/web/console/node_modules || true; }'
 }
 
 quote() { printf '%q ' "$@"; }
@@ -45,7 +50,14 @@ quote() { printf '%q ' "$@"; }
 # the lockfile in the repo is the one the builds and tests used.
 pull_lock() {
   limactl copy "$VM:hearth/Cargo.lock" "$ROOT/Cargo.lock"
+  if limactl shell "$VM" -- test -f hearth/web/console/package-lock.json; then
+    limactl copy "$VM:hearth/web/console/package-lock.json" "$ROOT/web/console/package-lock.json"
+  fi
 }
+
+# Build the console (if present) so `cargo build` embeds it.
+console_build='if [ -f ~/hearth/web/console/package.json ]; then cd ~/hearth/web/console && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && npm run build && cd ~/hearth; fi'
+
 
 cmd="${1:-}"
 [ $# -gt 0 ] && shift
@@ -53,9 +65,10 @@ case "$cmd" in
   sync) sync ;;
   cargo) sync; status=0; in_vm "cd ~/hearth && cargo $(quote "$@")" || status=$?; pull_lock; exit $status ;;
   shell) sync; in_vm "cd ~/hearth && $(quote "$@")" ;;
+  npm) sync; status=0; in_vm ". ~/.nix-profile/etc/profile.d/nix.sh && cd ~/hearth/web/console && npm $(quote "$@")" || status=$?; pull_lock; exit $status ;;
   install)
     sync
-    in_vm "cd ~/hearth && cargo build --release && sudo install -m 755 \$CARGO_TARGET_DIR/release/hearth-host /usr/local/bin/hearth-host && hearth-host --help | head -1"
+    in_vm ". ~/.nix-profile/etc/profile.d/nix.sh && $console_build && cd ~/hearth && cargo build --release && sudo install -m 755 \$CARGO_TARGET_DIR/release/hearth-host /usr/local/bin/hearth-host && hearth-host --help | head -1"
     pull_lock
     ;;
   *) sed -n '2,14p' "$0"; exit 2 ;;

@@ -1234,6 +1234,73 @@ impl<R: HostRpc> Control<R> {
             .collect())
     }
 
+    /// The caller's effective role on each machine: `owner` for team owners
+    /// and admins, otherwise their grant. Machines they hold nothing on are
+    /// absent. The console uses it to offer only what will be allowed.
+    pub async fn my_roles(
+        &self,
+        who: &Principal,
+        machines: &[Machine],
+    ) -> Result<HashMap<Uuid, MachineRole>> {
+        let mut roles = HashMap::new();
+        let Some(user) = who.user_id() else {
+            return Ok(roles);
+        };
+        let client = self.pool.get().await?;
+        for team in machines
+            .iter()
+            .map(|m| m.team_id)
+            .collect::<std::collections::HashSet<_>>()
+        {
+            if registry::team_role(&**client, team, user).await? >= Some(TeamRole::Admin) {
+                for m in machines.iter().filter(|m| m.team_id == team) {
+                    roles.insert(m.id, MachineRole::Owner);
+                }
+            }
+        }
+        let ids: Vec<Uuid> = machines
+            .iter()
+            .map(|m| m.id)
+            .filter(|id| !roles.contains_key(id))
+            .collect();
+        if !ids.is_empty() {
+            let rows = client
+                .query(
+                    "SELECT g.machine_id, g.role FROM machine_grants g
+                     JOIN machines m ON m.id = g.machine_id
+                     JOIN team_members t ON t.team_id = m.team_id AND t.user_id = g.user_id
+                     WHERE g.user_id = $1 AND g.machine_id = ANY($2)",
+                    &[&user, &ids],
+                )
+                .await?;
+            for row in rows {
+                roles.insert(row.get(0), registry::parse_machine_role(row.get(1)));
+            }
+        }
+        Ok(roles)
+    }
+
+    /// The images machines can be created from, for any signed-in person.
+    pub async fn list_images(&self, who: &Principal) -> Result<Vec<Value>> {
+        if who.user_id().is_none() {
+            return Err(Error::Denied("only users list images".into()));
+        }
+        let client = self.pool.get().await?;
+        let mut images = Vec::new();
+        for host in registry::hosts(&**client).await? {
+            let reply = self.rpc.call(&host, &json!({"op": "images"})).await?;
+            for image in reply.as_array().into_iter().flatten() {
+                images.push(json!({
+                    "name": image["name"],
+                    "os": image["os"],
+                    "size_gib": image["size_gib"],
+                    "host": host.name,
+                }));
+            }
+        }
+        Ok(images)
+    }
+
     pub async fn show_machine(&self, who: &Principal, team: &str, name: &str) -> Result<Machine> {
         Ok(self
             .machine_for(who, team, name, Action::ViewMachine)
