@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { ago, createBody, nameProblem, sshFingerprint, stateBadge, vscodeUrl } from "../src/format";
+import { ago, clientName, createBody, nameProblem, sshFingerprint, stateBadge, vscodeUrl } from "../src/format";
 
 describe("sshFingerprint", () => {
   it("matches ssh-keygen -l", async () => {
@@ -53,4 +53,19 @@ it("reads a timestamp slightly ahead of this clock as now, not the future", () =
 
 it("builds the VS Code Remote-SSH link from the ssh config's host name", () => {
   expect(vscodeUrl("acme", "dev")).toBe("vscode://vscode-remote/ssh-remote+dev.acme.hearth/root");
+});
+
+describe("clientName", () => {
+  it("names the CLI, browsers and their systems", () => {
+    expect(clientName("hearth/0.1.0")).toBe("Hearth CLI (hearth/0.1.0)");
+    expect(
+      clientName("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36"),
+    ).toBe("Chrome on macOS");
+    expect(
+      clientName("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"),
+      "an iPhone mentions Mac OS X",
+    ).toBe("Safari on iOS");
+    expect(clientName("Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0")).toBe("Firefox on Linux");
+    expect(clientName(null)).toBe("Unknown client");
+  });
 });

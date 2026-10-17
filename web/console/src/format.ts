@@ -134,3 +134,33 @@ export function createBody(form: CreateForm): { body?: CreateBody; errors: Parti
 export function whole(s: string): number | null {
   return /^\d+$/.test(s.trim()) ? Number(s.trim()) : null;
 }
+
+/** A short name for the client behind a session's User-Agent. */
+export function clientName(ua: string | null): string {
+  if (!ua) return "Unknown client";
+  const cli = ua.match(/^hearth\/\S+/);
+  if (cli) return `Hearth CLI (${cli[0]})`;
+  const browser = /Edg\//.test(ua)
+    ? "Edge"
+    : /Firefox\//.test(ua)
+      ? "Firefox"
+      : /Chrome\//.test(ua)
+        ? "Chrome"
+        : /Safari\//.test(ua)
+          ? "Safari"
+          : null;
+  // iOS and Android name other systems in their strings, so they go first.
+  const os = /iPhone|iPad/.test(ua)
+    ? "iOS"
+    : /Android/.test(ua)
+      ? "Android"
+      : /Mac OS X|Macintosh/.test(ua)
+        ? "macOS"
+        : /Windows/.test(ua)
+          ? "Windows"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : null;
+  if (browser) return os ? `${browser} on ${os}` : browser;
+  return ua.length > 40 ? `${ua.slice(0, 40)}…` : ua;
+}

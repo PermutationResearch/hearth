@@ -3,7 +3,7 @@ export type MachineRole = "viewer" | "editor" | "owner";
 export type MachineState = "creating" | "running" | "stopped";
 
 export interface Me {
-  user: { id: string; email: string; display_name: string | null; instance_admin: boolean };
+  user: { id: string; email: string | null; display_name: string | null; instance_admin: boolean; issuer: string };
   teams: { slug: string; name: string; role: TeamRole }[];
 }
 
@@ -56,4 +56,39 @@ export interface AuditRow {
 export interface AuditPage {
   rows: AuditRow[];
   next_before?: number | null;
+}
+
+export interface Member {
+  email: string;
+  display_name: string | null;
+  role: TeamRole;
+  added_at_unix: number;
+}
+
+export interface AuditFilter {
+  machine?: string;
+  actor?: string;
+  outcome?: "" | AuditRow["outcome"];
+}
+
+export interface SessionInfo {
+  id: string;
+  kind: "cli" | "web";
+  created_at_unix: number;
+  expires_at_unix: number;
+  user_agent: string | null;
+  /** The session this page is using. */
+  current: boolean;
+}
+
+export interface Certificate {
+  /** A 63-bit number, so it travels as a string. */
+  serial: string;
+  principal: string;
+  key_fingerprint: string;
+  valid_after_unix: number;
+  valid_before_unix: number;
+  issued_at_unix: number;
+  team: string | null;
+  machine: string | null;
 }

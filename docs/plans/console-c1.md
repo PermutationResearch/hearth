@@ -1,6 +1,27 @@
 # Console C1: the web console over what slice 2 built — plan
 
-Status: **approved 2026-10-16 (C-D1, C-D2, C-D3); pieces 1–3 done.** Written 2026-10-16, after slice 2 closed (commit `74636f0`). It refines the "Console" section of [DESIGN.md](../DESIGN.md).
+Status: **approved 2026-10-16 (C-D1, C-D2, C-D3); pieces 1–4 done.** Written 2026-10-16, after slice 2 closed (commit `74636f0`). It refines the "Console" section of [DESIGN.md](../DESIGN.md).
+
+Piece 4 evidence (2026-10-17):
+- Pages: Overview (`/`: each team's machines with state and ssh name; recent audit rows for team admins), Members (`/teams/{team}`), Audit log (`/audit/{team}`: machine, person and outcome filters kept in the address; "Load older" pages by `next_before`; row detail shown), Security (`/account/security`: identity, every browser and CLI session, sign out one or all others), SSH keys (`/account/ssh-keys`: how certificates work, setup commands, certificates issued). The team switcher keeps the section. Navigation shows Audit only to team admins; the account menu lists only Security and SSH keys.
+- API: `/api/v1/me` now names the identity provider (`user.issuer`), for the Security page.
+- 36 Vitest tests and 99 Rust tests pass; 13 of 13 new rules proven red:
+  - admins assign only member/admin, and only owners change or remove owners;
+  - the add form is for team admins; removing needs confirming in a dialog;
+  - empty audit filters are left out; paging follows `next_before`; filters go into the address;
+  - the Audit link and the overview's audit request are for team admins only;
+  - the switcher keeps the section;
+  - this browser's own session has no "sign out" row button;
+  - client names put iOS before macOS (an iPhone's string says "Mac OS X");
+  - `/me` carries the issuer (Rust).
+- **A real browser** against `dev-stack.sh` with a real host, after creating, starting and SSHing to `acme/dev` with the CLI (and a viewer's refused SSH):
+  - Overview listed the team with its activity;
+  - the audit log showed every row with details, and the outcome filter narrowed it to the one denial (`?outcome=denied`);
+  - bob was made admin; demoting alice, the only owner, was refused with the server's message and the select went back to owner;
+  - Security showed the browser and the CLI session; "Sign out everywhere else" signed out 1, and the CLI then got 401 from `hearth whoami`;
+  - SSH keys showed the certificate with the same serial (19 digits) and key fingerprint as its audit row;
+  - all five pages fit 375 px with no page scroll; no CSP violations.
+- **Not done:** paging was proven by tests, not in the browser (the dev log had 8 rows, under one page). The "an owner" wording fix is proven by its test and built, not re-viewed in the browser. Denial rows carry no detail from the server (shown blank). No accessibility scan yet (piece 5).
 
 Piece 3 evidence:
 - `web/console`: React 19, React Router 8 (declarative), TanStack Query 5, Vite 8, TypeScript 7, plain CSS tokens (dark default, light by system preference). Built and tested in the VM (`scripts/lima-dev.sh npm …`; `install` builds it before `cargo build --release`, which embeds `dist/`). The build is one external script and one stylesheet, so it runs under the strict CSP unchanged.

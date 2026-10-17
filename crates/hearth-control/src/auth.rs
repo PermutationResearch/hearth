@@ -80,6 +80,8 @@ pub struct Me {
     pub email: Option<String>,
     pub display_name: Option<String>,
     pub instance_admin: bool,
+    /// The identity provider the person signed in through.
+    pub issuer: String,
 }
 
 impl<P: IdentityProvider> Auth<P> {
@@ -305,6 +307,7 @@ impl<P: IdentityProvider> Auth<P> {
             display_name: row.get(2),
             instance_admin: issuer.trim_end_matches('/') == self.issuer
                 && self.admins.iter().any(|a| a.subject == subject),
+            issuer,
         })
     }
 

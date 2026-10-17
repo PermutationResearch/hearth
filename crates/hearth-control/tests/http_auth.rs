@@ -15,6 +15,11 @@ async fn login_yields_a_working_session_and_only_hashes_are_stored() {
     assert_eq!(status, StatusCode::OK, "{me}");
     assert_eq!(me["user"]["email"], "alice@example.test");
     assert_eq!(me["user"]["instance_admin"], false);
+    assert_eq!(
+        me["user"]["issuer"],
+        common::idp::ISSUER,
+        "where they signed in"
+    );
 
     let client = h.db.connect().await;
     let plain: i64 = client

@@ -7,7 +7,7 @@ import { routes } from "../src/routes";
 import type { Machine, MachineRole, Me } from "../src/types";
 
 const me: Me = {
-  user: { id: "u1", email: "alice@example.test", display_name: "Alice", instance_admin: false },
+  user: { id: "u1", email: "alice@example.test", display_name: "Alice", instance_admin: false, issuer: "https://idp.test" },
   teams: [
     { slug: "acme", name: "Acme", role: "member" },
     { slug: "lab", name: "Lab", role: "member" },

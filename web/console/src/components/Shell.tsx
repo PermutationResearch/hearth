@@ -1,7 +1,7 @@
-import { Link, NavLink, Outlet, useMatch, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { ApiError } from "../api";
 import { useMe, useSignOut } from "../queries";
-import { nav } from "../routes";
+import { accountNav, nav, teamInPath, teamSwitchTarget } from "../routes";
 import { ErrorNote } from "./ErrorNote";
 
 /** Header, team switcher, navigation and the signed-in person; the pages
@@ -10,10 +10,11 @@ import { ErrorNote } from "./ErrorNote";
 export function Shell() {
   const me = useMe();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const signOut = useSignOut();
-  const match = useMatch("/machines/:team/*");
   const teams = me.data?.teams ?? [];
-  const team = match?.params.team ?? teams[0]?.slug;
+  const inPath = teamInPath(pathname);
+  const team = inPath ?? teams[0]?.slug;
 
   if (me.isPending || (me.error instanceof ApiError && me.error.status === 401)) {
     return <p className="loading" role="status">Loading…</p>;
@@ -26,7 +27,8 @@ export function Shell() {
     );
   }
 
-  const known = teams.some((t) => t.slug === team);
+  const membership = teams.find((t) => t.slug === team);
+  const context = { team, teamRole: membership?.role };
   return (
     <div className="shell">
       <header className="topbar">
@@ -37,11 +39,8 @@ export function Shell() {
         {teams.length > 0 && (
           <label className="team-switcher">
             <span className="visually-hidden">Team</span>
-            <select
-              value={known ? team : ""}
-              onChange={(e) => navigate(`/machines/${encodeURIComponent(e.target.value)}`)}
-            >
-              {!known && <option value="">Choose a team</option>}
+            <select value={membership ? team : ""} onChange={(e) => navigate(teamSwitchTarget(pathname, e.target.value))}>
+              {!membership && <option value="">Choose a team</option>}
               {teams.map((t) => (
                 <option key={t.slug} value={t.slug}>
                   {t.name}
@@ -50,17 +49,24 @@ export function Shell() {
             </select>
           </label>
         )}
-        {team && (
-          <nav aria-label="Workspace" className="nav">
-            {nav.map((item) => (
-              <NavLink key={item.label} to={item.to(team)}>
+        <nav aria-label="Workspace" className="nav">
+          {nav
+            .filter((item) => item.show(context))
+            .map((item) => (
+              <NavLink key={item.label} to={item.to(team ?? "")} end>
+                {item.label}
+              </NavLink>
+            ))}
+        </nav>
+        <div className="account">
+          <nav aria-label="Account" className="nav">
+            {accountNav.map((item) => (
+              <NavLink key={item.label} to={item.to}>
                 {item.label}
               </NavLink>
             ))}
           </nav>
-        )}
-        <div className="account">
-          <span className="who" title={me.data.user.email}>
+          <span className="who" title={me.data.user.email ?? undefined}>
             {me.data.user.display_name ?? me.data.user.email}
           </span>
           <button

@@ -157,3 +157,19 @@ dialog::backdrop { background: rgb(0 0 0 / 0.55); }
 .grants li:last-child { border-bottom: 0; }
 .grants li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .signed-out { max-width: 32rem; }
+
+/* Piece 4 */
+.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.card-head h2 { margin: 0; }
+.machine-list { list-style: none; margin: 0 0 0.75rem; padding: 0; }
+.machine-list li { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 0.35rem 0; border-bottom: 1px solid var(--border); }
+.machine-list li:last-child { border-bottom: 0; }
+.machine-list li > a { min-width: 8rem; }
+.links { margin: 0.5rem 0 0; }
+.tag { display: inline-block; font-size: 0.75rem; padding: 0 0.4rem; border: 1px solid var(--border); border-radius: 999px; color: var(--dim); margin-left: 0.25rem; }
+.filters { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: flex-end; margin-bottom: 1rem; }
+.filters .field { flex: 1 1 10rem; margin-bottom: 0; }
+.filter-actions { display: flex; gap: 0.5rem; }
+.more { margin-top: 0.75rem; }
+td.detail { color: var(--dim); max-width: 28rem; overflow-wrap: anywhere; }
+.add-member { margin-top: 1rem; }

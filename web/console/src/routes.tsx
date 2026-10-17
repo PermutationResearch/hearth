@@ -1,27 +1,69 @@
 import type { RouteObject } from "react-router";
 import { Shell } from "./components/Shell";
-import { Home } from "./pages/Home";
+import { Audit } from "./pages/Audit";
 import { MachineDetail } from "./pages/MachineDetail";
 import { MachinesList } from "./pages/MachinesList";
 import { NotFound } from "./pages/NotFound";
+import { Overview } from "./pages/Overview";
+import { Security } from "./pages/Security";
 import { SignedOut } from "./pages/SignedOut";
+import { SshKeys } from "./pages/SshKeys";
+import { Team } from "./pages/Team";
+import { isTeamAdmin } from "./roles";
+import type { TeamRole } from "./types";
 
 export const routes: RouteObject[] = [
   { path: "/signed-out", element: <SignedOut /> },
   {
     element: <Shell />,
     children: [
-      { index: true, element: <Home /> },
+      { index: true, element: <Overview /> },
       { path: "machines/:team", element: <MachinesList /> },
       { path: "machines/:team/:name", element: <MachineDetail /> },
+      { path: "teams/:team", element: <Team /> },
+      { path: "audit/:team", element: <Audit /> },
+      { path: "account/security", element: <Security /> },
+      { path: "account/ssh-keys", element: <SshKeys /> },
       { path: "*", element: <NotFound /> },
     ],
   },
 ];
 
-/** The navigation. A page is listed only once its data exists (DESIGN rule):
- * threads, AI usage, integrations, worktrees and bots arrive with later slices;
- * teams, audit and account pages with console piece 4. */
-export const nav: { label: string; to: (team: string) => string }[] = [
-  { label: "Machines", to: (team) => `/machines/${encodeURIComponent(team)}` },
+export interface NavContext {
+  /** The team being looked at, if any. */
+  team?: string;
+  /** The person's role in it. */
+  teamRole?: TeamRole;
+}
+
+/** The workspace navigation. A page is listed only once its data exists
+ * (DESIGN rule) and only to people the server would show it to: threads,
+ * AI usage, integrations, worktrees and bots arrive with later slices. */
+export const nav: { label: string; to: (team: string) => string; show: (c: NavContext) => boolean }[] = [
+  { label: "Overview", to: () => "/", show: () => true },
+  { label: "Machines", to: (team) => `/machines/${encodeURIComponent(team)}`, show: (c) => !!c.team },
+  { label: "Teams", to: (team) => `/teams/${encodeURIComponent(team)}`, show: (c) => !!c.team },
+  { label: "Audit", to: (team) => `/audit/${encodeURIComponent(team)}`, show: (c) => !!c.team && isTeamAdmin(c.teamRole) },
 ];
+
+/** The account pages. Browser extension, field notes and HLDD wait for their data. */
+export const accountNav: { label: string; to: string }[] = [
+  { label: "Security", to: "/account/security" },
+  { label: "SSH keys", to: "/account/ssh-keys" },
+];
+
+const TEAM_SECTIONS = ["machines", "teams", "audit"];
+
+/** Where the team switcher goes: the same section for the other team (a
+ * machine's page becomes that team's machine list), else its machines. */
+export function teamSwitchTarget(pathname: string, team: string): string {
+  const section = pathname.split("/")[1] ?? "";
+  const kept = TEAM_SECTIONS.includes(section) ? section : "machines";
+  return `/${kept}/${encodeURIComponent(team)}`;
+}
+
+/** The team a path is about, if it is a team page. */
+export function teamInPath(pathname: string): string | undefined {
+  const [, section, team] = pathname.split("/");
+  return TEAM_SECTIONS.includes(section ?? "") && team ? decodeURIComponent(team) : undefined;
+}

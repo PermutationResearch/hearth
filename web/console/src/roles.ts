@@ -37,3 +37,18 @@ export function isTeamAdmin(role: TeamRole | null | undefined): boolean {
 }
 
 export const MACHINE_ROLES: MachineRole[] = ["viewer", "editor", "owner"];
+
+export const TEAM_ROLES: TeamRole[] = ["member", "admin", "owner"];
+
+/** Roles this person may give, mirroring the server: team admins manage
+ * members, and only owners make or unmake owners. */
+export function assignableRoles(mine: TeamRole | null | undefined): TeamRole[] {
+  if (mine === "owner") return TEAM_ROLES;
+  if (mine === "admin") return ["member", "admin"];
+  return [];
+}
+
+/** Whether this person may change or remove a member holding `theirs`. */
+export function canChangeMember(mine: TeamRole | null | undefined, theirs: TeamRole): boolean {
+  return assignableRoles(mine).includes(theirs);
+}
