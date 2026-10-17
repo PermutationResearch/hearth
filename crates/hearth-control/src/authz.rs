@@ -64,10 +64,14 @@ pub enum Action {
     UpdateRoutine,
     RemoveRoutine,
     RunRoutine,
+    CreateTeammate,
+    UpdateTeammate,
+    RemoveTeammate,
+    AskTeammate,
 }
 
 impl Action {
-    pub const ALL: [Action; 31] = [
+    pub const ALL: [Action; 35] = [
         Action::CreateTeam,
         Action::EnrollHost,
         Action::ViewTeam,
@@ -99,6 +103,10 @@ impl Action {
         Action::UpdateRoutine,
         Action::RemoveRoutine,
         Action::RunRoutine,
+        Action::CreateTeammate,
+        Action::UpdateTeammate,
+        Action::RemoveTeammate,
+        Action::AskTeammate,
     ];
 
     pub fn name(self) -> &'static str {
@@ -134,6 +142,10 @@ impl Action {
             Action::UpdateRoutine => "routine.update",
             Action::RemoveRoutine => "routine.remove",
             Action::RunRoutine => "routine.run",
+            Action::CreateTeammate => "teammate.create",
+            Action::UpdateTeammate => "teammate.update",
+            Action::RemoveTeammate => "teammate.remove",
+            Action::AskTeammate => "teammate.ask",
         }
     }
 }
@@ -184,7 +196,11 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         | Action::CreateRoutine
         | Action::UpdateRoutine
         | Action::RemoveRoutine
-        | Action::RunRoutine => machine_at_least(subject, MachineRole::Editor),
+        | Action::RunRoutine
+        | Action::CreateTeammate
+        | Action::UpdateTeammate
+        | Action::RemoveTeammate
+        | Action::AskTeammate => machine_at_least(subject, MachineRole::Editor),
         Action::Resize | Action::Clone | Action::Share | Action::Configure | Action::Delete => {
             machine_at_least(subject, MachineRole::Owner)
         }

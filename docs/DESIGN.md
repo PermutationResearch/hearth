@@ -248,7 +248,7 @@ The console needs an API, and `hearth-host` is a per-host CLI. So the console st
 | Machines | List, create, start/stop, resize, clone, delete; per-machine services, ports and serial log | control plane → hostd | slice 2 |
 | Integrations | Forges (Forgejo, GitHub, GitLab), model providers and self-hosted models, OIDC | control plane | slices 3, 5 |
 | Git worktrees | Repo → branch/PR → machine map; open a ref in a fresh machine; prebuild state | forge broker | slice 5 |
-| Bots | Long-lived named agents (profile + machine + schedule), groups of agents, `@handle` mentions in threads | profiles (Lisp kernel) + threads | slice 6 |
+| Bots → Teammates | Long-lived named agents (profile + machine + schedule), groups of agents, `@handle` mentions in threads. Teammates (handle, home machine, brief, memory, inbox, routines) are built: [plans/teammates.md](plans/teammates.md); groups and mentions are later | threads | done for teammates; groups later |
 | Teams | Members, roles, machine ACLs, shared machines | control plane RBAC | slice 2 |
 | AI usage | Tokens and cost by person, machine, thread, model; model share over time; activity heatmap; harness scorecard (turns, median and p90 turn time, interrupts, subagent use, cached-input share) for the built-in agent, Claude Code and Codex | gateway ledger | slice 3 |
 

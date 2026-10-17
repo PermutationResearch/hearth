@@ -57,8 +57,10 @@ mod changes;
 mod journal;
 mod routines;
 mod run;
+mod teammates;
 
 pub use routines::{NewRoutine, RoutineChange};
+pub use teammates::{NewAsk, NewTeammate, TeammateChange};
 
 use calls::*;
 use journal::*;
@@ -132,6 +134,11 @@ pub struct Thread {
     /// The routine whose firing started it (T-D16).
     pub routine_id: Option<Uuid>,
     pub routine_name: Option<String>,
+    /// The teammate whose work it is, and what it was told as it started
+    /// (its brief and where it left off), part of the system prompt.
+    pub teammate_id: Option<Uuid>,
+    pub teammate_handle: Option<String>,
+    pub preamble: Option<String>,
 }
 
 const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model, mode, state, \
@@ -142,7 +149,8 @@ const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model,
     (SELECT name FROM machines WHERE machines.id = threads.machine_id), parent_thread_id, depth,
     (SELECT f.routine_id FROM routine_firings f WHERE f.id = threads.routine_firing_id),
     (SELECT r.name FROM routine_firings f JOIN routines r ON r.id = f.routine_id
-      WHERE f.id = threads.routine_firing_id)";
+      WHERE f.id = threads.routine_firing_id),
+    teammate_id, (SELECT handle FROM teammates WHERE teammates.id = threads.teammate_id), preamble";
 
 impl Thread {
     fn from_row(row: &tokio_postgres::Row) -> Thread {
@@ -168,6 +176,9 @@ impl Thread {
             depth: row.get(18),
             routine_id: row.get(19),
             routine_name: row.get(20),
+            teammate_id: row.get(21),
+            teammate_handle: row.get(22),
+            preamble: row.get(23),
         }
     }
 
@@ -188,13 +199,13 @@ impl Thread {
             ),
             None => String::new(),
         };
-        format!(
-            "{}\n\n{}",
-            SYSTEM
-                .replace("{workdir}", &self.workdir)
-                .replace("{verify}", &verify),
-            prompts::VIEW_DOC
-        )
+        let system = SYSTEM
+            .replace("{workdir}", &self.workdir)
+            .replace("{verify}", &verify);
+        match &self.preamble {
+            Some(preamble) => format!("{system}\n\n{preamble}\n\n{}", prompts::VIEW_DOC),
+            None => format!("{system}\n\n{}", prompts::VIEW_DOC),
+        }
     }
 }
 
@@ -231,8 +242,20 @@ pub(super) struct ThreadRow {
     pub verify: Option<String>,
     pub parent: Option<Uuid>,
     pub depth: i32,
+    /// Where it came from: a routine firing, a teammate's work.
+    pub origin: Origin,
+}
+
+/// What started a thread besides a person's request, and what it carries.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Origin {
     /// The routine firing that started it (T-D16).
     pub routine_firing: Option<i64>,
+    /// The teammate whose work it is, the ask that started it, and the
+    /// teammate's brief and memory as it started (TM-D3, TM-D4).
+    pub teammate: Option<Uuid>,
+    pub teammate_ask: Option<i64>,
+    pub preamble: Option<String>,
 }
 
 /// Terminal journal kinds: a run ends with exactly one.
@@ -441,11 +464,12 @@ impl Threads {
         machine: &str,
         new: NewThread,
     ) -> Result<Thread> {
-        self.create_from(control, who, team, machine, new, None)
+        self.create_from(control, who, team, machine, new, Origin::default())
             .await
     }
 
-    /// Start a thread; `firing` when a routine started it.
+    /// Start a thread; `origin` says when a routine or a teammate's inbox
+    /// started it.
     pub(super) async fn create_from<R: HostRpc>(
         &self,
         control: &Control<R>,
@@ -453,7 +477,7 @@ impl Threads {
         team: &str,
         machine: &str,
         new: NewThread,
-        firing: Option<i64>,
+        origin: Origin,
     ) -> Result<Thread> {
         let user = who
             .user_id()
@@ -507,20 +531,27 @@ impl Threads {
                 verify: new.verify,
                 parent: None,
                 depth: 0,
-                routine_firing: firing,
+                origin: origin.clone(),
             },
         )
         .await?;
+        let mut detail = json!({"thread": id});
+        if let Some(firing) = origin.routine_firing {
+            detail["routine_firing"] = json!(firing);
+        }
+        if let Some(teammate) = origin.teammate {
+            detail["teammate"] = json!(teammate);
+        }
+        if let Some(ask) = origin.teammate_ask {
+            detail["teammate_ask"] = json!(ask);
+        }
         control
             .record_ok(
                 who,
                 Action::CreateThread,
                 target.team,
                 Some(machine.id),
-                match firing {
-                    Some(firing) => json!({"thread": id, "routine_firing": firing}),
-                    None => json!({"thread": id}),
-                },
+                detail,
             )
             .await?;
         self.start_run(id, who, &new.message, turn_id).await?;
@@ -541,8 +572,8 @@ impl Threads {
         tx.execute(
             "INSERT INTO threads (id, team_id, machine_id, started_by, title, model, token_budget,
                                   profile_digest, mode, workdir, verify, parent_thread_id, depth,
-                                  routine_firing_id)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
+                                  routine_firing_id, teammate_id, teammate_ask_id, preamble)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)",
             &[
                 &row.id,
                 &row.team,
@@ -551,13 +582,16 @@ impl Threads {
                 &row.title,
                 &row.model,
                 &row.token_budget,
-                &profile_digest(),
+                &profile_digest(row.origin.preamble.as_deref()),
                 &row.mode,
                 &row.workdir,
                 &row.verify,
                 &row.parent,
                 &row.depth,
-                &row.routine_firing,
+                &row.origin.routine_firing,
+                &row.origin.teammate,
+                &row.origin.teammate_ask,
+                &row.origin.preamble,
             ],
         )
         .await?;
@@ -569,8 +603,14 @@ impl Threads {
             payload["parent"] = json!(parent);
             payload["depth"] = json!(row.depth);
         }
-        if let Some(firing) = row.routine_firing {
+        if let Some(firing) = row.origin.routine_firing {
             payload["routine_firing"] = json!(firing);
+        }
+        if let Some(teammate) = row.origin.teammate {
+            payload["teammate"] = json!(teammate);
+        }
+        if let Some(ask) = row.origin.teammate_ask {
+            payload["teammate_ask"] = json!(ask);
         }
         let created = insert_event(&*tx, row.id, actor, "thread.created", payload).await?;
         tx.commit().await?;

@@ -5,6 +5,7 @@ mod login;
 mod routines;
 mod session;
 mod sshcmd;
+mod teammates;
 mod threads;
 
 use std::process::ExitCode;
@@ -67,7 +68,7 @@ THREADS (the machine's agent; a thread is named by its id)
 ROUTINES (scheduled prompts; each firing starts a fresh thread)
   routine list <team>/<machine>
   routine add <team>/<machine> <name> '<schedule>' '<task>' [--zone TZ] [--mode auto|ask]
-              [--workdir DIR] [--verify CMD] [--model NAME] [--budget TOKENS]
+              [--workdir DIR] [--verify CMD] [--model NAME] [--budget TOKENS] [--teammate H]
                                         the schedule is cron (minute hour day month weekday,
                                         e.g. '0 9 * * 1-5') or @hourly/@daily/@weekly, in
                                         --zone (default UTC); firings run as you
@@ -78,6 +79,18 @@ ROUTINES (scheduled prompts; each firing starts a fresh thread)
   routine run <id> [--attach]           fire it now, as you
   routine firings <id>                  when it fired, what happened, and the threads
   routine rm <id>
+
+TEAMMATES (named agents: a home machine, a brief, an inbox; each thread acts as whoever asked)
+  teammate list <team>
+  teammate add <team>/<machine> <handle> --brief '<what it is for>' [--name N] [--mode auto|ask]
+              [--workdir DIR] [--verify CMD] [--model NAME] [--budget TOKENS]
+                                        the machine becomes its home (one teammate per machine)
+  teammate show <team> <handle>         its status, inbox and recent work
+  teammate edit <team> <handle> [--brief B] [--name N] [--mode ...]
+  teammate ask <team> <handle> '<message>' [--title T] [--attach]
+                                        starts now if it is free; otherwise waits its turn
+  teammate cancel <team> <handle> <ask> take back an ask that has not started
+  teammate rm <team> <handle>           its machine, threads and history stay
 
 SSH (short-lived certificates; nothing to copy onto machines)
   ssh <team>/<name> [-- command...]     ssh in as root with a fresh 5-minute certificate
@@ -231,6 +244,7 @@ async fn run(mut args: Vec<String>) -> Result<()> {
         "machine" => machine(args).await,
         "thread" => threads::thread(args).await,
         "routine" => routines::routine(args).await,
+        "teammate" => teammates::teammate(args).await,
         other => Err(format!("unknown command {other:?} (see hearth --help)")),
     }
 }

@@ -1,0 +1,153 @@
+# Teammates: named agents with their own machine, memory and inbox — plan
+
+Status: **written and built 2026-10-17, at your request ("write that plan and implement it"). All four pieces are done.** It follows the Threads slice ([slice-threads.md](slice-threads.md), pieces 0–8) and refines the "Bots" row of the console table in [DESIGN.md](../DESIGN.md).
+
+Evidence (2026-10-17):
+- **Migration 0012:** `teammates`, `teammate_asks`, the thread columns (`teammate_id`, `teammate_ask_id`, `preamble`) and `routines.teammate_id`.
+  - A teammate keeps its handle and home, and a removed one stays removed.
+  - An ask moves only along its state machine.
+  - Nothing is deleted.
+- **`threads/teammates.rs`:**
+  - create, list (only teammates on machines you can see), show, change and remove;
+  - asks, with cancel;
+  - the dispatcher: locks the teammate, claims the oldest ask as `starting`, and starts it through the same `create` as the asker. An ask whose asker lost access fails, and the next one goes. A start cut off by a restart goes back in the queue.
+  - the preamble, built from Hearth's records.
+- **Thread creation** takes an origin (a routine firing, a teammate's ask) and snapshots the preamble into the system prompt and the profile digest. Routines name a teammate on their machine, skip while it is busy, and pause if it was removed.
+- **Busy** covers a teammate thread that is running or waiting, an ask being started, and a routine firing for it being started.
+- **HTTP and CLI:** as listed below; the authorization table now has 35 columns.
+- **Console:**
+  - a Teammates page (status, current thread, waiting count, New teammate on a free machine you edit);
+  - a teammate's page (Ask, Inbox with Cancel, Did not start, Recent work, Brief and defaults, Edit…, Remove…);
+  - "Work for @…" on its threads, with what it was told folded;
+  - its threads marked in the machine's list;
+  - the routine form's "As @…'s work".
+- **Tests:**
+  - 8 Rust tests against Postgres and the scripted model (one teammate per machine and unique handles, who sees and changes what, the queue, memory and attribution, failed asks, cancel and removal, routines, restart, the memory's limits);
+  - 6 console tests.
+- **Red proofs:** 22 of 22 Rust and migration guards, and 7 of 7 console guards.
+- **`scripts/smoke-teammates.sh` on a real Firecracker machine: 26 of 26 checks, plus Playwright 3 of 3 at phone and desktop widths.**
+  - @scribe (mode `ask`) on acme/dev: alice's ask started at once and waited for her approval. Bob's ask waited in the inbox, and the dispatcher started it once hers finished.
+  - Bob's thread acted as bob and was told `"note first" (idle): noted first`. Both notes landed on the machine in order.
+  - The browser listed the teammate and its work, asked for work, and opened the thread, which said whose work it was.
+  - A routine fired as its work, with its brief. After removal, the list was empty and the 4 threads kept their attribution.
+  - `teammate.create`, `.ask` and `.remove` were audited; the ledger matched the requests.
+  - The first run failed two checks because of a script bug (a wait that read the database once); the control plane's log showed both had happened. Fixed, and the re-run passed.
+  - Screenshots: `~/hearth-console-e2e/teammates-2026-10-17` on the Mac.
+- **Workspace:** 550 passed, 0 failed (69 suites, `--no-fail-fast`, `-j 2`); fmt and `clippy -D warnings` clean; 64 console tests.
+- **`smoke-routines.sh` re-run:** 26 of 26 plus 3 of 3. One earlier failure was the routines spec expecting "next in …" when the next time read "next tomorrow". It depended on the time of day, and the spec now accepts either.
+
+## Goal
+
+A team can keep long-lived agents, not just start threads. A teammate has:
+- a handle (`@reviewer`) and a name;
+- its own machine, which is its home;
+- a standing brief;
+- a memory that outlasts any one context window;
+- an inbox: people hand it work, and it takes the work one item at a time.
+
+Routines can be a teammate's work too. Done means:
+1. Create `@reviewer` with a home machine and a brief, from the CLI or the console.
+2. Ask it two things in a row. The first starts at once; the second waits in its inbox, and starts on its own when the first is done.
+3. The second thread's agent is told the brief and what the first one concluded, without anyone pasting it.
+4. A routine that names the teammate fires as its work, and skips while the teammate is busy.
+5. Everything is visible on a Teammates page: what each teammate is doing, what waits, and what it did.
+6. Every rule below has a test, and every new guard a red proof. A smoke test does all of this on a real Firecracker machine.
+
+## Decisions
+
+**TM-D1. A teammate never holds authority of its own.** Every thread it runs acts as a person:
+- the one who asked;
+- for a routine, the person the routine runs as (T-D16).
+
+That person's access to the home machine is checked as for any thread: at the start, and again per call (T-D4). Approvals, budgets and certificates are unchanged.
+- **Rejected:** a teammate as its own principal with its own grants. It would mint authority no person holds, add a principal kind to `authorize()`, audit and SSH, and blur who is accountable for an outside call.
+- **Revisit** when the forge broker (slice 5) needs a bot account for pull requests. That is a credential question, and it can stay one.
+
+**TM-D2. One home machine, one teammate.** A machine is home to at most one teammate (a unique row).
+- The teammate's disk, repositories and running services are where it left them. That is the durable place.
+- People and other threads can still use the machine; it stays an ordinary team machine with its grants.
+- Removing the teammate leaves the machine alone.
+
+**TM-D3. The definition is a stored spawn payload plus a brief** (T-D13):
+- the payload: model, mode, working directory, `verify`, and a token budget per thread;
+- the brief: a short standing text about the teammate's job, at most 4,000 characters.
+
+The brief goes in the thread's system prompt, after Hearth's fixed text. It is snapshotted when the thread starts, so a running thread keeps a byte-stable cached prefix, and the thread's profile digest covers it. There is no rules language and no tool allowlist; the project's `AGENTS.md` still speaks for the project.
+
+**TM-D4. Memory is data Hearth already keeps, rendered deterministically.** When a teammate thread starts, its system prompt gets a short "where you left off" section, snapshotted with the brief:
+- its last five threads: title, state, and the first 400 characters of the final answer;
+- the open tasks on its home machine's graph (T-D11), at most 20.
+
+No model writes this summary, so it cannot drift. The agent reads more with its task tools, the repository and `zoom` inside its own thread.
+
+**TM-D5. The inbox is a queue, worked one item at a time.** An ask is a message (and optionally a title) from a person.
+- **Starting:** an ask starts a thread at once when the teammate is free. Otherwise it waits, oldest first.
+- **Busy** means one of the teammate's threads is running, or waiting for an approval or a budget.
+- **Dispatch** happens when an ask arrives, and on the control plane's routine tick (default every 15 s), which picks up the next ask after a thread finishes.
+- **Lifecycle:** an ask is `queued`, then `started` (with its thread), `cancelled` (by a person, while queued) or `failed` (it could not start: the asker lost access, or the machine is gone). A start cut off by a restart goes back in the queue.
+- **Why one at a time:** a teammate is one worker on one machine. Parallel work inside a thread uses subagents and worktrees (T-D7).
+
+**TM-D6. Routines can name a teammate.** The routine must live on the teammate's home machine. The routine keeps its own payload, whose defaults come from the teammate. Its firings get the teammate's brief and memory, and are skipped while the teammate is busy, as T-D16 skips a busy routine.
+- Routines skip and asks wait, because a routine's time passes and a person's ask does not.
+- A firing whose teammate was removed pauses the routine with that reason.
+
+**TM-D7. Calm surface.**
+- A Teammates page per team. Each teammate shows its handle, name, home, and its status: idle, working on a thread, or waiting for an approval. It also shows how many asks wait.
+- A teammate's page shows the brief and defaults, an Ask box, the inbox with Cancel, and recent work linked to its threads.
+- A teammate's thread says whose work it is and who asked. Its system prompt (brief and memory) is shown folded.
+
+## Data model (migration 0012)
+
+- **`teammates`:** id, team, handle (unique per team among those not removed; `^[a-z][a-z0-9-]{0,30}$`), name, home machine (unique among those not removed), brief, model, mode, workdir, verify, token budget, created by and when, updated at, removed at and by.
+  - Identity never changes; a removed teammate stays removed. No deletes.
+- **`teammate_asks`:** id, teammate, asked by, message, optional title, state, detail, created at, started at.
+  - The state moves only `queued → starting → started`, `starting → queued` (a cut-off start), `queued → cancelled` and `queued|starting → failed`. A trigger enforces this; no deletes.
+- **`threads`:**
+  - `teammate_id`, for every thread run as a teammate's work;
+  - `teammate_ask_id` (unique), for one an ask started;
+  - `preamble`, the snapshotted brief and memory, part of the system prompt and the profile digest.
+- **`routines`:** `teammate_id`.
+
+## Authorization (added to `authorize()` and its table test)
+
+| Action | Needs |
+|---|---|
+| seeing a teammate, its inbox and its work | `viewer` on its home machine (a team's list shows only the teammates you can see) |
+| `teammate.create`, `teammate.update`, `teammate.remove` | `editor` on the home machine |
+| `teammate.ask`, and cancelling a queued ask | `editor` on the home machine |
+| a teammate thread's tool calls | the person it acts as, still `editor` (unchanged, T-D4) |
+
+## API and CLI
+
+- `GET`/`POST /api/v1/teams/{team}/teammates`;
+- `GET`/`PATCH`/`DELETE /api/v1/teams/{team}/teammates/{handle}`;
+- `POST …/{handle}/asks`, and `POST …/{handle}/asks/{id}/cancel`;
+- routines take an optional `teammate` handle.
+
+CLI: `hearth teammate list <team>`, `add <team>/<machine> <handle> --brief … [--name …] [defaults]`, `show <team> <handle>`, `edit`, `ask <team> <handle> '<message>' [--attach]`, `cancel <team> <handle> <ask>`, `rm`; `hearth routine add … --teammate <handle>`.
+
+## Pieces
+
+One at a time, tests and red proofs with each:
+1. Migration 0012, the teammate service (create, list, show, update, remove), the inbox and its dispatcher, the preamble, routines naming a teammate, HTTP and authorization.
+2. The CLI.
+3. Console: the Teammates page, a teammate's page, attribution on threads, and the routine form's teammate choice.
+4. `scripts/smoke-teammates.sh` on a real machine, with Playwright at phone and desktop widths.
+
+## Risks
+
+| Risk | Response |
+|---|---|
+| The inbox stalls behind a thread waiting for an approval | The teammate's status says so, and the waiting asks can be cancelled. Approving or cancelling the thread frees it. |
+| The memory section grows the prompt | Fixed limits (5 threads × 400 characters, 20 tasks), measured in the tests. It is a snapshot, so a thread's cache prefix stays stable. |
+| A person asks someone else's teammate to act with the asker's own rights | That is the rule (TM-D1): the asker must be an editor on the home machine, the thread acts as the asker, and the journal and audit name the asker. |
+| Two control planes dispatch the same ask | The teammate row is locked while an ask is claimed, a unique thread per ask, and a `starting` state that only one claim can set. |
+
+## Not in this plan
+
+- `@handle` mentions inside a thread's messages.
+- An `ask_teammate` tool for agents (groups of agents).
+- Teammate-to-teammate handoffs.
+- Notifications.
+- Bot accounts on forges (slice 5).
+- Profiles in the Lisp kernel (D7).

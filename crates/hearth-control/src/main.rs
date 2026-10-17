@@ -296,7 +296,8 @@ async fn serve(config: &Config) -> Result<()> {
             }
         }
     });
-    // Routines (T-D16): each due one starts a thread as the person it runs as.
+    // Routines (T-D16): each due one starts a thread as the person it runs as;
+    // then each free teammate takes its next ask.
     let routines = app.clone();
     let tick = std::time::Duration::from_secs(config.routine_tick_secs.max(1));
     tokio::spawn(async move {
@@ -310,6 +311,12 @@ async fn serve(config: &Config) -> Result<()> {
                 Ok(n) if n > 0 => println!("routines started {n} thread(s)"),
                 Ok(_) => {}
                 Err(e) => eprintln!("hearth-control: routines: {e}"),
+            }
+            // Teammates' inboxes (TM-D5): the next ask of each free teammate.
+            match routines.threads.dispatch_teammates(&routines.control).await {
+                Ok(n) if n > 0 => println!("teammates started {n} thread(s)"),
+                Ok(_) => {}
+                Err(e) => eprintln!("hearth-control: teammates: {e}"),
             }
         }
     });

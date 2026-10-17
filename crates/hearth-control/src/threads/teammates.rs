@@ -1,0 +1,980 @@
+//! Teammates (docs/plans/teammates.md): named agents with a home machine,
+//! a brief, a memory and an inbox.
+//!
+//! - A teammate holds no authority of its own (TM-D1): each of its threads
+//!   acts as the person who asked, through the same `create` a person's
+//!   request goes through, so access is checked as for any thread.
+//! - One teammate per machine (TM-D2); its definition is a stored spawn
+//!   payload plus a brief (TM-D3).
+//! - Each thread's system prompt gets the brief and "where you left off",
+//!   built from Hearth's own records and snapshotted (TM-D4).
+//! - Asks wait in an inbox and start one at a time (TM-D5).
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+use super::routines::DEFAULT_TOKEN_BUDGET;
+use super::{
+    NewThread, Origin, Threads, check_message, check_mode, check_verify, check_workdir, title_from,
+};
+use crate::authz::Action;
+use crate::hostrpc::HostRpc;
+use crate::principal::Principal;
+use crate::service::Control;
+use crate::{Error, Result};
+
+/// Thread states in which a teammate is busy.
+pub(super) const BUSY: &str = "('running', 'waiting_approval', 'waiting_budget')";
+/// How much of its past a new thread is told (TM-D4).
+const RECENT_THREADS: i64 = 5;
+const ANSWER_CHARS: usize = 400;
+const OPEN_TASKS: usize = 20;
+/// A start cut off by a restart goes back in the queue after this long.
+const STARTING_TIMEOUT_SECS: i64 = 300;
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewTeammate {
+    pub handle: String,
+    /// Defaults to the handle.
+    #[serde(default)]
+    pub name: Option<String>,
+    /// Its home, a machine of the team.
+    pub machine: String,
+    pub brief: String,
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub mode: Option<String>,
+    #[serde(default)]
+    pub workdir: Option<String>,
+    #[serde(default)]
+    pub verify: Option<String>,
+    #[serde(default)]
+    pub token_budget: Option<i64>,
+}
+
+/// A change to a teammate. An empty `model` or `verify` clears it.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TeammateChange {
+    pub name: Option<String>,
+    pub brief: Option<String>,
+    pub model: Option<String>,
+    pub mode: Option<String>,
+    pub workdir: Option<String>,
+    pub verify: Option<String>,
+    pub token_budget: Option<i64>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewAsk {
+    pub message: String,
+    #[serde(default)]
+    pub title: Option<String>,
+}
+
+/// A teammate as stored.
+#[derive(Clone, Debug)]
+pub(super) struct Mate {
+    pub id: Uuid,
+    pub team: Uuid,
+    pub handle: String,
+    pub name: String,
+    pub machine: Uuid,
+    pub brief: String,
+    pub model: Option<String>,
+    pub mode: String,
+    pub workdir: String,
+    pub verify: Option<String>,
+    pub token_budget: i64,
+    pub removed: bool,
+}
+
+const MATE: &str = "id, team_id, handle, name, machine_id, brief, model, mode, workdir, verify, \
+    token_budget, removed_at IS NOT NULL";
+
+impl Mate {
+    fn from_row(r: &tokio_postgres::Row) -> Self {
+        Self {
+            id: r.get(0),
+            team: r.get(1),
+            handle: r.get(2),
+            name: r.get(3),
+            machine: r.get(4),
+            brief: r.get(5),
+            model: r.get(6),
+            mode: r.get(7),
+            workdir: r.get(8),
+            verify: r.get(9),
+            token_budget: r.get(10),
+            removed: r.get(11),
+        }
+    }
+}
+
+/// A teammate by id, removed or not.
+pub(super) async fn mate_by_id(
+    client: &impl tokio_postgres::GenericClient,
+    id: Uuid,
+) -> Result<Mate> {
+    client
+        .query_opt(
+            &format!("SELECT {MATE} FROM teammates WHERE id = $1"),
+            &[&id],
+        )
+        .await?
+        .map(|r| Mate::from_row(&r))
+        .ok_or_else(|| Error::NotFound(format!("no teammate {id}")))
+}
+
+/// A live teammate of a team, by handle.
+pub(super) async fn mate_by_handle(
+    client: &impl tokio_postgres::GenericClient,
+    team: Uuid,
+    handle: &str,
+) -> Result<Mate> {
+    client
+        .query_opt(
+            &format!(
+                "SELECT {MATE} FROM teammates WHERE team_id = $1 AND handle = $2 AND removed_at IS NULL"
+            ),
+            &[&team, &handle.trim_start_matches('@')],
+        )
+        .await?
+        .map(|r| Mate::from_row(&r))
+        .ok_or_else(|| Error::NotFound(format!("no teammate @{}", handle.trim_start_matches('@'))))
+}
+
+/// Whether one of the teammate's threads still works, or an ask or a
+/// routine firing is being started for it.
+pub(super) async fn busy(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Result<bool> {
+    Ok(client
+        .query_one(
+            &format!(
+                "SELECT EXISTS (SELECT 1 FROM threads WHERE teammate_id = $1 AND state IN {BUSY})
+                     OR EXISTS (SELECT 1 FROM teammate_asks WHERE teammate_id = $1 AND state = 'starting')
+                     OR EXISTS (SELECT 1 FROM routine_firings f JOIN routines r ON r.id = f.routine_id
+                                 WHERE r.teammate_id = $1 AND f.outcome IS NULL)"
+            ),
+            &[&id],
+        )
+        .await?
+        .get(0))
+}
+
+impl Threads {
+    /// The team's teammates whose home machines `who` can see.
+    pub async fn teammates<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+    ) -> Result<Vec<Value>> {
+        let visible: Vec<Uuid> = control
+            .list_machines(who, team)
+            .await?
+            .iter()
+            .map(|m| m.id)
+            .collect();
+        let client = self.inner.pool.get().await?;
+        let ids: Vec<Uuid> = client
+            .query(
+                "SELECT t.id FROM teammates t JOIN teams s ON s.id = t.team_id
+                  WHERE s.slug = $1 AND t.removed_at IS NULL AND t.machine_id = ANY($2)
+                  ORDER BY t.handle",
+                &[&team, &visible],
+            )
+            .await?
+            .iter()
+            .map(|r| r.get(0))
+            .collect();
+        let mut out = Vec::with_capacity(ids.len());
+        for id in ids {
+            out.push(summary(&**client, id).await?);
+        }
+        Ok(out)
+    }
+
+    /// One teammate: its definition, status, inbox and recent work.
+    pub async fn teammate<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        handle: &str,
+    ) -> Result<Value> {
+        let mate = self
+            .mate_for(control, who, team, handle, Action::ViewThread)
+            .await?;
+        let client = self.inner.pool.get().await?;
+        detail(&**client, mate.id).await
+    }
+
+    pub async fn create_teammate<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        new: NewTeammate,
+    ) -> Result<Value> {
+        let user = person(who)?;
+        let (machine, _, target) = control
+            .machine_for(who, team, &new.machine, Action::CreateTeammate)
+            .await?;
+        let handle = check_handle(&new.handle)?;
+        let name = check_name(new.name.as_deref().unwrap_or(&handle))?;
+        check_brief(&new.brief)?;
+        let model = self.check_mate_model(new.model.filter(|m| !m.is_empty()))?;
+        let mode = new.mode.unwrap_or_else(|| "auto".into());
+        check_mode(&mode)?;
+        let workdir = new.workdir.unwrap_or_else(|| "/root".into());
+        check_workdir(&workdir)?;
+        let verify = new.verify.filter(|v| !v.is_empty());
+        check_verify(verify.as_deref())?;
+        let budget = check_budget(new.token_budget.unwrap_or(DEFAULT_TOKEN_BUDGET))?;
+        let id = Uuid::new_v4();
+        let client = self.inner.pool.get().await?;
+        client
+            .execute(
+                "INSERT INTO teammates (id, team_id, handle, name, machine_id, brief, model, mode,
+                                        workdir, verify, token_budget, created_by)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
+                &[
+                    &id,
+                    &machine.team_id,
+                    &handle,
+                    &name,
+                    &machine.id,
+                    &new.brief,
+                    &model,
+                    &mode,
+                    &workdir,
+                    &verify,
+                    &budget,
+                    &user,
+                ],
+            )
+            .await
+            .map_err(|e| taken(e, &handle, &machine.name))?;
+        control
+            .record_ok(
+                who,
+                Action::CreateTeammate,
+                target.team,
+                Some(machine.id),
+                json!({"teammate": id, "handle": handle}),
+            )
+            .await?;
+        detail(&**client, id).await
+    }
+
+    pub async fn update_teammate<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        handle: &str,
+        change: TeammateChange,
+    ) -> Result<Value> {
+        let mut m = self
+            .mate_for(control, who, team, handle, Action::UpdateTeammate)
+            .await?;
+        if let Some(name) = &change.name {
+            m.name = check_name(name)?;
+        }
+        if let Some(brief) = change.brief {
+            check_brief(&brief)?;
+            m.brief = brief;
+        }
+        if let Some(model) = change.model {
+            m.model = self.check_mate_model(Some(model).filter(|m| !m.is_empty()))?;
+        }
+        if let Some(mode) = change.mode {
+            check_mode(&mode)?;
+            m.mode = mode;
+        }
+        if let Some(workdir) = change.workdir {
+            check_workdir(&workdir)?;
+            m.workdir = workdir;
+        }
+        if let Some(verify) = change.verify {
+            let verify = Some(verify).filter(|v| !v.is_empty());
+            check_verify(verify.as_deref())?;
+            m.verify = verify;
+        }
+        if let Some(budget) = change.token_budget {
+            m.token_budget = check_budget(budget)?;
+        }
+        let client = self.inner.pool.get().await?;
+        client
+            .execute(
+                "UPDATE teammates SET name = $2, brief = $3, model = $4, mode = $5, workdir = $6,
+                        verify = $7, token_budget = $8, updated_at = clock_timestamp()
+                  WHERE id = $1",
+                &[
+                    &m.id,
+                    &m.name,
+                    &m.brief,
+                    &m.model,
+                    &m.mode,
+                    &m.workdir,
+                    &m.verify,
+                    &m.token_budget,
+                ],
+            )
+            .await?;
+        control
+            .record_ok(
+                who,
+                Action::UpdateTeammate,
+                Some(m.team),
+                Some(m.machine),
+                json!({"teammate": m.id, "handle": m.handle}),
+            )
+            .await?;
+        detail(&**client, m.id).await
+    }
+
+    /// Remove a teammate: its queued asks are cancelled, a thread it is
+    /// running carries on, and its machine and records stay.
+    pub async fn remove_teammate<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        handle: &str,
+    ) -> Result<()> {
+        let user = person(who)?;
+        let m = self
+            .mate_for(control, who, team, handle, Action::RemoveTeammate)
+            .await?;
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        tx.execute("SELECT 1 FROM teammates WHERE id = $1 FOR UPDATE", &[&m.id])
+            .await?;
+        let cancelled = tx
+            .execute(
+                "UPDATE teammate_asks SET state = 'cancelled', detail = 'the teammate was removed'
+                  WHERE teammate_id = $1 AND state = 'queued'",
+                &[&m.id],
+            )
+            .await?;
+        tx.execute(
+            "UPDATE teammates SET removed_at = clock_timestamp(), removed_by = $2,
+                    updated_at = clock_timestamp()
+              WHERE id = $1",
+            &[&m.id, &user],
+        )
+        .await?;
+        tx.commit().await?;
+        control
+            .record_ok(
+                who,
+                Action::RemoveTeammate,
+                Some(m.team),
+                Some(m.machine),
+                json!({"teammate": m.id, "handle": m.handle, "asks_cancelled": cancelled}),
+            )
+            .await
+    }
+
+    /// Hand a teammate work. It starts at once if the teammate is free;
+    /// otherwise it waits its turn.
+    pub async fn ask_teammate<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        handle: &str,
+        ask: NewAsk,
+    ) -> Result<Value> {
+        let user = person(who)?;
+        let m = self
+            .mate_for(control, who, team, handle, Action::AskTeammate)
+            .await?;
+        check_message(&ask.message)?;
+        let title = match ask.title.map(|t| t.trim().to_owned()) {
+            Some(t) if t.is_empty() || t.chars().count() > 200 => {
+                return Err(Error::Invalid("a title has 1 to 200 characters".into()));
+            }
+            other => other,
+        };
+        let client = self.inner.pool.get().await?;
+        let id: i64 = client
+            .query_one(
+                "INSERT INTO teammate_asks (teammate_id, asked_by, message, title)
+                 VALUES ($1, $2, $3, $4) RETURNING id",
+                &[&m.id, &user, &ask.message, &title],
+            )
+            .await?
+            .get(0);
+        control
+            .record_ok(
+                who,
+                Action::AskTeammate,
+                Some(m.team),
+                Some(m.machine),
+                json!({"teammate": m.id, "ask": id}),
+            )
+            .await?;
+        drop(client);
+        self.dispatch(control, m.id).await?;
+        let client = self.inner.pool.get().await?;
+        ask_json(&**client, id).await
+    }
+
+    /// Take back an ask that has not started.
+    pub async fn cancel_ask<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        handle: &str,
+        ask: i64,
+    ) -> Result<Value> {
+        let user = person(who)?;
+        let m = self
+            .mate_for(control, who, team, handle, Action::AskTeammate)
+            .await?;
+        let client = self.inner.pool.get().await?;
+        let email: Option<String> = client
+            .query_one("SELECT email FROM users WHERE id = $1", &[&user])
+            .await?
+            .get(0);
+        let n = client
+            .execute(
+                "UPDATE teammate_asks SET state = 'cancelled', detail = $3
+                  WHERE id = $1 AND teammate_id = $2 AND state = 'queued'",
+                &[
+                    &ask,
+                    &m.id,
+                    &format!("cancelled by {}", email.as_deref().unwrap_or("a member")),
+                ],
+            )
+            .await?;
+        if n == 0 {
+            return Err(Error::Conflict(format!(
+                "ask {ask} is not waiting in @{}'s inbox",
+                m.handle
+            )));
+        }
+        control
+            .record_ok(
+                who,
+                Action::AskTeammate,
+                Some(m.team),
+                Some(m.machine),
+                json!({"teammate": m.id, "ask": ask, "cancelled": true}),
+            )
+            .await?;
+        ask_json(&**client, ask).await
+    }
+
+    /// Start the next ask of every teammate that is free. The control plane
+    /// calls it on its routine tick; asks also start when they arrive.
+    pub async fn dispatch_teammates<R: HostRpc>(&self, control: &Control<R>) -> Result<usize> {
+        self.requeue_cut_off_asks().await?;
+        let client = self.inner.pool.get().await?;
+        let mates: Vec<Uuid> = client
+            .query(
+                "SELECT DISTINCT a.teammate_id FROM teammate_asks a
+                   JOIN teammates t ON t.id = a.teammate_id
+                  WHERE a.state = 'queued' AND t.removed_at IS NULL",
+                &[],
+            )
+            .await?
+            .iter()
+            .map(|r| r.get(0))
+            .collect();
+        drop(client);
+        let mut started = 0;
+        for mate in mates {
+            match self.dispatch(control, mate).await {
+                Ok(true) => started += 1,
+                Ok(false) => {}
+                Err(e) => eprintln!("hearth-control: teammate {mate}: {e}"),
+            }
+        }
+        Ok(started)
+    }
+
+    /// Start the teammate's oldest waiting ask if it is free. An ask that
+    /// cannot start (its asker lost access, the machine is gone) fails, and
+    /// the next one gets its turn. True when a thread started.
+    async fn dispatch<R: HostRpc>(&self, control: &Control<R>, mate: Uuid) -> Result<bool> {
+        loop {
+            let Some((m, ask)) = self.claim_next(mate).await? else {
+                return Ok(false);
+            };
+            let who = Principal::User {
+                id: ask.asked_by,
+                instance_admin: false,
+            };
+            let new = NewThread {
+                message: ask.message.clone(),
+                title: Some(
+                    ask.title
+                        .clone()
+                        .unwrap_or_else(|| title_from(&ask.message)),
+                ),
+                model: m.model.clone(),
+                token_budget: Some(m.token_budget),
+                mode: Some(m.mode.clone()),
+                workdir: Some(m.workdir.clone()),
+                verify: m.verify.clone(),
+                id: None,
+                turn_id: None,
+            };
+            match self
+                .start_as_teammate(control, &who, &m, new, Some(ask.id), None)
+                .await
+            {
+                Ok(_) => {
+                    set_state(&self.inner.pool, ask.id, "started", None).await?;
+                    return Ok(true);
+                }
+                Err(e @ (Error::Denied(_) | Error::NotFound(_) | Error::Invalid(_))) => {
+                    let detail: String = e.to_string().chars().take(500).collect();
+                    set_state(&self.inner.pool, ask.id, "failed", Some(&detail)).await?;
+                }
+                Err(e) => {
+                    set_state(&self.inner.pool, ask.id, "queued", None).await?;
+                    return Err(e);
+                }
+            }
+        }
+    }
+
+    /// Lock the teammate; if it is free, move its oldest queued ask to
+    /// `starting`.
+    async fn claim_next(&self, mate: Uuid) -> Result<Option<(Mate, Claimed)>> {
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        let Some(row) = tx
+            .query_opt(
+                &format!("SELECT {MATE} FROM teammates WHERE id = $1 FOR UPDATE"),
+                &[&mate],
+            )
+            .await?
+        else {
+            return Ok(None);
+        };
+        let m = Mate::from_row(&row);
+        if m.removed || busy(&*tx, m.id).await? {
+            return Ok(None);
+        }
+        let Some(row) = tx
+            .query_opt(
+                "SELECT id, asked_by, message, title FROM teammate_asks
+                  WHERE teammate_id = $1 AND state = 'queued' ORDER BY id LIMIT 1 FOR UPDATE",
+                &[&m.id],
+            )
+            .await?
+        else {
+            return Ok(None);
+        };
+        let ask = Claimed {
+            id: row.get(0),
+            asked_by: row.get(1),
+            message: row.get(2),
+            title: row.get(3),
+        };
+        tx.execute(
+            "UPDATE teammate_asks SET state = 'starting', started_at = clock_timestamp()
+              WHERE id = $1",
+            &[&ask.id],
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(Some((m, ask)))
+    }
+
+    /// Start a thread as the teammate's work, acting as `who`: on its home
+    /// machine, with its brief and memory in the system prompt.
+    pub(super) async fn start_as_teammate<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        m: &Mate,
+        new: NewThread,
+        ask: Option<i64>,
+        routine_firing: Option<i64>,
+    ) -> Result<super::Thread> {
+        let client = self.inner.pool.get().await?;
+        let names = client
+            .query_opt(
+                "SELECT t.slug, m.name FROM teams t, machines m WHERE t.id = $1 AND m.id = $2",
+                &[&m.team, &m.machine],
+            )
+            .await?
+            .ok_or_else(|| Error::NotFound(format!("@{}'s home machine was deleted", m.handle)))?;
+        let (team, machine): (String, String) = (names.get(0), names.get(1));
+        let preamble = preamble(&**client, m).await?;
+        drop(client);
+        self.create_from(
+            control,
+            who,
+            &team,
+            &machine,
+            new,
+            Origin {
+                routine_firing,
+                teammate: Some(m.id),
+                teammate_ask: ask,
+                preamble: Some(preamble),
+            },
+        )
+        .await
+    }
+
+    /// Starts a restart cut off: back to the queue, unless the thread was
+    /// made, in which case the ask did start.
+    async fn requeue_cut_off_asks(&self) -> Result<()> {
+        let client = self.inner.pool.get().await?;
+        for row in client
+            .query(
+                &format!(
+                    "SELECT id, EXISTS (SELECT 1 FROM threads t WHERE t.teammate_ask_id = a.id)
+                       FROM teammate_asks a
+                      WHERE state = 'starting'
+                        AND started_at < clock_timestamp() - interval '{STARTING_TIMEOUT_SECS} seconds'"
+                ),
+                &[],
+            )
+            .await?
+        {
+            let (id, made): (i64, bool) = (row.get(0), row.get(1));
+            set_state(
+                &self.inner.pool,
+                id,
+                if made { "started" } else { "queued" },
+                None,
+            )
+            .await?;
+        }
+        Ok(())
+    }
+
+    /// A live teammate of the team, with `action` authorized on its home.
+    async fn mate_for<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        handle: &str,
+        action: Action,
+    ) -> Result<Mate> {
+        let team_row = control.team_for(who, team, Action::ViewTeam).await?;
+        let client = self.inner.pool.get().await?;
+        let m = mate_by_handle(&**client, team_row.id, handle).await?;
+        control.require_on(who, action, m.team, m.machine).await?;
+        Ok(m)
+    }
+
+    fn check_mate_model(&self, model: Option<String>) -> Result<Option<String>> {
+        if let Some(name) = &model
+            && self.inner.models.get(name).is_none()
+        {
+            return Err(Error::Invalid(format!("no model named {name}")));
+        }
+        Ok(model)
+    }
+}
+
+struct Claimed {
+    id: i64,
+    asked_by: Uuid,
+    message: String,
+    title: Option<String>,
+}
+
+/// What a teammate's thread is told about itself as it starts (TM-D3,
+/// TM-D4): its brief, its last threads and the open tasks on its machine.
+/// Built from Hearth's records only, so it never drifts.
+pub(super) async fn preamble(
+    client: &impl tokio_postgres::GenericClient,
+    m: &Mate,
+) -> Result<String> {
+    let mut out = format!(
+        "You are @{} ({}), a long-lived teammate. This machine is your home: what you left on it \
+         is still here.\n\nYour brief:\n{}\n\nWhere you left off.\nYour recent threads, newest first:",
+        m.handle,
+        m.name,
+        m.brief.trim()
+    );
+    let recent = client
+        .query(
+            "SELECT t.title, t.state, to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD'),
+                    (SELECT e.payload->>'text' FROM thread_events e
+                      WHERE e.thread_id = t.id AND e.kind = 'assistant.message'
+                        AND coalesce(e.payload->>'text', '') <> ''
+                      ORDER BY e.seq DESC LIMIT 1)
+               FROM threads t WHERE t.teammate_id = $1 ORDER BY t.created_at DESC LIMIT $2",
+            &[&m.id, &RECENT_THREADS],
+        )
+        .await?;
+    if recent.is_empty() {
+        out.push_str("\n- none yet");
+    }
+    for r in &recent {
+        let (title, state, day, answer): (String, String, String, Option<String>) =
+            (r.get(0), r.get(1), r.get(2), r.get(3));
+        out.push_str(&format!("\n- {day} \"{title}\" ({state})"));
+        if let Some(answer) = answer {
+            out.push_str(": ");
+            out.push_str(&one_line(&answer, ANSWER_CHARS));
+        }
+    }
+    out.push_str("\nOpen tasks on this machine:");
+    let tasks = crate::tasks::list(
+        client,
+        crate::tasks::Scope {
+            machine: m.machine,
+            team: m.team,
+        },
+        false,
+    )
+    .await?;
+    if tasks.is_empty() {
+        out.push_str("\n- none");
+    }
+    for t in tasks.iter().take(OPEN_TASKS) {
+        out.push_str(&format!(
+            "\n- #{} {}{}",
+            t["id"],
+            t["title"].as_str().unwrap_or(""),
+            if t["ready"] == true { "" } else { " (blocked)" }
+        ));
+    }
+    if tasks.len() > OPEN_TASKS {
+        out.push_str(&format!(
+            "\n- and {} more (use your task tools)",
+            tasks.len() - OPEN_TASKS
+        ));
+    }
+    Ok(out)
+}
+
+/// Whitespace folded to single spaces, cut at `chars` with an ellipsis.
+fn one_line(text: &str, chars: usize) -> String {
+    let folded = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if folded.chars().count() <= chars {
+        return folded;
+    }
+    let mut cut: String = folded.chars().take(chars).collect();
+    cut.push('…');
+    cut
+}
+
+fn person(who: &Principal) -> Result<Uuid> {
+    who.user_id()
+        .ok_or_else(|| Error::Denied("only people manage teammates".into()))
+}
+
+fn check_handle(handle: &str) -> Result<String> {
+    let h = handle.trim().trim_start_matches('@');
+    let ok = !h.is_empty()
+        && h.len() <= 31
+        && h.starts_with(|c: char| c.is_ascii_lowercase())
+        && h.chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+    if !ok {
+        return Err(Error::Invalid(
+            "a handle has 1 to 31 characters: a-z, 0-9 and '-', starting with a letter".into(),
+        ));
+    }
+    Ok(h.to_owned())
+}
+
+fn check_name(name: &str) -> Result<String> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control) {
+        return Err(Error::Invalid(
+            "a name has 1 to 100 printable characters".into(),
+        ));
+    }
+    Ok(name.to_owned())
+}
+
+fn check_brief(brief: &str) -> Result<()> {
+    if brief.trim().is_empty() || brief.chars().count() > 4000 {
+        return Err(Error::Invalid("a brief has 1 to 4,000 characters".into()));
+    }
+    Ok(())
+}
+
+fn check_budget(budget: i64) -> Result<i64> {
+    if budget <= 0 {
+        return Err(Error::Invalid("token_budget must be positive".into()));
+    }
+    Ok(budget)
+}
+
+/// The handle is taken in the team, or the machine is already a home.
+fn taken(e: tokio_postgres::Error, handle: &str, machine: &str) -> Error {
+    let unique = e
+        .as_db_error()
+        .filter(|db| db.code() == &tokio_postgres::error::SqlState::UNIQUE_VIOLATION)
+        .map(|db| db.constraint() == Some("teammates_home"));
+    match unique {
+        Some(true) => Error::Conflict(format!("{machine} is already a teammate's home")),
+        Some(false) => Error::Conflict(format!("the team already has a teammate @{handle}")),
+        None => e.into(),
+    }
+}
+
+async fn set_state(
+    pool: &deadpool_postgres::Pool,
+    ask: i64,
+    state: &str,
+    detail: Option<&str>,
+) -> Result<()> {
+    pool.get()
+        .await?
+        .execute(
+            "UPDATE teammate_asks SET state = $2, detail = coalesce($3, detail) WHERE id = $1",
+            &[&ask, &state, &detail],
+        )
+        .await?;
+    Ok(())
+}
+
+const ASKS: &str = "SELECT a.id, a.message, a.title, a.state, a.detail, u.email,
+        extract(epoch FROM a.created_at)::bigint, extract(epoch FROM a.started_at)::bigint,
+        t.id, t.title, t.state
+   FROM teammate_asks a JOIN users u ON u.id = a.asked_by
+   LEFT JOIN threads t ON t.teammate_ask_id = a.id";
+
+fn ask_row(r: &tokio_postgres::Row) -> Value {
+    let thread: Option<Uuid> = r.get(8);
+    json!({
+        "id": r.get::<_, i64>(0),
+        "message": r.get::<_, String>(1),
+        "title": r.get::<_, Option<String>>(2),
+        "state": r.get::<_, String>(3),
+        "detail": r.get::<_, Option<String>>(4),
+        "asked_by": r.get::<_, Option<String>>(5),
+        "created_at_unix": r.get::<_, i64>(6),
+        "started_at_unix": r.get::<_, Option<i64>>(7),
+        "thread": thread.map(|id| json!({
+            "id": id,
+            "title": r.get::<_, String>(9),
+            "state": r.get::<_, String>(10),
+        })),
+    })
+}
+
+async fn ask_json(client: &impl tokio_postgres::GenericClient, id: i64) -> Result<Value> {
+    Ok(ask_row(
+        &client
+            .query_one(&format!("{ASKS} WHERE a.id = $1"), &[&id])
+            .await?,
+    ))
+}
+
+/// What a list shows: who it is, where it lives, what it is doing.
+async fn summary(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Result<Value> {
+    let r = client
+        .query_one(
+            &format!(
+                "SELECT t.id, t.handle, t.name, m.name, t.brief,
+                        (SELECT count(*) FROM teammate_asks a
+                          WHERE a.teammate_id = t.id AND a.state IN ('queued', 'starting')),
+                        c.id, c.title, c.state
+                   FROM teammates t
+                   LEFT JOIN machines m ON m.id = t.machine_id
+                   LEFT JOIN LATERAL (
+                        SELECT id, title, state FROM threads
+                         WHERE teammate_id = t.id AND state IN {BUSY}
+                         ORDER BY created_at DESC LIMIT 1) c ON true
+                  WHERE t.id = $1"
+            ),
+            &[&id],
+        )
+        .await?;
+    let current: Option<Uuid> = r.get(6);
+    let state: Option<String> = r.get(8);
+    Ok(json!({
+        "id": r.get::<_, Uuid>(0),
+        "handle": r.get::<_, String>(1),
+        "name": r.get::<_, String>(2),
+        // None once the machine is deleted.
+        "machine": r.get::<_, Option<String>>(3),
+        "brief": r.get::<_, String>(4),
+        "waiting": r.get::<_, i64>(5),
+        // `idle`, `working`, or `waiting` on a person (an approval or a budget).
+        "status": match state.as_deref() {
+            None => "idle",
+            Some("running") => "working",
+            Some(_) => "waiting",
+        },
+        "current": current.map(|id| json!({
+            "id": id,
+            "title": r.get::<_, String>(7),
+            "state": state,
+        })),
+    }))
+}
+
+/// A teammate's page: the summary, its definition, its asks and its work.
+async fn detail(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Result<Value> {
+    let mut out = summary(client, id).await?;
+    let r = client
+        .query_one(
+            "SELECT t.model, t.mode, t.workdir, t.verify, t.token_budget, u.email,
+                    extract(epoch FROM t.created_at)::bigint, extract(epoch FROM t.updated_at)::bigint
+               FROM teammates t JOIN users u ON u.id = t.created_by WHERE t.id = $1",
+            &[&id],
+        )
+        .await?;
+    let asks: Vec<Value> = client
+        .query(
+            &format!("{ASKS} WHERE a.teammate_id = $1 ORDER BY a.id DESC LIMIT 50"),
+            &[&id],
+        )
+        .await?
+        .iter()
+        .map(ask_row)
+        .collect();
+    let work: Vec<Value> = client
+        .query(
+            "SELECT t.id, t.title, t.state, extract(epoch FROM t.created_at)::bigint, u.email,
+                    (SELECT r.name FROM routine_firings f JOIN routines r ON r.id = f.routine_id
+                      WHERE f.id = t.routine_firing_id)
+               FROM threads t JOIN users u ON u.id = t.started_by
+              WHERE t.teammate_id = $1 ORDER BY t.created_at DESC LIMIT 20",
+            &[&id],
+        )
+        .await?
+        .iter()
+        .map(|w| {
+            json!({
+                "id": w.get::<_, Uuid>(0),
+                "title": w.get::<_, String>(1),
+                "state": w.get::<_, String>(2),
+                "created_at_unix": w.get::<_, i64>(3),
+                "for": w.get::<_, Option<String>>(4),
+                "routine": w.get::<_, Option<String>>(5),
+            })
+        })
+        .collect();
+    let extra = json!({
+        "model": r.get::<_, Option<String>>(0),
+        "mode": r.get::<_, String>(1),
+        "workdir": r.get::<_, String>(2),
+        "verify": r.get::<_, Option<String>>(3),
+        "token_budget": r.get::<_, i64>(4),
+        "created_by": r.get::<_, Option<String>>(5),
+        "created_at_unix": r.get::<_, i64>(6),
+        "updated_at_unix": r.get::<_, i64>(7),
+        "asks": asks,
+        "work": work,
+    });
+    out.as_object_mut()
+        .expect("a summary is an object")
+        .extend(extra.as_object().expect("an object").clone());
+    Ok(out)
+}

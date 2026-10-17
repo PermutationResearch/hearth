@@ -18,7 +18,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use super::{NewThread, Threads, check_message, check_mode, check_verify, check_workdir};
+use super::teammates::{self, Mate};
+use super::{NewThread, Origin, Threads, check_message, check_mode, check_verify, check_workdir};
 use crate::authz::Action;
 use crate::hostrpc::HostRpc;
 use crate::principal::Principal;
@@ -54,6 +55,10 @@ pub struct NewRoutine {
     pub verify: Option<String>,
     #[serde(default)]
     pub token_budget: Option<i64>,
+    /// A teammate whose work the firings are; it must live on this machine.
+    /// The payload's defaults then come from the teammate.
+    #[serde(default)]
+    pub teammate: Option<String>,
 }
 
 /// A change to a routine. An empty `model` or `verify` clears it.
@@ -69,6 +74,8 @@ pub struct RoutineChange {
     pub workdir: Option<String>,
     pub verify: Option<String>,
     pub token_budget: Option<i64>,
+    /// A teammate's handle; empty for none.
+    pub teammate: Option<String>,
     /// False pauses, true resumes.
     pub enabled: Option<bool>,
 }
@@ -90,10 +97,11 @@ struct Stored {
     runs_as: Uuid,
     enabled: bool,
     removed: bool,
+    teammate: Option<Uuid>,
 }
 
 const STORED: &str = "id, team_id, machine_id, name, schedule, time_zone, message, model, mode, \
-    workdir, verify, token_budget, runs_as, enabled, removed_at IS NOT NULL";
+    workdir, verify, token_budget, runs_as, enabled, removed_at IS NOT NULL, teammate_id";
 
 impl Stored {
     fn from_row(r: &tokio_postgres::Row) -> Self {
@@ -113,6 +121,7 @@ impl Stored {
             runs_as: r.get(12),
             enabled: r.get(13),
             removed: r.get(14),
+            teammate: r.get(15),
         }
     }
 }
@@ -162,15 +171,36 @@ impl Threads {
         let name = check_name(&new.name)?;
         let zone = new.time_zone.unwrap_or_else(|| "UTC".into());
         let schedule = self.check_schedule(&new.schedule, &zone)?;
-        let model = self.check_model(new.model)?;
+        let mate = match new.teammate.as_deref().filter(|h| !h.is_empty()) {
+            Some(handle) => Some(self.home_mate(machine.team_id, machine.id, handle).await?),
+            None => None,
+        };
+        let model = self.check_model(
+            new.model
+                .or_else(|| mate.as_ref().and_then(|m| m.model.clone())),
+        )?;
         check_message(&new.message)?;
-        let mode = new.mode.unwrap_or_else(|| "auto".into());
+        let mode = new
+            .mode
+            .or_else(|| mate.as_ref().map(|m| m.mode.clone()))
+            .unwrap_or_else(|| "auto".into());
         check_mode(&mode)?;
-        let workdir = new.workdir.unwrap_or_else(|| "/root".into());
+        let workdir = new
+            .workdir
+            .or_else(|| mate.as_ref().map(|m| m.workdir.clone()))
+            .unwrap_or_else(|| "/root".into());
         check_workdir(&workdir)?;
-        let verify = new.verify.filter(|v| !v.is_empty());
+        let verify = new
+            .verify
+            .or_else(|| mate.as_ref().and_then(|m| m.verify.clone()))
+            .filter(|v| !v.is_empty());
         check_verify(verify.as_deref())?;
-        let budget = check_budget(new.token_budget.unwrap_or(DEFAULT_TOKEN_BUDGET))?;
+        let budget = check_budget(
+            new.token_budget
+                .or_else(|| mate.as_ref().map(|m| m.token_budget))
+                .unwrap_or(DEFAULT_TOKEN_BUDGET),
+        )?;
+        let teammate = mate.as_ref().map(|m| m.id);
         let next = unix(schedule.next_after(Timestamp::now()));
         let id = Uuid::new_v4();
         let client = self.inner.pool.get().await?;
@@ -178,9 +208,9 @@ impl Threads {
             .execute(
                 "INSERT INTO routines (id, team_id, machine_id, name, schedule, time_zone, message,
                                        model, mode, workdir, verify, token_budget, runs_as,
-                                       next_due_at, created_by)
+                                       next_due_at, created_by, teammate_id)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
-                         to_timestamp($14::bigint), $13)",
+                         to_timestamp($14::bigint), $13, $15)",
                 &[
                     &id,
                     &machine.team_id,
@@ -196,6 +226,7 @@ impl Threads {
                     &budget,
                     &user,
                     &next,
+                    &teammate,
                 ],
             )
             .await
@@ -270,6 +301,13 @@ impl Threads {
             r.token_budget = check_budget(budget)?;
             takes_over = true;
         }
+        if let Some(handle) = change.teammate {
+            r.teammate = match handle.as_str() {
+                "" => None,
+                h => Some(self.home_mate(r.team, r.machine, h).await?.id),
+            };
+            takes_over = true;
+        }
         match change.enabled {
             Some(true) if !r.enabled => {
                 r.enabled = true;
@@ -312,7 +350,7 @@ impl Threads {
             "UPDATE routines SET name = $2, schedule = $3, time_zone = $4, message = $5, model = $6,
                     mode = $7, workdir = $8, verify = $9, token_budget = $10, runs_as = $11,
                     enabled = $12, paused_reason = NULL, next_due_at = to_timestamp($13::bigint),
-                    updated_at = clock_timestamp()
+                    teammate_id = $14, updated_at = clock_timestamp()
               WHERE id = $1",
             &[
                 &id,
@@ -328,6 +366,7 @@ impl Threads {
                 &r.runs_as,
                 &r.enabled,
                 &next,
+                &r.teammate,
             ],
         )
         .await
@@ -505,7 +544,7 @@ impl Threads {
             return Ok(None);
         };
         let r = Stored::from_row(&row);
-        let due_unix: i64 = row.get(15);
+        let due_unix: i64 = row.get(16);
         let due = Timestamp::from_second(due_unix).map_err(|e| Error::Internal(e.to_string()))?;
         let schedule = match Schedule::parse(&r.schedule, &r.time_zone) {
             Ok(s) => s,
@@ -522,18 +561,23 @@ impl Threads {
             &[&r.id, &next],
         )
         .await?;
-        let is_busy = busy(&*tx, r.id).await?;
+        let skip = if busy(&*tx, r.id).await? {
+            Some("its last thread was still working")
+        } else if match r.teammate {
+            Some(mate) => teammates::busy(&*tx, mate).await?,
+            None => false,
+        } {
+            Some("its teammate was busy")
+        } else {
+            None
+        };
+        let is_busy = skip.is_some();
         let firing: Option<i64> = tx
             .query_opt(
                 "INSERT INTO routine_firings (routine_id, due_at, outcome, detail)
                  VALUES ($1, to_timestamp($2::bigint), $3, $4)
                  ON CONFLICT (routine_id, due_at) DO NOTHING RETURNING id",
-                &[
-                    &r.id,
-                    &due_unix,
-                    &is_busy.then_some("skipped_busy"),
-                    &is_busy.then_some("its last thread was still working"),
-                ],
+                &[&r.id, &due_unix, &is_busy.then_some("skipped_busy"), &skip],
             )
             .await?
             .map(|row| row.get(0));
@@ -610,26 +654,47 @@ impl Threads {
             .chars()
             .take(200)
             .collect();
-        let thread = self
-            .create_from(
-                control,
-                who,
-                &team,
-                &machine,
-                NewThread {
-                    message: r.message.clone(),
-                    title: Some(title),
-                    model: r.model.clone(),
-                    token_budget: Some(r.token_budget),
-                    mode: Some(r.mode.clone()),
-                    workdir: Some(r.workdir.clone()),
-                    verify: r.verify.clone(),
-                    id: None,
-                    turn_id: None,
-                },
-                Some(firing),
-            )
-            .await?;
+        let new = NewThread {
+            message: r.message.clone(),
+            title: Some(title),
+            model: r.model.clone(),
+            token_budget: Some(r.token_budget),
+            mode: Some(r.mode.clone()),
+            workdir: Some(r.workdir.clone()),
+            verify: r.verify.clone(),
+            id: None,
+            turn_id: None,
+        };
+        let thread = match r.teammate {
+            // The teammate's work: its home, its brief and memory (TM-D6).
+            Some(mate) => {
+                let client = self.inner.pool.get().await?;
+                let m = teammates::mate_by_id(&**client, mate).await?;
+                drop(client);
+                if m.removed {
+                    return Err(Error::Invalid(format!(
+                        "its teammate @{} was removed",
+                        m.handle
+                    )));
+                }
+                self.start_as_teammate(control, who, &m, new, None, Some(firing))
+                    .await?
+            }
+            None => {
+                self.create_from(
+                    control,
+                    who,
+                    &team,
+                    &machine,
+                    new,
+                    Origin {
+                        routine_firing: Some(firing),
+                        ..Origin::default()
+                    },
+                )
+                .await?
+            }
+        };
         Ok(thread.id)
     }
 
@@ -654,6 +719,19 @@ impl Threads {
             )
             .await?;
         Ok(())
+    }
+
+    /// The live teammate `handle` of `team`, which must live on `machine`.
+    async fn home_mate(&self, team: Uuid, machine: Uuid, handle: &str) -> Result<Mate> {
+        let client = self.inner.pool.get().await?;
+        let m = teammates::mate_by_handle(&**client, team, handle).await?;
+        if m.machine != machine {
+            return Err(Error::Invalid(format!(
+                "@{} lives on another machine; make the routine on its home",
+                m.handle
+            )));
+        }
+        Ok(m)
     }
 
     fn check_schedule(&self, expression: &str, zone: &str) -> Result<Schedule> {
@@ -828,7 +906,8 @@ async fn routine_json(client: &impl tokio_postgres::GenericClient, id: Uuid) -> 
                     r.verify, r.token_budget, r.runs_as, u.email, r.enabled, r.paused_reason,
                     extract(epoch FROM r.next_due_at)::bigint,
                     extract(epoch FROM r.created_at)::bigint,
-                    extract(epoch FROM r.updated_at)::bigint
+                    extract(epoch FROM r.updated_at)::bigint,
+                    (SELECT handle FROM teammates WHERE id = r.teammate_id)
                FROM routines r JOIN users u ON u.id = r.runs_as
               WHERE r.id = $1",
             &[&id],
@@ -860,6 +939,7 @@ async fn routine_json(client: &impl tokio_postgres::GenericClient, id: Uuid) -> 
         "next_due_at_unix": r.get::<_, Option<i64>>(14),
         "created_at_unix": r.get::<_, i64>(15),
         "updated_at_unix": r.get::<_, i64>(16),
+        "teammate": r.get::<_, Option<String>>(17),
         "last": last,
     }))
 }

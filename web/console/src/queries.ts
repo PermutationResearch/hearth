@@ -20,6 +20,10 @@ import type {
   ThreadEvent,
   Routine,
   RoutineFields,
+  Teammate,
+  TeammateAsk,
+  TeammateDetail,
+  TeammateFields,
   Worktree,
 } from "./types";
 
@@ -41,6 +45,8 @@ export const keys = {
   papercuts: (team: string, all: boolean) => ["papercuts", team, all] as const,
   worktrees: (team: string, machine: string) => ["worktrees", team, machine] as const,
   routines: (team: string, machine: string) => ["routines", team, machine] as const,
+  teammates: (team: string) => ["teammates", team] as const,
+  teammate: (team: string, handle: string) => ["teammate", team, handle] as const,
 };
 
 /** The audit endpoint for one page: filters left out when empty, `before`
@@ -370,5 +376,57 @@ export function useRoutine(team: string, machine: string, id: string) {
     }),
     run: useMutation({ mutationFn: () => api.post<{ thread: string }>(`${path}/run`), onSettled: settle }),
     remove: useMutation({ mutationFn: () => api.del(path), onSettled: settle }),
+  };
+}
+
+const teammatesPath = (team: string) => `/api/v1/teams/${p(team)}/teammates`;
+
+/** A team's teammates; a teammate working polls, so its status stays fresh. */
+export function useTeammates(team: string) {
+  return useQuery({
+    queryKey: keys.teammates(team),
+    queryFn: () => api.get<Teammate[]>(teammatesPath(team)),
+    refetchInterval: (q) => (q.state.data?.some((m) => m.status !== "idle" || m.waiting > 0) ? 5000 : false),
+  });
+}
+
+export function useTeammate(team: string, handle: string) {
+  return useQuery({
+    queryKey: keys.teammate(team, handle),
+    queryFn: () => api.get<TeammateDetail>(`${teammatesPath(team)}/${p(handle)}`),
+    refetchInterval: (q) => (q.state.data && (q.state.data.status !== "idle" || q.state.data.waiting > 0) ? 5000 : false),
+  });
+}
+
+export function useCreateTeammate(team: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (fields: TeammateFields) => api.post<TeammateDetail>(teammatesPath(team), fields),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.teammates(team) }),
+  });
+}
+
+/** Change, remove or hand work to one teammate. */
+export function useTeammateActions(team: string, handle: string) {
+  const qc = useQueryClient();
+  const path = `${teammatesPath(team)}/${p(handle)}`;
+  const settle = () => {
+    qc.invalidateQueries({ queryKey: keys.teammates(team) });
+    qc.invalidateQueries({ queryKey: keys.teammate(team, handle) });
+  };
+  return {
+    update: useMutation({
+      mutationFn: (change: Partial<Omit<TeammateFields, "handle" | "machine">>) => api.patch<TeammateDetail>(path, change),
+      onSettled: settle,
+    }),
+    remove: useMutation({ mutationFn: () => api.del(path), onSettled: settle }),
+    ask: useMutation({
+      mutationFn: (ask: { message: string; title?: string }) => api.post<TeammateAsk>(`${path}/asks`, ask),
+      onSettled: settle,
+    }),
+    cancel: useMutation({
+      mutationFn: (id: number) => api.post<TeammateAsk>(`${path}/asks/${id}/cancel`),
+      onSettled: settle,
+    }),
   };
 }

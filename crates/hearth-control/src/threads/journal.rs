@@ -167,12 +167,18 @@ pub(super) fn title_from(message: &str) -> String {
 }
 
 /// Digest of everything that shapes the agent: the system text, the view
-/// doc, the compressor prompts and the tools on offer.
-pub(super) fn profile_digest() -> String {
+/// doc, the compressor prompts, the tools on offer, and a teammate's
+/// preamble when there is one.
+pub(super) fn profile_digest(preamble: Option<&str>) -> String {
     let mut hash = Sha256::new();
     for part in [SYSTEM, prompts::VIEW_DOC, prompts::COMPACT, prompts::SCALE] {
         hash.update((part.len() as u64).to_be_bytes());
         hash.update(part.as_bytes());
+    }
+    if let Some(preamble) = preamble {
+        hash.update(b"preamble");
+        hash.update((preamble.len() as u64).to_be_bytes());
+        hash.update(preamble.as_bytes());
     }
     for spec in tools::builtin() {
         let text = format!("{}|{}|{}", spec.name, spec.description, spec.parameters);

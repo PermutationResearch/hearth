@@ -41,12 +41,12 @@ test("an editor adds, pauses, resumes and removes a routine", async ({ browser }
   await check(alice, "routine-form");
   await form.getByRole("button", { name: "Add routine" }).click();
   const row = routines.getByRole("listitem").filter({ hasText: "weekly" });
-  await expect(row.getByText(/^next in/)).toBeVisible();
+  await expect(row.getByText(/^next /)).toBeVisible();
   await expect(row.getByText("(Europe/Paris)")).toBeVisible();
   await row.getByRole("button", { name: "Pause" }).click();
   await expect(row.getByText("paused", { exact: true })).toBeVisible();
   await row.getByRole("button", { name: "Resume" }).click();
-  await expect(row.getByText(/^next in/)).toBeVisible();
+  await expect(row.getByText(/^next /)).toBeVisible();
   await row.getByRole("button", { name: "Remove…" }).click();
   const dialog = alice.getByRole("dialog", { name: "Remove weekly" });
   await check(alice, "remove-routine");

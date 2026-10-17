@@ -11,6 +11,8 @@ import { Security } from "./pages/Security";
 import { SignedOut } from "./pages/SignedOut";
 import { SshKeys } from "./pages/SshKeys";
 import { Team } from "./pages/Team";
+import { TeammatePage } from "./pages/TeammatePage";
+import { Teammates } from "./pages/Teammates";
 import { ThreadView } from "./pages/ThreadView";
 import { isTeamAdmin } from "./roles";
 import type { TeamRole } from "./types";
@@ -25,6 +27,8 @@ export const routes: RouteObject[] = [
       { path: "machines/:team/:name", element: <MachineDetail /> },
       { path: "machines/:team/:name/threads", element: <MachineThreads /> },
       { path: "threads/:id", element: <ThreadView /> },
+      { path: "teammates/:team", element: <Teammates /> },
+      { path: "teammates/:team/:handle", element: <TeammatePage /> },
       { path: "papercuts/:team", element: <Papercuts /> },
       { path: "teams/:team", element: <Team /> },
       { path: "audit/:team", element: <Audit /> },
@@ -44,11 +48,12 @@ export interface NavContext {
 
 /** The workspace navigation. A page is listed only once its data exists
  * (DESIGN rule) and only to people the server would show it to. Threads
- * live under each machine; AI usage, integrations and bots arrive with later
+ * live under each machine; AI usage and integrations arrive with later
  * slices. */
 export const nav: { label: string; to: (team: string) => string; show: (c: NavContext) => boolean }[] = [
   { label: "Overview", to: () => "/", show: () => true },
   { label: "Machines", to: (team) => `/machines/${encodeURIComponent(team)}`, show: (c) => !!c.team },
+  { label: "Teammates", to: (team) => `/teammates/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Teams", to: (team) => `/teams/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Papercuts", to: (team) => `/papercuts/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Audit", to: (team) => `/audit/${encodeURIComponent(team)}`, show: (c) => !!c.team && isTeamAdmin(c.teamRole) },

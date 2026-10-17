@@ -88,6 +88,21 @@ function Loaded({ t }: { t: Thread }) {
             )}
             {!connected && <span className="dim"> · reconnecting…</span>}
           </p>
+          {t.teammate_handle && (
+            <p className="sub small">
+              Work for{" "}
+              <Link to={`/teammates/${encodeURIComponent(t.team)}/${encodeURIComponent(t.teammate_handle)}`}>
+                @{t.teammate_handle}
+              </Link>
+              , acting as the person who asked.
+            </p>
+          )}
+          {t.preamble && (
+            <details className="told small">
+              <summary>What @{t.teammate_handle ?? "the teammate"} was told as it started</summary>
+              <pre className="output">{t.preamble}</pre>
+            </details>
+          )}
           {t.routine_name && (
             <p className="sub small">
               Started by the routine{" "}

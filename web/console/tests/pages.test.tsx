@@ -7,6 +7,8 @@ import { routes } from "../src/routes";
 import type {
   AuditRow,
   Machine,
+  Teammate,
+  TeammateDetail,
   MachineRole,
   Me,
   Member,
@@ -200,6 +202,7 @@ describe("shell", () => {
     expect(within(workspace).getAllByRole("link").map((l) => l.textContent)).toEqual([
       "Overview",
       "Machines",
+      "Teammates",
       "Teams",
       "Papercuts",
     ]);
@@ -266,6 +269,9 @@ const thread = (state: Thread["state"]): Thread => ({
   depth: 0,
   routine_id: null,
   routine_name: null,
+  teammate_id: null,
+  teammate_handle: null,
+  preamble: null,
 });
 
 const machineAs = (role: MachineRole) => ({ name: "dev", state: "running", my_role: role }) as unknown as Machine;
@@ -444,6 +450,7 @@ const routine = (over: Partial<Routine> = {}): Routine => ({
   next_due_at_unix: Math.round(Date.now() / 1000) + 3 * 3600,
   created_at_unix: 1_800_000_000,
   updated_at_unix: 1_800_000_000,
+  teammate: null,
   last: {
     id: 4,
     outcome: "started",
@@ -561,6 +568,7 @@ describe("routines", () => {
       workdir: "/root",
       verify: "",
       token_budget: 200000,
+      teammate: "",
     });
   });
 
@@ -601,5 +609,200 @@ describe("routines", () => {
     const link = await screen.findByRole("link", { name: "nightly" });
     expect(link.getAttribute("href")).toBe("/machines/acme/dev/threads#routines");
     expect(link.closest("p")?.textContent).toBe("Started by the routine nightly.");
+  });
+});
+
+const mate = (over: Partial<Teammate> = {}): Teammate => ({
+  id: "m1",
+  handle: "reviewer",
+  name: "Reviewer",
+  machine: "dev",
+  brief: "Review payments changes.\nBe strict.",
+  status: "waiting",
+  current: { id: "th5", title: "review the refund change", state: "waiting_approval" },
+  waiting: 1,
+  ...over,
+});
+
+const mateDetail = (over: Partial<TeammateDetail> = {}): TeammateDetail => ({
+  ...mate(),
+  model: null,
+  mode: "auto",
+  workdir: "/root",
+  verify: null,
+  token_budget: 200_000,
+  created_by: "alice@example.test",
+  created_at_unix: 1_800_000_000,
+  updated_at_unix: 1_800_000_000,
+  asks: [
+    {
+      id: 9,
+      message: "check the fix",
+      title: null,
+      state: "queued",
+      detail: null,
+      asked_by: "bob@example.test",
+      created_at_unix: 1_800_000_000,
+      started_at_unix: null,
+      thread: null,
+    },
+    {
+      id: 8,
+      message: "old job",
+      title: null,
+      state: "failed",
+      detail: "denied: not allowed to thread.create",
+      asked_by: "bob@example.test",
+      created_at_unix: 1_800_000_000,
+      started_at_unix: 1_800_000_000,
+      thread: null,
+    },
+  ],
+  work: [
+    { id: "th5", title: "review the refund change", state: "waiting_approval", created_at_unix: 1_800_000_000, for: "alice@example.test", routine: null },
+    { id: "th4", title: "nightly · 2027-01-15 03:00 UTC", state: "idle", created_at_unix: 1_800_000_000, for: "alice@example.test", routine: "nightly" },
+  ],
+  ...over,
+});
+
+describe("teammates", () => {
+  it("lists teammates with what they are on, and adds one on a free machine", async () => {
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/teams/acme/teammates": () => ({ body: [mate()] }),
+      "GET /api/v1/teams/acme/machines": () => ({
+        body: [machineAs("editor"), { ...machineAs("editor"), name: "box" }, { ...machineAs("viewer"), name: "ro" }],
+      }),
+      "POST /api/v1/teams/acme/teammates": () => ({ status: 201, body: mateDetail({ handle: "builder", machine: "box" }) }),
+      "GET /api/v1/teams/acme/teammates/builder": () => ({ body: mateDetail({ handle: "builder", machine: "box" }) }),
+      "GET /api/v1/teams/acme/machines/box": () => ({ body: { ...machineAs("editor"), name: "box" } }),
+    });
+    show("/teammates/acme");
+    const card = (await screen.findByRole("link", { name: "@reviewer" })).closest("li") as HTMLElement;
+    expect(within(card).getByText("Waits for you")).toBeTruthy();
+    expect(within(card).getByText("Review payments changes."), "the brief's first line").toBeTruthy();
+    expect(within(card).getByRole("link", { name: "review the refund change" }).getAttribute("href")).toBe("/threads/th5");
+    expect(within(card).getByText(/1 waiting/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "New teammate" }));
+    const form = screen.getByRole("form", { name: "New teammate" });
+    const homes = [...(within(form).getByLabelText("Home machine") as HTMLSelectElement).options].map((o) => o.value);
+    expect(homes, "machines you edit that are nobody's home").toEqual(["box"]);
+    await userEvent.type(within(form).getByLabelText("Handle"), "Builder");
+    await userEvent.type(within(form).getByLabelText("Brief"), "Keep the build green.");
+    await userEvent.click(within(form).getByRole("button", { name: "Add teammate" }));
+    expect(within(form).getByText("a-z, 0-9 and '-', starting with a letter.")).toBeTruthy();
+    await userEvent.clear(within(form).getByLabelText("Handle"));
+    await userEvent.type(within(form).getByLabelText("Handle"), "builder");
+    await userEvent.click(within(form).getByRole("button", { name: "Add teammate" }));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/teammates/acme/builder"));
+    expect(requests.find((r) => r.method === "POST")?.body).toEqual({
+      handle: "builder",
+      name: "builder",
+      machine: "box",
+      brief: "Keep the build green.",
+      mode: "auto",
+      workdir: "/root",
+      verify: "",
+      token_budget: 200000,
+    });
+  });
+
+  it("asks an editor's teammate for work and shows its inbox", async () => {
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/teams/acme/teammates/reviewer": () => ({ body: mateDetail() }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("editor") }),
+      "POST /api/v1/teams/acme/teammates/reviewer/asks": (_url, body) => ({
+        status: 201,
+        body: { ...mateDetail().asks[0], id: 10, message: (body as { message: string }).message },
+      }),
+      "POST /api/v1/teams/acme/teammates/reviewer/asks/9/cancel": () => ({ body: { ...mateDetail().asks[0], state: "cancelled" } }),
+    });
+    show("/teammates/acme/reviewer");
+    // The Ask box appears once the home machine says this person edits it.
+    const askCard = (await screen.findByRole("heading", { name: "Ask @reviewer" })).closest("section") as HTMLElement;
+    expect(within(askCard).getByText("it takes this after its current work, acting as you")).toBeTruthy();
+    await userEvent.type(within(askCard).getByLabelText("What should it do?"), "look at the logs");
+    await userEvent.click(within(askCard).getByRole("button", { name: "Ask" }));
+    await within(askCard).findByText("Waiting in its inbox.");
+    expect(requests.find((r) => r.url.endsWith("/asks"))?.body).toEqual({ message: "look at the logs" });
+    const inbox = screen.getByRole("heading", { name: "Inbox" }).closest("section") as HTMLElement;
+    expect(within(inbox).getByText(/asked by bob@example.test/)).toBeTruthy();
+    expect(within(inbox).getByText(/denied: not allowed to thread.create/), "what did not start, and why").toBeTruthy();
+    await userEvent.click(within(inbox).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(requests.some((r) => r.url.endsWith("/asks/9/cancel"))).toBe(true));
+    const work = screen.getByRole("heading", { name: "Recent work" }).closest("section") as HTMLElement;
+    expect(within(work).getByText(/routine nightly/)).toBeTruthy();
+  });
+
+  it("shows a viewer the teammate without ways to change it", async () => {
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/teams/acme/teammates/reviewer": () => ({ body: mateDetail() }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("viewer") }),
+    });
+    show("/teammates/acme/reviewer");
+    await screen.findByRole("heading", { name: "Inbox" });
+    expect(screen.queryByRole("heading", { name: "Ask @reviewer" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit…" })).toBeNull();
+  });
+
+  it("edits only what changed, and removes after confirming", async () => {
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/teams/acme/teammates/reviewer": () => ({ body: mateDetail() }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("editor") }),
+      "PATCH /api/v1/teams/acme/teammates/reviewer": () => ({ body: mateDetail() }),
+      "DELETE /api/v1/teams/acme/teammates/reviewer": () => ({ status: 204 }),
+      "GET /api/v1/teams/acme/teammates": () => ({ body: [] }),
+      "GET /api/v1/teams/acme/machines": () => ({ body: [] }),
+    });
+    show("/teammates/acme/reviewer");
+    await userEvent.click(await screen.findByRole("button", { name: "Edit…" }));
+    const form = screen.getByRole("form", { name: "Edit @reviewer" });
+    expect(within(form).queryByLabelText("Handle"), "the handle and home stay").toBeNull();
+    await userEvent.selectOptions(within(form).getByLabelText("Mode"), "ask");
+    await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(requests.find((r) => r.method === "PATCH")?.body).toEqual({ mode: "ask" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Remove @reviewer" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/teammates/acme"));
+  });
+
+  it("says on a thread whose work it is, with what it was told folded away", async () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/threads/th1": () => ({
+        body: { ...thread("idle"), teammate_id: "m1", teammate_handle: "reviewer", preamble: "You are @reviewer (Reviewer)." },
+      }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("viewer") }),
+      "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [] }),
+    });
+    show("/threads/th1");
+    const link = await screen.findByRole("link", { name: "@reviewer" });
+    expect(link.getAttribute("href")).toBe("/teammates/acme/reviewer");
+    const told = screen.getByText("What @reviewer was told as it started").closest("details") as HTMLDetailsElement;
+    expect(told.open, "folded").toBe(false);
+    expect(within(told).getByText("You are @reviewer (Reviewer).")).toBeTruthy();
+  });
+
+  it("lets a routine be the work of the teammate living on its machine", async () => {
+    machinePage("editor", [], {
+      "GET /api/v1/teams/acme/teammates": () => ({ body: [mate()] }),
+      "POST /api/v1/teams/acme/machines/dev/routines": () => ({ status: 201, body: routine({ teammate: "reviewer" }) }),
+    });
+    const card = await routinesCard();
+    await userEvent.click(within(card).getByRole("button", { name: "New routine" }));
+    const form = within(card).getByRole("form", { name: "New routine" });
+    await userEvent.type(within(form).getByLabelText("Name"), "nightly");
+    await userEvent.type(within(form).getByLabelText("Task"), "review today's merges");
+    await userEvent.click(within(form).getByRole("checkbox", { name: /As @reviewer's work/ }));
+    await userEvent.click(within(form).getByRole("button", { name: "Add routine" }));
+    await waitFor(() =>
+      expect((requests.find((r) => r.method === "POST")?.body as { teammate: string }).teammate).toBe("reviewer"),
+    );
   });
 });

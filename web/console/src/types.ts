@@ -128,6 +128,10 @@ export interface Thread {
   /** The routine whose firing started it. */
   routine_id: string | null;
   routine_name: string | null;
+  /** The teammate whose work it is, and what it was told as it started. */
+  teammate_id: string | null;
+  teammate_handle: string | null;
+  preamble: string | null;
 }
 
 /** One entry of a thread's journal. */
@@ -258,6 +262,8 @@ export interface Routine {
   next_due_at_unix: number | null;
   created_at_unix: number;
   updated_at_unix: number;
+  /** The teammate whose work its firings are. */
+  teammate: string | null;
   last: RoutineFiring | null;
 }
 
@@ -266,6 +272,62 @@ export interface RoutineFields {
   schedule: string;
   time_zone: string;
   message: string;
+  mode: ThreadMode;
+  workdir: string;
+  verify: string;
+  token_budget: number;
+  /** A teammate's handle; empty for none. */
+  teammate?: string;
+}
+
+/** What a teammate is doing: nothing, a thread, or waiting on a person. */
+export type TeammateStatus = "idle" | "working" | "waiting";
+
+export interface Teammate {
+  id: string;
+  handle: string;
+  name: string;
+  /** Its home machine; null once that machine is deleted. */
+  machine: string | null;
+  brief: string;
+  status: TeammateStatus;
+  current: { id: string; title: string; state: ThreadState } | null;
+  /** Asks waiting in its inbox. */
+  waiting: number;
+}
+
+export type AskState = "queued" | "starting" | "started" | "cancelled" | "failed";
+
+export interface TeammateAsk {
+  id: number;
+  message: string;
+  title: string | null;
+  state: AskState;
+  detail: string | null;
+  asked_by: string | null;
+  created_at_unix: number;
+  started_at_unix: number | null;
+  thread: { id: string; title: string; state: ThreadState } | null;
+}
+
+export interface TeammateDetail extends Teammate {
+  model: string | null;
+  mode: ThreadMode;
+  workdir: string;
+  verify: string | null;
+  token_budget: number;
+  created_by: string | null;
+  created_at_unix: number;
+  updated_at_unix: number;
+  asks: TeammateAsk[];
+  work: { id: string; title: string; state: ThreadState; created_at_unix: number; for: string | null; routine: string | null }[];
+}
+
+export interface TeammateFields {
+  handle: string;
+  name: string;
+  machine: string;
+  brief: string;
   mode: ThreadMode;
   workdir: string;
   verify: string;

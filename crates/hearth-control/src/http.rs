@@ -31,7 +31,10 @@ use crate::principal::Principal;
 use crate::secret::constant_time_eq;
 use crate::service::{AuditFilter, Control, MachineResize, NewMachine};
 use crate::service::{IssuedCertificate, TunnelTicket};
-use crate::threads::{Live, MachineAccess, NewRoutine, NewThread, RoutineChange, Threads};
+use crate::threads::{
+    Live, MachineAccess, NewAsk, NewRoutine, NewTeammate, NewThread, RoutineChange, TeammateChange,
+    Threads,
+};
 
 pub struct App<R: HostRpc, P: IdentityProvider> {
     pub control: Control<R>,
@@ -240,6 +243,24 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             patch(update_routine::<R, P>).delete(remove_routine::<R, P>),
         )
         .route("/api/v1/routines/{id}/run", post(run_routine::<R, P>))
+        .route(
+            "/api/v1/teams/{team}/teammates",
+            get(list_teammates::<R, P>).post(create_teammate::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/teammates/{handle}",
+            get(show_teammate::<R, P>)
+                .patch(update_teammate::<R, P>)
+                .delete(remove_teammate::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/teammates/{handle}/asks",
+            post(ask_teammate::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/teammates/{handle}/asks/{id}/cancel",
+            post(cancel_ask::<R, P>),
+        )
         .route(
             "/api/v1/routines/{id}/firings",
             get(routine_firings::<R, P>),
@@ -1343,6 +1364,97 @@ async fn routine_firings<R: HostRpc, P: IdentityProvider>(
     Ok(Json(json!(
         app.threads.routine_firings(&app.control, &who, id).await?
     )))
+}
+
+async fn list_teammates<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.threads.teammates(&app.control, &who, &team).await?
+    )))
+}
+
+async fn create_teammate<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+    Json(req): Json<NewTeammate>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let mate = app
+        .threads
+        .create_teammate(&app.control, &who, &team, req)
+        .await?;
+    Ok((StatusCode::CREATED, Json(mate)))
+}
+
+async fn show_teammate<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, handle)): Path<(String, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.threads
+            .teammate(&app.control, &who, &team, &handle)
+            .await?,
+    ))
+}
+
+async fn update_teammate<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, handle)): Path<(String, String)>,
+    Json(req): Json<TeammateChange>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.threads
+            .update_teammate(&app.control, &who, &team, &handle, req)
+            .await?,
+    ))
+}
+
+async fn remove_teammate<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, handle)): Path<(String, String)>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.threads
+        .remove_teammate(&app.control, &who, &team, &handle)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn ask_teammate<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, handle)): Path<(String, String)>,
+    Json(req): Json<NewAsk>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let ask = app
+        .threads
+        .ask_teammate(&app.control, &who, &team, &handle, req)
+        .await?;
+    Ok((StatusCode::CREATED, Json(ask)))
+}
+
+async fn cancel_ask<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, handle, id)): Path<(String, String, i64)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.threads
+            .cancel_ask(&app.control, &who, &team, &handle, id)
+            .await?,
+    ))
 }
 
 #[derive(Deserialize)]

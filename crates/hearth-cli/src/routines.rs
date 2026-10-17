@@ -8,13 +8,14 @@ use crate::session::Session;
 use crate::{Result, done, machine_ref, positional, s, seg, take_flag, take_num};
 
 /// Flags shared by `add` and `edit`, and the field each sets.
-const FIELDS: [(&str, &str); 6] = [
+const FIELDS: [(&str, &str); 7] = [
     ("--zone", "time_zone"),
     ("--mode", "mode"),
     ("--workdir", "workdir"),
     ("--verify", "verify"),
     ("--model", "model"),
     ("--name", "name"),
+    ("--teammate", "teammate"),
 ];
 
 pub async fn routine(mut args: Vec<String>) -> Result<()> {

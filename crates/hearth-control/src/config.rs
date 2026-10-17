@@ -18,7 +18,7 @@ use crate::{Error, Result};
 /// public_url = "https://hearth.example.org"        # what browsers and the CLI reach
 /// session_hours = 12
 /// idle_sweep_secs = 60                             # machines stop after idle_stop_minutes
-/// routine_tick_secs = 15                           # how often due routines fire
+/// routine_tick_secs = 15                           # how often due routines fire and teammates take their next ask
 /// routine_min_interval_secs = 300                  # routines fire at most this often
 ///
 /// [oidc]

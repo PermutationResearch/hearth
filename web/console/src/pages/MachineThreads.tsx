@@ -15,6 +15,7 @@ import {
   useRoutine,
   useRoutines,
   useTasks,
+  useTeammates,
   useThreads,
   useWorktrees,
 } from "../queries";
@@ -97,6 +98,7 @@ function ThreadTable({ threads }: { threads: Thread[] }) {
                   {t.parent_thread_id && (
                     <span className="dim small"> · subagent of {parent ? parent.title : "another thread"}</span>
                   )}
+                  {t.teammate_handle && <span className="dim small"> · @{t.teammate_handle}'s work</span>}
                 </td>
                 <td>
                   <span className={`badge badge-${s.tone}`}>
@@ -335,6 +337,9 @@ const OUTCOME: Record<FiringOutcome, string> = {
  * the routine runs as. */
 function Routines({ team, m }: { team: string; m: Machine }) {
   const routines = useRoutines(team, m.name);
+  const mates = useTeammates(team);
+  // The teammate living here, whose work a routine can be.
+  const mate = mates.data?.find((t) => t.machine === m.name)?.handle;
   const steer = can(m.my_role, "steer");
   const [editing, setEditing] = useState<Routine | "new" | null>(null);
   const [removing, setRemoving] = useState<Routine | null>(null);
@@ -355,9 +360,9 @@ function Routines({ team, m }: { team: string; m: Machine }) {
         last thread still works is skipped.
       </p>
       {routines.error && <ErrorNote error={routines.error} what="the routines" />}
-      {editing === "new" && <NewRoutine team={team} machine={m.name} onDone={() => setEditing(null)} />}
+      {editing === "new" && <NewRoutine team={team} machine={m.name} mate={mate} onDone={() => setEditing(null)} />}
       {editing != null && editing !== "new" && (
-        <EditRoutine team={team} machine={m.name} r={editing} onDone={() => setEditing(null)} />
+        <EditRoutine team={team} machine={m.name} mate={mate} r={editing} onDone={() => setEditing(null)} />
       )}
       {routines.data && list.length === 0 && editing == null && <p className="dim">No routines yet.</p>}
       {list.length > 0 && (
@@ -409,6 +414,12 @@ function RoutineRow({
       </span>
       <div className="small">{r.message.split("\n")[0]}</div>
       <div className="dim small">
+        {r.teammate && (
+          <>
+            <Link to={`/teammates/${encodeURIComponent(team)}/${encodeURIComponent(r.teammate)}`}>@{r.teammate}</Link>
+            's work ·{" "}
+          </>
+        )}
         Runs as {r.runs_as_email ?? "a former member"} · <LastFiring f={r.last} />
       </div>
       {r.paused_reason && <div className="small">Paused by Hearth: {r.paused_reason}</div>}
@@ -486,12 +497,23 @@ const BLANK: RoutineFields = {
   token_budget: 200_000,
 };
 
-function NewRoutine({ team, machine, onDone }: { team: string; machine: string; onDone: () => void }) {
+function NewRoutine({
+  team,
+  machine,
+  mate,
+  onDone,
+}: {
+  team: string;
+  machine: string;
+  mate?: string;
+  onDone: () => void;
+}) {
   const create = useCreateRoutine(team, machine);
   return (
     <RoutineForm
       title="New routine"
-      initial={{ ...BLANK, time_zone: defaultZone() }}
+      mate={mate}
+      initial={{ ...BLANK, time_zone: defaultZone(), teammate: "" }}
       pending={create.isPending}
       error={create.error}
       submit="Add routine"
@@ -501,7 +523,19 @@ function NewRoutine({ team, machine, onDone }: { team: string; machine: string; 
   );
 }
 
-function EditRoutine({ team, machine, r, onDone }: { team: string; machine: string; r: Routine; onDone: () => void }) {
+function EditRoutine({
+  team,
+  machine,
+  mate,
+  r,
+  onDone,
+}: {
+  team: string;
+  machine: string;
+  mate?: string;
+  r: Routine;
+  onDone: () => void;
+}) {
   const { update } = useRoutine(team, machine, r.id);
   const initial: RoutineFields = {
     name: r.name,
@@ -512,10 +546,12 @@ function EditRoutine({ team, machine, r, onDone }: { team: string; machine: stri
     workdir: r.workdir,
     verify: r.verify ?? "",
     token_budget: r.token_budget,
+    teammate: r.teammate ?? "",
   };
   return (
     <RoutineForm
       title={`Edit ${r.name}`}
+      mate={mate ?? r.teammate ?? undefined}
       initial={initial}
       pending={update.isPending}
       error={update.error}
@@ -538,6 +574,7 @@ function EditRoutine({ team, machine, r, onDone }: { team: string; machine: stri
 
 function RoutineForm({
   title,
+  mate,
   initial,
   pending,
   error,
@@ -547,6 +584,8 @@ function RoutineForm({
   onCancel,
 }: {
   title: string;
+  /** The teammate living on this machine, if any. */
+  mate?: string;
   initial: RoutineFields;
   pending: boolean;
   error: Error | null;
@@ -613,6 +652,16 @@ function RoutineForm({
           />
         </Field>
       </div>
+      {mate && (
+        <label className="inline-form small">
+          <input
+            type="checkbox"
+            checked={f.teammate === mate}
+            onChange={(e) => set("teammate", e.target.checked ? mate : "")}
+          />{" "}
+          As @{mate}'s work: its brief and memory, skipped while it is busy
+        </label>
+      )}
       {note && <p className="dim small">{note}</p>}
       {error && <ErrorNote error={error} what="the routine" />}
       <div className="button-row">
