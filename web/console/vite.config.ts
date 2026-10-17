@@ -16,6 +16,10 @@ export default defineConfig({
     // No inline polyfill script: the console is served with script-src 'self'.
     modulePreload: { polyfill: false },
   },
+  // Workers as ES modules (they are started with type "module"), so the
+  // highlighter loads each language's grammar as its own chunk, when a block
+  // in it first appears, rather than all of them up front.
+  worker: { format: "es" },
   server: {
     port: 5173,
     proxy: {

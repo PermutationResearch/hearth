@@ -31,6 +31,7 @@ export type Item =
   | { kind: "waiting"; seq: number; agent: string; title: string; call: string; what: string }
   | { kind: "end"; seq: number; outcome: "completed" | "failed" | "cancelled" | "stopped"; reason?: string }
   | { kind: "changes"; seq: number; files: number; repo: boolean }
+  | { kind: "render"; seq: number; id: number; title: string; height: number }
   | { kind: "note"; seq: number; text: string };
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -45,6 +46,15 @@ export function describeCall(tool: string, args: unknown): string {
         ? str(a.path)
         : JSON.stringify(args ?? {});
   return `${tool}: ${detail.split("\n")[0]}`;
+}
+
+/** What a call would do, in full, for the person deciding on it: the
+ * command, the file, or the arguments. */
+export function callDetail(tool: string, args: unknown): string {
+  const a = (args ?? {}) as Record<string, unknown>;
+  if (tool === "bash" && typeof a.command === "string") return a.command;
+  if (["read_file", "write_file", "edit_file"].includes(tool) && typeof a.path === "string") return a.path;
+  return JSON.stringify(args ?? {}, null, 2);
 }
 
 export function timeline(events: ThreadEvent[]): Item[] {
@@ -150,6 +160,15 @@ export function timeline(events: ThreadEvent[]): Item[] {
           what: describeCall(str(p.tool), p.arguments),
         });
         break;
+      case "render.shown":
+        items.push({
+          kind: "render",
+          seq: e.seq,
+          id: Number(p.render),
+          title: str(p.title),
+          height: typeof p.height === "number" ? p.height : 320,
+        });
+        break;
       case "changes.snapshot":
         items.push({
           kind: "changes",
@@ -249,6 +268,30 @@ export function latestChanges(
 
 type CallItem = Extract<Item, { kind: "call" }>;
 export type Shown = Item | { kind: "calls"; seq: number; calls: CallItem[] };
+
+/** Calls waiting for a person's decision, oldest first. */
+export function pendingCalls(items: Item[]): CallItem[] {
+  return items.filter((i): i is CallItem => i.kind === "call" && i.status === "pending");
+}
+
+/** How the sidebar marks a thread (T3 Code's status pills): what needs a
+ * person, what works, what failed. A thread at rest has none. */
+export function threadPill(state: ThreadState): { label: string; tone: "attention" | "working" | "failed" } | null {
+  switch (state) {
+    case "waiting_approval":
+      return { label: "Waits for you", tone: "attention" };
+    case "waiting_budget":
+      return { label: "Out of budget", tone: "attention" };
+    case "paused_access":
+      return { label: "Paused", tone: "attention" };
+    case "running":
+      return { label: "Working", tone: "working" };
+    case "failed":
+      return { label: "Failed", tone: "failed" };
+    default:
+      return null;
+  }
+}
 
 const SETTLED: CallStatus[] = ["done", "failed", "uncertain", "cancelled", "denied"];
 

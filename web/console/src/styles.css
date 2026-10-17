@@ -1,5 +1,7 @@
 /* Hearth console. Dark by default, light when the system asks for it.
-   No gradients, no glass; dense tables; monospace for names and addresses. */
+   No gradients, no glass; dense tables; monospace for names and addresses.
+   Laid out as T3 Code is (docs/plans/console-c2-chat.md): a sidebar of
+   threads, a centred chat with its composer pinned below, a changes panel. */
 :root {
   --bg: #121316;
   --surface: #1a1c20;
@@ -13,6 +15,8 @@
   --busy: #d9a93b;
   --warn: #e5615a;
   --idle: #7d848d;
+  --attention: #d9a93b;
+  --working: #5fb3e8;
   --focus: #f3a35f;
   --radius: 6px;
   --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
@@ -34,6 +38,8 @@
     --busy: #8a6514;
     --warn: #b8322b;
     --idle: #6b7178;
+    --attention: #8a6514;
+    --working: #1f6fa8;
     --focus: #b85a17;
     color-scheme: light;
   }
@@ -63,23 +69,51 @@ p { margin: 0 0 0.75rem; }
 }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-/* Shell */
-.topbar {
-  display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
-  padding: 0.6rem 16px; border-bottom: 1px solid var(--border); background: var(--surface);
+/* Workspace: the sidebar and the page (C2-D1) */
+.workspace { display: grid; grid-template-columns: 16.5rem minmax(0, 1fr); min-height: 100dvh; }
+.sidebar {
+  position: sticky; top: 0; height: 100dvh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 0.85rem;
+  padding: 0.75rem 0.6rem; background: var(--surface); border-right: 1px solid var(--border);
 }
+.side-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0 0.25rem; }
 .brand { display: flex; align-items: center; gap: 0.5rem; color: var(--text); text-decoration: none; font-weight: 600; }
-/* Links wrap at phone width rather than run past the edge. */
-.nav { display: flex; flex-wrap: wrap; gap: 0.25rem; min-width: 0; }
-.nav a { color: var(--dim); text-decoration: none; padding: 0.3rem 0.6rem; border-radius: var(--radius); }
-.nav a:hover { color: var(--text); background: var(--surface-2); }
-.nav a.active { color: var(--text); background: var(--surface-2); }
-.nav .count { display: inline-block; min-width: 1.2rem; margin-left: 0.3rem; padding: 0 0.3rem; border-radius: 999px; background: var(--accent); color: var(--accent-text); font-size: 0.75rem; text-align: center; }
+.team-switcher select { max-width: 9.5rem; background: var(--surface-2); }
+.new-thread { justify-content: center; }
+.thread-nav { display: flex; flex-direction: column; gap: 0.8rem; }
+.thread-nav > p { margin: 0; padding: 0 0.4rem; }
+.group-name { font-size: 0.75rem; font-weight: 500; margin: 0 0 0.15rem; padding: 0 0.4rem; }
+.group-name a { color: var(--dim); text-decoration: none; }
+.group-name a:hover { color: var(--text); }
+.thread-group ul { list-style: none; margin: 0; padding: 0; }
+.thread-link {
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.4rem; border-radius: var(--radius);
+  color: var(--text); text-decoration: none; font-size: 0.85rem;
+}
+.thread-link:hover, .thread-link[aria-current="page"] { background: var(--surface-2); }
+.thread-link[aria-current="page"] { font-weight: 500; }
+.thread-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.when { flex: none; color: var(--dim); font-size: 0.75rem; }
+.show-all { display: block; padding: 0.15rem 0.4rem; color: var(--dim); }
+.side-nav { display: flex; flex-direction: column; gap: 1px; }
+.side-nav a {
+  display: flex; align-items: center; color: var(--dim); text-decoration: none;
+  padding: 0.3rem 0.5rem; border-radius: var(--radius); font-size: 0.85rem;
+}
+.side-nav a:hover, .side-nav a.active { color: var(--text); background: var(--surface-2); }
+.side-foot { margin-top: auto; border-top: 1px solid var(--border); padding-top: 0.5rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.who-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0 0.25rem; }
+.who { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-size: 0.85rem; }
+.count {
+  display: inline-block; min-width: 1.2rem; margin-left: 0.35rem; padding: 0 0.3rem; border-radius: 999px;
+  background: var(--accent); color: var(--accent-text); font-size: 0.75rem; text-align: center; font-weight: 500;
+}
 .inbox li.unread > a { font-weight: 600; }
 .j-to { color: var(--dim); }
-.account { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
-.who { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 18rem; }
-.page { max-width: 72rem; margin: 0 auto; padding: 1.25rem 16px 3rem; }
+.main-col { min-width: 0; min-height: 100dvh; display: flex; flex-direction: column; }
+.mobilebar { display: none; }
+.scrim { position: fixed; inset: 0; z-index: 35; background: rgb(0 0 0 / 0.5); }
+.page { width: 100%; max-width: 72rem; margin: 0 auto; padding: 1.25rem 16px 3rem; }
 .loading { padding: 2rem 16px; color: var(--dim); }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .sub { color: var(--dim); margin: 0.15rem 0 0; overflow-wrap: anywhere; }
@@ -90,6 +124,35 @@ p { margin: 0 0 0.75rem; }
 .crumbs a { color: var(--dim); }
 .empty { padding: 2rem 0; }
 .empty h1 { margin-bottom: 0.5rem; }
+.section-title { font-size: 1.05rem; margin: 0; }
+
+/* Below 768px the sidebar is a drawer behind the menu button. */
+@media (max-width: 767px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .sidebar {
+    position: fixed; inset: 0 auto 0 0; z-index: 40; width: min(18rem, 86vw);
+    transform: translateX(-100%); visibility: hidden;
+    transition: transform 0.18s ease, visibility 0s linear 0.18s;
+  }
+  .workspace[data-drawer="open"] .sidebar { transform: none; visibility: visible; transition: transform 0.18s ease; }
+  .mobilebar {
+    display: flex; align-items: center; gap: 0.75rem; position: sticky; top: 0; z-index: 20;
+    padding: 0.5rem 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+  }
+}
+@media (min-width: 768px) { .scrim { display: none; } }
+
+/* Status pills (T3 Code's): what needs a person, what works, what failed. */
+.pill {
+  display: inline-flex; align-items: center; gap: 0.3rem; flex: none; white-space: nowrap;
+  font-size: 0.7rem; font-weight: 500; padding: 0.05rem 0.45rem; border-radius: 999px; border: 1px solid currentColor;
+}
+.pill::before { content: ""; width: 0.4rem; height: 0.4rem; border-radius: 50%; background: currentColor; }
+.pill-attention { color: var(--attention); }
+.pill-working { color: var(--working); }
+.pill-working::before { animation: pulse 1.4s ease-in-out infinite; }
+.pill-failed { color: var(--warn); }
+@keyframes pulse { 50% { opacity: 0.3; } }
 
 /* Controls */
 button, .button {
@@ -112,7 +175,6 @@ textarea { resize: vertical; }
 textarea:disabled { opacity: 0.6; }
 input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--warn); }
 input.narrow { width: 5rem; }
-.team-switcher select { background: var(--surface-2); }
 .field { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.75rem; flex: 1; min-width: 8rem; }
 .field .label { color: var(--dim); font-size: 0.85rem; }
 .field .hint { color: var(--dim); font-size: 0.8rem; }
@@ -160,6 +222,7 @@ dialog {
   padding: 1rem 1.25rem; width: min(36rem, calc(100vw - 32px)); max-height: calc(100vh - 32px);
 }
 dialog::backdrop { background: rgb(0 0 0 / 0.55); }
+dialog.wide { width: min(72rem, calc(100vw - 32px)); }
 .dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
 .dialog-head h2 { margin: 0; font-size: 1.05rem; }
 .dialog-foot { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
@@ -185,28 +248,144 @@ dialog::backdrop { background: rgb(0 0 0 / 0.55); }
 td.detail { color: var(--dim); max-width: 28rem; overflow-wrap: anywhere; }
 .add-member { margin-top: 1rem; }
 
-/* Threads */
-.journal { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
-.journal > li { white-space: pre-wrap; overflow-wrap: anywhere; }
-.j-user { align-self: flex-end; max-width: 85%; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 0.75rem; }
-.j-agent { padding: 0.25rem 0; }
-.j-agent.streaming { color: var(--dim); }
-.j-prose { display: block; }
-/* Pictures the agent draws sit on paper in both themes: their colours are the model's. */
-.drawing { margin: 0.5rem 0; white-space: normal; }
-.drawing img { display: block; width: 100%; max-width: 40rem; height: auto; max-height: 32rem; object-fit: contain; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem; }
-.drawing figcaption { margin-top: 0.25rem; }
-.drawing details summary { cursor: pointer; }
-.j-call { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--idle); border-radius: var(--radius); padding: 0.5rem 0.75rem; white-space: normal; }
-.j-call.call-pending { border-left-color: var(--warn); }
-.j-call.call-running, .j-call.call-approved { border-left-color: var(--busy); }
+/* The chat (C2-D5): a header, the timeline at most 46rem wide, and the
+   composer pinned to the bottom of the page, which itself scrolls. */
+.chat-page { flex: 1; display: flex; flex-direction: column; }
+.chat { flex: 1; display: flex; }
+.chat-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.chat-head {
+  position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between;
+  gap: 1rem; padding: 0.6rem 16px; background: var(--bg); border-bottom: 1px solid var(--border);
+}
+.chat-title { min-width: 0; }
+.chat-title h1 { font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timeline { flex: 1; width: 100%; max-width: 46rem; margin: 0 auto; padding: 1.25rem 16px 1rem; }
+.intro { margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px dashed var(--border); }
+/* The accent is below AA on the page background; links in the chat use the text colour. */
+.timeline a { color: var(--text); text-decoration: underline; }
+.intro .sub { margin: 0 0 0.25rem; }
+.composer-dock { position: sticky; bottom: 0; z-index: 10; padding: 0.5rem 16px calc(0.75rem + env(safe-area-inset-bottom)); background: var(--bg); }
+.composer-dock > * { max-width: 46rem; margin-left: auto; margin-right: auto; }
+.composer {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 1.25rem;
+  padding: 0.6rem 0.75rem 0.5rem; box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+/* The composer's border shows where focus is. */
+.composer:focus-within { border-color: var(--focus); }
+.composer textarea {
+  display: block; width: 100%; border: 0; background: transparent; resize: none;
+  padding: 0.25rem 0.15rem; font-size: 0.95rem; min-height: 2.75rem; max-height: 40vh;
+}
+.composer textarea:focus-visible { outline: none; }
+.composer-foot { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.35rem; }
+.composer-status { flex: 1; min-width: 0; }
+@media (max-width: 560px) { .keys-hint { display: none; } }
+.mode { display: inline-flex; align-items: center; gap: 0.35rem; }
+.mode select { padding: 0.15rem 0.35rem; background: var(--surface-2); }
+.mentions { display: flex; gap: 0.25rem; flex-wrap: wrap; padding: 0.25rem 0 0; }
+.composer-note { text-align: center; margin: 0.25rem auto; }
+.to-end { display: flex; width: fit-content; margin-bottom: 0.5rem; border-radius: 999px; padding: 0.2rem 0.8rem; font-size: 0.8rem; background: var(--surface); }
+.approval { border-color: var(--attention); }
+.approval-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.4rem; }
+.approval-head h2 { margin: 0; }
+.approval-detail { max-height: 10rem; margin: 0 0 0.5rem; }
+.approval-actions { justify-content: flex-end; }
+.home { max-width: 46rem; margin: 2rem auto 2.5rem; }
+.home h1 { font-size: 1.5rem; text-align: center; margin-bottom: 1rem; }
+.home > p { text-align: center; }
+/* The accent is below AA on the page background. */
+.home > p a { color: var(--text); text-decoration: underline; }
+.options { margin-top: 0.5rem; padding: 0 0.15rem; }
+.options summary { color: var(--dim); cursor: pointer; }
+.options .row { margin-top: 0.5rem; }
+
+/* The changes panel beside the chat; a sheet over it on narrower screens. */
+.changes-panel {
+  flex: none; width: min(30rem, 42vw); position: sticky; top: 0; height: 100dvh; overflow-y: auto;
+  border-left: 1px solid var(--border); background: var(--surface); padding: 0.5rem 1rem 1.5rem;
+}
+.panel-head { display: flex; justify-content: flex-end; }
+@media (max-width: 1023px) {
+  .changes-panel { position: fixed; inset: 0 0 0 auto; z-index: 30; width: min(100vw, 32rem); box-shadow: -8px 0 24px rgb(0 0 0 / 0.3); }
+}
+@media (max-width: 767px) { .chat-head { position: static; } }
+
+/* The timeline */
+.journal { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; gap: 0.85rem; }
+.journal > li { overflow-wrap: anywhere; }
+.j-user {
+  align-self: flex-end; max-width: 80%; white-space: pre-wrap; background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: 1.1rem 1.1rem 0.3rem 1.1rem; padding: 0.55rem 0.9rem;
+}
+.j-agent { line-height: 1.6; }
+.j-calls > details { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.j-calls summary { padding: 0.35rem 0.65rem; color: var(--dim); cursor: pointer; }
+.journal.nested { margin: 0; padding: 0 0.5rem 0.5rem; gap: 0.35rem; }
+.j-call { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--idle); border-radius: var(--radius); padding: 0.4rem 0.65rem; font-size: 0.875rem; }
+.j-call.call-pending { border-left-color: var(--attention); }
+.j-call.call-running, .j-call.call-approved { border-left-color: var(--working); }
 .j-call.call-done { border-left-color: var(--ok); }
 .j-call.call-failed, .j-call.call-uncertain, .j-call.call-denied { border-left-color: var(--warn); }
 .j-call-head { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; overflow-wrap: anywhere; }
-.j-call .button-row { margin-top: 0.5rem; }
-.j-note { font-size: 0.9rem; white-space: normal; }
-.j-end { font-size: 0.85rem; color: var(--dim); border-top: 1px dashed var(--border); padding-top: 0.35rem; }
+/* Only a dot pulses: fading text would dip below AA contrast. */
+.j-working { color: var(--dim); font-size: 0.875rem; display: flex; align-items: center; gap: 0.45rem; }
+.j-working::before { content: ""; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--working); animation: pulse 1.4s ease-in-out infinite; }
+.j-note { font-size: 0.875rem; }
+.j-end { font-size: 0.8rem; color: var(--dim); text-align: center; }
 .j-end.end-failed, .j-end.end-stopped { color: var(--warn); }
+.j-changed {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;
+  border: 1px solid var(--border); border-radius: var(--radius); padding: 0.3rem 0.4rem 0.3rem 0.65rem;
+  background: var(--surface); font-size: 0.875rem;
+}
+.subagents { border-top: 1px dashed var(--border); padding-top: 0.75rem; }
+.subagents h2 { margin-bottom: 0.25rem; }
+@media (prefers-reduced-motion: reduce) {
+  .pill-working::before, .j-working::before { animation: none; }
+  .sidebar { transition: none !important; }
+}
+
+/* Replies: Markdown, code and pictures (C2-D2, C2-D3, C2-D4) */
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md p, .md ul, .md ol, .md blockquote, .md .md-table, .md .code-block, .md figure, .md pre { margin: 0 0 0.75rem; }
+.md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { margin: 1.1rem 0 0.5rem; font-size: 1rem; }
+.md h1 { font-size: 1.15rem; }
+.md ul, .md ol { padding-left: 1.4rem; }
+.md li + li { margin-top: 0.2rem; }
+.md li > p { margin: 0; }
+.md blockquote { border-left: 3px solid var(--border); padding-left: 0.75rem; color: var(--dim); }
+.md hr { border: 0; border-top: 1px solid var(--border); margin: 1rem 0; }
+/* The accent is below AA on the page background; links use the text colour. */
+.md a { color: var(--text); text-decoration: underline; }
+.md :not(pre) > code { background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 0.05em 0.3em; }
+.md-table { position: relative; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.md table { font-size: 0.875rem; }
+.md th, .md td { padding: 0.35rem 0.65rem; }
+.md-tail { white-space: pre-wrap; color: var(--dim); margin: 0; }
+.code-block { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.code-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  padding: 0.1rem 0.3rem 0.1rem 0.65rem; border-bottom: 1px solid var(--border); background: var(--surface-2);
+}
+pre.code { margin: 0; padding: 0.6rem 0.75rem; overflow-x: auto; font-family: var(--mono); font-size: 0.82rem; line-height: 1.55; white-space: pre; tab-size: 4; }
+pre.code.plain {
+  white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow-y: auto;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+}
+pre.code.writing { color: var(--dim); }
+/* Shiki's colours, one per theme, set on each token as custom properties. */
+pre.code code span { color: var(--d, var(--text)); }
+@media (prefers-color-scheme: light) { pre.code code span { color: var(--l, var(--text)); } }
+/* Pictures the agent draws sit on paper in both themes: their colours are the model's. */
+.drawing { margin: 0 0 0.75rem; }
+.drawing img { display: block; width: 100%; max-width: 40rem; height: auto; max-height: 32rem; object-fit: contain; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem; }
+.picture-bar { display: flex; align-items: center; gap: 0.15rem; flex-wrap: wrap; margin-top: 0.25rem; }
+.picture-bar > .dim { margin-right: 0.35rem; }
+.picture-large { display: block; max-width: 100%; max-height: 78vh; margin: 0 auto; background: #fff; border-radius: var(--radius); padding: 0.75rem; }
+.render { margin: 0; }
+.render iframe { display: block; width: 100%; border: 1px solid var(--border); border-radius: var(--radius); background: transparent; }
+.render-large { display: block; width: 100%; height: 78vh; border: 1px solid var(--border); border-radius: var(--radius); }
 .output { font-family: var(--mono); font-size: 0.8rem; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 20rem; overflow-y: auto; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem; margin: 0.35rem 0 0; }
 .task-list { list-style: none; margin: 0; padding: 0; }
 .routine-form { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.75rem; margin: 0.5rem 0 1rem; }
@@ -222,8 +401,7 @@ td.detail { color: var(--dim); max-width: 28rem; overflow-wrap: anywhere; }
 button.small { font-size: 0.8rem; padding: 0.1rem 0.5rem; }
 
 /* Changes and worktrees */
-.j-calls summary { color: var(--dim); cursor: pointer; }
-.journal.nested { margin: 0.5rem 0 0; }
+.panel-section .card-head { margin-top: 0.25rem; }
 .diff-file { border: 1px solid var(--border); border-radius: var(--radius); margin: 0.35rem 0; }
 .diff-file > summary { padding: 0.35rem 0.5rem; cursor: pointer; overflow-wrap: anywhere; }
 .diff-count .add { color: var(--ok); }

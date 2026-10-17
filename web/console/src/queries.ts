@@ -40,6 +40,9 @@ export const keys = {
   sessions: ["sessions"] as const,
   certificates: ["certificates"] as const,
   threads: (team: string, machine: string) => ["threads", team, machine] as const,
+  /** Every thread of a team the person may see; a prefix of each machine's. */
+  teamThreads: (team: string) => ["threads", team] as const,
+  models: ["models"] as const,
   thread: (id: string) => ["thread", id] as const,
   toolCalls: (id: string) => ["tool-calls", id] as const,
   tasks: (team: string, machine: string, all: boolean) => ["tasks", team, machine, all] as const,
@@ -251,6 +254,27 @@ export function useThreads(team: string, machine: string) {
   });
 }
 
+/** The team's threads for the sidebar, newest first. Polled faster while
+ * one works or waits, so the pills keep up. */
+export function useTeamThreads(team: string | undefined) {
+  return useQuery({
+    queryKey: keys.teamThreads(team ?? ""),
+    queryFn: () => api.get<Thread[]>(`/api/v1/teams/${p(team ?? "")}/threads`),
+    enabled: !!team,
+    refetchInterval: (q) =>
+      q.state.data?.some((t) => t.state === "running" || t.state === "waiting_approval") ? 4000 : 15000,
+  });
+}
+
+/** The models a thread may use, and the default. */
+export function useModels() {
+  return useQuery({
+    queryKey: keys.models,
+    queryFn: () => api.get<{ models: string[]; default: string }>("/api/v1/models"),
+    staleTime: 5 * 60_000,
+  });
+}
+
 export function useThread(id: string) {
   return useQuery({ queryKey: keys.thread(id), queryFn: () => api.get<Thread>(threadPath(id)) });
 }
@@ -262,6 +286,7 @@ export function useToolCalls(id: string) {
 export interface NewThread {
   message: string;
   mode: ThreadMode;
+  model?: string;
   workdir?: string;
   verify?: string;
 }
@@ -270,7 +295,17 @@ export function useCreateThread(team: string, machine: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: NewThread) => api.post<Thread>(threadsPath(team, machine), body),
-    onSettled: () => qc.invalidateQueries({ queryKey: keys.threads(team, machine) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.teamThreads(team) }),
+  });
+}
+
+/** Start a thread on any of the team's machines (the home composer). */
+export function useStartThread(team: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ machine, ...body }: NewThread & { machine: string }) =>
+      api.post<Thread>(threadsPath(team, machine), body),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.teamThreads(team) }),
   });
 }
 

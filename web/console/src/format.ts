@@ -63,6 +63,15 @@ export function ago(unixSeconds: number, now = Date.now()): string {
   return relative.format(seconds, "second");
 }
 
+/** A sidebar's "5m", "3h", "2d": how long ago, in the fewest characters. */
+export function shortAgo(unixSeconds: number, now = Date.now()): string {
+  const seconds = Math.max(0, Math.round(now / 1000 - unixSeconds));
+  if (seconds < 60) return "now";
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`;
+  return `${Math.floor(seconds / 86400)}d`;
+}
+
 export function timestamp(unixSeconds: number): string {
   return new Date(unixSeconds * 1000).toISOString().replace("T", " ").slice(0, 19) + " UTC";
 }

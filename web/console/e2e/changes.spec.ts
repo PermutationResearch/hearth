@@ -14,15 +14,19 @@ test("what a subagent changed on its branch", async ({ browser }) => {
   const context = await newContext(browser);
   const alice = await signIn(context, ALICE);
   await alice.goto(`/threads/${CHILD}`);
+  // The turn's changed files are in the timeline; the panel opens from it.
+  await alice.getByRole("button", { name: "View changes" }).click();
+  await expect(alice.getByRole("button", { name: "Changes", exact: true })).toHaveAttribute("aria-expanded", "true");
   const card = alice.locator("section", { has: alice.getByRole("heading", { name: "Changes" }) });
   await expect(card.getByText(/^hearth\/agent-/)).toBeVisible();
   await expect(card.getByText("add y")).toBeVisible();
   await expect(card.getByText("README.md").first()).toBeVisible();
   await expect(card.locator(".dl-add", { hasText: "+y" })).toBeVisible();
   await expect(card.locator(".dl-add", { hasText: "+z" })).toBeVisible();
+  await check(alice, "changes");
+  await alice.getByRole("button", { name: "Close the changes" }).click();
   // Finished tool calls are folded into one line.
   await expect(alice.getByText(/^1 tool call: bash/)).toBeVisible();
-  await check(alice, "changes");
   await alice.goto("/machines/acme/dev/threads");
   await expect(alice.getByRole("heading", { name: "Worktrees" })).toBeVisible();
   await check(alice, "worktrees");

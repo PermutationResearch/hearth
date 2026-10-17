@@ -1,14 +1,17 @@
-import { Link } from "react-router";
+import { type FormEvent, type KeyboardEvent, useId, useState } from "react";
+import { Link, useNavigate } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
+import { useWorkspace } from "../components/Shell";
 import { StateBadge } from "../components/StateBadge";
 import { sshHost } from "../format";
-import { useMachines, useMe, useRecentAudit } from "../queries";
-import { isTeamAdmin } from "../roles";
-import type { Me } from "../types";
+import { useMachines, useMe, useModels, useRecentAudit, useStartThread } from "../queries";
+import { can, isTeamAdmin } from "../roles";
+import type { Me, ThreadMode } from "../types";
 import { AuditTable } from "./AuditTable";
 
-/** Every team's machines at a glance, and what happened lately for teams
- * the person administers. No prompt box: there are no threads yet. */
+/** Home: a composer to start a thread on one of the team's machines
+ * (docs/plans/console-c2-chat.md C2-D5), then every team's machines at a
+ * glance, and what happened lately for teams the person administers. */
 export function Overview() {
   const me = useMe();
   const teams = me.data?.teams ?? [];
@@ -27,8 +30,9 @@ export function Overview() {
   }
   return (
     <>
+      <StartThread fallback={teams[0].slug} />
       <div className="page-head">
-        <h1>Overview</h1>
+        <h2 className="section-title">Overview</h2>
       </div>
       {teams.map((t) => (
         <TeamSummary key={t.slug} team={t} />
@@ -86,6 +90,148 @@ function TeamSummary({ team }: { team: Me["teams"][number] }) {
           {audit.data?.rows.length === 0 && <p className="dim">Nothing recorded yet.</p>}
           {audit.data && audit.data.rows.length > 0 && <AuditTable rows={audit.data.rows} showMachine />}
         </>
+      )}
+    </section>
+  );
+}
+
+/** "What should your agents work on?": the task, the machine it runs on
+ * (one the person can steer), its mode and model, and where it starts. */
+function StartThread({ fallback }: { fallback: string }) {
+  const { team = fallback } = useWorkspace();
+  const machines = useMachines(team);
+  const models = useModels();
+  const start = useStartThread(team);
+  const navigate = useNavigate();
+  const ids = { task: useId(), dir: useId(), check: useId() };
+  const [message, setMessage] = useState("");
+  const [machine, setMachine] = useState("");
+  const [mode, setMode] = useState<ThreadMode>("auto");
+  const [model, setModel] = useState("");
+  const [workdir, setWorkdir] = useState("/root");
+  const [verify, setVerify] = useState("");
+  const [tried, setTried] = useState(false);
+  const steerable = (machines.data ?? []).filter((m) => can(m.my_role, "steer"));
+  const on = steerable.find((m) => m.name === machine)?.name ?? steerable[0]?.name ?? "";
+  const badDir = !workdir.startsWith("/");
+
+  function submit(e?: FormEvent) {
+    e?.preventDefault();
+    setTried(true);
+    if (!message.trim() || !on || badDir) return;
+    start.mutate(
+      {
+        machine: on,
+        message,
+        mode,
+        workdir,
+        ...(model ? { model } : {}),
+        ...(verify.trim() ? { verify: verify.trim() } : {}),
+      },
+      { onSuccess: (t) => navigate(`/threads/${encodeURIComponent(t.id)}`) },
+    );
+  }
+  function onKey(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      submit();
+    }
+  }
+
+  return (
+    <section className="home" aria-labelledby="home-title">
+      <h1 id="home-title">What should your agents work on?</h1>
+      {machines.error && <ErrorNote error={machines.error} what={`team ${team}`} />}
+      {machines.data && steerable.length === 0 ? (
+        <p className="dim">
+          There is no machine in this team you can steer yet.{" "}
+          <Link to={`/machines/${encodeURIComponent(team)}`}>Machines</Link>
+        </p>
+      ) : (
+        <form className="composer home-composer" onSubmit={submit} noValidate>
+          <label htmlFor={ids.task} className="visually-hidden">
+            Task
+          </label>
+          <textarea
+            id={ids.task}
+            rows={3}
+            value={message}
+            placeholder="Describe the task. The agent works on the machine as you."
+            aria-invalid={tried && !message.trim() ? true : undefined}
+            onChange={(e) => setMessage(e.target.value)}
+            onKeyDown={onKey}
+          />
+          <div className="composer-foot">
+            <label className="mode small">
+              <span className="dim">Machine</span>
+              <select value={on} onChange={(e) => setMachine(e.target.value)}>
+                {steerable.map((m) => (
+                  <option key={m.id} value={m.name}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="mode small">
+              <span className="dim">Mode</span>
+              <select value={mode} onChange={(e) => setMode(e.target.value as ThreadMode)}>
+                <option value="auto">auto</option>
+                <option value="ask">ask</option>
+              </select>
+            </label>
+            {models.data && models.data.models.length > 1 && (
+              <label className="mode small">
+                <span className="dim">Model</span>
+                <select value={model} onChange={(e) => setModel(e.target.value)}>
+                  <option value="">{models.data.default} (default)</option>
+                  {models.data.models
+                    .filter((m) => m !== models.data.default)
+                    .map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
+            <span className="composer-status" />
+            <button type="submit" disabled={start.isPending || !on}>
+              {start.isPending ? "Starting…" : "Start"}
+            </button>
+          </div>
+          <details className="options small" open={tried && badDir}>
+            <summary>Where it starts, and how it checks its work</summary>
+            <div className="row">
+              <div className="field">
+                <label htmlFor={ids.dir} className="label">
+                  Working directory
+                </label>
+                <input
+                  id={ids.dir}
+                  className="mono"
+                  value={workdir}
+                  aria-invalid={tried && badDir ? true : undefined}
+                  onChange={(e) => setWorkdir(e.target.value)}
+                />
+                {tried && badDir && <span className="field-error">Use an absolute path.</span>}
+              </div>
+              <div className="field">
+                <label htmlFor={ids.check} className="label">
+                  Check when done (optional)
+                </label>
+                <input
+                  id={ids.check}
+                  className="mono"
+                  value={verify}
+                  placeholder="cargo test"
+                  onChange={(e) => setVerify(e.target.value)}
+                />
+              </div>
+            </div>
+          </details>
+          {tried && !message.trim() && <p className="field-error small">Say what the agent should do.</p>}
+          {start.error && <ErrorNote error={start.error} what="the new thread" />}
+        </form>
       )}
     </section>
   );

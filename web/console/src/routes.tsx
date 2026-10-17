@@ -48,10 +48,9 @@ export interface NavContext {
   teamRole?: TeamRole;
 }
 
-/** The workspace navigation. A page is listed only once its data exists
- * (DESIGN rule) and only to people the server would show it to. Threads
- * live under each machine; AI usage and integrations arrive with later
- * slices. */
+/** The workspace navigation, below the threads in the sidebar. A page is
+ * listed only once its data exists (DESIGN rule) and only to people the
+ * server would show it to. */
 export const nav: { label: string; to: (team: string) => string; show: (c: NavContext) => boolean }[] = [
   { label: "Overview", to: () => "/", show: () => true },
   { label: "Machines", to: (team) => `/machines/${encodeURIComponent(team)}`, show: (c) => !!c.team },
@@ -67,14 +66,17 @@ export const accountNav: { label: string; to: string }[] = [
   { label: "SSH keys", to: "/account/ssh-keys" },
 ];
 
-const TEAM_SECTIONS = ["machines", "teams", "audit", "papercuts"];
+const TEAM_SECTIONS = ["machines", "teams", "audit", "papercuts", "teammates"];
 
 /** Where the team switcher goes: the same section for the other team (a
- * machine's page becomes that team's machine list), else its machines. */
+ * machine's page becomes that team's machine list); from a thread, the
+ * other team's home; elsewhere (home, the inbox, the account pages) it
+ * stays, and only the sidebar changes. */
 export function teamSwitchTarget(pathname: string, team: string): string {
   const section = pathname.split("/")[1] ?? "";
-  const kept = TEAM_SECTIONS.includes(section) ? section : "machines";
-  return `/${kept}/${encodeURIComponent(team)}`;
+  if (TEAM_SECTIONS.includes(section)) return `/${section}/${encodeURIComponent(team)}`;
+  if (section === "threads") return "/";
+  return pathname;
 }
 
 /** The team a path is about, if it is a team page. */

@@ -75,8 +75,8 @@ their machines, and you act on that machine through your tools. Commands and rel
 start in {workdir}. If that directory has an AGENTS.md, read it first: it says how the project \
 builds and tests. Do the work, check it the way the project checks things, and say plainly what \
 you did and what you did not verify. When a picture explains better than words, draw it: a \
-diagram or chart in a ```mermaid block, anything else as an SVG in a ```svg block. People see it \
-drawn as you write it.{verify}";
+diagram or chart in a ```mermaid block, a drawing as an SVG in a ```svg block, or a whole page (a \
+chart, a table, a mockup) with html_render. People see it as you write it.{verify}";
 
 /// Model calls one run may make before it gives up.
 const MAX_STEPS: usize = 40;
@@ -945,6 +945,37 @@ impl Threads {
             .collect())
     }
 
+    /// The team's threads the caller may see, for the console's sidebar
+    /// (C2-D1): top-level threads on the machines it lists, newest first,
+    /// the latest 200.
+    pub async fn list_team<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+    ) -> Result<Vec<Thread>> {
+        let machines: Vec<Uuid> = control
+            .list_machines(who, team)
+            .await?
+            .iter()
+            .map(|m| m.id)
+            .collect();
+        let client = self.inner.pool.get().await?;
+        Ok(client
+            .query(
+                &format!(
+                    "SELECT {THREAD_COLUMNS} FROM threads
+                      WHERE machine_id = ANY($1) AND parent_thread_id IS NULL
+                      ORDER BY updated_at DESC LIMIT 200"
+                ),
+                &[&machines],
+            )
+            .await?
+            .iter()
+            .map(Thread::from_row)
+            .collect())
+    }
+
     /// Stored events after `after`, and a receiver for what comes next.
     /// Subscribes first, so nothing falls between the two; a client skips
     /// live events it already has by `seq`.
@@ -1251,6 +1282,77 @@ impl Threads {
         }
     }
 
+    /// html_render (C2-D3): keep the page with the thread and show it in the
+    /// journal; the reply should not restate it.
+    pub(super) async fn publish_render(&self, thread: &Thread, args: &Value) -> tools::Outcome {
+        let title = args["title"].as_str().unwrap_or("").trim();
+        let html = args["html"].as_str().unwrap_or("");
+        let height = args["height"].as_i64().unwrap_or(0);
+        if title.is_empty() || title.chars().count() > 200 {
+            return tools::Outcome::error("title: 1 to 200 characters");
+        }
+        if html.trim().is_empty() || html.len() > crate::renders::MAX_HTML_BYTES {
+            return tools::Outcome::error(format!(
+                "html: a whole document of at most {} bytes",
+                crate::renders::MAX_HTML_BYTES
+            ));
+        }
+        if !(i64::from(crate::renders::MIN_HEIGHT)..=i64::from(crate::renders::MAX_HEIGHT))
+            .contains(&height)
+        {
+            return tools::Outcome::error("height: 80 to 2000 CSS pixels");
+        }
+        let stored: Result<i64> = async {
+            let client = self.inner.pool.get().await?;
+            let id: i64 = client
+                .query_one(
+                    "INSERT INTO thread_renders (thread_id, title, height, html)
+                     VALUES ($1, $2, $3, $4) RETURNING id",
+                    &[&thread.id, &title, &(height as i32), &html],
+                )
+                .await?
+                .get(0);
+            drop(client);
+            self.append(
+                thread.id,
+                &Principal::System,
+                "render.shown",
+                json!({"render": id, "title": title, "height": height}),
+            )
+            .await?;
+            Ok(id)
+        }
+        .await;
+        match stored {
+            Ok(_) => tools::Outcome::ok(
+                "Shown to the reader above your reply. Don't mention or describe the page; reply with only what it doesn't already say.",
+            ),
+            Err(e) => tools::Outcome::error(e.to_string()),
+        }
+    }
+
+    /// A page an agent showed, for someone who may view its thread.
+    pub async fn render<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: i64,
+    ) -> Result<String> {
+        let client = self.inner.pool.get().await?;
+        let row = client
+            .query_opt(
+                "SELECT thread_id, html FROM thread_renders WHERE id = $1",
+                &[&id],
+            )
+            .await?
+            .ok_or_else(|| Error::NotFound(format!("no render {id}")))?;
+        drop(client);
+        let (thread, html): (Uuid, String) = (row.get(0), row.get(1));
+        self.authorized(control, who, thread, Action::ViewThread)
+            .await?;
+        Ok(html)
+    }
+
     /// The person's notifications (TM-D10).
     pub async fn notifications(&self, who: &Principal, all: bool) -> Result<Value> {
         let user = who
@@ -1267,6 +1369,10 @@ impl Threads {
             .ok_or_else(|| Error::Denied("only people have notifications".into()))?;
         let client = self.inner.pool.get().await?;
         notifications::mark_read(&**client, user, ids.as_deref()).await
+    }
+
+    pub(crate) fn default_model(&self) -> Option<String> {
+        self.inner.models.default_name().map(str::to_owned)
     }
 
     pub(crate) fn model_names(&self) -> Vec<String> {

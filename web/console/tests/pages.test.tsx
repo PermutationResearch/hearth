@@ -354,6 +354,190 @@ describe("thread", () => {
 });
 
 
+describe("the chat", () => {
+  const mates: Teammate[] = [
+    { id: "m1", handle: "reviewer", name: "Reviewer", machine: "dev", brief: "", status: "idle", current: null, waiting: 0 },
+    { id: "m2", handle: "scribe", name: "Scribe", machine: "dev", brief: "", status: "idle", current: null, waiting: 0 },
+  ];
+  async function chat(state: Thread["state"], role: MachineRole = "editor", extra: Record<string, Handler> = {}) {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/threads/th1": () => ({ body: thread(state) }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs(role) }),
+      "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [thread(state)] }),
+      "GET /api/v1/teams/acme/teammates": () => ({ body: mates }),
+      "POST /api/v1/threads/th1/messages": () => ({ status: 202 }),
+      "POST /api/v1/threads/th1/cancel": () => ({ status: 202 }),
+      "POST /api/v1/threads/th1/tool-calls/d1/deny": () => ({ status: 202 }),
+      ...extra,
+    });
+    show("/threads/th1");
+    await screen.findByRole("heading", { name: "ship it" });
+    await waitFor(() => expect(FakeEventSource.last?.url).toBe("/api/v1/threads/th1/events"));
+  }
+  const sent = () => requests.filter((r) => r.method === "POST" && r.url === "/api/v1/threads/th1/messages");
+
+  it("puts a waiting call in the composer's place: what it would run, Deny or Approve", async () => {
+    await chat("waiting_approval");
+    for (const e of journal) FakeEventSource.last?.emit("event", e);
+    const panel = await screen.findByRole("region", { name: "Run deploy?" });
+    expect(within(panel).getByLabelText("What it would run").textContent).toBe('{\n  "env": "prod"\n}');
+    expect(screen.queryByRole("textbox", { name: "Message" }), "no message while it waits").toBeNull();
+    await userEvent.click(within(panel).getByRole("button", { name: "Deny" }));
+    await waitFor(() =>
+      expect(requests.some((r) => r.method === "POST" && r.url === "/api/v1/threads/th1/tool-calls/d1/deny")).toBe(true),
+    );
+    FakeEventSource.last?.emit("event", { ...journal[2], seq: 4, kind: "tool.denied" });
+    expect(await screen.findByRole("textbox", { name: "Message" }), "the composer is back").toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Run deploy?" })).toBeNull();
+  });
+
+  it("sends on Enter and makes a new line on Shift+Enter", async () => {
+    await chat("idle");
+    const box = await screen.findByRole("textbox", { name: "Message" });
+    await userEvent.type(box, "first line{Shift>}{Enter}{/Shift}second");
+    expect((box as HTMLTextAreaElement).value).toBe("first line\nsecond");
+    expect(sent()).toEqual([]);
+    await userEvent.type(box, "{Enter}");
+    await waitFor(() => expect(sent().map((r) => r.body)).toEqual([{ text: "first line\nsecond" }]));
+    await waitFor(() => expect((box as HTMLTextAreaElement).value).toBe(""));
+  });
+
+  it("suggests teammates as an @ is typed, and Enter takes the first", async () => {
+    await chat("running");
+    const box = await screen.findByRole("textbox", { name: "Message" });
+    await userEvent.type(box, "@");
+    const group = await screen.findByRole("group", { name: "Teammates" });
+    expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual(["@reviewer", "@scribe"]);
+    await userEvent.type(box, "re");
+    expect(within(screen.getByRole("group", { name: "Teammates" })).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "@reviewer",
+    ]);
+    await userEvent.type(box, "{Enter}");
+    expect((box as HTMLTextAreaElement).value, "completed, not sent").toBe("@reviewer ");
+    expect(screen.queryByRole("group", { name: "Teammates" })).toBeNull();
+    await userEvent.type(box, "have a look, and ask @sc");
+    expect(
+      within(screen.getByRole("group", { name: "Teammates" })).getAllByRole("button").map((b) => b.textContent),
+      "in passing too",
+    ).toEqual(["@scribe"]);
+    await userEvent.click(screen.getByRole("button", { name: "@scribe" }));
+    expect((box as HTMLTextAreaElement).value).toBe("@reviewer have a look, and ask @scribe ");
+    await userEvent.type(box, "{Enter}");
+    await waitFor(() => expect(sent().map((r) => r.body)).toEqual([{ text: "@reviewer have a look, and ask @scribe " }]));
+  });
+
+  it("stops a working turn", async () => {
+    await chat("running");
+    await userEvent.click(await screen.findByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(requests.some((r) => r.method === "POST" && r.url === "/api/v1/threads/th1/cancel")).toBe(true));
+  });
+
+  it("shows a viewer no composer at all", async () => {
+    await chat("idle", "viewer");
+    expect(await screen.findByText(/You can watch this thread/)).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+  });
+
+  it("shows a page the agent rendered, sandboxed, and a turn's changed files that open the panel", async () => {
+    await chat("idle");
+    FakeEventSource.last?.emit("event", {
+      seq: 5,
+      at_unix: 5,
+      actor_kind: "system",
+      actor_user: null,
+      kind: "render.shown",
+      payload: { render: 3, title: "Build times", height: 300 },
+    });
+    FakeEventSource.last?.emit("event", {
+      seq: 6,
+      at_unix: 6,
+      actor_kind: "system",
+      actor_user: null,
+      kind: "changes.snapshot",
+      payload: { repo: true, branch: "main", head: "abc", status: [" M a.rs", "?? b.rs"], diff: "", commits: [] },
+    });
+    const frame = (await screen.findByTitle("Build times")) as HTMLIFrameElement;
+    expect(frame.getAttribute("src")).toBe("/api/v1/renders/3");
+    expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
+    expect(screen.getByText("Changed files · 2 not committed")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "View changes" }));
+    expect(await screen.findByRole("heading", { name: "Changes" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Changes" }).getAttribute("aria-expanded")).toBe("true");
+    await userEvent.click(screen.getByRole("button", { name: "Close the changes" }));
+    expect(screen.queryByRole("heading", { name: "Changes" })).toBeNull();
+  });
+});
+
+describe("the sidebar", () => {
+  it("lists the team's threads by machine, with what needs a person", async () => {
+    const t = (id: string, title: string, machine: string, state: Thread["state"]) => ({
+      ...thread(state),
+      id,
+      title,
+      machine,
+    });
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/teams/acme/machines": () => ({ body: [] }),
+      "GET /api/v1/teams/acme/threads": () => ({
+        body: [
+          t("a", "fix the build", "dev", "waiting_approval"),
+          t("b", "nightly report", "ci", "running"),
+          t("c", "tidy docs", "dev", "idle"),
+        ],
+      }),
+    });
+    show("/");
+    const threads = await screen.findByRole("navigation", { name: "Threads" });
+    await within(threads).findByText("fix the build");
+    expect(within(threads).getAllByRole("heading").map((h) => h.textContent), "by latest activity").toEqual(["dev", "ci"]);
+    const link = (name: string) => within(threads).getByText(name).closest("a") as HTMLElement;
+    expect(within(link("fix the build")).getByText("Waits for you")).toBeTruthy();
+    expect(within(link("nightly report")).getByText("Working")).toBeTruthy();
+    expect(link("tidy docs").querySelector(".pill"), "at rest: no pill").toBeNull();
+    await userEvent.click(link("tidy docs"));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/threads/c"));
+  });
+});
+
+describe("home", () => {
+  it("starts a thread on the chosen machine, and opens it", async () => {
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/teams/acme/threads": () => ({ body: [] }),
+      "GET /api/v1/models": () => ({ body: { models: ["chat", "small"], default: "chat" } }),
+      "GET /api/v1/teams/acme/audit": () => ({ body: { rows: [] } }),
+      "GET /api/v1/teams/acme/machines": () => ({
+        body: [
+          { ...machineAs("viewer"), id: "1", name: "watched" },
+          { ...machineAs("editor"), id: "2", name: "dev" },
+          { ...machineAs("editor"), id: "3", name: "ci" },
+        ],
+      }),
+      "POST /api/v1/teams/acme/machines/ci/threads": () => ({ status: 201, body: { ...thread("running"), id: "new1" } }),
+    });
+    show("/");
+    expect(await screen.findByRole("heading", { name: "What should your agents work on?" })).toBeTruthy();
+    const machine = await screen.findByRole("combobox", { name: "Machine" });
+    await waitFor(() =>
+      expect([...(machine as HTMLSelectElement).options].map((o) => o.value), "only machines you steer").toEqual(["dev", "ci"]),
+    );
+    await userEvent.selectOptions(machine, "ci");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Model" }), "small");
+    await userEvent.type(screen.getByRole("textbox", { name: "Task" }), "run the nightly report{Enter}");
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/threads/new1"));
+    expect(requests.find((r) => r.method === "POST")?.body).toEqual({
+      message: "run the nightly report",
+      mode: "auto",
+      workdir: "/root",
+      model: "small",
+    });
+  });
+});
+
+
 describe("changes and worktrees", () => {
   it("shows the latest snapshot of a thread's changes, with a refresh for editors", async () => {
     vi.stubGlobal("EventSource", FakeEventSource);
@@ -365,7 +549,13 @@ describe("changes and worktrees", () => {
       "POST /api/v1/threads/th1/changes": () => ({ status: 201, body: {} }),
     });
     show("/threads/th1");
+    // The panel opens from the header, and says so in the address.
+    const toggle = await screen.findByRole("button", { name: "Changes" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("heading", { name: "Changes" })).toBeNull();
+    await userEvent.click(toggle);
     await screen.findByRole("heading", { name: "Changes" });
+    expect(screen.getByTestId("where").textContent).toBe("/threads/th1?changes=1");
     expect(screen.getByText(/Nothing recorded yet/)).toBeTruthy();
     await waitFor(() => expect(FakeEventSource.last).not.toBeNull());
     FakeEventSource.last?.emit("event", {

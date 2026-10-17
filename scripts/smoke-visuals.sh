@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Pictures in replies (docs/plans/slice-threads.md T-D17), in a real browser
-# against the whole stack: a scripted model streams a reply with an ```svg
-# block slowly, and Playwright watches the picture being drawn while the reply
-# streams, then checks the finished one, at phone and desktop widths.
+# Pictures in replies (docs/plans/slice-threads.md T-D17) and pages agents
+# show (docs/plans/console-c2-chat.md C2-D3), in a real browser against the
+# whole stack: a scripted model streams a reply with an ```svg block slowly,
+# then a Mermaid diagram, and Playwright watches each being drawn while the
+# reply streams, then checks the finished one; then the model calls
+# html_render, and the page runs in a sandboxed frame that fits it and cannot
+# reach the network. At phone and desktop widths.
 #
 #   scripts/smoke-visuals.sh --kernel vmlinux --rootfs-squashfs ubuntu.squashfs [--out DIR]
 #
@@ -65,11 +68,26 @@ flowchart LR
   F --> A
 \`\`\`
 Canary catches the rest."
+# A page an agent shows: its script draws the bars and tries to call out.
+PAGE='<!doctype html><html lang="en"><head><title>Build times</title>
+<style>body{padding:12px;font:13px var(--hearth-font)} .bar{height:22px;margin:6px 0;padding-left:6px;line-height:22px;border-radius:3px;background:var(--hearth-chart-1);color:#fff}</style>
+</head><body><h1 style="font-size:15px;margin:0 0 8px">Build time by day</h1><div id="chart"></div>
+<p id="net">checking</p><p id="storage">checking</p>
+<script>
+var days=[["Mon",50],["Tue",80],["Wed",65],["Thu",95],["Fri",35]], chart=document.getElementById("chart");
+days.forEach(function(d){var b=document.createElement("div");b.className="bar";b.style.width=(d[1]*3)+"px";b.textContent=d[0]+" "+d[1]+" s";chart.appendChild(b);});
+fetch("http://127.0.0.1:8080/api/v1/probe-from-render").then(function(){document.getElementById("net").textContent="reached";},function(){document.getElementById("net").textContent="blocked";});
+var s;try{localStorage.setItem("k","v");s="storage";}catch(e){s="no storage";}document.getElementById("storage").textContent=s;
+</script></body></html>'
 # Per browser pass (phone, then desktop), two slow replies: 16 characters
-# every 120 ms (SVG) and 250 ms (Mermaid).
-jq -n --arg t "$TEXT" --arg f "$FLOW" '[range(2) | (
+# every 120 ms (SVG) and 250 ms (Mermaid); then html_render and the reply
+# after it.
+jq -n --arg t "$TEXT" --arg f "$FLOW" --arg page "$PAGE" '[range(2) | (
   {text: $t, tool_calls: [], chunk_delay_ms: 120, expect: "draw the build times"},
-  {text: $f, tool_calls: [], chunk_delay_ms: 250, expect: "draw the release path"})]' > "$WORK/script.json"
+  {text: $f, tool_calls: [], chunk_delay_ms: 250, expect: "draw the release path"},
+  {tool_calls: [{id: "r1", name: "html_render", arguments: {title: "Build times", html: $page, height: 600}}],
+   expect: "chart the build times"},
+  {text: "Thursday is the slow one.", tool_calls: [], expect: "mention or describe the page"})]' > "$WORK/script.json"
 "$TARGET/release/hearth-testmodel" --script "$WORK/script.json" --listen 127.0.0.1:9177 --record "$WORK/requests.jsonl" > "$WORK/testmodel.log" 2>&1 &
 E2E_PIDS+=($!)
 
@@ -98,6 +116,9 @@ check "Playwright: a picture drawn while the reply streams, then finished" test 
 check "the system prompt tells the model it can draw" grep -q 'in a ```mermaid block' "$WORK/requests.jsonl"
 check "the SVG replies were stored whole" test "$(sql "SELECT count(*) FROM thread_events WHERE kind = 'assistant.message' AND payload->>'text' LIKE '%</svg>%'")" = 2
 check "the diagram replies were stored whole" test "$(sql "SELECT count(*) FROM thread_events WHERE kind = 'assistant.message' AND payload->>'text' LIKE '%F --> A%'")" = 2
+check "the model was offered html_render" grep -q '"name":"html_render"' "$WORK/requests.jsonl"
+check "both pages were stored with their threads" test "$(sql "SELECT count(*) FROM thread_renders")" = 2
+check "each was shown in its thread's journal" test "$(sql "SELECT count(*) FROM thread_events WHERE kind = 'render.shown'")" = 2
 
 as "$WORK/alice" machine stop acme/dev > /dev/null
 as "$WORK/alice" machine delete acme/dev > /dev/null

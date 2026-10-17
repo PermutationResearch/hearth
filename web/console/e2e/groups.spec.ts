@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ALICE, PASSWORD, check, newContext, signIn } from "./support";
+import { ALICE, PASSWORD, check, newContext, openSidebar, signIn } from "./support";
 
 // Teammates phase 2 in a real browser, against the stack that
 // scripts/smoke-groups.sh starts: alice addressed @reviewer in a thread, and
@@ -11,6 +11,7 @@ const THREAD = process.env.HEARTH_E2E_THREAD ?? "";
 test("the inbox and a thread's mentions", async ({ browser }) => {
   const context = await newContext(browser);
   const alice = await signIn(context, ALICE);
+  await openSidebar(alice);
   const inboxLink = alice.getByRole("navigation", { name: "Account" }).getByRole("link", { name: /^Inbox/ });
   await expect(inboxLink).toHaveAccessibleName(/^Inbox, \d+ unread$/);
   await inboxLink.click();

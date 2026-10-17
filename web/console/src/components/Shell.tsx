@@ -1,15 +1,45 @@
-import { useEffect, useRef } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 import { ApiError } from "../api";
+import { shortAgo } from "../format";
 import { alertsOn, notificationLink } from "../pages/InboxPage";
-import { useInbox, useMe, useSignOut } from "../queries";
-import type { Inbox } from "../types";
+import { useInbox, useMe, useSignOut, useTeamThreads } from "../queries";
 import { accountNav, nav, teamInPath, teamSwitchTarget } from "../routes";
+import { threadPill } from "../threads";
+import type { Inbox, Thread } from "../types";
 import { ErrorNote } from "./ErrorNote";
 
-/** Header, team switcher, navigation and the signed-in person; the pages
- * render below. Loading `/me` is also the sign-in gate: a 401 leaves for the
- * identity provider and comes back here. */
+/** What pages know of the workspace: the team the sidebar shows, and a way
+ * to show another (a thread shows its own team's). */
+export interface Workspace {
+  team?: string;
+  setTeam: (team: string) => void;
+}
+
+const NO_WORKSPACE: Workspace = { setTeam: () => {} };
+
+export function useWorkspace(): Workspace {
+  return useOutletContext<Workspace | undefined>() ?? NO_WORKSPACE;
+}
+
+const TEAM_KEY = "hearth.team";
+
+function savedTeam(): string | undefined {
+  try {
+    return localStorage.getItem(TEAM_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The workspace (docs/plans/console-c2-chat.md C2-D1), laid out as T3 Code
+ * is: a sidebar with New thread and the team's threads grouped by machine,
+ * each with its status, then the workspace pages and the account; the page
+ * beside it. On a phone the sidebar is a drawer behind a menu button.
+ * Loading `/me` is also the sign-in gate: a 401 leaves for the identity
+ * provider and comes back here.
+ */
 export function Shell() {
   const me = useMe();
   const navigate = useNavigate();
@@ -17,9 +47,27 @@ export function Shell() {
   const signOut = useSignOut();
   const inbox = useInbox();
   useBrowserAlerts(inbox.data);
+  const [chosen, setChosen] = useState<string | undefined>(savedTeam);
+  const [drawer, setDrawer] = useState(false);
+  const setTeam = useCallback((slug: string) => {
+    setChosen(slug);
+    try {
+      localStorage.setItem(TEAM_KEY, slug);
+    } catch {
+      // Remembering is a convenience.
+    }
+  }, []);
+  // Going somewhere closes the drawer; so does Escape.
+  useEffect(() => setDrawer(false), [pathname]);
+  useEffect(() => {
+    if (!drawer) return;
+    const close = (e: KeyboardEvent) => e.key === "Escape" && setDrawer(false);
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [drawer]);
+
   const teams = me.data?.teams ?? [];
-  const inPath = teamInPath(pathname);
-  const team = inPath ?? teams[0]?.slug;
+  const team = teamInPath(pathname) ?? (teams.some((t) => t.slug === chosen) ? chosen : teams[0]?.slug);
 
   if (me.isPending || (me.error instanceof ApiError && me.error.status === 401)) {
     return <p className="loading" role="status">Loading…</p>;
@@ -34,27 +82,43 @@ export function Shell() {
 
   const membership = teams.find((t) => t.slug === team);
   const context = { team, teamRole: membership?.role };
+  const unread = inbox.data?.unread ?? 0;
+  const chat = pathname.startsWith("/threads/");
   return (
-    <div className="shell">
-      <header className="topbar">
-        <Link to="/" className="brand" aria-label="Hearth home">
-          <img src="/favicon.svg" alt="" width="20" height="20" />
-          <span>Hearth</span>
-        </Link>
+    <div className="workspace" data-drawer={drawer ? "open" : undefined}>
+      <aside className="sidebar" id="sidebar" aria-label="Sidebar">
+        <div className="side-top">
+          <Link to="/" className="brand" aria-label="Hearth home">
+            <img src="/favicon.svg" alt="" width="20" height="20" />
+            <span>Hearth</span>
+          </Link>
+          {teams.length > 0 && (
+            <label className="team-switcher">
+              <span className="visually-hidden">Team</span>
+              <select
+                value={membership ? team : ""}
+                onChange={(e) => {
+                  setTeam(e.target.value);
+                  navigate(teamSwitchTarget(pathname, e.target.value));
+                }}
+              >
+                {!membership && <option value="">Choose a team</option>}
+                {teams.map((t) => (
+                  <option key={t.slug} value={t.slug}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
         {teams.length > 0 && (
-          <label className="team-switcher">
-            <span className="visually-hidden">Team</span>
-            <select value={membership ? team : ""} onChange={(e) => navigate(teamSwitchTarget(pathname, e.target.value))}>
-              {!membership && <option value="">Choose a team</option>}
-              {teams.map((t) => (
-                <option key={t.slug} value={t.slug}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Link to="/" className="button new-thread">
+            New thread
+          </Link>
         )}
-        <nav aria-label="Workspace" className="nav">
+        {membership && <ThreadList team={membership.slug} current={pathname} />}
+        <nav aria-label="Workspace" className="side-nav">
           {nav
             .filter((item) => item.show(context))
             .map((item) => (
@@ -63,13 +127,13 @@ export function Shell() {
               </NavLink>
             ))}
         </nav>
-        <div className="account">
-          <nav aria-label="Account" className="nav">
-            <NavLink to="/inbox" aria-label={inbox.data?.unread ? `Inbox, ${inbox.data.unread} unread` : "Inbox"}>
+        <div className="side-foot">
+          <nav aria-label="Account" className="side-nav">
+            <NavLink to="/inbox" aria-label={unread ? `Inbox, ${unread} unread` : "Inbox"}>
               Inbox
-              {!!inbox.data?.unread && (
+              {unread > 0 && (
                 <span className="count" aria-hidden="true">
-                  {inbox.data.unread}
+                  {unread}
                 </span>
               )}
             </NavLink>
@@ -79,28 +143,113 @@ export function Shell() {
               </NavLink>
             ))}
           </nav>
-          <span className="who" title={me.data.user.email ?? undefined}>
-            {me.data.user.display_name ?? me.data.user.email}
-          </span>
+          <div className="who-row">
+            <span className="who" title={me.data.user.email ?? undefined}>
+              {me.data.user.display_name ?? me.data.user.email}
+            </span>
+            <button
+              type="button"
+              className="quiet"
+              disabled={signOut.isPending}
+              onClick={() => signOut.mutate(undefined, { onSuccess: () => navigate("/signed-out", { replace: true }) })}
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </aside>
+      {drawer && <div className="scrim" aria-hidden="true" onClick={() => setDrawer(false)} />}
+      <div className="main-col">
+        <header className="mobilebar">
           <button
             type="button"
-            className="quiet"
-            disabled={signOut.isPending}
-            onClick={() => signOut.mutate(undefined, { onSuccess: () => navigate("/signed-out", { replace: true }) })}
+            className="secondary"
+            aria-expanded={drawer}
+            aria-controls="sidebar"
+            aria-label={unread ? `Menu, ${unread} unread` : "Menu"}
+            onClick={() => setDrawer(!drawer)}
           >
-            Sign out
+            Menu
+            {unread > 0 && (
+              <span className="count" aria-hidden="true">
+                {unread}
+              </span>
+            )}
           </button>
-        </div>
-      </header>
-      {signOut.error && (
-        <div className="page">
-          <ErrorNote error={signOut.error} what="signing out" />
-        </div>
-      )}
-      <main className="page" id="main">
-        <Outlet />
-      </main>
+          <Link to="/" className="brand" aria-label="Hearth home">
+            <img src="/favicon.svg" alt="" width="18" height="18" />
+            <span>Hearth</span>
+          </Link>
+        </header>
+        {signOut.error && (
+          <div className="page">
+            <ErrorNote error={signOut.error} what="signing out" />
+          </div>
+        )}
+        <main className={chat ? "chat-page" : "page"} id="main">
+          <Outlet context={{ team, setTeam } satisfies Workspace} />
+        </main>
+      </div>
     </div>
+  );
+}
+
+/** How many threads a machine shows before "Show all". */
+const PER_MACHINE = 6;
+
+/** The team's threads, grouped by machine in order of their latest
+ * activity, each with T3 Code's status pill (or how long ago it moved). */
+function ThreadList({ team, current }: { team: string; current: string }) {
+  const threads = useTeamThreads(team);
+  const groups: { machine: string | null; threads: Thread[] }[] = [];
+  for (const t of threads.data ?? []) {
+    const g = groups.find((x) => x.machine === t.machine);
+    if (g) g.threads.push(t);
+    else groups.push({ machine: t.machine, threads: [t] });
+  }
+  const slug = encodeURIComponent(team);
+  return (
+    <nav aria-label="Threads" className="thread-nav">
+      {threads.isPending && <p className="dim small">Loading…</p>}
+      {threads.error && <p className="dim small">The threads could not be loaded.</p>}
+      {threads.data?.length === 0 && <p className="dim small">No threads yet.</p>}
+      {groups.map((g) => (
+        <div key={g.machine ?? ""} className="thread-group">
+          <h2 className="group-name">
+            {g.machine ? (
+              <Link to={`/machines/${slug}/${encodeURIComponent(g.machine)}/threads`} className="mono">
+                {g.machine}
+              </Link>
+            ) : (
+              <span className="dim">deleted machine</span>
+            )}
+          </h2>
+          <ul>
+            {g.threads.slice(0, PER_MACHINE).map((t) => {
+              const pill = threadPill(t.state);
+              const to = `/threads/${encodeURIComponent(t.id)}`;
+              return (
+                <li key={t.id}>
+                  <Link to={to} className="thread-link" aria-current={current === to ? "page" : undefined}>
+                    <span className="thread-title">{t.title}</span>
+                    {pill ? (
+                      <span className={`pill pill-${pill.tone}`}>{pill.label}</span>
+                    ) : (
+                      <span className="when">{shortAgo(t.updated_at_unix)}</span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          {g.machine && g.threads.length > PER_MACHINE && (
+            <Link to={`/machines/${slug}/${encodeURIComponent(g.machine)}/threads`} className="show-all small">
+              Show all ({g.threads.length})
+            </Link>
+          )}
+        </div>
+      ))}
+    </nav>
   );
 }
 

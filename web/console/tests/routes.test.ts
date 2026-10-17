@@ -35,9 +35,15 @@ describe("teamSwitchTarget", () => {
     expect(teamSwitchTarget("/teams/acme", "lab")).toBe("/teams/lab");
     expect(teamSwitchTarget("/audit/acme", "lab")).toBe("/audit/lab");
     expect(teamSwitchTarget("/papercuts/acme", "lab")).toBe("/papercuts/lab");
-    expect(teamSwitchTarget("/threads/0b6f", "lab"), "a thread is not a team page").toBe("/machines/lab");
+    expect(teamSwitchTarget("/teammates/acme/scribe", "lab")).toBe("/teammates/lab");
     expect(teamSwitchTarget("/machines/acme/dev", "lab"), "the other team has no machine dev").toBe("/machines/lab");
-    expect(teamSwitchTarget("/account/security", "lab")).toBe("/machines/lab");
-    expect(teamSwitchTarget("/", "my team")).toBe("/machines/my%20team");
+    expect(teamSwitchTarget("/machines/acme", "my team")).toBe("/machines/my%20team");
+  });
+
+  it("leaves a thread for the other team's home, and stays on pages of no team", () => {
+    expect(teamSwitchTarget("/threads/0b6f", "lab"), "a thread is not the other team's").toBe("/");
+    expect(teamSwitchTarget("/", "lab")).toBe("/");
+    expect(teamSwitchTarget("/inbox", "lab")).toBe("/inbox");
+    expect(teamSwitchTarget("/account/security", "lab")).toBe("/account/security");
   });
 });

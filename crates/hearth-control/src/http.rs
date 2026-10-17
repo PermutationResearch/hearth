@@ -138,6 +138,8 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             get(my_sessions::<R, P>).delete(revoke_other_sessions::<R, P>),
         )
         .route("/api/v1/me/sessions/{id}", delete(revoke_session::<R, P>))
+        .route("/api/v1/renders/{id}", get(show_render::<R, P>))
+        .route("/api/v1/models", get(list_models::<R, P>))
         .route("/api/v1/me/notifications", get(my_notifications::<R, P>))
         .route(
             "/api/v1/me/notifications/read",
@@ -188,6 +190,7 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             "/api/v1/teams/{team}/machines/{machine}/threads",
             get(list_threads::<R, P>).post(create_thread::<R, P>),
         )
+        .route("/api/v1/teams/{team}/threads", get(team_threads::<R, P>))
         .route(
             "/api/v1/threads/{id}",
             get(show_thread::<R, P>).patch(patch_thread::<R, P>),
@@ -1110,6 +1113,17 @@ async fn list_threads<R: HostRpc, P: IdentityProvider>(
     )))
 }
 
+async fn team_threads<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.threads.list_team(&app.control, &who, &team).await?
+    )))
+}
+
 async fn show_thread<R: HostRpc, P: IdentityProvider>(
     State(app): Shared<R, P>,
     headers: HeaderMap,
@@ -1460,6 +1474,31 @@ async fn cancel_ask<R: HostRpc, P: IdentityProvider>(
             .cancel_ask(&app.control, &who, &team, &handle, id)
             .await?,
     ))
+}
+
+/// A page an agent showed (C2-D3), sandboxed and network-free by its CSP.
+async fn show_render<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<Response> {
+    let who = principal(&app, &headers).await?;
+    let html = app.threads.render(&app.control, &who, id).await?;
+    let mut response = crate::renders::with_bootstrap(&html).into_response();
+    crate::renders::headers(response.headers_mut());
+    Ok(response)
+}
+
+/// The models threads may use, and the default.
+async fn list_models<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    principal(&app, &headers).await?;
+    Ok(Json(json!({
+        "models": app.threads.model_names(),
+        "default": app.threads.default_model(),
+    })))
 }
 
 async fn my_notifications<R: HostRpc, P: IdentityProvider>(

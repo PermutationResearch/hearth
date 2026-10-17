@@ -380,6 +380,23 @@ pub fn builtin() -> Vec<Spec> {
             changes: false,
             machine: false,
         },
+        Spec {
+            name: "html_render",
+            description: "Show the people in this thread a finished HTML page (a chart, a table, a diagram, a mockup), inline above your reply; call it before writing that reply. Write one self-contained document: inline <style> and <script>, images as data: URLs. The page cannot load anything from the network. Leave html and body backgrounds transparent, use fluid widths, give charts a fixed pixel height and avoid 100vh. Hearth's colours are CSS variables: --hearth-text, --hearth-muted, --hearth-border, --hearth-surface, --hearth-accent, --hearth-chart-1 to --hearth-chart-6, --hearth-font, --hearth-mono. height is the frame's height in CSS pixels (80 to 2000); the frame then fits the page's real height. The reader already sees the page: do not announce it or restate it in your reply.",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string", "minLength": 1, "maxLength": 200},
+                    "html": {"type": "string", "minLength": 1, "maxLength": 524288},
+                    "height": {"type": "integer", "minimum": 80, "maximum": 2000}
+                },
+                "required": ["title", "html", "height"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: false,
+            machine: false,
+        },
     ]
 }
 

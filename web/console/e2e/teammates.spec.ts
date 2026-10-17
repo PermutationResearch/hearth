@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ALICE, PASSWORD, check, newContext, signIn } from "./support";
+import { ALICE, PASSWORD, check, newContext, openSidebar, signIn } from "./support";
 
 // docs/plans/teammates.md in a real browser, against the stack that
 // scripts/smoke-teammates.sh starts: @scribe lives on acme/dev and has done
@@ -10,6 +10,7 @@ test.skip(!PASSWORD || !process.env.HEARTH_E2E_TEAMMATES, "run through scripts/s
 test("a teammate, its inbox and its work", async ({ browser }) => {
   const context = await newContext(browser);
   const alice = await signIn(context, ALICE);
+  await openSidebar(alice);
   await alice.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Teammates" }).click();
   await expect(alice.getByRole("heading", { name: "Teammates" })).toBeVisible();
   const card = alice.getByRole("listitem").filter({ has: alice.getByRole("link", { name: "@scribe" }) });

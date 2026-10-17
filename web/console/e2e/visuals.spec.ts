@@ -1,8 +1,9 @@
 import { type Locator, expect, test } from "@playwright/test";
 import { ALICE, PASSWORD, check, newContext, signIn } from "./support";
 
-// T-D17 in a real browser, against the stack that scripts/smoke-visuals.sh
-// starts: the scripted model streams a reply with an ```svg block slowly.
+// T-D17 and C2-D3 in a real browser, against the stack that
+// scripts/smoke-visuals.sh starts: the scripted model streams a reply with an
+// ```svg block slowly, one with a Mermaid diagram, and calls html_render.
 
 test.skip(!PASSWORD || !process.env.HEARTH_E2E_VISUALS, "run through scripts/smoke-visuals.sh");
 
@@ -62,5 +63,48 @@ test("a Mermaid diagram grows line by line, drawn by Pele", async ({ browser }) 
   expect(whole).toContain("Fix");
   expect(await done.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), "the browser drew it").toBe(true);
   await check(alice, "diagram");
+  await context.close();
+});
+
+test("a page the agent shows runs sandboxed, fits its frame, and cannot reach the network", async ({ browser }) => {
+  const context = await newContext(browser);
+  const alice = await signIn(context, ALICE);
+  const probes: string[] = [];
+  alice.on("response", (r) => {
+    if (r.url().includes("probe-from-render")) probes.push(r.url());
+  });
+  await alice.goto("/machines/acme/dev/threads");
+  await alice.getByLabel("Task", { exact: true }).fill("chart the build times");
+  await alice.getByRole("button", { name: "Start" }).click();
+  await expect(alice).toHaveURL(/\/threads\//);
+
+  const frame = alice.locator("li.j-render iframe");
+  await expect(frame).toHaveAttribute("title", "Build times", { timeout: 30_000 });
+  await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
+  const page = alice.frameLocator("li.j-render iframe");
+  // Its own script drew the bars; its fetch out was refused; it has no
+  // storage of this origin's.
+  await expect(page.locator(".bar")).toHaveCount(5);
+  await expect(page.locator("#net")).toHaveText("blocked");
+  await expect(page.locator("#storage")).toHaveText("no storage");
+  // The agent asked for 600 px; the frame shrinks to the page's content:
+  // nothing cut off below its last line, and no tall empty space.
+  const inner = await (await frame.elementHandle())!.contentFrame();
+  const last = await inner!.evaluate(() => Math.ceil(document.getElementById("storage")!.getBoundingClientRect().bottom));
+  expect(last, "the page is shorter than the frame asked for").toBeLessThan(450);
+  await expect
+    .poll(async () => Number(await frame.getAttribute("height")), { timeout: 10_000 })
+    .toBeGreaterThanOrEqual(last);
+  expect(Number(await frame.getAttribute("height")), "fitted, not as asked").toBeLessThanOrEqual(last + 48);
+  await expect(alice.getByText("Thursday is the slow one.")).toBeVisible({ timeout: 30_000 });
+  await check(alice, "render");
+
+  await alice.getByRole("button", { name: "Open full screen" }).click();
+  const dialog = alice.getByRole("dialog", { name: "Build times" });
+  await expect(dialog.locator("iframe")).toHaveAttribute("sandbox", "allow-scripts");
+  await expect(alice.frameLocator("dialog iframe").locator(".bar")).toHaveCount(5);
+  await alice.screenshot({ path: `${process.env.HEARTH_E2E_OUT}/screens/${test.info().project.name}/render-full.png` });
+  await dialog.getByRole("button", { name: "Close" }).click();
+  expect(probes, "no request left the page").toEqual([]);
   await context.close();
 });

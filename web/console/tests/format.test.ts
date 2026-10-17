@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { ago, clientName, createBody, nameProblem, sshFingerprint, stateBadge, vscodeUrl } from "../src/format";
+import { ago, clientName, shortAgo, createBody, nameProblem, sshFingerprint, stateBadge, vscodeUrl } from "../src/format";
 
 describe("sshFingerprint", () => {
   it("matches ssh-keygen -l", async () => {
@@ -67,5 +67,16 @@ describe("clientName", () => {
     ).toBe("Safari on iOS");
     expect(clientName("Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0")).toBe("Firefox on Linux");
     expect(clientName(null)).toBe("Unknown client");
+  });
+});
+
+describe("shortAgo", () => {
+  it("says how long ago in the fewest characters", () => {
+    const now = 1_800_000_000_000;
+    expect(shortAgo(now / 1000 - 5, now)).toBe("now");
+    expect(shortAgo(now / 1000 + 30, now), "a clock a little ahead").toBe("now");
+    expect(shortAgo(now / 1000 - 125, now)).toBe("2m");
+    expect(shortAgo(now / 1000 - 3 * 3600, now)).toBe("3h");
+    expect(shortAgo(now / 1000 - 2 * 86400, now)).toBe("2d");
   });
 });

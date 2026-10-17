@@ -102,6 +102,7 @@ async fn auto_mode_runs_inside_tools_on_the_machine() {
             "list_agents",
             "ask_teammate",
             "teammate_result",
+            "html_render",
             "deploy"
         ]
     );

@@ -9,6 +9,8 @@ import {
   fold,
   lastSeq,
   latestChanges,
+  pendingCalls,
+  threadPill,
   timeline,
 } from "../src/threads";
 import type { ThreadEvent } from "../src/types";
@@ -130,5 +132,44 @@ describe("a calm journal", () => {
     expect(latestChanges([first, ev("turn.completed")])?.seq).toBe(first.seq);
     expect(latestChanges([first, later])).toMatchObject({ seq: later.seq, byPerson: true });
     expect(latestChanges([ev("turn.completed")])).toBeNull();
+  });
+});
+
+describe("pages and pills", () => {
+  it("shows a page an agent rendered where it was shown", () => {
+    seq = 0;
+    const items = timeline([
+      ev("assistant.message", { text: "", tool_calls: [{ id: "r1", name: "html_render", arguments: "{}" }] }),
+      ev("render.shown", { render: 9, title: "Build times", height: 320 }),
+      ev("tool.result", { call_id: "r1", output: "Shown", state: "done" }),
+    ]);
+    expect(items.map((i) => i.kind)).toEqual(["call", "render"]);
+    expect(items[1]).toEqual({ kind: "render", seq: 2, id: 9, title: "Build times", height: 320 });
+  });
+
+  it("lists the calls that wait for a person, oldest first", () => {
+    seq = 0;
+    const items = timeline([
+      ev("assistant.message", {
+        text: "",
+        tool_calls: [
+          { id: "a", name: "deploy", arguments: "{}" },
+          { id: "b", name: "deploy", arguments: "{}" },
+          { id: "c", name: "bash", arguments: "{}" },
+        ],
+      }),
+      ev("tool.pending", { call_id: "b" }),
+      ev("tool.pending", { call_id: "a" }),
+      ev("tool.started", { call_id: "c" }),
+    ]);
+    expect(pendingCalls(items).map((c) => c.id)).toEqual(["a", "b"]);
+  });
+
+  it("marks what needs a person, what works and what failed; nothing at rest", () => {
+    expect(threadPill("waiting_approval")).toEqual({ label: "Waits for you", tone: "attention" });
+    expect(threadPill("running")).toEqual({ label: "Working", tone: "working" });
+    expect(threadPill("failed")?.tone).toBe("failed");
+    expect(threadPill("idle")).toBeNull();
+    expect(threadPill("stopped")).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
-import { ALICE, BOB, BOOT, PASSWORD, check, newContext, signIn } from "./support";
+import { ALICE, BOB, BOOT, PASSWORD, check, newContext, openSidebar, signIn } from "./support";
 
 // The console plan's "done means" flow, against the real stack that
 // scripts/smoke-console.sh starts: alice (team owner) and bob (member) sign
@@ -21,6 +21,8 @@ test("the done-means flow", async ({ browser, playwright }) => {
   const alice = await signIn(aliceContext, ALICE);
   await check(alice, "overview");
 
+  await openSidebar(alice);
+  await check(alice, "sidebar");
   await alice.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Machines" }).click();
   await expect(alice.getByRole("heading", { name: "Machines" })).toBeVisible();
   await check(alice, "machines");
@@ -119,6 +121,7 @@ test("the done-means flow", async ({ browser, playwright }) => {
   // --- signing out ends the session ------------------------------------------
   const cookie = (await aliceContext.cookies()).find((c) => c.name === "hearth_session");
   expect(cookie, "the browser holds a session cookie").toBeDefined();
+  await openSidebar(alice);
   await alice.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(alice.getByRole("heading", { name: "Signed out" })).toBeVisible();
   await check(alice, "signed-out");
@@ -178,13 +181,18 @@ test("a thread from the browser, approved by someone else", async ({ browser }) 
   await expect(call.getByText("waits for approval")).toBeVisible({ timeout: 30_000 });
   await check(alice, "thread-waiting");
 
+  // The call takes the composer's place: what it would run, Deny or Approve.
+  const asks = alice.getByRole("region", { name: "Run bash?" });
+  await expect(asks.getByLabel("What it would run")).toHaveText("echo hello-from-the-agent");
+  await expect(alice.getByRole("textbox", { name: "Message" })).toHaveCount(0);
+
   // Bob approves from his own browser.
   const bobContext = await newContext(browser);
   const bob = await signIn(bobContext, BOB);
   await bob.goto(threadUrl);
   const bobCall = bob.getByRole("listitem").filter({ hasText: "bash: echo hello-from-the-agent" });
-  await expect(bobCall.getByRole("button", { name: "Approve" })).toBeVisible();
-  await bobCall.getByRole("button", { name: "Approve" }).click();
+  await expect(bobCall.getByText("waits for approval")).toBeVisible();
+  await bob.getByRole("region", { name: "Run bash?" }).getByRole("button", { name: "Approve" }).click();
   // The first call wakes the machine; then the answer and the end of the turn.
   await expect(bob.getByText("said hello from the machine")).toBeVisible({ timeout: BOOT });
   await expect(bob.getByText("Turn done")).toBeVisible();

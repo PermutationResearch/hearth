@@ -22,11 +22,24 @@ export async function signIn(context: BrowserContext, email: string): Promise<Pa
   return page;
 }
 
+/** On a phone the sidebar is a drawer: open it before using its links. */
+export async function openSidebar(page: Page) {
+  const menu = page.getByRole("button", { name: /^Menu/ });
+  if (await menu.isVisible()) {
+    await menu.click();
+    await expect(page.getByRole("navigation", { name: "Workspace" })).toBeVisible();
+  }
+}
+
 /** Accessibility scan, sideways-scroll check and a screenshot of what is on screen. */
 export async function check(page: Page, name: string) {
   const project = test.info().project.name;
   await page.waitForLoadState("networkidle");
-  const scan = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  // A page an agent rendered (html_render) is its content, not the console's.
+  const scan = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .exclude(".render iframe")
+    .analyze();
   const problems = scan.violations.map(
     (v) => `${v.id} (${v.impact}): ${v.help}\n    ${v.nodes.map((n) => n.target.join(" ")).join("\n    ")}`,
   );
