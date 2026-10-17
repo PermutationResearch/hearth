@@ -1,7 +1,7 @@
 /** A thread's journal as the page shows it: the person's messages, the
  * agent's words, each tool call with its state and result, checks, and how
  * each turn ended. Pure, so it is tested without a browser. */
-import type { ThreadEvent, ThreadState } from "./types";
+import type { ChangesSnapshot, ThreadEvent, ThreadState } from "./types";
 
 export type CallStatus =
   | "queued"
@@ -29,6 +29,7 @@ export type Item =
   | { kind: "verify"; seq: number; command: string; passed: boolean; output: string; exit?: number | null }
   | { kind: "waiting"; seq: number; agent: string; title: string; call: string; what: string }
   | { kind: "end"; seq: number; outcome: "completed" | "failed" | "cancelled" | "stopped"; reason?: string }
+  | { kind: "changes"; seq: number; files: number; repo: boolean }
   | { kind: "note"; seq: number; text: string };
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -136,6 +137,14 @@ export function timeline(events: ThreadEvent[]): Item[] {
           what: describeCall(str(p.tool), p.arguments),
         });
         break;
+      case "changes.snapshot":
+        items.push({
+          kind: "changes",
+          seq: e.seq,
+          repo: p.repo === true,
+          files: Array.isArray(p.status) ? p.status.length : 0,
+        });
+        break;
       case "turn.completed":
         items.push({ kind: "end", seq: e.seq, outcome: "completed" });
         break;
@@ -205,4 +214,54 @@ export const THREAD_STATE: Record<ThreadState, { label: string; tone: "ok" | "id
 /** Whether a person can send a message now. */
 export function acceptsMessages(state: ThreadState): boolean {
   return state === "idle" || state === "paused_access" || state === "failed" || state === "stopped";
+}
+
+/** The latest snapshot of what the thread changed, if any was taken. */
+export function latestChanges(
+  events: ThreadEvent[],
+): { seq: number; at: number; byPerson: boolean; snapshot: ChangesSnapshot } | null {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i];
+    if (e.kind === "changes.snapshot") {
+      return {
+        seq: e.seq,
+        at: e.at_unix,
+        byPerson: e.actor_kind === "user",
+        snapshot: e.payload as unknown as ChangesSnapshot,
+      };
+    }
+  }
+  return null;
+}
+
+type CallItem = Extract<Item, { kind: "call" }>;
+export type Shown = Item | { kind: "calls"; seq: number; calls: CallItem[] };
+
+const SETTLED: CallStatus[] = ["done", "failed", "uncertain", "cancelled", "denied"];
+
+/** A calm journal: tool calls that are over fold into one line per run of
+ * them; a call that is waiting, approved or running stays in view. */
+export function fold(items: Item[]): Shown[] {
+  const out: Shown[] = [];
+  for (const item of items) {
+    const settled = item.kind === "call" && SETTLED.includes(item.status);
+    const last = out[out.length - 1];
+    if (settled && last?.kind === "calls") {
+      last.calls.push(item as CallItem);
+    } else if (settled) {
+      out.push({ kind: "calls", seq: item.seq, calls: [item as CallItem] });
+    } else {
+      out.push(item);
+    }
+  }
+  return out;
+}
+
+/** "bash ×2, edit_file" */
+export function callSummary(calls: { tool: string; status: CallStatus }[]): string {
+  const counts = new Map<string, number>();
+  for (const c of calls) counts.set(c.tool, (counts.get(c.tool) ?? 0) + 1);
+  const tools = [...counts].map(([tool, n]) => (n > 1 ? `${tool} ×${n}` : tool)).join(", ");
+  const failed = calls.filter((c) => c.status !== "done").length;
+  return `${calls.length} tool call${calls.length === 1 ? "" : "s"}: ${tools}${failed ? ` (${failed} not done)` : ""}`;
 }

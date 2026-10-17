@@ -79,6 +79,8 @@ p { margin: 0 0 0.75rem; }
 .loading { padding: 2rem 16px; color: var(--dim); }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .sub { color: var(--dim); margin: 0.15rem 0 0; }
+/* On the page background the accent is below AA for text; links in a subtitle use the text colour. */
+.sub a { color: var(--text); text-decoration: underline; }
 .head-actions, .button-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .crumbs { color: var(--dim); margin-bottom: 0.5rem; }
 .crumbs a { color: var(--dim); }
@@ -199,3 +201,16 @@ td.detail { color: var(--dim); max-width: 28rem; overflow-wrap: anywhere; }
 .task-list li:last-child { border-bottom: 0; }
 .papercuts { list-style: none; margin: 0; padding: 0; }
 button.small { font-size: 0.8rem; padding: 0.1rem 0.5rem; }
+
+/* Changes and worktrees */
+.j-calls summary { color: var(--dim); cursor: pointer; }
+.journal.nested { margin: 0.5rem 0 0; }
+.diff-file { border: 1px solid var(--border); border-radius: var(--radius); margin: 0.35rem 0; }
+.diff-file > summary { padding: 0.35rem 0.5rem; cursor: pointer; overflow-wrap: anywhere; }
+.diff-count .add { color: var(--ok); }
+.diff-count .del { color: var(--warn); }
+.diff { margin: 0; padding: 0.5rem; font-family: var(--mono); font-size: 0.8rem; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30rem; overflow-y: auto; background: var(--bg); border-top: 1px solid var(--border); }
+.dl-add { color: var(--ok); }
+.dl-del { color: var(--warn); }
+.dl-hunk, .dl-meta { color: var(--dim); }
+.card h3 { margin: 0.75rem 0 0.25rem; }

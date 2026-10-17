@@ -17,8 +17,9 @@ const MAX_RUNNING: i64 = 4;
 const MAX_WAIT: Duration = Duration::from_secs(600);
 const WORKTREE_TIMEOUT: Duration = Duration::from_secs(120);
 
-/// Makes (or reuses) the subagent's worktree; prints its working directory.
-/// `WD`, `KEY` and `ROOT` are set before it.
+/// Makes (or reuses) the subagent's worktree; prints its working directory,
+/// the repository, the worktree's root and the commit it starts from. `WD`,
+/// `KEY` and `ROOT` are set before it.
 const WORKTREE: &str = r#"
 top=$(git -C "$WD" rev-parse --show-toplevel 2>/dev/null) || { echo "$WD is not inside a git checkout" >&2; exit 3; }
 rel=$(git -C "$WD" rev-parse --show-prefix)
@@ -35,7 +36,20 @@ fi
 # The parent's directory may hold nothing git tracks yet.
 mkdir -p "$dir/$rel"
 printf 'hearth-worktree=%s\n' "$dir/${rel%/}"
+printf 'hearth-worktree-repo=%s\n' "$top"
+printf 'hearth-worktree-root=%s\n' "$dir"
+printf 'hearth-worktree-base=%s\n' "$(git -C "$dir" merge-base HEAD "$(git -C "$top" rev-parse HEAD)")"
 "#;
+
+/// A worktree made for a subagent.
+pub(super) struct Worktree {
+    /// The child's working directory inside it.
+    pub(super) workdir: String,
+    pub(super) repo: String,
+    pub(super) root: String,
+    pub(super) branch: String,
+    pub(super) base: String,
+}
 
 impl Threads {
     pub(super) async fn task_tool(
@@ -233,14 +247,17 @@ impl Threads {
             .allowed(&starter, &team, &machine, Action::CreateThread)
             .await?;
         let id = Uuid::new_v4();
-        let workdir = if args["worktree"] == true {
+        let worktree = if args["worktree"] == true {
             match self.worktree(parent, id, cancelled).await? {
-                Ok(dir) => dir,
+                Ok(tree) => Some(tree),
                 Err(outcome) => return Ok(outcome),
             }
         } else {
-            parent.workdir.clone()
+            None
         };
+        let workdir = worktree
+            .as_ref()
+            .map_or_else(|| parent.workdir.clone(), |t| t.workdir.clone());
         let title = args["title"]
             .as_str()
             .map(str::to_owned)
@@ -279,6 +296,24 @@ impl Threads {
                 json!({"thread": id, "parent": parent.id}),
             )
             .await?;
+        if let Some(tree) = &worktree {
+            let client = self.inner.pool.get().await?;
+            client
+                .execute(
+                    "INSERT INTO machine_worktrees (machine_id, team_id, thread_id, repo, path, branch, base)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7)",
+                    &[
+                        &parent.machine_id,
+                        &parent.team_id,
+                        &id,
+                        &tree.repo,
+                        &tree.root,
+                        &tree.branch,
+                        &tree.base,
+                    ],
+                )
+                .await?;
+        }
         self.start_run(id, &starter, &task, None).await?;
         if args["wait"] == true {
             self.wait_child(id, MAX_WAIT, cancelled).await?;
@@ -299,7 +334,7 @@ impl Threads {
         parent: &Thread,
         child: Uuid,
         cancelled: &mut watch::Receiver<Option<Principal>>,
-    ) -> Result<std::result::Result<String, Outcome>> {
+    ) -> Result<std::result::Result<Worktree, Outcome>> {
         let key = hex(&Sha256::digest(child.to_string().as_bytes()))[..24].to_owned();
         let root = match &self.inner.worktree_root {
             Some(root) => quote(root),
@@ -337,11 +372,22 @@ impl Threads {
             Err(err) => return Ok(Err(tools::runner_failed(&err.to_string()))),
         };
         let stdout = String::from_utf8_lossy(&output.stdout);
-        match stdout
-            .lines()
-            .find_map(|l| l.strip_prefix("hearth-worktree="))
-        {
-            Some(dir) if output.status == Some(0) => Ok(Ok(dir.trim_end_matches('/').to_owned())),
+        let field = |name: &str| {
+            stdout
+                .lines()
+                .find_map(|l| l.strip_prefix(&format!("hearth-worktree{name}=")))
+                .map(|v| v.trim_end_matches('/').to_owned())
+        };
+        match (field(""), field("-repo"), field("-root"), field("-base")) {
+            (Some(workdir), Some(repo), Some(root), Some(base)) if output.status == Some(0) => {
+                Ok(Ok(Worktree {
+                    workdir,
+                    repo,
+                    root,
+                    branch: format!("hearth/agent-{key}"),
+                    base,
+                }))
+            }
             _ => Ok(Err(Outcome::error(format!(
                 "could not make a worktree: {}",
                 tools::cut(String::from_utf8_lossy(&output.stderr).trim(), 1000)

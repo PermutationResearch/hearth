@@ -115,8 +115,12 @@ async fn auto_mode_runs_inside_tools_on_the_machine() {
         .iter()
         .map(|r| r.get(0))
         .collect();
-    assert_eq!(ids.len(), 3, "{ids:?}");
-    for (key_id, call) in ids.iter().zip(["c1", "c2", "c3"]) {
+    assert_eq!(
+        ids.len(),
+        4,
+        "three calls, then the run's changes snapshot: {ids:?}"
+    );
+    for (key_id, call) in ids.iter().zip(["c1", "c2", "c3", "changes-"]) {
         assert!(
             key_id.contains(&format!("thread={id} call={call}")),
             "{key_id}"

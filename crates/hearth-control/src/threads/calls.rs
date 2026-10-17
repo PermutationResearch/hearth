@@ -262,6 +262,19 @@ impl Threads {
         call: &str,
         cancelled: &watch::Receiver<Option<Principal>>,
     ) -> Result<Reach> {
+        self.reach_as(thread, &thread.starter(), call, cancelled)
+            .await
+    }
+
+    /// The same, acting as `who` (a person refreshing a thread's changes or
+    /// removing a worktree acts with their own access).
+    pub(super) async fn reach_as(
+        &self,
+        thread: &Thread,
+        who: &Principal,
+        call: &str,
+        cancelled: &watch::Receiver<Option<Principal>>,
+    ) -> Result<Reach> {
         let access = self
             .inner
             .access
@@ -278,7 +291,7 @@ impl Threads {
             Err(Error::NotFound(why)) => return Ok(Reach::AccessLost(lost(&why))),
             Err(err) => return Err(err),
         };
-        let starter = thread.starter();
+        let starter = who.clone();
         let ticket = match access.open(&starter, &team, &machine).await {
             Ok(ticket) => ticket,
             Err(Error::Denied(why) | Error::NotFound(why)) => {

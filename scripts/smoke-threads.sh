@@ -147,8 +147,8 @@ check "the first tool call woke the machine" test "$(machine_state)" = running
 check "commands and edits ran without pausing in auto" test "$(sql "SELECT count(*) FROM thread_tool_calls WHERE thread_id = '$T1' AND state = 'done'")" = 3
 got=$(as "$ALICE" ssh acme/dev -- cat /root/proj/app.cfg)
 check "the edit is on the machine's disk ($got)" test "$got" = "version = 2"
-check "each machine call had its own certificate naming it" \
-  test "$(sql "SELECT count(*) FROM ssh_certificates WHERE key_id LIKE '%thread=$T1 call=%'")" = 3
+check "each machine call had its own certificate naming it (3 calls and the run's changes snapshot)" \
+  test "$(sql "SELECT count(*) FROM ssh_certificates WHERE key_id LIKE '%thread=$T1 call=%'")" = 4
 
 # --- 2. ask: the edit waits; the machine idles; bob approves; a write is denied ------------
 T2=$(as "$ALICE" thread new acme/dev "bump the version" --mode ask)

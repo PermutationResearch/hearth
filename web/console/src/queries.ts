@@ -17,6 +17,8 @@ import type {
   Thread,
   ThreadMode,
   ToolCall,
+  ThreadEvent,
+  Worktree,
 } from "./types";
 
 export const keys = {
@@ -35,6 +37,7 @@ export const keys = {
   toolCalls: (id: string) => ["tool-calls", id] as const,
   tasks: (team: string, machine: string, all: boolean) => ["tasks", team, machine, all] as const,
   papercuts: (team: string, all: boolean) => ["papercuts", team, all] as const,
+  worktrees: (team: string, machine: string) => ["worktrees", team, machine] as const,
 };
 
 /** The audit endpoint for one page: filters left out when empty, `before`
@@ -309,5 +312,27 @@ export function useResolvePapercut(team: string) {
     mutationFn: ({ id, note }: { id: number; note: string }) =>
       api.post(`/api/v1/teams/${p(team)}/papercuts/${id}/resolve`, { note }),
     onSettled: () => qc.invalidateQueries({ queryKey: ["papercuts", team] }),
+  });
+}
+
+/** Take a fresh snapshot of the thread's changes (editors; the journal
+ * carries it to every open page). */
+export function useRefreshChanges(id: string) {
+  return useMutation({ mutationFn: () => api.post<ThreadEvent>(`${threadPath(id)}/changes`) });
+}
+
+export function useWorktrees(team: string, machine: string) {
+  return useQuery({
+    queryKey: keys.worktrees(team, machine),
+    queryFn: () => api.get<Worktree[]>(`${machinePath(team, machine)}/worktrees`),
+  });
+}
+
+export function useRemoveWorktree(team: string, machine: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, force }: { id: number; force: boolean }) =>
+      api.post(`${machinePath(team, machine)}/worktrees/${id}/remove`, { force }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.worktrees(team, machine) }),
   });
 }

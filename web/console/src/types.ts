@@ -186,3 +186,35 @@ export interface Papercut {
   last_detail: string | null;
   last_thread: string | null;
 }
+
+/** What a thread changed in its repository, as one journal snapshot holds it. */
+export interface ChangesSnapshot {
+  repo: boolean;
+  error?: string;
+  top?: string | null;
+  branch?: string | null;
+  head?: string | null;
+  /** Where the diff starts: a subagent worktree's starting commit, or the upstream. */
+  base?: string | null;
+  commits?: { sha: string; subject: string }[];
+  /** `git status --porcelain` lines. */
+  status?: string[];
+  diff?: string;
+  truncated?: boolean;
+}
+
+export interface Worktree {
+  id: number;
+  thread: string;
+  thread_title: string;
+  thread_state: ThreadState;
+  repo: string;
+  path: string;
+  branch: string;
+  base: string;
+  created_at_unix: number;
+  /** From the thread's latest snapshot; null when none was taken. */
+  uncommitted: number | null;
+  commits: number | null;
+  checked_at_unix: number | null;
+}

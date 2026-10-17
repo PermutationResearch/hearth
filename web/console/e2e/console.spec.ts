@@ -1,6 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
-import { type Browser, type BrowserContext, type Page, expect, test } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { type Page, expect, test } from "@playwright/test";
+import { ALICE, BOB, BOOT, PASSWORD, check, newContext, signIn } from "./support";
 
 // The console plan's "done means" flow, against the real stack that
 // scripts/smoke-console.sh starts: alice (team owner) and bob (member) sign
@@ -9,51 +8,7 @@ import { mkdirSync } from "node:fs";
 // out ends the session. Every page gets an axe scan, a no-sideways-scroll
 // check and a screenshot. The phone project runs the same flow at 375 px.
 
-const PASSWORD = process.env.HEARTH_E2E_PASSWORD ?? "";
-const OUT = process.env.HEARTH_E2E_OUT ?? "e2e-out";
-const ALICE = "alice@example.test";
-const BOB = "bob@example.test";
-const BOOT = 120_000;
-
 test.skip(!PASSWORD, "run through scripts/smoke-console.sh");
-
-async function signIn(context: BrowserContext, email: string): Promise<Page> {
-  const page = await context.newPage();
-  await page.goto("/");
-  // Signed out, the console sends the browser to the identity provider.
-  await page.locator('input[name="login"]').fill(email);
-  await page.locator('input[name="password"]').fill(PASSWORD);
-  await page.locator('button[type="submit"]').click();
-  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
-  return page;
-}
-
-/** Accessibility scan, sideways-scroll check and a screenshot of what is on screen. */
-async function check(page: Page, name: string) {
-  const project = test.info().project.name;
-  await page.waitForLoadState("networkidle");
-  const scan = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  const problems = scan.violations.map(
-    (v) => `${v.id} (${v.impact}): ${v.help}\n    ${v.nodes.map((n) => n.target.join(" ")).join("\n    ")}`,
-  );
-  expect(problems, `axe on ${name}`).toEqual([]);
-  const width = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
-  expect(width[0], `${name} scrolls sideways (${width[0]} > ${width[1]})`).toBeLessThanOrEqual(width[1]);
-  mkdirSync(`${OUT}/screens/${project}`, { recursive: true });
-  await page.screenshot({ path: `${OUT}/screens/${project}/${name}.png`, fullPage: true });
-}
-
-async function newContext(browser: Browser): Promise<BrowserContext> {
-  const project = test.info().project.use;
-  return browser.newContext({
-    baseURL: project.baseURL,
-    viewport: project.viewport,
-    deviceScaleFactor: project.deviceScaleFactor,
-    isMobile: project.isMobile,
-    hasTouch: project.hasTouch,
-    colorScheme: project.colorScheme,
-  });
-}
 
 const row = (page: Page, name: string) => page.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) });
 
@@ -233,6 +188,8 @@ test("a thread from the browser, approved by someone else", async ({ browser }) 
   // The first call wakes the machine; then the answer and the end of the turn.
   await expect(bob.getByText("said hello from the machine")).toBeVisible({ timeout: BOOT });
   await expect(bob.getByText("Turn done")).toBeVisible();
+  // Once it ran, the call folds into one line with the others; open it.
+  await bob.getByText("1 tool call: bash").click();
   await bobCall.getByText("Output").click();
   await expect(bobCall.getByText("hello-from-the-agent", { exact: false }).last()).toBeVisible();
   await check(bob, "thread-done");

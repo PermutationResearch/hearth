@@ -1,6 +1,46 @@
 # Threads: the built-in agent — plan
 
-Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–6 done, and the live run passed with Claude Sonnet 5.5 via OpenRouter (below).**
+Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–7 done (piece 7, changes and worktrees, added at your request), and the live run passed with Claude Sonnet 5.5 via OpenRouter (below).**
+
+Piece 7 evidence (2026-10-17): changes and worktrees (T-D14).
+- **Migration 0010** (`machine_worktrees`). Triggers: only the removal may be written, once, and nothing is deleted.
+- **`threads/changes.rs`:**
+  - the snapshot script (`GIT_OPTIONAL_LOCKS=0`, sections separated by an ASCII record separator, the diff last and cut at 200 KB on a character boundary);
+  - `snapshot_after_run` (only when the run made a machine call), and a snapshot of the open run before a `failed` or budget-stopped ending;
+  - `refresh_changes`, `worktrees` (each with its thread's latest snapshot counts), and `remove_worktree` (git `worktree remove`, `--force` only on confirmation; `worktree prune` if the directory is already gone).
+  - `reach_as` lets a person's own access open the machine.
+  - The worktree script now also reports the repository, root and starting commit.
+  - AHP shows a snapshot in the active turn as a short summary of the changed files.
+- **HTTP:**
+  - `POST /api/v1/threads/{id}/changes` (editor; 201 with the event);
+  - `GET /api/v1/teams/{t}/machines/{m}/worktrees` (viewer);
+  - `POST …/worktrees/{id}/remove` with `{"force": bool}` (editor; 409 for uncommitted changes or a working thread).
+  - The authorization table now has 27 columns.
+- **Console:**
+  - The Changes panel on each thread: branch, HEAD, base, commits, uncommitted files, a diff per file with counts and colour, the cut notice, and Refresh for editors.
+  - The Worktrees list on the machine's threads page: branch, path, thread, commit and uncommitted counts with their age, and Remove… with the second confirmation.
+  - Finished tool calls fold into one line.
+  - A real accessibility bug found by axe on a subagent's page: links in a subtitle were below AA contrast on the page background (about 4.3:1); they now use the text colour.
+- **Tests:**
+  - 5 Rust tests against a local sshd with real git:
+    - a run records its changes;
+    - no snapshot without a machine call, and `{"repo": false}` outside a repository;
+    - an editor refreshes (a viewer is refused at the door: a `thread.changes` denial and no `machine.ssh` attempt);
+    - a subagent's worktree (base, commit, diff; removal refused while its thread works and while dirty, then forced; branch kept; record rules);
+    - a big diff cut.
+  - One existing test now counts the snapshot's own certificate.
+  - 7 new Vitest tests (52 in all): the diff parser, porcelain status, folding, the latest snapshot, the Changes panel from a journal event with Refresh, and the two-step removal.
+- **Red proofs: 10 of 10 Rust, 5 of 5 console.**
+  - Two Rust tests had to be strengthened first: the refusal had been tested by status alone, and a second guard returned the same status.
+  - The Rust proofs were re-run on their own, after a first run overlapped my console syncs into the same VM copy.
+- **`scripts/smoke-changes.sh` on a real NixOS Firecracker machine:** git was added to the image in `images/nixos`. 24 of 24 checks, plus Playwright 3 of 3 (phone, then desktop) with axe and screenshots.
+  - A thread outside a repository records `{"repo": false}`.
+  - A thread in `/root/repo` records `main` at the first commit, both files, and `+x`, before the turn ends.
+  - A viewer's refresh gets 403; an editor's refresh sees a later change and is recorded as theirs.
+  - A subagent's worktree is on its own branch from the repository's commit, its snapshot shows `add y` and both lines, and git on the machine lists it.
+  - The browser reads the Changes panel and removes the worktree after confirming the discard. Git no longer lists it, the branch keeps `add y`, the record says forced, and `thread.changes` and `worktree.remove` are audited.
+  - Screenshots: `~/hearth-console-e2e/changes-2026-10-17` on the Mac.
+- **Workspace:** 526 passed, 0 failed (`--no-fail-fast`, `-j 2`); fmt and `clippy -D warnings` clean.
 
 Live run with a capable model (2026-10-17): `scripts/live-thread.sh --base-url https://openrouter.ai/api/v1 --model anthropic/claude-sonnet-5.5 --key-file … --prices 2,10,0.1,2.5 --budget 200000`, on a real Firecracker machine through the whole stack. Transcript and report: `~/hearth-console-e2e/live-thread-claude-sonnet-5.5-openrouter-2026-10-17.log` on the Mac.
 - **Why OpenRouter and not a subscription:** the Claude and Codex subscriptions cannot power Hearth's agent. Anthropic's terms forbid intermediating Claude.ai credentials or routing requests through a user's subscription (OpenAI's ChatGPT terms likewise), and T-D8 says API keys or self-hosted models only. OpenRouter is an ordinary API key.
@@ -471,6 +511,18 @@ Out (later):
 - **Constraints** live in the platform, not in a prompt: permissions and approvals (T-D4), the token budget, the per-call certificate, and the machine image for tools and environment.
 - **Later profiles stay thin.** When the Bots and Orbs slices add saved agent profiles, a profile is a stored spawn payload (model, tools on offer, budget, mode, verify, workdir), regenerable and disposable, not a rules language. This holds for profiles written in the Lisp kernel too.
 - **The tool surface stays small.** The agent gets a shell and files on a real machine, plus the memory, task and papercut tools. Hearth does not grow one custom tool per service. When the agent later needs structured access to data or APIs, that goes through one typed interface the control plane validates, authorizes and compiles, never free-form text-to-SQL.
+
+**T-D14 (added in piece 7, at your request). What a thread changed, and the worktrees, as data over paths Hearth already has.**
+- **Snapshots in the journal.** A `changes.snapshot` is a fixed, read-only git script run in the thread's working directory. It records the branch, HEAD, a base, the commits since the base (at most 50), `git status` (at most 500 lines) and the diff from the base, cut at 200 KB.
+  - The base is the starting commit of a subagent's worktree, or the upstream branch if one is set.
+  - It is taken at the end of every run that used the machine (as the thread's starter, inside the turn), and when an editor presses Refresh (as that editor, with new action `thread.changes`).
+  - Viewers read snapshots from the journal: looking never opens SSH on their behalf or wakes a stopped machine.
+- **Worktrees as records** (`machine_worktrees`, migration 0010): repository, path, branch and starting commit, written when `spawn_agent` makes one. Editors remove one with git, as themselves (new action `worktree.remove`).
+  - Not while its thread works.
+  - Uncommitted changes are discarded only on a second, explicit confirmation (`force`).
+  - The branch and its commits stay. The removal is recorded once (who, and whether forced) and audited.
+- **The console stays calm**, after your note on keeping internal tool noise off the surface. Finished tool calls fold into one line per run ("3 tool calls: bash ×2, edit_file"); a call that waits, is approved or runs stays in view. The Changes panel and the Worktrees list are plain views.
+- **Not here:** pushing a branch or opening a pull request (the Repos slice), and routines as scheduled prompts (a later piece; see your note on persistent teammates).
 
 ## Data model (Postgres, migration 0006)
 

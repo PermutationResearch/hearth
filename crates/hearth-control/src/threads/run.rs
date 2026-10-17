@@ -76,11 +76,15 @@ impl Threads {
             {
                 // The model answered; the thread's verify command decides.
                 let Some(command) = thread.verify.clone() else {
+                    self.snapshot_after_run(&thread, started_seq, cancelled)
+                        .await;
                     return self.complete(&thread, &run, None, None).await;
                 };
                 let outcome = self.verify(&thread, &command, cancelled).await?;
                 match outcome {
                     Verified::Passed(output) => {
+                        self.snapshot_after_run(&thread, started_seq, cancelled)
+                            .await;
                         return self
                             .complete(&thread, &run, None, Some((command, output)))
                             .await;
@@ -168,6 +172,8 @@ impl Threads {
             };
             if reply.tool_calls.is_empty() && thread.verify.is_none() {
                 // Done: answer, memory and end in one transaction.
+                self.snapshot_after_run(&thread, started_seq, cancelled)
+                    .await;
                 return self
                     .complete(&thread, &run, Some((call, reply)), None)
                     .await;

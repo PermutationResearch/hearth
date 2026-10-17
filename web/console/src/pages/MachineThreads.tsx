@@ -1,13 +1,23 @@
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { ApiError } from "../api";
+import { Dialog } from "../components/Dialog";
 import { ErrorNote } from "../components/ErrorNote";
 import { Field } from "../components/Field";
 import { TableWrap } from "../components/TableWrap";
 import { ago } from "../format";
-import { useCreateThread, useMachine, useReleaseTask, useTasks, useThreads } from "../queries";
+import {
+  useCreateThread,
+  useMachine,
+  useReleaseTask,
+  useRemoveWorktree,
+  useTasks,
+  useThreads,
+  useWorktrees,
+} from "../queries";
 import { can } from "../roles";
 import { THREAD_STATE } from "../threads";
-import type { Machine, Task, Thread, ThreadMode } from "../types";
+import type { Machine, Task, Thread, ThreadMode, Worktree } from "../types";
 
 /** A machine's agent: its threads, a form to start one, and the machine's
  * task graph as a plain list. */
@@ -42,6 +52,7 @@ export function MachineThreads() {
         {threads.data && threads.data.length === 0 && <p className="dim">No threads yet.</p>}
         {threads.data && threads.data.length > 0 && <ThreadTable threads={threads.data} />}
       </section>
+      {m && <Worktrees team={team} m={m} />}
       {m && <Tasks team={team} m={m} />}
     </>
   );
@@ -202,5 +213,99 @@ function TaskRow({ t, steer, onRelease }: { t: Task; steer: boolean; onRelease: 
       )}
       {t.note && <div className="dim small">{t.note}</div>}
     </li>
+  );
+}
+
+/** The git worktrees subagents work in. Removing one keeps its branch and
+ * commits; uncommitted changes are discarded only after a second, explicit
+ * confirmation. */
+function Worktrees({ team, m }: { team: string; m: Machine }) {
+  const trees = useWorktrees(team, m.name);
+  const [removing, setRemoving] = useState<Worktree | null>(null);
+  if (!trees.data?.length && !trees.error) return null;
+  return (
+    <section aria-labelledby="worktrees" className="card">
+      <h2 id="worktrees">Worktrees</h2>
+      <p className="dim small">
+        Subagents' own checkouts. The counts come from each thread's latest snapshot of its changes.
+      </p>
+      {trees.error && <ErrorNote error={trees.error} what="the worktrees" />}
+      <ul className="task-list">
+        {(trees.data ?? []).map((w) => (
+          <li key={w.id}>
+            <span className="mono">{w.branch}</span>{" "}
+            <span className="dim small">
+              for <Link to={`/threads/${encodeURIComponent(w.thread)}`}>{w.thread_title}</Link> ·{" "}
+              {w.uncommitted == null
+                ? "not checked yet"
+                : `${w.commits ?? 0} commit${w.commits === 1 ? "" : "s"}, ${w.uncommitted} file${w.uncommitted === 1 ? "" : "s"} not committed`}
+              {w.checked_at_unix != null && ` (as of ${ago(w.checked_at_unix)})`}
+            </span>
+            <div className="mono small dim">{w.path}</div>
+            {can(m.my_role, "steer") && (
+              <button type="button" className="secondary small" onClick={() => setRemoving(w)}>
+                Remove…
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {can(m.my_role, "steer") && (
+        <RemoveWorktreeDialog team={team} machine={m.name} tree={removing} onClose={() => setRemoving(null)} />
+      )}
+    </section>
+  );
+}
+
+function RemoveWorktreeDialog({
+  team,
+  machine,
+  tree,
+  onClose,
+}: {
+  team: string;
+  machine: string;
+  tree: Worktree | null;
+  onClose: () => void;
+}) {
+  const remove = useRemoveWorktree(team, machine);
+  // The server says when uncommitted changes would be lost; then the person
+  // confirms that too.
+  const dirty = remove.error instanceof ApiError && remove.error.status === 409 && /uncommitted/.test(remove.error.message);
+  function close() {
+    remove.reset();
+    onClose();
+  }
+  function go(force: boolean) {
+    if (tree) remove.mutate({ id: tree.id, force }, { onSuccess: close });
+  }
+  return (
+    <Dialog title={`Remove ${tree?.branch ?? "worktree"}`} open={tree != null} onClose={close}>
+      <p>
+        The checkout at <span className="mono">{tree?.path}</span> goes away. The branch and its commits stay in the
+        repository.
+      </p>
+      {dirty ? (
+        <p className="error" role="alert">
+          It has uncommitted changes. Removing it now discards them.
+        </p>
+      ) : (
+        remove.error && <ErrorNote error={remove.error} what="the worktree" />
+      )}
+      <div className="dialog-foot">
+        <button type="button" className="secondary" onClick={close}>
+          Cancel
+        </button>
+        {dirty ? (
+          <button type="button" className="danger" disabled={remove.isPending} onClick={() => go(true)}>
+            Discard changes and remove
+          </button>
+        ) : (
+          <button type="button" disabled={remove.isPending} onClick={() => go(false)} data-autofocus>
+            Remove
+          </button>
+        )}
+      </div>
+    </Dialog>
   );
 }

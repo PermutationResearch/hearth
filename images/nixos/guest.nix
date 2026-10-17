@@ -85,6 +85,10 @@
     };
   };
 
+  # A development machine: the agent's worktrees and its changes snapshots
+  # need git (docs/plans/slice-threads.md T-D7, T-D14).
+  environment.systemPackages = [ pkgs.git ];
+
   nix.settings.experimental-features = [
     "nix-command"
     "flakes"

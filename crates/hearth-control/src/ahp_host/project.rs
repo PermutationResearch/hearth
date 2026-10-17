@@ -374,6 +374,50 @@ impl Projector {
                     self.calls.clear();
                 }
             }
+            "changes.snapshot" => {
+                if let Some(turn) = &self.turn
+                    && p["repo"] == true
+                {
+                    let status: Vec<&str> = p["status"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_str)
+                        .collect();
+                    let commits = p["commits"].as_array().map_or(0, Vec::len);
+                    let mut content = format!(
+                        "Changes on `{}`: {} file{} not committed",
+                        p["branch"].as_str().unwrap_or("?"),
+                        status.len(),
+                        if status.len() == 1 { "" } else { "s" }
+                    );
+                    if commits > 0 {
+                        content.push_str(&format!(
+                            ", {commits} commit{} since it started",
+                            if commits == 1 { "" } else { "s" }
+                        ));
+                    }
+                    if !status.is_empty() {
+                        content.push_str(&format!(
+                            "\n\n```\n{}\n```",
+                            status
+                                .iter()
+                                .take(20)
+                                .copied()
+                                .collect::<Vec<_>>()
+                                .join("\n")
+                        ));
+                    }
+                    chat.push((
+                        json!({
+                            "type": "chat/responsePart",
+                            "turnId": turn.id,
+                            "part": {"kind": "markdown", "id": format!("changes-{}", event.seq), "content": content},
+                        }),
+                        None,
+                    ));
+                }
+            }
             "agent.waiting" => {
                 if let Some(turn) = &self.turn {
                     let tool = p["tool"].as_str().unwrap_or_default();

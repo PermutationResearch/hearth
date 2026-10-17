@@ -53,6 +53,7 @@ use crate::{Error, Result};
 
 mod agents;
 mod calls;
+mod changes;
 mod journal;
 mod run;
 
@@ -1260,6 +1261,10 @@ impl Threads {
             Ok(ending) => ending,
             Err(err) => Ending::Failed(err.to_string()),
         };
+        // A run that ends without its answer may still have changed files.
+        if matches!(ending, Ending::Failed(_) | Ending::BudgetStopped) {
+            self.snapshot_open_run(id).await;
+        }
         let ending = match ending {
             Ending::Completed => return,
             // A cancel that arrived as the run paused ends the pause.

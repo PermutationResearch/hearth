@@ -219,6 +219,18 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             "/api/v1/teams/{team}/machines/{machine}/tasks/{id}/release",
             post(release_task::<R, P>),
         )
+        .route(
+            "/api/v1/threads/{id}/changes",
+            post(refresh_changes::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/worktrees",
+            get(list_worktrees::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/worktrees/{id}/remove",
+            post(remove_worktree::<R, P>),
+        )
         .route("/api/v1/teams/{team}/papercuts", get(papercuts::<R, P>))
         .route(
             "/api/v1/teams/{team}/papercuts/{id}/resolve",
@@ -1202,6 +1214,50 @@ async fn papercuts<R: HostRpc, P: IdentityProvider>(
     Ok(Json(json!(
         app.control.papercuts(&who, &team, q.all).await?
     )))
+}
+
+async fn refresh_changes<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let event = app.threads.refresh_changes(&app.control, &who, id).await?;
+    Ok((StatusCode::CREATED, Json(json!(event))))
+}
+
+async fn list_worktrees<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.threads
+            .worktrees(&app.control, &who, &team, &machine)
+            .await?
+    )))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct RemoveWorktreeBody {
+    #[serde(default)]
+    force: bool,
+}
+
+async fn remove_worktree<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine, id)): Path<(String, String, i64)>,
+    body: Option<Json<RemoveWorktreeBody>>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    let force = body.map(|Json(b)| b.force).unwrap_or_default();
+    app.threads
+        .remove_worktree(&app.control, &who, &team, &machine, id, force)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize)]

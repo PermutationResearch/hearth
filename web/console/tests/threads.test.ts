@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { acceptsMessages, addDelta, addEvent, describeCall, emptyLive, lastSeq, timeline } from "../src/threads";
+import {
+  acceptsMessages,
+  addDelta,
+  addEvent,
+  callSummary,
+  describeCall,
+  emptyLive,
+  fold,
+  lastSeq,
+  latestChanges,
+  timeline,
+} from "../src/threads";
 import type { ThreadEvent } from "../src/types";
 
 let seq = 0;
@@ -86,5 +97,38 @@ describe("live state", () => {
     expect(acceptsMessages("running")).toBe(false);
     expect(acceptsMessages("waiting_approval")).toBe(false);
     expect(acceptsMessages("waiting_budget")).toBe(false);
+  });
+});
+
+describe("a calm journal", () => {
+  it("folds finished calls into one line and keeps a waiting call in view", () => {
+    seq = 0;
+    const call = (id: string, name: string) => ({ id, name, arguments: "{}" });
+    const shown = fold(
+      timeline([
+        ev("user.message", { text: "go" }),
+        ev("assistant.message", { text: "", tool_calls: [call("a", "bash"), call("b", "bash"), call("c", "edit_file")] }),
+        ev("tool.result", { call_id: "a", output: "", state: "done" }),
+        ev("tool.result", { call_id: "b", output: "", state: "failed", is_error: true }),
+        ev("tool.result", { call_id: "c", output: "", state: "done" }),
+        ev("assistant.message", { text: "next", tool_calls: [call("d", "write_file")] }),
+        ev("tool.pending", { call_id: "d" }),
+        ev("changes.snapshot", { repo: true, status: [" M a", "?? b"] }),
+      ]),
+    );
+    expect(shown.map((s) => s.kind)).toEqual(["user", "calls", "agent", "call", "changes"]);
+    const calls = shown[1];
+    expect(calls.kind === "calls" && callSummary(calls.calls)).toBe("3 tool calls: bash ×2, edit_file (1 not done)");
+    expect(shown[3]).toMatchObject({ kind: "call", id: "d", status: "pending" });
+    expect(shown[4]).toMatchObject({ kind: "changes", files: 2, repo: true });
+  });
+
+  it("finds the latest snapshot of the changes", () => {
+    seq = 0;
+    const first = ev("changes.snapshot", { repo: true, status: [] });
+    const later = { ...ev("changes.snapshot", { repo: true, status: [" M x"] }), actor_kind: "user" as const };
+    expect(latestChanges([first, ev("turn.completed")])?.seq).toBe(first.seq);
+    expect(latestChanges([first, later])).toMatchObject({ seq: later.seq, byPerson: true });
+    expect(latestChanges([ev("turn.completed")])).toBeNull();
   });
 });

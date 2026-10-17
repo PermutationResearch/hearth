@@ -326,3 +326,89 @@ describe("thread", () => {
   });
 });
 
+
+describe("changes and worktrees", () => {
+  it("shows the latest snapshot of a thread's changes, with a refresh for editors", async () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/threads/th1": () => ({ body: thread("idle") }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("editor") }),
+      "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [thread("idle")] }),
+      "POST /api/v1/threads/th1/changes": () => ({ status: 201, body: {} }),
+    });
+    show("/threads/th1");
+    await screen.findByRole("heading", { name: "Changes" });
+    expect(screen.getByText(/Nothing recorded yet/)).toBeTruthy();
+    await waitFor(() => expect(FakeEventSource.last).not.toBeNull());
+    FakeEventSource.last?.emit("event", {
+      seq: 9,
+      at_unix: 1_800_000_000,
+      actor_kind: "system",
+      actor_user: null,
+      kind: "changes.snapshot",
+      payload: {
+        repo: true,
+        branch: "hearth/agent-abc",
+        head: "1234567890abcdef",
+        base: "fedcba0987654321",
+        commits: [{ sha: "1234567890abcdef", subject: "add y" }],
+        status: [" M README.md"],
+        diff: "diff --git a/README.md b/README.md\n@@ -1 +1,2 @@\n hello\n+y\n",
+        truncated: false,
+      },
+    });
+    const card = (await screen.findByRole("heading", { name: "Changes" })).closest("section") as HTMLElement;
+    await within(card).findByText("hearth/agent-abc");
+    expect(within(card).getByText("add y")).toBeTruthy();
+    expect(within(card).getByText("+1")).toBeTruthy();
+    expect(within(card).getByText("+y")).toBeTruthy();
+    await userEvent.click(within(card).getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(requests.some((r) => r.method === "POST" && r.url === "/api/v1/threads/th1/changes")).toBe(true));
+  });
+
+  it("removes a worktree, and asks again before discarding uncommitted changes", async () => {
+    let calls = 0;
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("editor") }),
+      "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [] }),
+      "GET /api/v1/teams/acme/machines/dev/tasks": () => ({ body: [] }),
+      "GET /api/v1/teams/acme/machines/dev/worktrees": () => ({
+        body: [
+          {
+            id: 7,
+            thread: "c1",
+            thread_title: "brancher",
+            thread_state: "idle",
+            repo: "/root/repo",
+            path: "/root/.hearth/worktrees/abc",
+            branch: "hearth/agent-abc",
+            base: "fedcba0987654321",
+            created_at_unix: 1_800_000_000,
+            uncommitted: 1,
+            commits: 1,
+            checked_at_unix: 1_800_000_000,
+          },
+        ],
+      }),
+      "POST /api/v1/teams/acme/machines/dev/worktrees/7/remove": (_url, body) => {
+        calls += 1;
+        return (body as { force: boolean }).force
+          ? { status: 204 }
+          : { status: 409, body: { error: "hearth/agent-abc has uncommitted changes; confirm to discard them" } };
+      },
+    });
+    show("/machines/acme/dev/threads");
+    const list = (await screen.findByRole("heading", { name: "Worktrees" })).closest("section") as HTMLElement;
+    expect(within(list).getByText(/1 commit, 1 file not committed/)).toBeTruthy();
+    await userEvent.click(within(list).getByRole("button", { name: "Remove…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Remove hearth/agent-abc" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+    await within(dialog).findByText("It has uncommitted changes. Removing it now discards them.");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Discard changes and remove" }));
+    await waitFor(() => expect(calls).toBe(2));
+    const bodies = requests.filter((r) => r.url.endsWith("/worktrees/7/remove")).map((r) => r.body);
+    expect(bodies).toEqual([{ force: false }, { force: true }]);
+  });
+});

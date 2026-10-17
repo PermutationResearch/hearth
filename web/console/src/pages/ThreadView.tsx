@@ -3,9 +3,22 @@ import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
 import { Field } from "../components/Field";
-import { keys, useMachine, useThread, useThreadActions, useThreads } from "../queries";
+import { parseDiff, statusEntries } from "../diff";
+import { ago } from "../format";
+import { keys, useMachine, useRefreshChanges, useThread, useThreadActions, useThreads } from "../queries";
 import { can } from "../roles";
-import { type Item, THREAD_STATE, acceptsMessages, describeCall, lastSeq, timeline } from "../threads";
+import {
+  type Item,
+  type Shown,
+  THREAD_STATE,
+  acceptsMessages,
+  callSummary,
+  describeCall,
+  fold,
+  lastSeq,
+  latestChanges,
+  timeline,
+} from "../threads";
 import type { Thread, ThreadMode } from "../types";
 import { useThreadEvents } from "../useThreadEvents";
 
@@ -34,7 +47,8 @@ function Loaded({ t }: { t: Thread }) {
   useEffect(() => {
     if (newest > t.last_seq) void qc.invalidateQueries({ queryKey: keys.thread(t.id) });
   }, [newest, t.last_seq, t.id, qc]);
-  const items = useMemo(() => timeline(live.events), [live.events]);
+  const items = useMemo(() => fold(timeline(live.events)), [live.events]);
+  const changes = useMemo(() => latestChanges(live.events), [live.events]);
   const s = THREAD_STATE[t.state];
   const busy = t.state === "running" || t.state === "waiting_approval";
   const failed = [actions.approve, actions.deny, actions.cancel, actions.mode, actions.send].find((a) => a.error);
@@ -105,7 +119,7 @@ function Loaded({ t }: { t: Thread }) {
 
       <ol className="journal" aria-label="Thread">
         {items.map((item) => (
-          <JournalItem
+          <ShownItem
             key={`${item.kind}-${item.seq}-${item.kind === "call" ? item.id : ""}`}
             item={item}
             steer={steer}
@@ -121,8 +135,33 @@ function Loaded({ t }: { t: Thread }) {
         )}
       </ol>
       {steer && <MessageForm t={t} onSend={(text) => actions.send.mutateAsync(text)} />}
+      <Changes id={t.id} changes={changes} steer={steer} />
       {t.machine && <Subagents t={t} />}
     </>
+  );
+}
+
+type ItemProps = {
+  steer: boolean;
+  onApprove: (call: string) => void;
+  onDeny: (call: string) => void;
+  deciding: boolean;
+};
+
+/** Finished tool calls fold into one line; the rest show as they are. */
+function ShownItem({ item, ...rest }: { item: Shown } & ItemProps) {
+  if (item.kind !== "calls") return <JournalItem item={item} {...rest} />;
+  return (
+    <li className="j-calls">
+      <details>
+        <summary className="small">{callSummary(item.calls)}</summary>
+        <ol className="journal nested">
+          {item.calls.map((c) => (
+            <JournalItem key={c.id} item={c} {...rest} />
+          ))}
+        </ol>
+      </details>
+    </li>
   );
 }
 
@@ -199,7 +238,113 @@ function JournalItem({
       );
     case "note":
       return <li className="j-note dim">{item.text}</li>;
+    case "changes":
+      return (
+        <li className="j-note dim">
+          {item.repo
+            ? `Recorded the changes: ${item.files} file${item.files === 1 ? "" : "s"} not committed.`
+            : "The working directory is not a git repository."}
+        </li>
+      );
   }
+}
+
+/** What the thread changed, from its latest snapshot. Editors can take a
+ * fresh one; it reaches every open page through the journal. */
+function Changes({
+  id,
+  changes,
+  steer,
+}: {
+  id: string;
+  changes: ReturnType<typeof latestChanges>;
+  steer: boolean;
+}) {
+  const refresh = useRefreshChanges(id);
+  const s = changes?.snapshot;
+  const files = useMemo(() => parseDiff(s?.diff ?? ""), [s?.diff]);
+  const short = (sha?: string | null) => (sha ? sha.slice(0, 7) : "");
+  return (
+    <section aria-labelledby="changes" className="card">
+      <div className="card-head">
+        <h2 id="changes">Changes</h2>
+        {steer && (
+          <button type="button" className="secondary" disabled={refresh.isPending} onClick={() => refresh.mutate()}>
+            {refresh.isPending ? "Reading…" : "Refresh"}
+          </button>
+        )}
+      </div>
+      {refresh.error && <ErrorNote error={refresh.error} what="the changes" />}
+      {!changes && (
+        <p className="dim">Nothing recorded yet. A snapshot is taken when a run that used the machine ends.</p>
+      )}
+      {changes && s && !s.repo && (
+        <p className="dim">{s.error ?? "The working directory is not a git repository."}</p>
+      )}
+      {changes && s?.repo && (
+        <>
+          <p className="small">
+            On <span className="mono">{s.branch}</span> at <span className="mono">{short(s.head)}</span>
+            {s.base && (
+              <>
+                , since <span className="mono">{short(s.base)}</span>
+              </>
+            )}{" "}
+            · recorded {ago(changes.at)}
+            {changes.byPerson ? " on request" : " when the run ended"}
+          </p>
+          {(s.commits ?? []).length > 0 && (
+            <>
+              <h3 className="small">Commits</h3>
+              <ul className="task-list">
+                {(s.commits ?? []).map((c) => (
+                  <li key={c.sha}>
+                    <span className="mono">{short(c.sha)}</span> {c.subject}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <h3 className="small">Not committed</h3>
+          {(s.status ?? []).length === 0 ? (
+            <p className="dim small">Nothing.</p>
+          ) : (
+            <ul className="task-list">
+              {statusEntries(s.status ?? []).map((f) => (
+                <li key={f.path}>
+                  <span className="tag">{f.state}</span> <span className="mono">{f.path}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {files.length > 0 && (
+            <>
+              <h3 className="small">Diff{s.base ? " since it started" : ""}</h3>
+              {files.map((f) => (
+                <details key={f.path} className="diff-file" open={files.length <= 3}>
+                  <summary>
+                    <span className="mono">{f.path}</span>{" "}
+                    <span className="diff-count">
+                      <span className="add">+{f.added}</span> <span className="del">−{f.removed}</span>
+                    </span>
+                  </summary>
+                  <pre className="diff">
+                    {f.lines.map((l, i) => (
+                      <span key={i} className={`dl dl-${l.kind}`}>
+                        {l.text}
+                        {"\n"}
+                      </span>
+                    ))}
+                  </pre>
+                </details>
+              ))}
+            </>
+          )}
+          {s.truncated && <p className="dim small">The diff is longer than this; it was cut at 200 KB.</p>}
+        </>
+      )}
+    </section>
+  );
 }
 
 const CALL_LABEL: Record<Extract<Item, { kind: "call" }>["status"], string> = {
