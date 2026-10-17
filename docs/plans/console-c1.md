@@ -16,7 +16,8 @@ Piece 2 evidence:
   - certificate serials travel as strings (63-bit values lose precision as JavaScript numbers);
   - audit pages do not overlap;
   - the actor filter is case-insensitive.
-- **Not re-run after this piece:** the SSH smoke test. Its last run stopped on the VM's disk filling up (the build cache had reached 12 GB), not on a test failure. `hearth team audit` changed to read the new `{rows, next_before}` reply.
+- After clearing the VM's 12 GB build cache, which had filled its disk and stopped one smoke run, `smoke-ssh.sh` passes 11/11 again. That run includes `hearth team audit`, which now reads `{rows, next_before}`.
+- With incremental compilation off and line-table debug info, a full debug and release build takes 1.5 GB.
 
 Piece 1 evidence:
 - 87 tests, 10 of them browser-auth tests through the real router:
