@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { acceptsMessages, addDelta, addEvent, describeCall, emptyLive, lastSeq, timeline } from "../src/threads";
+import type { ThreadEvent } from "../src/types";
+
+let seq = 0;
+const ev = (kind: string, payload: Record<string, unknown> = {}): ThreadEvent => ({
+  seq: ++seq,
+  at_unix: 1_800_000_000 + seq,
+  actor_kind: "system",
+  actor_user: null,
+  kind,
+  payload,
+});
+
+describe("timeline", () => {
+  it("follows each call from the model's request to its result", () => {
+    seq = 0;
+    const items = timeline([
+      ev("thread.created", { title: "t" }),
+      ev("user.message", { text: "ship it" }),
+      ev("turn.started"),
+      ev("assistant.message", {
+        text: "On it.",
+        tool_calls: [
+          { id: "a", name: "bash", arguments: JSON.stringify({ command: "make\nmake test" }) },
+          { id: "b", name: "deploy", arguments: JSON.stringify({ env: "prod" }) },
+          { id: "c", name: "write_file", arguments: JSON.stringify({ path: "/root/x", content: "y" }) },
+        ],
+      }),
+      ev("tool.started", { call_id: "a" }),
+      ev("tool.result", { call_id: "a", output: "exit 0", state: "done", is_error: false }),
+      ev("tool.pending", { call_id: "b" }),
+      ev("tool.denied", { call_id: "b" }),
+      ev("tool.result", { call_id: "b", output: "Denied by bob", is_error: true, denied: true }),
+      ev("tool.started", { call_id: "c" }),
+      ev("turn.resumed"),
+      ev("tool.result", { call_id: "c", output: "unknown", state: "uncertain", is_error: true }),
+      ev("turn.completed"),
+    ]);
+    expect(items.map((i) => i.kind)).toEqual(["user", "agent", "call", "call", "call", "note", "end"]);
+    const calls = items.filter((i) => i.kind === "call");
+    expect(calls.map((c) => [c.id, c.status, c.output])).toEqual([
+      ["a", "done", "exit 0"],
+      ["b", "denied", "Denied by bob"],
+      ["c", "uncertain", "unknown"],
+    ]);
+    expect(describeCall(calls[0].tool, calls[0].args)).toBe("bash: make");
+    expect(describeCall(calls[2].tool, calls[2].args)).toBe("write_file: /root/x");
+  });
+
+  it("shows a pause, a subagent's pause, checks and stops", () => {
+    seq = 0;
+    const items = timeline([
+      ev("user.message", { text: "go" }),
+      ev("assistant.message", { text: "", tool_calls: [{ id: "a", name: "edit_file", arguments: "{}" }] }),
+      ev("tool.pending", { call_id: "a" }),
+      ev("agent.waiting", { agent: "child", title: "fixer", call_id: "x", tool: "bash", arguments: { command: "rm -rf build" } }),
+      ev("verify.failed", { command: "cargo test", exit: 101, output: "1 failed" }),
+      ev("turn.stopped", { reason: "the thread used its token budget" }),
+    ]);
+    expect(items[0]).toMatchObject({ kind: "user", text: "go" });
+    expect(items[1]).toMatchObject({ kind: "call", status: "pending" });
+    expect(items[2]).toMatchObject({ kind: "waiting", agent: "child", what: "bash: rm -rf build" });
+    expect(items[3]).toMatchObject({ kind: "verify", passed: false, exit: 101 });
+    expect(items[4]).toMatchObject({ kind: "end", outcome: "stopped", reason: "the thread used its token budget" });
+  });
+});
+
+describe("live state", () => {
+  it("keeps the journal in order without repeats after a reconnect replays it", () => {
+    seq = 0;
+    const [a, b, c] = [ev("user.message", { text: "x" }), ev("turn.started"), ev("assistant.message", { text: "y" })];
+    let live = addEvent(addEvent(emptyLive, b), a);
+    live = addDelta(live, "streamed ");
+    live = addEvent(live, a);
+    expect(live.events.map((e) => e.seq)).toEqual([1, 2]);
+    expect(live.streaming).toBe("streamed ");
+    live = addEvent(live, c);
+    expect(live.streaming).toBe("", );
+    expect(lastSeq(live)).toBe(3);
+  });
+
+  it("takes a message only when no turn is open", () => {
+    expect(acceptsMessages("idle")).toBe(true);
+    expect(acceptsMessages("paused_access")).toBe(true);
+    expect(acceptsMessages("running")).toBe(false);
+    expect(acceptsMessages("waiting_approval")).toBe(false);
+    expect(acceptsMessages("waiting_budget")).toBe(false);
+  });
+});

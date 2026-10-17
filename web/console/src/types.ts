@@ -92,3 +92,97 @@ export interface Certificate {
   team: string | null;
   machine: string | null;
 }
+
+export type ThreadState =
+  | "idle"
+  | "running"
+  | "waiting_approval"
+  | "waiting_budget"
+  | "paused_access"
+  | "failed"
+  | "stopped";
+export type ThreadMode = "auto" | "ask";
+
+export interface Thread {
+  id: string;
+  team_id: string;
+  machine_id: string;
+  started_by: string;
+  title: string;
+  model: string;
+  mode: ThreadMode;
+  state: ThreadState;
+  token_budget: number | null;
+  tokens_used: number;
+  created_at_unix: number;
+  updated_at_unix: number;
+  workdir: string;
+  verify: string | null;
+  last_seq: number;
+  team: string;
+  /** Null once the machine is deleted; the thread outlives it. */
+  machine: string | null;
+  /** The thread that started this one as a subagent. */
+  parent_thread_id: string | null;
+  depth: number;
+}
+
+/** One entry of a thread's journal. */
+export interface ThreadEvent {
+  seq: number;
+  at_unix: number;
+  actor_kind: "user" | "agent" | "system";
+  actor_user: string | null;
+  kind: string;
+  payload: Record<string, unknown>;
+}
+
+export interface ToolCall {
+  call_id: string;
+  tool: string;
+  arguments: unknown;
+  class: "inside" | "outside";
+  state:
+    | "proposed"
+    | "pending_approval"
+    | "approved"
+    | "denied"
+    | "running"
+    | "done"
+    | "failed"
+    | "uncertain"
+    | "cancelled";
+  decided_by: string | null;
+  created_at_unix: number;
+}
+
+export interface Task {
+  id: number;
+  title: string;
+  detail: string;
+  parent: number | null;
+  status: "open" | "done" | "dropped";
+  ready: boolean;
+  claimed_by: string | null;
+  claim_stale: boolean;
+  open_blockers: number[];
+  note: string | null;
+  created_at_unix: number;
+  closed_at_unix: number | null;
+}
+
+export interface Papercut {
+  id: number;
+  kind: string;
+  category: string;
+  summary: string;
+  occurrences: number;
+  reopened: number;
+  first_seen_unix: number;
+  last_seen_unix: number;
+  resolved_at_unix: number | null;
+  resolved_by: string | null;
+  resolution_note: string | null;
+  last_detail: string | null;
+  last_thread: string | null;
+}

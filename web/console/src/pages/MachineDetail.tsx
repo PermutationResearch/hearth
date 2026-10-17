@@ -66,6 +66,12 @@ function Loaded({
           <p className="sub mono">{sshHost(team, m.name)}</p>
         </div>
         <div className="head-actions">
+          <Link
+            className="button secondary"
+            to={`/machines/${encodeURIComponent(team)}/${encodeURIComponent(m.name)}/threads`}
+          >
+            Threads
+          </Link>
           <PowerButton team={team} machine={m} />
           {can(m.my_role, "share") && (
             <button type="button" className="secondary" onClick={() => setOpen("share")}>

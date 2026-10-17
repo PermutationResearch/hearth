@@ -11,7 +11,10 @@ export type MachineAction =
   | "clone"
   | "share"
   | "configure"
-  | "delete";
+  | "delete"
+  /** Start, message, approve, deny, cancel or switch the mode of a thread;
+   * release a task. Watching a thread needs only `view`. */
+  | "steer";
 
 const NEEDS: Record<MachineAction, MachineRole> = {
   view: "viewer",
@@ -23,6 +26,7 @@ const NEEDS: Record<MachineAction, MachineRole> = {
   share: "owner",
   configure: "owner",
   delete: "owner",
+  steer: "editor",
 };
 
 const RANK: Record<MachineRole, number> = { viewer: 1, editor: 2, owner: 3 };

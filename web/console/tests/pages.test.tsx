@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation, useRoutes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { routes } from "../src/routes";
-import type { AuditRow, Me, Member, SessionInfo, TeamRole } from "../src/types";
+import type { AuditRow, Machine, MachineRole, Me, Member, SessionInfo, TeamRole, Thread, ThreadEvent } from "../src/types";
 
 type Handler = (url: URL, body: unknown) => { status?: number; body?: unknown };
 let requests: { method: string; url: string; body: unknown }[];
@@ -186,7 +186,12 @@ describe("shell", () => {
     });
     show("/teams/acme");
     const workspace = await screen.findByRole("navigation", { name: "Workspace" });
-    expect(within(workspace).getAllByRole("link").map((l) => l.textContent)).toEqual(["Overview", "Machines", "Teams"]);
+    expect(within(workspace).getAllByRole("link").map((l) => l.textContent)).toEqual([
+      "Overview",
+      "Machines",
+      "Teams",
+      "Papercuts",
+    ]);
   });
 });
 
@@ -209,3 +214,115 @@ describe("overview", () => {
     expect(requests.some((r) => r.url.includes("/audit")), "members never ask for the audit log").toBe(false);
   });
 });
+
+/** EventSource for jsdom: the test pushes stored events into the stream. */
+class FakeEventSource {
+  static last: FakeEventSource | null = null;
+  url: string;
+  private handlers = new Map<string, ((m: MessageEvent<string>) => void)[]>();
+  constructor(url: string) {
+    this.url = url;
+    FakeEventSource.last = this;
+  }
+  addEventListener(type: string, fn: (m: MessageEvent<string>) => void) {
+    this.handlers.set(type, [...(this.handlers.get(type) ?? []), fn]);
+  }
+  emit(type: string, data: unknown) {
+    for (const fn of this.handlers.get(type) ?? []) fn(new MessageEvent(type, { data: JSON.stringify(data) }));
+  }
+  close() {}
+}
+
+const thread = (state: Thread["state"]): Thread => ({
+  id: "th1",
+  team_id: "t",
+  machine_id: "m",
+  started_by: "u1",
+  title: "ship it",
+  model: "chat",
+  mode: "auto",
+  state,
+  token_budget: null,
+  tokens_used: 1200,
+  created_at_unix: 1_800_000_000,
+  updated_at_unix: 1_800_000_000,
+  workdir: "/root",
+  verify: null,
+  last_seq: 4,
+  team: "acme",
+  machine: "dev",
+  parent_thread_id: null,
+  depth: 0,
+});
+
+const machineAs = (role: MachineRole) => ({ name: "dev", state: "running", my_role: role }) as unknown as Machine;
+
+const journal: ThreadEvent[] = [
+  { seq: 1, at_unix: 1, actor_kind: "user", actor_user: "u1", kind: "user.message", payload: { text: "ship it" } },
+  {
+    seq: 2,
+    at_unix: 2,
+    actor_kind: "system",
+    actor_user: null,
+    kind: "assistant.message",
+    payload: { text: "", tool_calls: [{ id: "d1", name: "deploy", arguments: '{"env":"prod"}' }] },
+  },
+  { seq: 3, at_unix: 3, actor_kind: "system", actor_user: null, kind: "tool.pending", payload: { call_id: "d1" } },
+];
+
+describe("thread", () => {
+  async function open(role: MachineRole) {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/threads/th1": () => ({ body: thread("waiting_approval") }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs(role) }),
+      "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [thread("waiting_approval")] }),
+      "POST /api/v1/threads/th1/tool-calls/d1/approve": () => ({ status: 202 }),
+    });
+    show("/threads/th1");
+    await screen.findByRole("heading", { name: "ship it" });
+    await waitFor(() => expect(FakeEventSource.last?.url).toBe("/api/v1/threads/th1/events"));
+    for (const e of journal) FakeEventSource.last?.emit("event", e);
+  }
+
+  it("lets an editor approve the call that waits", async () => {
+    await open("editor");
+    const call = await screen.findByText('deploy: {"env":"prod"}');
+    expect(within(call.closest("li") as HTMLElement).getByText("waits for approval")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() =>
+      expect(requests.some((r) => r.method === "POST" && r.url === "/api/v1/threads/th1/tool-calls/d1/approve")).toBe(true),
+    );
+    // The journal says what happened next.
+    FakeEventSource.last?.emit("event", { ...journal[2], seq: 4, kind: "tool.approved" });
+    expect(await screen.findByText("approved")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveProperty("disabled", true);
+  });
+
+  it("shows a viewer the pending call without the buttons", async () => {
+    await open("viewer");
+    await screen.findByText('deploy: {"env":"prod"}');
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.getByText("Waits for an editor of this machine.")).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Message" }), "viewers watch; they do not steer").toBeNull();
+  });
+
+  it("shows the model's text as it streams, and drops it once stored", async () => {
+    await open("editor");
+    FakeEventSource.last?.emit("delta", { text: "Deploying " });
+    FakeEventSource.last?.emit("delta", { text: "now" });
+    expect(await screen.findByText("Deploying now")).toBeTruthy();
+    FakeEventSource.last?.emit("event", {
+      seq: 4,
+      at_unix: 4,
+      actor_kind: "system",
+      actor_user: null,
+      kind: "assistant.message",
+      payload: { text: "Deployed.", tool_calls: [] },
+    });
+    expect(await screen.findByText("Deployed.")).toBeTruthy();
+    expect(screen.queryByText("Deploying now")).toBeNull();
+  });
+});
+

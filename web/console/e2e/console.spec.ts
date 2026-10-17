@@ -178,3 +178,72 @@ test("the done-means flow", async ({ browser, playwright }) => {
   await replay.dispose();
   await aliceContext.close();
 });
+
+/** A JSON call made from inside the page, as the console makes it: the
+ * browser sends the session cookie and the Origin, the page adds the CSRF
+ * token. */
+async function api(page: Page, method: "GET" | "POST" | "PUT", path: string, body?: unknown) {
+  const result = await page.evaluate(
+    async ({ method, path, body }) => {
+      const csrf = (await (await fetch("/api/v1/csrf")).json()).csrf as string;
+      const res = await fetch(path, {
+        method,
+        headers: { "x-hearth-csrf": csrf, "content-type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      return { ok: res.ok, status: res.status, text: await res.text() };
+    },
+    { method, path, body },
+  );
+  expect(result.ok, `${method} ${path}: ${result.status} ${result.text}`).toBe(true);
+  return result.text ? JSON.parse(result.text) : undefined;
+}
+
+// The Threads plan's browser step: alice starts a thread from the console;
+// in `ask` mode the agent's command waits; bob, an editor in his own
+// browser, sees it, approves it, and watches it run. The scripted model
+// (scripts/smoke-console.sh) answers each project's run the same way.
+test("a thread from the browser, approved by someone else", async ({ browser }) => {
+  const machine = `agent-${test.info().project.name}`;
+  const aliceContext = await newContext(browser);
+  const alice = await signIn(aliceContext, ALICE);
+  await api(alice, "POST", "/api/v1/teams/acme/machines", { name: machine, image: "ubuntu", mem_mib: 512 });
+  await api(alice, "PUT", `/api/v1/teams/acme/machines/${machine}/grants/${BOB}`, { role: "editor" });
+
+  await alice.goto(`/machines/acme/${machine}`);
+  await alice.getByRole("link", { name: "Threads" }).click();
+  await expect(alice.getByRole("heading", { name: "Threads", exact: true })).toBeVisible();
+  await check(alice, "machine-threads");
+  await alice.getByRole("textbox", { name: "Task", exact: true }).fill("say hello from the machine");
+  await alice.getByRole("combobox", { name: "Mode", exact: true }).selectOption("ask");
+  await alice.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(alice).toHaveURL(/\/threads\/[0-9a-f-]{36}$/);
+  const threadUrl = new URL(alice.url()).pathname;
+  const call = alice.getByRole("listitem").filter({ hasText: "bash: echo hello-from-the-agent" });
+  await expect(call.getByText("waits for approval")).toBeVisible({ timeout: 30_000 });
+  await check(alice, "thread-waiting");
+
+  // Bob approves from his own browser.
+  const bobContext = await newContext(browser);
+  const bob = await signIn(bobContext, BOB);
+  await bob.goto(threadUrl);
+  const bobCall = bob.getByRole("listitem").filter({ hasText: "bash: echo hello-from-the-agent" });
+  await expect(bobCall.getByRole("button", { name: "Approve" })).toBeVisible();
+  await bobCall.getByRole("button", { name: "Approve" }).click();
+  // The first call wakes the machine; then the answer and the end of the turn.
+  await expect(bob.getByText("said hello from the machine")).toBeVisible({ timeout: BOOT });
+  await expect(bob.getByText("Turn done")).toBeVisible();
+  await bobCall.getByText("Output").click();
+  await expect(bobCall.getByText("hello-from-the-agent", { exact: false }).last()).toBeVisible();
+  await check(bob, "thread-done");
+
+  // Alice's open page followed along, live.
+  await expect(alice.getByText("said hello from the machine")).toBeVisible();
+  await expect(alice.getByRole("textbox", { name: "Message" })).toBeEnabled();
+
+  await alice.goto("/papercuts/acme");
+  await expect(alice.getByRole("heading", { name: "Papercuts" })).toBeVisible();
+  await check(alice, "papercuts");
+  await bobContext.close();
+  await aliceContext.close();
+});

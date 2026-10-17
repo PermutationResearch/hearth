@@ -1,6 +1,36 @@
 # Threads: the built-in agent — plan
 
-Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–5 done.**
+Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–6 done; the live run is below.**
+
+Piece 6 evidence (2026-10-17):
+- **The console stays thin, as you asked:** the spawn, thread and check model, shown as it is, with plain lists and no graphs.
+  - `/machines/{team}/{machine}/threads`: a form to start a thread (task, mode, working directory, an optional check); the machine's threads with state, mode and tokens, subagents marked; and the machine's task graph as a list with ready, blocked and claimed, plus Release for editors.
+  - `/threads/{id}`: the journal, live over SSE (resumes after the last event by `Last-Event-ID`; streamed text is shown while it arrives and replaced by the stored step). Each tool call shows its state, with its output folded; a waiting call has Approve and Deny for editors, and a viewer is told it waits for an editor. Also checks, a subagent's pause, turn endings, mode switch and Cancel for editors, a message box while no turn is open, the parent link and the subagents list.
+  - `/papercuts/{team}` (team members; in the nav): counts, last seen, reopenings, the last detail and thread; team admins resolve with a note.
+  - The machine page links to its threads. Textareas now share the input styling.
+- **Tests:**
+  - 7 new Vitest tests (45 in all): the timeline from a journal (each call's states, including denied and uncertain); a subagent's pause, checks and stops; replays added once, in order; streamed text dropped when the step is stored; and the thread page with a fake EventSource: an editor approves, a viewer gets no buttons and no message box, and text streams.
+  - 5 of 5 red proofs: the steer role, replay de-duplication, dropping streamed text, the denied state, and papercuts as a team section.
+- **`scripts/smoke-threads.sh`: 36 of 36 on a real Firecracker host** (Dex, Postgres, `hearth-control`, the CLI, `hearth-testmodel` with 24 scripted replies). Covered on the real guest:
+  - a thread on a stopped machine wakes it, runs `bash`, edits and reads a file, with one certificate per call naming it;
+  - `ask` pauses an edit; the machine idle-stops while the thread waits; bob approves from the CLI and the call wakes the machine; a denied write is reported to the model and does not run;
+  - `kill -9` of `hearth-control` in the middle of a command, then a restart: the call is uncertain, ran once, the model is told, and the thread carries on to its answer;
+  - an SSE client resuming after seq 3 gets exactly the missing seqs, and `hearth thread attach` shows the whole history over AHP;
+  - two threads use the task graph (#1 closed by the second thread, #2 then ready);
+  - an `edit_file` matching twice and a lost SSH connection (the agent stops `ssh.socket` and `ssh.service`) become papercuts, none from the papercut tool;
+  - the token budget stops a thread with its reason and no model call;
+  - a subagent runs a command on the machine and the parent reads its answer;
+  - 24 ledger rows for 24 requests, the script used up exactly, the provider key found on neither of the 2 machine disks scanned, and `thread.create`, `thread.message`, `tool.approve`, `tool.deny` and `machine.ssh` in the audit log.
+- **`scripts/smoke-console.sh`: 4 of 4** (the existing flow plus the new thread test, at desktop and phone widths, axe on every page). Alice starts a thread in `ask` mode from the console; bob, an editor in his own browser, sees the waiting `bash` call, approves it, watches it wake the machine and run, and reads its output; alice's open page follows live. Screenshots are in `~/hearth-console-e2e/threads-2026-10-17` on the Mac.
+- **Found while testing:**
+  - The control plane's Origin guard rightly refused API calls from Playwright's request client; the test now calls from inside the page, as the console does.
+  - Two bugs in the smoke script itself: a wait that read the state once, and a scripted expectation placed one reply too early.
+  - The VM disk image had grown the Mac's free space down to 1.5 GiB. Deleting the VM's debug build cache (3.5 GB, regenerable), trimming and stopping the VM brought it back to 5.2 GiB.
+- **Not covered by the smoke, and where it is covered instead:**
+  - **Git work** (a subagent's worktree and branch, editing a file in a repository): the guest image has no git, so `tests/subagents.rs` covers it against a real sshd with real git.
+  - **The 400-message prefix property:** `hearth-optchat`'s tests.
+  - **Depth and concurrency limits:** `tests/subagents.rs`.
+  - **An outside tool approved in the browser:** no outside tool exists yet, so the browser approves an `ask`-mode call instead; outside calls are covered by `tests/thread_tools.rs`.
 
 Piece 5 evidence (2026-10-17):
 - **Migration 0009, the task graph (T-D11):**

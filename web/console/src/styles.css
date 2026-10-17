@@ -98,11 +98,13 @@ button.quiet:hover { color: var(--text); background: var(--surface-2); }
 button.danger { background: transparent; color: var(--warn); border-color: var(--warn); }
 button.danger:not(:disabled):hover { background: var(--warn); color: var(--surface); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
-input, select {
+input, select, textarea {
   font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border);
   border-radius: var(--radius); padding: 0.35rem 0.5rem; min-width: 0;
 }
-input[aria-invalid="true"] { border-color: var(--warn); }
+textarea { resize: vertical; }
+textarea:disabled { opacity: 0.6; }
+input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--warn); }
 input.narrow { width: 5rem; }
 .team-switcher select { background: var(--surface-2); }
 .field { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.75rem; flex: 1; min-width: 8rem; }
@@ -174,3 +176,26 @@ dialog::backdrop { background: rgb(0 0 0 / 0.55); }
 .more { margin-top: 0.75rem; }
 td.detail { color: var(--dim); max-width: 28rem; overflow-wrap: anywhere; }
 .add-member { margin-top: 1rem; }
+
+/* Threads */
+.journal { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.journal > li { white-space: pre-wrap; overflow-wrap: anywhere; }
+.j-user { align-self: flex-end; max-width: 85%; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 0.75rem; }
+.j-agent { padding: 0.25rem 0; }
+.j-agent.streaming { color: var(--dim); }
+.j-call { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--idle); border-radius: var(--radius); padding: 0.5rem 0.75rem; white-space: normal; }
+.j-call.call-pending { border-left-color: var(--warn); }
+.j-call.call-running, .j-call.call-approved { border-left-color: var(--busy); }
+.j-call.call-done { border-left-color: var(--ok); }
+.j-call.call-failed, .j-call.call-uncertain, .j-call.call-denied { border-left-color: var(--warn); }
+.j-call-head { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; overflow-wrap: anywhere; }
+.j-call .button-row { margin-top: 0.5rem; }
+.j-note { font-size: 0.9rem; white-space: normal; }
+.j-end { font-size: 0.85rem; color: var(--dim); border-top: 1px dashed var(--border); padding-top: 0.35rem; }
+.j-end.end-failed, .j-end.end-stopped { color: var(--warn); }
+.output { font-family: var(--mono); font-size: 0.8rem; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 20rem; overflow-y: auto; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem; margin: 0.35rem 0 0; }
+.task-list { list-style: none; margin: 0; padding: 0; }
+.task-list li { padding: 0.35rem 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.task-list li:last-child { border-bottom: 0; }
+.papercuts { list-style: none; margin: 0; padding: 0; }
+button.small { font-size: 0.8rem; padding: 0.1rem 0.5rem; }

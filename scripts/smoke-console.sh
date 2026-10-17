@@ -4,6 +4,9 @@
 # Postgres, hearth-control with the embedded console, and a real Firecracker
 # host. Two passes, desktop (1280 px) and phone (375 px). Every page gets an
 # axe scan (WCAG 2.1 A and AA), a no-sideways-scroll check and a screenshot.
+# A second test drives a thread (docs/plans/slice-threads.md, piece 6): alice
+# starts one in `ask` mode and bob approves its command from his browser,
+# with a scripted model (hearth-testmodel) answering.
 #
 #   scripts/smoke-console.sh --kernel vmlinux --rootfs-squashfs ubuntu.squashfs [--out DIR]
 #                            [-- playwright args, e.g. --project phone]
@@ -42,7 +45,19 @@ ALICE_ID=08a8684b-db88-4b73-90a9-3cd1661f5466
 BOB_ID=41331323-6f44-45e6-b3b9-2c4b60c02be5
 e2e_setup_host "$KERNEL" "$SQUASH"
 e2e_start_dex "alice:$ALICE_ID" "bob:$BOB_ID"
-e2e_start_control "$ALICE_ID" "$E2E_HH"
+# The thread test's model: per project, one command and then an answer.
+one='[{"tool_calls":[{"id":"e1","name":"bash","arguments":{"command":"echo hello-from-the-agent"}}]},
+      {"text":"said hello from the machine","expect":"hello-from-the-agent"}]'
+jq -s 'add' <(echo "$one") <(echo "$one") > "$WORK/script.json"
+"$TARGET/release/hearth-testmodel" --script "$WORK/script.json" --listen 127.0.0.1:9177 > "$WORK/testmodel.log" 2>&1 &
+E2E_PIDS+=($!)
+E2E_EXTRA_CONFIG='default_model = "chat"
+
+[[models]]
+name = "chat"
+kind = "openai-compatible"
+base_url = "http://127.0.0.1:9177/v1"
+model = "scripted"' e2e_start_control "$ALICE_ID" "$E2E_HH"
 e2e_enroll_host
 e2e_seed_team
 

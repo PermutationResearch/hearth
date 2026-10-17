@@ -11,9 +11,9 @@ describe("navigation", () => {
   it("lists only pages that have data, and only to people the server shows them to", () => {
     const shown = (c: Parameters<(typeof nav)[number]["show"]>[0]) => nav.filter((n) => n.show(c)).map((n) => n.label);
     expect(shown({}), "without a team").toEqual(["Overview"]);
-    expect(shown({ team: "acme", teamRole: "member" })).toEqual(["Overview", "Machines", "Teams"]);
-    expect(shown({ team: "acme", teamRole: "admin" })).toEqual(["Overview", "Machines", "Teams", "Audit"]);
-    expect(shown({ team: "acme", teamRole: "owner" })).toEqual(["Overview", "Machines", "Teams", "Audit"]);
+    expect(shown({ team: "acme", teamRole: "member" })).toEqual(["Overview", "Machines", "Teams", "Papercuts"]);
+    expect(shown({ team: "acme", teamRole: "admin" })).toEqual(["Overview", "Machines", "Teams", "Papercuts", "Audit"]);
+    expect(shown({ team: "acme", teamRole: "owner" })).toEqual(["Overview", "Machines", "Teams", "Papercuts", "Audit"]);
     expect(accountNav.map((n) => n.label), "browser extension, field notes, HLDD wait for data").toEqual([
       "Security",
       "SSH keys",
@@ -34,6 +34,8 @@ describe("teamSwitchTarget", () => {
   it("keeps the section when switching teams", () => {
     expect(teamSwitchTarget("/teams/acme", "lab")).toBe("/teams/lab");
     expect(teamSwitchTarget("/audit/acme", "lab")).toBe("/audit/lab");
+    expect(teamSwitchTarget("/papercuts/acme", "lab")).toBe("/papercuts/lab");
+    expect(teamSwitchTarget("/threads/0b6f", "lab"), "a thread is not a team page").toBe("/machines/lab");
     expect(teamSwitchTarget("/machines/acme/dev", "lab"), "the other team has no machine dev").toBe("/machines/lab");
     expect(teamSwitchTarget("/account/security", "lab")).toBe("/machines/lab");
     expect(teamSwitchTarget("/", "my team")).toBe("/machines/my%20team");

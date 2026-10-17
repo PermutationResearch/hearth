@@ -10,8 +10,13 @@ import type {
   MachineRole,
   Me,
   Member,
+  Papercut,
   SessionInfo,
+  Task,
   TeamRole,
+  Thread,
+  ThreadMode,
+  ToolCall,
 } from "./types";
 
 export const keys = {
@@ -25,6 +30,11 @@ export const keys = {
   members: (team: string) => ["members", team] as const,
   sessions: ["sessions"] as const,
   certificates: ["certificates"] as const,
+  threads: (team: string, machine: string) => ["threads", team, machine] as const,
+  thread: (id: string) => ["thread", id] as const,
+  toolCalls: (id: string) => ["tool-calls", id] as const,
+  tasks: (team: string, machine: string, all: boolean) => ["tasks", team, machine, all] as const,
+  papercuts: (team: string, all: boolean) => ["papercuts", team, all] as const,
 };
 
 /** The audit endpoint for one page: filters left out when empty, `before`
@@ -212,5 +222,92 @@ export function useCertificates(limit = 100) {
   return useQuery({
     queryKey: [...keys.certificates, limit],
     queryFn: () => api.get<Certificate[]>(`/api/v1/me/certificates?limit=${limit}`),
+  });
+}
+
+// ---- threads (the machine's agent) ----------------------------------------
+
+const threadsPath = (team: string, machine: string) => `${machinePath(team, machine)}/threads`;
+const threadPath = (id: string) => `/api/v1/threads/${p(id)}`;
+
+export function useThreads(team: string, machine: string) {
+  return useQuery({
+    queryKey: keys.threads(team, machine),
+    queryFn: () => api.get<Thread[]>(threadsPath(team, machine)),
+    refetchInterval: (q) => pollEvery(q.state.data?.some((t) => t.state === "running") ?? false),
+  });
+}
+
+export function useThread(id: string) {
+  return useQuery({ queryKey: keys.thread(id), queryFn: () => api.get<Thread>(threadPath(id)) });
+}
+
+export function useToolCalls(id: string) {
+  return useQuery({ queryKey: keys.toolCalls(id), queryFn: () => api.get<ToolCall[]>(`${threadPath(id)}/tool-calls`) });
+}
+
+export interface NewThread {
+  message: string;
+  mode: ThreadMode;
+  workdir?: string;
+  verify?: string;
+}
+
+export function useCreateThread(team: string, machine: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: NewThread) => api.post<Thread>(threadsPath(team, machine), body),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.threads(team, machine) }),
+  });
+}
+
+/** Steering one thread. The live journal shows what each one caused; the
+ * thread's own record (state, mode, tokens) is fetched again. */
+export function useThreadActions(id: string) {
+  const qc = useQueryClient();
+  const settle = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: keys.thread(id) }),
+      qc.invalidateQueries({ queryKey: keys.toolCalls(id) }),
+      qc.invalidateQueries({ queryKey: ["threads"] }),
+    ]);
+  const one = <V,>(fn: (v: V) => Promise<unknown>) => useMutation({ mutationFn: fn, onSettled: settle });
+  return {
+    send: one((text: string) => api.post(`${threadPath(id)}/messages`, { text })),
+    approve: one((call: string) => api.post(`${threadPath(id)}/tool-calls/${p(call)}/approve`)),
+    deny: one((call: string) => api.post(`${threadPath(id)}/tool-calls/${p(call)}/deny`)),
+    cancel: one((_: void) => api.post(`${threadPath(id)}/cancel`)),
+    mode: one((mode: ThreadMode) => api.patch<Thread>(threadPath(id), { mode })),
+  };
+}
+
+export function useTasks(team: string, machine: string, all: boolean) {
+  return useQuery({
+    queryKey: keys.tasks(team, machine, all),
+    queryFn: () => api.get<Task[]>(`${machinePath(team, machine)}/tasks${all ? "?all=true" : ""}`),
+  });
+}
+
+export function useReleaseTask(team: string, machine: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.post(`${machinePath(team, machine)}/tasks/${id}/release`),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["tasks", team, machine] }),
+  });
+}
+
+export function usePapercuts(team: string, all: boolean) {
+  return useQuery({
+    queryKey: keys.papercuts(team, all),
+    queryFn: () => api.get<Papercut[]>(`/api/v1/teams/${p(team)}/papercuts${all ? "?all=true" : ""}`),
+  });
+}
+
+export function useResolvePapercut(team: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, note }: { id: number; note: string }) =>
+      api.post(`/api/v1/teams/${p(team)}/papercuts/${id}/resolve`, { note }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["papercuts", team] }),
   });
 }

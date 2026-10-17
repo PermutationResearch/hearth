@@ -1,0 +1,208 @@
+/** A thread's journal as the page shows it: the person's messages, the
+ * agent's words, each tool call with its state and result, checks, and how
+ * each turn ended. Pure, so it is tested without a browser. */
+import type { ThreadEvent, ThreadState } from "./types";
+
+export type CallStatus =
+  | "queued"
+  | "pending"
+  | "approved"
+  | "running"
+  | "done"
+  | "failed"
+  | "denied"
+  | "uncertain"
+  | "cancelled";
+
+export type Item =
+  | { kind: "user"; seq: number; text: string; at: number }
+  | { kind: "agent"; seq: number; text: string }
+  | {
+      kind: "call";
+      seq: number;
+      id: string;
+      tool: string;
+      args: unknown;
+      status: CallStatus;
+      output?: string;
+    }
+  | { kind: "verify"; seq: number; command: string; passed: boolean; output: string; exit?: number | null }
+  | { kind: "waiting"; seq: number; agent: string; title: string; call: string; what: string }
+  | { kind: "end"; seq: number; outcome: "completed" | "failed" | "cancelled" | "stopped"; reason?: string }
+  | { kind: "note"; seq: number; text: string };
+
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+
+/** One line saying what a call does: the command, or the file. */
+export function describeCall(tool: string, args: unknown): string {
+  const a = (args ?? {}) as Record<string, unknown>;
+  const detail =
+    tool === "bash"
+      ? str(a.command)
+      : ["read_file", "write_file", "edit_file"].includes(tool)
+        ? str(a.path)
+        : JSON.stringify(args ?? {});
+  return `${tool}: ${detail.split("\n")[0]}`;
+}
+
+export function timeline(events: ThreadEvent[]): Item[] {
+  const items: Item[] = [];
+  const calls = new Map<string, Extract<Item, { kind: "call" }>>();
+  const call = (id: string) => calls.get(id);
+  for (const e of events) {
+    const p = e.payload;
+    switch (e.kind) {
+      case "user.message":
+        items.push({ kind: "user", seq: e.seq, text: str(p.text), at: e.at_unix });
+        break;
+      case "assistant.message": {
+        if (str(p.text).trim()) items.push({ kind: "agent", seq: e.seq, text: str(p.text) });
+        const asked = Array.isArray(p.tool_calls) ? (p.tool_calls as Record<string, unknown>[]) : [];
+        for (const c of asked) {
+          let args: unknown = c.arguments;
+          if (typeof args === "string") {
+            try {
+              args = JSON.parse(args);
+            } catch {
+              // shown as sent
+            }
+          }
+          const item: Extract<Item, { kind: "call" }> = {
+            kind: "call",
+            seq: e.seq,
+            id: str(c.id),
+            tool: str(c.name),
+            args,
+            status: "queued",
+          };
+          calls.set(item.id, item);
+          items.push(item);
+        }
+        break;
+      }
+      case "tool.pending": {
+        const c = call(str(p.call_id));
+        if (c) c.status = "pending";
+        break;
+      }
+      case "tool.approved": {
+        const c = call(str(p.call_id));
+        if (c) c.status = "approved";
+        break;
+      }
+      case "tool.denied": {
+        const c = call(str(p.call_id));
+        if (c) c.status = "denied";
+        break;
+      }
+      case "tool.started": {
+        const c = call(str(p.call_id));
+        if (c) c.status = "running";
+        break;
+      }
+      case "tool.result": {
+        const c = call(str(p.call_id));
+        if (!c) break;
+        c.output = str(p.output);
+        if (p.denied === true) c.status = "denied";
+        else {
+          const state = str(p.state);
+          c.status = (["done", "failed", "uncertain", "cancelled"].includes(state)
+            ? state
+            : p.is_error === true
+              ? "failed"
+              : "done") as CallStatus;
+        }
+        break;
+      }
+      case "verify.failed":
+      case "verify.passed":
+        items.push({
+          kind: "verify",
+          seq: e.seq,
+          command: str(p.command),
+          passed: e.kind === "verify.passed",
+          output: str(p.output),
+          exit: typeof p.exit === "number" ? p.exit : null,
+        });
+        break;
+      case "agent.waiting":
+        items.push({
+          kind: "waiting",
+          seq: e.seq,
+          agent: str(p.agent),
+          title: str(p.title),
+          call: str(p.call_id),
+          what: describeCall(str(p.tool), p.arguments),
+        });
+        break;
+      case "turn.completed":
+        items.push({ kind: "end", seq: e.seq, outcome: "completed" });
+        break;
+      case "turn.failed":
+        items.push({ kind: "end", seq: e.seq, outcome: "failed", reason: str(p.error) });
+        break;
+      case "turn.cancelled":
+        items.push({ kind: "end", seq: e.seq, outcome: "cancelled" });
+        break;
+      case "turn.stopped":
+        items.push({ kind: "end", seq: e.seq, outcome: "stopped", reason: str(p.reason) });
+        break;
+      case "turn.resumed":
+        items.push({ kind: "note", seq: e.seq, text: "The control plane restarted; the turn carried on." });
+        break;
+      case "thread.mode":
+        items.push({ kind: "note", seq: e.seq, text: `Mode set to ${str(p.mode)}.` });
+        break;
+      case "thread.budget":
+        items.push({
+          kind: "note",
+          seq: e.seq,
+          text: p.token_budget == null ? "Token budget removed." : `Token budget set to ${String(p.token_budget)}.`,
+        });
+        break;
+    }
+  }
+  return items;
+}
+
+/** What a page keeps of a live thread: the journal so far, and the model's
+ * text while it streams (dropped once the step is stored). */
+export interface Live {
+  events: ThreadEvent[];
+  streaming: string;
+}
+
+export const emptyLive: Live = { events: [], streaming: "" };
+
+/** Add a stored event; one already held (a replay after reconnecting) is
+ * ignored, so the journal stays in seq order without gaps or repeats. */
+export function addEvent(live: Live, e: ThreadEvent): Live {
+  if (live.events.some((x) => x.seq === e.seq)) return live;
+  const events = [...live.events, e].sort((a, b) => a.seq - b.seq);
+  return { events, streaming: e.kind === "assistant.message" ? "" : live.streaming };
+}
+
+export function addDelta(live: Live, text: string): Live {
+  return { ...live, streaming: live.streaming + text };
+}
+
+/** The newest seq held, to resume after. */
+export function lastSeq(live: Live): number {
+  return live.events.length ? live.events[live.events.length - 1].seq : 0;
+}
+
+export const THREAD_STATE: Record<ThreadState, { label: string; tone: "ok" | "idle" | "busy" | "warn" }> = {
+  idle: { label: "Idle", tone: "idle" },
+  running: { label: "Working", tone: "busy" },
+  waiting_approval: { label: "Waits for you", tone: "warn" },
+  waiting_budget: { label: "Out of budget", tone: "warn" },
+  paused_access: { label: "Paused: no access", tone: "warn" },
+  failed: { label: "Failed", tone: "warn" },
+  stopped: { label: "Stopped", tone: "idle" },
+};
+
+/** Whether a person can send a message now. */
+export function acceptsMessages(state: ThreadState): boolean {
+  return state === "idle" || state === "paused_access" || state === "failed" || state === "stopped";
+}
