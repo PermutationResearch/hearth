@@ -1,6 +1,6 @@
 # Threads: the built-in agent — plan
 
-Status: **approved 2026-10-17 (T-D1 to T-D5 as written); pieces 0–2 done.**
+Status: **approved 2026-10-17 (T-D1 to T-D5 as written); pieces 0–2 done. Revised 2026-10-17, awaiting your OK: T-D4 (default `auto` inside the machine, `ask` for what leaves it), and new T-D11 (task graph), T-D12 (papercuts) and a later learn-skills job.**
 
 Piece 2 evidence (2026-10-17):
 - Migration 0006:
@@ -75,11 +75,13 @@ A person starts a thread on one of their machines from the CLI or the browser an
 
 **Done means:** `scripts/smoke-threads.sh` passes in the dev VM against Dex, Postgres, `hearth-control` and a real Firecracker host, with a scripted model server (so every run is the same) and, separately, one live run against a real provider or a self-hosted model:
 - alice starts a thread on a **stopped** machine; it wakes the machine, runs `bash`, and edits a file in a repo;
-- in `ask` mode a tool call pauses; bob, attached from a browser, sees the pending call and approves it, and it runs; a denied call is reported to the model and does not run;
+- in the default mode the agent's commands and edits run without pausing. A tool marked outside (a test fixture; the real ones come with Repos) pauses: bob, attached from a browser, sees the pending call and approves it, and it runs. In `ask` mode an edit pauses too. A denied call is reported to the model and does not run;
 - alice's client disconnects; the thread waits for approval; the machine idle-stops; after approval the next tool call wakes it;
 - `hearth-control` is killed in the middle of a tool call and restarted: the call is marked **uncertain**, is not run again, and the model is told so; the thread continues;
 - a client reconnects with its last sequence number and receives exactly the events it missed; its rebuilt history equals the stored journal;
 - a subagent works in its own worktree and commits on its own branch; the parent reads its result; the depth and concurrency limits refuse a third level and a fifth child;
+- a thread adds two tasks, one blocking the other. A second thread on the same machine sees only the unblocked one as ready, claims it and closes it; the other becomes ready. The graph outlives both threads;
+- a forced SSH failure and an `edit_file` with two matches show up as papercuts with their counts, without the agent calling `papercut`;
 - a scripted 400-message thread keeps OptChat's view under 128,000 bytes, and between batch reductions every request starts with the byte-identical prefix of the one before;
 - every model call has a ledger row; a thread over its token budget stops with a clear message;
 - `grep` over the machine's disk finds no provider key;
@@ -92,7 +94,9 @@ In:
 - the built-in agent on the lifted Company OS agent chain;
 - OptChat memory for threads (the Rust core, changed as below);
 - tools that run inside the machine: `bash`, `read_file`, `write_file`, `edit_file`, plus OptChat's `zoom` and `date`;
-- approvals (the pause-and-continue pattern) and the per-thread mode;
+- approvals (the pause-and-continue pattern), the per-thread mode, and tools declared inside or outside the machine;
+- a task graph per machine, as agent tools (T-D11);
+- papercuts: an agent tool and automatic capture of platform friction (T-D12);
 - subagents as child threads, optionally in git worktrees;
 - a model client in the control plane with a ledger and per-thread budgets;
 - an AHP host subset for clients; `hearth thread …` in the CLI; a Threads page in the console.
@@ -102,7 +106,9 @@ Out (later):
 - team and user budgets beyond a per-thread cap (with the gateway);
 - agent profiles as Lisp-kernel data and approved self-updates (Bots/Orbs slice; this slice only records a profile digest per thread);
 - children on cloned machines, fork-from-step, fan-out with a winner (Orbs slice);
-- repos from forges, credential helpers (Repos slice). In this slice the agent works in whatever is already on the machine.
+- repos from forges, credential helpers (Repos slice). In this slice the agent works in whatever is already on the machine;
+- per-machine egress settings (with host networking);
+- learning skills from a repo's history (see "After this slice").
 
 ## Decisions
 
@@ -127,8 +133,23 @@ Out (later):
 - **Gate:** copy `docs/company-os/optchat.v1.conformance.json` and its two replays (`ranking_matches_the_reference_fixture`, `the_view_replays_the_reference_scenario`). The port is not done until both pass unchanged.
 - **Request shape:** `[system] [view + the new user message] [this run's steps]`, where a run is one task message and the model calls and tool calls that answer it. The run's messages enter the log when the run ends. The ledger's cache-read tokens then measure whether the cache really hits, which Company OS never measured.
 
-**T-D4 (needs your OK). Approvals pause the thread; nothing runs until a person decides.** This is the pi-durable pattern.
-- Each thread has a mode: **`ask`** (every tool call that changes something waits for approval; `read_file`, `zoom` and `date` never do) or **`auto`** (calls run and are recorded). Default `ask`. Only a person with `editor` on the machine changes the mode; the agent cannot.
+**T-D4 (revised 2026-10-17, needs your OK). Work inside the machine runs; anything that leaves it asks first.** Approvals still pause the thread (the pi-durable pattern). What changed is which calls pause by default.
+- Every tool is declared **inside** or **outside**.
+  - *Inside*: the effect stays on the thread's machine or in Hearth's own records of the thread. This covers `bash`, `read_file`, `write_file`, `edit_file`, `zoom`, `date`, the task tools (T-D11), `papercut` (T-D12) and subagents on the same machine (T-D7).
+  - *Outside*: the effect leaves the machine through something Hearth holds or pays for. Examples: pushing or opening a pull request with a forge credential, sending a message, spending past the thread's budget, starting a clone. These arrive with the Repos and Orbs slices; none exists in this slice, so the tests register one to prove the rule.
+- Each thread has a mode:
+  - **`auto`** (the default): inside calls run without asking and are recorded; outside calls pause for approval.
+  - **`ask`**: every call that changes something pauses. Reads, `zoom`, `date`, `task_ready` and `task_show` never do.
+  - Only a person with `editor` on the machine changes the mode; the agent cannot.
+- Why the default changed:
+  - The machine is the boundary. It holds no provider keys and no forge credentials (DESIGN D8, D9), and its disk can be cloned or snapshotted before risky work.
+  - Asking before every command is the friction that makes people approve without reading, and makes the agent work against the grain.
+  - What needs a person is what leaves the machine.
+- What `auto` does not stop: `bash` can reach the network, so an agent misled by a prompt injection could send what is on the machine (the code, its data) elsewhere. The responses:
+  - no credentials on machines;
+  - every command journaled and audited;
+  - `ask` available per thread;
+  - a per-machine egress setting (`open` by default, `restricted` to an allowlist, or `none`) for locked-down work. That setting comes with host networking, not in this slice. Locking down is opt-in, not the default.
 - A paused call is stored as `pending_approval`; the scheduler ends the model loop there and the thread waits, holding no machine and no process. When a person approves (console button, `hearth thread approve`, or AHP `chat/toolCallConfirmed`), the stored call runs exactly once and the loop continues. A denial is returned to the model as the tool result.
 - Approvers need `editor` on the machine. The first decision wins; later ones are refused.
 - A call that was **running** when the control plane stopped becomes **uncertain**: it is never re-run, and the model is told the result is unknown and should check the machine's state. (The lifted chain's `ToolExecutionJournal` has exactly this `admit → Execute | Replay | ReconciliationRequired` seam; Hearth implements it on Postgres.)
@@ -164,6 +185,44 @@ Out (later):
 - A thread is executed under a row lease, so a restarted (or, later, a second) control plane never runs it twice.
 - On start: a model call in flight is issued again (both attempts are in the ledger); a tool call in flight becomes uncertain (T-D4); a thread waiting on approval or a person simply keeps waiting.
 
+**T-D11 (needs your OK). A task graph per machine, as agent tools: progress kept outside the context window.** It takes the shape of Beads but is built in.
+- **Scope:** one graph per machine, because a machine is where a project lives.
+  - Every thread on the machine sees it, subagents included, and so does everyone with `viewer` access.
+  - Tasks outlive the threads that made them, so a fresh thread picks up where the last one left off.
+- **Tools** (all *inside*):
+  - `task_add(title, detail?, blocked_by?, parent?)`;
+  - `task_ready()`: open tasks whose blockers are all closed, oldest first, that are unclaimed or claimed by this thread;
+  - `task_claim(id)`;
+  - `task_close(id, outcome, note)`, where outcome is `done` or `dropped` and the note says what verified it;
+  - `task_show(id)`.
+  - Links are `blocks` and `parent` only.
+- **Readiness is computed when read**, from the links, never stored. Beads 1.3.1 fixed a bug where a stored "blocked" flag hid ready work.
+- **Claims:** a claim belongs to a thread until it closes the task or a person releases it. A claim held by a stopped or failed thread is shown as stale, and another thread may take it over. `task_claim` refuses a task held by a running thread and names that thread.
+- **History:** `task_events` is append-only (created, claimed, released, closed), so the console can show progress.
+- **Not adopted:**
+  - Beads itself: its storage is Dolt only, it has 1,051 open issues, and an open P0 concerns synced configuration redirecting credentials.
+  - The governance Company OS built around it: 17 scripts and a 161-line operations doc.
+  - Teams that use `bd` in their repos can still install it on their machines; there it is just a program.
+
+**T-D12 (needs your OK). Papercuts: friction is recorded without the agent having to remember to.** The point is a list of surfaces to sand down (the image, a tool, the docs), not more prompt rules.
+- **The agent's tool:** `papercut(summary, category, detail?)` (*inside*), for what it notices: misleading docs, a confusing error, a missing tool. Categories are `tool`, `environment`, `docs`, `access`, `model` and `other`.
+- **Automatic capture** costs the model nothing. It comes from what the control plane already sees:
+  - a tool runner failure (SSH, waking the machine, a timeout);
+  - a refused or denied call;
+  - `edit_file` matching zero or several places;
+  - output cut at the cap;
+  - a model error;
+  - a compressor fallback;
+  - a budget stop;
+  - a call left uncertain by a restart.
+  - A command that merely fails is not captured: a failing test is work, not friction.
+- **Storage** is per team:
+  - `papercuts`: deduplicated by kind and normalized summary, with a count and when it was last seen;
+  - `papercut_occurrences`: append-only, linked to the thread, journal seq and machine.
+  - Detail is capped at 2,000 characters and holds the error line, never the tool's output.
+- **Resolution:** a team admin resolves a papercut with a note on the fix; a recurrence afterwards reopens it. The console inbox comes in piece 6.
+- Adapted from Company OS's papercut ledger (`docs/company-os/PAPERCUTS.md`): the contract, not the code.
+
 ## Data model (Postgres, migration 0006)
 
 - `threads`: id, team, machine, started_by, parent_thread_id, depth, title, model, mode (`ask`/`auto`), state (`idle`, `running`, `waiting_approval`, `waiting_budget`, `paused_access`, `failed`, `stopped`), working directory, worktree branch, token budget, profile digest, lease owner and expiry, created and updated times.
@@ -171,7 +230,16 @@ Out (later):
 - `thread_tool_calls`: (thread, call id), tool, arguments, state (`proposed` → `pending_approval` → `approved`/`denied` → `running` → `done`/`failed`/`uncertain`), decided by and when, result, started and finished times. Transitions enforced by a trigger.
 - `thread_memory_log`, `thread_memory_nodes` (insert-only), `thread_memory_view` (parts, batch target): OptChat per thread.
 - `model_calls`: the ledger (T-D8).
-- New audit actions: `thread.create`, `thread.message`, `thread.mode`, `thread.cancel`, `tool.approve`, `tool.deny`, `tool.exec` (with a digest of the command, not its output).
+- Piece 3's migration (0007):
+  - sets the `threads.mode` default to `auto` (0006 created it as `ask`);
+  - adds `thread_tool_calls` and each tool's `inside`/`outside` class;
+  - adds `papercuts` and `papercut_occurrences` (T-D12).
+- Piece 5's migration adds `machine_tasks`, `task_links` and `task_events` (T-D11). The `task_events` table is append-only.
+- New audit actions:
+  - `thread.create`, `thread.message`, `thread.mode`, `thread.cancel`;
+  - `tool.approve`, `tool.deny`, `tool.exec` (with a digest of the command, not its output);
+  - `task.release` (a person releasing a claim);
+  - `papercut.resolve`.
 
 ## Authorization (added to `authorize()` with table tests)
 
@@ -180,7 +248,11 @@ Out (later):
 | `thread.view`, attach | `viewer` on the machine |
 | `thread.create`, `thread.message`, `thread.cancel`, `tool.approve`, `tool.deny` | `editor` on the machine |
 | `thread.mode` | `editor`; never the agent |
-| tool execution | the thread's starter still `editor` (checked per call) |
+| tool execution, task tools, `papercut` | the thread's starter still `editor` (checked per call) |
+| viewing a machine's tasks | `viewer` on the machine |
+| `task.release` | `editor` on the machine |
+| viewing papercuts | team member |
+| `papercut.resolve` | team admin |
 
 ## Pieces of work
 
@@ -189,10 +261,14 @@ One at a time; each ends with its tests passing and every new guard proven red.
 0. **Lift and harness.** Copy the agent crates (T-D6), prune, compile in the VM. Add a scripted model server for tests: OpenAI-compatible and Anthropic streaming, replies chosen by a script, records every request.
 1. **`hearth-optchat`.** Port the core with the four changes (T-D3). Tests: the two fixture replays; prefix stability over a scripted 400-message run; a summary that fails ten times becomes the fallback cut and never changes; the view persists across a reload with identical bytes.
 2. **Thread journal, model client, ledger.** Chat-only threads (no tools) over HTTP: create, message, stream the answer, cancel, budget stop, restart recovery for an in-flight model call.
-3. **Tools in the machine and approvals.** SSH tool runner (T-D2), `ensure_running`, timeouts and process-group kill, the four tools, modes and the pause-and-continue flow (T-D4), uncertain calls after a restart, per-call access check, idle interplay (T-D9).
+3. **Tools in the machine, approvals and papercuts.**
+   - The SSH tool runner (T-D2), `ensure_running`, timeouts and process-group kill, and the four tools.
+   - Inside and outside tools, the modes with `auto` as the default, and the pause-and-continue flow (T-D4).
+   - Uncertain calls after a restart, the per-call access check, and idle interplay (T-D9).
+   - The `papercut` tool and automatic capture (T-D12).
 4. **AHP host subset and CLI.** T-D5; `hearth thread new <team>/<machine> "<task>"`, `attach`, `approve`, `deny`, `mode`, `cancel`, `list`. Test: reconnect from every sequence number in a recorded thread gives the same history.
-5. **Subagents and worktrees.** T-D7, with the limits.
-6. **Console Threads page and the smoke.** Thread list per machine and team, live view with streaming, pending approvals with approve and deny, mode switch. `scripts/smoke-threads.sh` for the "done means" list, plus the console's Playwright flow extended to approve a call from the browser.
+5. **Subagents, worktrees and the task graph.** T-D7 with its limits, and T-D11. Children claim tasks from their parent's machine graph.
+6. **Console Threads page and the smoke.** Thread list per machine and team, live view with streaming, pending approvals with approve and deny, mode switch; a machine's task graph; the team's papercut inbox. `scripts/smoke-threads.sh` for the "done means" list, plus the console's Playwright flow extended to approve a call from the browser.
 
 Then one **live run** against a real provider or a self-hosted model, recording turns, tool calls, cost and the cache-read share. It is reported, not gated (real models are not deterministic).
 
@@ -202,7 +278,9 @@ Then one **live run** against a real provider or a self-hosted model, recording 
 |---|---|
 | The lifted chain is large (about 21,000 lines) for what the slice uses | Prune at step 0; keep only what a test exercises; record what was dropped |
 | AHP is young (spec two weeks old, many open issues) | Small host subset in one module; pin the version; own types if `ahp-types` does not hold up |
-| Prompt injection through tool output (a README telling the agent to exfiltrate) | `ask` is the default; machines hold no provider keys or forge credentials; the agent cannot change its own mode |
+| Prompt injection through tool output (a README telling the agent to exfiltrate), with `auto` as the default (T-D4) | Machines hold no provider keys or forge credentials; anything that leaves through Hearth asks first; every command is journaled; `ask` per thread; opt-in egress settings later. Code on the machine can still be sent out by `bash` until egress settings exist: an accepted risk, stated here |
+| Automatic papercut capture turns into noise | Only platform friction is captured, never a merely failing command; deduplicated with counts; resolving needs a note |
+| The task graph grows into ceremony (as the Beads wrapping did in Company OS) | Five tools and two link types; no gates, no sync, no external store; a test fails if a tool is added without a plan change |
 | Our own compressor prompts summarise worse than the gist's | The live run reports `zoom` use and summary sizes; a summary-quality eval is a follow-up, not part of this gate |
 | Cache hits never measured anywhere before | Ledger records cache-read tokens; the scripted test proves byte-stable prefixes; the live run reports the real share |
 | SSH per tool call adds latency | Measure in the smoke; reuse one connection per thread (ControlMaster) if it matters; vsock daemon is the fallback |
@@ -210,5 +288,24 @@ Then one **live run** against a real provider or a self-hosted model, recording 
 
 ## Needs from you
 
-1. OK or changes on T-D1 (threads before the gateway), T-D2 (tools over SSH), T-D3 (OptChat changes), T-D4 (approvals, default `ask`) and T-D5 (our own AHP host subset).
+1. OK or changes on the revised T-D4 (`auto` inside the machine, `ask` for what leaves it) and the new T-D11 (task graph) and T-D12 (papercuts). T-D1 to T-D3 and T-D5 were approved as written.
 2. For the live run: an API key you want used, or a self-hosted model to point at. (The Ollama model store is on the LaCie drive, so it needs to be mounted.)
+
+## After this slice: learning skills from a team's own repo (not built here)
+
+The aim is to make the agent better at one team's repo, from that repo's history, inside the installation. No traces leave it, so this is per installation, not pooled across customers.
+
+How it would work, as a job that runs on a Hearth machine:
+1. **Tasks.** Mine verifiable bug-fix tasks from the repo's history: commits with tests, as gskill's SWE-smith step does. Add the machine's closed tasks whose note records how they were verified (T-D11).
+2. **Rollouts on clones.** Run each attempt on a clone of the machine, isolated, in parallel and metered, instead of in Docker containers.
+3. **Optimize.** GEPA's `optimize_anything` proposes a skill text from pass/fail results, test output and traces. The tests on the clone are the evaluator. GEPA is MIT, currently 0.1.4; pin it, since 0.x releases broke things.
+4. **Activate with a person.** The result is a proposed skill for the machine's agent profile. It goes live only after a verified re-run and a person's approval: the approved self-update pattern, and Company OS's trace-to-skill promotion contract.
+
+Before it can be built:
+- tools and verification (this slice);
+- the keyless gateway, so the job's model calls are metered;
+- agent profiles as data (the Bots/Orbs slice);
+- clones for threads (Orbs).
+
+The same loop could later tune the memory summary prompts and the tool descriptions, once each has an evaluator. It is GEPA's small number of rollouts that makes it fit a single installation: its paper reports up to 35 times fewer rollouts than GRPO. The gskill results so far are self-reported on two or three repos (CAIS 2026 demo), so measure here before believing them. gskill defaults to 600 rollouts, so the job needs its own budget in the ledger.
+
