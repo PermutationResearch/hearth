@@ -57,10 +57,11 @@ pub enum Action {
     SetThreadMode,
     ViewPapercuts,
     ResolvePapercut,
+    ReleaseTask,
 }
 
 impl Action {
-    pub const ALL: [Action; 24] = [
+    pub const ALL: [Action; 25] = [
         Action::CreateTeam,
         Action::EnrollHost,
         Action::ViewTeam,
@@ -85,6 +86,7 @@ impl Action {
         Action::SetThreadMode,
         Action::ViewPapercuts,
         Action::ResolvePapercut,
+        Action::ReleaseTask,
     ];
 
     pub fn name(self) -> &'static str {
@@ -113,6 +115,7 @@ impl Action {
             Action::SetThreadMode => "thread.mode",
             Action::ViewPapercuts => "papercut.view",
             Action::ResolvePapercut => "papercut.resolve",
+            Action::ReleaseTask => "task.release",
         }
     }
 }
@@ -156,7 +159,8 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         | Action::CancelThread
         | Action::ApproveTool
         | Action::DenyTool
-        | Action::SetThreadMode => machine_at_least(subject, MachineRole::Editor),
+        | Action::SetThreadMode
+        | Action::ReleaseTask => machine_at_least(subject, MachineRole::Editor),
         Action::Resize | Action::Clone | Action::Share | Action::Configure | Action::Delete => {
             machine_at_least(subject, MachineRole::Owner)
         }

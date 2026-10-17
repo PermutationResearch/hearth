@@ -62,6 +62,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "machine_event_order",
         sql: include_str!("../migrations/0008_machine_event_order.sql"),
     },
+    Migration {
+        version: 9,
+        name: "tasks",
+        sql: include_str!("../migrations/0009_tasks.sql"),
+    },
 ];
 
 /// Any key works; it only has to be the same for every control plane process

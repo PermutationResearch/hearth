@@ -60,6 +60,24 @@ pub(super) async fn insert_event(
     Ok(event_from_row(&row))
 }
 
+/// Count tokens against the thread and every thread it is a subagent of
+/// (T-D7: a subagent spends from its parent's budget). Rows are updated
+/// child first, before any journal append in the transaction, so this never
+/// waits while holding a machine's event counter.
+pub(super) async fn add_usage(client: &impl GenericClient, id: Uuid, tokens: i64) -> Result<()> {
+    client
+        .execute(
+            "WITH RECURSIVE chain AS (
+                 SELECT id, parent_thread_id FROM threads WHERE id = $1
+                 UNION ALL
+                 SELECT t.id, t.parent_thread_id FROM threads t JOIN chain c ON t.id = c.parent_thread_id)
+             UPDATE threads SET tokens_used = tokens_used + $2 WHERE id IN (SELECT id FROM chain)",
+            &[&id, &tokens],
+        )
+        .await?;
+    Ok(())
+}
+
 /// The columns [`event_from_row`] reads, in order.
 pub(super) const EVENT_COLUMNS: &str =
     "seq, extract(epoch FROM at)::bigint, actor_kind, actor_user, kind, payload, machine_seq";

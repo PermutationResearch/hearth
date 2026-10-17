@@ -28,6 +28,7 @@ pub mod secret;
 pub mod service;
 pub mod sshca;
 pub mod sshexec;
+pub mod tasks;
 pub mod threads;
 pub mod tls;
 pub mod tools;

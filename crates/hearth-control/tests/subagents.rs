@@ -1,0 +1,404 @@
+//! Subagents (Threads plan piece 5, T-D7): child threads on the same
+//! machine, started by the agent's own tool calls, with limits, a shared
+//! budget, approvals that show in the parent, and optional git worktrees.
+//! Scripts stay deterministic by having the parent wait on its child.
+
+mod common;
+
+use std::process::Command;
+use std::time::Duration;
+
+use common::agent::{World, world};
+use hearth_testmodel::Reply;
+use serde_json::{Value, json};
+
+async fn children(w: &World, parent: &str) -> Vec<Value> {
+    let (_, threads) = w
+        .call(
+            &w.alice,
+            "GET",
+            "/api/v1/teams/acme/machines/dev/threads",
+            None,
+        )
+        .await;
+    threads
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|t| t["parent_thread_id"] == parent)
+        .cloned()
+        .collect()
+}
+
+fn output(results: &[Value], call: &str) -> String {
+    results
+        .iter()
+        .find(|r| r["call_id"] == call)
+        .unwrap_or_else(|| panic!("no result for {call}: {results:?}"))["output"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+#[tokio::test]
+async fn a_subagent_does_its_part_and_reports_back() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "s1",
+                "spawn_agent",
+                json!({"task": "count the files", "title": "counter", "wait": true}),
+            ),
+            Reply::text("there are 3 files").expecting("count the files"),
+            Reply::text("the subagent counted 3 files").expecting("there are 3 files"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let parent = w.start("how many files?", json!({"mode": "ask"})).await;
+    assert_eq!(
+        w.settled(&parent).await["state"],
+        "waiting_approval",
+        "in ask, spawning waits"
+    );
+    assert_eq!(
+        w.decide(&w.alice, &parent, "s1", "approve").await,
+        axum::http::StatusCode::ACCEPTED
+    );
+    let thread = w.settled(&parent).await;
+    assert_eq!(thread["state"], "idle", "{thread}");
+    let kids = children(&w, &parent).await;
+    assert_eq!(kids.len(), 1);
+    let child = &kids[0];
+    assert_eq!(child["title"], "counter");
+    assert_eq!(child["depth"], 1);
+    assert_eq!(child["mode"], "ask", "inherits the parent's mode");
+    assert_eq!(
+        child["started_by"], thread["started_by"],
+        "acts as the same person"
+    );
+    assert_eq!(child["workdir"], thread["workdir"]);
+    assert_eq!(child["state"], "idle");
+    let report = output(&w.results(&parent).await, "s1");
+    assert!(
+        report.contains("It finished") && report.contains("there are 3 files"),
+        "{report}"
+    );
+
+    let client = w.h.db.connect().await;
+    let audited: i64 = client
+        .query_one(
+            "SELECT count(*) FROM audit_events WHERE action = 'thread.create' AND detail->>'parent' = $1",
+            &[&parent],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(
+        audited, 1,
+        "the child's creation is audited with its parent"
+    );
+}
+
+#[tokio::test]
+async fn subagents_spend_from_the_parents_budget() {
+    let usage = hearth_testmodel::Usage {
+        input_tokens: 2000,
+        output_tokens: 10,
+        cache_read_tokens: 0,
+        cache_write_tokens: 0,
+    };
+    let w = world(
+        vec![
+            Reply::tool(
+                "s1",
+                "spawn_agent",
+                json!({"task": "expensive work", "wait": true}),
+            ),
+            // The child's first step spends past the parent's budget...
+            Reply::tool("t1", "task_ready", json!({})).with_usage(usage),
+            // ...so neither asks again.
+            Reply::text("never asked"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let parent = w.start("delegate", json!({"token_budget": 1000})).await;
+    let thread = w.settled(&parent).await;
+    assert_eq!(thread["state"], "waiting_budget", "{thread}");
+    assert_eq!(
+        thread["tokens_used"], 2010,
+        "the child's tokens count here too"
+    );
+    let child = &children(&w, &parent).await[0];
+    assert_eq!(child["tokens_used"], 2010);
+    assert_eq!(
+        child["state"], "waiting_budget",
+        "the child stops at its parent's budget"
+    );
+    assert_eq!(
+        w.chat.remaining(),
+        1,
+        "the parent stopped before another model call"
+    );
+}
+
+#[tokio::test]
+async fn at_most_four_run_at_once() {
+    let slow = || Reply::text("finished slowly ".repeat(10)).slow(40);
+    let mut script =
+        vec![
+            ["a", "b", "c", "d", "e"]
+                .iter()
+                .fold(Reply::default(), |reply, name| {
+                    reply.and_tool(
+                        format!("s-{name}"),
+                        "spawn_agent",
+                        json!({"task": format!("part {name}"), "title": *name}),
+                    )
+                }),
+        ];
+    // Four children and the parent's next step, in whatever order they ask.
+    script.extend((0..5).map(|_| slow()));
+    let w = world(script, Duration::from_secs(30)).await;
+    let parent = w.start("split it up", json!({})).await;
+    w.settled(&parent).await;
+    let results = w.results(&parent).await;
+    for name in ["a", "b", "c", "d"] {
+        assert!(output(&results, &format!("s-{name}")).starts_with("Started subagent"));
+    }
+    let refused = output(&results, "s-e");
+    assert!(
+        refused.contains("4 subagents are already running"),
+        "{refused}"
+    );
+    assert_eq!(children(&w, &parent).await.len(), 4);
+}
+
+#[tokio::test]
+async fn subagents_nest_two_levels_deep() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "p1",
+                "spawn_agent",
+                json!({"task": "level one", "title": "one", "wait": true}),
+            ),
+            Reply::tool(
+                "c1",
+                "spawn_agent",
+                json!({"task": "level two", "title": "two", "wait": true}),
+            )
+            .expecting("level one"),
+            Reply::tool(
+                "g1",
+                "spawn_agent",
+                json!({"task": "level three", "title": "three"}),
+            )
+            .expecting("level two"),
+            Reply::text("did it myself").expecting("nest at most 2 levels deep"),
+            Reply::text("two is done").expecting("did it myself"),
+            Reply::text("all done").expecting("two is done"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let parent = w.start("go deep", json!({})).await;
+    assert_eq!(w.settled(&parent).await["state"], "idle");
+    let one = &children(&w, &parent).await[0];
+    let two = &children(&w, one["id"].as_str().unwrap()).await[0];
+    assert_eq!(two["depth"], 2);
+    assert!(children(&w, two["id"].as_str().unwrap()).await.is_empty());
+    assert_eq!(w.chat.remaining(), 0);
+}
+
+#[tokio::test]
+async fn a_subagents_approval_shows_in_its_parent_and_it_can_be_stopped_and_steered() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "p1",
+                "spawn_agent",
+                json!({"task": "ship the build", "title": "shipper", "wait": true}),
+            ),
+            Reply::tool("d1", "deploy", json!({"env": "prod"})).expecting("ship the build"),
+            Reply::text("shipper waits for you")
+                .expecting("waits for a person to allow a deploy call"),
+            // Second turn: stop it, then steer it and wait.
+            Reply::tool("l1", "list_agents", json!({})).and_tool(
+                "x1",
+                "stop_agent",
+                json!({"id": "shipper"}),
+            ),
+            Reply::tool(
+                "t1",
+                "steer_agent",
+                json!({"id": "shipper", "message": "skip the deploy"}),
+            )
+            .and_tool(
+                "r1",
+                "agent_result",
+                json!({"id": "shipper", "wait_secs": 30}),
+            ),
+            Reply::text("skipped it").expecting("skip the deploy"),
+            Reply::text("shipper skipped the deploy").expecting("skipped it"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let parent = w.start("ship it", json!({})).await;
+    assert_eq!(w.settled(&parent).await["state"], "idle");
+    let child = children(&w, &parent).await[0].clone();
+    let child_id = child["id"].as_str().unwrap().to_owned();
+    assert_eq!(child["state"], "waiting_approval");
+    let waiting: Vec<Value> = w
+        .events(&parent)
+        .await
+        .into_iter()
+        .filter(|(k, _)| k == "agent.waiting")
+        .map(|(_, p)| p)
+        .collect();
+    assert_eq!(
+        waiting.len(),
+        1,
+        "the parent's journal shows the child's approval"
+    );
+    assert_eq!(waiting[0]["agent"], child_id.as_str());
+    assert_eq!(waiting[0]["call_id"], "d1");
+
+    w.call(
+        &w.alice,
+        "POST",
+        &format!("/api/v1/threads/{parent}/messages"),
+        Some(json!({"text": "stop it, then skip the deploy"})),
+    )
+    .await;
+    assert_eq!(w.settled(&parent).await["state"], "idle");
+    let results = w.results(&parent).await;
+    assert!(
+        output(&results, "l1").contains("[waiting_approval] shipper"),
+        "{results:?}"
+    );
+    assert!(output(&results, "x1").starts_with("Stopped subagent"));
+    assert!(
+        output(&results, "r1").contains("It finished")
+            && output(&results, "r1").contains("skipped it")
+    );
+    assert_eq!(w.call_state(&child_id, "d1").await, "cancelled");
+    assert_eq!(w.deploys.load(std::sync::atomic::Ordering::SeqCst), 0);
+    assert_eq!(w.chat.remaining(), 0);
+}
+
+#[tokio::test]
+async fn a_subagent_can_work_in_its_own_worktree() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "p1",
+                "spawn_agent",
+                json!({"task": "fix it on a branch", "title": "fixer",
+                                                     "worktree": true, "wait": true}),
+            ),
+            Reply::tool(
+                "b1",
+                "bash",
+                json!({"command": "pwd; git rev-parse --abbrev-ref HEAD; ls"}),
+            )
+            .expecting("fix it on a branch"),
+            Reply::text("fixed on my branch"),
+            Reply::text("the fixer worked on its own branch"),
+            // A second parent, outside any checkout.
+            Reply::tool(
+                "p2",
+                "spawn_agent",
+                json!({"task": "nowhere", "worktree": true}),
+            ),
+            Reply::text("no worktree there").expecting("not inside a git checkout"),
+            Reply::tool(
+                "p3",
+                "spawn_agent",
+                json!({"task": "around", "worktree": true}),
+            ),
+            Reply::text("not inside my own checkout").expecting("would be inside the checkout"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let repo = w.sshd.work().join("repo");
+    std::fs::create_dir_all(repo.join("src")).unwrap();
+    std::fs::write(repo.join("README.md"), "hello\n").unwrap();
+    std::fs::write(repo.join("src/lib.rs"), "// the code\n").unwrap();
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.test"])
+            .args(args)
+            .current_dir(&repo)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "first"]);
+
+    let workdir = repo.join("src").display().to_string();
+    let parent = w.start("fix the bug", json!({"workdir": workdir})).await;
+    assert_eq!(w.settled(&parent).await["state"], "idle");
+    let child = children(&w, &parent).await[0].clone();
+    let child_dir = child["workdir"].as_str().unwrap().to_owned();
+    let root = w.sshd.dir.0.join("worktrees").display().to_string();
+    assert!(
+        child_dir.starts_with(&root) && child_dir.ends_with("/src"),
+        "{child_dir}"
+    );
+    let ran = output(&w.results(child["id"].as_str().unwrap()).await, "b1");
+    let key = child_dir
+        .trim_start_matches(&format!("{root}/"))
+        .trim_end_matches("/src");
+    assert_eq!(key.len(), 24, "{key}");
+    assert!(ran.contains(&child_dir), "it works in the worktree: {ran}");
+    assert!(
+        ran.contains(&format!("hearth/agent-{key}")),
+        "on its own branch: {ran}"
+    );
+    assert!(git(&["worktree", "list"]).contains(&format!("[hearth/agent-{key}]")));
+
+    let outside = w.start("elsewhere", json!({})).await;
+    assert_eq!(w.settled(&outside).await["state"], "idle");
+    assert!(output(&w.results(&outside).await, "p2").contains("not inside a git checkout"));
+    assert!(children(&w, &outside).await.is_empty());
+
+    // A checkout that holds the worktree root: the worktree would land inside it.
+    let around = w.sshd.dir.0.clone();
+    for args in [
+        &["init", "-q", "-b", "main"][..],
+        &["commit", "-q", "--allow-empty", "-m", "x"],
+    ] {
+        let out = Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.test"])
+            .args(args)
+            .current_dir(&around)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+    let inside = w
+        .start("around", json!({"workdir": around.display().to_string()}))
+        .await;
+    assert_eq!(w.settled(&inside).await["state"], "idle");
+    assert!(
+        output(&w.results(&inside).await, "p3").contains("would be inside the checkout"),
+        "{:?}",
+        w.results(&inside).await
+    );
+    assert!(children(&w, &inside).await.is_empty());
+}

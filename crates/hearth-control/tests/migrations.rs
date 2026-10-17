@@ -104,7 +104,11 @@ async fn machine_event_order_numbers_existing_events_and_then_guards_the_counter
             .await
             .unwrap();
     }
-    assert_eq!(migrate(&mut client).await.unwrap(), [8]);
+    assert_eq!(
+        migrate(&mut client).await.unwrap()[0],
+        8,
+        "8 is the next one applied"
+    );
     let order: Vec<(Uuid, i64, i64)> = client
         .query(
             "SELECT thread_id, seq, machine_seq FROM thread_events WHERE machine_id = $1 ORDER BY machine_seq",

@@ -141,6 +141,19 @@ impl Threads {
                         .await?;
                         tx.commit().await?;
                         self.publish(thread.id, Live::Event(event));
+                        // A subagent's approval shows in its parent too (T-D7).
+                        if let Some(parent) = thread.parent_thread_id {
+                            self.append(
+                                parent,
+                                &Principal::System,
+                                "agent.waiting",
+                                json!({
+                                    "agent": thread.id, "title": thread.title, "call_id": call_id,
+                                    "tool": tool, "arguments": arguments,
+                                }),
+                            )
+                            .await?;
+                        }
                         return Ok(Some(Ending::WaitingApproval));
                     }
                     if let Some(ending) = self
@@ -213,7 +226,7 @@ impl Threads {
                 }
             }
         } else {
-            self.run_local(thread, tool, arguments).await
+            self.run_local(thread, tool, arguments, cancelled).await
         };
         let state = if outcome.cancelled {
             "cancelled"
@@ -324,10 +337,19 @@ impl Threads {
         thread: &Thread,
         tool: &str,
         arguments: &Value,
+        cancelled: &mut watch::Receiver<Option<Principal>>,
     ) -> Outcome {
-        self.local_tool(thread, tool, arguments)
-            .await
-            .unwrap_or_else(|err| Outcome::error(err.to_string()))
+        let result = if tool.starts_with("task_") {
+            self.task_tool(thread, tool, arguments).await
+        } else if matches!(
+            tool,
+            "spawn_agent" | "agent_result" | "steer_agent" | "stop_agent" | "list_agents"
+        ) {
+            self.agent_tool(thread, tool, arguments, cancelled).await
+        } else {
+            self.local_tool(thread, tool, arguments).await
+        };
+        result.unwrap_or_else(|err| Outcome::error(err.to_string()))
     }
 
     pub(super) async fn local_tool(

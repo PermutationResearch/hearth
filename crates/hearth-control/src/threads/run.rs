@@ -24,7 +24,7 @@ impl Threads {
         let started_seq = match run.started_seq {
             Some(seq) => seq,
             None => {
-                if over_budget(&thread) {
+                if self.budget_spent(id).await? {
                     return Ok(Ending::BudgetStopped);
                 }
                 if let Some(ending) = self.summarize(&thread, user, &mut tree, cancelled).await? {
@@ -119,7 +119,7 @@ impl Threads {
                     "the run used its {MAX_STEPS} model calls"
                 )));
             }
-            if over_budget(&self.thread(id).await?) {
+            if self.budget_spent(id).await? {
                 return Ok(Ending::BudgetStopped);
             }
             let mut messages = vec![
@@ -190,11 +190,7 @@ impl Threads {
         let tx = client.transaction().await?;
         lock(&*tx, thread.id).await?;
         ledger::finish(&*tx, call, ledger::Outcome::Ok, Some(&reply.usage), None).await?;
-        tx.execute(
-            "UPDATE threads SET tokens_used = tokens_used + $2 WHERE id = $1",
-            &[&thread.id, &reply.usage.total_tokens],
-        )
-        .await?;
+        add_usage(&*tx, thread.id, reply.usage.total_tokens).await?;
         let event = insert_event(
             &*tx,
             thread.id,
@@ -256,11 +252,7 @@ impl Threads {
         let mut final_text = None;
         if let Some((call, reply)) = &reply {
             ledger::finish(&*tx, *call, ledger::Outcome::Ok, Some(&reply.usage), None).await?;
-            tx.execute(
-                "UPDATE threads SET tokens_used = tokens_used + $2 WHERE id = $1",
-                &[&id, &reply.usage.total_tokens],
-            )
-            .await?;
+            add_usage(&*tx, id, reply.usage.total_tokens).await?;
             published.push(
                 insert_event(
                     &*tx,
@@ -518,15 +510,28 @@ impl Threads {
             .await
     }
 
+    /// Whether this thread, or a thread it is a subagent of, has used its
+    /// token budget.
+    pub(super) async fn budget_spent(&self, id: Uuid) -> Result<bool> {
+        let client = self.inner.pool.get().await?;
+        Ok(client
+            .query_one(
+                "WITH RECURSIVE chain AS (
+                     SELECT id, parent_thread_id, token_budget, tokens_used FROM threads WHERE id = $1
+                     UNION ALL
+                     SELECT t.id, t.parent_thread_id, t.token_budget, t.tokens_used
+                       FROM threads t JOIN chain c ON t.id = c.parent_thread_id)
+                 SELECT coalesce(bool_or(token_budget IS NOT NULL AND tokens_used >= token_budget), false)
+                   FROM chain",
+                &[&id],
+            )
+            .await?
+            .get(0))
+    }
+
     pub(super) async fn add_tokens(&self, id: Uuid, tokens: i64) -> Result<()> {
         let client = self.inner.pool.get().await?;
-        client
-            .execute(
-                "UPDATE threads SET tokens_used = tokens_used + $2 WHERE id = $1",
-                &[&id, &tokens],
-            )
-            .await?;
-        Ok(())
+        add_usage(&**client, id, tokens).await
     }
 
     pub(super) async fn ledger_start(
@@ -562,12 +567,6 @@ impl Threads {
         let client = self.inner.pool.get().await?;
         ledger::finish(&**client, call, outcome, usage, error).await
     }
-}
-
-pub(super) fn over_budget(thread: &Thread) -> bool {
-    thread
-        .token_budget
-        .is_some_and(|budget| thread.tokens_used >= budget)
 }
 
 pub(super) fn render(tree: &Tree) -> Result<String> {

@@ -1,6 +1,52 @@
 # Threads: the built-in agent — plan
 
-Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–4 done.**
+Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–5 done.**
+
+Piece 5 evidence (2026-10-17):
+- **Migration 0009, the task graph (T-D11):**
+  - `machine_tasks`: title, detail, parent, status `open`/`done`/`dropped`, claim, note, which thread made and closed it.
+  - `task_links` (blocked by) and `task_events` (created, claimed, released, closed).
+  - Triggers keep it honest: identity and links never change, a closed task stays closed, nothing is deleted, events are append-only, and links and parents stay on one machine.
+  - A blocker must be older than what it blocks (`CHECK (blocked_by < task_id)`), so the graph has no cycles by construction.
+- **`tasks.rs`:**
+  - Readiness is computed on read: open, every blocker closed, and not claimed by a thread that is `running` or `waiting_approval`. Any other claim is stale and may be taken over; the takeover is recorded.
+  - `close` needs a note.
+  - People see the graph at `GET …/machines/{m}/tasks[?all=true]` and `…/tasks/{id}` (viewer), and release a claim with `POST …/tasks/{id}/release` (new action `task.release`, editor; the authorization table now has 25 columns).
+- **The five task tools** are inside tools: `task_add`, `task_claim` and `task_close` change things; `task_ready` and `task_show` do not.
+- **Subagents (`threads/agents.rs`, T-D7):**
+  - `spawn_agent(task, title?, worktree?, wait?)`, `agent_result(id, wait_secs?)`, `steer_agent`, `stop_agent`, `list_agents`. `id` may be the child's thread id or its title.
+  - A child is a full thread: `parent_thread_id`, `depth`, the same person, the parent's model, and the parent's mode at that moment. No `verify` of its own.
+  - Limits: four running per parent and two levels deep; a refusal goes back to the model as the tool result.
+  - Tokens count against the thread and every ancestor (`add_usage`, child rows updated before any journal append, so it never waits while holding a machine counter). A run stops when any ancestor's budget is spent.
+  - `wait` returns when the child's run ends or pauses for a person, after at most 10 minutes.
+  - A child's paused call is also appended to the parent's journal (`agent.waiting`), and AHP shows it in the parent's active turn.
+  - `steer_agent` works between the child's turns only; a busy child is refused.
+  - **Worktree:** `<root>/<sha256(child id)[:24]>` on branch `hearth/agent-<key>`, from the parent's repository at `HEAD`, keeping the parent's subdirectory. It is idempotent, refuses a path inside the checkout, and checks that an existing directory is on this child's branch. `root` defaults to `$HOME/.hearth/worktrees`; tests set it.
+- **Found while testing:** a subdirectory with nothing tracked does not exist in a fresh worktree, so the script now creates the child's working directory.
+- **Tests, all passing:**
+  - 3 task tests: readiness, blockers and parents, the people's view and history; a claim holding while its thread waits, refusing claim and close, the stale takeover, release by an editor only (a viewer gets 403, a second release 409); the database rules.
+  - 6 subagent tests: report-back with inherited `ask` mode and audit; spending from the parent's budget (both stop); four at once, the fifth refused; two levels deep; approval in the parent, then stop, steer and wait by title; the worktree, outside a checkout, and inside the checkout.
+- **13 of 13 red proofs:**
+  - readiness;
+  - a live claim holding;
+  - closing another thread's live claim;
+  - blockers older;
+  - task identity fixed;
+  - closed stays closed;
+  - the depth limit;
+  - the running limit;
+  - tokens up the chain;
+  - an ancestor's budget stopping the child;
+  - the parent's approval notice;
+  - mode inheritance;
+  - the inside-the-checkout refusal.
+  - Three tests were strengthened first, because the earlier versions would have passed those mutations: the budget test now has the child take a second step, the mode test uses the non-default `ask`, and the worktree test covers the refusal.
+- **Workspace:** 521 passed, 0 failed (`--no-fail-fast`, `-j 2`); fmt and `clippy -D warnings` clean.
+- **Not done here:**
+  - Children are not stopped when their parent is cancelled; that takes `stop_agent`.
+  - The worktree's branch-ownership check is not tested.
+  - Removing worktrees is left to people; the agent can run `git worktree remove`.
+  - Diff review of a child's branch comes with the Repos slice.
 
 Piece 4 evidence (2026-10-17):
 - **Migration 0008:**

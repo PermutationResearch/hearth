@@ -207,6 +207,18 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             "/api/v1/teams/{team}/machines/{machine}/ahp",
             get(ahp_socket::<R, P>),
         )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/tasks",
+            get(list_tasks::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/tasks/{id}",
+            get(show_task::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/tasks/{id}/release",
+            post(release_task::<R, P>),
+        )
         .route("/api/v1/teams/{team}/papercuts", get(papercuts::<R, P>))
         .route(
             "/api/v1/teams/{team}/papercuts/{id}/resolve",
@@ -1193,6 +1205,43 @@ async fn papercuts<R: HostRpc, P: IdentityProvider>(
 }
 
 #[derive(Deserialize)]
+struct AllQuery {
+    #[serde(default)]
+    all: bool,
+}
+
+async fn list_tasks<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+    Query(q): Query<AllQuery>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.control.tasks(&who, &team, &machine, q.all).await?
+    )))
+}
+
+async fn show_task<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine, id)): Path<(String, String, i64)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(app.control.task(&who, &team, &machine, id).await?))
+}
+
+async fn release_task<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine, id)): Path<(String, String, i64)>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.control.release_task(&who, &team, &machine, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ResolveBody {
     note: String,
@@ -1254,6 +1303,32 @@ impl<R: HostRpc + 'static, P: IdentityProvider + 'static> MachineAccess for App<
     ) -> crate::Result<IssuedCertificate> {
         self.control
             .issue_agent_certificate(who, team, machine, public_key, thread, call)
+            .await
+    }
+
+    async fn allowed(
+        &self,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        action: crate::authz::Action,
+    ) -> crate::Result<()> {
+        self.control
+            .machine_for(who, team, machine, action)
+            .await
+            .map(|_| ())
+    }
+
+    async fn record(
+        &self,
+        who: &Principal,
+        action: crate::authz::Action,
+        team: uuid::Uuid,
+        machine: uuid::Uuid,
+        detail: Value,
+    ) -> crate::Result<()> {
+        self.control
+            .record_ok(who, action, Some(team), Some(machine), detail)
             .await
     }
 }

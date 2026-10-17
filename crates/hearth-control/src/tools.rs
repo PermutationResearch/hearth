@@ -208,6 +208,146 @@ pub fn builtin() -> Vec<Spec> {
             changes: false,
             machine: false,
         },
+        Spec {
+            name: "task_add",
+            description: "Add a task to this machine's task graph, which every thread on the machine shares and which outlives this thread. blocked_by lists tasks that must close first; parent groups it under a larger task.",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string", "maxLength": 200},
+                    "detail": {"type": "string", "maxLength": 4000},
+                    "blocked_by": {"type": "array", "items": {"type": "integer"}},
+                    "parent": {"type": "integer"}
+                },
+                "required": ["title"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: true,
+            machine: false,
+        },
+        Spec {
+            name: "task_ready",
+            description: "The machine's tasks you could work on now: open, with every blocker closed, and not claimed by a thread that is still working.",
+            parameters: json!({"type": "object", "properties": {}, "additionalProperties": false}),
+            class: Class::Inside,
+            changes: false,
+            machine: false,
+        },
+        Spec {
+            name: "task_claim",
+            description: "Claim a ready task so other threads leave it to you.",
+            parameters: json!({
+                "type": "object",
+                "properties": {"id": {"type": "integer"}},
+                "required": ["id"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: true,
+            machine: false,
+        },
+        Spec {
+            name: "task_close",
+            description: "Close a task: outcome `done` with a note saying what verified it, or `dropped` with why.",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "id": {"type": "integer"},
+                    "outcome": {"type": "string", "enum": ["done", "dropped"]},
+                    "note": {"type": "string", "maxLength": 2000}
+                },
+                "required": ["id", "outcome", "note"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: true,
+            machine: false,
+        },
+        Spec {
+            name: "task_show",
+            description: "One task with its blockers, parent, claim and note.",
+            parameters: json!({
+                "type": "object",
+                "properties": {"id": {"type": "integer"}},
+                "required": ["id"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: false,
+            machine: false,
+        },
+        Spec {
+            name: "spawn_agent",
+            description: "Start a subagent on this machine for a self-contained part of the work: a thread of its own, with your mode, that reports back. With worktree, it works in its own git worktree and branch of your working directory's repository. With wait, this call returns when it finishes or waits for a person (up to 10 minutes); otherwise use agent_result. At most four run at once, two levels deep.",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "task": {"type": "string", "maxLength": 20000},
+                    "title": {"type": "string", "maxLength": 200},
+                    "worktree": {"type": "boolean"},
+                    "wait": {"type": "boolean"}
+                },
+                "required": ["task"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: true,
+            machine: false,
+        },
+        Spec {
+            name: "agent_result",
+            description: "A subagent's state and, once its turn has ended, its last answer. wait_secs (at most 600) waits for it to finish or need a person.",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string", "description": "the subagent's id or title"},
+                    "wait_secs": {"type": "integer", "minimum": 0, "maximum": 600}
+                },
+                "required": ["id"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: false,
+            machine: false,
+        },
+        Spec {
+            name: "steer_agent",
+            description: "Send a finished subagent a further message; it works on it as a new turn.",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string", "description": "the subagent's id or title"},
+                    "message": {"type": "string", "maxLength": 20000}
+                },
+                "required": ["id", "message"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: true,
+            machine: false,
+        },
+        Spec {
+            name: "stop_agent",
+            description: "Stop a subagent's current turn.",
+            parameters: json!({
+                "type": "object",
+                "properties": {"id": {"type": "string", "description": "the subagent's id or title"}},
+                "required": ["id"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: true,
+            machine: false,
+        },
+        Spec {
+            name: "list_agents",
+            description: "Your subagents, with their state and tokens used.",
+            parameters: json!({"type": "object", "properties": {}, "additionalProperties": false}),
+            class: Class::Inside,
+            changes: false,
+            machine: false,
+        },
     ]
 }
 

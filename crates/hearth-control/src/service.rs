@@ -1590,6 +1590,71 @@ impl<R: HostRpc> Control<R> {
         .await
     }
 
+    /// A machine's task graph (T-D11): open tasks, or all.
+    pub async fn tasks(
+        &self,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        all: bool,
+    ) -> Result<Vec<Value>> {
+        let scope = self
+            .task_scope(who, team, machine, Action::ViewThread)
+            .await?;
+        let client = self.pool.get().await?;
+        crate::tasks::list(&**client, scope, all).await
+    }
+
+    pub async fn task(&self, who: &Principal, team: &str, machine: &str, id: i64) -> Result<Value> {
+        let scope = self
+            .task_scope(who, team, machine, Action::ViewThread)
+            .await?;
+        let client = self.pool.get().await?;
+        crate::tasks::show(&**client, scope, id).await
+    }
+
+    /// Let go of a thread's claim on a task.
+    pub async fn release_task(
+        &self,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        id: i64,
+    ) -> Result<()> {
+        let scope = self
+            .task_scope(who, team, machine, Action::ReleaseTask)
+            .await?;
+        let user = who
+            .user_id()
+            .ok_or_else(|| Error::Denied("only people release tasks".into()))?;
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        crate::tasks::release(&*tx, scope, id, user).await?;
+        tx.commit().await?;
+        self.record_ok(
+            who,
+            Action::ReleaseTask,
+            Some(scope.team),
+            Some(scope.machine),
+            json!({"task": id}),
+        )
+        .await
+    }
+
+    async fn task_scope(
+        &self,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        action: Action,
+    ) -> Result<crate::tasks::Scope> {
+        let (machine, _, _) = self.machine_for(who, team, machine, action).await?;
+        Ok(crate::tasks::Scope {
+            machine: machine.id,
+            team: machine.team_id,
+        })
+    }
+
     /// An audit row for something that succeeded.
     pub(crate) async fn record_ok(
         &self,

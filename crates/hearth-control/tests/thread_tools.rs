@@ -90,6 +90,16 @@ async fn auto_mode_runs_inside_tools_on_the_machine() {
             "zoom",
             "date",
             "papercut",
+            "task_add",
+            "task_ready",
+            "task_claim",
+            "task_close",
+            "task_show",
+            "spawn_agent",
+            "agent_result",
+            "steer_agent",
+            "stop_agent",
+            "list_agents",
             "deploy"
         ]
     );

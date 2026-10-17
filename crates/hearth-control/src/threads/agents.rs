@@ -1,0 +1,494 @@
+//! Subagents (T-D7) and the task graph tools (T-D11), as the runner runs
+//! them. A subagent is a full thread on the same machine, started by a tool
+//! call: it acts as the same person, inherits the parent's mode and model,
+//! spends from the parent's budget, and may work in a git worktree of its
+//! own. Nothing here schedules agents on its own: the model decides.
+
+use std::time::Instant;
+
+use super::*;
+use crate::sshexec::quote;
+use crate::tasks::{self, NewTask, Scope};
+
+/// How deep subagents nest: a thread, its subagents, theirs.
+const MAX_DEPTH: i32 = 2;
+/// Subagents of one thread running at once.
+const MAX_RUNNING: i64 = 4;
+const MAX_WAIT: Duration = Duration::from_secs(600);
+const WORKTREE_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// Makes (or reuses) the subagent's worktree; prints its working directory.
+/// `WD`, `KEY` and `ROOT` are set before it.
+const WORKTREE: &str = r#"
+top=$(git -C "$WD" rev-parse --show-toplevel 2>/dev/null) || { echo "$WD is not inside a git checkout" >&2; exit 3; }
+rel=$(git -C "$WD" rev-parse --show-prefix)
+dir="$ROOT/$KEY"
+branch="hearth/agent-$KEY"
+case "$dir/" in "$top"/*) echo "$dir would be inside the checkout $top" >&2; exit 4;; esac
+if [ -e "$dir" ]; then
+  have=$(git -C "$dir" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
+  if [ "$have" != "$branch" ]; then echo "$dir is on $have, not $branch" >&2; exit 5; fi
+else
+  mkdir -p "$ROOT"
+  git -C "$top" worktree add -q -b "$branch" "$dir" HEAD >&2
+fi
+# The parent's directory may hold nothing git tracks yet.
+mkdir -p "$dir/$rel"
+printf 'hearth-worktree=%s\n' "$dir/${rel%/}"
+"#;
+
+impl Threads {
+    pub(super) async fn task_tool(
+        &self,
+        thread: &Thread,
+        tool: &str,
+        args: &Value,
+    ) -> Result<Outcome> {
+        let scope = Scope {
+            machine: thread.machine_id,
+            team: thread.team_id,
+        };
+        let id = || {
+            args.get("id")
+                .and_then(Value::as_i64)
+                .ok_or_else(|| Error::Invalid("`id` is a task number".into()))
+        };
+        let mut client = self.inner.pool.get().await?;
+        match tool {
+            "task_add" => {
+                let listed = args["blocked_by"].as_array().cloned().unwrap_or_default();
+                let blocked: Vec<i64> = listed.iter().filter_map(Value::as_i64).collect();
+                if blocked.len() != listed.len() {
+                    return Err(Error::Invalid("blocked_by lists task numbers".into()));
+                }
+                let tx = client.transaction().await?;
+                let added = tasks::add(
+                    &*tx,
+                    scope,
+                    thread.id,
+                    NewTask {
+                        title: args["title"].as_str().unwrap_or(""),
+                        detail: args["detail"].as_str().unwrap_or(""),
+                        blocked_by: &blocked,
+                        parent: args["parent"].as_i64(),
+                    },
+                )
+                .await?;
+                tx.commit().await?;
+                Ok(Outcome::ok(format!("Added task #{added}.")))
+            }
+            "task_ready" => Ok(Outcome::ok(tasks::describe_ready(
+                &tasks::ready(&**client, scope, thread.id).await?,
+            ))),
+            "task_claim" => {
+                let id = id()?;
+                let tx = client.transaction().await?;
+                tasks::claim(&*tx, scope, thread.id, id).await?;
+                tx.commit().await?;
+                Ok(Outcome::ok(format!("You hold task #{id}.")))
+            }
+            "task_close" => {
+                let id = id()?;
+                let outcome = args["outcome"].as_str().unwrap_or("");
+                let tx = client.transaction().await?;
+                tasks::close(
+                    &*tx,
+                    scope,
+                    thread.id,
+                    id,
+                    outcome,
+                    args["note"].as_str().unwrap_or(""),
+                )
+                .await?;
+                tx.commit().await?;
+                Ok(Outcome::ok(format!("Closed task #{id} as {outcome}.")))
+            }
+            "task_show" => Ok(Outcome::ok(tasks::describe(
+                &tasks::show(&**client, scope, id()?).await?,
+            ))),
+            other => Err(Error::Internal(format!("no task tool {other}"))),
+        }
+    }
+
+    pub(super) async fn agent_tool(
+        &self,
+        thread: &Thread,
+        tool: &str,
+        args: &Value,
+        cancelled: &mut watch::Receiver<Option<Principal>>,
+    ) -> Result<Outcome> {
+        match tool {
+            "spawn_agent" => self.spawn_agent(thread, args, cancelled).await,
+            "agent_result" => {
+                let child = self.child(thread, args).await?;
+                let wait = args["wait_secs"]
+                    .as_u64()
+                    .unwrap_or(0)
+                    .min(MAX_WAIT.as_secs());
+                self.wait_child(child.id, Duration::from_secs(wait), cancelled)
+                    .await?;
+                Ok(Outcome::ok(self.report(child.id).await?))
+            }
+            "steer_agent" => {
+                let child = self.child(thread, args).await?;
+                let message = args["message"].as_str().unwrap_or("");
+                check_message(message)?;
+                if matches!(child.state.as_str(), "running" | "waiting_approval") {
+                    return Err(Error::Conflict(format!(
+                        "subagent {} is still working; wait for it with agent_result first",
+                        child.id
+                    )));
+                }
+                self.start_run(child.id, &thread.starter(), message, None)
+                    .await?;
+                Ok(Outcome::ok(format!(
+                    "Sent; subagent {} works on it now.",
+                    child.id
+                )))
+            }
+            "stop_agent" => {
+                let child = self.child(thread, args).await?;
+                let starter = thread.starter();
+                let sent = {
+                    let runs = self.inner.runs.lock().unwrap();
+                    runs.get(&child.id)
+                        .map(|run| run.cancel.send(Some(starter.clone())).is_ok())
+                };
+                if sent == Some(true) {
+                    return Ok(Outcome::ok(format!("Stopping subagent {}.", child.id)));
+                }
+                if child.state == "waiting_approval" {
+                    self.end_waiting(&child, &starter).await?;
+                    return Ok(Outcome::ok(format!("Stopped subagent {}.", child.id)));
+                }
+                Err(Error::Conflict(format!(
+                    "subagent {} is not working on anything",
+                    child.id
+                )))
+            }
+            "list_agents" => {
+                let client = self.inner.pool.get().await?;
+                let rows = client
+                    .query(
+                        "SELECT id, title, state, tokens_used FROM threads
+                          WHERE parent_thread_id = $1 ORDER BY created_at",
+                        &[&thread.id],
+                    )
+                    .await?;
+                if rows.is_empty() {
+                    return Ok(Outcome::ok("You have no subagents."));
+                }
+                Ok(Outcome::ok(
+                    rows.iter()
+                        .map(|r| {
+                            format!(
+                                "{} [{}] {} ({} tokens)",
+                                r.get::<_, Uuid>(0),
+                                r.get::<_, String>(2),
+                                r.get::<_, String>(1),
+                                r.get::<_, i64>(3)
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\n"),
+                ))
+            }
+            other => Err(Error::Internal(format!("no agent tool {other}"))),
+        }
+    }
+
+    async fn spawn_agent(
+        &self,
+        parent: &Thread,
+        args: &Value,
+        cancelled: &mut watch::Receiver<Option<Principal>>,
+    ) -> Result<Outcome> {
+        let task = args["task"].as_str().unwrap_or("").to_owned();
+        check_message(&task)?;
+        if parent.depth + 1 > MAX_DEPTH {
+            return Ok(Outcome::error(format!(
+                "subagents nest at most {MAX_DEPTH} levels deep; do this part yourself"
+            )));
+        }
+        let running: i64 = {
+            let client = self.inner.pool.get().await?;
+            client
+                .query_one(
+                    "SELECT count(*) FROM threads
+                      WHERE parent_thread_id = $1 AND state IN ('running', 'waiting_approval')",
+                    &[&parent.id],
+                )
+                .await?
+                .get(0)
+        };
+        if running >= MAX_RUNNING {
+            return Ok(Outcome::error(format!(
+                "{MAX_RUNNING} subagents are already running; wait for one with agent_result"
+            )));
+        }
+        let access = self.access()?;
+        let (team, machine) = self.names(parent).await?;
+        let starter = parent.starter();
+        access
+            .allowed(&starter, &team, &machine, Action::CreateThread)
+            .await?;
+        let id = Uuid::new_v4();
+        let workdir = if args["worktree"] == true {
+            match self.worktree(parent, id, cancelled).await? {
+                Ok(dir) => dir,
+                Err(outcome) => return Ok(outcome),
+            }
+        } else {
+            parent.workdir.clone()
+        };
+        let title = args["title"]
+            .as_str()
+            .map(str::to_owned)
+            .unwrap_or_else(|| title_from(&task))
+            .trim()
+            .to_owned();
+        if title.is_empty() || title.chars().count() > 200 {
+            return Err(Error::Invalid("a title has 1 to 200 characters".into()));
+        }
+        // The parent's mode now, not when it started.
+        let mode = self.thread(parent.id).await?.mode;
+        self.insert_thread(
+            &starter,
+            ThreadRow {
+                id,
+                team: parent.team_id,
+                machine: parent.machine_id,
+                started_by: parent.started_by,
+                title: title.clone(),
+                model: parent.model.clone(),
+                token_budget: None,
+                mode,
+                workdir: workdir.clone(),
+                verify: None,
+                parent: Some(parent.id),
+                depth: parent.depth + 1,
+            },
+        )
+        .await?;
+        access
+            .record(
+                &starter,
+                Action::CreateThread,
+                parent.team_id,
+                parent.machine_id,
+                json!({"thread": id, "parent": parent.id}),
+            )
+            .await?;
+        self.start_run(id, &starter, &task, None).await?;
+        if args["wait"] == true {
+            self.wait_child(id, MAX_WAIT, cancelled).await?;
+            return Ok(Outcome::ok(format!(
+                "Subagent {id} ({title}).\n{}",
+                self.report(id).await?
+            )));
+        }
+        Ok(Outcome::ok(format!(
+            "Started subagent {id} ({title}) in {workdir}. agent_result tells you how it does."
+        )))
+    }
+
+    /// Create (or reuse) the child's worktree of the parent's repository.
+    /// Returns its working directory, or what to tell the model.
+    async fn worktree(
+        &self,
+        parent: &Thread,
+        child: Uuid,
+        cancelled: &mut watch::Receiver<Option<Principal>>,
+    ) -> Result<std::result::Result<String, Outcome>> {
+        let key = hex(&Sha256::digest(child.to_string().as_bytes()))[..24].to_owned();
+        let root = match &self.inner.worktree_root {
+            Some(root) => quote(root),
+            None => "\"$HOME/.hearth/worktrees\"".into(),
+        };
+        let script = format!(
+            "set -eu\nWD={}\nKEY={}\nROOT={root}\n{WORKTREE}",
+            quote(&parent.workdir),
+            quote(&key)
+        );
+        let call = format!("worktree-{}", child.simple());
+        let mut session = match self.reach(parent, &call, cancelled).await? {
+            Reach::Ready(session) => session,
+            Reach::Unreachable(outcome) => return Ok(Err(outcome)),
+            Reach::AccessLost(why) => return Ok(Err(Outcome::error(why))),
+        };
+        let ran = session
+            .key
+            .run(
+                &session.target,
+                &script,
+                None,
+                WORKTREE_TIMEOUT,
+                &mut session.flag,
+            )
+            .await;
+        session.close().await;
+        let output = match ran {
+            Ok(output) if output.ssh_failed() => {
+                return Ok(Err(tools::runner_failed(&String::from_utf8_lossy(
+                    &output.stderr,
+                ))));
+            }
+            Ok(output) => output,
+            Err(err) => return Ok(Err(tools::runner_failed(&err.to_string()))),
+        };
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        match stdout
+            .lines()
+            .find_map(|l| l.strip_prefix("hearth-worktree="))
+        {
+            Some(dir) if output.status == Some(0) => Ok(Ok(dir.trim_end_matches('/').to_owned())),
+            _ => Ok(Err(Outcome::error(format!(
+                "could not make a worktree: {}",
+                tools::cut(String::from_utf8_lossy(&output.stderr).trim(), 1000)
+            )))),
+        }
+    }
+
+    /// The subagent `args["id"]` names (its thread id, or its title), if it
+    /// is this thread's.
+    async fn child(&self, thread: &Thread, args: &Value) -> Result<Thread> {
+        let given = args["id"].as_str().unwrap_or("").trim();
+        if given.is_empty() {
+            return Err(Error::Invalid("`id` is a subagent's id or title".into()));
+        }
+        let id = match Uuid::parse_str(given) {
+            Ok(id) => id,
+            Err(_) => {
+                let client = self.inner.pool.get().await?;
+                let rows = client
+                    .query(
+                        "SELECT id FROM threads WHERE parent_thread_id = $1 AND title = $2",
+                        &[&thread.id, &given],
+                    )
+                    .await?;
+                match rows.as_slice() {
+                    [one] => one.get(0),
+                    [] => {
+                        return Err(Error::NotFound(format!(
+                            "no subagent of this thread is called {given:?}"
+                        )));
+                    }
+                    _ => {
+                        return Err(Error::Conflict(format!(
+                            "several subagents are called {given:?}; use the id"
+                        )));
+                    }
+                }
+            }
+        };
+        match self.find(id).await? {
+            Some(child) if child.parent_thread_id == Some(thread.id) => Ok(child),
+            _ => Err(Error::NotFound(format!("no subagent {id} of this thread"))),
+        }
+    }
+
+    /// Wait until the subagent's turn ends or needs a person, or `timeout`
+    /// passes, or this run is cancelled.
+    async fn wait_child(
+        &self,
+        id: Uuid,
+        timeout: Duration,
+        cancelled: &mut watch::Receiver<Option<Principal>>,
+    ) -> Result<()> {
+        let deadline = Instant::now() + timeout;
+        loop {
+            if self.thread(id).await?.state != "running" || Instant::now() >= deadline {
+                return Ok(());
+            }
+            tokio::select! {
+                _ = tokio::time::sleep(Duration::from_millis(200)) => {}
+                _ = wait_cancelled(cancelled) => return Ok(()),
+            }
+        }
+    }
+
+    /// What the parent's model is told about a subagent.
+    async fn report(&self, id: Uuid) -> Result<String> {
+        let child = self.thread(id).await?;
+        let tokens = format!("({} tokens so far)", child.tokens_used);
+        if child.state == "running" {
+            return Ok(format!("It is still working {tokens}."));
+        }
+        let client = self.inner.pool.get().await?;
+        if child.state == "waiting_approval" {
+            let pending = client
+                .query_opt(
+                    "SELECT call_id, tool FROM thread_tool_calls
+                      WHERE thread_id = $1 AND state = 'pending_approval' ORDER BY reply_seq, position LIMIT 1",
+                    &[&id],
+                )
+                .await?;
+            return Ok(match pending {
+                Some(row) => format!(
+                    "It waits for a person to allow a {} call (hearth thread approve {id} {}) {tokens}.",
+                    row.get::<_, String>(1),
+                    row.get::<_, String>(0)
+                ),
+                None => format!("It waits for a person {tokens}."),
+            });
+        }
+        let events = client
+            .query(
+                "SELECT kind, payload FROM thread_events
+                  WHERE thread_id = $1 AND kind = ANY($2) ORDER BY seq DESC LIMIT 50",
+                &[
+                    &id,
+                    &[
+                        "assistant.message",
+                        "turn.completed",
+                        "turn.failed",
+                        "turn.cancelled",
+                        "turn.stopped",
+                    ]
+                    .as_slice(),
+                ],
+            )
+            .await?;
+        let ending = events
+            .iter()
+            .find(|r| r.get::<_, String>(0) != "assistant.message");
+        let answer = events
+            .iter()
+            .filter(|r| r.get::<_, String>(0) == "assistant.message")
+            .find_map(|r| {
+                r.get::<_, Value>(1)["text"]
+                    .as_str()
+                    .filter(|t| !t.trim().is_empty())
+                    .map(str::to_owned)
+            })
+            .unwrap_or_default();
+        Ok(
+            match ending.map(|r| (r.get::<_, String>(0), r.get::<_, Value>(1))) {
+                Some((kind, _)) if kind == "turn.completed" => {
+                    format!("It finished {tokens}:\n{}", cap_text(&answer, 8000))
+                }
+                Some((kind, p)) if kind == "turn.failed" => {
+                    format!("It failed {tokens}: {}", p["error"].as_str().unwrap_or(""))
+                }
+                Some((kind, _)) if kind == "turn.cancelled" => format!("It was stopped {tokens}."),
+                Some((_, p)) => format!(
+                    "It stopped {tokens}: {}",
+                    p["reason"].as_str().unwrap_or("")
+                ),
+                None => format!("It has not started {tokens}."),
+            },
+        )
+    }
+
+    fn access(&self) -> Result<Arc<dyn MachineAccess>> {
+        self.inner
+            .access
+            .get()
+            .and_then(Weak::upgrade)
+            .ok_or_else(|| Error::Internal("the thread service has no machine access".into()))
+    }
+}
+
+fn cap_text(text: &str, chars: usize) -> String {
+    hearth_optchat::cap_text(text, chars)
+}

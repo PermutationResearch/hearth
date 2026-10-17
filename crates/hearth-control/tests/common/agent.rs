@@ -89,6 +89,7 @@ pub fn service(
         host_key: sshd.host_key.clone(),
     })
     .with_extra_tool(deploy_tool(deploys.clone()))
+    .with_worktree_root(sshd.dir.0.join("worktrees").display().to_string())
 }
 
 /// Team acme: alice (member) owns machine `dev`; bob is a member with a

@@ -374,6 +374,29 @@ impl Projector {
                     self.calls.clear();
                 }
             }
+            "agent.waiting" => {
+                if let Some(turn) = &self.turn {
+                    let tool = p["tool"].as_str().unwrap_or_default();
+                    let agent = p["agent"].as_str().unwrap_or_default();
+                    chat.push((
+                        json!({
+                            "type": "chat/responsePart",
+                            "turnId": turn.id,
+                            "part": {
+                                "kind": "markdown",
+                                "id": format!("agent-waiting-{}", event.seq),
+                                "content": format!(
+                                    "Subagent “{}” waits for a person to allow {}: `hearth thread approve {agent} {}`",
+                                    p["title"].as_str().unwrap_or(agent),
+                                    invocation(tool, &p["arguments"]),
+                                    p["call_id"].as_str().unwrap_or_default()
+                                ),
+                            },
+                        }),
+                        None,
+                    ));
+                }
+            }
             // thread.created, turn.started, turn.resumed, thread.mode,
             // thread.budget: nothing a client's state holds.
             _ => {}

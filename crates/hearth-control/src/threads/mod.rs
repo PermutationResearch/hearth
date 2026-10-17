@@ -51,6 +51,7 @@ use crate::sshexec::{AgentKey, SshTarget, group_script};
 use crate::tools::{self, Extra, Friction, Outcome, Spec};
 use crate::{Error, Result};
 
+mod agents;
 mod calls;
 mod journal;
 mod run;
@@ -121,6 +122,9 @@ pub struct Thread {
     pub team: String,
     /// `None` once the machine is deleted (the thread outlives it).
     pub machine: Option<String>,
+    /// The thread that started this one as a subagent (T-D7).
+    pub parent_thread_id: Option<Uuid>,
+    pub depth: i32,
 }
 
 const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model, mode, state, \
@@ -128,7 +132,7 @@ const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model,
     extract(epoch FROM updated_at)::bigint, workdir, verify,
     (SELECT coalesce(max(e.seq), 0) FROM thread_events e WHERE e.thread_id = threads.id),
     (SELECT slug FROM teams WHERE teams.id = threads.team_id),
-    (SELECT name FROM machines WHERE machines.id = threads.machine_id)";
+    (SELECT name FROM machines WHERE machines.id = threads.machine_id), parent_thread_id, depth";
 
 impl Thread {
     fn from_row(row: &tokio_postgres::Row) -> Thread {
@@ -150,6 +154,8 @@ impl Thread {
             last_seq: row.get(14),
             team: row.get(15),
             machine: row.get(16),
+            parent_thread_id: row.get(17),
+            depth: row.get(18),
         }
     }
 
@@ -199,6 +205,22 @@ pub struct NewThread {
     pub turn_id: Option<String>,
 }
 
+/// A thread as inserted.
+pub(super) struct ThreadRow {
+    pub id: Uuid,
+    pub team: Uuid,
+    pub machine: Uuid,
+    pub started_by: Uuid,
+    pub title: String,
+    pub model: String,
+    pub token_budget: Option<i64>,
+    pub mode: String,
+    pub workdir: String,
+    pub verify: Option<String>,
+    pub parent: Option<Uuid>,
+    pub depth: i32,
+}
+
 /// Terminal journal kinds: a run ends with exactly one.
 const TERMINAL: [&str; 4] = [
     "turn.completed",
@@ -222,6 +244,23 @@ pub trait MachineAccess: Send + Sync {
         thread: Uuid,
         call: &str,
     ) -> Result<IssuedCertificate>;
+    /// Whether `who` may still do `action` on the machine.
+    async fn allowed(
+        &self,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        action: Action,
+    ) -> Result<()>;
+    /// Audit something the runner did for `who`.
+    async fn record(
+        &self,
+        who: &Principal,
+        action: Action,
+        team: Uuid,
+        machine: Uuid,
+        detail: Value,
+    ) -> Result<()>;
 }
 
 /// Send every machine's SSH somewhere else (tests: a local sshd).
@@ -255,6 +294,8 @@ struct Inner {
     ssh_user: String,
     ssh_override: Option<SshOverride>,
     extras: Vec<Extra>,
+    /// Where subagents' git worktrees go (default `$HOME/.hearth/worktrees`).
+    worktree_root: Option<String>,
 }
 
 struct RunHandle {
@@ -310,6 +351,7 @@ impl Threads {
                 ssh_user: "root".into(),
                 ssh_override: None,
                 extras: Vec::new(),
+                worktree_root: None,
             }),
         }
     }
@@ -342,6 +384,12 @@ impl Threads {
     #[doc(hidden)]
     pub fn with_extra_tool(self, extra: Extra) -> Self {
         self.configure(|i| i.extras.push(extra))
+    }
+
+    /// Put subagents' worktrees under `root` (tests).
+    pub fn with_worktree_root(self, root: impl Into<String>) -> Self {
+        let root = root.into();
+        self.configure(|i| i.worktree_root = Some(root))
     }
 
     /// Give the runner its way to the machines. Weak: the access owns this
@@ -415,47 +463,24 @@ impl Threads {
         }
         let turn_id = check_turn_id(new.turn_id)?;
         let id = new.id.unwrap_or_else(Uuid::new_v4);
-        let mut client = self.inner.pool.get().await?;
-        let tx = client.transaction().await?;
-        if tx
-            .query_opt("SELECT 1 FROM threads WHERE id = $1", &[&id])
-            .await?
-            .is_some()
-        {
-            return Err(Error::Conflict(format!("thread {id} already exists")));
-        }
-        tx.execute(
-            "INSERT INTO threads (id, team_id, machine_id, started_by, title, model, token_budget,
-                                  profile_digest, mode, workdir, verify)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
-            &[
-                &id,
-                &target.team.expect("machine_for sets the team"),
-                &machine.id,
-                &user,
-                &title,
-                &model,
-                &new.token_budget,
-                &profile_digest(),
-                &mode,
-                &workdir,
-                &new.verify,
-            ],
-        )
-        .await?;
-        let created = insert_event(
-            &*tx,
-            id,
+        self.insert_thread(
             who,
-            "thread.created",
-            json!({
-                "title": title, "model": model, "mode": mode, "token_budget": new.token_budget,
-                "workdir": workdir, "verify": new.verify,
-            }),
+            ThreadRow {
+                id,
+                team: target.team.expect("machine_for sets the team"),
+                machine: machine.id,
+                started_by: user,
+                title,
+                model,
+                token_budget: new.token_budget,
+                mode,
+                workdir,
+                verify: new.verify,
+                parent: None,
+                depth: 0,
+            },
         )
         .await?;
-        tx.commit().await?;
-        self.publish(id, Live::Event(created));
         control
             .record_ok(
                 who,
@@ -467,6 +492,52 @@ impl Threads {
             .await?;
         self.start_run(id, who, &new.message, turn_id).await?;
         self.thread(id).await
+    }
+
+    /// Insert a thread and journal its creation.
+    pub(super) async fn insert_thread(&self, actor: &Principal, row: ThreadRow) -> Result<()> {
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        if tx
+            .query_opt("SELECT 1 FROM threads WHERE id = $1", &[&row.id])
+            .await?
+            .is_some()
+        {
+            return Err(Error::Conflict(format!("thread {} already exists", row.id)));
+        }
+        tx.execute(
+            "INSERT INTO threads (id, team_id, machine_id, started_by, title, model, token_budget,
+                                  profile_digest, mode, workdir, verify, parent_thread_id, depth)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+            &[
+                &row.id,
+                &row.team,
+                &row.machine,
+                &row.started_by,
+                &row.title,
+                &row.model,
+                &row.token_budget,
+                &profile_digest(),
+                &row.mode,
+                &row.workdir,
+                &row.verify,
+                &row.parent,
+                &row.depth,
+            ],
+        )
+        .await?;
+        let mut payload = json!({
+            "title": row.title, "model": row.model, "mode": row.mode, "token_budget": row.token_budget,
+            "workdir": row.workdir, "verify": row.verify,
+        });
+        if let Some(parent) = row.parent {
+            payload["parent"] = json!(parent);
+            payload["depth"] = json!(row.depth);
+        }
+        let created = insert_event(&*tx, row.id, actor, "thread.created", payload).await?;
+        tx.commit().await?;
+        self.publish(row.id, Live::Event(created));
+        Ok(())
     }
 
     /// A person's message: starts a run unless one is open.
