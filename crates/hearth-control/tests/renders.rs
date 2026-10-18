@@ -271,3 +271,46 @@ async fn the_sidebar_lists_the_team_threads_a_person_may_see() {
         .await;
     assert!(status.is_client_error(), "not a member: {status}");
 }
+
+#[test]
+fn a_page_gets_the_theme_and_d3_only_where_it_asks() {
+    use hearth_control::renders::with_bootstrap;
+    let page = r#"<!doctype html><html><head><title>t</title></head><body><script src="hearth:d3"></script><script src="https://cdn.example/d3.js"></script><script>d3.select("body")</script></body></html>"#;
+    let served = with_bootstrap(page);
+    assert!(
+        served.contains("// https://d3js.org v7.9.0"),
+        "the vendored d3 is inlined"
+    );
+    assert!(!served.contains("hearth:d3"), "in place of the marker");
+    assert!(
+        served.contains(r#"<script src="https://cdn.example/d3.js"></script>"#),
+        "any other source stays as written, for the CSP to block"
+    );
+    let head = served.find("<head>").unwrap();
+    assert!(
+        served[head..].starts_with("<head><style id=\"hearth-theme\">"),
+        "the theme still opens the head"
+    );
+    for name in [
+        "--background:",
+        "--foreground:",
+        "--muted-foreground:",
+        "--card:",
+        "--border:",
+        "--chart-1:",
+        "--chart-8:",
+        "--radius:",
+        "--font-sans:",
+        "--hearth-text:",
+    ] {
+        assert!(served.contains(name), "{name} is defined");
+    }
+    assert!(
+        served.contains("hearth: \"open-link\""),
+        "links go to the console"
+    );
+    let plain = with_bootstrap("<p>no chart here</p>");
+    assert!(!plain.contains("d3js.org"), "d3 only when a page asks");
+    let single = with_bootstrap("<script src='hearth:d3'></script>");
+    assert!(single.contains("// https://d3js.org v7.9.0"), "either quote style");
+}

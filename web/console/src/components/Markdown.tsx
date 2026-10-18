@@ -1,9 +1,11 @@
-import { createContext, useContext } from "react";
+import { type ReactNode, createContext, useContext, useMemo } from "react";
 import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { isSvg, segments } from "../visuals";
 import { CodeBlock } from "./CodeBlock";
+import type { Table } from "../tableChart";
 import { Diagram, Drawing } from "./Pictures";
+import { TableChart } from "./TableChart";
 
 /**
  * An agent's reply as Markdown (docs/plans/console-c2-chat.md C2-D2), as
@@ -60,11 +62,7 @@ function Pre({ node }: ExtraProps) {
  * block, and a growing picture would lose what it had drawn. */
 const components: Components = {
   pre: Pre,
-  table: ({ children }) => (
-    <div className="md-table" role="region" aria-label="Table" tabIndex={0}>
-      <table>{children}</table>
-    </div>
-  ),
+  table: ({ node, children }) => <TableBlock node={node}>{children}</TableBlock>,
   a: ({ href, children }) => (
     <a href={href} target="_blank" rel="noreferrer noopener">
       {children}
@@ -78,6 +76,38 @@ const components: Components = {
       </a>
     ) : null,
 };
+
+/** A table that scrolls inside its own region, and the chart its numbers
+ * ask for drawn under it (C2-D7). */
+function TableBlock({ node, children }: { node?: Element; children?: ReactNode }) {
+  const table = useMemo(() => cellsOf(node), [node]);
+  return (
+    <>
+      <div className="md-table" role="region" aria-label="Table" tabIndex={0}>
+        <table>{children}</table>
+      </div>
+      {table && <TableChart table={table} />}
+    </>
+  );
+}
+
+type Cell = { type: string; tagName?: string; children?: Cell[] };
+
+/** The header and body cells of a parsed table, as text. */
+function cellsOf(node?: Element): Table | null {
+  if (!node) return null;
+  const rows: string[][] = [];
+  const walk = (n: Cell) => {
+    if (n.type === "element" && n.tagName === "tr") {
+      rows.push((n.children ?? []).filter((c) => c.type === "element" && (c.tagName === "th" || c.tagName === "td")).map(textOf));
+      return;
+    }
+    n.children?.forEach(walk);
+  };
+  walk(node as unknown as Cell);
+  if (rows.length < 2) return null;
+  return { head: rows[0], rows: rows.slice(1) };
+}
 
 type Node = { type: string; value?: string; children?: Node[] };
 

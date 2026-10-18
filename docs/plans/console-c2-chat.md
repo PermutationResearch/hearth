@@ -86,6 +86,39 @@ The first pass copied T3's layout but not its visual language: warm greys, an or
   - A completed turn ends quietly; a failed, stopped or cancelled one says so.
   - Changed files is T3's small card with "View changes".
 
+**C2-D7. Visuals that look like your examples** (added 2026-10-17: "use those as examples", with seven screenshots).
+
+The screenshots show a report with tables and diverging bars, a dark dashboard, a reply whose numeric table gets a chart beneath it, an SVG drawn in a card with Source and Copy, zoomable treemaps with stat tiles, stacked areas, heatmaps and scorecards. The last ones are T3 Code `html_render` pages. T3's source explains why they sit in the chat as if they were part of it: it shapes what the agent writes rather than decorating the frame.
+
+- **Pages speak the app's language.**
+  - The bootstrap defines T3's variable names, which models already use: `--background`, `--foreground`, `--muted`, `--muted-foreground`, `--card`, `--border`, `--accent`, `--success`, `--warning`, `--destructive`, `--chart-1` to `--chart-8`, `--radius`, `--font-sans` and `--font-mono`. The values are Hearth's own, light and dark.
+  - A base stylesheet sets the page's background, colour and font from them.
+  - The old `--hearth-*` names stay as aliases.
+- **The page is part of the reply.**
+  - The frame is borderless on the thread's background, its left edge on the reply text.
+  - The tool description carries T3's layout guide: no outer card, border or banner title; fluid width; fixed chart heights; no `100vh`.
+  - The full-screen button floats over the page's corner, as in the examples.
+- **d3 without the network.** T3 pages load chart libraries from CDNs; Hearth pages cannot reach the network (C2-D3).
+  - Hearth vendors d3 v7.9.0 (ISC, checked against npm's published integrity hash). A page that writes `<script src="hearth:d3"></script>` gets it inlined by the server; any other `src` stays blocked.
+  - Treemaps, stacked areas and heatmaps like the examples are then ordinary d3.
+- **Links** clicked in a page open in a new tab of the reader's browser (T3's open-link message). The page never navigates itself.
+- **Numeric tables get a chart** (your second and third screenshots).
+  - A Markdown table in a reply with at least two rows and a numeric measure gets a chart drawn under it by the console from the parsed cells. The table stays as the chart's table view.
+  - Cells are read as numbers with units: durations (`7m 48s`, `120 ms`), bytes (`8.9 GB`), money (`$0.30`), percentages, scores (`12/12`), and counts with separators.
+  - The form is chosen by local rules, after the method in the `dataviz` skill:
+    - two columns of the same row-wise quantity, read as before and after → a change chart: log-factor bars around 1×, labelled −33%, 23× less, same;
+    - one measure → bars;
+    - two to four measures in one unit → grouped bars;
+    - measures in mixed units → small multiples, one axis each, never two scales on one plot;
+    - percentages summing to about 100 → a share bar;
+    - an ordered first column (dates, versions) with four or more rows → a line;
+    - scores out of a total → progress bars;
+    - signed values → diverging bars;
+    - identifiers, settings and single rows → no chart.
+  - The screenshot's LLM "judge" is not built; the local guess alone decides.
+  - The palette is the `dataviz` reference palette, validated on Hearth's surfaces: it passes every gate. In light mode three slots are below 3:1, so values are direct-labelled and the table stays beside the chart.
+- **Pictures sit in a card** (your third screenshot): a header with the kind (`svg`, `mermaid`) on the left, and **Source**, **Copy** and **Expand** on the right.
+
 ## Not in this plan
 
 - T3's rich editor (TipTap), attachments, slash commands, the model fan-out and the terminal drawer.
@@ -138,3 +171,36 @@ Run in the Lima VM (`fcnest`) against real Firecracker guests, Dex, Postgres and
 - **Dependencies added:**
   - `lucide-react` 1.50.0 (ISC);
   - `@fontsource-variable/geist` and `@fontsource-variable/geist-mono` 5.3.0 (OFL-1.1), bundled and served from Hearth's own origin.
+
+## Evidence for C2-D7 (2026-10-17)
+
+- **Source read:** T3 Code's `packages/shared/src/htmlRender.ts` and its `html_render` tool. The table charts and the picture card have no counterpart in T3's source; they are built from your screenshots and the `dataviz` skill's method.
+- **Palette:** `validate_palette.js` passes on Hearth's surfaces, light `#ffffff` and dark `#060606`. In light mode three slots are below 3:1 contrast; the relief rule applies, met by direct value labels and the table above each chart.
+- **Server:**
+  - `tests/renders.rs`, 5 tests. The new one checks that d3 is inlined only for `<script src="hearth:d3"></script>` (either quote style), that other sources are left for the CSP to block, that the theme defines T3's variable names, and that links go to the console. It goes red when the inlining is removed.
+  - Workspace: 563 passed, 0 failed. Clippy is clean.
+- **Console:**
+  - Vitest: 132 passed. They cover cell reading (including "5m" as minutes and "1.36M" as a million), the planner on your screenshot's table, the change labels (−33%, 23× less, +2%, same), unit panels, shares, progress, lines, diverging bars, and tables left alone. They also cover the picture card, and that links open only for http(s) from Hearth's own frame.
+  - Red proofs:
+    - a link from another window is ignored;
+    - a non-http(s) link is refused;
+    - a +2% change adds no empty ×10 side.
+  - `tsc` is clean.
+- **Browser smokes:**
+  - On the final build, `smoke-visuals.sh`: 9/9 checks, Playwright 8/8 at phone and desktop.
+    - d3 drew the page's bars.
+    - The frame has no border.
+    - The page sees `--chart-1`.
+    - A link in the page opened a new tab while the page stayed.
+    - Your screenshot's table got its change chart, with axe passing.
+  - On the build just before the axis tweak (which touches only the change chart's axis):
+    - console Playwright 4/4;
+    - groups 16/16 + 3/3;
+    - teammates 26/26 + 3/3;
+    - routines 26/26 + 3/3;
+    - changes 24/24 + 3/3;
+    - threads 36/36.
+- **Not built:**
+  - the screenshot's LLM "judge" for table charts;
+  - heatmap, scatter and multiples-by-row forms;
+  - a headless `html_preview`.

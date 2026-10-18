@@ -32,6 +32,11 @@
   --frost: rgb(14 14 14 / 0.80);
   --shadow: none;
   --scrim: rgb(0 0 0 / 0.6);
+  /* Series colours (the dataviz reference palette, validated on these
+     surfaces), the same as agent pages get (renders.rs). */
+  --chart-1: #3987e5; --chart-2: #d95926; --chart-3: #199e70; --chart-4: #c98500;
+  --chart-5: #d55181; --chart-6: #008300; --chart-7: #9085e9; --chart-8: #e66767;
+  --track: rgb(255 255 255 / 0.08);
   --radius: 8px;
   --sans: "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -70,6 +75,9 @@
     --frost: rgb(255 255 255 / 0.82);
     --shadow: 0 12px 28px -18px rgb(0 0 0 / 0.4);
     --scrim: rgb(0 0 0 / 0.35);
+    --chart-1: #2a78d6; --chart-2: #eb6834; --chart-3: #1baf7a; --chart-4: #eda100;
+    --chart-5: #e87ba4; --chart-6: #008300; --chart-7: #6250d6; --chart-8: #e34948;
+    --track: rgb(0 0 0 / 0.07);
     color-scheme: light;
   }
 }
@@ -231,6 +239,7 @@ button.quiet:not(:disabled):hover, button.ghost:not(:disabled):hover { color: va
 button.danger { background: transparent; color: var(--danger); border-color: var(--danger); }
 button.danger:not(:disabled):hover { background: var(--danger); color: var(--bg); opacity: 1; }
 button.small, .button.small { height: 26px; padding: 0 10px; font-size: 12px; }
+button.tiny { height: 24px; padding: 0 7px; font-size: 12px; gap: 5px; border-radius: 6px; }
 button:disabled { opacity: 0.4; cursor: not-allowed; }
 .icon-button {
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
@@ -510,7 +519,7 @@ summary.work-row:hover .chevron { opacity: 1; }
 .md-table { position: relative; overflow-x: auto; }
 .md table { font-size: 13px; }
 .md th, .md td { padding: 6px 12px 6px 0; }
-.md th { color: var(--text); font-weight: 600; }
+.md th { color: var(--muted); font-weight: 500; }
 .md-tail { white-space: pre-wrap; color: var(--muted); margin: 0; }
 .code-block { border: 1px solid var(--border); border-radius: 10px; background: var(--ink); overflow: hidden; }
 .code-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 30px; padding: 0 4px 0 12px; }
@@ -524,15 +533,59 @@ pre.code.writing { color: var(--muted); }
 /* Shiki's colours, one per theme, set on each token as custom properties. */
 pre.code code span { color: var(--d, var(--text)); }
 @media (prefers-color-scheme: light) { pre.code code span { color: var(--l, var(--text)); } }
-/* Pictures the agent draws sit on paper in both themes: their colours are the model's. */
+/* A picture in a card: its kind, then Source, Copy and Expand (C2-D7).
+   Pictures the agent draws sit on paper in both themes: their colours are the model's. */
 .drawing { margin: 0 0 12px; }
-.drawing img { display: block; width: 100%; max-width: 40rem; height: auto; max-height: 32rem; object-fit: contain; background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
-.picture-bar { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; margin-top: 4px; }
-.picture-kind { color: var(--muted); font-size: 11px; margin-right: 6px; }
+.picture-card { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--card); }
+.picture-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px;
+  padding: 0 6px 0 12px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12px;
+}
+.picture-kind { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; }
+.picture-tools { display: inline-flex; align-items: center; gap: 2px; }
+.picture-body img { display: block; width: 100%; height: auto; max-height: 32rem; object-fit: contain; background: #fff; padding: 14px; }
+.picture-body > p { margin: 0; padding: 14px; }
+.picture-body pre.code.plain { border: 0; border-radius: 0; margin: 0; }
 .picture-large { display: block; max-width: 100%; max-height: 78vh; margin: 0 auto; background: #fff; border-radius: 10px; padding: 12px; }
-.render { margin: 0; }
-.render iframe { display: block; width: 100%; border: 1px solid var(--border); border-radius: 10px; background: transparent; }
-.render-large { display: block; width: 100%; height: 78vh; border: 1px solid var(--border); border-radius: 10px; }
+/* A page an agent showed sits borderless on the thread, as part of the reply. */
+.render { position: relative; margin: 0; }
+.render iframe { display: block; width: 100%; border: 0; background: transparent; }
+.render-expand {
+  position: absolute; top: 4px; right: 4px; opacity: 0; transition: opacity 150ms;
+  background: var(--frost); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+.render:hover .render-expand, .render-expand:focus-visible { opacity: 1; }
+@media (hover: none) { .render-expand { opacity: 1; } }
+.render-large { display: block; width: 100%; height: 78vh; border: 0; }
+
+/* Charts under numeric tables (C2-D7): thin marks, hairline grid, text in text colours. */
+.table-chart { margin: -4px 0 14px; }
+.table-chart svg { display: block; overflow: visible; font-family: var(--sans); }
+.tc-panel + .tc-panel { margin-top: 14px; }
+.tc-title { margin: 0 0 6px; color: var(--muted); font-size: 12px; font-weight: 500; }
+.tc-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; margin: 0 0 8px; padding: 0; color: var(--muted); font-size: 12px; }
+.table-chart .tc-panel > .tc-legend:last-child { margin: 8px 0 0; }
+.tc-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.tc-swatch { width: 8px; height: 8px; border-radius: 2px; }
+.tc-num { color: var(--text); font-variant-numeric: tabular-nums; }
+.tc-label { fill: var(--muted); font-size: 12px; }
+.tc-value { fill: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.tc-value.strong { fill: var(--text); font-weight: 500; }
+.tc-tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tc-grid { stroke: var(--border); stroke-width: 1; shape-rendering: crispEdges; }
+.tc-base { stroke: var(--border-strong); stroke-width: 1; shape-rendering: crispEdges; }
+.tc-track { fill: var(--track); }
+.tc-other, .tc-swatch.tc-other { fill: var(--muted); background: var(--muted); }
+.table-chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.table-chart .dot { stroke: var(--bg); stroke-width: 2; }
+.c1 { fill: var(--chart-1); background: var(--chart-1); } .l1 { stroke: var(--chart-1); }
+.c2 { fill: var(--chart-2); background: var(--chart-2); } .l2 { stroke: var(--chart-2); }
+.c3 { fill: var(--chart-3); background: var(--chart-3); } .l3 { stroke: var(--chart-3); }
+.c4 { fill: var(--chart-4); background: var(--chart-4); } .l4 { stroke: var(--chart-4); }
+.c5 { fill: var(--chart-5); background: var(--chart-5); }
+.c6 { fill: var(--chart-6); background: var(--chart-6); }
+.c7 { fill: var(--chart-7); background: var(--chart-7); }
+.c8 { fill: var(--chart-8); background: var(--chart-8); }
 
 /* Changes and worktrees */
 .panel-section .card-head { margin-top: 4px; }

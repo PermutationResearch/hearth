@@ -68,26 +68,45 @@ flowchart LR
   F --> A
 \`\`\`
 Canary catches the rest."
-# A page an agent shows: its script draws the bars and tries to call out.
+# A page an agent shows: d3 (inlined by Hearth) draws the bars; the page
+# tries to call out, and links back to Hearth.
 PAGE='<!doctype html><html lang="en"><head><title>Build times</title>
-<style>body{padding:12px;font:13px var(--hearth-font)} .bar{height:22px;margin:6px 0;padding-left:6px;line-height:22px;border-radius:3px;background:var(--hearth-chart-1);color:#fff}</style>
-</head><body><h1 style="font-size:15px;margin:0 0 8px">Build time by day</h1><div id="chart"></div>
+<style>h1{font-size:15px;margin:0 0 8px} p{color:var(--muted-foreground)}</style>
+</head><body><h1>Build time by day</h1><svg id="chart" width="100%" height="160"></svg>
+<p><a id="out" href="http://127.0.0.1:8080/">Open Hearth</a></p>
 <p id="net">checking</p><p id="storage">checking</p>
+<script src="hearth:d3"></script>
 <script>
-var days=[["Mon",50],["Tue",80],["Wed",65],["Thu",95],["Fri",35]], chart=document.getElementById("chart");
-days.forEach(function(d){var b=document.createElement("div");b.className="bar";b.style.width=(d[1]*3)+"px";b.textContent=d[0]+" "+d[1]+" s";chart.appendChild(b);});
+var days=[["Mon",50],["Tue",80],["Wed",65],["Thu",95],["Fri",35]];
+var svg=d3.select("#chart"), w=svg.node().getBoundingClientRect().width||600;
+var x=d3.scaleLinear().domain([0,100]).range([0,w-60]);
+var g=svg.selectAll("g").data(days).enter().append("g").attr("transform",function(d,i){return "translate(40,"+(i*30)+")";});
+g.append("rect").attr("class","bar").attr("height",20).attr("width",function(d){return x(d[1]);}).style("fill","var(--chart-1)");
+g.append("text").attr("x",-6).attr("y",14).attr("text-anchor","end").style("fill","var(--muted-foreground)").style("font-size","12px").text(function(d){return d[0];});
 fetch("http://127.0.0.1:8080/api/v1/probe-from-render").then(function(){document.getElementById("net").textContent="reached";},function(){document.getElementById("net").textContent="blocked";});
 var s;try{localStorage.setItem("k","v");s="storage";}catch(e){s="no storage";}document.getElementById("storage").textContent=s;
 </script></body></html>'
+# A reply that compares numbers in a table (the C2-D7 screenshot).
+TABLE='In CI mode the cache saved a third of the wall time.
+
+|  | 0.7.0 cold | 0.7.1 warm |
+|---|---|---|
+| Wall time | 7m 48s | 5m 14s |
+| CPU time (user) | 10,176s | 5,131s |
+| Build units | 935 | 40 |
+| Avg threads busy (of 40) | 22.6 | 16.8 |
+| Peak memory (one process) | 8.9 GB | 9.1 GB |
+| tern binary | 809 MB | 810 MB |'
 # Per browser pass (phone, then desktop), two slow replies: 16 characters
 # every 120 ms (SVG) and 250 ms (Mermaid); then html_render and the reply
-# after it.
-jq -n --arg t "$TEXT" --arg f "$FLOW" --arg page "$PAGE" '[range(2) | (
+# after it; then a reply with a numeric table.
+jq -n --arg t "$TEXT" --arg f "$FLOW" --arg page "$PAGE" --arg table "$TABLE" '[range(2) | (
   {text: $t, tool_calls: [], chunk_delay_ms: 120, expect: "draw the build times"},
   {text: $f, tool_calls: [], chunk_delay_ms: 250, expect: "draw the release path"},
   {tool_calls: [{id: "r1", name: "html_render", arguments: {title: "Build times", html: $page, height: 600}}],
    expect: "chart the build times"},
-  {text: "Thursday is the slow one.", tool_calls: [], expect: "mention or describe the page"})]' > "$WORK/script.json"
+  {text: "Thursday is the slow one.", tool_calls: [], expect: "mention or describe the page"},
+  {text: $table, tool_calls: [], expect: "compare the builds"})]' > "$WORK/script.json"
 "$TARGET/release/hearth-testmodel" --script "$WORK/script.json" --listen 127.0.0.1:9177 --record "$WORK/requests.jsonl" > "$WORK/testmodel.log" 2>&1 &
 E2E_PIDS+=($!)
 
@@ -119,6 +138,8 @@ check "the diagram replies were stored whole" test "$(sql "SELECT count(*) FROM 
 check "the model was offered html_render" grep -q '"name":"html_render"' "$WORK/requests.jsonl"
 check "both pages were stored with their threads" test "$(sql "SELECT count(*) FROM thread_renders")" = 2
 check "each was shown in its thread's journal" test "$(sql "SELECT count(*) FROM thread_events WHERE kind = 'render.shown'")" = 2
+check "the pages asked for d3 (the browser test sees it run)" grep -q 'hearth:d3' "$WORK/requests.jsonl"
+check "the system prompt says tables are charted" grep -q 'A Markdown table of numbers is charted' "$WORK/requests.jsonl"
 
 as "$WORK/alice" machine stop acme/dev > /dev/null
 as "$WORK/alice" machine delete acme/dev > /dev/null

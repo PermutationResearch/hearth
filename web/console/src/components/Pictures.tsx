@@ -1,4 +1,4 @@
-import { Code2, Image, Maximize2 } from "lucide-react";
+import { Code2, Image as ImageIcon, Maximize2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { completeLines, renderMermaid } from "../mermaid";
 import type { Rendered } from "../mermaidRender";
@@ -78,8 +78,8 @@ export function Diagram({ source, done }: { source: string; done: boolean }) {
   );
 }
 
-/** A picture with T3 Code's tools once it is done: its source in place of
- * the picture, a copy of the source, and a larger view. */
+/** A picture in a card (C2-D7): its kind on the left; once it is done,
+ * Source (in place of the picture), Copy and Expand on the right. */
 function Framed({
   kind,
   source,
@@ -97,42 +97,42 @@ function Framed({
   const [big, setBig] = useState(false);
   const [shown, setShown] = useState<string | null>(null);
   return (
-    <figure className="drawing" aria-busy={!done}>
-      {code ? (
-        <pre className="code plain" tabIndex={0} aria-label={`${kind} source`}>
-          {source}
-        </pre>
-      ) : (
-        <Picture src={src} alt={alt} onShown={setShown} />
-      )}
-      <figcaption className="picture-bar small">
+    <figure className="drawing picture-card" aria-busy={!done}>
+      <figcaption className="picture-head">
+        <span className="picture-kind">
+          <ImageIcon size={13} strokeWidth={STROKE} aria-hidden="true" />
+          {kind.toLowerCase()}
+        </span>
         {done ? (
-          <>
-            <span className="picture-kind">{kind}</span>
-            <button
-              type="button"
-              className="icon-button small"
-              aria-label={code ? "Show picture" : "Show code"}
-              title={code ? "Show picture" : "Show code"}
-              onClick={() => setCode(!code)}
-            >
+          <span className="picture-tools">
+            <button type="button" className="ghost tiny" onClick={() => setCode(!code)}>
               {code ? (
-                <Image size={13} strokeWidth={STROKE} aria-hidden="true" />
+                <ImageIcon size={13} strokeWidth={STROKE} aria-hidden="true" />
               ) : (
                 <Code2 size={13} strokeWidth={STROKE} aria-hidden="true" />
               )}
+              {code ? "Picture" : "Source"}
             </button>
-            <CopyButton text={source} label={`Copy the ${kind} source`} />
+            <CopyButton text={source} label={`Copy the ${kind} source`} visible="Copy" />
             {shown && (
               <button type="button" className="icon-button small" aria-label="Expand" title="Expand" onClick={() => setBig(true)}>
                 <Maximize2 size={13} strokeWidth={STROKE} aria-hidden="true" />
               </button>
             )}
-          </>
+          </span>
         ) : (
-          <span className="picture-kind">Drawing as it is written.</span>
+          <span className="picture-tools">Drawing as it is written.</span>
         )}
       </figcaption>
+      <div className="picture-body">
+        {code ? (
+          <pre className="code plain" tabIndex={0} aria-label={`${kind} source`}>
+            {source}
+          </pre>
+        ) : (
+          <Picture src={src} alt={alt} onShown={setShown} />
+        )}
+      </div>
       <Dialog open={big} onClose={() => setBig(false)} title={alt} wide>
         {shown && <img className="picture-large" src={shown} alt={alt} />}
       </Dialog>

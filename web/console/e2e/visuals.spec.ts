@@ -81,10 +81,16 @@ test("a page the agent shows runs sandboxed, fits its frame, and cannot reach th
   const frame = alice.locator("li.j-render iframe");
   await expect(frame).toHaveAttribute("title", "Build times", { timeout: 30_000 });
   await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
+  await expect(frame, "borderless on the thread").toHaveCSS("border-top-width", "0px");
   const page = alice.frameLocator("li.j-render iframe");
-  // Its own script drew the bars; its fetch out was refused; it has no
-  // storage of this origin's.
-  await expect(page.locator(".bar")).toHaveCount(5);
+  // d3, inlined by Hearth, drew the bars; the page's fetch out was refused;
+  // it has no storage of this origin's; it has the theme's variables.
+  await expect(page.locator("#chart rect.bar")).toHaveCount(5);
+  expect(
+    await (await frame.elementHandle())!
+      .contentFrame()
+      .then((f) => f!.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--chart-1").trim())),
+  ).toMatch(/^#[0-9a-f]{6}$/);
   await expect(page.locator("#net")).toHaveText("blocked");
   await expect(page.locator("#storage")).toHaveText("no storage");
   // The agent asked for 600 px; the frame shrinks to the page's content:
@@ -99,6 +105,14 @@ test("a page the agent shows runs sandboxed, fits its frame, and cannot reach th
   await expect(alice.getByText("Thursday is the slow one.")).toBeVisible({ timeout: 30_000 });
   await check(alice, "render");
 
+  // A link in the page opens in a new tab; the page stays in the thread.
+  const opened = alice.context().waitForEvent("page");
+  await page.locator("#out").click();
+  const tab = await opened;
+  await tab.waitForURL(/^http:\/\/127\.0\.0\.1:8080\//);
+  await tab.close();
+  await expect(page.locator("#chart rect.bar")).toHaveCount(5);
+
   await alice.getByRole("button", { name: "Open full screen" }).click();
   const dialog = alice.getByRole("dialog", { name: "Build times" });
   await expect(dialog.locator("iframe")).toHaveAttribute("sandbox", "allow-scripts");
@@ -106,5 +120,20 @@ test("a page the agent shows runs sandboxed, fits its frame, and cannot reach th
   await alice.screenshot({ path: `${process.env.HEARTH_E2E_OUT}/screens/${test.info().project.name}/render-full.png` });
   await dialog.getByRole("button", { name: "Close" }).click();
   expect(probes, "no request left the page").toEqual([]);
+  await context.close();
+});
+
+test("a reply's numeric table gets the chart it asks for", async ({ browser }) => {
+  const context = await newContext(browser);
+  const alice = await signIn(context, ALICE);
+  await alice.goto("/machines/acme/dev/threads");
+  await alice.getByLabel("Task", { exact: true }).fill("compare the builds");
+  await alice.getByRole("button", { name: "Start" }).click();
+  await expect(alice).toHaveURL(/\/threads\//);
+  const chart = alice.getByRole("img", { name: "Change from 0.7.0 cold to 0.7.1 warm, by row, on a log scale" });
+  await expect(chart).toBeVisible({ timeout: 30_000 });
+  for (const label of ["−33%", "23× less", "+2%", "same"]) await expect(chart).toContainText(label);
+  await expect(chart.locator("path.c1")).toHaveCount(6);
+  await check(alice, "table-chart");
   await context.close();
 });

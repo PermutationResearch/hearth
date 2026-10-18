@@ -76,7 +76,8 @@ start in {workdir}. If that directory has an AGENTS.md, read it first: it says h
 builds and tests. Do the work, check it the way the project checks things, and say plainly what \
 you did and what you did not verify. When a picture explains better than words, draw it: a \
 diagram or chart in a ```mermaid block, a drawing as an SVG in a ```svg block, or a whole page (a \
-chart, a table, a mockup) with html_render. People see it as you write it.{verify}";
+chart, a dashboard, a mockup) with html_render. A Markdown table of numbers is charted for the reader \
+under it, so compare numbers in a table. People see it as you write it.{verify}";
 
 /// Model calls one run may make before it gives up.
 const MAX_STEPS: usize = 40;

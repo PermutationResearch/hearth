@@ -1,8 +1,11 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
-import { HtmlRenderFrame, frameHeight } from "../src/components/HtmlRenderFrame";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { HtmlRenderFrame, frameHeight, linkToOpen } from "../src/components/HtmlRenderFrame";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("a page an agent shows (html_render)", () => {
   it("loads it from Hearth's route into a frame that runs scripts in an opaque origin", () => {
@@ -44,5 +47,30 @@ describe("a page an agent shows (html_render)", () => {
     expect(frameHeight(320, 10)).toBe(80);
     expect(frameHeight(5000, null)).toBe(2000);
     expect(frameHeight(2000, 1999.2)).toBe(2000);
+  });
+});
+
+describe("links in a page", () => {
+  it("opens only http(s) links, in a new tab", () => {
+    expect(linkToOpen({ hearth: "open-link", url: "https://docs.test/a" })).toBe("https://docs.test/a");
+    expect(linkToOpen({ hearth: "open-link", url: "http://x.test/" })).toBe("http://x.test/");
+    expect(linkToOpen({ hearth: "open-link", url: "javascript:alert(1)" })).toBeNull();
+    expect(linkToOpen({ hearth: "open-link", url: "data:text/html,hi" })).toBeNull();
+    expect(linkToOpen({ hearth: "render-size", height: 3 })).toBeNull();
+    expect(linkToOpen(null)).toBeNull();
+  });
+
+  it("opens a link the page hands over, from its own frame only", () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    render(<HtmlRenderFrame id={5} title="Links" height={200} />);
+    const frame = screen.getByTitle("Links") as HTMLIFrameElement;
+    const post = (source: MessageEventSource | null) =>
+      act(() => {
+        window.dispatchEvent(new MessageEvent("message", { data: { hearth: "open-link", url: "https://docs.test/x" }, source }));
+      });
+    post(window);
+    expect(open, "not from another window").not.toHaveBeenCalled();
+    post(frame.contentWindow);
+    expect(open).toHaveBeenCalledWith("https://docs.test/x", "_blank", "noopener,noreferrer");
   });
 });

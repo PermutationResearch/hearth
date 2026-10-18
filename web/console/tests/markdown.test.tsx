@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AgentText } from "../src/components/AgentText";
 import { HIGHLIGHT_TIMEOUT_MS, highlight } from "../src/highlight";
@@ -92,5 +92,64 @@ describe("highlighting off the page's thread", () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(await pending).toBeNull();
     expect(terminated).toEqual([1]);
+  });
+});
+
+describe("charts under numeric tables", () => {
+  const screenshot = [
+    "| | 0.7.0 cold | 0.7.1 warm |",
+    "|---|---|---|",
+    "| Wall time | 7m 48s | 5m 14s |",
+    "| CPU time (user) | 10,176s | 5,131s |",
+    "| Build units | 935 | 40 |",
+    "| Avg threads busy (of 40) | 22.6 | 16.8 |",
+    "| Peak memory (one process) | 8.9 GB | 9.1 GB |",
+    "| tern binary | 809 MB | 810 MB |",
+  ].join("\n");
+
+  it("draws the change chart under the table, from its cells", () => {
+    const { container } = render(<AgentText text={`The cache saved a third.\n\n${screenshot}\n`} />);
+    const chart = screen.getByRole("img", { name: "Change from 0.7.0 cold to 0.7.1 warm, by row, on a log scale" });
+    expect(container.querySelector(".md-table + .table-chart"), "right under its table").not.toBeNull();
+    const text = chart.textContent ?? "";
+    for (const label of ["−33%", "−50%", "23× less", "−26%", "+2%", "same", "7m 48s → 5m 14s", "÷10", "1×"]) {
+      expect(text, label).toContain(label);
+    }
+    expect(chart.querySelectorAll("path.c1"), "one bar per row").toHaveLength(6);
+    expect(text, "no empty side for a +2% change").not.toContain("×10");
+    expect(chart.querySelector("path title")?.textContent).toBe("Wall time: 7m 48s → 5m 14s (−33%)");
+  });
+
+  it("puts each unit on its own plot, with a legend for two or more series", () => {
+    render(
+      <AgentText
+        text={"| Model | p50 | p99 | Cost |\n|---|---|---|---|\n| Gemini 3 Flash | 120 ms | 410 ms | $0.30 |\n| Grok Code Fast | 95 ms | 380 ms | $0.20 |\n| Kimi K2 | 210 ms | 1.2 s | $0.60 |\n"}
+      />,
+    );
+    expect(screen.getByRole("img", { name: "Bar chart of p50, p99 by row" })).toBeTruthy();
+    const cost = screen.getByRole("img", { name: "Bar chart of Cost by row" });
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["p50", "p99"]);
+    expect(within(cost).getByText("$0.60"), "the value at the bar's tip").toBeTruthy();
+  });
+
+  it("leaves a table of text alone", () => {
+    const { container } = render(<AgentText text={"| File | Owner |\n|---|---|\n| a.rs | ann |\n| b.rs | bo |\n| c.rs | cy |\n"} />);
+    expect(container.querySelector(".table-chart")).toBeNull();
+    expect(screen.getByRole("region", { name: "Table" })).toBeTruthy();
+  });
+});
+
+describe("a picture in a card", () => {
+  it("names its kind, and shows its source and copies it", async () => {
+    const { container } = render(
+      <AgentText text={`${fence}svg\n<svg viewBox="0 0 10 10"><title>Box</title><rect width="4" height="4"/></svg>\n${fence}`} />,
+    );
+    for (const img of container.querySelectorAll("img[hidden]")) fireEvent.load(img);
+    const card = container.querySelector("figure.picture-card") as HTMLElement;
+    expect(card.querySelector(".picture-kind")?.textContent).toBe("svg");
+    fireEvent.click(screen.getByRole("button", { name: "Source" }));
+    expect(screen.getByLabelText("SVG source").textContent).toContain("<rect");
+    expect(screen.getByRole("button", { name: "Picture" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy the SVG source" })).toBeTruthy();
   });
 });
