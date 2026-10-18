@@ -1,0 +1,252 @@
+[
+  {
+    "profile": "nix",
+    "rep": 1,
+    "wall_s": 1.6755836460000069,
+    "max_rss_kib": 646516,
+    "exit": 0,
+    "stdout": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+    "command": [
+      "/nix/store/n2js98b146g5ddfnfyygsddvvg43ficr-nix-2.35.3/bin/nix",
+      "--extra-experimental-features",
+      "nix-command flakes",
+      "eval",
+      "--offline",
+      "--no-write-lock-file",
+      "--raw",
+      "path:/home/cno.guest/hearth-iets-spike-20261018/flake#packages.aarch64-linux.rootfs.drvPath"
+    ]
+  },
+  {
+    "profile": "iets-1",
+    "rep": 1,
+    "wall_s": 0.00773501399999077,
+    "max_rss_kib": 17796,
+    "exit": 0,
+    "stdout": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+    "command": [
+      "/home/cno.guest/hearth-iets-spike-20261018/iets",
+      "eval",
+      "--workers",
+      "1",
+      "--raw",
+      "/home/cno.guest/hearth-iets-spike-20261018/flake#packages.aarch64-linux.rootfs.drvPath"
+    ]
+  },
+  {
+    "profile": "iets-4",
+    "rep": 1,
+    "wall_s": 0.0075773810000043795,
+    "max_rss_kib": 17844,
+    "exit": 0,
+    "stdout": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+    "command": [
+      "/home/cno.guest/hearth-iets-spike-20261018/iets",
+      "eval",
+      "--workers",
+      "4",
+      "--raw",
+      "/home/cno.guest/hearth-iets-spike-20261018/flake#packages.aarch64-linux.rootfs.drvPath"
+    ]
+  },
+  {
+    "profile": "iets-1",
+    "rep": 2,
+    "wall_s": 0.007716429999987895,
+    "max_rss_kib": 17800,
+    "exit": 0,
+    "stdout": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+    "command": [
+      "/home/cno.guest/hearth-iets-spike-20261018/iets",
+      "eval",
+      "--workers",
+      "1",
+      "--raw",
+      "/home/cno.guest/hearth-iets-spike-20261018/flake#packages.aarch64-linux.rootfs.drvPath"
+    ]
+  },
+  {
+    "profile": "iets-4",
+    "rep": 2,
+    "wall_s": 0.0077726410000025226,
+    "max_rss_kib": 17776,
+    "exit": 0,
+    "stdout": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+    "command": [
+      "/home/cno.guest/hearth-iets-spike-20261018/iets",
+      "eval",
+      "--workers",
+      "4",
+      "--raw",
+      "/home/cno.guest/hearth-iets-spike-20261018/flake#packages.aarch64-linux.rootfs.drvPath"
+    ]
+  },
+  {
+    "profile": "nix",
+    "rep": 2,
+    "wall_s": 1.4725792259999935,
+    "max_rss_kib": 619780,
+    "exit": 0,
+    "stdout": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+    "command": [
+      "/nix/store/n2js98b146g5ddfnfyygsddvvg43ficr-nix-2.35.3/bin/nix",
+      "--extra-experimental-features",
+      "nix-command flakes",
+      "eval",
+      "--offline",
+      "--no-write-lock-file",
+      "--raw",
+      "path:/home/cno.guest/hearth-iets-spike-20261018/flake#packages.aarch64-linux.rootfs.drvPath"
+    ]
+  },
+  {
+    "profile": "iets-4",
+    "rep": 3,
+    "wall_s": 0.0076341300000137835,
+    "max_rss_kib": 17828,
+    "exit": 0,
+    "stdout": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+    "command": [
+      "/home/cno.guest/hearth-iets-spike-20261018/iets",
+      "eval",
+      "--workers",
+      "4",
+      "--raw",
+      "/home/cno.guest/hearth-iets-spike-20261018/flake#packages.aarch64-linux.rootfs.drvPath"
+    ]
+  },
+  {
+    "profile": "nix",
+    "rep": 3,
+    "wall_s": 1.475247281999998,
+    "max_rss_kib": 619864,
+    "exit": 0,
+    "stdout": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+    "command": [
+      "/nix/store/n2js98b146g5ddfnfyygsddvvg43ficr-nix-2.35.3/bin/nix",
+      "--extra-experimental-features",
+      "nix-command flakes",
+      "eval",
+      "--offline",
+      "--no-write-lock-file",
+      "--raw",
+      "path:/home/cno.guest/hearth-iets-spike-20261018/flake#packages.aarch64-linux.rootfs.drvPath"
+    ]
+  },
+  {
+    "profile": "iets-1",
+    "rep": 3,
+    "wall_s": 0.007903849000001628,
+    "max_rss_kib": 17720,
+    "exit": 0,
+    "stdout": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+    "command": [
+      "/home/cno.guest/hearth-iets-spike-20261018/iets",
+      "eval",
+      "--workers",
+      "1",
+      "--raw",
+      "/home/cno.guest/hearth-iets-spike-20261018/flake#packages.aarch64-linux.rootfs.drvPath"
+    ]
+  },
+  {
+    "profile": "nix",
+    "rep": 4,
+    "wall_s": 1.5213797090000014,
+    "max_rss_kib": 620420,
+    "exit": 0,
+    "stdout": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+    "command": [
+      "/nix/store/n2js98b146g5ddfnfyygsddvvg43ficr-nix-2.35.3/bin/nix",
+      "--extra-experimental-features",
+      "nix-command flakes",
+      "eval",
+      "--offline",
+      "--no-write-lock-file",
+      "--raw",
+      "path:/home/cno.guest/hearth-iets-spike-20261018/flake#packages.aarch64-linux.rootfs.drvPath"
+    ]
+  },
+  {
+    "profile": "iets-1",
+    "rep": 4,
+    "wall_s": 0.007863510000021279,
+    "max_rss_kib": 17760,
+    "exit": 0,
+    "stdout": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+    "command": [
+      "/home/cno.guest/hearth-iets-spike-20261018/iets",
+      "eval",
+      "--workers",
+      "1",
+      "--raw",
+      "/home/cno.guest/hearth-iets-spike-20261018/flake#packages.aarch64-linux.rootfs.drvPath"
+    ]
+  },
+  {
+    "profile": "iets-4",
+    "rep": 4,
+    "wall_s": 0.007568120000001954,
+    "max_rss_kib": 17664,
+    "exit": 0,
+    "stdout": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+    "command": [
+      "/home/cno.guest/hearth-iets-spike-20261018/iets",
+      "eval",
+      "--workers",
+      "4",
+      "--raw",
+      "/home/cno.guest/hearth-iets-spike-20261018/flake#packages.aarch64-linux.rootfs.drvPath"
+    ]
+  },
+  {
+    "profile": "iets-1",
+    "rep": 5,
+    "wall_s": 0.007481240999993588,
+    "max_rss_kib": 17776,
+    "exit": 0,
+    "stdout": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+    "command": [
+      "/home/cno.guest/hearth-iets-spike-20261018/iets",
+      "eval",
+      "--workers",
+      "1",
+      "--raw",
+      "/home/cno.guest/hearth-iets-spike-20261018/flake#packages.aarch64-linux.rootfs.drvPath"
+    ]
+  },
+  {
+    "profile": "iets-4",
+    "rep": 5,
+    "wall_s": 0.007671834000007038,
+    "max_rss_kib": 17736,
+    "exit": 0,
+    "stdout": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+    "command": [
+      "/home/cno.guest/hearth-iets-spike-20261018/iets",
+      "eval",
+      "--workers",
+      "4",
+      "--raw",
+      "/home/cno.guest/hearth-iets-spike-20261018/flake#packages.aarch64-linux.rootfs.drvPath"
+    ]
+  },
+  {
+    "profile": "nix",
+    "rep": 5,
+    "wall_s": 1.5287806799999828,
+    "max_rss_kib": 620556,
+    "exit": 0,
+    "stdout": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+    "command": [
+      "/nix/store/n2js98b146g5ddfnfyygsddvvg43ficr-nix-2.35.3/bin/nix",
+      "--extra-experimental-features",
+      "nix-command flakes",
+      "eval",
+      "--offline",
+      "--no-write-lock-file",
+      "--raw",
+      "path:/home/cno.guest/hearth-iets-spike-20261018/flake#packages.aarch64-linux.rootfs.drvPath"
+    ]
+  }
+]

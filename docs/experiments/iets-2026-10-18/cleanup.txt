@@ -1,0 +1,5 @@
+3 store paths deleted, 18.2 KiB freed
+/: 3.5 GiB (3746668544 bytes) trimmed
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1        19G   15G  3.6G  81% /
+overcommit=0

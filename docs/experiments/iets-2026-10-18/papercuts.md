@@ -1,0 +1,2 @@
+- 2026-10-18T04:51:56Z [manual] iets 0.1.0 release on fcnest (4 GiB, vm.overcommit_memory=0) aborts before evaluation because its 4 GiB demand-thread stack mprotect returns ENOMEM. Version works; eval --help does not. Captured strace and panic. Temporary VM-only overcommit=1 allowed bounded comparison; original0 restored and VM stopped. No binary/build-path change.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII

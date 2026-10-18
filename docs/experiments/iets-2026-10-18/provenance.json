@@ -1,0 +1,22 @@
+{
+  "release_tag": "v0.1.0",
+  "published_at": "2026-10-11T20:46:32Z",
+  "commit": "2172bd4220ae9e80c13ee0f06d71221761923eff",
+  "asset": {
+    "name": "iets-0.1.0-aarch64-linux",
+    "size": 9009832,
+    "digest": "sha256:9b66d848a98d3d08825896b7771cb67174e023263581d134adc26e4f22b1959d",
+    "browser_download_url": "https://github.com/numtide/iets/releases/download/v0.1.0/iets-0.1.0-aarch64-linux"
+  },
+  "checksum_verified": true,
+  "nixpkgs_revision": "26f4107e47e3ad0ffd0db220469ba83b6f6d96e8",
+  "measurement_vm": {
+    "name": "fcnest",
+    "cpus": 4,
+    "memory_mib": 4096,
+    "arch": "aarch64"
+  },
+  "overcommit_during_measurement": 1,
+  "original_and_restored_overcommit": 0,
+  "builds_run": false
+}

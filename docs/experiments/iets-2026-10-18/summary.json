@@ -1,0 +1,174 @@
+{
+  "versions": {
+    "nix": "nix (Nix) 2.35.3",
+    "iets": "iets 0.1.0"
+  },
+  "method": "fresh process per trial; 3 rotated warm and 3 uncached repetitions; no page-cache flush; GNU time max RSS; RSS/timeout guard; no builds",
+  "path_checks": {
+    "first-isolated-cache": {
+      "all_succeeded": true,
+      "paths_match": true,
+      "paths": {
+        "nix": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+        "iets-1": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+        "iets-4": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv"
+      }
+    },
+    "path-aarch64-linux-default": {
+      "all_succeeded": true,
+      "paths_match": true,
+      "paths": {
+        "nix": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+        "iets-1": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+        "iets-4": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv"
+      }
+    },
+    "path-aarch64-linux-kernel": {
+      "all_succeeded": true,
+      "paths_match": true,
+      "paths": {
+        "nix": "/nix/store/5rdm2aqyn6jc27yclyxcghzvgb3wvi2n-vmlinux-6.1.188.drv",
+        "iets-1": "/nix/store/5rdm2aqyn6jc27yclyxcghzvgb3wvi2n-vmlinux-6.1.188.drv",
+        "iets-4": "/nix/store/5rdm2aqyn6jc27yclyxcghzvgb3wvi2n-vmlinux-6.1.188.drv"
+      }
+    },
+    "path-x86_64-linux-default": {
+      "all_succeeded": true,
+      "paths_match": true,
+      "paths": {
+        "nix": "/nix/store/wb7gzbwn72isvak6sz0lw0nz8x8j5llb-ext4-fs.img.drv",
+        "iets-1": "/nix/store/wb7gzbwn72isvak6sz0lw0nz8x8j5llb-ext4-fs.img.drv",
+        "iets-4": "/nix/store/wb7gzbwn72isvak6sz0lw0nz8x8j5llb-ext4-fs.img.drv"
+      }
+    },
+    "path-x86_64-linux-kernel": {
+      "all_succeeded": true,
+      "paths_match": true,
+      "paths": {
+        "nix": "/nix/store/v3f13dfl948xiw8sn7n7w8775vq0i194-vmlinux-6.1.188.drv",
+        "iets-1": "/nix/store/v3f13dfl948xiw8sn7n7w8775vq0i194-vmlinux-6.1.188.drv",
+        "iets-4": "/nix/store/v3f13dfl948xiw8sn7n7w8775vq0i194-vmlinux-6.1.188.drv"
+      }
+    },
+    "path-x86_64-linux-rootfs": {
+      "all_succeeded": true,
+      "paths_match": true,
+      "paths": {
+        "nix": "/nix/store/wb7gzbwn72isvak6sz0lw0nz8x8j5llb-ext4-fs.img.drv",
+        "iets-1": "/nix/store/wb7gzbwn72isvak6sz0lw0nz8x8j5llb-ext4-fs.img.drv",
+        "iets-4": "/nix/store/wb7gzbwn72isvak6sz0lw0nz8x8j5llb-ext4-fs.img.drv"
+      }
+    },
+    "uncached-1": {
+      "all_succeeded": true,
+      "paths_match": true,
+      "paths": {
+        "nix": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+        "iets-1": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+        "iets-4": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv"
+      }
+    },
+    "uncached-2": {
+      "all_succeeded": true,
+      "paths_match": true,
+      "paths": {
+        "iets-1": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+        "iets-4": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+        "nix": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv"
+      }
+    },
+    "uncached-3": {
+      "all_succeeded": true,
+      "paths_match": true,
+      "paths": {
+        "iets-4": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+        "nix": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+        "iets-1": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv"
+      }
+    },
+    "warm-1": {
+      "all_succeeded": true,
+      "paths_match": true,
+      "paths": {
+        "nix": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+        "iets-1": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+        "iets-4": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv"
+      }
+    },
+    "warm-2": {
+      "all_succeeded": true,
+      "paths_match": true,
+      "paths": {
+        "iets-1": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+        "iets-4": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+        "nix": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv"
+      }
+    },
+    "warm-3": {
+      "all_succeeded": true,
+      "paths_match": true,
+      "paths": {
+        "iets-4": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+        "nix": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv",
+        "iets-1": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv"
+      }
+    }
+  },
+  "benchmarks": {
+    "warm-nix": {
+      "n": 3,
+      "all_succeeded": true,
+      "wall_median_s": 1.46,
+      "wall_min_s": 1.45,
+      "wall_max_s": 1.49,
+      "rss_median_kib": 619372,
+      "rss_max_kib": 619400
+    },
+    "warm-iets-1": {
+      "n": 3,
+      "all_succeeded": true,
+      "wall_median_s": 0.0,
+      "wall_min_s": 0.0,
+      "wall_max_s": 0.0,
+      "rss_median_kib": 17828,
+      "rss_max_kib": 17832
+    },
+    "warm-iets-4": {
+      "n": 3,
+      "all_succeeded": true,
+      "wall_median_s": 0.0,
+      "wall_min_s": 0.0,
+      "wall_max_s": 0.01,
+      "rss_median_kib": 17816,
+      "rss_max_kib": 17844
+    },
+    "uncached-nix": {
+      "n": 3,
+      "all_succeeded": true,
+      "wall_median_s": 1.47,
+      "wall_min_s": 1.44,
+      "wall_max_s": 1.47,
+      "rss_median_kib": 618148,
+      "rss_max_kib": 618848
+    },
+    "uncached-iets-1": {
+      "n": 3,
+      "all_succeeded": true,
+      "wall_median_s": 1.37,
+      "wall_min_s": 1.36,
+      "wall_max_s": 1.42,
+      "rss_median_kib": 702308,
+      "rss_max_kib": 702768
+    },
+    "uncached-iets-4": {
+      "n": 3,
+      "all_succeeded": true,
+      "wall_median_s": 1.01,
+      "wall_min_s": 0.99,
+      "wall_max_s": 1.07,
+      "rss_median_kib": 972184,
+      "rss_max_kib": 993608
+    }
+  },
+  "source_hashes_unchanged": true
+}

@@ -1,0 +1,19 @@
+2029  execve("/home/cno.guest/hearth-iets-spike-20261018/iets", ["/home/cno.guest/hearth-iets-spik"..., "eval", "--workers", "1", "--raw", "--no-cache", "/home/cno.guest/hearth-iets-spik"...], 0xfffff116c2e8 /* 22 vars */) = 0
+2051  +++ exited with 0 +++
+2052  +++ exited with 0 +++
+2053  +++ exited with 0 +++
+2054  +++ exited with 0 +++
+2055  +++ exited with 0 +++
+2056  +++ exited with 0 +++
+2057  +++ exited with 0 +++
+2058  +++ exited with 0 +++
+2059  +++ exited with 0 +++
+2060  +++ exited with 0 +++
+2061  +++ exited with 0 +++
+2062  +++ exited with 0 +++
+2063  +++ exited with 0 +++
+2064  +++ exited with 0 +++
+2066  +++ exited with 0 +++
+2030  +++ exited with 0 +++
+2031  +++ exited with 0 +++
+2029  +++ exited with 0 +++

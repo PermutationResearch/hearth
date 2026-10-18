@@ -1,0 +1,1744 @@
+[
+  {
+    "case": "missing-attr",
+    "client": "nix",
+    "errors": [
+      {
+        "action": "msg",
+        "column": null,
+        "file": null,
+        "level": 0,
+        "line": null,
+        "msg": "\u001b[31;1merror:\u001b[0m flake '\u001b[35;1mpath:/home/cno.guest/hearth-iets-spike-20261018/flake\u001b[0m' does not provide attribute \u001b[35;1m'packages.aarch64-linux.packages.aarch64-linux.rootfss.drvPath', 'legacyPackages.aarch64-linux.packages.aarch64-linux.rootfss.drvPath' or 'packages.aarch64-linux.rootfss.drvPath'\u001b[0m\n       Did you mean \u001b[35;1mrootfs\u001b[0m?",
+        "raw_msg": "flake '\u001b[35;1mpath:/home/cno.guest/hearth-iets-spike-20261018/flake\u001b[0m' does not provide attribute \u001b[35;1m'packages.aarch64-linux.packages.aarch64-linux.rootfss.drvPath', 'legacyPackages.aarch64-linux.packages.aarch64-linux.rootfss.drvPath' or 'packages.aarch64-linux.rootfss.drvPath'\u001b[0m"
+      }
+    ]
+  },
+  {
+    "case": "missing-attr",
+    "client": "iets-1",
+    "errors": [
+      {
+        "action": "msg",
+        "code": "missing-attr",
+        "column": null,
+        "file": null,
+        "level": 0,
+        "line": null,
+        "msg": "error: flake '/home/cno.guest/hearth-iets-spike-20261018/flake' does not provide attribute 'packages.aarch64-linux.rootfss'",
+        "raw_msg": "flake '/home/cno.guest/hearth-iets-spike-20261018/flake' does not provide attribute 'packages.aarch64-linux.rootfss'",
+        "sid": "01a14d55-a613-7a87-af22-ec0697e5405d"
+      }
+    ]
+  },
+  {
+    "case": "type-error",
+    "client": "nix",
+    "errors": [
+      {
+        "action": "msg",
+        "column": null,
+        "file": null,
+        "level": 0,
+        "line": null,
+        "msg": "\u001b[31;1merror:\u001b[0m\n       \u2026 while calling the '\u001b[35;1mderivationStrict\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abnix-internal\u00bb/derivation-internal.nix:37:12\u001b[0m:\n           36|\n           37|   strict = derivationStrict drvAttrs;\n             |            \u001b[31;1m^\u001b[0m\n           38|\n\n       \u2026 while evaluating derivation '\u001b[35;1mext4-fs.img\u001b[0m'\n         whose name attribute is located at \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/pkgs/stdenv/generic/make-derivation.nix:647:11\u001b[0m\n\n       \u2026 while evaluating attribute '\u001b[35;1mbuildCommand\u001b[0m' of derivation '\u001b[35;1mext4-fs.img\u001b[0m'\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/nixos/lib/make-ext4-fs.nix:39:3\u001b[0m:\n           38|\n           39|   buildCommand = ''\n             |   \u001b[31;1m^\u001b[0m\n           40|     ${if compressImage then \"img=temp.img\" else \"img=$out\"}\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m/nix/store/wrl9n54f3x8jl5ps56yzbk2kjsp0n822-source/flake.nix:42:22\u001b[0m:\n           41|           pkgs = nixpkgs.legacyPackages.${system};\n           42|           toplevel = (guestSystem system).config.system.build.toplevel;\n             |                      \u001b[31;1m^\u001b[0m\n           43|         in\n\n       \u2026 while calling \u001b[35;1manonymous lambda\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1712:17\u001b[0m:\n         1711|         zipAttrsWith (\n         1712|           name: values:\n             |                 \u001b[31;1m^\u001b[0m\n         1713|           let\n\n       \u2026 while calling the '\u001b[35;1mhead\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1717:13\u001b[0m:\n         1716|           if length values == 1 || pred here (elemAt values 1) (head values) then\n         1717|             head values\n             |             \u001b[31;1m^\u001b[0m\n         1718|           else\n\n       \u2026 while calling \u001b[35;1manonymous lambda\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1192:17\u001b[0m:\n         1191|         mapAttrs (\n         1192|           name: value:\n             |                 \u001b[31;1m^\u001b[0m\n         1193|           if isAttrs value && cond value then recurse (path ++ [ name ]) value else f (path ++ [ name ]) value\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1193:85\u001b[0m:\n         1192|           name: value:\n         1193|           if isAttrs value && cond value then recurse (path ++ [ name ]) value else f (path ++ [ name ]) value\n             |                                                                                     \u001b[31;1m^\u001b[0m\n         1194|         );\n\n       \u2026 while calling \u001b[35;1manonymous lambda\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:283:71\u001b[0m:\n          282|           # For definitions that have an associated option\n          283|           declaredConfig = mapAttrsRecursiveCond (v: !isOption v) (_: v: v.value) options;\n             |                                                                       \u001b[31;1m^\u001b[0m\n          284|\n\n       \u2026 while evaluating the attribute '\u001b[35;1mvalue\u001b[0m'\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1167:7\u001b[0m:\n         1166|     // {\n         1167|       value = addErrorContext \"while evaluating the option `${showOption loc}':\" value;\n             |       \u001b[31;1m^\u001b[0m\n         1168|       inherit (res.defsFinal') highestPrio;\n\n       \u2026 while evaluating the option `system.build.toplevel':\n\n       \u2026 while evaluating the attribute '\u001b[35;1mmergedValue\u001b[0m'\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1264:5\u001b[0m:\n         1263|     # Type-check the remaining definitions, and merge them. Or throw if no definitions.\n         1264|     mergedValue =\n             |     \u001b[31;1m^\u001b[0m\n         1265|       if isDefined then\n\n       \u2026 while evaluating a branch condition\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1265:7\u001b[0m:\n         1264|     mergedValue =\n         1265|       if isDefined then\n             |       \u001b[31;1m^\u001b[0m\n         1266|         if type.merge ? v2 then\n\n       \u2026 while evaluating a branch condition\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1241:7\u001b[0m:\n         1240|       # above are lazy and thus never forced on this branch.\n         1241|       if\n             |       \u001b[31;1m^\u001b[0m\n         1242|         length defs == 1\n\n       \u2026 in the right operand of the AND (&&) operator\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1243:9\u001b[0m:\n         1242|         length defs == 1\n         1243|         && (\n             |         \u001b[31;1m^\u001b[0m\n         1244|           let\n\n       \u2026 while evaluating definitions from `/nix/store/c7w4dnzdyg31wrnx56y17wihi5zaibsl-source/nixos/modules/system/activation/top-level.nix':\n\n       \u2026 in the argument of the not operator\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1248:31\u001b[0m:\n         1247|           addErrorContext \"while evaluating definitions from `${d.file}':\" (\n         1248|             !(isAttrs d.value && d.value ? _type)\n             |                               \u001b[31;1m^\u001b[0m\n         1249|           )\n\n       \u2026 in the left operand of the AND (&&) operator\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1248:31\u001b[0m:\n         1247|           addErrorContext \"while evaluating definitions from `${d.file}':\" (\n         1248|             !(isAttrs d.value && d.value ? _type)\n             |                               \u001b[31;1m^\u001b[0m\n         1249|           )\n\n       \u2026 while calling the '\u001b[35;1misAttrs\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1248:15\u001b[0m:\n         1247|           addErrorContext \"while evaluating definitions from `${d.file}':\" (\n         1248|             !(isAttrs d.value && d.value ? _type)\n             |               \u001b[31;1m^\u001b[0m\n         1249|           )\n\n       \u2026 while evaluating the attribute '\u001b[35;1mvalue\u001b[0m'\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:849:21\u001b[0m:\n          848|             inherit (module) file;\n          849|             inherit value;\n             |                     \u001b[31;1m^\u001b[0m\n          850|           }) module.config\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/nixos/modules/system/activation/top-level.nix:78:26\u001b[0m:\n           77|   # Handle assertions and warnings\n           78|   baseSystemAssertWarn = lib.asserts.checkAssertWarn config.assertions config.warnings baseSystem;\n             |                          \u001b[31;1m^\u001b[0m\n           79|\n\n       \u2026 while calling \u001b[35;1m'checkAssertWarn'\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/asserts.nix:193:27\u001b[0m:\n          192|   checkAssertWarn =\n          193|     assertions: warnings: val:\n             |                           \u001b[31;1m^\u001b[0m\n          194|     let\n\n       \u2026 while evaluating a branch condition\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/asserts.nix:197:5\u001b[0m:\n          196|     in\n          197|     if failedAssertions != [ ] then\n             |     \u001b[31;1m^\u001b[0m\n          198|       throw \"\\nFailed assertions:\\n${concatStringsSep \"\\n\" (map (x: \"- ${x}\") failedAssertions)}\"\n\n       \u2026 while calling the '\u001b[35;1mmap\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/asserts.nix:195:26\u001b[0m:\n          194|     let\n          195|       failedAssertions = map (x: x.message) (filter (x: !x.assertion) assertions);\n             |                          \u001b[31;1m^\u001b[0m\n          196|     in\n\n       \u2026 while calling the '\u001b[35;1mfilter\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/asserts.nix:195:46\u001b[0m:\n          194|     let\n          195|       failedAssertions = map (x: x.message) (filter (x: !x.assertion) assertions);\n             |                                              \u001b[31;1m^\u001b[0m\n          196|     in\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/nixos/modules/system/activation/top-level.nix:78:54\u001b[0m:\n           77|   # Handle assertions and warnings\n           78|   baseSystemAssertWarn = lib.asserts.checkAssertWarn config.assertions config.warnings baseSystem;\n             |                                                      \u001b[31;1m^\u001b[0m\n           79|\n\n       \u2026 while calling \u001b[35;1manonymous lambda\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1192:17\u001b[0m:\n         1191|         mapAttrs (\n         1192|           name: value:\n             |                 \u001b[31;1m^\u001b[0m\n         1193|           if isAttrs value && cond value then recurse (path ++ [ name ]) value else f (path ++ [ name ]) value\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1193:85\u001b[0m:\n         1192|           name: value:\n         1193|           if isAttrs value && cond value then recurse (path ++ [ name ]) value else f (path ++ [ name ]) value\n             |                                                                                     \u001b[31;1m^\u001b[0m\n         1194|         );\n\n       \u2026 while calling \u001b[35;1manonymous lambda\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:283:71\u001b[0m:\n          282|           # For definitions that have an associated option\n          283|           declaredConfig = mapAttrsRecursiveCond (v: !isOption v) (_: v: v.value) options;\n             |                                                                       \u001b[31;1m^\u001b[0m\n          284|\n\n       \u2026 while evaluating the attribute '\u001b[35;1mvalue\u001b[0m'\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1167:7\u001b[0m:\n         1166|     // {\n         1167|       value = addErrorContext \"while evaluating the option `${showOption loc}':\" value;\n             |       \u001b[31;1m^\u001b[0m\n         1168|       inherit (res.defsFinal') highestPrio;\n\n       \u2026 while evaluating the option `assertions':\n\n       \u2026 while evaluating the attribute '\u001b[35;1mmergedValue\u001b[0m'\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1264:5\u001b[0m:\n         1263|     # Type-check the remaining definitions, and merge them. Or throw if no definitions.\n         1264|     mergedValue =\n             |     \u001b[31;1m^\u001b[0m\n         1265|       if isDefined then\n\n       \u2026 while evaluating a branch condition\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1265:7\u001b[0m:\n         1264|     mergedValue =\n         1265|       if isDefined then\n             |       \u001b[31;1m^\u001b[0m\n         1266|         if type.merge ? v2 then\n\n       \u2026 while evaluating the attribute '\u001b[35;1mvalues\u001b[0m'\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1258:11\u001b[0m:\n         1257|         {\n         1258|           values = defsSorted;\n             |           \u001b[31;1m^\u001b[0m\n         1259|           inherit (defsFiltered) highestPrio;\n\n       \u2026 while evaluating a branch condition\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1229:11\u001b[0m:\n         1228|           # Avoid sorting if we don't have to.\n         1229|           if any (def: def.value._type or \"\" == \"order\") defsFiltered.values then\n             |           \u001b[31;1m^\u001b[0m\n         1230|             sortProperties defsFiltered.values\n\n       \u2026 while calling the '\u001b[35;1many\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1229:14\u001b[0m:\n         1228|           # Avoid sorting if we don't have to.\n         1229|           if any (def: def.value._type or \"\" == \"order\") defsFiltered.values then\n             |              \u001b[31;1m^\u001b[0m\n         1230|             sortProperties defsFiltered.values\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1224:24\u001b[0m:\n         1223|         # Process mkOverride properties.\n         1224|         defsFiltered = filterOverrides' defsNormalized;\n             |                        \u001b[31;1m^\u001b[0m\n         1225|\n\n       \u2026 while calling \u001b[35;1manonymous lambda\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1442:5\u001b[0m:\n         1441|     in\n         1442|     defs:\n             |     \u001b[31;1m^\u001b[0m\n         1443|     # Optimize for the singleton case, equivalent to the `else` clause.\n\n       \u2026 while evaluating a branch condition\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1444:5\u001b[0m:\n         1443|     # Optimize for the singleton case, equivalent to the `else` clause.\n         1444|     if length defs == 1 then\n             |     \u001b[31;1m^\u001b[0m\n         1445|       {\n\n       \u2026 while calling the '\u001b[35;1mlength\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1444:8\u001b[0m:\n         1443|     # Optimize for the singleton case, equivalent to the `else` clause.\n         1444|     if length defs == 1 then\n             |        \u001b[31;1m^\u001b[0m\n         1445|       {\n\n       \u2026 while calling the '\u001b[35;1mconcatMap\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1209:26\u001b[0m:\n         1208|         # Process mkMerge and mkIf properties.\n         1209|         defsNormalized = concatMap (\n             |                          \u001b[31;1m^\u001b[0m\n         1210|           m:\n\n       \u2026 while calling \u001b[35;1manonymous lambda\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1210:11\u001b[0m:\n         1209|         defsNormalized = concatMap (\n         1210|           m:\n             |           \u001b[31;1m^\u001b[0m\n         1211|           map (\n\n       \u2026 while calling the '\u001b[35;1mmap\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1211:11\u001b[0m:\n         1210|           m:\n         1211|           map (\n             |           \u001b[31;1m^\u001b[0m\n         1212|             value:\n\n       \u2026 while evaluating definitions from `/nix/store/c7w4dnzdyg31wrnx56y17wihi5zaibsl-source/nixos/modules/system/boot/systemd.nix':\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1220:80\u001b[0m:\n         1219|               }\n         1220|           ) (addErrorContext \"while evaluating definitions from `${m.file}':\" (dischargeProperties m.value))\n             |                                                                                \u001b[31;1m^\u001b[0m\n         1221|         ) defs;\n\n       \u2026 while calling \u001b[35;1m'dischargeProperties'\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1396:5\u001b[0m:\n         1395|   dischargeProperties =\n         1396|     def:\n             |     \u001b[31;1m^\u001b[0m\n         1397|     if def._type or \"\" == \"merge\" then\n\n       \u2026 while evaluating a branch condition\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1397:5\u001b[0m:\n         1396|     def:\n         1397|     if def._type or \"\" == \"merge\" then\n             |     \u001b[31;1m^\u001b[0m\n         1398|       concatMap dischargeProperties def.contents\n\n       \u2026 while evaluating the attribute '\u001b[35;1mvalue\u001b[0m'\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:849:21\u001b[0m:\n          848|             inherit (module) file;\n          849|             inherit value;\n             |                     \u001b[31;1m^\u001b[0m\n          850|           }) module.config\n\n       \u2026 while calling the '\u001b[35;1mconcatLists\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/nixos/modules/system/boot/systemd.nix:560:18\u001b[0m:\n          559|\n          560|     assertions = concatLists (\n             |                  \u001b[31;1m^\u001b[0m\n          561|       mapAttrsToList (\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/nixos/modules/system/boot/systemd.nix:561:7\u001b[0m:\n          560|     assertions = concatLists (\n          561|       mapAttrsToList (\n             |       \u001b[31;1m^\u001b[0m\n          562|         name: service:\n\n       \u2026 while calling \u001b[35;1m'mapAttrsToList'\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1089:23\u001b[0m:\n         1088|   */\n         1089|   mapAttrsToList = f: attrs: attrValues (mapAttrs f attrs);\n             |                       \u001b[31;1m^\u001b[0m\n         1090|\n\n       \u2026 while calling the '\u001b[35;1mattrValues\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1089:30\u001b[0m:\n         1088|   */\n         1089|   mapAttrsToList = f: attrs: attrValues (mapAttrs f attrs);\n             |                              \u001b[31;1m^\u001b[0m\n         1090|\n\n       \u2026 while calling the '\u001b[35;1mmapAttrs\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1089:42\u001b[0m:\n         1088|   */\n         1089|   mapAttrsToList = f: attrs: attrValues (mapAttrs f attrs);\n             |                                          \u001b[31;1m^\u001b[0m\n         1090|\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/nixos/modules/system/boot/systemd.nix:577:9\u001b[0m:\n          576|           ])\n          577|       ) cfg.services\n             |         \u001b[31;1m^\u001b[0m\n          578|     );\n\n       \u2026 while calling \u001b[35;1manonymous lambda\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1192:17\u001b[0m:\n         1191|         mapAttrs (\n         1192|           name: value:\n             |                 \u001b[31;1m^\u001b[0m\n         1193|           if isAttrs value && cond value then recurse (path ++ [ name ]) value else f (path ++ [ name ]) value\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1193:85\u001b[0m:\n         1192|           name: value:\n         1193|           if isAttrs value && cond value then recurse (path ++ [ name ]) value else f (path ++ [ name ]) value\n             |                                                                                     \u001b[31;1m^\u001b[0m\n         1194|         );\n\n       \u2026 while calling \u001b[35;1manonymous lambda\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:283:71\u001b[0m:\n          282|           # For definitions that have an associated option\n          283|           declaredConfig = mapAttrsRecursiveCond (v: !isOption v) (_: v: v.value) options;\n             |                                                                       \u001b[31;1m^\u001b[0m\n          284|\n\n       \u2026 while evaluating the attribute '\u001b[35;1mvalue\u001b[0m'\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1167:7\u001b[0m:\n         1166|     // {\n         1167|       value = addErrorContext \"while evaluating the option `${showOption loc}':\" value;\n             |       \u001b[31;1m^\u001b[0m\n         1168|       inherit (res.defsFinal') highestPrio;\n\n       \u2026 while evaluating the option `systemd.services':\n\n       \u001b[35;1m(12 duplicate frames omitted)\u001b[0m\n\n       \u2026 while evaluating definitions from `/nix/store/c7w4dnzdyg31wrnx56y17wihi5zaibsl-source/nixos/modules/services/networking/firewall-iptables.nix':\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1220:80\u001b[0m:\n         1219|               }\n         1220|           ) (addErrorContext \"while evaluating definitions from `${m.file}':\" (dischargeProperties m.value))\n             |                                                                                \u001b[31;1m^\u001b[0m\n         1221|         ) defs;\n\n       \u2026 while calling \u001b[35;1m'dischargeProperties'\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1396:5\u001b[0m:\n         1395|   dischargeProperties =\n         1396|     def:\n             |     \u001b[31;1m^\u001b[0m\n         1397|     if def._type or \"\" == \"merge\" then\n\n       \u2026 while evaluating a branch condition\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1400:7\u001b[0m:\n         1399|     else if def._type or \"\" == \"if\" then\n         1400|       if isBool def.condition then\n             |       \u001b[31;1m^\u001b[0m\n         1401|         if def.condition then dischargeProperties def.content else [ ]\n\n       \u2026 while calling the '\u001b[35;1misBool\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1400:10\u001b[0m:\n         1399|     else if def._type or \"\" == \"if\" then\n         1400|       if isBool def.condition then\n             |          \u001b[31;1m^\u001b[0m\n         1401|         if def.condition then dischargeProperties def.content else [ ]\n\n       \u2026 while evaluating the attribute '\u001b[35;1mcondition\u001b[0m'\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1565:13\u001b[0m:\n         1564|     _type = \"if\";\n         1565|     inherit condition content;\n             |             \u001b[31;1m^\u001b[0m\n         1566|   };\n\n       \u2026 while evaluating the attribute '\u001b[35;1mcondition\u001b[0m'\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1565:13\u001b[0m:\n         1564|     _type = \"if\";\n         1565|     inherit condition content;\n             |             \u001b[31;1m^\u001b[0m\n         1566|   };\n\n       \u2026 while evaluating the attribute '\u001b[35;1mcondition\u001b[0m'\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1565:13\u001b[0m:\n         1564|     _type = \"if\";\n         1565|     inherit condition content;\n             |             \u001b[31;1m^\u001b[0m\n         1566|   };\n\n       \u2026 in the left operand of the AND (&&) operator\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/nixos/modules/services/networking/firewall-iptables.nix:322:33\u001b[0m:\n          321|   # built but not started by default?\n          322|   config = lib.mkIf (cfg.enable && cfg.backend == \"iptables\") {\n             |                                 \u001b[31;1m^\u001b[0m\n          323|     assertions = [\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/nixos/modules/services/networking/firewall-iptables.nix:322:22\u001b[0m:\n          321|   # built but not started by default?\n          322|   config = lib.mkIf (cfg.enable && cfg.backend == \"iptables\") {\n             |                      \u001b[31;1m^\u001b[0m\n          323|     assertions = [\n\n       \u2026 while calling \u001b[35;1manonymous lambda\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1192:17\u001b[0m:\n         1191|         mapAttrs (\n         1192|           name: value:\n             |                 \u001b[31;1m^\u001b[0m\n         1193|           if isAttrs value && cond value then recurse (path ++ [ name ]) value else f (path ++ [ name ]) value\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1193:85\u001b[0m:\n         1192|           name: value:\n         1193|           if isAttrs value && cond value then recurse (path ++ [ name ]) value else f (path ++ [ name ]) value\n             |                                                                                     \u001b[31;1m^\u001b[0m\n         1194|         );\n\n       \u2026 while calling \u001b[35;1manonymous lambda\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:283:71\u001b[0m:\n          282|           # For definitions that have an associated option\n          283|           declaredConfig = mapAttrsRecursiveCond (v: !isOption v) (_: v: v.value) options;\n             |                                                                       \u001b[31;1m^\u001b[0m\n          284|\n\n       \u2026 while evaluating the attribute '\u001b[35;1mvalue\u001b[0m'\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1167:7\u001b[0m:\n         1166|     // {\n         1167|       value = addErrorContext \"while evaluating the option `${showOption loc}':\" value;\n             |       \u001b[31;1m^\u001b[0m\n         1168|       inherit (res.defsFinal') highestPrio;\n\n       \u2026 while evaluating the option `networking.firewall.enable':\n\n       \u2026 while evaluating the attribute '\u001b[35;1mmergedValue\u001b[0m'\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1264:5\u001b[0m:\n         1263|     # Type-check the remaining definitions, and merge them. Or throw if no definitions.\n         1264|     mergedValue =\n             |     \u001b[31;1m^\u001b[0m\n         1265|       if isDefined then\n\n       \u2026 while calling the '\u001b[35;1mthrow\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1279:11\u001b[0m:\n         1278|           in\n         1279|           throw \"A definition for option `${showOption loc}' is not of type `${type.description}'. Definition values:${showDefs allInvalid}\"\n             |           \u001b[31;1m^\u001b[0m\n         1280|       else if type.emptyValue ? value then\n\n       \u001b[31;1merror:\u001b[0m A definition for option `networking.firewall.enable' is not of type `boolean'. Definition values:\n       - In `/nix/store/wrl9n54f3x8jl5ps56yzbk2kjsp0n822-source/guest.nix': \"spike-invalid-boolean\"",
+        "raw_msg": "A definition for option `networking.firewall.enable' is not of type `boolean'. Definition values:\n- In `/nix/store/wrl9n54f3x8jl5ps56yzbk2kjsp0n822-source/guest.nix': \"spike-invalid-boolean\"",
+        "trace": [
+          {
+            "column": 11,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1279:11",
+            "line": 1279,
+            "raw_msg": "while calling the '\u001b[35;1mthrow\u001b[0m' builtin"
+          },
+          {
+            "column": 5,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1264:5",
+            "line": 1264,
+            "raw_msg": "while evaluating the attribute '\u001b[35;1mmergedValue\u001b[0m'"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating the option `networking.firewall.enable':"
+          },
+          {
+            "column": 7,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1167:7",
+            "line": 1167,
+            "raw_msg": "while evaluating the attribute '\u001b[35;1mvalue\u001b[0m'"
+          },
+          {
+            "column": 71,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:283:71",
+            "line": 283,
+            "raw_msg": "while calling \u001b[35;1manonymous lambda\u001b[0m"
+          },
+          {
+            "column": 85,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1193:85",
+            "line": 1193,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 17,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1192:17",
+            "line": 1192,
+            "raw_msg": "while calling \u001b[35;1manonymous lambda\u001b[0m"
+          },
+          {
+            "column": 22,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/nixos/modules/services/networking/firewall-iptables.nix:322:22",
+            "line": 322,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 33,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/nixos/modules/services/networking/firewall-iptables.nix:322:33",
+            "line": 322,
+            "raw_msg": "in the left operand of the AND (&&) operator"
+          },
+          {
+            "column": 13,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1565:13",
+            "line": 1565,
+            "raw_msg": "while evaluating the attribute '\u001b[35;1mcondition\u001b[0m'"
+          },
+          {
+            "column": 13,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1565:13",
+            "line": 1565,
+            "raw_msg": "while evaluating the attribute '\u001b[35;1mcondition\u001b[0m'"
+          },
+          {
+            "column": 13,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1565:13",
+            "line": 1565,
+            "raw_msg": "while evaluating the attribute '\u001b[35;1mcondition\u001b[0m'"
+          },
+          {
+            "column": 10,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1400:10",
+            "line": 1400,
+            "raw_msg": "while calling the '\u001b[35;1misBool\u001b[0m' builtin"
+          },
+          {
+            "column": 7,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1400:7",
+            "line": 1400,
+            "raw_msg": "while evaluating a branch condition"
+          },
+          {
+            "column": 5,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1396:5",
+            "line": 1396,
+            "raw_msg": "while calling \u001b[35;1m'dischargeProperties'\u001b[0m"
+          },
+          {
+            "column": 80,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1220:80",
+            "line": 1220,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating definitions from `/nix/store/c7w4dnzdyg31wrnx56y17wihi5zaibsl-source/nixos/modules/services/networking/firewall-iptables.nix':"
+          },
+          {
+            "column": 11,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1211:11",
+            "line": 1211,
+            "raw_msg": "while calling the '\u001b[35;1mmap\u001b[0m' builtin"
+          },
+          {
+            "column": 11,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1210:11",
+            "line": 1210,
+            "raw_msg": "while calling \u001b[35;1manonymous lambda\u001b[0m"
+          },
+          {
+            "column": 26,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1209:26",
+            "line": 1209,
+            "raw_msg": "while calling the '\u001b[35;1mconcatMap\u001b[0m' builtin"
+          },
+          {
+            "column": 8,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1444:8",
+            "line": 1444,
+            "raw_msg": "while calling the '\u001b[35;1mlength\u001b[0m' builtin"
+          },
+          {
+            "column": 5,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1444:5",
+            "line": 1444,
+            "raw_msg": "while evaluating a branch condition"
+          },
+          {
+            "column": 5,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1442:5",
+            "line": 1442,
+            "raw_msg": "while calling \u001b[35;1manonymous lambda\u001b[0m"
+          },
+          {
+            "column": 24,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1224:24",
+            "line": 1224,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 14,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1229:14",
+            "line": 1229,
+            "raw_msg": "while calling the '\u001b[35;1many\u001b[0m' builtin"
+          },
+          {
+            "column": 11,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1229:11",
+            "line": 1229,
+            "raw_msg": "while evaluating a branch condition"
+          },
+          {
+            "column": 11,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1258:11",
+            "line": 1258,
+            "raw_msg": "while evaluating the attribute '\u001b[35;1mvalues\u001b[0m'"
+          },
+          {
+            "column": 7,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1265:7",
+            "line": 1265,
+            "raw_msg": "while evaluating a branch condition"
+          },
+          {
+            "column": 5,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1264:5",
+            "line": 1264,
+            "raw_msg": "while evaluating the attribute '\u001b[35;1mmergedValue\u001b[0m'"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating the option `systemd.services':"
+          },
+          {
+            "column": 7,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1167:7",
+            "line": 1167,
+            "raw_msg": "while evaluating the attribute '\u001b[35;1mvalue\u001b[0m'"
+          },
+          {
+            "column": 71,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:283:71",
+            "line": 283,
+            "raw_msg": "while calling \u001b[35;1manonymous lambda\u001b[0m"
+          },
+          {
+            "column": 85,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1193:85",
+            "line": 1193,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 17,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1192:17",
+            "line": 1192,
+            "raw_msg": "while calling \u001b[35;1manonymous lambda\u001b[0m"
+          },
+          {
+            "column": 9,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/nixos/modules/system/boot/systemd.nix:577:9",
+            "line": 577,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 42,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1089:42",
+            "line": 1089,
+            "raw_msg": "while calling the '\u001b[35;1mmapAttrs\u001b[0m' builtin"
+          },
+          {
+            "column": 30,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1089:30",
+            "line": 1089,
+            "raw_msg": "while calling the '\u001b[35;1mattrValues\u001b[0m' builtin"
+          },
+          {
+            "column": 23,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1089:23",
+            "line": 1089,
+            "raw_msg": "while calling \u001b[35;1m'mapAttrsToList'\u001b[0m"
+          },
+          {
+            "column": 7,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/nixos/modules/system/boot/systemd.nix:561:7",
+            "line": 561,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 18,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/nixos/modules/system/boot/systemd.nix:560:18",
+            "line": 560,
+            "raw_msg": "while calling the '\u001b[35;1mconcatLists\u001b[0m' builtin"
+          },
+          {
+            "column": 21,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:849:21",
+            "line": 849,
+            "raw_msg": "while evaluating the attribute '\u001b[35;1mvalue\u001b[0m'"
+          },
+          {
+            "column": 5,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1397:5",
+            "line": 1397,
+            "raw_msg": "while evaluating a branch condition"
+          },
+          {
+            "column": 5,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1396:5",
+            "line": 1396,
+            "raw_msg": "while calling \u001b[35;1m'dischargeProperties'\u001b[0m"
+          },
+          {
+            "column": 80,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1220:80",
+            "line": 1220,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating definitions from `/nix/store/c7w4dnzdyg31wrnx56y17wihi5zaibsl-source/nixos/modules/system/boot/systemd.nix':"
+          },
+          {
+            "column": 11,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1211:11",
+            "line": 1211,
+            "raw_msg": "while calling the '\u001b[35;1mmap\u001b[0m' builtin"
+          },
+          {
+            "column": 11,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1210:11",
+            "line": 1210,
+            "raw_msg": "while calling \u001b[35;1manonymous lambda\u001b[0m"
+          },
+          {
+            "column": 26,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1209:26",
+            "line": 1209,
+            "raw_msg": "while calling the '\u001b[35;1mconcatMap\u001b[0m' builtin"
+          },
+          {
+            "column": 8,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1444:8",
+            "line": 1444,
+            "raw_msg": "while calling the '\u001b[35;1mlength\u001b[0m' builtin"
+          },
+          {
+            "column": 5,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1444:5",
+            "line": 1444,
+            "raw_msg": "while evaluating a branch condition"
+          },
+          {
+            "column": 5,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1442:5",
+            "line": 1442,
+            "raw_msg": "while calling \u001b[35;1manonymous lambda\u001b[0m"
+          },
+          {
+            "column": 24,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1224:24",
+            "line": 1224,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 14,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1229:14",
+            "line": 1229,
+            "raw_msg": "while calling the '\u001b[35;1many\u001b[0m' builtin"
+          },
+          {
+            "column": 11,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1229:11",
+            "line": 1229,
+            "raw_msg": "while evaluating a branch condition"
+          },
+          {
+            "column": 11,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1258:11",
+            "line": 1258,
+            "raw_msg": "while evaluating the attribute '\u001b[35;1mvalues\u001b[0m'"
+          },
+          {
+            "column": 7,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1265:7",
+            "line": 1265,
+            "raw_msg": "while evaluating a branch condition"
+          },
+          {
+            "column": 5,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1264:5",
+            "line": 1264,
+            "raw_msg": "while evaluating the attribute '\u001b[35;1mmergedValue\u001b[0m'"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating the option `assertions':"
+          },
+          {
+            "column": 7,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1167:7",
+            "line": 1167,
+            "raw_msg": "while evaluating the attribute '\u001b[35;1mvalue\u001b[0m'"
+          },
+          {
+            "column": 71,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:283:71",
+            "line": 283,
+            "raw_msg": "while calling \u001b[35;1manonymous lambda\u001b[0m"
+          },
+          {
+            "column": 85,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1193:85",
+            "line": 1193,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 17,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1192:17",
+            "line": 1192,
+            "raw_msg": "while calling \u001b[35;1manonymous lambda\u001b[0m"
+          },
+          {
+            "column": 54,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/nixos/modules/system/activation/top-level.nix:78:54",
+            "line": 78,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 46,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/asserts.nix:195:46",
+            "line": 195,
+            "raw_msg": "while calling the '\u001b[35;1mfilter\u001b[0m' builtin"
+          },
+          {
+            "column": 26,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/asserts.nix:195:26",
+            "line": 195,
+            "raw_msg": "while calling the '\u001b[35;1mmap\u001b[0m' builtin"
+          },
+          {
+            "column": 5,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/asserts.nix:197:5",
+            "line": 197,
+            "raw_msg": "while evaluating a branch condition"
+          },
+          {
+            "column": 27,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/asserts.nix:193:27",
+            "line": 193,
+            "raw_msg": "while calling \u001b[35;1m'checkAssertWarn'\u001b[0m"
+          },
+          {
+            "column": 26,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/nixos/modules/system/activation/top-level.nix:78:26",
+            "line": 78,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 21,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:849:21",
+            "line": 849,
+            "raw_msg": "while evaluating the attribute '\u001b[35;1mvalue\u001b[0m'"
+          },
+          {
+            "column": 15,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1248:15",
+            "line": 1248,
+            "raw_msg": "while calling the '\u001b[35;1misAttrs\u001b[0m' builtin"
+          },
+          {
+            "column": 31,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1248:31",
+            "line": 1248,
+            "raw_msg": "in the left operand of the AND (&&) operator"
+          },
+          {
+            "column": 31,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1248:31",
+            "line": 1248,
+            "raw_msg": "in the argument of the not operator"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating definitions from `/nix/store/c7w4dnzdyg31wrnx56y17wihi5zaibsl-source/nixos/modules/system/activation/top-level.nix':"
+          },
+          {
+            "column": 9,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1243:9",
+            "line": 1243,
+            "raw_msg": "in the right operand of the AND (&&) operator"
+          },
+          {
+            "column": 7,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1241:7",
+            "line": 1241,
+            "raw_msg": "while evaluating a branch condition"
+          },
+          {
+            "column": 7,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1265:7",
+            "line": 1265,
+            "raw_msg": "while evaluating a branch condition"
+          },
+          {
+            "column": 5,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1264:5",
+            "line": 1264,
+            "raw_msg": "while evaluating the attribute '\u001b[35;1mmergedValue\u001b[0m'"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating the option `system.build.toplevel':"
+          },
+          {
+            "column": 7,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:1167:7",
+            "line": 1167,
+            "raw_msg": "while evaluating the attribute '\u001b[35;1mvalue\u001b[0m'"
+          },
+          {
+            "column": 71,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:283:71",
+            "line": 283,
+            "raw_msg": "while calling \u001b[35;1manonymous lambda\u001b[0m"
+          },
+          {
+            "column": 85,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1193:85",
+            "line": 1193,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 17,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1192:17",
+            "line": 1192,
+            "raw_msg": "while calling \u001b[35;1manonymous lambda\u001b[0m"
+          },
+          {
+            "column": 13,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1717:13",
+            "line": 1717,
+            "raw_msg": "while calling the '\u001b[35;1mhead\u001b[0m' builtin"
+          },
+          {
+            "column": 17,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1712:17",
+            "line": 1712,
+            "raw_msg": "while calling \u001b[35;1manonymous lambda\u001b[0m"
+          },
+          {
+            "column": 22,
+            "file": "/nix/store/wrl9n54f3x8jl5ps56yzbk2kjsp0n822-source/flake.nix:42:22",
+            "line": 42,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 3,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/nixos/lib/make-ext4-fs.nix:39:3",
+            "line": 39,
+            "raw_msg": "while evaluating attribute '\u001b[35;1mbuildCommand\u001b[0m' of derivation '\u001b[35;1mext4-fs.img\u001b[0m'"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating derivation '\u001b[35;1mext4-fs.img\u001b[0m'\n  whose name attribute is located at \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/pkgs/stdenv/generic/make-derivation.nix:647:11\u001b[0m"
+          },
+          {
+            "column": 12,
+            "file": "\u00abnix-internal\u00bb/derivation-internal.nix:37:12",
+            "line": 37,
+            "raw_msg": "while calling the '\u001b[35;1mderivationStrict\u001b[0m' builtin"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "case": "type-error",
+    "client": "iets-1",
+    "errors": [
+      {
+        "action": "msg",
+        "code": "throw",
+        "column": 11,
+        "file": "nixpkgs/lib/modules.nix:1279:11",
+        "level": 0,
+        "line": 1279,
+        "msg": "error: A definition for option `networking.firewall.enable' is not of type `boolean'. Definition values:\n- In `/home/cno.guest/hearth-iets-spike-20261018/failure-type/guest.nix': \"spike-invalid-boolean\"\n       at nixpkgs/lib/modules.nix:1279:11\n       \u2026 while calling the 'throw' builtin at nixpkgs/lib/modules.nix:1279:11\n       \u2026 while evaluating the attribute 'mergedValue' at nixpkgs/lib/modules.nix:1264:5\n       \u2026 while evaluating the option `networking.firewall.enable':\n       \u2026 while calling the '__addErrorContext' builtin at nixpkgs/lib/modules.nix:1167:15\n       \u2026 while evaluating the attribute 'value' at nixpkgs/lib/modules.nix:1167:7\n       \u2026 while calling anonymous lambda at nixpkgs/lib/modules.nix:283:71\n       \u2026 from call site at nixpkgs/lib/attrsets.nix:1193:85\n       \u2026 while calling anonymous lambda at nixpkgs/lib/attrsets.nix:1192:17\n       \u2026 while evaluating the attribute 'enable'\n       \u2026 while evaluating the attribute 'condition' at nixpkgs/lib/modules.nix:1565:13\n       \u2026 while evaluating the attribute 'condition' at nixpkgs/lib/modules.nix:1565:13\n       \u2026 while evaluating the attribute 'condition' at nixpkgs/lib/modules.nix:1565:13\n       \u2026 while calling the '__isBool' builtin at nixpkgs/lib/modules.nix:1400:10\n       \u2026 while calling 'dischargeProperties' at nixpkgs/lib/modules.nix:1396:5\n       \u2026 from call site at nixpkgs/lib/modules.nix:1220:80\n       \u2026 while evaluating definitions from `/nix/store/c7w4dnzdyg31wrnx56y17wihi5zaibsl-source/nixos/modules/services/networking/firewall-iptables.nix':\n       \u2026 while calling the '__addErrorContext' builtin at nixpkgs/lib/modules.nix:1220:14\n       \u2026 while calling the 'map' builtin at nixpkgs/lib/modules.nix:1211:11\n       \u2026 while calling anonymous lambda at nixpkgs/lib/modules.nix:1210:11\n       \u2026 from call site at nixpkgs/lib/modules.nix:1209:26\n       \u2026 while calling the '__concatMap' builtin at nixpkgs/lib/modules.nix:1209:26\n       \u2026 while calling the '__length' builtin at nixpkgs/lib/modules.nix:1444:8\n       \u2026 while calling anonymous lambda at nixpkgs/lib/modules.nix:1442:5\n       \u2026 from call site at nixpkgs/lib/modules.nix:1224:24\n       \u2026 while calling the '__any' builtin at nixpkgs/lib/modules.nix:1229:14\n       \u2026 while evaluating the attribute 'values' at nixpkgs/lib/modules.nix:1258:11\n       \u2026 while evaluating the attribute 'mergedValue' at nixpkgs/lib/modules.nix:1264:5\n       \u2026 while evaluating the option `systemd.services':\n       \u2026 while calling the '__addErrorContext' builtin at nixpkgs/lib/modules.nix:1167:15\n       \u2026 while evaluating the attribute 'value' at nixpkgs/lib/modules.nix:1167:7\n       \u2026 while calling anonymous lambda at nixpkgs/lib/modules.nix:283:71\n       \u2026 from call site at nixpkgs/lib/attrsets.nix:1193:85\n       \u2026 while calling anonymous lambda at nixpkgs/lib/attrsets.nix:1192:17\n       \u2026 while evaluating the attribute 'services'\n       \u2026 while calling the '__mapAttrs' builtin at nixpkgs/lib/attrsets.nix:1089:42\n       \u2026 while calling the '__attrValues' builtin at nixpkgs/lib/attrsets.nix:1089:30\n       \u2026 while calling anonymous lambda at nixpkgs/lib/attrsets.nix:1089:23\n       \u2026 from call site at nixpkgs/nixos/modules/system/boot/systemd.nix:561:7\n       \u2026 while calling the '__concatLists' builtin at nixpkgs/nixos/modules/system/boot/systemd.nix:560:18\n       \u2026 while evaluating the attribute 'value' at nixpkgs/lib/modules.nix:849:21\n       \u2026 while calling 'dischargeProperties' at nixpkgs/lib/modules.nix:1396:5\n       \u2026 from call site at nixpkgs/lib/modules.nix:1220:80\n       \u2026 while evaluating definitions from `/nix/store/c7w4dnzdyg31wrnx56y17wihi5zaibsl-source/nixos/modules/system/boot/systemd.nix':\n       \u2026 while calling the '__addErrorContext' builtin at nixpkgs/lib/modules.nix:1220:14\n       \u2026 while calling the 'map' builtin at nixpkgs/lib/modules.nix:1211:11\n       \u2026 while calling anonymous lambda at nixpkgs/lib/modules.nix:1210:11\n       \u2026 from call site at nixpkgs/lib/modules.nix:1209:26\n       \u2026 while calling the '__concatMap' builtin at nixpkgs/lib/modules.nix:1209:26\n       \u2026 while calling the '__length' builtin at nixpkgs/lib/modules.nix:1444:8\n       \u2026 while calling anonymous lambda at nixpkgs/lib/modules.nix:1442:5\n       \u2026 from call site at nixpkgs/lib/modules.nix:1224:24\n       \u2026 while calling the '__any' builtin at nixpkgs/lib/modules.nix:1229:14\n       \u2026 while evaluating the attribute 'values' at nixpkgs/lib/modules.nix:1258:11\n       \u2026 while evaluating the attribute 'mergedValue' at nixpkgs/lib/modules.nix:1264:5\n       \u2026 while evaluating the option `assertions':\n       \u2026 while calling the '__addErrorContext' builtin at nixpkgs/lib/modules.nix:1167:15\n       \u2026 while evaluating the attribute 'value' at nixpkgs/lib/modules.nix:1167:7\n       \u2026 while calling anonymous lambda at nixpkgs/lib/modules.nix:283:71\n       \u2026 from call site at nixpkgs/lib/attrsets.nix:1193:85\n       \u2026 while calling anonymous lambda at nixpkgs/lib/attrsets.nix:1192:17\n       \u2026 while evaluating the attribute 'assertions'\n       \u2026 while calling the '__filter' builtin at nixpkgs/lib/asserts.nix:195:46\n       \u2026 while calling the 'map' builtin at nixpkgs/lib/asserts.nix:195:26\n       \u2026 while calling anonymous lambda at nixpkgs/lib/asserts.nix:193:27\n       \u2026 from call site at nixpkgs/nixos/modules/system/activation/top-level.nix:78:26\n       \u2026 while evaluating the attribute 'value' at nixpkgs/lib/modules.nix:849:21\n       \u2026 while calling the '__isAttrs' builtin at nixpkgs/lib/modules.nix:1248:15\n       \u2026 while evaluating definitions from `/nix/store/c7w4dnzdyg31wrnx56y17wihi5zaibsl-source/nixos/modules/system/activation/top-level.nix':\n       \u2026 while calling the '__addErrorContext' builtin at nixpkgs/lib/modules.nix:1247:11\n       \u2026 while evaluating the attribute 'mergedValue' at nixpkgs/lib/modules.nix:1264:5\n       \u2026 while evaluating the option `system.build.toplevel':\n       \u2026 while calling the '__addErrorContext' builtin at nixpkgs/lib/modules.nix:1167:15\n       \u2026 while evaluating the attribute 'value' at nixpkgs/lib/modules.nix:1167:7\n       \u2026 while calling anonymous lambda at nixpkgs/lib/modules.nix:283:71\n       \u2026 from call site at nixpkgs/lib/attrsets.nix:1193:85\n       \u2026 while calling anonymous lambda at nixpkgs/lib/attrsets.nix:1192:17\n       \u2026 while calling the '__head' builtin at nixpkgs/lib/attrsets.nix:1717:13\n       \u2026 while calling anonymous lambda at nixpkgs/lib/attrsets.nix:1712:17\n       \u2026 while evaluating the attribute 'config.system.build.toplevel'\n       \u2026 while evaluating attribute 'buildCommand' of derivation 'ext4-fs.img' at nixpkgs/nixos/lib/make-ext4-fs.nix:39:3\n       \u2026 while evaluating derivation 'ext4-fs.img'\n  whose name attribute is located at /nix/store/c7w4dnzdyg31wrnx56y17wihi5zaibsl-source/pkgs/stdenv/generic/make-derivation.nix:647:11\n       \u2026 while calling the 'derivationStrict' builtin at \u00abderivation-internal\u00bb:36:12\n       \u2026 while evaluating the attribute 'drvPath' at \u00abderivation-internal\u00bb:50:7",
+        "raw_msg": "A definition for option `networking.firewall.enable' is not of type `boolean'. Definition values:\n- In `/home/cno.guest/hearth-iets-spike-20261018/failure-type/guest.nix': \"spike-invalid-boolean\"",
+        "sid": "01a14d55-aa31-7eb6-bc19-5263e38e09a7",
+        "trace": [
+          {
+            "column": 11,
+            "file": "nixpkgs/lib/modules.nix:1279:11",
+            "line": 1279,
+            "raw_msg": "while calling the 'throw' builtin"
+          },
+          {
+            "column": 5,
+            "file": "nixpkgs/lib/modules.nix:1264:5",
+            "line": 1264,
+            "raw_msg": "while evaluating the attribute 'mergedValue'"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating the option `networking.firewall.enable':"
+          },
+          {
+            "column": 15,
+            "file": "nixpkgs/lib/modules.nix:1167:15",
+            "line": 1167,
+            "raw_msg": "while calling the '__addErrorContext' builtin"
+          },
+          {
+            "column": 7,
+            "file": "nixpkgs/lib/modules.nix:1167:7",
+            "line": 1167,
+            "raw_msg": "while evaluating the attribute 'value'"
+          },
+          {
+            "column": 71,
+            "file": "nixpkgs/lib/modules.nix:283:71",
+            "line": 283,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 85,
+            "file": "nixpkgs/lib/attrsets.nix:1193:85",
+            "line": 1193,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 17,
+            "file": "nixpkgs/lib/attrsets.nix:1192:17",
+            "line": 1192,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating the attribute 'enable'"
+          },
+          {
+            "column": 13,
+            "file": "nixpkgs/lib/modules.nix:1565:13",
+            "line": 1565,
+            "raw_msg": "while evaluating the attribute 'condition'"
+          },
+          {
+            "column": 13,
+            "file": "nixpkgs/lib/modules.nix:1565:13",
+            "line": 1565,
+            "raw_msg": "while evaluating the attribute 'condition'"
+          },
+          {
+            "column": 13,
+            "file": "nixpkgs/lib/modules.nix:1565:13",
+            "line": 1565,
+            "raw_msg": "while evaluating the attribute 'condition'"
+          },
+          {
+            "column": 10,
+            "file": "nixpkgs/lib/modules.nix:1400:10",
+            "line": 1400,
+            "raw_msg": "while calling the '__isBool' builtin"
+          },
+          {
+            "column": 5,
+            "file": "nixpkgs/lib/modules.nix:1396:5",
+            "line": 1396,
+            "raw_msg": "while calling 'dischargeProperties'"
+          },
+          {
+            "column": 80,
+            "file": "nixpkgs/lib/modules.nix:1220:80",
+            "line": 1220,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating definitions from `/nix/store/c7w4dnzdyg31wrnx56y17wihi5zaibsl-source/nixos/modules/services/networking/firewall-iptables.nix':"
+          },
+          {
+            "column": 14,
+            "file": "nixpkgs/lib/modules.nix:1220:14",
+            "line": 1220,
+            "raw_msg": "while calling the '__addErrorContext' builtin"
+          },
+          {
+            "column": 11,
+            "file": "nixpkgs/lib/modules.nix:1211:11",
+            "line": 1211,
+            "raw_msg": "while calling the 'map' builtin"
+          },
+          {
+            "column": 11,
+            "file": "nixpkgs/lib/modules.nix:1210:11",
+            "line": 1210,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 26,
+            "file": "nixpkgs/lib/modules.nix:1209:26",
+            "line": 1209,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 26,
+            "file": "nixpkgs/lib/modules.nix:1209:26",
+            "line": 1209,
+            "raw_msg": "while calling the '__concatMap' builtin"
+          },
+          {
+            "column": 8,
+            "file": "nixpkgs/lib/modules.nix:1444:8",
+            "line": 1444,
+            "raw_msg": "while calling the '__length' builtin"
+          },
+          {
+            "column": 5,
+            "file": "nixpkgs/lib/modules.nix:1442:5",
+            "line": 1442,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 24,
+            "file": "nixpkgs/lib/modules.nix:1224:24",
+            "line": 1224,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 14,
+            "file": "nixpkgs/lib/modules.nix:1229:14",
+            "line": 1229,
+            "raw_msg": "while calling the '__any' builtin"
+          },
+          {
+            "column": 11,
+            "file": "nixpkgs/lib/modules.nix:1258:11",
+            "line": 1258,
+            "raw_msg": "while evaluating the attribute 'values'"
+          },
+          {
+            "column": 5,
+            "file": "nixpkgs/lib/modules.nix:1264:5",
+            "line": 1264,
+            "raw_msg": "while evaluating the attribute 'mergedValue'"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating the option `systemd.services':"
+          },
+          {
+            "column": 15,
+            "file": "nixpkgs/lib/modules.nix:1167:15",
+            "line": 1167,
+            "raw_msg": "while calling the '__addErrorContext' builtin"
+          },
+          {
+            "column": 7,
+            "file": "nixpkgs/lib/modules.nix:1167:7",
+            "line": 1167,
+            "raw_msg": "while evaluating the attribute 'value'"
+          },
+          {
+            "column": 71,
+            "file": "nixpkgs/lib/modules.nix:283:71",
+            "line": 283,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 85,
+            "file": "nixpkgs/lib/attrsets.nix:1193:85",
+            "line": 1193,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 17,
+            "file": "nixpkgs/lib/attrsets.nix:1192:17",
+            "line": 1192,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating the attribute 'services'"
+          },
+          {
+            "column": 42,
+            "file": "nixpkgs/lib/attrsets.nix:1089:42",
+            "line": 1089,
+            "raw_msg": "while calling the '__mapAttrs' builtin"
+          },
+          {
+            "column": 30,
+            "file": "nixpkgs/lib/attrsets.nix:1089:30",
+            "line": 1089,
+            "raw_msg": "while calling the '__attrValues' builtin"
+          },
+          {
+            "column": 23,
+            "file": "nixpkgs/lib/attrsets.nix:1089:23",
+            "line": 1089,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 7,
+            "file": "nixpkgs/nixos/modules/system/boot/systemd.nix:561:7",
+            "line": 561,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 18,
+            "file": "nixpkgs/nixos/modules/system/boot/systemd.nix:560:18",
+            "line": 560,
+            "raw_msg": "while calling the '__concatLists' builtin"
+          },
+          {
+            "column": 21,
+            "file": "nixpkgs/lib/modules.nix:849:21",
+            "line": 849,
+            "raw_msg": "while evaluating the attribute 'value'"
+          },
+          {
+            "column": 5,
+            "file": "nixpkgs/lib/modules.nix:1396:5",
+            "line": 1396,
+            "raw_msg": "while calling 'dischargeProperties'"
+          },
+          {
+            "column": 80,
+            "file": "nixpkgs/lib/modules.nix:1220:80",
+            "line": 1220,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating definitions from `/nix/store/c7w4dnzdyg31wrnx56y17wihi5zaibsl-source/nixos/modules/system/boot/systemd.nix':"
+          },
+          {
+            "column": 14,
+            "file": "nixpkgs/lib/modules.nix:1220:14",
+            "line": 1220,
+            "raw_msg": "while calling the '__addErrorContext' builtin"
+          },
+          {
+            "column": 11,
+            "file": "nixpkgs/lib/modules.nix:1211:11",
+            "line": 1211,
+            "raw_msg": "while calling the 'map' builtin"
+          },
+          {
+            "column": 11,
+            "file": "nixpkgs/lib/modules.nix:1210:11",
+            "line": 1210,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 26,
+            "file": "nixpkgs/lib/modules.nix:1209:26",
+            "line": 1209,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 26,
+            "file": "nixpkgs/lib/modules.nix:1209:26",
+            "line": 1209,
+            "raw_msg": "while calling the '__concatMap' builtin"
+          },
+          {
+            "column": 8,
+            "file": "nixpkgs/lib/modules.nix:1444:8",
+            "line": 1444,
+            "raw_msg": "while calling the '__length' builtin"
+          },
+          {
+            "column": 5,
+            "file": "nixpkgs/lib/modules.nix:1442:5",
+            "line": 1442,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 24,
+            "file": "nixpkgs/lib/modules.nix:1224:24",
+            "line": 1224,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 14,
+            "file": "nixpkgs/lib/modules.nix:1229:14",
+            "line": 1229,
+            "raw_msg": "while calling the '__any' builtin"
+          },
+          {
+            "column": 11,
+            "file": "nixpkgs/lib/modules.nix:1258:11",
+            "line": 1258,
+            "raw_msg": "while evaluating the attribute 'values'"
+          },
+          {
+            "column": 5,
+            "file": "nixpkgs/lib/modules.nix:1264:5",
+            "line": 1264,
+            "raw_msg": "while evaluating the attribute 'mergedValue'"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating the option `assertions':"
+          },
+          {
+            "column": 15,
+            "file": "nixpkgs/lib/modules.nix:1167:15",
+            "line": 1167,
+            "raw_msg": "while calling the '__addErrorContext' builtin"
+          },
+          {
+            "column": 7,
+            "file": "nixpkgs/lib/modules.nix:1167:7",
+            "line": 1167,
+            "raw_msg": "while evaluating the attribute 'value'"
+          },
+          {
+            "column": 71,
+            "file": "nixpkgs/lib/modules.nix:283:71",
+            "line": 283,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 85,
+            "file": "nixpkgs/lib/attrsets.nix:1193:85",
+            "line": 1193,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 17,
+            "file": "nixpkgs/lib/attrsets.nix:1192:17",
+            "line": 1192,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating the attribute 'assertions'"
+          },
+          {
+            "column": 46,
+            "file": "nixpkgs/lib/asserts.nix:195:46",
+            "line": 195,
+            "raw_msg": "while calling the '__filter' builtin"
+          },
+          {
+            "column": 26,
+            "file": "nixpkgs/lib/asserts.nix:195:26",
+            "line": 195,
+            "raw_msg": "while calling the 'map' builtin"
+          },
+          {
+            "column": 27,
+            "file": "nixpkgs/lib/asserts.nix:193:27",
+            "line": 193,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 26,
+            "file": "nixpkgs/nixos/modules/system/activation/top-level.nix:78:26",
+            "line": 78,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 21,
+            "file": "nixpkgs/lib/modules.nix:849:21",
+            "line": 849,
+            "raw_msg": "while evaluating the attribute 'value'"
+          },
+          {
+            "column": 15,
+            "file": "nixpkgs/lib/modules.nix:1248:15",
+            "line": 1248,
+            "raw_msg": "while calling the '__isAttrs' builtin"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating definitions from `/nix/store/c7w4dnzdyg31wrnx56y17wihi5zaibsl-source/nixos/modules/system/activation/top-level.nix':"
+          },
+          {
+            "column": 11,
+            "file": "nixpkgs/lib/modules.nix:1247:11",
+            "line": 1247,
+            "raw_msg": "while calling the '__addErrorContext' builtin"
+          },
+          {
+            "column": 5,
+            "file": "nixpkgs/lib/modules.nix:1264:5",
+            "line": 1264,
+            "raw_msg": "while evaluating the attribute 'mergedValue'"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating the option `system.build.toplevel':"
+          },
+          {
+            "column": 15,
+            "file": "nixpkgs/lib/modules.nix:1167:15",
+            "line": 1167,
+            "raw_msg": "while calling the '__addErrorContext' builtin"
+          },
+          {
+            "column": 7,
+            "file": "nixpkgs/lib/modules.nix:1167:7",
+            "line": 1167,
+            "raw_msg": "while evaluating the attribute 'value'"
+          },
+          {
+            "column": 71,
+            "file": "nixpkgs/lib/modules.nix:283:71",
+            "line": 283,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 85,
+            "file": "nixpkgs/lib/attrsets.nix:1193:85",
+            "line": 1193,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 17,
+            "file": "nixpkgs/lib/attrsets.nix:1192:17",
+            "line": 1192,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 13,
+            "file": "nixpkgs/lib/attrsets.nix:1717:13",
+            "line": 1717,
+            "raw_msg": "while calling the '__head' builtin"
+          },
+          {
+            "column": 17,
+            "file": "nixpkgs/lib/attrsets.nix:1712:17",
+            "line": 1712,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating the attribute 'config.system.build.toplevel'"
+          },
+          {
+            "column": 3,
+            "file": "nixpkgs/nixos/lib/make-ext4-fs.nix:39:3",
+            "line": 39,
+            "raw_msg": "while evaluating attribute 'buildCommand' of derivation 'ext4-fs.img'"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating derivation 'ext4-fs.img'\n  whose name attribute is located at /nix/store/c7w4dnzdyg31wrnx56y17wihi5zaibsl-source/pkgs/stdenv/generic/make-derivation.nix:647:11"
+          },
+          {
+            "column": 12,
+            "file": "\u00abderivation-internal\u00bb:36:12",
+            "line": 36,
+            "raw_msg": "while calling the 'derivationStrict' builtin"
+          },
+          {
+            "column": 7,
+            "file": "\u00abderivation-internal\u00bb:50:7",
+            "line": 50,
+            "raw_msg": "while evaluating the attribute 'drvPath'"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "case": "syntax-error",
+    "client": "nix",
+    "errors": [
+      {
+        "action": "msg",
+        "column": 22,
+        "file": "/nix/store/6yg08kakksipn8nvx4szv0j3wwgdsv2j-source/guest.nix:16:22",
+        "level": 0,
+        "line": 16,
+        "msg": "\u001b[31;1merror:\u001b[0m\n       \u2026 while calling the '\u001b[35;1mderivationStrict\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abnix-internal\u00bb/derivation-internal.nix:37:12\u001b[0m:\n           36|\n           37|   strict = derivationStrict drvAttrs;\n             |            \u001b[31;1m^\u001b[0m\n           38|\n\n       \u2026 while evaluating derivation '\u001b[35;1mext4-fs.img\u001b[0m'\n         whose name attribute is located at \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/pkgs/stdenv/generic/make-derivation.nix:647:11\u001b[0m\n\n       \u2026 while evaluating attribute '\u001b[35;1mbuildCommand\u001b[0m' of derivation '\u001b[35;1mext4-fs.img\u001b[0m'\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/nixos/lib/make-ext4-fs.nix:39:3\u001b[0m:\n           38|\n           39|   buildCommand = ''\n             |   \u001b[31;1m^\u001b[0m\n           40|     ${if compressImage then \"img=temp.img\" else \"img=$out\"}\n\n       \u2026 while evaluating the attribute '\u001b[35;1mconfig.system.build.toplevel\u001b[0m'\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:402:9\u001b[0m:\n          401|         options = checked options;\n          402|         config = checked (removeAttrs config [ \"_module\" ]);\n             |         \u001b[31;1m^\u001b[0m\n          403|         _module = checked (config._module);\n\n       \u2026 while calling the '\u001b[35;1mseq\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:402:18\u001b[0m:\n          401|         options = checked options;\n          402|         config = checked (removeAttrs config [ \"_module\" ]);\n             |                  \u001b[31;1m^\u001b[0m\n          403|         _module = checked (config._module);\n\n       \u2026 while evaluating a branch condition\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:305:9\u001b[0m:\n          304|       checkUnmatched =\n          305|         if config._module.check && config._module.freeformType == null && merged.unmatchedDefns != [ ] then\n             |         \u001b[31;1m^\u001b[0m\n          306|           let\n\n       \u2026 in the left operand of the AND (&&) operator\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:305:72\u001b[0m:\n          304|       checkUnmatched =\n          305|         if config._module.check && config._module.freeformType == null && merged.unmatchedDefns != [ ] then\n             |                                                                        \u001b[31;1m^\u001b[0m\n          306|           let\n\n       \u2026 in the left operand of the AND (&&) operator\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:305:33\u001b[0m:\n          304|       checkUnmatched =\n          305|         if config._module.check && config._module.freeformType == null && merged.unmatchedDefns != [ ] then\n             |                                 \u001b[31;1m^\u001b[0m\n          306|           let\n\n       \u2026 while evaluating a branch condition\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:296:9\u001b[0m:\n          295|         in\n          296|         if declaredConfig._module.freeformType == null then\n             |         \u001b[31;1m^\u001b[0m\n          297|           declaredConfig\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:283:28\u001b[0m:\n          282|           # For definitions that have an associated option\n          283|           declaredConfig = mapAttrsRecursiveCond (v: !isOption v) (_: v: v.value) options;\n             |                            \u001b[31;1m^\u001b[0m\n          284|\n\n       \u2026 while calling \u001b[35;1m'mapAttrsRecursiveCond'\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1187:14\u001b[0m:\n         1186|   mapAttrsRecursiveCond =\n         1187|     cond: f: set:\n             |              \u001b[31;1m^\u001b[0m\n         1188|     let\n\n       \u2026 while calling the '\u001b[35;1mmapAttrs\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1196:5\u001b[0m:\n         1195|     in\n         1196|     recurse [ ] set;\n             |     \u001b[31;1m^\u001b[0m\n         1197|\n\n       \u2026 while evaluating the attribute '\u001b[35;1mmatchedOptions\u001b[0m'\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:935:15\u001b[0m:\n          934|     {\n          935|       inherit matchedOptions;\n             |               \u001b[31;1m^\u001b[0m\n          936|\n\n       \u2026 while calling the '\u001b[35;1mmapAttrs\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:925:24\u001b[0m:\n          924|\n          925|       matchedOptions = mapAttrs (n: v: v.matchedOptions) resultsByName;\n             |                        \u001b[31;1m^\u001b[0m\n          926|\n\n       \u2026 while calling the '\u001b[35;1mmapAttrs\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:873:23\u001b[0m:\n          872|\n          873|       resultsByName = mapAttrs (\n             |                       \u001b[31;1m^\u001b[0m\n          874|         name: decls:\n\n       \u2026 while calling the '\u001b[35;1mzipAttrsWith\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:789:21\u001b[0m:\n          788|       # an attrset 'name' => list of submodules that declare \u2018name\u2019.\n          789|       declsByName = zipAttrs (\n             |                     \u001b[31;1m^\u001b[0m\n          790|         map (\n\n       \u2026 while calling the '\u001b[35;1mmap\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:790:9\u001b[0m:\n          789|       declsByName = zipAttrs (\n          790|         map (\n             |         \u001b[31;1m^\u001b[0m\n          791|           module:\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:275:37\u001b[0m:\n          274|\n          275|       merged = mergeModules prefix (reverseList (doCollect { }).modules);\n             |                                     \u001b[31;1m^\u001b[0m\n          276|\n\n       \u2026 while calling \u001b[35;1m'reverseList'\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/lists.nix:1123:5\u001b[0m:\n         1122|   reverseList =\n         1123|     xs:\n             |     \u001b[31;1m^\u001b[0m\n         1124|     let\n\n       \u2026 while calling the '\u001b[35;1mgenList\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/lists.nix:1127:5\u001b[0m:\n         1126|     in\n         1127|     genList (n: elemAt xs (l - n - 1)) l;\n             |     \u001b[31;1m^\u001b[0m\n         1128|\n\n       \u2026 while evaluating the second argument passed to builtins.genList\n\n       \u2026 while calling the '\u001b[35;1mlength\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/lists.nix:1125:11\u001b[0m:\n         1124|     let\n         1125|       l = length xs;\n             |           \u001b[31;1m^\u001b[0m\n         1126|     in\n\n       \u2026 while evaluating the attribute '\u001b[35;1mmodules\u001b[0m'\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:591:7\u001b[0m:\n          590|     modulesPath: initialModules: args: {\n          591|       modules = filterModules modulesPath (collectStructuredModules unknownModule \"\" initialModules args);\n             |       \u001b[31;1m^\u001b[0m\n          592|       # Intentionally not shared with `modules` above: this allows\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:591:17\u001b[0m:\n          590|     modulesPath: initialModules: args: {\n          591|       modules = filterModules modulesPath (collectStructuredModules unknownModule \"\" initialModules args);\n             |                 \u001b[31;1m^\u001b[0m\n          592|       # Intentionally not shared with `modules` above: this allows\n\n       \u2026 while calling \u001b[35;1m'filterModules'\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:566:9\u001b[0m:\n          565|         modulesPath:\n          566|         { disabled, modules }:\n             |         \u001b[31;1m^\u001b[0m\n          567|         let\n\n       \u2026 while calling the '\u001b[35;1mmap\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:570:9\u001b[0m:\n          569|         in\n          570|         map (attrs: attrs.module) (genericClosure {\n             |         \u001b[31;1m^\u001b[0m\n          571|           startSet = keyFilter modules;\n\n       \u2026 while calling the '\u001b[35;1mgenericClosure\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:570:36\u001b[0m:\n          569|         in\n          570|         map (attrs: attrs.module) (genericClosure {\n             |                                    \u001b[31;1m^\u001b[0m\n          571|           startSet = keyFilter modules;\n\n       \u2026 while calling the '\u001b[35;1mfilter\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:571:22\u001b[0m:\n          570|         map (attrs: attrs.module) (genericClosure {\n          571|           startSet = keyFilter modules;\n             |                      \u001b[31;1m^\u001b[0m\n          572|           operator = attrs: keyFilter attrs.modules;\n\n       \u2026 while calling \u001b[35;1manonymous lambda\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:568:31\u001b[0m:\n          567|         let\n          568|           keyFilter = filter (attrs: !isDisabled modulesPath disabled attrs);\n             |                               \u001b[31;1m^\u001b[0m\n          569|         in\n\n       \u2026 in the argument of the not operator\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:568:39\u001b[0m:\n          567|         let\n          568|           keyFilter = filter (attrs: !isDisabled modulesPath disabled attrs);\n             |                                       \u001b[31;1m^\u001b[0m\n          569|         in\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:568:39\u001b[0m:\n          567|         let\n          568|           keyFilter = filter (attrs: !isDisabled modulesPath disabled attrs);\n             |                                       \u001b[31;1m^\u001b[0m\n          569|         in\n\n       \u2026 while calling \u001b[35;1manonymous lambda\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:497:9\u001b[0m:\n          496|         in\n          497|         structuredModule: elem structuredModule.key disabledKeys;\n             |         \u001b[31;1m^\u001b[0m\n          498|\n\n       \u2026 while calling the '\u001b[35;1melem\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:497:27\u001b[0m:\n          496|         in\n          497|         structuredModule: elem structuredModule.key disabledKeys;\n             |                           \u001b[31;1m^\u001b[0m\n          498|\n\n       \u2026 while calling the '\u001b[35;1mconcatMap\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:495:26\u001b[0m:\n          494|\n          495|           disabledKeys = concatMap ({ file, disabled }: map (moduleKey file) disabled) disabledList;\n             |                          \u001b[31;1m^\u001b[0m\n          496|         in\n\n       \u2026 while calling the '\u001b[35;1mconcatLists\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:527:24\u001b[0m:\n          526|           collectResults = modules: {\n          527|             disabled = concatLists (catAttrs \"disabled\" modules);\n             |                        \u001b[31;1m^\u001b[0m\n          528|             inherit modules;\n\n       \u2026 while evaluating the attribute '\u001b[35;1mdisabled\u001b[0m'\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:527:13\u001b[0m:\n          526|           collectResults = modules: {\n          527|             disabled = concatLists (catAttrs \"disabled\" modules);\n             |             \u001b[31;1m^\u001b[0m\n          528|             inherit modules;\n\n       \u2026 while calling the '\u001b[35;1mconcatLists\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:527:24\u001b[0m:\n          526|           collectResults = modules: {\n          527|             disabled = concatLists (catAttrs \"disabled\" modules);\n             |                        \u001b[31;1m^\u001b[0m\n          528|             inherit modules;\n\n       \u2026 while evaluating a branch condition\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:545:19\u001b[0m:\n          544|                 (\n          545|                   if module.disabledModules != [ ] then\n             |                   \u001b[31;1m^\u001b[0m\n          546|                     [\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:536:24\u001b[0m:\n          535|             let\n          536|               module = checkModule (loadModule args parentFile \"${parentKey}:anon-${toString n}\" x);\n             |                        \u001b[31;1m^\u001b[0m\n          537|               collectedImports = collectStructuredModules module._file module.key module.imports args;\n\n       \u2026 while calling \u001b[35;1manonymous lambda\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:455:11\u001b[0m:\n          454|         if class != null then\n          455|           m:\n             |           \u001b[31;1m^\u001b[0m\n          456|           if m._class == null || m._class == class then\n\n       \u2026 while evaluating a branch condition\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:456:11\u001b[0m:\n          455|           m:\n          456|           if m._class == null || m._class == class then\n             |           \u001b[31;1m^\u001b[0m\n          457|             m\n\n       \u2026 in the left operand of the OR (||) operator\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:456:31\u001b[0m:\n          455|           m:\n          456|           if m._class == null || m._class == class then\n             |                               \u001b[31;1m^\u001b[0m\n          457|             m\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:536:37\u001b[0m:\n          535|             let\n          536|               module = checkModule (loadModule args parentFile \"${parentKey}:anon-${toString n}\" x);\n             |                                     \u001b[31;1m^\u001b[0m\n          537|               collectedImports = collectStructuredModules module._file module.key module.imports args;\n\n       \u2026 while calling \u001b[35;1m'loadModule'\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:420:42\u001b[0m:\n          419|       loadModule =\n          420|         args: fallbackFile: fallbackKey: m:\n             |                                          \u001b[31;1m^\u001b[0m\n          421|         if isFunction m then\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:449:11\u001b[0m:\n          448|         else\n          449|           unifyModuleSyntax (toString m) (toString m) (\n             |           \u001b[31;1m^\u001b[0m\n          450|             applyModuleArgsIfFunction (toString m) (import m) args\n\n       \u2026 while calling \u001b[35;1m'unifyModuleSyntax'\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:635:16\u001b[0m:\n          634|   unifyModuleSyntax =\n          635|     file: key: m:\n             |                \u001b[31;1m^\u001b[0m\n          636|     let\n\n       \u2026 while evaluating a branch condition\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:656:5\u001b[0m:\n          655|     in\n          656|     if m ? config || m ? options then\n             |     \u001b[31;1m^\u001b[0m\n          657|       let\n\n       \u2026 in the left operand of the OR (||) operator\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:656:19\u001b[0m:\n          655|     in\n          656|     if m ? config || m ? options then\n             |                   \u001b[31;1m^\u001b[0m\n          657|       let\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:450:13\u001b[0m:\n          449|           unifyModuleSyntax (toString m) (toString m) (\n          450|             applyModuleArgsIfFunction (toString m) (import m) args\n             |             \u001b[31;1m^\u001b[0m\n          451|           );\n\n       \u2026 while calling \u001b[35;1m'applyModuleArgsIfFunction'\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:705:13\u001b[0m:\n          704|   applyModuleArgsIfFunction =\n          705|     key: f: args@{ config, ... }: if isFunction f then applyModuleArgs key f args else f;\n             |             \u001b[31;1m^\u001b[0m\n          706|\n\n       \u2026 while evaluating a branch condition\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:705:35\u001b[0m:\n          704|   applyModuleArgsIfFunction =\n          705|     key: f: args@{ config, ... }: if isFunction f then applyModuleArgs key f args else f;\n             |                                   \u001b[31;1m^\u001b[0m\n          706|\n\n       \u2026 from call site\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:705:38\u001b[0m:\n          704|   applyModuleArgsIfFunction =\n          705|     key: f: args@{ config, ... }: if isFunction f then applyModuleArgs key f args else f;\n             |                                      \u001b[31;1m^\u001b[0m\n          706|\n\n       \u2026 while calling \u001b[35;1manonymous lambda\u001b[0m\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/trivial.nix:1131:5\u001b[0m:\n         1130|     in\n         1131|     f: isFunction f || (f ? __functor && isFunction (f.__functor f));\n             |     \u001b[31;1m^\u001b[0m\n         1132|\n\n       \u2026 in the left operand of the OR (||) operator\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/trivial.nix:1131:21\u001b[0m:\n         1130|     in\n         1131|     f: isFunction f || (f ? __functor && isFunction (f.__functor f));\n             |                     \u001b[31;1m^\u001b[0m\n         1132|\n\n       \u2026 while calling the '\u001b[35;1misFunction\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/trivial.nix:1131:8\u001b[0m:\n         1130|     in\n         1131|     f: isFunction f || (f ? __functor && isFunction (f.__functor f));\n             |        \u001b[31;1m^\u001b[0m\n         1132|\n\n       \u2026 while calling the '\u001b[35;1mimport\u001b[0m' builtin\n         \u001b[34;1mat \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:450:53\u001b[0m:\n          449|           unifyModuleSyntax (toString m) (toString m) (\n          450|             applyModuleArgsIfFunction (toString m) (import m) args\n             |                                                     \u001b[31;1m^\u001b[0m\n          451|           );\n\n       \u001b[31;1merror:\u001b[0m syntax error, unexpected '=', expecting ';'\n       \u001b[34;1mat \u001b[35;1m/nix/store/6yg08kakksipn8nvx4szv0j3wwgdsv2j-source/guest.nix:16:22\u001b[0m:\n           15|   # read-write by the kernel, and the kernel runs /sbin/init (stage 2).\n           16|   boot.kernel.enable = false;\n             |                      \u001b[31;1m^\u001b[0m\n           17|   boot.initrd.enable = false;",
+        "raw_msg": "syntax error, unexpected '=', expecting ';'",
+        "trace": [
+          {
+            "column": 53,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:450:53",
+            "line": 450,
+            "raw_msg": "while calling the '\u001b[35;1mimport\u001b[0m' builtin"
+          },
+          {
+            "column": 8,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/trivial.nix:1131:8",
+            "line": 1131,
+            "raw_msg": "while calling the '\u001b[35;1misFunction\u001b[0m' builtin"
+          },
+          {
+            "column": 21,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/trivial.nix:1131:21",
+            "line": 1131,
+            "raw_msg": "in the left operand of the OR (||) operator"
+          },
+          {
+            "column": 5,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/trivial.nix:1131:5",
+            "line": 1131,
+            "raw_msg": "while calling \u001b[35;1manonymous lambda\u001b[0m"
+          },
+          {
+            "column": 38,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:705:38",
+            "line": 705,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 35,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:705:35",
+            "line": 705,
+            "raw_msg": "while evaluating a branch condition"
+          },
+          {
+            "column": 13,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:705:13",
+            "line": 705,
+            "raw_msg": "while calling \u001b[35;1m'applyModuleArgsIfFunction'\u001b[0m"
+          },
+          {
+            "column": 13,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:450:13",
+            "line": 450,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 19,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:656:19",
+            "line": 656,
+            "raw_msg": "in the left operand of the OR (||) operator"
+          },
+          {
+            "column": 5,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:656:5",
+            "line": 656,
+            "raw_msg": "while evaluating a branch condition"
+          },
+          {
+            "column": 16,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:635:16",
+            "line": 635,
+            "raw_msg": "while calling \u001b[35;1m'unifyModuleSyntax'\u001b[0m"
+          },
+          {
+            "column": 11,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:449:11",
+            "line": 449,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 42,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:420:42",
+            "line": 420,
+            "raw_msg": "while calling \u001b[35;1m'loadModule'\u001b[0m"
+          },
+          {
+            "column": 37,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:536:37",
+            "line": 536,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 31,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:456:31",
+            "line": 456,
+            "raw_msg": "in the left operand of the OR (||) operator"
+          },
+          {
+            "column": 11,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:456:11",
+            "line": 456,
+            "raw_msg": "while evaluating a branch condition"
+          },
+          {
+            "column": 11,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:455:11",
+            "line": 455,
+            "raw_msg": "while calling \u001b[35;1manonymous lambda\u001b[0m"
+          },
+          {
+            "column": 24,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:536:24",
+            "line": 536,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 19,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:545:19",
+            "line": 545,
+            "raw_msg": "while evaluating a branch condition"
+          },
+          {
+            "column": 24,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:527:24",
+            "line": 527,
+            "raw_msg": "while calling the '\u001b[35;1mconcatLists\u001b[0m' builtin"
+          },
+          {
+            "column": 13,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:527:13",
+            "line": 527,
+            "raw_msg": "while evaluating the attribute '\u001b[35;1mdisabled\u001b[0m'"
+          },
+          {
+            "column": 24,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:527:24",
+            "line": 527,
+            "raw_msg": "while calling the '\u001b[35;1mconcatLists\u001b[0m' builtin"
+          },
+          {
+            "column": 26,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:495:26",
+            "line": 495,
+            "raw_msg": "while calling the '\u001b[35;1mconcatMap\u001b[0m' builtin"
+          },
+          {
+            "column": 27,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:497:27",
+            "line": 497,
+            "raw_msg": "while calling the '\u001b[35;1melem\u001b[0m' builtin"
+          },
+          {
+            "column": 9,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:497:9",
+            "line": 497,
+            "raw_msg": "while calling \u001b[35;1manonymous lambda\u001b[0m"
+          },
+          {
+            "column": 39,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:568:39",
+            "line": 568,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 39,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:568:39",
+            "line": 568,
+            "raw_msg": "in the argument of the not operator"
+          },
+          {
+            "column": 31,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:568:31",
+            "line": 568,
+            "raw_msg": "while calling \u001b[35;1manonymous lambda\u001b[0m"
+          },
+          {
+            "column": 22,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:571:22",
+            "line": 571,
+            "raw_msg": "while calling the '\u001b[35;1mfilter\u001b[0m' builtin"
+          },
+          {
+            "column": 36,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:570:36",
+            "line": 570,
+            "raw_msg": "while calling the '\u001b[35;1mgenericClosure\u001b[0m' builtin"
+          },
+          {
+            "column": 9,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:570:9",
+            "line": 570,
+            "raw_msg": "while calling the '\u001b[35;1mmap\u001b[0m' builtin"
+          },
+          {
+            "column": 9,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:566:9",
+            "line": 566,
+            "raw_msg": "while calling \u001b[35;1m'filterModules'\u001b[0m"
+          },
+          {
+            "column": 17,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:591:17",
+            "line": 591,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 7,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:591:7",
+            "line": 591,
+            "raw_msg": "while evaluating the attribute '\u001b[35;1mmodules\u001b[0m'"
+          },
+          {
+            "column": 11,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/lists.nix:1125:11",
+            "line": 1125,
+            "raw_msg": "while calling the '\u001b[35;1mlength\u001b[0m' builtin"
+          },
+          {
+            "column": 0,
+            "file": "\u00abnone\u00bb:0",
+            "line": 0,
+            "raw_msg": "while evaluating the second argument passed to builtins.genList"
+          },
+          {
+            "column": 5,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/lists.nix:1127:5",
+            "line": 1127,
+            "raw_msg": "while calling the '\u001b[35;1mgenList\u001b[0m' builtin"
+          },
+          {
+            "column": 5,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/lists.nix:1123:5",
+            "line": 1123,
+            "raw_msg": "while calling \u001b[35;1m'reverseList'\u001b[0m"
+          },
+          {
+            "column": 37,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:275:37",
+            "line": 275,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 9,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:790:9",
+            "line": 790,
+            "raw_msg": "while calling the '\u001b[35;1mmap\u001b[0m' builtin"
+          },
+          {
+            "column": 21,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:789:21",
+            "line": 789,
+            "raw_msg": "while calling the '\u001b[35;1mzipAttrsWith\u001b[0m' builtin"
+          },
+          {
+            "column": 23,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:873:23",
+            "line": 873,
+            "raw_msg": "while calling the '\u001b[35;1mmapAttrs\u001b[0m' builtin"
+          },
+          {
+            "column": 24,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:925:24",
+            "line": 925,
+            "raw_msg": "while calling the '\u001b[35;1mmapAttrs\u001b[0m' builtin"
+          },
+          {
+            "column": 15,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:935:15",
+            "line": 935,
+            "raw_msg": "while evaluating the attribute '\u001b[35;1mmatchedOptions\u001b[0m'"
+          },
+          {
+            "column": 5,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1196:5",
+            "line": 1196,
+            "raw_msg": "while calling the '\u001b[35;1mmapAttrs\u001b[0m' builtin"
+          },
+          {
+            "column": 14,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/attrsets.nix:1187:14",
+            "line": 1187,
+            "raw_msg": "while calling \u001b[35;1m'mapAttrsRecursiveCond'\u001b[0m"
+          },
+          {
+            "column": 28,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:283:28",
+            "line": 283,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 9,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:296:9",
+            "line": 296,
+            "raw_msg": "while evaluating a branch condition"
+          },
+          {
+            "column": 33,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:305:33",
+            "line": 305,
+            "raw_msg": "in the left operand of the AND (&&) operator"
+          },
+          {
+            "column": 72,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:305:72",
+            "line": 305,
+            "raw_msg": "in the left operand of the AND (&&) operator"
+          },
+          {
+            "column": 9,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:305:9",
+            "line": 305,
+            "raw_msg": "while evaluating a branch condition"
+          },
+          {
+            "column": 18,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:402:18",
+            "line": 402,
+            "raw_msg": "while calling the '\u001b[35;1mseq\u001b[0m' builtin"
+          },
+          {
+            "column": 9,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/lib/modules.nix:402:9",
+            "line": 402,
+            "raw_msg": "while evaluating the attribute '\u001b[35;1mconfig.system.build.toplevel\u001b[0m'"
+          },
+          {
+            "column": 3,
+            "file": "\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/nixos/lib/make-ext4-fs.nix:39:3",
+            "line": 39,
+            "raw_msg": "while evaluating attribute '\u001b[35;1mbuildCommand\u001b[0m' of derivation '\u001b[35;1mext4-fs.img\u001b[0m'"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating derivation '\u001b[35;1mext4-fs.img\u001b[0m'\n  whose name attribute is located at \u001b[35;1m\u00abgithub:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D\u00bb/pkgs/stdenv/generic/make-derivation.nix:647:11\u001b[0m"
+          },
+          {
+            "column": 12,
+            "file": "\u00abnix-internal\u00bb/derivation-internal.nix:37:12",
+            "line": 37,
+            "raw_msg": "while calling the '\u001b[35;1mderivationStrict\u001b[0m' builtin"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "case": "syntax-error",
+    "client": "iets-1",
+    "errors": [
+      {
+        "action": "msg",
+        "code": "parse",
+        "column": 22,
+        "file": "/home/cno.guest/hearth-iets-spike-20261018/failure-syntax/guest.nix:16:22",
+        "level": 0,
+        "line": 16,
+        "msg": "error: syntax error, unexpected '=', expecting ';'\n       at /home/cno.guest/hearth-iets-spike-20261018/failure-syntax/guest.nix:16:22\n       \u2026 while calling the 'importRaw' builtin\n       \u2026 while calling the 'import' builtin at nixpkgs/lib/modules.nix:450:53\n       \u2026 while calling the '__isFunction' builtin at nixpkgs/lib/trivial.nix:1131:8\n       \u2026 while calling anonymous lambda at nixpkgs/lib/trivial.nix:1131:5\n       \u2026 from call site at nixpkgs/lib/modules.nix:705:38\n       \u2026 while calling anonymous lambda at nixpkgs/lib/modules.nix:705:13\n       \u2026 from call site at nixpkgs/lib/modules.nix:450:13\n       \u2026 while calling anonymous lambda at nixpkgs/lib/modules.nix:635:16\n       \u2026 from call site at nixpkgs/lib/modules.nix:449:11\n       \u2026 while calling anonymous lambda at nixpkgs/lib/modules.nix:420:42\n       \u2026 from call site at nixpkgs/lib/modules.nix:536:37\n       \u2026 while calling anonymous lambda at nixpkgs/lib/modules.nix:455:11\n       \u2026 from call site at nixpkgs/lib/modules.nix:536:24\n       \u2026 while calling the '__concatLists' builtin at nixpkgs/lib/modules.nix:527:24\n       \u2026 while evaluating the attribute 'disabled' at nixpkgs/lib/modules.nix:527:13\n       \u2026 while calling the '__concatLists' builtin at nixpkgs/lib/modules.nix:527:24\n       \u2026 while calling the '__concatMap' builtin at nixpkgs/lib/modules.nix:495:26\n       \u2026 while calling the '__elem' builtin at nixpkgs/lib/modules.nix:497:27\n       \u2026 while calling anonymous lambda at nixpkgs/lib/modules.nix:497:9\n       \u2026 from call site at nixpkgs/lib/modules.nix:568:39\n       \u2026 while calling anonymous lambda at nixpkgs/lib/modules.nix:568:31\n       \u2026 from call site at nixpkgs/lib/modules.nix:571:22\n       \u2026 while calling the '__filter' builtin at nixpkgs/lib/modules.nix:571:22\n       \u2026 while calling the '__genericClosure' builtin at nixpkgs/lib/modules.nix:570:36\n       \u2026 while calling the 'map' builtin at nixpkgs/lib/modules.nix:570:9\n       \u2026 while calling anonymous lambda at nixpkgs/lib/modules.nix:566:9\n       \u2026 from call site at nixpkgs/lib/modules.nix:591:17\n       \u2026 while evaluating the attribute 'modules' at nixpkgs/lib/modules.nix:591:7\n       \u2026 while calling the '__length' builtin at nixpkgs/lib/lists.nix:1125:11\n       \u2026 while calling the '__genList' builtin at nixpkgs/lib/lists.nix:1127:5\n       \u2026 while calling 'reverseList' at nixpkgs/lib/lists.nix:1123:5\n       \u2026 from call site at nixpkgs/lib/modules.nix:275:37\n       \u2026 while calling the 'map' builtin at nixpkgs/lib/modules.nix:790:9\n       \u2026 while calling the '__zipAttrsWith' builtin at nixpkgs/lib/modules.nix:789:21\n       \u2026 while calling the '__mapAttrs' builtin at nixpkgs/lib/modules.nix:873:23\n       \u2026 while calling the '__mapAttrs' builtin at nixpkgs/lib/modules.nix:925:24\n       \u2026 while evaluating the attribute 'matchedOptions' at nixpkgs/lib/modules.nix:935:15\n       \u2026 while calling the '__mapAttrs' builtin at nixpkgs/lib/attrsets.nix:1196:5\n       \u2026 while calling anonymous lambda at nixpkgs/lib/attrsets.nix:1187:14\n       \u2026 from call site at nixpkgs/lib/modules.nix:283:28\n       \u2026 while calling the '__seq' builtin at nixpkgs/lib/modules.nix:402:18\n       \u2026 while evaluating the attribute 'config.system.build.toplevel' at nixpkgs/lib/modules.nix:402:9\n       \u2026 while evaluating attribute 'buildCommand' of derivation 'ext4-fs.img' at nixpkgs/nixos/lib/make-ext4-fs.nix:39:3\n       \u2026 while evaluating derivation 'ext4-fs.img'\n  whose name attribute is located at /nix/store/c7w4dnzdyg31wrnx56y17wihi5zaibsl-source/pkgs/stdenv/generic/make-derivation.nix:647:11\n       \u2026 while calling the 'derivationStrict' builtin at \u00abderivation-internal\u00bb:36:12\n       \u2026 while evaluating the attribute 'drvPath' at \u00abderivation-internal\u00bb:50:7",
+        "raw_msg": "syntax error, unexpected '=', expecting ';'",
+        "sid": "01a14d55-aeed-7e96-a725-cb3253fd716d",
+        "trace": [
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while calling the 'importRaw' builtin"
+          },
+          {
+            "column": 53,
+            "file": "nixpkgs/lib/modules.nix:450:53",
+            "line": 450,
+            "raw_msg": "while calling the 'import' builtin"
+          },
+          {
+            "column": 8,
+            "file": "nixpkgs/lib/trivial.nix:1131:8",
+            "line": 1131,
+            "raw_msg": "while calling the '__isFunction' builtin"
+          },
+          {
+            "column": 5,
+            "file": "nixpkgs/lib/trivial.nix:1131:5",
+            "line": 1131,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 38,
+            "file": "nixpkgs/lib/modules.nix:705:38",
+            "line": 705,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 13,
+            "file": "nixpkgs/lib/modules.nix:705:13",
+            "line": 705,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 13,
+            "file": "nixpkgs/lib/modules.nix:450:13",
+            "line": 450,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 16,
+            "file": "nixpkgs/lib/modules.nix:635:16",
+            "line": 635,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 11,
+            "file": "nixpkgs/lib/modules.nix:449:11",
+            "line": 449,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 42,
+            "file": "nixpkgs/lib/modules.nix:420:42",
+            "line": 420,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 37,
+            "file": "nixpkgs/lib/modules.nix:536:37",
+            "line": 536,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 11,
+            "file": "nixpkgs/lib/modules.nix:455:11",
+            "line": 455,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 24,
+            "file": "nixpkgs/lib/modules.nix:536:24",
+            "line": 536,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 24,
+            "file": "nixpkgs/lib/modules.nix:527:24",
+            "line": 527,
+            "raw_msg": "while calling the '__concatLists' builtin"
+          },
+          {
+            "column": 13,
+            "file": "nixpkgs/lib/modules.nix:527:13",
+            "line": 527,
+            "raw_msg": "while evaluating the attribute 'disabled'"
+          },
+          {
+            "column": 24,
+            "file": "nixpkgs/lib/modules.nix:527:24",
+            "line": 527,
+            "raw_msg": "while calling the '__concatLists' builtin"
+          },
+          {
+            "column": 26,
+            "file": "nixpkgs/lib/modules.nix:495:26",
+            "line": 495,
+            "raw_msg": "while calling the '__concatMap' builtin"
+          },
+          {
+            "column": 27,
+            "file": "nixpkgs/lib/modules.nix:497:27",
+            "line": 497,
+            "raw_msg": "while calling the '__elem' builtin"
+          },
+          {
+            "column": 9,
+            "file": "nixpkgs/lib/modules.nix:497:9",
+            "line": 497,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 39,
+            "file": "nixpkgs/lib/modules.nix:568:39",
+            "line": 568,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 31,
+            "file": "nixpkgs/lib/modules.nix:568:31",
+            "line": 568,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 22,
+            "file": "nixpkgs/lib/modules.nix:571:22",
+            "line": 571,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 22,
+            "file": "nixpkgs/lib/modules.nix:571:22",
+            "line": 571,
+            "raw_msg": "while calling the '__filter' builtin"
+          },
+          {
+            "column": 36,
+            "file": "nixpkgs/lib/modules.nix:570:36",
+            "line": 570,
+            "raw_msg": "while calling the '__genericClosure' builtin"
+          },
+          {
+            "column": 9,
+            "file": "nixpkgs/lib/modules.nix:570:9",
+            "line": 570,
+            "raw_msg": "while calling the 'map' builtin"
+          },
+          {
+            "column": 9,
+            "file": "nixpkgs/lib/modules.nix:566:9",
+            "line": 566,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 17,
+            "file": "nixpkgs/lib/modules.nix:591:17",
+            "line": 591,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 7,
+            "file": "nixpkgs/lib/modules.nix:591:7",
+            "line": 591,
+            "raw_msg": "while evaluating the attribute 'modules'"
+          },
+          {
+            "column": 11,
+            "file": "nixpkgs/lib/lists.nix:1125:11",
+            "line": 1125,
+            "raw_msg": "while calling the '__length' builtin"
+          },
+          {
+            "column": 5,
+            "file": "nixpkgs/lib/lists.nix:1127:5",
+            "line": 1127,
+            "raw_msg": "while calling the '__genList' builtin"
+          },
+          {
+            "column": 5,
+            "file": "nixpkgs/lib/lists.nix:1123:5",
+            "line": 1123,
+            "raw_msg": "while calling 'reverseList'"
+          },
+          {
+            "column": 37,
+            "file": "nixpkgs/lib/modules.nix:275:37",
+            "line": 275,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 9,
+            "file": "nixpkgs/lib/modules.nix:790:9",
+            "line": 790,
+            "raw_msg": "while calling the 'map' builtin"
+          },
+          {
+            "column": 21,
+            "file": "nixpkgs/lib/modules.nix:789:21",
+            "line": 789,
+            "raw_msg": "while calling the '__zipAttrsWith' builtin"
+          },
+          {
+            "column": 23,
+            "file": "nixpkgs/lib/modules.nix:873:23",
+            "line": 873,
+            "raw_msg": "while calling the '__mapAttrs' builtin"
+          },
+          {
+            "column": 24,
+            "file": "nixpkgs/lib/modules.nix:925:24",
+            "line": 925,
+            "raw_msg": "while calling the '__mapAttrs' builtin"
+          },
+          {
+            "column": 15,
+            "file": "nixpkgs/lib/modules.nix:935:15",
+            "line": 935,
+            "raw_msg": "while evaluating the attribute 'matchedOptions'"
+          },
+          {
+            "column": 5,
+            "file": "nixpkgs/lib/attrsets.nix:1196:5",
+            "line": 1196,
+            "raw_msg": "while calling the '__mapAttrs' builtin"
+          },
+          {
+            "column": 14,
+            "file": "nixpkgs/lib/attrsets.nix:1187:14",
+            "line": 1187,
+            "raw_msg": "while calling anonymous lambda"
+          },
+          {
+            "column": 28,
+            "file": "nixpkgs/lib/modules.nix:283:28",
+            "line": 283,
+            "raw_msg": "from call site"
+          },
+          {
+            "column": 18,
+            "file": "nixpkgs/lib/modules.nix:402:18",
+            "line": 402,
+            "raw_msg": "while calling the '__seq' builtin"
+          },
+          {
+            "column": 9,
+            "file": "nixpkgs/lib/modules.nix:402:9",
+            "line": 402,
+            "raw_msg": "while evaluating the attribute 'config.system.build.toplevel'"
+          },
+          {
+            "column": 3,
+            "file": "nixpkgs/nixos/lib/make-ext4-fs.nix:39:3",
+            "line": 39,
+            "raw_msg": "while evaluating attribute 'buildCommand' of derivation 'ext4-fs.img'"
+          },
+          {
+            "column": null,
+            "file": null,
+            "line": null,
+            "raw_msg": "while evaluating derivation 'ext4-fs.img'\n  whose name attribute is located at /nix/store/c7w4dnzdyg31wrnx56y17wihi5zaibsl-source/pkgs/stdenv/generic/make-derivation.nix:647:11"
+          },
+          {
+            "column": 12,
+            "file": "\u00abderivation-internal\u00bb:36:12",
+            "line": 36,
+            "raw_msg": "while calling the 'derivationStrict' builtin"
+          },
+          {
+            "column": 7,
+            "file": "\u00abderivation-internal\u00bb:50:7",
+            "line": 50,
+            "raw_msg": "while evaluating the attribute 'drvPath'"
+          }
+        ]
+      }
+    ]
+  }
+]
