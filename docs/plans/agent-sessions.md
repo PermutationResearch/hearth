@@ -1,6 +1,6 @@
 # Agent sessions: what people's own Claude Code and Codex do inside machines — plan
 
-Status: **proposed 2026-10-17, not built.** Written at your request ("write a Hearth plan for capturing users' own Claude Code/Codex sessions inside machines, comparing Claude Code's built-in OpenTelemetry export against agent-trace hooks"). The decisions marked *(needs your OK)* wait on you.
+Status: **AS-D1 to AS-D4 approved as written, 2026-10-17 ("Approve AS-D1 to AS-D4 in the Hearth agent-sessions plan as written."). Not built.** Written at your request ("write a Hearth plan for capturing users' own Claude Code/Codex sessions inside machines, comparing Claude Code's built-in OpenTelemetry export against agent-trace hooks"). The build order (item 5 under "Needs from you") is still open.
 
 It builds on slice 3 in [DESIGN.md](../DESIGN.md) (keyless models, the gateway, Claude Code and Codex pre-installed with managed settings), which is not built yet. It also fills the "AI usage" row of the console table there, whose harness scorecard covers "the built-in agent, Claude Code and Codex".
 
@@ -46,7 +46,7 @@ Five ways to see a CLI session, from what each tool's own documentation and sour
 
 ## Decisions
 
-**AS-D1 (needs your OK). Two layers: the gateway for usage, built-in OTel for structure. No agent-trace, no hooks.**
+**AS-D1 (approved 2026-10-17). Two layers: the gateway for usage, built-in OTel for structure. No agent-trace, no hooks.**
 - **The gateway ledger** (slice 3) stays the source of truth for model calls, tokens and cost. Each row also records:
   - the CLI's session id (`x-claude-code-session-id`; the Codex equivalent comes from piece 0);
   - the provider's request id.
@@ -59,7 +59,7 @@ Five ways to see a CLI session, from what each tool's own documentation and sour
   - agent-trace, for the reasons under the comparison;
   - storing gateway request bodies by default. They repeat the whole conversation on every request, and they hold the most personal content.
 
-**AS-D2 (needs your OK). Content is off by default; a team can turn on prompt text and tool input.** A team setting `agent_session_content` takes one of three values:
+**AS-D2 (approved 2026-10-17). Content is off by default; a team can turn on prompt text and tool input.** A team setting `agent_session_content` takes one of three values:
 - `none` (default): lengths and sizes only;
 - `prompts`: `OTEL_LOG_USER_PROMPTS=1` and Codex `log_user_prompt = true`;
 - `prompts_and_tool_input`: also `OTEL_LOG_TOOL_DETAILS=1`. Claude Code truncates each value over 512 characters.
@@ -69,11 +69,11 @@ How the setting holds:
 - **Codex's tool fields are dropped unless allowed.** Codex's `codex.tool_result` appears to carry full `arguments` and an output preview whatever `log_user_prompt` says. The receiver keeps them only under `prompts_and_tool_input`.
 - **The setting applies at the next machine start** (AS-D6).
 
-**AS-D3 (needs your OK). Visibility follows threads.** A CLI session is a person's work on a team machine. Every editor of the machine sees it, as with threads on a shared machine (DESIGN.md §7).
+**AS-D3 (approved 2026-10-17). Visibility follows threads.** A CLI session is a person's work on a team machine. Every editor of the machine sees it, as with threads on a shared machine (DESIGN.md §7).
 - The machine's SSH login banner says what is recorded, and at which content level.
 - No one can steer or approve a terminal session from Hearth. That is ACP's job, for the Claude Code and Codex threads that Hearth starts itself (D5).
 
-**AS-D4 (needs your OK). An honest tamper posture.** A person with root inside the guest can edit or delete the managed settings and stop the OTel stream. Hearth does not claim tamper-proof session telemetry. What it does claim:
+**AS-D4 (approved 2026-10-17). An honest tamper posture.** A person with root inside the guest can edit or delete the managed settings and stop the OTel stream. Hearth does not claim tamper-proof session telemetry. What it does claim:
 - **Model usage is always recorded:** the gateway holds the only route to a model.
 - **A gap is visible.** A session with gateway traffic but no telemetry for 2 minutes is marked "telemetry missing".
 - **A loaded policy is visible.** Claude Code's `managed_settings_resolved` event (v2.1.274+) tells the receiver that the policy loaded, so a session that never sent it is marked "unmanaged".
@@ -189,11 +189,8 @@ How the setting holds:
 
 ## Needs from you
 
-1. AS-D1 (gateway plus built-in OTel; no agent-trace, no hooks).
-2. AS-D2 (content off by default, and the three levels).
-3. AS-D3 (visibility as for threads, and the banner).
-4. AS-D4 (an honest tamper posture).
-5. Order: build this with slice 3 or right after it. Piece 0 needs slice 3's gateway or a stub of it.
+- AS-D1 to AS-D4: approved as written, 2026-10-17.
+- **Still open: the order.** Build this with slice 3 or right after it. Piece 0 needs slice 3's gateway or a stub of it.
 
 ## Sources (2026-10-17)
 
