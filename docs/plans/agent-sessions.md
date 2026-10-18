@@ -1,6 +1,6 @@
 # Agent sessions: what people's own Claude Code and Codex do inside machines — plan
 
-Status: **AS-D1 to AS-D4 approved as written, 2026-10-17 ("Approve AS-D1 to AS-D4 in the Hearth agent-sessions plan as written."). Not built.** Written at your request ("write a Hearth plan for capturing users' own Claude Code/Codex sessions inside machines, comparing Claude Code's built-in OpenTelemetry export against agent-trace hooks"). The build order (item 5 under "Needs from you") is still open.
+Status: **AS-D1 to AS-D4 approved as written, 2026-10-17 ("Approve AS-D1 to AS-D4 in the Hearth agent-sessions plan as written."). Build order decided the same day: together with slice 3 ("Build the agent-sessions plan together with slice 3, so the gateway ledger records session ids from the start."). Not built.** Written at your request ("write a Hearth plan for capturing users' own Claude Code/Codex sessions inside machines, comparing Claude Code's built-in OpenTelemetry export against agent-trace hooks").
 
 It builds on slice 3 in [DESIGN.md](../DESIGN.md) (keyless models, the gateway, Claude Code and Codex pre-installed with managed settings), which is not built yet. It also fills the "AI usage" row of the console table there, whose harness scorecard covers "the built-in agent, Claude Code and Codex".
 
@@ -190,7 +190,10 @@ How the setting holds:
 ## Needs from you
 
 - AS-D1 to AS-D4: approved as written, 2026-10-17.
-- **Still open: the order.** Build this with slice 3 or right after it. Piece 0 needs slice 3's gateway or a stub of it.
+- Order: together with slice 3, decided 2026-10-17.
+  - The gateway's ledger gets `agent_session_id` and `provider_request_id` in its first migration, not added later.
+  - Piece 0's spike runs against slice 3's own gateway as it comes up, so no stub is needed.
+  - Slice 3's plan carries these pieces as its own.
 
 ## Sources (2026-10-17)
 
