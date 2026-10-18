@@ -1,6 +1,6 @@
 # Slice 3: keyless models, the ledger, and people's own Claude Code and Codex — plan
 
-Status: **proposed 2026-10-17, not built.** Written at your request ("Write the Hearth slice 3 plan document now from the research, with the agent-sessions pieces inside it and person attribution as a decision for me"). The decisions marked *(needs your OK)* wait on you. K-D1, who a model call belongs to, is yours to choose between three options.
+Status: **proposed 2026-10-17, not built.** Written at your request ("Write the Hearth slice 3 plan document now from the research, with the agent-sessions pieces inside it and person attribution as a decision for me"). **K-D1 decided 2026-10-17: option B** ("K-D1: choose B, a Unix account per person with a personal certificate principal; root only through per-machine sudo."). K-D2 to K-D7, marked *(needs your OK)*, still wait on you.
 
 This plan is slice 3 of [DESIGN.md](../DESIGN.md) §6 ("keyless models + ledger", D8). It also carries the approved [agent-sessions plan](agent-sessions.md) inside it (AS-D1 to AS-D4, and the decision to build both together). The research behind it, with sources, is in [BRIEFING.md](../BRIEFING.md) §8.2. Facts that only the vendors' source code supports, or that no source confirmed, are marked as such there and here. Piece 0 checks them before code is kept.
 
@@ -32,7 +32,7 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
 
 ## Decisions
 
-**K-D1 (needs your choice). Who a model call belongs to on a shared machine.** A gateway grant names a person, so something must decide which person is running a given `claude` or `codex`. Whatever runs as root inside the guest can, in the end, act as anyone on that machine: it can read another person's environment and files. So no option makes attribution stronger *inside* a machine than that machine's root. Every option keeps the gateway closed to anyone outside the machine.
+**K-D1 (decided 2026-10-17: B, a Unix account per person). Who a model call belongs to on a shared machine.** A gateway grant names a person, so something must decide which person is running a given `claude` or `codex`. Whatever runs as root inside the guest can, in the end, act as anyone on that machine: it can read another person's environment and files. So no option makes attribution stronger *inside* a machine than that machine's root. Every option keeps the gateway closed to anyone outside the machine.
 
 | | **A. The machine** | **B. A Unix account per person** (recommended) | **C. The person's SSH connection** |
 |---|---|---|---|
@@ -45,12 +45,17 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
 | **Cost to build** | Smallest | Medium: accounts, principals, home directories on the persistent disk, the sudo choice | Medium, plus the disconnect problem |
 | **Agent sessions** (AS-D3) | No per-person rows | Per-person rows | Per-person rows while connected |
 
-**Recommendation: B.**
+**Chosen: B** (recommended, and chosen by you on 2026-10-17).
 - It matches what a dev machine is: people share a box, but not a login.
 - It makes per-person budgets mean something against honest use.
 - Because people are no longer root by default, it also narrows AS-D4's tamper problem.
 - The certificates and principals from slice 2 change, and so do people's habits: anyone used to root needs `sudo`.
-- If you want this slice smaller, take A now and B in the next slice. The ledger keeps a nullable person column either way.
+- What B means for this slice:
+  - certificates carry a personal principal `u-<user id>`;
+  - each person with access gets an account, written by the host at every start from the machine's grants, with a home directory on the persistent disk;
+  - root only through `sudo`, granted per machine by its owner;
+  - the token helper's uid is read with `SO_PEERCRED` and mapped to the person.
+  - Piece 2 carries this, and smoke-ssh and smoke-console move to non-root logins.
 
 **K-D2 (needs your OK). Transport: vsock, with a small guest daemon. Not a listener on the TAP address.**
 - **The host side.** Each machine gets a vsock device before boot, through `PUT /vsock`. The control plane binds that machine's host sockets, `<uds_path>_<port>`, when the machine starts.
@@ -65,7 +70,8 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
 - **Rejected:** a listener on each `172.30.x.1`. It works today, but its identity rests on the link plus host firewall rules, and Firecracker does no traffic filtering.
 
 **K-D3 (needs your OK). Grants are short JWTs signed with Ed25519, written in Hearth, not lifted.**
-- **The claims:** `sub` (person, or null under K-D1 A), `machine`, `team`, `aud` (`gateway` or `otlp`), an optional `thread`, `exp` (5 minutes), and `jti`.
+- **The claims:** `sub` (the person), `machine`, `team`, `aud` (`gateway` or `otlp`), an optional `thread`, `exp` (5 minutes), and `jti`.
+- **Under K-D1 B, uid 0 and unmapped uids get no grant.** A CLI started as root through `sudo` cannot be tied to a person, so the helper's answer says to run it as yourself. A red proof covers it.
 - **Signing.** A key in the control plane's state directory, through the `jsonwebtoken` crate already in use, with EdDSA.
 - **Why a JWT:**
   - Claude Code re-runs `apiKeyHelper` before a request when its cached JWT has expired (v2.1.246+), and on any 401 or 403.
@@ -251,6 +257,6 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
 
 ## Needs from you
 
-1. **K-D1: A, B (recommended) or C.**
+1. K-D1: decided, B (2026-10-17).
 2. K-D2 (vsock and `hearth-guestd`), K-D3 (JWT grants), K-D4 (pass-through; Claude Code on Claude models only), K-D5 (reserve-then-settle budgets), K-D6 (install and lock-down) and K-D7 (who uses and who sees).
 3. Later: your OK, and your keys, for the two live runs in piece 7.
