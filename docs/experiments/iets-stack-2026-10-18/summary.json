@@ -1,0 +1,102 @@
+{
+  "runs": 31,
+  "all_expected_exits": true,
+  "policy_always_zero_at_observations": true,
+  "path_checks": [
+    {
+      "attribute": "packages.aarch64-linux.rootfs.drvPath",
+      "client": "nix",
+      "path": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv"
+    },
+    {
+      "attribute": "packages.aarch64-linux.rootfs.drvPath",
+      "client": "iets-1",
+      "path": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv"
+    },
+    {
+      "attribute": "packages.aarch64-linux.rootfs.drvPath",
+      "client": "iets-4",
+      "path": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv"
+    },
+    {
+      "attribute": "packages.aarch64-linux.kernel.drvPath",
+      "client": "nix",
+      "path": "/nix/store/5rdm2aqyn6jc27yclyxcghzvgb3wvi2n-vmlinux-6.1.188.drv"
+    },
+    {
+      "attribute": "packages.aarch64-linux.kernel.drvPath",
+      "client": "iets-1",
+      "path": "/nix/store/5rdm2aqyn6jc27yclyxcghzvgb3wvi2n-vmlinux-6.1.188.drv"
+    },
+    {
+      "attribute": "packages.aarch64-linux.kernel.drvPath",
+      "client": "iets-4",
+      "path": "/nix/store/5rdm2aqyn6jc27yclyxcghzvgb3wvi2n-vmlinux-6.1.188.drv"
+    },
+    {
+      "attribute": "packages.aarch64-linux.default.drvPath",
+      "client": "nix",
+      "path": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv"
+    },
+    {
+      "attribute": "packages.aarch64-linux.default.drvPath",
+      "client": "iets-1",
+      "path": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv"
+    },
+    {
+      "attribute": "packages.aarch64-linux.default.drvPath",
+      "client": "iets-4",
+      "path": "/nix/store/1yip2y6y1sqf2gcxmk9csb3lgjzsl0rl-ext4-fs.img.drv"
+    },
+    {
+      "attribute": "packages.x86_64-linux.rootfs.drvPath",
+      "client": "nix",
+      "path": "/nix/store/wb7gzbwn72isvak6sz0lw0nz8x8j5llb-ext4-fs.img.drv"
+    },
+    {
+      "attribute": "packages.x86_64-linux.rootfs.drvPath",
+      "client": "iets-1",
+      "path": "/nix/store/wb7gzbwn72isvak6sz0lw0nz8x8j5llb-ext4-fs.img.drv"
+    },
+    {
+      "attribute": "packages.x86_64-linux.rootfs.drvPath",
+      "client": "iets-4",
+      "path": "/nix/store/wb7gzbwn72isvak6sz0lw0nz8x8j5llb-ext4-fs.img.drv"
+    },
+    {
+      "attribute": "packages.x86_64-linux.kernel.drvPath",
+      "client": "nix",
+      "path": "/nix/store/v3f13dfl948xiw8sn7n7w8775vq0i194-vmlinux-6.1.188.drv"
+    },
+    {
+      "attribute": "packages.x86_64-linux.kernel.drvPath",
+      "client": "iets-1",
+      "path": "/nix/store/v3f13dfl948xiw8sn7n7w8775vq0i194-vmlinux-6.1.188.drv"
+    },
+    {
+      "attribute": "packages.x86_64-linux.kernel.drvPath",
+      "client": "iets-4",
+      "path": "/nix/store/v3f13dfl948xiw8sn7n7w8775vq0i194-vmlinux-6.1.188.drv"
+    },
+    {
+      "attribute": "packages.x86_64-linux.default.drvPath",
+      "client": "nix",
+      "path": "/nix/store/wb7gzbwn72isvak6sz0lw0nz8x8j5llb-ext4-fs.img.drv"
+    },
+    {
+      "attribute": "packages.x86_64-linux.default.drvPath",
+      "client": "iets-1",
+      "path": "/nix/store/wb7gzbwn72isvak6sz0lw0nz8x8j5llb-ext4-fs.img.drv"
+    },
+    {
+      "attribute": "packages.x86_64-linux.default.drvPath",
+      "client": "iets-4",
+      "path": "/nix/store/wb7gzbwn72isvak6sz0lw0nz8x8j5llb-ext4-fs.img.drv"
+    }
+  ],
+  "source_hashes_unchanged": true,
+  "binary_sha256_unchanged": true,
+  "policy_final": "0",
+  "meminfo_after": "MemTotal:        3997988 kB\nMemFree:         2562928 kB\nMemAvailable:    3412804 kB\nBuffers:          199576 kB\nCached:           708300 kB\nSwapCached:            0 kB\nActive:           361988 kB\nInactive:         602884 kB\nActive(anon):      85012 kB\nInactive(anon):        0 kB\nActive(file):     276976 kB\nInactive(file):   602884 kB\nUnevictable:       26236 kB\nMlocked:           26236 kB\nSwapTotal:             0 kB\nSwapFree:              0 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:              3116 kB\nWriteback:             0 kB\nAnonPages:         83380 kB\nMapped:            93596 kB\nShmem:             20564 kB\nKReclaimable:     156964 kB\nSlab:             221656 kB\nSReclaimable:     156964 kB\nSUnreclaim:        64692 kB\nKernelStack:        2704 kB\nShadowCallStack:     696 kB\nPageTables:         3344 kB\nSecPageTables:         0 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:     1998992 kB\nCommitted_AS:     474340 kB\nVmallocTotal:   133141626880 kB\nVmallocUsed:       24484 kB\nVmallocChunk:          0 kB\nPercpu:             1552 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:         0 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:         0 kB\nFilePmdMapped:         0 kB\nCmaTotal:          32768 kB\nCmaFree:           31232 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\n",
+  "note": "One sample per path; timings are smoke evidence, not a repeated benchmark."
+}

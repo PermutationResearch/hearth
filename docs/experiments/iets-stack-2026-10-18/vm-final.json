@@ -1,0 +1,9 @@
+{
+  "name": "fcnest",
+  "status": "Stopped",
+  "vmType": "vz",
+  "arch": "aarch64",
+  "cpus": 4,
+  "memory": 4294967296,
+  "disk": 21474836480
+}

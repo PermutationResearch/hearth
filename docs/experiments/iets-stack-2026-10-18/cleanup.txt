@@ -1,0 +1,23 @@
+overcommit_before_cleanup=0
+verified exact temporary flake source and hashes: /nix/store/mdvyxqzn48czjihipb5ky2wp85w287ii-source
+isolated directory bytes=9451685
+1 store paths deleted, 6.1 KiB freed
+isolated directory and exact source removed
+/: 3.5 GiB (3804766208 bytes) trimmed
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1        19G   15G  3.6G  81% /
+overcommit_after_cleanup=0
+finding garbage collector roots...
+removing stale temporary roots file "/nix/var/nix/temproots/1474"
+removing stale temporary roots file "/nix/var/nix/temproots/1594"
+removing stale temporary roots file "/nix/var/nix/temproots/1495"
+removing stale temporary roots file "/nix/var/nix/temproots/1616"
+removing stale temporary roots file "/nix/var/nix/temproots/1544"
+removing stale temporary roots file "/nix/var/nix/temproots/1740"
+removing stale temporary roots file "/nix/var/nix/temproots/1417"
+deleting specified paths...
+deleting '/nix/store/mdvyxqzn48czjihipb5ky2wp85w287ii-source'
+deleting unused links...
+note: hard linking is currently saving -4.0 KiB
+
+limactl list final: {"name": "fcnest", "status": "Stopped", "vmType": "vz", "arch": "aarch64", "cpus": 4, "memory": 4294967296, "disk": 21474836480}

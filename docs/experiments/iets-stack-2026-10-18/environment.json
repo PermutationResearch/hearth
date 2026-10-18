@@ -1,0 +1,14 @@
+{
+  "policy_initial": "0",
+  "uname": "Linux lima-fcnest 6.8.0-147-generic #147-Ubuntu SMP PREEMPT_DYNAMIC Thu Sep 24 11:39:52 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux",
+  "meminfo_before": "MemTotal:        3997988 kB\nMemFree:         3379160 kB\nMemAvailable:    3624080 kB\nBuffers:           27328 kB\nCached:           365360 kB\nSwapCached:            0 kB\nActive:           348540 kB\nInactive:          91864 kB\nActive(anon):      75728 kB\nInactive(anon):        0 kB\nActive(file):     272812 kB\nInactive(file):    91864 kB\nUnevictable:       26236 kB\nMlocked:           26236 kB\nSwapTotal:             0 kB\nSwapFree:              0 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:                20 kB\nWriteback:             0 kB\nAnonPages:         73952 kB\nMapped:            93564 kB\nShmem:             20560 kB\nKReclaimable:      21504 kB\nSlab:              79244 kB\nSReclaimable:      21504 kB\nSUnreclaim:        57740 kB\nKernelStack:        2696 kB\nShadowCallStack:     688 kB\nPageTables:         3328 kB\nSecPageTables:         0 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:     1998992 kB\nCommitted_AS:     464520 kB\nVmallocTotal:   133141626880 kB\nVmallocUsed:       24460 kB\nVmallocChunk:          0 kB\nPercpu:             1552 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:         0 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:         0 kB\nFilePmdMapped:         0 kB\nCmaTotal:          32768 kB\nCmaFree:           31232 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\n",
+  "ptrace_scope": "1",
+  "nix": "nix (Nix) 2.35.3",
+  "iets": "iets 0.1.0",
+  "iets_sha256": "9b66d848a98d3d08825896b7771cb67174e023263581d134adc26e4f22b1959d",
+  "source_hashes": {
+    "flake.nix": "0363508188124bebb69a4bb02a93313268b1f14fe6b23a127b6cc2efefedeb59",
+    "flake.lock": "8489579a33350261a210f64e54d9442fece9c04fedf7ce8e6c5543010471238f",
+    "guest.nix": "f97a35f99a3c172a69d5b4e7832919661fb9551842b0141a09e29aea399a0749"
+  }
+}
