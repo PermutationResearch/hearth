@@ -1,6 +1,6 @@
 # Slice 3: keyless models, the ledger, and people's own Claude Code and Codex — plan
 
-Status: **proposed 2026-10-17, not built.** Written at your request ("Write the Hearth slice 3 plan document now from the research, with the agent-sessions pieces inside it and person attribution as a decision for me"). **K-D1 decided 2026-10-17: option B** ("K-D1: choose B, a Unix account per person with a personal certificate principal; root only through per-machine sudo."). K-D2 to K-D7, marked *(needs your OK)*, still wait on you.
+Status: **all decisions settled 2026-10-17; not built.** Written at your request ("Write the Hearth slice 3 plan document now from the research, with the agent-sessions pieces inside it and person attribution as a decision for me"). **K-D1 decided 2026-10-17: option B** ("K-D1: choose B, a Unix account per person with a personal certificate principal; root only through per-machine sudo."). **K-D2 to K-D7 approved as written the same day** ("Approve K-D2 to K-D7 in the Hearth slice 3 plan as written.").
 
 This plan is slice 3 of [DESIGN.md](../DESIGN.md) §6 ("keyless models + ledger", D8). It also carries the approved [agent-sessions plan](agent-sessions.md) inside it (AS-D1 to AS-D4, and the decision to build both together). The research behind it, with sources, is in [BRIEFING.md](../BRIEFING.md) §8.2. Facts that only the vendors' source code supports, or that no source confirmed, are marked as such there and here. Piece 0 checks them before code is kept.
 
@@ -52,12 +52,14 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
 - The certificates and principals from slice 2 change, and so do people's habits: anyone used to root needs `sudo`.
 - What B means for this slice:
   - certificates carry a personal principal `u-<user id>`;
-  - each person with access gets an account, written by the host at every start from the machine's grants, with a home directory on the persistent disk;
+  - each person with access gets an account, with a home directory on the persistent disk:
+    - written by the host at every start, from the machine's grants;
+    - and created just in time when a newly granted person first connects to a running machine. When it mints that person's certificate, the control plane asks `hearth-guestd` over the host-to-guest vsock channel to create the account, so nobody waits for a restart. Access ends with the person's last five-minute certificate, and the account is locked at the next start;
   - root only through `sudo`, granted per machine by its owner;
   - the token helper's uid is read with `SO_PEERCRED` and mapped to the person.
   - Piece 2 carries this, and smoke-ssh and smoke-console move to non-root logins.
 
-**K-D2 (needs your OK). Transport: vsock, with a small guest daemon. Not a listener on the TAP address.**
+**K-D2 (approved 2026-10-17). Transport: vsock, with a small guest daemon. Not a listener on the TAP address.**
 - **The host side.** Each machine gets a vsock device before boot, through `PUT /vsock`. The control plane binds that machine's host sockets, `<uds_path>_<port>`, when the machine starts.
 - **A socket per machine, so identity comes from the socket.** The host knows which machine a connection came from without trusting an address. This needs no firewall rules, and keeps working if guests later get a network.
 - **`hearth-guestd`**, a static musl binary started by systemd in the guest:
@@ -69,7 +71,7 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
 - **Snapshots** reset vsock connections, and the host must re-bind its listeners after a restore. That matters when memory snapshots arrive (slice 6), not now.
 - **Rejected:** a listener on each `172.30.x.1`. It works today, but its identity rests on the link plus host firewall rules, and Firecracker does no traffic filtering.
 
-**K-D3 (needs your OK). Grants are short JWTs signed with Ed25519, written in Hearth, not lifted.**
+**K-D3 (approved 2026-10-17). Grants are short JWTs signed with Ed25519, written in Hearth, not lifted.**
 - **The claims:** `sub` (the person), `machine`, `team`, `aud` (`gateway` or `otlp`), an optional `thread`, `exp` (5 minutes), and `jti`.
 - **Under K-D1 B, uid 0 and unmapped uids get no grant.** A CLI started as root through `sudo` cannot be tied to a person, so the helper's answer says to run it as yourself. A red proof covers it.
 - **Signing.** A key in the control plane's state directory, through the `jsonwebtoken` crate already in use, with EdDSA.
@@ -86,7 +88,7 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
 - **The helper, `hearth-token`.** It prints a grant fetched from the metadata socket. It is installed for both CLIs: as Claude Code's `apiKeyHelper` (`hearth-token anthropic`) and as Codex's `auth.command` (`hearth-token openai`).
 - **Rejected:** lifting `company-os-run-capability`. Hearth needs about 100 lines of claims and checks, not its capability model.
 
-**K-D4 (needs your OK). The gateway is a byte-faithful pass-through with metering, in `hearth-control`.** Two wire families, each behind its own router with its own body limit:
+**K-D4 (approved 2026-10-17). The gateway is a byte-faithful pass-through with metering, in `hearth-control`.** Two wire families, each behind its own router with its own body limit:
 - **Anthropic Messages, for Claude Code:**
   - `POST /v1/messages`, matched on the path, because it arrives as `?beta=true`;
   - `POST /v1/messages/count_tokens`, passed through when the upstream supports it, otherwise 404, which Claude Code tolerates;
@@ -111,7 +113,7 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
   - **Hearth's own agent** keeps its in-process client, and now writes the same ledger and budgets.
 - **Rejected:** a separate gateway service. One process keeps one ledger transaction, one price table and one `authorize()`.
 
-**K-D5 (needs your OK). Budgets per person and per team, reserved before a call and settled after.**
+**K-D5 (approved 2026-10-17). Budgets per person and per team, reserved before a call and settled after.**
 - **Shape.** Monthly budgets in micro-dollars, per person per team and per team, set by team owners. Thread budgets stay as they are, and count inside these.
 - **Reserve.** Before forwarding, the gateway reserves an estimate under a row lock: the request's `max_tokens` (or a per-model cap) at output price, plus an input estimate. If any budget lacks room, it refuses.
 - **Settle.** On the last usage event, the reservation becomes the real cost. A reservation still open after the stream's idle limit is settled as abandoned at its reserved amount, and marked so.
@@ -120,7 +122,7 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
   - for Codex, a 429, which its retries skip (from source; piece 0 checks what it shows).
 - **Why reserve:** the current settle-after design lets concurrent calls overshoot. A 10-way parallel Claude Code session would make that common.
 
-**K-D6 (needs your OK). Both CLIs are pinned, installed system-wide, and locked down by files the host writes at every start.**
+**K-D6 (approved 2026-10-17). Both CLIs are pinned, installed system-wide, and locked down by files the host writes at every start.**
 - **Install.**
   - **Claude Code, Ubuntu:** from Anthropic's signed apt repository at a pinned version.
   - **Claude Code, NixOS:** from the published Linux binary in a hash-pinned derivation. NixOS is not a listed platform (unverified), so piece 0 runs it there.
@@ -142,7 +144,7 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
     - **Not** `[analytics] enabled = false`: Codex's config reference says it disables custom OTLP exporters too, which would silence agent sessions. Any other analytics Codex attempts finds no route; piece 0 records what it tries.
 - **The backstop** is that guests have no route anywhere except through `hearth-guestd`. Settings stop the CLIs from trying; the network makes trying useless.
 
-**K-D7 (needs your OK). Who may use models, and who sees usage.**
+**K-D7 (approved 2026-10-17). Who may use models, and who sees usage.**
 - **Using models.** Anyone allowed `machine.ssh` on a machine may use models from it, within the budgets. A grant names the machine, and access is re-checked per request.
 - **Reading usage.**
   - A person sees their own usage everywhere.
@@ -258,5 +260,6 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
 ## Needs from you
 
 1. K-D1: decided, B (2026-10-17).
-2. K-D2 (vsock and `hearth-guestd`), K-D3 (JWT grants), K-D4 (pass-through; Claude Code on Claude models only), K-D5 (reserve-then-settle budgets), K-D6 (install and lock-down) and K-D7 (who uses and who sees).
+2. K-D2 to K-D7: approved as written, 2026-10-17.
+   - One refinement to K-D1 B, added after approval: accounts are also created just in time on a person's first connection to a running machine. It changes no decision; say if you want it out.
 3. Later: your OK, and your keys, for the two live runs in piece 7.

@@ -279,7 +279,7 @@ Journals, the audit log and ledgers are append-only, enforced by triggers. **Not
   - **migration 0015** in that plan, which slice 3 renumbers.
 - **Build order (decided):** together with slice 3, so the ledger records session and request ids from its first migration.
 
-### 8.2 Slice 3: keyless models and the ledger (plan proposed: [plans/slice-3-keyless-models.md](plans/slice-3-keyless-models.md); K-D1 decided B, K-D2 to K-D7 await the owner)
+### 8.2 Slice 3: keyless models and the ledger (plan proposed: [plans/slice-3-keyless-models.md](plans/slice-3-keyless-models.md); every decision settled 2026-10-17; not built)
 
 **DESIGN.md's scope** (§6 item 3 and D8):
 - a gateway in the control plane that is the only holder of provider keys, speaking the Anthropic Messages, OpenAI Responses and OpenAI Chat APIs, plus self-hosted models (vLLM, llama.cpp, Ollama);
