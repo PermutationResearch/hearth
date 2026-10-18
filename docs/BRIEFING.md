@@ -279,7 +279,7 @@ Journals, the audit log and ledgers are append-only, enforced by triggers. **Not
   - **migration 0015** in that plan, which slice 3 renumbers.
 - **Build order (decided):** together with slice 3, so the ledger records session and request ids from its first migration.
 
-### 8.2 Slice 3: keyless models and the ledger (plan **not written yet**; research done 2026-10-17)
+### 8.2 Slice 3: keyless models and the ledger (plan proposed: [plans/slice-3-keyless-models.md](plans/slice-3-keyless-models.md); K-D1 to K-D7 await the owner)
 
 **DESIGN.md's scope** (§6 item 3 and D8):
 - a gateway in the control plane that is the only holder of provider keys, speaking the Anthropic Messages, OpenAI Responses and OpenAI Chat APIs, plus self-hosted models (vLLM, llama.cpp, Ollama);
@@ -345,7 +345,8 @@ Journals, the audit log and ledgers are append-only, enforced by triggers. **Not
 - **Lock-down.**
   - `/etc/codex/requirements.toml`: `allowed_login_methods = ["api"]` forbids ChatGPT login.
     - The source also has `model_provider` and `model_providers` requirements keys, which pin the provider; the docs omit them, so verify them live.
-    - `/etc/codex/managed_config.toml` holds the provider, `[otel]`, `[analytics] enabled = false` (which also turns off the default metrics exporter that sends to OpenAI), `[feedback] enabled = false` and `check_for_update_on_startup = false`.
+    - `/etc/codex/managed_config.toml` holds the provider, `[otel]` with `metrics_exporter = "none"` (the default `statsig` exporter sends to OpenAI), `[feedback] enabled = false` and `check_for_update_on_startup = false`.
+    - **Do not set `[analytics] enabled = false`.** Codex's config reference says it also disables custom OTLP exporters, which would silence agent sessions.
   - Whether these are enforced outside an Enterprise workspace is unverified.
   - The real backstop is that guests have no route anywhere but the gateway.
 - **Install.**
@@ -382,7 +383,7 @@ Journals, the audit log and ledgers are append-only, enforced by triggers. **Not
 
 *Agent sessions:* the AS pieces (receiver, host-written telemetry settings, gateway join, console Sessions, smoke) are part of slice 3.
 
-**Rough piece order for the plan (a proposal, not approved):**
+**The plan's decisions and pieces** are in [plans/slice-3-keyless-models.md](plans/slice-3-keyless-models.md). K-D1, who a model call belongs to on a shared machine, offers options A (machine), B (a Unix account per person, recommended) and C (the person's SSH connection). The earlier rough order, kept for reference:
 0. A spike on a real machine: both CLIs pinned, against `hearth-testmodel` through a stub gateway, with an OTLP sink.
 1. Transport and the guest token helper.
 2. Signed grants.

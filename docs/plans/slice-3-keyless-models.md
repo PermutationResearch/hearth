@@ -1,0 +1,256 @@
+# Slice 3: keyless models, the ledger, and people's own Claude Code and Codex — plan
+
+Status: **proposed 2026-10-17, not built.** Written at your request ("Write the Hearth slice 3 plan document now from the research, with the agent-sessions pieces inside it and person attribution as a decision for me"). The decisions marked *(needs your OK)* wait on you. K-D1, who a model call belongs to, is yours to choose between three options.
+
+This plan is slice 3 of [DESIGN.md](../DESIGN.md) §6 ("keyless models + ledger", D8). It also carries the approved [agent-sessions plan](agent-sessions.md) inside it (AS-D1 to AS-D4, and the decision to build both together). The research behind it, with sources, is in [BRIEFING.md](../BRIEFING.md) §8.2. Facts that only the vendors' source code supports, or that no source confirmed, are marked as such there and here. Piece 0 checks them before code is kept.
+
+## Goal
+
+A person signs in to a machine and runs `claude` or `codex`. Both work, with no provider key anywhere on the machine. Every request is metered to a person, and the team sees what each session did.
+
+Done means:
+1. **Both CLIs work.** On a real Firecracker machine (NixOS and Ubuntu), `claude -p …` and `codex exec …` complete a task through Hearth's gateway.
+2. **No key on the disk.** `grep -r` of the machine's disk finds no provider key and no subscription token.
+3. **Every model request has a ledger row.** Each row has its person, machine, CLI, session id, model, exact tokens and cost, latency, and the provider's request id.
+4. **Budgets refuse.** An exhausted person or team budget refuses the next request with an error the CLI does not retry, and the CLI shows it.
+5. **Subscriptions are refused.** Signing in to a Claude or ChatGPT subscription on the machine is refused, and the gateway cannot be configured with a subscription token (D8's policy line).
+6. **Sessions are visible.** The agent-sessions done-means hold: the session appears with prompts (as lengths, by default), tool calls, decisions, errors and cost; it is marked "telemetry missing" if a root user stops its telemetry; and usage stays exact.
+7. **Hearth's own agent** keeps calling models from the control plane, but now shares the same ledger, budgets and price table.
+8. **Proof.** Every rule has a test, and every new guard a red proof. Smoke tests do all of this on real Firecracker with both CLIs pointed at the scripted model server, so they spend nothing. One live run per CLI follows, with your OK and your key.
+
+## Where things stand
+
+Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and Codex 0.163.0 docs and source.
+- **Guest to control plane.** A guest reaches only its host address `172.30.x.1`. There is no default route or NAT, the control plane listens on `127.0.0.1:8080`, and no vsock device is configured.
+- **People.** Everyone lands in **root**, and all of a machine's certificates carry one principal, `m-<id>`. The person shows only in the certificate key id.
+- **Grants.** Signed grants were never lifted from Company OS.
+- **Ledger.** `model_calls.thread_id` is NOT NULL, `purpose` is a closed set, and there are no request-id or latency columns.
+- **Budgets.** Per thread only, checked before and settled after each call, with no reservation.
+- **Writes into the guest disk** happen only at create and clone.
+- **Images.** Neither has Node.js or the CLIs. The Ubuntu image is Firecracker's CI rootfs, downloaded, with no build path.
+- **The test server.** `hearth-testmodel` has no Responses route.
+
+## Decisions
+
+**K-D1 (needs your choice). Who a model call belongs to on a shared machine.** A gateway grant names a person, so something must decide which person is running a given `claude` or `codex`. Whatever runs as root inside the guest can, in the end, act as anyone on that machine: it can read another person's environment and files. So no option makes attribution stronger *inside* a machine than that machine's root. Every option keeps the gateway closed to anyone outside the machine.
+
+| | **A. The machine** | **B. A Unix account per person** (recommended) | **C. The person's SSH connection** |
+|---|---|---|---|
+| **How** | Calls are attributed to the machine. The person is its owner, or "shared" | Each person with access gets their own account. Their certificate carries a personal principal `u-<user id>`. The token helper's request carries its Unix uid, which the guest daemon reads with `SO_PEERCRED`, and the host maps (machine, uid) to a person | `hearth ssh` asks for a grant for (person, machine), valid while that person's tunnel is open, and passes it into the session (`SetEnv`). The helper trades it for 5-minute tokens |
+| **Budgets** | Per machine and per team | Per person and per team | Per person and per team |
+| **Shared root** | Unchanged (everyone is root) | Gone by default. People are not root unless the machine grants them `sudo` (an owner choice per machine) | Unchanged |
+| **Who can misattribute** | Nobody needs to: there is no person | Anyone with `sudo` on that machine | Anyone with root on that machine, while the victim is connected |
+| **Work after you disconnect** (tmux, `claude -p` in the background) | Keeps working | Keeps working | Stops when the tunnel closes, unless grants outlive it |
+| **Plain `ssh machine.team.hearth`** | Works | Works | Needs `hearth ssh`, because `ssh_config` cannot set a per-person value |
+| **Cost to build** | Smallest | Medium: accounts, principals, home directories on the persistent disk, the sudo choice | Medium, plus the disconnect problem |
+| **Agent sessions** (AS-D3) | No per-person rows | Per-person rows | Per-person rows while connected |
+
+**Recommendation: B.**
+- It matches what a dev machine is: people share a box, but not a login.
+- It makes per-person budgets mean something against honest use.
+- Because people are no longer root by default, it also narrows AS-D4's tamper problem.
+- The certificates and principals from slice 2 change, and so do people's habits: anyone used to root needs `sudo`.
+- If you want this slice smaller, take A now and B in the next slice. The ledger keeps a nullable person column either way.
+
+**K-D2 (needs your OK). Transport: vsock, with a small guest daemon. Not a listener on the TAP address.**
+- **The host side.** Each machine gets a vsock device before boot, through `PUT /vsock`. The control plane binds that machine's host sockets, `<uds_path>_<port>`, when the machine starts.
+- **A socket per machine, so identity comes from the socket.** The host knows which machine a connection came from without trusting an address. This needs no firewall rules, and keeps working if guests later get a network.
+- **`hearth-guestd`**, a static musl binary started by systemd in the guest:
+  - It listens on `127.0.0.1` ports for the gateway (Anthropic and Responses) and for OTLP, and relays each connection to vsock CID 2.
+  - It serves a metadata socket at `/run/hearth/meta.sock` (mode 0666). Per K-D1 B, it reads the caller's uid with `SO_PEERCRED` and adds it to the request.
+  - One binary replaces socat and adds the uid.
+- **The guest kernel.** Firecracker's CI kernels, which Hearth uses for NixOS, build `CONFIG_VIRTIO_VSOCKETS=y`. Piece 0 checks the Ubuntu image's kernel.
+- **The CLIs see only `http://127.0.0.1:<port>`.**
+- **Snapshots** reset vsock connections, and the host must re-bind its listeners after a restore. That matters when memory snapshots arrive (slice 6), not now.
+- **Rejected:** a listener on each `172.30.x.1`. It works today, but its identity rests on the link plus host firewall rules, and Firecracker does no traffic filtering.
+
+**K-D3 (needs your OK). Grants are short JWTs signed with Ed25519, written in Hearth, not lifted.**
+- **The claims:** `sub` (person, or null under K-D1 A), `machine`, `team`, `aud` (`gateway` or `otlp`), an optional `thread`, `exp` (5 minutes), and `jti`.
+- **Signing.** A key in the control plane's state directory, through the `jsonwebtoken` crate already in use, with EdDSA.
+- **Why a JWT:**
+  - Claude Code re-runs `apiKeyHelper` before a request when its cached JWT has expired (v2.1.246+), and on any 401 or 403.
+  - Codex re-runs its `auth.command` every `refresh_interval_ms` (default 300000) and once after a 401 (from source).
+- **Checks at the gateway:**
+  - the signature;
+  - `exp`;
+  - `aud`;
+  - that the grant's `machine` equals the machine whose vsock socket carried the request;
+  - that the person still has access to that machine (checked per request, as tools re-check per call, T-D4).
+- **Records.** Minting is recorded once per grant, in an append-only table, and audited.
+- **The helper, `hearth-token`.** It prints a grant fetched from the metadata socket. It is installed for both CLIs: as Claude Code's `apiKeyHelper` (`hearth-token anthropic`) and as Codex's `auth.command` (`hearth-token openai`).
+- **Rejected:** lifting `company-os-run-capability`. Hearth needs about 100 lines of claims and checks, not its capability model.
+
+**K-D4 (needs your OK). The gateway is a byte-faithful pass-through with metering, in `hearth-control`.** Two wire families, each behind its own router with its own body limit:
+- **Anthropic Messages, for Claude Code:**
+  - `POST /v1/messages`, matched on the path, because it arrives as `?beta=true`;
+  - `POST /v1/messages/count_tokens`, passed through when the upstream supports it, otherwise 404, which Claude Code tolerates;
+  - `HEAD /api/hello`, answered 200;
+  - `GET /v1/models` only if `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY` is ever turned on. It is off.
+- **OpenAI Responses, for Codex:**
+  - `POST /v1/responses`;
+  - `GET /v1/models?client_version=…`, which lists the team's allowed models.
+- **Rules from the vendors' gateway requirements:**
+  - **Forwarding.** Forward every `anthropic-*` header and every body field unchanged. Never rewrite, redact or reorder a body: Claude Code's thinking-binding check fails on any change, and `cache_control` must survive.
+  - **Streaming.** Stream SSE unbuffered (pings included), through `message_stop` or `response.completed`.
+  - **Errors.** Return upstream errors unchanged, with integer `retry-after`.
+  - **Model choice.** The only thing the gateway decides is where a request goes. It reads the `model` field, refuses models not allowed for the team, and picks the upstream route and key.
+  - **Compressed bodies.** Codex may send zstd-compressed bodies (unverified). The gateway decompresses a copy to read `model`, and forwards the original bytes.
+- **Metering.** The gateway reads the response stream as it passes and writes usage at the end; nothing is changed in the bytes.
+  - **Anthropic:** `message_start` usage, then `message_delta` values, which are cumulative, so each overwrites rather than adds.
+  - **Responses:** `usage` on `response.completed`, `.incomplete` or `.failed`, which may be null.
+  - **Provider-reported usage is the truth.** A self-hosted backend that reports no usage gets an estimate, marked as an estimate on its row.
+- **Which models each CLI can reach:**
+  - **Claude Code: Claude models only.** Anthropic does not support Claude Code on non-Claude models through any gateway, so its route allow-list holds Claude ids from an Anthropic API key.
+  - **Codex: OpenAI models** through an OpenAI API key, or self-hosted models on servers that serve `/v1/responses` (vLLM ≥ 0.10.0, Ollama ≥ 0.13.3 with stateless Responses, llama.cpp with partial Responses).
+  - **Hearth's own agent** keeps its in-process client, and now writes the same ledger and budgets.
+- **Rejected:** a separate gateway service. One process keeps one ledger transaction, one price table and one `authorize()`.
+
+**K-D5 (needs your OK). Budgets per person and per team, reserved before a call and settled after.**
+- **Shape.** Monthly budgets in micro-dollars, per person per team and per team, set by team owners. Thread budgets stay as they are, and count inside these.
+- **Reserve.** Before forwarding, the gateway reserves an estimate under a row lock: the request's `max_tokens` (or a per-model cap) at output price, plus an input estimate. If any budget lacks room, it refuses.
+- **Settle.** On the last usage event, the reservation becomes the real cost. A reservation still open after the stream's idle limit is settled as abandoned at its reserved amount, and marked so.
+- **The refusal** must not be retried:
+  - for Claude Code, a 429 with `x-should-retry: false` and an Anthropic-shaped error body, which Claude Code shows and does not retry;
+  - for Codex, a 429, which its retries skip (from source; piece 0 checks what it shows).
+- **Why reserve:** the current settle-after design lets concurrent calls overshoot. A 10-way parallel Claude Code session would make that common.
+
+**K-D6 (needs your OK). Both CLIs are pinned, installed system-wide, and locked down by files the host writes at every start.**
+- **Install.**
+  - **Claude Code, Ubuntu:** from Anthropic's signed apt repository at a pinned version.
+  - **Claude Code, NixOS:** from the published Linux binary in a hash-pinned derivation. NixOS is not a listed platform (unverified), so piece 0 runs it there.
+  - **Codex:** the musl release tarball (`codex-{aarch64,x86_64}-unknown-linux-musl`, with sigstore files) in `/usr/local/bin` on both images.
+  - Updates are off (below), and each image build runs the canary from DESIGN.md §7.
+- **The Ubuntu image gets a build path:** a script in `images/ubuntu/` that installs packages into Firecracker's CI rootfs in a chroot inside `fcnest`, then imports it as today.
+- **Written by `hearth-host` at every start**, through a new mount step before Firecracker starts that uses the same symlink-safe helpers as identity files. These files come from the team's settings:
+  - **`/etc/claude-code/managed-settings.d/50-hearth.json`:**
+    - in `env`: `ANTHROPIC_BASE_URL=http://127.0.0.1:<p>` (pinned in managed `env`, so a shell export cannot override it), `DISABLE_TELEMETRY=1`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `DISABLE_ERROR_REPORTING=1` and `DISABLE_UPDATES=1`;
+    - `"allowedProviders": ["customEndpoint"]` (v2.1.285+), so other providers, Anthropic sign-in included, are refused;
+    - `"apiKeyHelper": "/usr/local/bin/hearth-token anthropic"`, `skipWebFetchPreflight: true`, `requiredMinimumVersion` and `requiredMaximumVersion`, `availableModels` and `enforceAvailableModels`.
+    - **Not** `forceLoginMethod` or `forceLoginOrgUUID`: they block gateway credentials.
+  - **`/etc/claude-code/managed-settings.d/50-hearth-telemetry.json`:** agent sessions' OTel settings (AS-D6).
+  - **`/etc/codex/requirements.toml`:** `allowed_login_methods = ["api"]`, and the pinned `model_provider` and `model_providers` (requirement keys found only in the source; piece 0 confirms they are enforced).
+  - **`/etc/codex/managed_config.toml`:**
+    - the `hearth` provider: `base_url = "http://127.0.0.1:<p>/v1"`, `wire_api = "responses"`, and an auth command (`hearth-token openai`, `refresh_interval_ms = 300000`);
+    - `[feedback] enabled = false` and `check_for_update_on_startup = false`;
+    - `[otel]` from AS-D6, including `metrics_exporter = "none"`, so the default `statsig` exporter to OpenAI is off.
+    - **Not** `[analytics] enabled = false`: Codex's config reference says it disables custom OTLP exporters too, which would silence agent sessions. Any other analytics Codex attempts finds no route; piece 0 records what it tries.
+- **The backstop** is that guests have no route anywhere except through `hearth-guestd`. Settings stop the CLIs from trying; the network makes trying useless.
+
+**K-D7 (needs your OK). Who may use models, and who sees usage.**
+- **Using models.** Anyone allowed `machine.ssh` on a machine may use models from it, within the budgets. A grant names the machine, and access is re-checked per request.
+- **Reading usage.**
+  - A person sees their own usage everywhere.
+  - Team owners see everyone's, plus budgets.
+  - Machine editors see a machine's sessions, under AS-D3.
+- **New `authorize()` actions:** `model.use`, `usage.read_own`, `usage.read_team`, `budget.set` and `grant.mint` (System). The table test grows from 35 actions to 40.
+
+**K-D8. The agent-sessions plan, folded in.**
+- **AS-D1 to AS-D4 stand as approved.**
+- **AS-D5 (the receiver)** changes one thing: a machine is identified by its vsock socket (K-D2), not its /30 link. Claude Code can also send the OTLP grant through `otelHeadersHelper`.
+- **AS-D6 to AS-D8** are adopted as written: host-written telemetry settings, an allow-list per CLI version, and a calm surface.
+- **The person on a session** comes from K-D1.
+- **The ledger columns** AS-D1 needs are in this slice's first migration.
+
+**K-D9. The subscription policy is enforced in four places** (D8 policy line):
+1. Guests: `allowedProviders: ["customEndpoint"]` and `allowed_login_methods = ["api"]`.
+2. The gateway accepts only Hearth grants.
+3. Upstream routes take API keys or self-hosted URLs only. Configuration refuses a key file holding a known subscription-token format, so Claude OAuth tokens and ChatGPT access tokens are refused. The exact prefixes are confirmed in piece 0; until then the check lists none it cannot cite.
+4. This plan never adds a "sign in with your subscription" path.
+
+## Data model (numbers fixed when built; the latest today is 0014)
+
+- **`0015_gateway_ledger`:**
+  - `model_calls` changes: `thread_id` becomes nullable, and `purpose` gains `cli`.
+  - New columns on `model_calls`: `harness` (`hearth` | `claude_code` | `codex`), `cli_session_id`, `cli_thread_id`, `client_request_id`, `provider_request_id`, `route`, `latency_ms` (T-D8 promised it), `http_status`, `usage_estimated`, and `agent_session_id` (filled by the receiver's join).
+  - The finish-once trigger's frozen-column list is updated.
+- **`0016_budgets_grants`:**
+  - `budgets` (team, nullable person, month, limit in micro-dollars);
+  - `budget_reservations` (reserved, settled, `abandoned`; append-only after settle);
+  - `grants` (jti, claims, minted at; append-only);
+  - for K-D1 B: `machine_accounts` (machine, person, uid, `sudo`).
+- **`0017_agent_sessions`:** as in the agent-sessions plan (`agent_sessions`, `agent_session_events`, `agent_session_metrics`).
+- Nothing is deleted.
+
+## Pieces
+
+0. **Spike, nothing kept but notes and fixtures.**
+   - **Setup:** in `fcnest`, one NixOS and one Ubuntu machine, each with a vsock device and a throwaway bridge, plus both CLIs at the pinned versions. Both point at a *recording* stub gateway in front of `hearth-testmodel` (which gains Responses for this), with an OTLP sink.
+   - **Record:**
+     - every path, header and body each CLI sends, including `x-claude-code-session-id`, `x-client-request-id`, Codex's `session-id` and `thread-id`, and zstd;
+     - the helper and auth-command behaviour, including 401 and expiry;
+     - whether `allowedProviders` refuses a subscription login with no credentials;
+     - whether Codex's `requirements.toml` provider pin beats `-c model_provider=openai`, and what `allowed_login_methods` does with no credentials;
+     - what the 429 budget refusal looks like in each CLI;
+     - startup time and errors with no route to Anthropic or OpenAI hosts;
+     - OTel events at each content level;
+     - whether the Ubuntu kernel has vsock;
+     - which subscription-token prefixes to refuse.
+   - **Output:** a findings note and redacted fixtures.
+   - **Gate:** any finding that breaks a decision brings that decision back to you before piece 1.
+1. **Transport and grants:**
+   - Firecracker's vsock device, and host listeners bound at start;
+   - `hearth-guestd` (bridge plus metadata socket with peer uid) and `hearth-token`;
+   - the JWT grants (K-D3) and the start-time mount step.
+   - Red proofs: an expired grant, the wrong `aud`, a grant for another machine on this socket, a person who lost access, and an unmapped uid.
+2. **People on machines (K-D1 as you choose it).** For B:
+   - personal principals in certificates;
+   - accounts and home directories written at start from the machine's grants;
+   - the per-machine `sudo` choice;
+   - smoke-ssh and smoke-console updated for non-root logins.
+3. **The gateway:**
+   - the Anthropic pass-through, then Responses, then self-hosted routes;
+   - metering;
+   - model allow-lists per team and per CLI.
+   - Tests against the scripted server:
+     - forwarded bytes equal received bytes, including `cache_control`;
+     - SSE arrives incrementally;
+     - errors pass through verbatim;
+     - cumulative Anthropic usage is overwritten, not summed;
+     - null Responses usage is estimated and marked.
+4. **Ledger and budgets:** migrations 0015 and 0016, reserve and settle, the refusal shapes, and Hearth's own agent writing the same ledger and budgets. Console:
+   - AI usage, with tokens and cost by person, machine, model and CLI;
+   - Budgets, for owners.
+5. **Images:**
+   - the Ubuntu build path;
+   - pinned CLIs, `hearth-guestd` and `hearth-token` in both images;
+   - the host writing every managed file at start;
+   - the image canary.
+6. **Agent sessions:** the receiver, the allow-list, the gateway join, "telemetry missing" and "unmanaged", and the console Sessions pages (the agent-sessions plan's pieces 1 to 4).
+7. **End to end:**
+   - **`scripts/smoke-keyless.sh`** on real Firecracker, NixOS and Ubuntu, with both CLIs against the scripted model through the gateway. It proves:
+     - the task completes;
+     - no key or token is on the disk;
+     - every request has a row with its person and session;
+     - an exhausted budget refuses;
+     - subscription login is refused;
+     - another machine's grant is refused.
+   - **`scripts/smoke-agent-sessions.sh`**, as planned there.
+   - Then **one live run per CLI**, with your OK, on your Anthropic and OpenAI keys (mode-600 file in the VM, deleted after). The ledger must match the providers' usage, as it did for OpenRouter.
+
+## Risks
+
+| Risk | Response |
+|---|---|
+| Vendors change gateway behaviour, settings keys or events (Claude Code gates many by version) | Pinned versions with min/max in managed settings, the canary per image build, and piece 0's fixtures as regression tests |
+| Facts only seen in Codex's source (requirements keys, headers, 401 refresh, zstd) | Piece 0 records them live; nothing is built on an unseen field |
+| A pass-through bug changes bytes and breaks caching or thinking | Byte-equality tests on recorded fixtures, and a red proof that rewrites one byte |
+| Streaming through axum stalls or buffers | The test asserts SSE events arrive before the stream ends; idle timeouts follow the CLIs' watchdogs (300 s) |
+| Background calls to Anthropic or OpenAI hosts fail slowly in a guest with no route | Settings turn them off; piece 0 measures what remains |
+| Reservations block honest use, or overshoot | Reserve on `max_tokens` with a per-model cap, settle on real usage; tests for concurrent callers |
+| Shared-machine attribution can be forged by root | Stated in K-D1. Option B makes root opt-in per machine |
+| NixOS is not a listed Claude Code platform | Piece 0 runs it. Fallback: Ubuntu-only Claude Code until it does |
+| x86_64 never built | This slice is proven on aarch64 like the others; x86_64 stays a known gap |
+
+## Not in this plan
+
+- **Hearth-driven Claude Code and Codex threads over ACP** (D5): a later slice, through the third-party adapters `claude-agent-acp` and `codex-acp`.
+- **Repos, forge credentials and git tokens** (D9, slice 5).
+- **Egress settings for guests.** Guests stay without a route.
+- **Retention of usage and session content.**
+- **Prices from a provider catalog.** The price table stays hand-kept, as today.
+
+## Needs from you
+
+1. **K-D1: A, B (recommended) or C.**
+2. K-D2 (vsock and `hearth-guestd`), K-D3 (JWT grants), K-D4 (pass-through; Claude Code on Claude models only), K-D5 (reserve-then-settle budgets), K-D6 (install and lock-down) and K-D7 (who uses and who sees).
+3. Later: your OK, and your keys, for the two live runs in piece 7.
