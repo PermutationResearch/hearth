@@ -2,6 +2,8 @@
 
 **Result:** all six selected derivation paths matched. On ARM rootfs evaluation with client caches disabled, `iets` with four workers took **1.01 s versus Nix's 1.47 s**, using **949 MiB versus 604 MiB** peak resident memory (medians of three). Its tracing-cache hit took **less than 10 ms / 17 MiB** in a fresh process. The published binary also failed to start its evaluator under fcnest's original memory-overcommit policy; a temporary VM-only workaround was required and restored. **Hearth's existing build path is unchanged.**
 
+Follow-up: the [stack investigation](../iets-stack-2026-10-18/README.md) demonstrated a diagnostic `MAP_NORESERVE` launcher that preserves the full stack and runs this release under the original policy 0. [numtide/iets#186](https://github.com/numtide/iets/issues/186) contains the root cause, proposed fix, complete launcher and reproduction commands. Hearth's build path remains unchanged.
+
 ## Inputs and method
 
 - Nix **2.35.3**, the existing installation used by Hearth's VM. `iets` **0.1.0**, published 2026-10-11, commit `2172bd4220ae9e80c13ee0f06d71221761923eff`. The 9,009,832-byte aarch64 release asset matched GitHub's published SHA256 `9b66d848a98d3d08825896b7771cb67174e023263581d134adc26e4f22b1959d`. This tests the released binary, not current `main` or the README's Nix 2.34.8 baseline. [Release](https://github.com/numtide/iets/releases/tag/v0.1.0), [pinned source](https://github.com/numtide/iets/tree/2172bd4220ae9e80c13ee0f06d71221761923eff).

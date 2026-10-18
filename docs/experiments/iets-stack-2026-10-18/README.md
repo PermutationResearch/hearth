@@ -4,6 +4,8 @@
 
 This follows the [initial comparison](../iets-2026-10-18/README.md), which temporarily used policy 1. No sysctl was written in this follow-up. The launcher is saved here for reproduction; it is not installed or wired into any build script.
 
+Upstream report: [numtide/iets#186](https://github.com/numtide/iets/issues/186), posted 2026-10-18 with the complete diagnostic launcher and policy-0 reproduction commands. The [approved draft](upstream-issue-draft.md) is retained locally; the published issue also includes [stack-noreserve.c](stack-noreserve.c) verbatim.
+
 ## Cause
 
 The pinned [main.rs](https://github.com/numtide/iets/blob/2172bd4220ae9e80c13ee0f06d71221761923eff/src/main.rs#L24) explicitly passes `MAIN_STACK` to Rust's thread builder. [fiber.rs](https://github.com/numtide/iets/blob/2172bd4220ae9e80c13ee0f06d71221761923eff/src/parallel/fiber.rs#L19) defines it as 4 GiB so the demand path has the same stack capacity at different worker counts. Its fiber mappings already use lazy reservations; the release's musl-created OS-thread stack does not.
