@@ -1,0 +1,8 @@
+{
+  "name": "fcnest",
+  "status": "Stopped",
+  "arch": "aarch64",
+  "cpus": 4,
+  "memory": 4294967296,
+  "disk": 21474836480
+}

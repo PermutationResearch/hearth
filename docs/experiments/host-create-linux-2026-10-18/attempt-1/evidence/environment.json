@@ -1,0 +1,21 @@
+{
+  "uname": "Linux lima-fcnest 6.8.0-147-generic #147-Ubuntu SMP PREEMPT_DYNAMIC Thu Sep 24 11:39:52 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux",
+  "zfs_version": "zfs-2.2.2-0ubuntu9.5\nzfs-kmod-2.2.2-0ubuntu9.5",
+  "policy": "0",
+  "meminfo": "MemTotal:        3997988 kB\nMemFree:         3476516 kB\nMemAvailable:    3597920 kB\nBuffers:           23560 kB\nCached:           239964 kB\nSwapCached:            0 kB\nActive:           256216 kB\nInactive:          64736 kB\nActive(anon):      78544 kB\nInactive(anon):        0 kB\nActive(file):     177672 kB\nInactive(file):    64736 kB\nUnevictable:       26236 kB\nMlocked:           26236 kB\nSwapTotal:             0 kB\nSwapFree:              0 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:              5444 kB\nWriteback:             0 kB\nAnonPages:         83668 kB\nMapped:            91228 kB\nShmem:             13664 kB\nKReclaimable:      19008 kB\nSlab:              75872 kB\nSReclaimable:      19008 kB\nSUnreclaim:        56864 kB\nKernelStack:        2904 kB\nShadowCallStack:     740 kB\nPageTables:         3596 kB\nSecPageTables:         0 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:     1998992 kB\nCommitted_AS:     563588 kB\nVmallocTotal:   133141626880 kB\nVmallocUsed:       24728 kB\nVmallocChunk:          0 kB\nPercpu:             1536 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:         0 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:         0 kB\nFilePmdMapped:         0 kB\nCmaTotal:          32768 kB\nCmaFree:           31232 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\n",
+  "binary_sha256": "c9fec7c4998a2ebbd9fba8585e9442ac8e5f725f1a021dfb2b9dc9ca75dfbe92",
+  "tools": {
+    "zfs": "/usr/sbin/zfs",
+    "zpool": "/usr/sbin/zpool",
+    "mkfs.ext4": "/usr/sbin/mkfs.ext4",
+    "e2fsck": "/usr/sbin/e2fsck",
+    "resize2fs": "/usr/sbin/resize2fs",
+    "dumpe2fs": "/usr/sbin/dumpe2fs",
+    "blockdev": "/usr/sbin/blockdev",
+    "mount": "/usr/bin/mount",
+    "umount": "/usr/bin/umount",
+    "ssh-keygen": "/usr/bin/ssh-keygen",
+    "udevadm": "/usr/bin/udevadm"
+  },
+  "method": "Real ZFS/ext4/host binary; private PATH fault injection, no nested guest boots."
+}

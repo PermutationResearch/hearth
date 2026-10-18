@@ -1,0 +1,32 @@
+{"case": "image-import", "exit": 0, "wall_s": 0.20191829200000022}
+{"case": "normal-create", "exit": 0, "wall_s": 0.7131257499999997}
+PASS unshimmed create grows real ext4 to 2 GiB
+{"case": "normal-resize", "exit": 0, "wall_s": 0.03712175000000073}
+PASS unshimmed stopped resize grows real ext4 to 3 GiB
+{"case": "normal-delete", "exit": 0, "wall_s": 0.028556542000000462}
+{"case": "delayed-device", "exit": 0, "wall_s": 2.779165335}
+PASS delayed device is awaited before real fsck; early raw fsck fails with exit 8
+{"case": "delayed-delete", "exit": 0, "wall_s": 0.024485041999998458}
+{"case": "device-timeout", "exit": 1, "wall_s": 10.200379546}
+{"case": "timeout-name-reuse", "exit": 0, "wall_s": 0.49582108399999925}
+{"case": "timeout-reuse-delete", "exit": 0, "wall_s": 0.026463082999999443}
+PASS real readiness timeout rolls back dataset/state and releases name
+{"case": "growth-failure", "exit": 1, "wall_s": 0.127841458999999}
+{"case": "growth-name-reuse", "exit": 0, "wall_s": 0.7141018340000009}
+{"case": "growth-reuse-delete", "exit": 0, "wall_s": 0.028970167000000657}
+PASS failed real create removes dataset/state and permits name reuse
+{"case": "busy-destroy", "exit": 1, "wall_s": 2.3271290009999994}
+{"case": "busy-destroy-name-reuse", "exit": 0, "wall_s": 0.8506037080000013}
+{"case": "busy-destroy-reuse-delete", "exit": 0, "wall_s": 0.03431845900000141}
+PASS actual open zvol makes destroy busy; retry succeeds and name is reusable
+{"case": "busy-unmount", "exit": 1, "wall_s": 2.4313372509999986}
+{"case": "busy-unmount-name-reuse", "exit": 0, "wall_s": 0.6057547509999992}
+{"case": "busy-unmount-reuse-delete", "exit": 0, "wall_s": 0.028846333000000612}
+PASS actual held mount makes unmount busy; retry precedes zvol cleanup
+{"case": "foreign-clone", "exit": 1, "wall_s": 0.06816795900000017}
+PASS failed clone preserves a real dataset it did not create
+{"case": "foreign-state", "exit": 1, "wall_s": 0.032589083000001295}
+PASS existing state directory is refused and preserved
+{"case": "final-list", "exit": 0, "wall_s": 0.0002801249999997424}
+PASS all created machines removed; source image remains intact
+PASS isolated pool, state, fixtures, backing file and mounts cleaned

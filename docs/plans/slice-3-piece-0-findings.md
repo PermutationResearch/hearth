@@ -102,7 +102,7 @@ Ubuntu's `/dev/vsock` is present on 6.1.188, with socat 1.8.0.0. These are separ
 
 The earlier `machine create --disk-gib` hit a zvol-node readiness race at `e2fsck`, and a failed create left an orphan dataset (`ubu`). Neither production bug was fixed in this spike. Creating from an already-sized image avoided the resize path. Cleanup includes the orphan through destruction of the dedicated pool.
 
-Follow-up: [host create fixes](host-create-fixes.md) add the missing device gate, ownership-aware rollback, bounded busy cleanup retries, and explicit cleanup diagnostics. All 12 new behavior regressions fail on the original code and pass with the fix; the full local host suite passes 39 tests. A live Linux/ZFS smoke has not been rerun, and fcnest remains stopped.
+Follow-up: [host create fixes](host-create-fixes.md) add the missing device gate, ownership-aware rollback, bounded busy cleanup retries, and explicit cleanup diagnostics. All 12 new behavior regressions fail on the original code and pass with the fix; the full local host suite passes 39 tests. A subsequent [real Linux/ZFS smoke](../experiments/host-create-linux-2026-10-18/README.md) passed all 10 targeted checks; its resources were removed and fcnest stopped afterward.
 
 The first Claude tool stub incorrectly checked only the last message for a tool result. Claude appends a system message, causing repeated tool calls until timeout. Searching all messages fixed it; the corrected run completed with two calls. The first malformed `--debug` probe consumed its prompt as a filter and made zero model requests. Neither run is positive task evidence.
 

@@ -1,0 +1,47 @@
+[
+  {
+    "check": "unshimmed create grows real ext4 to 2 GiB",
+    "passed": true,
+    "device_bytes": 2147483648,
+    "filesystem_bytes": 2147483648
+  },
+  {
+    "check": "unshimmed stopped resize grows real ext4 to 3 GiB",
+    "passed": true,
+    "device_bytes": 3221225472,
+    "filesystem_bytes": 3221225472
+  },
+  {
+    "check": "delayed device is awaited before real fsck; early raw fsck fails with exit 8",
+    "passed": true,
+    "delay_until_fsck_s": 2.072169583999999,
+    "device_bytes": 2147483648,
+    "filesystem_bytes": 2147483648
+  },
+  {
+    "check": "real readiness timeout rolls back dataset/state and releases name",
+    "passed": true
+  },
+  {
+    "check": "failed real create removes dataset/state and permits name reuse",
+    "passed": true
+  },
+  {
+    "check": "actual open zvol makes destroy busy; retry succeeds and name is reusable",
+    "passed": true,
+    "attempts": 10
+  },
+  {
+    "check": "actual held mount makes unmount busy; retry precedes zvol cleanup",
+    "passed": true,
+    "attempts": 10
+  },
+  {
+    "check": "failed clone preserves a real dataset it did not create",
+    "passed": true
+  },
+  {
+    "check": "existing state directory is refused and preserved",
+    "passed": true
+  }
+]

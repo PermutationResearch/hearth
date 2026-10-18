@@ -1,0 +1,5 @@
+{
+  "exit": 8,
+  "stdout": "Possibly non-existent device?\n",
+  "stderr": "e2fsck 1.47.0 (5-Feb-2023)\n/usr/sbin/e2fsck: No such file or directory while trying to open /dev/zvol/hthcreate261018/machines/waitdev\n"
+}

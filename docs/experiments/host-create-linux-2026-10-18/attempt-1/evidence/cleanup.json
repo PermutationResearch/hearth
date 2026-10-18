@@ -1,0 +1,7 @@
+{
+  "pool_absent": true,
+  "state_absent": true,
+  "backing_file_absent": true,
+  "owned_mounts_absent": true,
+  "policy_unchanged": true
+}

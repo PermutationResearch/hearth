@@ -1,0 +1,44 @@
+{"case": "image-import", "exit": 0, "wall_s": 0.21793045799999966}
+{"case": "normal-create", "exit": 0, "wall_s": 0.5624115009999997}
+PASS unshimmed create grows real ext4 to 2 GiB
+{"case": "normal-resize", "exit": 0, "wall_s": 0.036384749999999855}
+PASS unshimmed stopped resize grows real ext4 to 3 GiB
+{"case": "normal-delete", "exit": 0, "wall_s": 0.026132790999998434}
+{"case": "delayed-device", "exit": 0, "wall_s": 2.5540370429999992}
+PASS delayed device is awaited before real fsck; early raw fsck fails with exit 8
+{"case": "delayed-delete", "exit": 0, "wall_s": 0.023604290999999833}
+{"case": "device-timeout", "exit": 1, "wall_s": 10.195914878999998}
+{"case": "timeout-name-reuse", "exit": 0, "wall_s": 0.3697632499999983}
+{"case": "timeout-reuse-delete", "exit": 0, "wall_s": 0.026556292000002202}
+PASS real readiness timeout rolls back dataset/state and releases name
+{"case": "growth-failure", "exit": 1, "wall_s": 0.11764445799999734}
+{"case": "growth-name-reuse", "exit": 0, "wall_s": 0.3955714169999993}
+{"case": "growth-reuse-delete", "exit": 0, "wall_s": 0.026510749999999916}
+PASS failed real create removes dataset/state and permits name reuse
+{"case": "busy-destroy", "exit": 1, "wall_s": 2.2923851680000027}
+{"case": "busy-destroy-name-reuse", "exit": 0, "wall_s": 0.3956849170000005}
+{"case": "busy-destroy-reuse-delete", "exit": 0, "wall_s": 0.02429879200000329}
+PASS actual open zvol makes destroy busy; retry succeeds and name is reusable
+{"case": "busy-unmount", "exit": 1, "wall_s": 2.4730312920000017}
+{"case": "busy-unmount-name-reuse", "exit": 0, "wall_s": 0.4892077919999984}
+{"case": "busy-unmount-reuse-delete", "exit": 0, "wall_s": 0.025743167000001677}
+PASS actual held mount makes unmount busy; retry precedes zvol cleanup
+{"case": "foreign-clone", "exit": 1, "wall_s": 0.05921950000000109}
+PASS failed clone preserves a real dataset it did not create
+{"case": "foreign-state", "exit": 1, "wall_s": 0.032432458000002384}
+PASS existing state directory is refused and preserved
+{"case": "final-list", "exit": 0, "wall_s": 0.00033604100000061976}
+PASS isolated pool, state, fixtures, backing file and mounts cleaned
+Traceback (most recent call last):
+  File "/home/cno.guest/hearth-create-smoke-20261018/run-smoke.py", line 263, in <module>
+    assert json.loads(hh(['machine', 'list'], 'final-list')['stdout']) == []
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/json/__init__.py", line 346, in loads
+    return _default_decoder.decode(s)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/json/decoder.py", line 337, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/json/decoder.py", line 355, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)

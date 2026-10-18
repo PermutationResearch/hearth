@@ -1,6 +1,6 @@
 # Host disk readiness and failed-create rollback
 
-Implemented 2026-10-18 after the [piece-0 findings](slice-3-piece-0-findings.md#harness-corrections-and-host-findings). Hearth's image/build path is unchanged. Verification used local host tests on macOS; fcnest remained stopped.
+Implemented 2026-10-18 after the [piece-0 findings](slice-3-piece-0-findings.md#harness-corrections-and-host-findings). Hearth's image/build path is unchanged. Initial verification used local host tests on macOS. The subsequent [real Linux/ZFS smoke](../experiments/host-create-linux-2026-10-18/README.md) passed all 10 targeted checks; test resources were removed and fcnest stopped afterward.
 
 ## Cause and change
 
@@ -39,4 +39,4 @@ rustfmt --check --edition 2024 crates/hearth-host/src/host.rs \
 
 All passed. An initial offline baseline run failed because the Mac's registry cache lacked the workspace's `ahp` metadata. A normal `cargo test -p hearth-host --locked` resolved it and passed the original 27 host tests; subsequent runs passed offline. No manifest, lockfile, linker, image flake, guest module, or build script was changed.
 
-Pre-commit/pre-push hooks: **skipped**, none configured in Hearth. Staged whitespace checking: **passed** before commit. Full workspace/Postgres suites, a real Linux/ZFS readiness/rollback smoke, deployment and image builds: **not run**, keeping fcnest stopped and the existing build path unchanged. These tests verify lifecycle behavior at the external-system seam; they do not establish kernel/udev timing on a real host. A later authorized Linux smoke should create a machine larger than its image and inject a failed create, checking that a successful rollback releases its name and leaves no dataset or machine record.
+Pre-commit/pre-push hooks: **skipped**, none configured in Hearth. Staged whitespace checking: **passed** before commit. The subsequent [real Linux/ZFS smoke](../experiments/host-create-linux-2026-10-18/README.md) verified create/resize growth, delayed-device readiness, timeout rollback, actual busy destroy/unmount retries, name reuse and ownership protection. Its first attempt failed on a final harness assertion; the corrected complete rerun passed. Full workspace/Postgres suites, deployment, guest boot and image builds were **not run** for these fixes. The existing build path is unchanged; the isolated test resources are removed and fcnest is stopped.
