@@ -1,3 +1,5 @@
+mod cleanup;
+
 use std::fs::{self, File, OpenOptions};
 use std::net::{SocketAddr, SocketAddrV4};
 use std::os::unix::fs::PermissionsExt;
@@ -256,17 +258,24 @@ impl<S: Sys> Host<S> {
             created_at_unix: now_unix(),
             cert_access: req.cert_access.clone(),
         };
-        let built = self.sh("zfs", &["clone", &origin, &dataset]).and_then(|_| {
+        // Reserve our state directory exclusively before cloning. A stale or
+        // externally created directory must never be adopted and rolled back.
+        fs::create_dir_all(self.layout.machines_dir())?;
+        let state = self.layout.machine_dir(&req.name);
+        fs::create_dir(&state)
+            .map_err(|err| Error::msg(format!("cannot reserve {}: {err}", state.display())))?;
+        let mut cloned = false;
+        let built = (|| {
+            self.sh("zfs", &["clone", &origin, &dataset])?;
+            cloned = true;
             if disk_gib > image.size_gib {
                 self.grow_disk(&dataset, disk_gib)?;
             }
             self.personalize(&machine)?;
             self.save(&machine)
-        });
+        })();
         if let Err(err) = built {
-            let _ = self.sys.run("zfs", &["destroy", "-r", &dataset]);
-            let _ = fs::remove_dir_all(self.layout.machine_dir(&req.name));
-            return Err(err);
+            return Err(self.rollback_create(&req.name, cloned, err));
         }
         Ok(machine)
     }
@@ -680,6 +689,7 @@ impl<S: Sys> Host<S> {
     fn grow_disk(&self, dataset: &str, gib: u32) -> Result<()> {
         self.sh("zfs", &["set", &format!("volsize={gib}G"), dataset])?;
         let dev = self.device(dataset);
+        self.sys.wait_for_path(&dev, DEVICE_TIMEOUT)?;
         self.fill_filesystem(path_str(&dev)?)
     }
 
@@ -751,7 +761,7 @@ impl<S: Sys> Host<S> {
         fs::create_dir_all(&mnt)?;
         // The disk's contents belong to whoever used the machine: never let
         // them run anything or reach devices on the host.
-        self.sh(
+        if let Err(err) = self.sh(
             "mount",
             &[
                 "-o",
@@ -759,13 +769,21 @@ impl<S: Sys> Host<S> {
                 path_str(&dev)?,
                 path_str(&mnt)?,
             ],
-        )?;
+        ) {
+            let _ = fs::remove_dir(&mnt);
+            return Err(err);
+        }
         let written = self.write_identity(machine, &mnt, &operator);
-        let unmounted = self.sh("umount", &[path_str(&mnt)?]);
-        written?;
-        unmounted?;
+        if let Err(unmount) = self.retry_busy("umount", &[path_str(&mnt)?]) {
+            return Err(match written {
+                Ok(()) => unmount,
+                Err(original) => Error::msg(format!("{original}; unmount failed: {unmount}")),
+            });
+        }
+        // Only remove the empty host directory after the guest is unmounted;
+        // never recursively traverse a still-mounted guest during rollback.
         let _ = fs::remove_dir(&mnt);
-        Ok(())
+        written
     }
 
     /// Every path here is inside a disk the guest controls. A symlink in it
