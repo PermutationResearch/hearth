@@ -1,0 +1,10 @@
+#!/bin/sh
+# Spike stand-in for hearth-token: prints a fake JWT (EdDSA header, not really
+# signed) with a 5-minute exp, and logs every run so the probes can count them.
+now=$(date +%s)
+exp=$((now + ${HEARTH_TOKEN_TTL:-300}))
+echo "$(date +%s.%N) args=$* uid=$(id -u) ppid=$PPID" >> /tmp/hearth-token.log
+b64() { base64 | tr -d '=\n' | tr '/+' '_-'; }
+hdr=$(printf '{"alg":"EdDSA","typ":"JWT"}' | b64)
+pl=$(printf '{"sub":"spike","machine":"spike","aud":"gateway","exp":%s,"jti":"%s-%s"}' "$exp" "$now" "$$" | b64)
+printf '%s.%s.c3Bpa2Utbm90LXNpZ25lZA\n' "$hdr" "$pl"

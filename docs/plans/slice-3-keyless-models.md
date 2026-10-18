@@ -4,6 +4,8 @@ Status: **all decisions settled 2026-10-17; not built.** Written at your request
 
 This plan is slice 3 of [DESIGN.md](../DESIGN.md) §6 ("keyless models + ledger", D8). It also carries the approved [agent-sessions plan](agent-sessions.md) inside it (AS-D1 to AS-D4, and the decision to build both together). The research behind it, with sources, is in [BRIEFING.md](../BRIEFING.md) §8.2. Facts that only the vendors' source code supports, or that no source confirmed, are marked as such there and here. Piece 0 checks them before code is kept.
 
+**Piece 0 update (2026-10-18):** see [findings](slice-3-piece-0-findings.md) and [fixtures](../fixtures/slice-3-piece-0/README.md). Probe work is finished; **piece 1 remains gated on K-D9** because Claude's login entry point did not refuse OAuth login. No implementation was started.
+
 ## Goal
 
 A person signs in to a machine and runs `claude` or `codex`. Both work, with no provider key anywhere on the machine. Every request is metered to a person, and the team sees what each session did.
@@ -76,8 +78,8 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
 - **Under K-D1 B, uid 0 and unmapped uids get no grant.** A CLI started as root through `sudo` cannot be tied to a person, so the helper's answer says to run it as yourself. A red proof covers it.
 - **Signing.** A key in the control plane's state directory, through the `jsonwebtoken` crate already in use, with EdDSA.
 - **Why a JWT:**
-  - Claude Code re-runs `apiKeyHelper` before a request when its cached JWT has expired (v2.1.246+), and on any 401 or 403.
-  - Codex re-runs its `auth.command` every `refresh_interval_ms` (default 300000) and once after a 401 (from source).
+  - Piece 0 confirms Claude Code re-runs `apiKeyHelper` after a 401. Automatic JWT-expiry refresh was not established by the stand-in; explicitly bound `CLAUDE_CODE_API_KEY_HELPER_TTL_MS` below the grant's remaining lifetime and retain the gateway's expiry check/401 recovery. The documented cache-lifetime override is tested separately.
+  - Codex re-runs its `auth.command` every `refresh_interval_ms` (default 300000) and once after a 401; both paths were exercised in piece 0.
 - **Checks at the gateway:**
   - the signature;
   - `exp`;
@@ -102,7 +104,7 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
   - **Streaming.** Stream SSE unbuffered (pings included), through `message_stop` or `response.completed`.
   - **Errors.** Return upstream errors unchanged, with integer `retry-after`.
   - **Model choice.** The only thing the gateway decides is where a request goes. It reads the `model` field, refuses models not allowed for the team, and picks the upstream route and key.
-  - **Compressed bodies.** Codex may send zstd-compressed bodies (unverified). The gateway decompresses a copy to read `model`, and forwards the original bytes.
+  - **Compressed bodies.** The pinned custom-provider path sent uncompressed bodies in piece 0; its source gates zstd on Codex-backend auth and the OpenAI provider. Keep tolerant zstd support: decompress a copy to read `model`, and forward the original bytes. The compressed fixture is synthetic, not a claimed CLI capture.
 - **Metering.** The gateway reads the response stream as it passes and writes usage at the end; nothing is changed in the bytes.
   - **Anthropic:** `message_start` usage, then `message_delta` values, which are cumulative, so each overwrites rather than adds.
   - **Responses:** `usage` on `response.completed`, `.incomplete` or `.failed`, which may be null.
@@ -119,14 +121,14 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
 - **Settle.** On the last usage event, the reservation becomes the real cost. A reservation still open after the stream's idle limit is settled as abandoned at its reserved amount, and marked so.
 - **The refusal** must not be retried:
   - for Claude Code, a 429 with `x-should-retry: false` and an Anthropic-shaped error body, which Claude Code shows and does not retry;
-  - for Codex, a 429, which its retries skip (from source; piece 0 checks what it shows).
+  - for Codex, an OpenAI-shaped 429 with `error.code` / `error.type = "insufficient_quota"`. Piece 0 saw one request and exit 1; the CLI shows generic quota text instead of the custom Hearth budget explanation. Other 429 shapes were not tested.
 - **Why reserve:** the current settle-after design lets concurrent calls overshoot. A 10-way parallel Claude Code session would make that common.
 
 **K-D6 (approved 2026-10-17). Both CLIs are pinned, installed system-wide, and locked down by files the host writes at every start.**
 - **Install.**
   - **Claude Code, Ubuntu:** from Anthropic's signed apt repository at a pinned version.
   - **Claude Code, NixOS:** from the published Linux binary in a hash-pinned derivation. NixOS is not a listed platform (unverified), so piece 0 runs it there.
-  - **Codex:** the musl release tarball (`codex-{aarch64,x86_64}-unknown-linux-musl`, with sigstore files) in `/usr/local/bin` on both images.
+  - **Codex:** the musl release tarball (`codex-{aarch64,x86_64}-unknown-linux-musl`, with sigstore files) in `/usr/local/bin` on both images. Include a compatible `bwrap` / sandbox resource: piece 0's bare-binary install could not execute tools under the default filesystem sandbox. Do not use the diagnostic no-sandbox run as the image default.
   - Updates are off (below), and each image build runs the canary from DESIGN.md §7.
 - **The Ubuntu image gets a build path:** a script in `images/ubuntu/` that installs packages into Firecracker's CI rootfs in a chroot inside `fcnest`, then imports it as today.
 - **Written by `hearth-host` at every start**, through a new mount step before Firecracker starts that uses the same symlink-safe helpers as identity files. These files come from the team's settings:
@@ -141,7 +143,7 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
     - the `hearth` provider: `base_url = "http://127.0.0.1:<p>/v1"`, `wire_api = "responses"`, and an auth command (`hearth-token openai`, `refresh_interval_ms = 300000`);
     - `[feedback] enabled = false` and `check_for_update_on_startup = false`;
     - `[otel]` from AS-D6, including `metrics_exporter = "none"`, so the default `statsig` exporter to OpenAI is off.
-    - **Not** `[analytics] enabled = false`: Codex's config reference says it disables custom OTLP exporters too, which would silence agent sessions. Any other analytics Codex attempts finds no route; piece 0 records what it tries.
+    - **Set** `[analytics] enabled = false`: the pinned schema and piece 0 confirm it keeps custom OTLP logs exporting. Codex still sends `POST /v1/analytics/codex/turn-costs` to the custom gateway; a quick 404 did not prevent completion. Other vendor traffic remains confined by the guest network.
 - **The backstop** is that guests have no route anywhere except through `hearth-guestd`. Settings stop the CLIs from trying; the network makes trying useless.
 
 **K-D7 (approved 2026-10-17). Who may use models, and who sees usage.**
@@ -160,9 +162,9 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
 - **The ledger columns** AS-D1 needs are in this slice's first migration.
 
 **K-D9. The subscription policy is enforced in four places** (D8 policy line):
-1. Guests: `allowedProviders: ["customEndpoint"]` and `allowed_login_methods = ["api"]`.
+1. Guests: `allowedProviders: ["customEndpoint"]` pins Claude inference routing; `allowed_login_methods = ["api"]` immediately refused both tested Codex subscription-login paths. **Open gate from piece 0:** `claude auth login` still printed an OAuth URL and code prompt, so refusal of login itself and prevention of saved subscription tokens are not established. Return this requirement for a decision before piece 1; do not treat endpoint pinning as proof of it.
 2. The gateway accepts only Hearth grants.
-3. Upstream routes take API keys or self-hosted URLs only. Configuration refuses a key file holding a known subscription-token format, so Claude OAuth tokens and ChatGPT access tokens are refused. The exact prefixes are confirmed in piece 0; until then the check lists none it cannot cite.
+3. Upstream routes take API keys or self-hosted URLs only. Configuration refuses a key file holding a known subscription-token format, so Claude OAuth tokens and ChatGPT access tokens are refused. Piece 0 did not establish an exhaustive subscription-token format/prefix list; keep this guard unverified until its accepted/rejected formats have cited evidence.
 4. This plan never adds a "sign in with your subscription" path.
 
 ## Data model (numbers fixed when built; the latest today is 0014)

@@ -1,0 +1,60 @@
+[
+  {
+    "probe": "firecracker-put",
+    "path": "/boot-source",
+    "status": 204,
+    "body": ""
+  },
+  {
+    "probe": "firecracker-put",
+    "path": "/machine-config",
+    "status": 204,
+    "body": ""
+  },
+  {
+    "probe": "firecracker-put",
+    "path": "/drives/rootfs",
+    "status": 204,
+    "body": ""
+  },
+  {
+    "probe": "firecracker-put",
+    "path": "/network-interfaces/eth0",
+    "status": 204,
+    "body": ""
+  },
+  {
+    "probe": "firecracker-put",
+    "path": "/vsock",
+    "status": 204,
+    "body": ""
+  },
+  {
+    "probe": "firecracker-put",
+    "path": "/actions",
+    "status": 204,
+    "body": ""
+  },
+  {
+    "probe": "guest-vsock-device",
+    "output": "6.1.188\n/dev/vsock-present\nsocat by Gerhard Rieger and contributors - see www.dest-unreach.org\nsocat version 1.8.0.0 on 03 Jul 2026 12:45:49"
+  },
+  {
+    "probe": "vsock-guest-to-host",
+    "sent": "guest-to-host\n",
+    "reply": "host:guest-to-host",
+    "passed": true
+  },
+  {
+    "probe": "vsock-loopback-http",
+    "reply": "{\"vsock\":\"gateway-ok\"}",
+    "request": "GET /v1/responses HTTP/1.1\r\nHost: 127.0.0.1:8792\r\nUser-Agent: curl/8.5.0\r\nAccept: */*\r\n\r\n",
+    "passed": true
+  },
+  {
+    "probe": "vsock-host-to-guest",
+    "ack": "OK 1073741824\n",
+    "reply": "host-to-guest\n",
+    "passed": true
+  }
+]

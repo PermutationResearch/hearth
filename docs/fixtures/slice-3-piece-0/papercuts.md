@@ -1,0 +1,8 @@
+- 2026-10-18T04:05:44Z [manual] Hearth slice-3 spike: sending a multi-command bash script on stdin through limactl shell then running SSH consumed the remaining script without executing it. Save the script inside the VM and execute that file; redirect setup SSH stdin from /dev/null. Confirm completion by probe rows, not wrapper exit alone.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII
+- 2026-10-18T04:05:44Z [manual] Hearth slice-3 spike: Claude appends a system message after tool_result. A responder looking only at the last message repeated tool_use until timeout. Search all message content for tool_result; corrected run exited 0 in 146.46s with two model requests.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII
+- 2026-10-18T04:05:44Z [manual] Hearth slice-3 spike: Codex 0.163.0 reports turn.completed/exit0 after exec_command child exits101 when bubblewrap is missing; its OTLP tool_result.success is true. Inspect process exit_code/output and verify the observable marker. use_legacy_landlock also requires bwrap to isolate app-server sockets.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII
+- 2026-10-18T04:18:43Z [manual] Hearth slice-3 NixOS spike: first boot exceeded the 90-second host readiness limit. Retried with --boot-timeout-secs 300; TCP port22 became reachable before SSH completed its banner exchange. A bounded retry of SSH/CLI --version then succeeded. This is nested-VM readiness evidence; no production lifecycle fix was made.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII

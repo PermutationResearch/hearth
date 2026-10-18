@@ -1,0 +1,5 @@
+Sun Oct 18 04:22:23 UTC 2026
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1        19G   15G  3.6G  81% /
+spike-pool-files-absent
+25 /home/cno.guest/spike-s3/rec-ubuntu/probes.jsonl

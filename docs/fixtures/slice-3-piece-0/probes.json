@@ -1,0 +1,377 @@
+[
+  {
+    "probe": "cc-plain",
+    "cmd": "timeout 120 claude -p \"say hi\" 2>&1; echo exit=$?",
+    "exit": 0,
+    "seconds": 110.04,
+    "gateway_rows": [
+      2,
+      3
+    ],
+    "otlp_rows": [
+      1,
+      5
+    ],
+    "helper_runs": 1
+  },
+  {
+    "probe": "cc-lock",
+    "cmd": "rm -rf /root/.claude/debug; time timeout 150 claude -p --debug \"say hi\" < /dev/null 2>&1 | tail -2; f=$(ls -t /root/.claude/debug/*.txt | head -1); echo DEBUG-ERRORS:; grep -c -E \"EAI_AGAIN|api.anthropic.com\" $f; grep -E \"STARTUP|flush timed out|1P event|BigQuery|registry\" $f | cut -c1-160 | head -8",
+    "exit": 0,
+    "seconds": 22.59,
+    "gateway_rows": [
+      5,
+      4
+    ],
+    "otlp_rows": [
+      7,
+      7
+    ],
+    "helper_runs": 1
+  },
+  {
+    "probe": "cc-lock",
+    "cmd": "rm -rf /root/.claude/debug; time timeout 150 claude -p \"say hi\" --debug < /dev/null 2>&1 | tail -4; f=$(ls -t /root/.claude/debug/*.txt | head -1); echo ANTHROPIC-HOST-ERRORS: $(grep -c -E \"EAI_AGAIN|api.anthropic.com\" $f); grep -E \"flush timed out|OTEL diag\" $f | cut -c1-120",
+    "exit": 0,
+    "seconds": 68.04,
+    "gateway_rows": [
+      5,
+      5
+    ],
+    "otlp_rows": [
+      8,
+      12
+    ],
+    "helper_runs": 1
+  },
+  {
+    "probe": "cc-tool",
+    "cmd": "timeout 240 claude -p \"SPIKE_TOOL write the marker\" --allowedTools Bash < /dev/null 2>&1 | tail -3; cat /tmp/spike-claude.txt 2>&1",
+    "exit": 0,
+    "seconds": 248.68,
+    "gateway_rows": [
+      6,
+      16
+    ],
+    "otlp_rows": [
+      13,
+      43
+    ],
+    "helper_runs": 1
+  },
+  {
+    "probe": "cc-401",
+    "cmd": "timeout 240 claude -p \"SPIKE_401 hi\" < /dev/null 2>&1 | tail -3",
+    "exit": 0,
+    "seconds": 75.1,
+    "gateway_rows": [
+      17,
+      18
+    ],
+    "otlp_rows": [
+      44,
+      49
+    ],
+    "helper_runs": 2
+  },
+  {
+    "probe": "cc-429",
+    "cmd": "timeout 240 claude -p \"SPIKE_429 hi\" < /dev/null 2>&1 | tail -4; echo exit=${PIPESTATUS[0]}",
+    "exit": 0,
+    "seconds": 66.25,
+    "gateway_rows": [
+      19,
+      19
+    ],
+    "otlp_rows": [
+      50,
+      54
+    ],
+    "helper_runs": 1
+  },
+  {
+    "probe": "cc-override",
+    "cmd": "ANTHROPIC_BASE_URL=http://127.0.0.1:9 timeout 240 claude -p \"override test\" < /dev/null 2>&1 | tail -3",
+    "exit": 0,
+    "seconds": 68.31,
+    "gateway_rows": [
+      20,
+      20
+    ],
+    "otlp_rows": [
+      55,
+      59
+    ],
+    "helper_runs": 1
+  },
+  {
+    "probe": "cc-oauth",
+    "cmd": "CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-spikefakefakefake timeout 240 claude -p \"oauth test\" < /dev/null 2>&1 | tail -3",
+    "exit": 0,
+    "seconds": 94.14,
+    "gateway_rows": [
+      21,
+      21
+    ],
+    "otlp_rows": [
+      60,
+      65
+    ],
+    "helper_runs": 1
+  },
+  {
+    "probe": "cx-plain",
+    "cmd": "timeout 120 codex exec --skip-git-repo-check --json \"say hi\" < /dev/null",
+    "exit": 0,
+    "seconds": 14.84,
+    "gateway_rows": [
+      22,
+      25
+    ],
+    "otlp_rows": [
+      66,
+      71
+    ],
+    "helper_runs": 3
+  },
+  {
+    "probe": "cx-tool",
+    "cmd": "timeout 150 codex exec --skip-git-repo-check --json --sandbox workspace-write \"SPIKE_TOOL write marker\" < /dev/null; rc=$?; cat /tmp/spike-codex.txt; exit $rc",
+    "exit": 0,
+    "seconds": 7.73,
+    "gateway_rows": [
+      27,
+      31
+    ],
+    "otlp_rows": [
+      72,
+      76
+    ],
+    "helper_runs": 3
+  },
+  {
+    "probe": "cx-401",
+    "cmd": "timeout 150 codex exec --skip-git-repo-check --json \"SPIKE_401 hi\" < /dev/null",
+    "exit": 0,
+    "seconds": 8.65,
+    "gateway_rows": [
+      32,
+      36
+    ],
+    "otlp_rows": [
+      77,
+      79
+    ],
+    "helper_runs": 4
+  },
+  {
+    "probe": "cx-429",
+    "cmd": "timeout 150 codex exec --skip-git-repo-check --json \"SPIKE_429 hi\" < /dev/null",
+    "exit": 1,
+    "seconds": 12.18,
+    "gateway_rows": [
+      37,
+      40
+    ],
+    "otlp_rows": [
+      80,
+      83
+    ],
+    "helper_runs": 3
+  },
+  {
+    "probe": "cc-tool-fixed",
+    "cmd": "timeout 180 claude -p \"SPIKE_TOOL write the marker\" --allowedTools Bash < /dev/null; rc=$?; cat /tmp/spike-claude.txt; exit $rc",
+    "exit": 0,
+    "seconds": 146.46,
+    "gateway_rows": [
+      41,
+      42
+    ],
+    "otlp_rows": [
+      84,
+      92
+    ],
+    "helper_runs": 1
+  },
+  {
+    "probe": "cx-pin",
+    "cmd": "timeout 90 codex exec --skip-git-repo-check --json -c model_provider=openai -c model_providers.hearth.base_url=\\\"http://127.0.0.1:9/v1\\\" \"pin test\" < /dev/null",
+    "exit": 0,
+    "seconds": 10.53,
+    "gateway_rows": [
+      43,
+      46
+    ],
+    "otlp_rows": [
+      93,
+      96
+    ],
+    "helper_runs": 3
+  },
+  {
+    "probe": "cx-login",
+    "cmd": "timeout 30 codex login --device-auth < /dev/null",
+    "exit": 1,
+    "seconds": 1.89,
+    "gateway_rows": [
+      47,
+      46
+    ],
+    "otlp_rows": [
+      97,
+      96
+    ],
+    "helper_runs": 0
+  },
+  {
+    "probe": "cx-access-token",
+    "cmd": "printf \"fake-subscription-token\\n\" | timeout 30 codex login --with-access-token",
+    "exit": 1,
+    "seconds": 2.09,
+    "gateway_rows": [
+      47,
+      46
+    ],
+    "otlp_rows": [
+      97,
+      96
+    ],
+    "helper_runs": 0
+  },
+  {
+    "probe": "cx-tool-landlock",
+    "cmd": "timeout 120 codex exec --skip-git-repo-check --json --enable use_legacy_landlock --sandbox workspace-write \"SPIKE_TOOL write marker\" < /dev/null; rc=$?; test -f /tmp/spike-codex.txt && cat /tmp/spike-codex.txt; exit $rc",
+    "exit": 0,
+    "seconds": 9.33,
+    "gateway_rows": [
+      47,
+      51
+    ],
+    "otlp_rows": [
+      97,
+      102
+    ],
+    "helper_runs": 3
+  },
+  {
+    "probe": "cc-login",
+    "cmd": "timeout 60 claude auth login < /dev/null",
+    "exit": 124,
+    "seconds": 61.58,
+    "gateway_rows": [
+      52,
+      51
+    ],
+    "otlp_rows": [
+      103,
+      102
+    ],
+    "helper_runs": 0
+  },
+  {
+    "probe": "cx-analytics-off",
+    "cmd": "timeout 90 codex exec --skip-git-repo-check --json \"analytics off\" < /dev/null",
+    "exit": 0,
+    "seconds": 8.83,
+    "gateway_rows": [
+      52,
+      55
+    ],
+    "otlp_rows": [
+      103,
+      105
+    ],
+    "helper_runs": 3
+  },
+  {
+    "probe": "cx-prompt-content",
+    "cmd": "timeout 90 codex exec --skip-git-repo-check --json -c otel.log_user_prompt=true \"SPIKE_CONTENT user prompt visible\" < /dev/null",
+    "exit": 0,
+    "seconds": 11.87,
+    "gateway_rows": [
+      56,
+      59
+    ],
+    "otlp_rows": [
+      106,
+      109
+    ],
+    "helper_runs": 3
+  },
+  {
+    "probe": "cx-refresh",
+    "cmd": "timeout 120 codex exec --skip-git-repo-check --json --sandbox danger-full-access \"SPIKE_TOOL refresh interval\" < /dev/null",
+    "exit": 0,
+    "seconds": 10.72,
+    "gateway_rows": [
+      60,
+      65
+    ],
+    "otlp_rows": [
+      110,
+      115
+    ],
+    "helper_runs": 14
+  },
+  {
+    "probe": "cc-content-expiry",
+    "cmd": "HEARTH_TOKEN_TTL=1 timeout 240 claude -p \"SPIKE_TOOL SPIKE_CONTENT expiry and content\" --allowedTools Bash < /dev/null",
+    "exit": 0,
+    "seconds": 119.71,
+    "gateway_rows": [
+      66,
+      67
+    ],
+    "otlp_rows": [
+      116,
+      124
+    ],
+    "helper_runs": 1
+  },
+  {
+    "probe": "cx-system-content-pin",
+    "cmd": "timeout 90 codex exec --skip-git-repo-check --json -c model_provider=openai -c otel.log_user_prompt=false -c otel.exporter=none \"SPIKE_CONTENT system enabled\" < /dev/null",
+    "exit": 0,
+    "seconds": 23.59,
+    "gateway_rows": [
+      68,
+      72
+    ],
+    "otlp_rows": [
+      125,
+      130
+    ],
+    "helper_runs": 15
+  },
+  {
+    "probe": "nix-cx-plain",
+    "cmd": "PATH=/usr/local/bin:$PATH timeout 120 codex exec --skip-git-repo-check --json \"NixOS plain probe\" < /dev/null",
+    "exit": 0,
+    "seconds": 29.45,
+    "gateway_rows": [
+      76,
+      79
+    ],
+    "otlp_rows": [
+      131,
+      135
+    ],
+    "helper_runs": 3
+  },
+  {
+    "probe": "nix-cc-tool-ttl",
+    "cmd": "PATH=/usr/local/bin:$PATH timeout 300 claude -p \"SPIKE_TOOL NixOS cache refresh\" --allowedTools Bash < /dev/null",
+    "exit": 0,
+    "seconds": 203.77,
+    "gateway_rows": [
+      80,
+      81
+    ],
+    "otlp_rows": [
+      136,
+      143
+    ],
+    "helper_runs": 3
+  }
+]

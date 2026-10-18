@@ -48,13 +48,12 @@ Five ways to see a CLI session, from what each tool's own documentation and sour
 
 **AS-D1 (approved 2026-10-17). Two layers: the gateway for usage, built-in OTel for structure. No agent-trace, no hooks.**
 - **The gateway ledger** (slice 3) stays the source of truth for model calls, tokens and cost. Each row also records:
-  - the CLI's session id (`x-claude-code-session-id`; the Codex equivalent comes from piece 0);
+  - the CLI's session id (`x-claude-code-session-id`; Codex `session-id` / `thread-id`, confirmed by piece 0);
   - the provider's request id.
 - **Built-in OTel** from both CLIs goes to a receiver in the control plane (AS-D5). It records the session's structure.
 - **The join.**
-  - Claude Code's `api_request` event carries `request_id` (the provider's `req_…` id) and `client_request_id`, a UUID the CLI also sends as the `x-client-request-id` header. The gateway reads that header directly, so it is the natural key between a model call and its place in the session.
-  - The docs say `client_request_id` is present only on first-party API connections (v2.1.214+). Whether it survives a custom `ANTHROPIC_BASE_URL` is for piece 0. If it does not, the join falls back to `request_id`, which the gateway relays from the provider's response.
-  - `session.id` should equal the session header (to be confirmed in piece 0).
+  - **Confirmed by [piece 0](slice-3-piece-0-findings.md):** Claude Code 2.1.302 sends no `x-client-request-id` through the custom gateway. Join `api_request.request_id` to the provider's `request-id` response header, which the gateway must preserve, scoped by machine/session.
+  - `session.id` equals `x-claude-code-session-id`. Codex's `conversation.id` equals `session-id` / `thread-id`; its `x-client-request-id` is that same session UUID, not a unique model-call key. The tested Codex OTel events did not expose a provider request-id join.
 - **Rejected:**
   - agent-trace, for the reasons under the comparison;
   - storing gateway request bodies by default. They repeat the whole conversation on every request, and they hold the most personal content.
@@ -66,7 +65,7 @@ Five ways to see a CLI session, from what each tool's own documentation and sour
 
 How the setting holds:
 - **Recorded at capture time.** The receiver stores content only if the setting allowed it when the event arrived. Turning content off later does not delete what was stored; that needs a retention decision of its own (not in this plan).
-- **Codex's tool fields are dropped unless allowed.** Codex's `codex.tool_result` appears to carry full `arguments` and an output preview whatever `log_user_prompt` says. The receiver keeps them only under `prompts_and_tool_input`.
+- **Codex's tool fields are dropped unless allowed.** Piece 0 confirms Codex's `codex.tool_result` carries `arguments` and output with prompt logging disabled; its `success=true` can also accompany a shell child exit 101. The receiver keeps them only under `prompts_and_tool_input`.
 - **The setting applies at the next machine start** (AS-D6).
 
 **AS-D3 (approved 2026-10-17). Visibility follows threads.** A CLI session is a person's work on a team machine. Every editor of the machine sees it, as with threads on a shared machine (DESIGN.md §7).
@@ -108,7 +107,7 @@ How the setting holds:
   - `metrics_exporter = "none"`, because the default `statsig` sends metrics to `ab.chatgpt.com`;
   - `log_user_prompt` from AS-D2.
 
-  Codex passes the endpoint to its OTLP exporter as written, and its docs' example ends in `/v1/logs`, so the path is written in full. `protocol` has no default. Whether the underlying exporter crate ever appends a path is unconfirmed; piece 0 sees the actual request path. Whether `managed_config.toml` is enforced outside an Enterprise login is unverified: piece 0 tests it.
+  Codex passes the endpoint to its OTLP exporter as written, and its docs' example ends in `/v1/logs`, so the path is written in full. `protocol` has no default. Piece 0 observed the configured `/v1/logs` path unchanged with the JSON protocol; the binary protocol variant was not separately tested. Piece 0 confirms the managed content and exporter settings apply without an Enterprise login and beat CLI overrides. `[analytics] enabled=false` kept custom OTLP logs exporting in the pinned version.
 - **Vendor product telemetry outside these exporters.** Claude Code's own operational telemetry is separate from the exporter, and this plan has not verified its switch. Slice 3 finds and sets it, or this plan states that it stays on.
 - **Pinned versions.** The image pins both CLIs, at least Claude Code v2.1.274 for `managed_settings_resolved`. Each image build runs the canary in DESIGN.md §7, plus this plan's smoke test.
 

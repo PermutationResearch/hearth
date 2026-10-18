@@ -1,0 +1,4523 @@
+[
+  {
+    "seq": 4,
+    "t": 1792294920.371,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/messages?beta=true",
+    "headers": {
+      "Accept": "application/json",
+      "Authorization": "<redacted len=186 sha256=c2ab94273b35>",
+      "Content-Type": "application/json",
+      "User-Agent": "claude-cli/2.1.302 (external, sdk-cli)",
+      "X-Claude-Code-Session-Id": "42877415-52f7-41aa-b772-4cfbdf8fae59",
+      "X-Stainless-Arch": "arm64",
+      "X-Stainless-Lang": "js",
+      "X-Stainless-OS": "Linux",
+      "X-Stainless-Package-Version": "0.128.0",
+      "X-Stainless-Retry-Count": "0",
+      "X-Stainless-Runtime": "node",
+      "X-Stainless-Runtime-Version": "v26.3.0",
+      "X-Stainless-Timeout": "600",
+      "anthropic-beta": "claude-code-20250219,interleaved-thinking-2025-05-14,thinking-token-count-2026-05-13,context-management-2025-06-27,prompt-caching-scope-2026-01-05,per-turn-control-2026-07-01,mid-conversation-tool-changes-2026-07-01,effort-2025-11-24",
+      "anthropic-dangerous-direct-browser-access": "true",
+      "anthropic-version": "2023-06-01",
+      "x-api-key": "<redacted len=179 sha256=939a0513526c>",
+      "x-app": "cli",
+      "Connection": "keep-alive",
+      "Host": "172.30.0.5:8790",
+      "Accept-Encoding": "gzip, deflate, br, zstd",
+      "Content-Length": "72938"
+    },
+    "body_len": 72938,
+    "encoding": "identity",
+    "json": {
+      "model": "claude-opus-5-5",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "<system-reminder>\nAttribution for git commits and pull requests you create from here on (this replaces Claude Code's own earlier attribution guidance, such as a previous copy of this reminder; the user's own instructions about these lines, such as a CLAUDE.md or memory rule, take precedence over this reminder, but do not add attribution lines this reminder leaves out):\n- End git commit messages with:\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n- End pull request descriptions with:\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n</system-reminder>\n"
+            },
+            {
+              "type": "text",
+              "text": "say hi"
+            }
+          ]
+        },
+        {
+          "role": "system",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+          "output_config": {
+            "effort": "medium"
+          }
+        }
+      ],
+      "system": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+      "tools": [
+        {
+          "name": "Agent",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Bash",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronCreate",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronDelete",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronList",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "DesignSync",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Edit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "EnterWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ExitWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ListAgents",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "NotebookEdit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Read",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ReportFindings",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ScheduleWakeup",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "SendMessage",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Skill",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "TaskStop",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebFetch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebSearch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Workflow",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Write",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        }
+      ],
+      "metadata": {
+        "user_id": "{\"session_id\": \"42877415-52f7-41aa-b772-4cfbdf8fae59\"}"
+      },
+      "max_tokens": 128000,
+      "thinking": {
+        "type": "adaptive",
+        "display": "omitted"
+      },
+      "context_management": {
+        "edits": [
+          {
+            "type": "clear_thinking_20251015",
+            "keep": "all"
+          }
+        ]
+      },
+      "output_config": {
+        "effort": "medium"
+      },
+      "stream": true
+    },
+    "status": 200,
+    "note": "text",
+    "probe": "cc-plain",
+    "original_body_sha256": "a0b4a33baa6716ba597ac9d915c05df97f8d256bad9095a55276d8cebf497de5",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture."
+  },
+  {
+    "seq": 61,
+    "t": 1792295511.441,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/messages?beta=true",
+    "headers": {
+      "Accept": "application/json",
+      "Authorization": "<redacted len=186 sha256=c0e26184ff8a>",
+      "Content-Type": "application/json",
+      "User-Agent": "claude-cli/2.1.302 (external, sdk-cli)",
+      "X-Claude-Code-Session-Id": "b3bfb00d-78b2-471a-9497-b208074b6268",
+      "X-Stainless-Arch": "arm64",
+      "X-Stainless-Lang": "js",
+      "X-Stainless-OS": "Linux",
+      "X-Stainless-Package-Version": "0.128.0",
+      "X-Stainless-Retry-Count": "0",
+      "X-Stainless-Runtime": "node",
+      "X-Stainless-Runtime-Version": "v26.3.0",
+      "X-Stainless-Timeout": "600",
+      "anthropic-beta": "claude-code-20250219,interleaved-thinking-2025-05-14,thinking-token-count-2026-05-13,context-management-2025-06-27,prompt-caching-scope-2026-01-05,per-turn-control-2026-07-01,mid-conversation-tool-changes-2026-07-01,effort-2025-11-24",
+      "anthropic-dangerous-direct-browser-access": "true",
+      "anthropic-version": "2023-06-01",
+      "x-api-key": "<redacted len=179 sha256=fd3cb327566b>",
+      "x-app": "cli",
+      "Connection": "keep-alive",
+      "Host": "172.30.0.5:8790",
+      "Accept-Encoding": "gzip, deflate, br, zstd",
+      "Content-Length": "63682"
+    },
+    "body_len": 63682,
+    "encoding": "identity",
+    "json": {
+      "model": "claude-opus-5-5",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "<system-reminder>\nAttribution for git commits and pull requests you create from here on (this replaces Claude Code's own earlier attribution guidance, such as a previous copy of this reminder; the user's own instructions about these lines, such as a CLAUDE.md or memory rule, take precedence over this reminder, but do not add attribution lines this reminder leaves out):\n- End git commit messages with:\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n- End pull request descriptions with:\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n</system-reminder>\n"
+            },
+            {
+              "type": "text",
+              "text": "SPIKE_401 hi"
+            }
+          ]
+        },
+        {
+          "role": "system",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+          "output_config": {
+            "effort": "medium"
+          }
+        }
+      ],
+      "system": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+      "tools": [
+        {
+          "name": "Agent",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Bash",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronCreate",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronDelete",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronList",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Edit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "EnterWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ExitWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ListAgents",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "NotebookEdit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Read",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ReportFindings",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ScheduleWakeup",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "SendMessage",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Skill",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "TaskStop",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebFetch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebSearch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Workflow",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Write",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        }
+      ],
+      "metadata": {
+        "user_id": "{\"session_id\": \"b3bfb00d-78b2-471a-9497-b208074b6268\"}"
+      },
+      "max_tokens": 128000,
+      "thinking": {
+        "type": "adaptive",
+        "display": "omitted"
+      },
+      "context_management": {
+        "edits": [
+          {
+            "type": "clear_thinking_20251015",
+            "keep": "all"
+          }
+        ]
+      },
+      "output_config": {
+        "effort": "medium"
+      },
+      "stream": true
+    },
+    "status": 401,
+    "note": "first request of a SPIKE_401 session",
+    "probe": "cc-401",
+    "original_body_sha256": "43eb17444fee0fcdc55b87b924cf734674eae9481d6598b78fea1e436f3958f0",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture."
+  },
+  {
+    "seq": 64,
+    "t": 1792295516.941,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/messages?beta=true",
+    "headers": {
+      "Accept": "application/json",
+      "Authorization": "<redacted len=186 sha256=17a1c8db9bf8>",
+      "Content-Type": "application/json",
+      "User-Agent": "claude-cli/2.1.302 (external, sdk-cli)",
+      "X-Claude-Code-Session-Id": "b3bfb00d-78b2-471a-9497-b208074b6268",
+      "X-Stainless-Arch": "arm64",
+      "X-Stainless-Lang": "js",
+      "X-Stainless-OS": "Linux",
+      "X-Stainless-Package-Version": "0.128.0",
+      "X-Stainless-Retry-Count": "0",
+      "X-Stainless-Runtime": "node",
+      "X-Stainless-Runtime-Version": "v26.3.0",
+      "X-Stainless-Timeout": "600",
+      "anthropic-beta": "claude-code-20250219,interleaved-thinking-2025-05-14,thinking-token-count-2026-05-13,context-management-2025-06-27,prompt-caching-scope-2026-01-05,per-turn-control-2026-07-01,mid-conversation-tool-changes-2026-07-01,effort-2025-11-24",
+      "anthropic-dangerous-direct-browser-access": "true",
+      "anthropic-version": "2023-06-01",
+      "x-api-key": "<redacted len=179 sha256=4708a0662a86>",
+      "x-app": "cli",
+      "Connection": "keep-alive",
+      "Host": "172.30.0.5:8790",
+      "Accept-Encoding": "gzip, deflate, br, zstd",
+      "Content-Length": "63682"
+    },
+    "body_len": 63682,
+    "encoding": "identity",
+    "json": {
+      "model": "claude-opus-5-5",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "<system-reminder>\nAttribution for git commits and pull requests you create from here on (this replaces Claude Code's own earlier attribution guidance, such as a previous copy of this reminder; the user's own instructions about these lines, such as a CLAUDE.md or memory rule, take precedence over this reminder, but do not add attribution lines this reminder leaves out):\n- End git commit messages with:\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n- End pull request descriptions with:\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n</system-reminder>\n"
+            },
+            {
+              "type": "text",
+              "text": "SPIKE_401 hi"
+            }
+          ]
+        },
+        {
+          "role": "system",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+          "output_config": {
+            "effort": "medium"
+          }
+        }
+      ],
+      "system": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+      "tools": [
+        {
+          "name": "Agent",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Bash",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronCreate",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronDelete",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronList",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Edit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "EnterWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ExitWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ListAgents",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "NotebookEdit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Read",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ReportFindings",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ScheduleWakeup",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "SendMessage",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Skill",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "TaskStop",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebFetch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebSearch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Workflow",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Write",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        }
+      ],
+      "metadata": {
+        "user_id": "{\"session_id\": \"b3bfb00d-78b2-471a-9497-b208074b6268\"}"
+      },
+      "max_tokens": 128000,
+      "thinking": {
+        "type": "adaptive",
+        "display": "omitted"
+      },
+      "context_management": {
+        "edits": [
+          {
+            "type": "clear_thinking_20251015",
+            "keep": "all"
+          }
+        ]
+      },
+      "output_config": {
+        "effort": "medium"
+      },
+      "stream": true
+    },
+    "status": 200,
+    "note": "text",
+    "probe": "cc-401",
+    "original_body_sha256": "43eb17444fee0fcdc55b87b924cf734674eae9481d6598b78fea1e436f3958f0",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture."
+  },
+  {
+    "seq": 70,
+    "t": 1792295590.366,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/messages?beta=true",
+    "headers": {
+      "Accept": "application/json",
+      "Authorization": "<redacted len=187 sha256=0e8d16bb4232>",
+      "Content-Type": "application/json",
+      "User-Agent": "claude-cli/2.1.302 (external, sdk-cli)",
+      "X-Claude-Code-Session-Id": "5ebefd46-4d4f-4125-9aff-b49a7cb50fdb",
+      "X-Stainless-Arch": "arm64",
+      "X-Stainless-Lang": "js",
+      "X-Stainless-OS": "Linux",
+      "X-Stainless-Package-Version": "0.128.0",
+      "X-Stainless-Retry-Count": "0",
+      "X-Stainless-Runtime": "node",
+      "X-Stainless-Runtime-Version": "v26.3.0",
+      "X-Stainless-Timeout": "600",
+      "anthropic-beta": "claude-code-20250219,interleaved-thinking-2025-05-14,thinking-token-count-2026-05-13,context-management-2025-06-27,prompt-caching-scope-2026-01-05,per-turn-control-2026-07-01,mid-conversation-tool-changes-2026-07-01,effort-2025-11-24",
+      "anthropic-dangerous-direct-browser-access": "true",
+      "anthropic-version": "2023-06-01",
+      "x-api-key": "<redacted len=180 sha256=ab1eaf6a34cd>",
+      "x-app": "cli",
+      "Connection": "keep-alive",
+      "Host": "172.30.0.5:8790",
+      "Accept-Encoding": "gzip, deflate, br, zstd",
+      "Content-Length": "63682"
+    },
+    "body_len": 63682,
+    "encoding": "identity",
+    "json": {
+      "model": "claude-opus-5-5",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "<system-reminder>\nAttribution for git commits and pull requests you create from here on (this replaces Claude Code's own earlier attribution guidance, such as a previous copy of this reminder; the user's own instructions about these lines, such as a CLAUDE.md or memory rule, take precedence over this reminder, but do not add attribution lines this reminder leaves out):\n- End git commit messages with:\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n- End pull request descriptions with:\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n</system-reminder>\n"
+            },
+            {
+              "type": "text",
+              "text": "SPIKE_429 hi"
+            }
+          ]
+        },
+        {
+          "role": "system",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+          "output_config": {
+            "effort": "medium"
+          }
+        }
+      ],
+      "system": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+      "tools": [
+        {
+          "name": "Agent",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Bash",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronCreate",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronDelete",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronList",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Edit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "EnterWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ExitWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ListAgents",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "NotebookEdit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Read",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ReportFindings",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ScheduleWakeup",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "SendMessage",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Skill",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "TaskStop",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebFetch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebSearch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Workflow",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Write",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        }
+      ],
+      "metadata": {
+        "user_id": "{\"session_id\": \"5ebefd46-4d4f-4125-9aff-b49a7cb50fdb\"}"
+      },
+      "max_tokens": 128000,
+      "thinking": {
+        "type": "adaptive",
+        "display": "omitted"
+      },
+      "context_management": {
+        "edits": [
+          {
+            "type": "clear_thinking_20251015",
+            "keep": "all"
+          }
+        ]
+      },
+      "output_config": {
+        "effort": "medium"
+      },
+      "stream": true
+    },
+    "status": 429,
+    "note": "budget refusal",
+    "probe": "cc-429",
+    "original_body_sha256": "0d0cd77ae43dd776e39a324a063e316ea123b8461f98bbd5f4771ab7f499790d",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture."
+  },
+  {
+    "seq": 94,
+    "t": 1792295950.658,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/responses",
+    "headers": {
+      "x-codex-beta-features": "remote_compaction_v2",
+      "x-codex-window-id": "01a14d29-be0b-79a0-9686-29aeefc3f88c:0",
+      "x-codex-turn-metadata": "{\"installation_id\":\"b085be84-699e-4c6e-9253-8dc51111f00b\",\"session_id\":\"01a14d29-be0b-79a0-9686-29aeefc3f88c\",\"thread_id\":\"01a14d29-be0b-79a0-9686-29aeefc3f88c\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d29-cfc5-79a3-b7ef-c98a00db401f\",\"window_id\":\"01a14d29-be0b-79a0-9686-29aeefc3f88c:0\",\"window_number\":0,\"context_window_id\":\"01a14d29-c2cf-73c3-b641-611e32b874c0\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d29-cfc5-79a3-b7ef-c98a00db401f\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seccomp\",\"sandbox_mode\":\"read-only\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792295948447,\"analytics_enabled\":true,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}",
+      "x-client-request-id": "01a14d29-be0b-79a0-9686-29aeefc3f88c",
+      "session-id": "01a14d29-be0b-79a0-9686-29aeefc3f88c",
+      "thread-id": "01a14d29-be0b-79a0-9686-29aeefc3f88c",
+      "accept": "text/event-stream",
+      "content-type": "application/json",
+      "authorization": "<redacted len=186 sha256=462f2a1a4925>",
+      "originator": "codex_exec",
+      "user-agent": "codex_exec/0.163.0 (Ubuntu 24.4.0; aarch64) unknown (codex_exec; 0.163.0)",
+      "host": "172.30.0.5:8790",
+      "content-length": "38008"
+    },
+    "body_len": 38008,
+    "encoding": "identity",
+    "json": {
+      "model": "gpt-5.5",
+      "stream": true,
+      "input": [
+        {
+          "type": "message",
+          "id": "msg_feb612e9-6282-5f52-bb12-ce1a1ebc8adc",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d29-d57c-7003-b182-b2704228867a",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d29-d57d-7ff2-929f-5693a259d79f",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "<environment_context>\n  <cwd>/root/work</cwd>\n  <shell>bash</shell>\n  <current_date>2026-10-18</current_date>\n  <timezone>Etc/UTC</timezone>\n  <filesystem><workspace_roots><root>/root/work</root></workspace_roots><permission_profile type=\"managed\"><file_system type=\"restricted\"><entry access=\"read\"><special>:root</special></entry></file_system></permission_profile></filesystem>\n</environment_context>"
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d29-d8d3-7592-8fc1-6536f5453284",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "say hi"
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "name": "exec_command",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "write_stdin",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "request_user_input",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "custom",
+          "name": "apply_patch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "format": {
+            "type": "grammar",
+            "syntax": "lark",
+            "definition": "start: begin_patch hunk+ end_patch\nbegin_patch: \"*** Begin Patch\" LF\nend_patch: \"*** End Patch\" LF?\n\nhunk: add_hunk | delete_hunk | update_hunk\nadd_hunk: \"*** Add File: \" filename LF add_line+\ndelete_hunk: \"*** Delete File: \" filename LF\nupdate_hunk: \"*** Update File: \" filename LF change_move? change?\n\nfilename: /(.+)/\nadd_line: \"+\" /(.*)/ LF -> line\n\nchange_move: \"*** Move to: \" filename LF\nchange: (change_context | change_line)+ eof_line?\nchange_context: (\"@@\" | \"@@ \" /(.+)/) LF\nchange_line: (\"+\" | \"-\" | \" \") /(.*)/ LF\neof_line: \"*** End of File\" LF\n\n%import common.LF\n"
+          }
+        },
+        {
+          "type": "function",
+          "name": "view_image",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "get_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "create_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "update_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "tool_search",
+          "execution": "client",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "web_search",
+          "external_web_access": false,
+          "search_content_types": [
+            "text",
+            "image"
+          ]
+        }
+      ],
+      "tool_choice": "auto",
+      "parallel_tool_calls": true,
+      "reasoning": {
+        "effort": "medium"
+      },
+      "store": false,
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "prompt_cache_key": "01a14d29-be0b-79a0-9686-29aeefc3f88c",
+      "text": {
+        "verbosity": "low"
+      },
+      "client_metadata": {
+        "x-codex-window-id": "01a14d29-be0b-79a0-9686-29aeefc3f88c:0",
+        "root_turn_id": "01a14d29-cfc5-79a3-b7ef-c98a00db401f",
+        "session_id": "01a14d29-be0b-79a0-9686-29aeefc3f88c",
+        "thread_id": "01a14d29-be0b-79a0-9686-29aeefc3f88c",
+        "turn_id": "01a14d29-cfc5-79a3-b7ef-c98a00db401f",
+        "x-codex-turn-metadata": "{\"installation_id\":\"b085be84-699e-4c6e-9253-8dc51111f00b\",\"session_id\":\"01a14d29-be0b-79a0-9686-29aeefc3f88c\",\"thread_id\":\"01a14d29-be0b-79a0-9686-29aeefc3f88c\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d29-cfc5-79a3-b7ef-c98a00db401f\",\"window_id\":\"01a14d29-be0b-79a0-9686-29aeefc3f88c:0\",\"window_number\":0,\"context_window_id\":\"01a14d29-c2cf-73c3-b641-611e32b874c0\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d29-cfc5-79a3-b7ef-c98a00db401f\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seccomp\",\"sandbox_mode\":\"read-only\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792295948447,\"analytics_enabled\":true,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}",
+        "x-codex-installation-id": "b085be84-699e-4c6e-9253-8dc51111f00b"
+      }
+    },
+    "status": 200,
+    "note": "text (tools: ['exec_command', 'write_stdin', 'request_user_input', 'apply_patch', 'view_image', 'get_goal', 'create_goal', 'update_goal', 'tool_search', 'web_search'])",
+    "probe": "cx-plain",
+    "original_body_sha256": "5908c452e399945a1a0f3979462eac5567ea5a78d1d604a5fe9970dc4ac4353b",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture.",
+    "scripted_sse": "event: response.created\ndata: {\"type\": \"response.created\", \"sequence_number\": 0, \"response\": {\"id\": \"resp_spike_94\", \"object\": \"response\", \"created_at\": 1792295950, \"model\": \"gpt-5.5\", \"status\": \"in_progress\", \"output\": []}}\n\nevent: response.output_item.added\ndata: {\"type\": \"response.output_item.added\", \"sequence_number\": 1, \"output_index\": 0, \"item\": {\"type\": \"message\", \"id\": \"msg_spike_94\", \"role\": \"assistant\", \"status\": \"in_progress\", \"content\": []}}\n\nevent: response.output_text.delta\ndata: {\"type\": \"response.output_text.delta\", \"sequence_number\": 2, \"item_id\": \"msg_spike_94\", \"output_index\": 0, \"content_index\": 0, \"delta\": \"spike ok\"}\n\nevent: response.output_item.done\ndata: {\"type\": \"response.output_item.done\", \"sequence_number\": 4, \"output_index\": 0, \"item\": {\"type\": \"message\", \"id\": \"msg_spike_94\", \"role\": \"assistant\", \"status\": \"completed\", \"content\": [{\"type\": \"output_text\", \"text\": \"spike ok\", \"annotations\": []}]}}\n\nevent: response.completed\ndata: {\"type\": \"response.completed\", \"sequence_number\": 5, \"response\": {\"id\": \"resp_spike_94\", \"object\": \"response\", \"created_at\": 1792295950, \"model\": \"gpt-5.5\", \"status\": \"completed\", \"output\": [{\"type\": \"message\", \"id\": \"msg_spike_94\", \"role\": \"assistant\", \"status\": \"completed\", \"content\": [{\"type\": \"output_text\", \"text\": \"spike ok\", \"annotations\": []}]}], \"usage\": {\"input_tokens\": 9502, \"input_tokens_details\": {\"cached_tokens\": 0}, \"output_tokens\": 7, \"output_tokens_details\": {\"reasoning_tokens\": 0}, \"total_tokens\": 9509}}}\n\n"
+  },
+  {
+    "seq": 103,
+    "t": 1792295980.894,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/responses",
+    "headers": {
+      "x-codex-beta-features": "remote_compaction_v2",
+      "x-codex-window-id": "01a14d2a-4700-77d2-98be-9d0a981f6401:0",
+      "x-codex-turn-metadata": "{\"installation_id\":\"b085be84-699e-4c6e-9253-8dc51111f00b\",\"session_id\":\"01a14d2a-4700-77d2-98be-9d0a981f6401\",\"thread_id\":\"01a14d2a-4700-77d2-98be-9d0a981f6401\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d2a-4cba-7841-b265-3c0c818de80b\",\"window_id\":\"01a14d2a-4700-77d2-98be-9d0a981f6401:0\",\"window_number\":0,\"context_window_id\":\"01a14d2a-487d-7220-b281-d5203f899716\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d2a-4cba-7841-b265-3c0c818de80b\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seccomp\",\"sandbox_mode\":\"workspace-write\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792295980313,\"analytics_enabled\":true,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}",
+      "x-client-request-id": "01a14d2a-4700-77d2-98be-9d0a981f6401",
+      "session-id": "01a14d2a-4700-77d2-98be-9d0a981f6401",
+      "thread-id": "01a14d2a-4700-77d2-98be-9d0a981f6401",
+      "accept": "text/event-stream",
+      "content-type": "application/json",
+      "authorization": "<redacted len=186 sha256=8539c73256e9>",
+      "originator": "codex_exec",
+      "user-agent": "codex_exec/0.163.0 (Ubuntu 24.4.0; aarch64) unknown (codex_exec; 0.163.0)",
+      "host": "172.30.0.5:8790",
+      "content-length": "38597"
+    },
+    "body_len": 38597,
+    "encoding": "identity",
+    "json": {
+      "model": "gpt-5.5",
+      "stream": true,
+      "input": [
+        {
+          "type": "message",
+          "id": "msg_9b48aa94-4989-5af3-a70b-69fbdc07dec1",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d2a-4f09-71d1-b57c-f5e2c20dd196",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d2a-4f09-71d1-b57c-f5f84b92ca12",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "[REDACTED CONTEXT]"
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d2a-4fca-73a2-b02a-cd428103af41",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "SPIKE_TOOL write marker"
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "name": "exec_command",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "write_stdin",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "request_user_input",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "custom",
+          "name": "apply_patch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "format": {
+            "type": "grammar",
+            "syntax": "lark",
+            "definition": "start: begin_patch hunk+ end_patch\nbegin_patch: \"*** Begin Patch\" LF\nend_patch: \"*** End Patch\" LF?\n\nhunk: add_hunk | delete_hunk | update_hunk\nadd_hunk: \"*** Add File: \" filename LF add_line+\ndelete_hunk: \"*** Delete File: \" filename LF\nupdate_hunk: \"*** Update File: \" filename LF change_move? change?\n\nfilename: /(.+)/\nadd_line: \"+\" /(.*)/ LF -> line\n\nchange_move: \"*** Move to: \" filename LF\nchange: (change_context | change_line)+ eof_line?\nchange_context: (\"@@\" | \"@@ \" /(.+)/) LF\nchange_line: (\"+\" | \"-\" | \" \") /(.*)/ LF\neof_line: \"*** End of File\" LF\n\n%import common.LF\n"
+          }
+        },
+        {
+          "type": "function",
+          "name": "view_image",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "get_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "create_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "update_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "tool_search",
+          "execution": "client",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "web_search",
+          "external_web_access": false,
+          "search_content_types": [
+            "text",
+            "image"
+          ]
+        }
+      ],
+      "tool_choice": "auto",
+      "parallel_tool_calls": true,
+      "reasoning": {
+        "effort": "medium"
+      },
+      "store": false,
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "prompt_cache_key": "01a14d2a-4700-77d2-98be-9d0a981f6401",
+      "text": {
+        "verbosity": "low"
+      },
+      "client_metadata": {
+        "session_id": "01a14d2a-4700-77d2-98be-9d0a981f6401",
+        "thread_id": "01a14d2a-4700-77d2-98be-9d0a981f6401",
+        "x-codex-window-id": "01a14d2a-4700-77d2-98be-9d0a981f6401:0",
+        "turn_id": "01a14d2a-4cba-7841-b265-3c0c818de80b",
+        "root_turn_id": "01a14d2a-4cba-7841-b265-3c0c818de80b",
+        "x-codex-turn-metadata": "{\"installation_id\":\"b085be84-699e-4c6e-9253-8dc51111f00b\",\"session_id\":\"01a14d2a-4700-77d2-98be-9d0a981f6401\",\"thread_id\":\"01a14d2a-4700-77d2-98be-9d0a981f6401\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d2a-4cba-7841-b265-3c0c818de80b\",\"window_id\":\"01a14d2a-4700-77d2-98be-9d0a981f6401:0\",\"window_number\":0,\"context_window_id\":\"01a14d2a-487d-7220-b281-d5203f899716\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d2a-4cba-7841-b265-3c0c818de80b\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seccomp\",\"sandbox_mode\":\"workspace-write\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792295980313,\"analytics_enabled\":true,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}",
+        "x-codex-installation-id": "b085be84-699e-4c6e-9253-8dc51111f00b"
+      }
+    },
+    "status": 200,
+    "note": "function_call exec_command",
+    "probe": "cx-tool",
+    "original_body_sha256": "2c2ae4b1239c0c8983c3fa3a0967aeb0aab04ecb53f5d9f56dcff82515f4f2ee",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture.",
+    "scripted_sse": "event: response.created\ndata: {\"type\": \"response.created\", \"sequence_number\": 0, \"response\": {\"id\": \"resp_spike_103\", \"object\": \"response\", \"created_at\": 1792295980, \"model\": \"gpt-5.5\", \"status\": \"in_progress\", \"output\": []}}\n\nevent: response.output_item.added\ndata: {\"type\": \"response.output_item.added\", \"sequence_number\": 1, \"output_index\": 0, \"item\": {\"type\": \"function_call\", \"id\": \"fc_spike_103\", \"call_id\": \"call_spike_103\", \"name\": \"exec_command\", \"arguments\": \"\", \"status\": \"in_progress\"}}\n\nevent: response.function_call_arguments.delta\ndata: {\"type\": \"response.function_call_arguments.delta\", \"sequence_number\": 2, \"item_id\": \"fc_spike_103\", \"output_index\": 0, \"delta\": \"{\\\"cmd\\\": \\\"echo spike-ok > /tmp/spike-codex.txt && cat /tmp/spike-codex.txt\\\"}\"}\n\nevent: response.function_call_arguments.done\ndata: {\"type\": \"response.function_call_arguments.done\", \"sequence_number\": 3, \"item_id\": \"fc_spike_103\", \"output_index\": 0, \"arguments\": \"{\\\"cmd\\\": \\\"echo spike-ok > /tmp/spike-codex.txt && cat /tmp/spike-codex.txt\\\"}\"}\n\nevent: response.output_item.done\ndata: {\"type\": \"response.output_item.done\", \"sequence_number\": 4, \"output_index\": 0, \"item\": {\"type\": \"function_call\", \"id\": \"fc_spike_103\", \"call_id\": \"call_spike_103\", \"name\": \"exec_command\", \"arguments\": \"{\\\"cmd\\\": \\\"echo spike-ok > /tmp/spike-codex.txt && cat /tmp/spike-codex.txt\\\"}\", \"status\": \"completed\"}}\n\nevent: response.completed\ndata: {\"type\": \"response.completed\", \"sequence_number\": 5, \"response\": {\"id\": \"resp_spike_103\", \"object\": \"response\", \"created_at\": 1792295980, \"model\": \"gpt-5.5\", \"status\": \"completed\", \"output\": [{\"type\": \"function_call\", \"id\": \"fc_spike_103\", \"call_id\": \"call_spike_103\", \"name\": \"exec_command\", \"arguments\": \"{\\\"cmd\\\": \\\"echo spike-ok > /tmp/spike-codex.txt && cat /tmp/spike-codex.txt\\\"}\", \"status\": \"completed\"}], \"usage\": {\"input_tokens\": 9649, \"input_tokens_details\": {\"cached_tokens\": 0}, \"output_tokens\": 7, \"output_tokens_details\": {\"reasoning_tokens\": 0}, \"total_tokens\": 9656}}}\n\n"
+  },
+  {
+    "seq": 106,
+    "t": 1792295982.483,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/responses",
+    "headers": {
+      "x-codex-beta-features": "remote_compaction_v2",
+      "x-codex-window-id": "01a14d2a-4700-77d2-98be-9d0a981f6401:0",
+      "x-codex-turn-metadata": "{\"installation_id\":\"b085be84-699e-4c6e-9253-8dc51111f00b\",\"session_id\":\"01a14d2a-4700-77d2-98be-9d0a981f6401\",\"thread_id\":\"01a14d2a-4700-77d2-98be-9d0a981f6401\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d2a-4cba-7841-b265-3c0c818de80b\",\"window_id\":\"01a14d2a-4700-77d2-98be-9d0a981f6401:0\",\"window_number\":0,\"context_window_id\":\"01a14d2a-487d-7220-b281-d5203f899716\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d2a-4cba-7841-b265-3c0c818de80b\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seccomp\",\"sandbox_mode\":\"workspace-write\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792295980313,\"analytics_enabled\":true,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}",
+      "x-client-request-id": "01a14d2a-4700-77d2-98be-9d0a981f6401",
+      "session-id": "01a14d2a-4700-77d2-98be-9d0a981f6401",
+      "thread-id": "01a14d2a-4700-77d2-98be-9d0a981f6401",
+      "accept": "text/event-stream",
+      "content-type": "application/json",
+      "authorization": "<redacted len=186 sha256=8539c73256e9>",
+      "originator": "codex_exec",
+      "user-agent": "codex_exec/0.163.0 (Ubuntu 24.4.0; aarch64) unknown (codex_exec; 0.163.0)",
+      "host": "172.30.0.5:8790",
+      "content-length": "39331"
+    },
+    "body_len": 39331,
+    "encoding": "identity",
+    "json": {
+      "model": "gpt-5.5",
+      "stream": true,
+      "input": [
+        {
+          "type": "message",
+          "id": "msg_9b48aa94-4989-5af3-a70b-69fbdc07dec1",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d2a-4f09-71d1-b57c-f5e2c20dd196",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d2a-4f09-71d1-b57c-f5f84b92ca12",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "[REDACTED CONTEXT]"
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d2a-4fca-73a2-b02a-cd428103af41",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "SPIKE_TOOL write marker"
+            }
+          ]
+        },
+        {
+          "type": "function_call",
+          "status": "completed",
+          "id": "fc_spike_103",
+          "name": "exec_command",
+          "arguments": "{\"cmd\": \"echo spike-ok > /tmp/spike-codex.txt && cat /tmp/spike-codex.txt\"}",
+          "call_id": "call_spike_103"
+        },
+        {
+          "type": "function_call_output",
+          "id": "fco_01a14d2a-5650-7d51-936f-9371f7b7cb4a",
+          "call_id": "call_spike_103",
+          "output": "Chunk ID: b6da56\nWall time: 0.0000 seconds\nProcess exited with code 101\nOriginal token count: 73\nOutput:\n\nthread 'main' (585) panicked at linux-sandbox/src/launcher.rs:60:13:\nbubblewrap is unavailable: no system bwrap was found on PATH and no bundled codex-resources/bwrap binary was found next to the Codex executable\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n"
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "name": "exec_command",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "write_stdin",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "request_user_input",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "custom",
+          "name": "apply_patch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "format": {
+            "type": "grammar",
+            "syntax": "lark",
+            "definition": "start: begin_patch hunk+ end_patch\nbegin_patch: \"*** Begin Patch\" LF\nend_patch: \"*** End Patch\" LF?\n\nhunk: add_hunk | delete_hunk | update_hunk\nadd_hunk: \"*** Add File: \" filename LF add_line+\ndelete_hunk: \"*** Delete File: \" filename LF\nupdate_hunk: \"*** Update File: \" filename LF change_move? change?\n\nfilename: /(.+)/\nadd_line: \"+\" /(.*)/ LF -> line\n\nchange_move: \"*** Move to: \" filename LF\nchange: (change_context | change_line)+ eof_line?\nchange_context: (\"@@\" | \"@@ \" /(.+)/) LF\nchange_line: (\"+\" | \"-\" | \" \") /(.*)/ LF\neof_line: \"*** End of File\" LF\n\n%import common.LF\n"
+          }
+        },
+        {
+          "type": "function",
+          "name": "view_image",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "get_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "create_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "update_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "tool_search",
+          "execution": "client",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "web_search",
+          "external_web_access": false,
+          "search_content_types": [
+            "text",
+            "image"
+          ]
+        }
+      ],
+      "tool_choice": "auto",
+      "parallel_tool_calls": true,
+      "reasoning": {
+        "effort": "medium"
+      },
+      "store": false,
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "prompt_cache_key": "01a14d2a-4700-77d2-98be-9d0a981f6401",
+      "text": {
+        "verbosity": "low"
+      },
+      "client_metadata": {
+        "thread_id": "01a14d2a-4700-77d2-98be-9d0a981f6401",
+        "root_turn_id": "01a14d2a-4cba-7841-b265-3c0c818de80b",
+        "x-codex-installation-id": "b085be84-699e-4c6e-9253-8dc51111f00b",
+        "session_id": "01a14d2a-4700-77d2-98be-9d0a981f6401",
+        "x-codex-window-id": "01a14d2a-4700-77d2-98be-9d0a981f6401:0",
+        "x-codex-turn-metadata": "{\"installation_id\":\"b085be84-699e-4c6e-9253-8dc51111f00b\",\"session_id\":\"01a14d2a-4700-77d2-98be-9d0a981f6401\",\"thread_id\":\"01a14d2a-4700-77d2-98be-9d0a981f6401\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d2a-4cba-7841-b265-3c0c818de80b\",\"window_id\":\"01a14d2a-4700-77d2-98be-9d0a981f6401:0\",\"window_number\":0,\"context_window_id\":\"01a14d2a-487d-7220-b281-d5203f899716\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d2a-4cba-7841-b265-3c0c818de80b\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seccomp\",\"sandbox_mode\":\"workspace-write\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792295980313,\"analytics_enabled\":true,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}",
+        "turn_id": "01a14d2a-4cba-7841-b265-3c0c818de80b"
+      }
+    },
+    "status": 200,
+    "note": "text (tools: ['exec_command', 'write_stdin', 'request_user_input', 'apply_patch', 'view_image', 'get_goal', 'create_goal', 'update_goal', 'tool_search', 'web_search'])",
+    "probe": "cx-tool",
+    "original_body_sha256": "3d3948d025b2dee06cede50dfe90d24aae6afd0860a1228476311cc3ae25003a",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture.",
+    "scripted_sse": "event: response.created\ndata: {\"type\": \"response.created\", \"sequence_number\": 0, \"response\": {\"id\": \"resp_spike_106\", \"object\": \"response\", \"created_at\": 1792295982, \"model\": \"gpt-5.5\", \"status\": \"in_progress\", \"output\": []}}\n\nevent: response.output_item.added\ndata: {\"type\": \"response.output_item.added\", \"sequence_number\": 1, \"output_index\": 0, \"item\": {\"type\": \"message\", \"id\": \"msg_spike_106\", \"role\": \"assistant\", \"status\": \"in_progress\", \"content\": []}}\n\nevent: response.output_text.delta\ndata: {\"type\": \"response.output_text.delta\", \"sequence_number\": 2, \"item_id\": \"msg_spike_106\", \"output_index\": 0, \"content_index\": 0, \"delta\": \"spike ok\"}\n\nevent: response.output_item.done\ndata: {\"type\": \"response.output_item.done\", \"sequence_number\": 4, \"output_index\": 0, \"item\": {\"type\": \"message\", \"id\": \"msg_spike_106\", \"role\": \"assistant\", \"status\": \"completed\", \"content\": [{\"type\": \"output_text\", \"text\": \"spike ok\", \"annotations\": []}]}}\n\nevent: response.completed\ndata: {\"type\": \"response.completed\", \"sequence_number\": 5, \"response\": {\"id\": \"resp_spike_106\", \"object\": \"response\", \"created_at\": 1792295982, \"model\": \"gpt-5.5\", \"status\": \"completed\", \"output\": [{\"type\": \"message\", \"id\": \"msg_spike_106\", \"role\": \"assistant\", \"status\": \"completed\", \"content\": [{\"type\": \"output_text\", \"text\": \"spike ok\", \"annotations\": []}]}], \"usage\": {\"input_tokens\": 9832, \"input_tokens_details\": {\"cached_tokens\": 0}, \"output_tokens\": 7, \"output_tokens_details\": {\"reasoning_tokens\": 0}, \"total_tokens\": 9839}}}\n\n"
+  },
+  {
+    "seq": 113,
+    "t": 1792296001.894,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/responses",
+    "headers": {
+      "x-codex-beta-features": "remote_compaction_v2",
+      "x-codex-window-id": "01a14d2a-97ba-70f2-91e5-e01698a17291:0",
+      "x-codex-turn-metadata": "{\"installation_id\":\"b085be84-699e-4c6e-9253-8dc51111f00b\",\"session_id\":\"01a14d2a-97ba-70f2-91e5-e01698a17291\",\"thread_id\":\"01a14d2a-97ba-70f2-91e5-e01698a17291\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d2a-9dd7-7d70-8636-7730f810632f\",\"window_id\":\"01a14d2a-97ba-70f2-91e5-e01698a17291:0\",\"window_number\":0,\"context_window_id\":\"01a14d2a-9988-7082-bc0d-832f5fb4d544\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d2a-9dd7-7d70-8636-7730f810632f\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seccomp\",\"sandbox_mode\":\"read-only\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792296001031,\"analytics_enabled\":true,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}",
+      "x-client-request-id": "01a14d2a-97ba-70f2-91e5-e01698a17291",
+      "session-id": "01a14d2a-97ba-70f2-91e5-e01698a17291",
+      "thread-id": "01a14d2a-97ba-70f2-91e5-e01698a17291",
+      "accept": "text/event-stream",
+      "content-type": "application/json",
+      "authorization": "<redacted len=186 sha256=985c8a0b8fe0>",
+      "originator": "codex_exec",
+      "user-agent": "codex_exec/0.163.0 (Ubuntu 24.4.0; aarch64) unknown (codex_exec; 0.163.0)",
+      "host": "172.30.0.5:8790",
+      "content-length": "38014"
+    },
+    "body_len": 38014,
+    "encoding": "identity",
+    "json": {
+      "model": "gpt-5.5",
+      "stream": true,
+      "input": [
+        {
+          "type": "message",
+          "id": "msg_233a4a20-e2cd-5cf6-a7a3-f3b36c7fd0cc",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d2a-a121-7893-9e01-611b5d1549ee",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d2a-a122-7f33-89ca-44bbabdb6a64",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "<environment_context>\n  <cwd>/root/work</cwd>\n  <shell>bash</shell>\n  <current_date>2026-10-18</current_date>\n  <timezone>Etc/UTC</timezone>\n  <filesystem><workspace_roots><root>/root/work</root></workspace_roots><permission_profile type=\"managed\"><file_system type=\"restricted\"><entry access=\"read\"><special>:root</special></entry></file_system></permission_profile></filesystem>\n</environment_context>"
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d2a-a276-7f03-a834-4ecf0f50490e",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "SPIKE_401 hi"
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "name": "exec_command",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "write_stdin",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "request_user_input",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "custom",
+          "name": "apply_patch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "format": {
+            "type": "grammar",
+            "syntax": "lark",
+            "definition": "start: begin_patch hunk+ end_patch\nbegin_patch: \"*** Begin Patch\" LF\nend_patch: \"*** End Patch\" LF?\n\nhunk: add_hunk | delete_hunk | update_hunk\nadd_hunk: \"*** Add File: \" filename LF add_line+\ndelete_hunk: \"*** Delete File: \" filename LF\nupdate_hunk: \"*** Update File: \" filename LF change_move? change?\n\nfilename: /(.+)/\nadd_line: \"+\" /(.*)/ LF -> line\n\nchange_move: \"*** Move to: \" filename LF\nchange: (change_context | change_line)+ eof_line?\nchange_context: (\"@@\" | \"@@ \" /(.+)/) LF\nchange_line: (\"+\" | \"-\" | \" \") /(.*)/ LF\neof_line: \"*** End of File\" LF\n\n%import common.LF\n"
+          }
+        },
+        {
+          "type": "function",
+          "name": "view_image",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "get_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "create_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "update_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "tool_search",
+          "execution": "client",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "web_search",
+          "external_web_access": false,
+          "search_content_types": [
+            "text",
+            "image"
+          ]
+        }
+      ],
+      "tool_choice": "auto",
+      "parallel_tool_calls": true,
+      "reasoning": {
+        "effort": "medium"
+      },
+      "store": false,
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "prompt_cache_key": "01a14d2a-97ba-70f2-91e5-e01698a17291",
+      "text": {
+        "verbosity": "low"
+      },
+      "client_metadata": {
+        "root_turn_id": "01a14d2a-9dd7-7d70-8636-7730f810632f",
+        "thread_id": "01a14d2a-97ba-70f2-91e5-e01698a17291",
+        "session_id": "01a14d2a-97ba-70f2-91e5-e01698a17291",
+        "x-codex-window-id": "01a14d2a-97ba-70f2-91e5-e01698a17291:0",
+        "turn_id": "01a14d2a-9dd7-7d70-8636-7730f810632f",
+        "x-codex-turn-metadata": "{\"installation_id\":\"b085be84-699e-4c6e-9253-8dc51111f00b\",\"session_id\":\"01a14d2a-97ba-70f2-91e5-e01698a17291\",\"thread_id\":\"01a14d2a-97ba-70f2-91e5-e01698a17291\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d2a-9dd7-7d70-8636-7730f810632f\",\"window_id\":\"01a14d2a-97ba-70f2-91e5-e01698a17291:0\",\"window_number\":0,\"context_window_id\":\"01a14d2a-9988-7082-bc0d-832f5fb4d544\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d2a-9dd7-7d70-8636-7730f810632f\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seccomp\",\"sandbox_mode\":\"read-only\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792296001031,\"analytics_enabled\":true,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}",
+        "x-codex-installation-id": "b085be84-699e-4c6e-9253-8dc51111f00b"
+      }
+    },
+    "status": 401,
+    "note": "first request of a SPIKE_401 session",
+    "probe": "cx-401",
+    "original_body_sha256": "e56ef1abf51aee7ce1c525de612c9465db41ae02bf3ab6a9a5dc06a185f04f62",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture.",
+    "scripted_response": {
+      "status": 401,
+      "headers": {},
+      "json": {
+        "error": {
+          "message": "grant expired (spike)",
+          "type": "invalid_request_error",
+          "code": "invalid_api_key"
+        }
+      }
+    }
+  },
+  {
+    "seq": 114,
+    "t": 1792296002.118,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/responses",
+    "headers": {
+      "x-codex-beta-features": "remote_compaction_v2",
+      "x-codex-window-id": "01a14d2a-97ba-70f2-91e5-e01698a17291:0",
+      "x-codex-turn-metadata": "{\"installation_id\":\"b085be84-699e-4c6e-9253-8dc51111f00b\",\"session_id\":\"01a14d2a-97ba-70f2-91e5-e01698a17291\",\"thread_id\":\"01a14d2a-97ba-70f2-91e5-e01698a17291\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d2a-9dd7-7d70-8636-7730f810632f\",\"window_id\":\"01a14d2a-97ba-70f2-91e5-e01698a17291:0\",\"window_number\":0,\"context_window_id\":\"01a14d2a-9988-7082-bc0d-832f5fb4d544\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d2a-9dd7-7d70-8636-7730f810632f\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seccomp\",\"sandbox_mode\":\"read-only\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792296001031,\"analytics_enabled\":true,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}",
+      "x-client-request-id": "01a14d2a-97ba-70f2-91e5-e01698a17291",
+      "session-id": "01a14d2a-97ba-70f2-91e5-e01698a17291",
+      "thread-id": "01a14d2a-97ba-70f2-91e5-e01698a17291",
+      "accept": "text/event-stream",
+      "content-type": "application/json",
+      "authorization": "<redacted len=186 sha256=2ebab5998429>",
+      "originator": "codex_exec",
+      "user-agent": "codex_exec/0.163.0 (Ubuntu 24.4.0; aarch64) unknown (codex_exec; 0.163.0)",
+      "host": "172.30.0.5:8790",
+      "content-length": "38014"
+    },
+    "body_len": 38014,
+    "encoding": "identity",
+    "json": {
+      "model": "gpt-5.5",
+      "stream": true,
+      "input": [
+        {
+          "type": "message",
+          "id": "msg_233a4a20-e2cd-5cf6-a7a3-f3b36c7fd0cc",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d2a-a121-7893-9e01-611b5d1549ee",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d2a-a122-7f33-89ca-44bbabdb6a64",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "<environment_context>\n  <cwd>/root/work</cwd>\n  <shell>bash</shell>\n  <current_date>2026-10-18</current_date>\n  <timezone>Etc/UTC</timezone>\n  <filesystem><workspace_roots><root>/root/work</root></workspace_roots><permission_profile type=\"managed\"><file_system type=\"restricted\"><entry access=\"read\"><special>:root</special></entry></file_system></permission_profile></filesystem>\n</environment_context>"
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d2a-a276-7f03-a834-4ecf0f50490e",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "SPIKE_401 hi"
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "name": "exec_command",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "write_stdin",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "request_user_input",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "custom",
+          "name": "apply_patch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "format": {
+            "type": "grammar",
+            "syntax": "lark",
+            "definition": "start: begin_patch hunk+ end_patch\nbegin_patch: \"*** Begin Patch\" LF\nend_patch: \"*** End Patch\" LF?\n\nhunk: add_hunk | delete_hunk | update_hunk\nadd_hunk: \"*** Add File: \" filename LF add_line+\ndelete_hunk: \"*** Delete File: \" filename LF\nupdate_hunk: \"*** Update File: \" filename LF change_move? change?\n\nfilename: /(.+)/\nadd_line: \"+\" /(.*)/ LF -> line\n\nchange_move: \"*** Move to: \" filename LF\nchange: (change_context | change_line)+ eof_line?\nchange_context: (\"@@\" | \"@@ \" /(.+)/) LF\nchange_line: (\"+\" | \"-\" | \" \") /(.*)/ LF\neof_line: \"*** End of File\" LF\n\n%import common.LF\n"
+          }
+        },
+        {
+          "type": "function",
+          "name": "view_image",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "get_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "create_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "update_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "tool_search",
+          "execution": "client",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "web_search",
+          "external_web_access": false,
+          "search_content_types": [
+            "text",
+            "image"
+          ]
+        }
+      ],
+      "tool_choice": "auto",
+      "parallel_tool_calls": true,
+      "reasoning": {
+        "effort": "medium"
+      },
+      "store": false,
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "prompt_cache_key": "01a14d2a-97ba-70f2-91e5-e01698a17291",
+      "text": {
+        "verbosity": "low"
+      },
+      "client_metadata": {
+        "thread_id": "01a14d2a-97ba-70f2-91e5-e01698a17291",
+        "turn_id": "01a14d2a-9dd7-7d70-8636-7730f810632f",
+        "x-codex-window-id": "01a14d2a-97ba-70f2-91e5-e01698a17291:0",
+        "root_turn_id": "01a14d2a-9dd7-7d70-8636-7730f810632f",
+        "x-codex-turn-metadata": "{\"installation_id\":\"b085be84-699e-4c6e-9253-8dc51111f00b\",\"session_id\":\"01a14d2a-97ba-70f2-91e5-e01698a17291\",\"thread_id\":\"01a14d2a-97ba-70f2-91e5-e01698a17291\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d2a-9dd7-7d70-8636-7730f810632f\",\"window_id\":\"01a14d2a-97ba-70f2-91e5-e01698a17291:0\",\"window_number\":0,\"context_window_id\":\"01a14d2a-9988-7082-bc0d-832f5fb4d544\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d2a-9dd7-7d70-8636-7730f810632f\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seccomp\",\"sandbox_mode\":\"read-only\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792296001031,\"analytics_enabled\":true,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}",
+        "x-codex-installation-id": "b085be84-699e-4c6e-9253-8dc51111f00b",
+        "session_id": "01a14d2a-97ba-70f2-91e5-e01698a17291"
+      }
+    },
+    "status": 200,
+    "note": "text (tools: ['exec_command', 'write_stdin', 'request_user_input', 'apply_patch', 'view_image', 'get_goal', 'create_goal', 'update_goal', 'tool_search', 'web_search'])",
+    "probe": "cx-401",
+    "original_body_sha256": "b3b0039d4d456fa16377f0ae11fcb0f4c47fa024ff88e6ef953a80be08cc3db7",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture.",
+    "scripted_sse": "event: response.created\ndata: {\"type\": \"response.created\", \"sequence_number\": 0, \"response\": {\"id\": \"resp_spike_114\", \"object\": \"response\", \"created_at\": 1792296002, \"model\": \"gpt-5.5\", \"status\": \"in_progress\", \"output\": []}}\n\nevent: response.output_item.added\ndata: {\"type\": \"response.output_item.added\", \"sequence_number\": 1, \"output_index\": 0, \"item\": {\"type\": \"message\", \"id\": \"msg_spike_114\", \"role\": \"assistant\", \"status\": \"in_progress\", \"content\": []}}\n\nevent: response.output_text.delta\ndata: {\"type\": \"response.output_text.delta\", \"sequence_number\": 2, \"item_id\": \"msg_spike_114\", \"output_index\": 0, \"content_index\": 0, \"delta\": \"spike ok\"}\n\nevent: response.output_item.done\ndata: {\"type\": \"response.output_item.done\", \"sequence_number\": 4, \"output_index\": 0, \"item\": {\"type\": \"message\", \"id\": \"msg_spike_114\", \"role\": \"assistant\", \"status\": \"completed\", \"content\": [{\"type\": \"output_text\", \"text\": \"spike ok\", \"annotations\": []}]}}\n\nevent: response.completed\ndata: {\"type\": \"response.completed\", \"sequence_number\": 5, \"response\": {\"id\": \"resp_spike_114\", \"object\": \"response\", \"created_at\": 1792296002, \"model\": \"gpt-5.5\", \"status\": \"completed\", \"output\": [{\"type\": \"message\", \"id\": \"msg_spike_114\", \"role\": \"assistant\", \"status\": \"completed\", \"content\": [{\"type\": \"output_text\", \"text\": \"spike ok\", \"annotations\": []}]}], \"usage\": {\"input_tokens\": 9503, \"input_tokens_details\": {\"cached_tokens\": 0}, \"output_tokens\": 7, \"output_tokens_details\": {\"reasoning_tokens\": 0}, \"total_tokens\": 9510}}}\n\n"
+  },
+  {
+    "seq": 122,
+    "t": 1792296022.731,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/responses",
+    "headers": {
+      "x-codex-beta-features": "remote_compaction_v2",
+      "x-codex-window-id": "01a14d2a-dec5-7180-a9a6-4c9efb371085:0",
+      "x-codex-turn-metadata": "{\"installation_id\":\"b085be84-699e-4c6e-9253-8dc51111f00b\",\"session_id\":\"01a14d2a-dec5-7180-a9a6-4c9efb371085\",\"thread_id\":\"01a14d2a-dec5-7180-a9a6-4c9efb371085\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d2a-e66f-7c00-857c-bdf4a5121ace\",\"window_id\":\"01a14d2a-dec5-7180-a9a6-4c9efb371085:0\",\"window_number\":0,\"context_window_id\":\"01a14d2a-e142-7b61-875e-31a75633c686\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d2a-e66f-7c00-857c-bdf4a5121ace\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seccomp\",\"sandbox_mode\":\"read-only\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792296019689,\"analytics_enabled\":true,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}",
+      "x-client-request-id": "01a14d2a-dec5-7180-a9a6-4c9efb371085",
+      "session-id": "01a14d2a-dec5-7180-a9a6-4c9efb371085",
+      "thread-id": "01a14d2a-dec5-7180-a9a6-4c9efb371085",
+      "accept": "text/event-stream",
+      "content-type": "application/json",
+      "authorization": "<redacted len=186 sha256=ded1bd8a6625>",
+      "originator": "codex_exec",
+      "user-agent": "codex_exec/0.163.0 (Ubuntu 24.4.0; aarch64) unknown (codex_exec; 0.163.0)",
+      "host": "172.30.0.5:8790",
+      "content-length": "38014"
+    },
+    "body_len": 38014,
+    "encoding": "identity",
+    "json": {
+      "model": "gpt-5.5",
+      "stream": true,
+      "input": [
+        {
+          "type": "message",
+          "id": "msg_90f0b50d-611b-5247-813f-bb379cd47db1",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d2a-eed8-74f3-8cf6-28b7bd1fb857",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d2a-eed8-74f3-8cf6-28cb85ee13b5",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "<environment_context>\n  <cwd>/root/work</cwd>\n  <shell>bash</shell>\n  <current_date>2026-10-18</current_date>\n  <timezone>Etc/UTC</timezone>\n  <filesystem><workspace_roots><root>/root/work</root></workspace_roots><permission_profile type=\"managed\"><file_system type=\"restricted\"><entry access=\"read\"><special>:root</special></entry></file_system></permission_profile></filesystem>\n</environment_context>"
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d2a-f191-7f02-bbe8-01695b1cd5e0",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "SPIKE_429 hi"
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "name": "exec_command",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "write_stdin",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "request_user_input",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "custom",
+          "name": "apply_patch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "format": {
+            "type": "grammar",
+            "syntax": "lark",
+            "definition": "start: begin_patch hunk+ end_patch\nbegin_patch: \"*** Begin Patch\" LF\nend_patch: \"*** End Patch\" LF?\n\nhunk: add_hunk | delete_hunk | update_hunk\nadd_hunk: \"*** Add File: \" filename LF add_line+\ndelete_hunk: \"*** Delete File: \" filename LF\nupdate_hunk: \"*** Update File: \" filename LF change_move? change?\n\nfilename: /(.+)/\nadd_line: \"+\" /(.*)/ LF -> line\n\nchange_move: \"*** Move to: \" filename LF\nchange: (change_context | change_line)+ eof_line?\nchange_context: (\"@@\" | \"@@ \" /(.+)/) LF\nchange_line: (\"+\" | \"-\" | \" \") /(.*)/ LF\neof_line: \"*** End of File\" LF\n\n%import common.LF\n"
+          }
+        },
+        {
+          "type": "function",
+          "name": "view_image",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "get_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "create_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "update_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "tool_search",
+          "execution": "client",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "web_search",
+          "external_web_access": false,
+          "search_content_types": [
+            "text",
+            "image"
+          ]
+        }
+      ],
+      "tool_choice": "auto",
+      "parallel_tool_calls": true,
+      "reasoning": {
+        "effort": "medium"
+      },
+      "store": false,
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "prompt_cache_key": "01a14d2a-dec5-7180-a9a6-4c9efb371085",
+      "text": {
+        "verbosity": "low"
+      },
+      "client_metadata": {
+        "x-codex-installation-id": "b085be84-699e-4c6e-9253-8dc51111f00b",
+        "session_id": "01a14d2a-dec5-7180-a9a6-4c9efb371085",
+        "root_turn_id": "01a14d2a-e66f-7c00-857c-bdf4a5121ace",
+        "x-codex-turn-metadata": "{\"installation_id\":\"b085be84-699e-4c6e-9253-8dc51111f00b\",\"session_id\":\"01a14d2a-dec5-7180-a9a6-4c9efb371085\",\"thread_id\":\"01a14d2a-dec5-7180-a9a6-4c9efb371085\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d2a-e66f-7c00-857c-bdf4a5121ace\",\"window_id\":\"01a14d2a-dec5-7180-a9a6-4c9efb371085:0\",\"window_number\":0,\"context_window_id\":\"01a14d2a-e142-7b61-875e-31a75633c686\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d2a-e66f-7c00-857c-bdf4a5121ace\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seccomp\",\"sandbox_mode\":\"read-only\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792296019689,\"analytics_enabled\":true,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}",
+        "x-codex-window-id": "01a14d2a-dec5-7180-a9a6-4c9efb371085:0",
+        "turn_id": "01a14d2a-e66f-7c00-857c-bdf4a5121ace",
+        "thread_id": "01a14d2a-dec5-7180-a9a6-4c9efb371085"
+      }
+    },
+    "status": 429,
+    "note": "budget refusal",
+    "probe": "cx-429",
+    "original_body_sha256": "f916626e973635c70cbca46709fc9be95d5355faa219fabc50c7749640a350f7",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture.",
+    "scripted_response": {
+      "status": 429,
+      "headers": {
+        "x-request-id": "req_spike_122"
+      },
+      "json": {
+        "error": {
+          "message": "Hearth: this month's budget is used up (spike).",
+          "type": "insufficient_quota",
+          "code": "insufficient_quota"
+        }
+      }
+    }
+  },
+  {
+    "seq": 126,
+    "t": 1792296128.492,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/messages?beta=true",
+    "headers": {
+      "Accept": "application/json",
+      "Authorization": "<redacted len=187 sha256=163d028da5d8>",
+      "Content-Type": "application/json",
+      "User-Agent": "claude-cli/2.1.302 (external, sdk-cli)",
+      "X-Claude-Code-Session-Id": "41b6c841-4c23-48a4-a1ff-02d5503d1c74",
+      "X-Stainless-Arch": "arm64",
+      "X-Stainless-Lang": "js",
+      "X-Stainless-OS": "Linux",
+      "X-Stainless-Package-Version": "0.128.0",
+      "X-Stainless-Retry-Count": "0",
+      "X-Stainless-Runtime": "node",
+      "X-Stainless-Runtime-Version": "v26.3.0",
+      "X-Stainless-Timeout": "600",
+      "anthropic-beta": "claude-code-20250219,interleaved-thinking-2025-05-14,thinking-token-count-2026-05-13,context-management-2025-06-27,prompt-caching-scope-2026-01-05,per-turn-control-2026-07-01,mid-conversation-tool-changes-2026-07-01,effort-2025-11-24",
+      "anthropic-dangerous-direct-browser-access": "true",
+      "anthropic-version": "2023-06-01",
+      "x-api-key": "<redacted len=180 sha256=d7fab2e8776e>",
+      "x-app": "cli",
+      "Connection": "keep-alive",
+      "Host": "172.30.0.5:8790",
+      "Accept-Encoding": "gzip, deflate, br, zstd",
+      "Content-Length": "63697"
+    },
+    "body_len": 63697,
+    "encoding": "identity",
+    "json": {
+      "model": "claude-opus-5-5",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "<system-reminder>\nAttribution for git commits and pull requests you create from here on (this replaces Claude Code's own earlier attribution guidance, such as a previous copy of this reminder; the user's own instructions about these lines, such as a CLAUDE.md or memory rule, take precedence over this reminder, but do not add attribution lines this reminder leaves out):\n- End git commit messages with:\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n- End pull request descriptions with:\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n</system-reminder>\n"
+            },
+            {
+              "type": "text",
+              "text": "SPIKE_TOOL write the marker"
+            }
+          ]
+        },
+        {
+          "role": "system",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+          "output_config": {
+            "effort": "medium"
+          }
+        }
+      ],
+      "system": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+      "tools": [
+        {
+          "name": "Agent",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Bash",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronCreate",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronDelete",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronList",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Edit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "EnterWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ExitWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ListAgents",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "NotebookEdit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Read",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ReportFindings",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ScheduleWakeup",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "SendMessage",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Skill",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "TaskStop",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebFetch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebSearch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Workflow",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Write",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        }
+      ],
+      "metadata": {
+        "user_id": "{\"session_id\": \"41b6c841-4c23-48a4-a1ff-02d5503d1c74\"}"
+      },
+      "max_tokens": 128000,
+      "thinking": {
+        "type": "adaptive",
+        "display": "omitted"
+      },
+      "context_management": {
+        "edits": [
+          {
+            "type": "clear_thinking_20251015",
+            "keep": "all"
+          }
+        ]
+      },
+      "output_config": {
+        "effort": "medium"
+      },
+      "stream": true
+    },
+    "status": 200,
+    "note": "tool_use",
+    "probe": "cc-tool-fixed",
+    "original_body_sha256": "7d32d9fc9fba413575f7fcb0307477a67be865869034e42b0bb5a86ccae8ae93",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture.",
+    "scripted_sse": "event: message_start\ndata: {\"type\": \"message_start\", \"message\": {\"id\": \"msg_spike_126\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-opus-5-5\", \"content\": [], \"stop_reason\": null, \"stop_sequence\": null, \"usage\": {\"input_tokens\": 15924, \"cache_creation_input_tokens\": 0, \"cache_read_input_tokens\": 0, \"output_tokens\": 1}}}\n\nevent: content_block_start\ndata: {\"type\": \"content_block_start\", \"index\": 0, \"content_block\": {\"type\": \"tool_use\", \"id\": \"toolu_spike_126\", \"name\": \"Bash\", \"input\": {}}}\n\nevent: ping\ndata: {\"type\": \"ping\"}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"input_json_delta\", \"partial_json\": \"{\\\"command\\\": \\\"echo spike-ok > /tmp/spike-claude.txt && cat /tmp/spike-claude.txt\\\", \\\"description\\\": \\\"Write the spike marker\\\"}\"}}\n\nevent: content_block_stop\ndata: {\"type\": \"content_block_stop\", \"index\": 0}\n\nevent: message_delta\ndata: {\"type\": \"message_delta\", \"delta\": {\"stop_reason\": \"tool_use\", \"stop_sequence\": null}, \"usage\": {\"output_tokens\": 7}}\n\nevent: message_stop\ndata: {\"type\": \"message_stop\"}\n\n"
+  },
+  {
+    "seq": 130,
+    "t": 1792296166.654,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/messages?beta=true",
+    "headers": {
+      "Accept": "application/json",
+      "Authorization": "<redacted len=187 sha256=163d028da5d8>",
+      "Content-Type": "application/json",
+      "User-Agent": "claude-cli/2.1.302 (external, sdk-cli)",
+      "X-Claude-Code-Session-Id": "41b6c841-4c23-48a4-a1ff-02d5503d1c74",
+      "X-Stainless-Arch": "arm64",
+      "X-Stainless-Lang": "js",
+      "X-Stainless-OS": "Linux",
+      "X-Stainless-Package-Version": "0.128.0",
+      "X-Stainless-Retry-Count": "0",
+      "X-Stainless-Runtime": "node",
+      "X-Stainless-Runtime-Version": "v26.3.0",
+      "X-Stainless-Timeout": "600",
+      "anthropic-beta": "claude-code-20250219,interleaved-thinking-2025-05-14,thinking-token-count-2026-05-13,context-management-2025-06-27,prompt-caching-scope-2026-01-05,per-turn-control-2026-07-01,mid-conversation-tool-changes-2026-07-01,effort-2025-11-24",
+      "anthropic-dangerous-direct-browser-access": "true",
+      "anthropic-version": "2023-06-01",
+      "x-api-key": "<redacted len=180 sha256=d7fab2e8776e>",
+      "x-app": "cli",
+      "Connection": "keep-alive",
+      "Host": "172.30.0.5:8790",
+      "Accept-Encoding": "gzip, deflate, br, zstd",
+      "Content-Length": "64116"
+    },
+    "body_len": 64116,
+    "encoding": "identity",
+    "json": {
+      "model": "claude-opus-5-5",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "<system-reminder>\nAttribution for git commits and pull requests you create from here on (this replaces Claude Code's own earlier attribution guidance, such as a previous copy of this reminder; the user's own instructions about these lines, such as a CLAUDE.md or memory rule, take precedence over this reminder, but do not add attribution lines this reminder leaves out):\n- End git commit messages with:\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n- End pull request descriptions with:\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n</system-reminder>\n"
+            },
+            {
+              "type": "text",
+              "text": "SPIKE_TOOL write the marker"
+            }
+          ]
+        },
+        {
+          "role": "system",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+          "output_config": {
+            "effort": "medium"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_spike_126",
+              "name": "Bash",
+              "input": {
+                "command": "echo spike-ok > /tmp/spike-claude.txt && cat /tmp/spike-claude.txt",
+                "description": "Write the spike marker"
+              }
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "tool_use_id": "toolu_spike_126",
+              "type": "tool_result",
+              "content": "spike-ok",
+              "is_error": false
+            }
+          ]
+        },
+        {
+          "role": "system",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        }
+      ],
+      "system": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+      "tools": [
+        {
+          "name": "Agent",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Bash",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronCreate",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronDelete",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronList",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Edit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "EnterWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ExitWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ListAgents",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "NotebookEdit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Read",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ReportFindings",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ScheduleWakeup",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "SendMessage",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Skill",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "TaskStop",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebFetch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebSearch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Workflow",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Write",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        }
+      ],
+      "metadata": {
+        "user_id": "{\"session_id\": \"41b6c841-4c23-48a4-a1ff-02d5503d1c74\"}"
+      },
+      "max_tokens": 128000,
+      "thinking": {
+        "type": "adaptive",
+        "display": "omitted"
+      },
+      "context_management": {
+        "edits": [
+          {
+            "type": "clear_thinking_20251015",
+            "keep": "all"
+          }
+        ]
+      },
+      "output_config": {
+        "effort": "medium"
+      },
+      "stream": true
+    },
+    "status": 200,
+    "note": "text",
+    "probe": "cc-tool-fixed",
+    "original_body_sha256": "2bfd70528c69a43ea83fa486d23c1bb375e3818d8e8680ecf512a6e690b252fe",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture.",
+    "scripted_sse": "event: message_start\ndata: {\"type\": \"message_start\", \"message\": {\"id\": \"msg_spike_130\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-opus-5-5\", \"content\": [], \"stop_reason\": null, \"stop_sequence\": null, \"usage\": {\"input_tokens\": 16029, \"cache_creation_input_tokens\": 0, \"cache_read_input_tokens\": 0, \"output_tokens\": 1}}}\n\nevent: content_block_start\ndata: {\"type\": \"content_block_start\", \"index\": 0, \"content_block\": {\"type\": \"text\", \"text\": \"\"}}\n\nevent: ping\ndata: {\"type\": \"ping\"}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"text_delta\", \"text\": \"spike \"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"text_delta\", \"text\": \"ok\"}}\n\nevent: content_block_stop\ndata: {\"type\": \"content_block_stop\", \"index\": 0}\n\nevent: message_delta\ndata: {\"type\": \"message_delta\", \"delta\": {\"stop_reason\": \"end_turn\", \"stop_sequence\": null}, \"usage\": {\"output_tokens\": 7}}\n\nevent: message_stop\ndata: {\"type\": \"message_stop\"}\n\n"
+  },
+  {
+    "seq": 176,
+    "t": 1792296369.938,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/responses",
+    "headers": {
+      "x-codex-beta-features": "remote_compaction_v2",
+      "x-codex-window-id": "01a14d30-2f0e-7572-b451-fd1be96832a6:0",
+      "x-codex-turn-metadata": "{\"installation_id\":\"b085be84-699e-4c6e-9253-8dc51111f00b\",\"session_id\":\"01a14d30-2f0e-7572-b451-fd1be96832a6\",\"thread_id\":\"01a14d30-2f0e-7572-b451-fd1be96832a6\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d30-38cc-7d60-99eb-9d19fa710811\",\"window_id\":\"01a14d30-2f0e-7572-b451-fd1be96832a6:0\",\"window_number\":0,\"context_window_id\":\"01a14d30-333a-79c3-abfa-e293a79cf27d\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d30-38cc-7d60-99eb-9d19fa710811\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"none\",\"sandbox_mode\":\"danger-full-access\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792296368812,\"analytics_enabled\":false,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}",
+      "x-client-request-id": "01a14d30-2f0e-7572-b451-fd1be96832a6",
+      "session-id": "01a14d30-2f0e-7572-b451-fd1be96832a6",
+      "thread-id": "01a14d30-2f0e-7572-b451-fd1be96832a6",
+      "accept": "text/event-stream",
+      "content-type": "application/json",
+      "authorization": "<redacted len=187 sha256=3954c963ab72>",
+      "originator": "codex_exec",
+      "user-agent": "codex_exec/0.163.0 (Ubuntu 24.4.0; aarch64) unknown (codex_exec; 0.163.0)",
+      "host": "172.30.0.5:8790",
+      "content-length": "37992"
+    },
+    "body_len": 37992,
+    "encoding": "identity",
+    "json": {
+      "model": "gpt-5.5",
+      "stream": true,
+      "input": [
+        {
+          "type": "message",
+          "id": "msg_65328438-1b7b-512b-a9c8-676ae53bef48",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d30-3e39-72b2-954d-8d193513ef94",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d30-3e39-72b2-954d-8d22997b75e6",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "<environment_context>\n  <cwd>/root/work</cwd>\n  <shell>bash</shell>\n  <current_date>2026-10-18</current_date>\n  <timezone>Etc/UTC</timezone>\n  <filesystem><workspace_roots><root>/root/work</root></workspace_roots><permission_profile type=\"disabled\"><file_system type=\"unrestricted\" /></permission_profile></filesystem>\n</environment_context>"
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d30-3f3a-7681-9577-2136610d3a16",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "SPIKE_TOOL refresh interval"
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "name": "exec_command",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "write_stdin",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "request_user_input",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "custom",
+          "name": "apply_patch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "format": {
+            "type": "grammar",
+            "syntax": "lark",
+            "definition": "start: begin_patch hunk+ end_patch\nbegin_patch: \"*** Begin Patch\" LF\nend_patch: \"*** End Patch\" LF?\n\nhunk: add_hunk | delete_hunk | update_hunk\nadd_hunk: \"*** Add File: \" filename LF add_line+\ndelete_hunk: \"*** Delete File: \" filename LF\nupdate_hunk: \"*** Update File: \" filename LF change_move? change?\n\nfilename: /(.+)/\nadd_line: \"+\" /(.*)/ LF -> line\n\nchange_move: \"*** Move to: \" filename LF\nchange: (change_context | change_line)+ eof_line?\nchange_context: (\"@@\" | \"@@ \" /(.+)/) LF\nchange_line: (\"+\" | \"-\" | \" \") /(.*)/ LF\neof_line: \"*** End of File\" LF\n\n%import common.LF\n"
+          }
+        },
+        {
+          "type": "function",
+          "name": "view_image",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "get_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "create_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "update_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "tool_search",
+          "execution": "client",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "web_search",
+          "external_web_access": true,
+          "search_content_types": [
+            "text",
+            "image"
+          ]
+        }
+      ],
+      "tool_choice": "auto",
+      "parallel_tool_calls": true,
+      "reasoning": {
+        "effort": "medium"
+      },
+      "store": false,
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "prompt_cache_key": "01a14d30-2f0e-7572-b451-fd1be96832a6",
+      "text": {
+        "verbosity": "low"
+      },
+      "client_metadata": {
+        "x-codex-installation-id": "b085be84-699e-4c6e-9253-8dc51111f00b",
+        "thread_id": "01a14d30-2f0e-7572-b451-fd1be96832a6",
+        "x-codex-window-id": "01a14d30-2f0e-7572-b451-fd1be96832a6:0",
+        "turn_id": "01a14d30-38cc-7d60-99eb-9d19fa710811",
+        "root_turn_id": "01a14d30-38cc-7d60-99eb-9d19fa710811",
+        "x-codex-turn-metadata": "{\"installation_id\":\"b085be84-699e-4c6e-9253-8dc51111f00b\",\"session_id\":\"01a14d30-2f0e-7572-b451-fd1be96832a6\",\"thread_id\":\"01a14d30-2f0e-7572-b451-fd1be96832a6\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d30-38cc-7d60-99eb-9d19fa710811\",\"window_id\":\"01a14d30-2f0e-7572-b451-fd1be96832a6:0\",\"window_number\":0,\"context_window_id\":\"01a14d30-333a-79c3-abfa-e293a79cf27d\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d30-38cc-7d60-99eb-9d19fa710811\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"none\",\"sandbox_mode\":\"danger-full-access\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792296368812,\"analytics_enabled\":false,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}",
+        "session_id": "01a14d30-2f0e-7572-b451-fd1be96832a6"
+      }
+    },
+    "status": 200,
+    "note": "function_call exec_command",
+    "probe": "cx-refresh",
+    "original_body_sha256": "6ae3b6331b09ae74d952f87aa60a5353b5c0900d0cc8d1796570b4d913aa99c1",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture.",
+    "scripted_sse": "event: response.created\ndata: {\"type\": \"response.created\", \"sequence_number\": 0, \"response\": {\"id\": \"resp_spike_176\", \"object\": \"response\", \"created_at\": 1792296369, \"model\": \"gpt-5.5\", \"status\": \"in_progress\", \"output\": []}}\n\nevent: response.output_item.added\ndata: {\"type\": \"response.output_item.added\", \"sequence_number\": 1, \"output_index\": 0, \"item\": {\"type\": \"function_call\", \"id\": \"fc_spike_176\", \"call_id\": \"call_spike_176\", \"name\": \"exec_command\", \"arguments\": \"\", \"status\": \"in_progress\"}}\n\nevent: response.function_call_arguments.delta\ndata: {\"type\": \"response.function_call_arguments.delta\", \"sequence_number\": 2, \"item_id\": \"fc_spike_176\", \"output_index\": 0, \"delta\": \"{\\\"cmd\\\": \\\"echo spike-ok > /tmp/spike-codex.txt && cat /tmp/spike-codex.txt\\\"}\"}\n\nevent: response.function_call_arguments.done\ndata: {\"type\": \"response.function_call_arguments.done\", \"sequence_number\": 3, \"item_id\": \"fc_spike_176\", \"output_index\": 0, \"arguments\": \"{\\\"cmd\\\": \\\"echo spike-ok > /tmp/spike-codex.txt && cat /tmp/spike-codex.txt\\\"}\"}\n\nevent: response.output_item.done\ndata: {\"type\": \"response.output_item.done\", \"sequence_number\": 4, \"output_index\": 0, \"item\": {\"type\": \"function_call\", \"id\": \"fc_spike_176\", \"call_id\": \"call_spike_176\", \"name\": \"exec_command\", \"arguments\": \"{\\\"cmd\\\": \\\"echo spike-ok > /tmp/spike-codex.txt && cat /tmp/spike-codex.txt\\\"}\", \"status\": \"completed\"}}\n\nevent: response.completed\ndata: {\"type\": \"response.completed\", \"sequence_number\": 5, \"response\": {\"id\": \"resp_spike_176\", \"object\": \"response\", \"created_at\": 1792296369, \"model\": \"gpt-5.5\", \"status\": \"completed\", \"output\": [{\"type\": \"function_call\", \"id\": \"fc_spike_176\", \"call_id\": \"call_spike_176\", \"name\": \"exec_command\", \"arguments\": \"{\\\"cmd\\\": \\\"echo spike-ok > /tmp/spike-codex.txt && cat /tmp/spike-codex.txt\\\"}\", \"status\": \"completed\"}], \"usage\": {\"input_tokens\": 9498, \"input_tokens_details\": {\"cached_tokens\": 0}, \"output_tokens\": 7, \"output_tokens_details\": {\"reasoning_tokens\": 0}, \"total_tokens\": 9505}}}\n\n"
+  },
+  {
+    "seq": 179,
+    "t": 1792296372.249,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/responses",
+    "headers": {
+      "x-codex-beta-features": "remote_compaction_v2",
+      "x-codex-window-id": "01a14d30-2f0e-7572-b451-fd1be96832a6:0",
+      "x-codex-turn-metadata": "{\"installation_id\":\"b085be84-699e-4c6e-9253-8dc51111f00b\",\"session_id\":\"01a14d30-2f0e-7572-b451-fd1be96832a6\",\"thread_id\":\"01a14d30-2f0e-7572-b451-fd1be96832a6\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d30-38cc-7d60-99eb-9d19fa710811\",\"window_id\":\"01a14d30-2f0e-7572-b451-fd1be96832a6:0\",\"window_number\":0,\"context_window_id\":\"01a14d30-333a-79c3-abfa-e293a79cf27d\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d30-38cc-7d60-99eb-9d19fa710811\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"none\",\"sandbox_mode\":\"danger-full-access\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792296368812,\"analytics_enabled\":false,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}",
+      "x-client-request-id": "01a14d30-2f0e-7572-b451-fd1be96832a6",
+      "session-id": "01a14d30-2f0e-7572-b451-fd1be96832a6",
+      "thread-id": "01a14d30-2f0e-7572-b451-fd1be96832a6",
+      "accept": "text/event-stream",
+      "content-type": "application/json",
+      "authorization": "<redacted len=187 sha256=d2be5490d56b>",
+      "originator": "codex_exec",
+      "user-agent": "codex_exec/0.163.0 (Ubuntu 24.4.0; aarch64) unknown (codex_exec; 0.163.0)",
+      "host": "172.30.0.5:8790",
+      "content-length": "38437"
+    },
+    "body_len": 38437,
+    "encoding": "identity",
+    "json": {
+      "model": "gpt-5.5",
+      "stream": true,
+      "input": [
+        {
+          "type": "message",
+          "id": "msg_65328438-1b7b-512b-a9c8-676ae53bef48",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d30-3e39-72b2-954d-8d193513ef94",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d30-3e39-72b2-954d-8d22997b75e6",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "<environment_context>\n  <cwd>/root/work</cwd>\n  <shell>bash</shell>\n  <current_date>2026-10-18</current_date>\n  <timezone>Etc/UTC</timezone>\n  <filesystem><workspace_roots><root>/root/work</root></workspace_roots><permission_profile type=\"disabled\"><file_system type=\"unrestricted\" /></permission_profile></filesystem>\n</environment_context>"
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d30-3f3a-7681-9577-2136610d3a16",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "SPIKE_TOOL refresh interval"
+            }
+          ]
+        },
+        {
+          "type": "function_call",
+          "status": "completed",
+          "id": "fc_spike_176",
+          "name": "exec_command",
+          "arguments": "{\"cmd\": \"echo spike-ok > /tmp/spike-codex.txt && cat /tmp/spike-codex.txt\"}",
+          "call_id": "call_spike_176"
+        },
+        {
+          "type": "function_call_output",
+          "id": "fco_01a14d30-46ae-79e0-957f-25ccec5d92d0",
+          "call_id": "call_spike_176",
+          "output": "Chunk ID: 15b7e4\nWall time: 0.0022 seconds\nProcess exited with code 0\nOriginal token count: 3\nOutput:\nspike-ok\n"
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "name": "exec_command",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "write_stdin",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "request_user_input",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "custom",
+          "name": "apply_patch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "format": {
+            "type": "grammar",
+            "syntax": "lark",
+            "definition": "start: begin_patch hunk+ end_patch\nbegin_patch: \"*** Begin Patch\" LF\nend_patch: \"*** End Patch\" LF?\n\nhunk: add_hunk | delete_hunk | update_hunk\nadd_hunk: \"*** Add File: \" filename LF add_line+\ndelete_hunk: \"*** Delete File: \" filename LF\nupdate_hunk: \"*** Update File: \" filename LF change_move? change?\n\nfilename: /(.+)/\nadd_line: \"+\" /(.*)/ LF -> line\n\nchange_move: \"*** Move to: \" filename LF\nchange: (change_context | change_line)+ eof_line?\nchange_context: (\"@@\" | \"@@ \" /(.+)/) LF\nchange_line: (\"+\" | \"-\" | \" \") /(.*)/ LF\neof_line: \"*** End of File\" LF\n\n%import common.LF\n"
+          }
+        },
+        {
+          "type": "function",
+          "name": "view_image",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "get_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "create_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "update_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "tool_search",
+          "execution": "client",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "web_search",
+          "external_web_access": true,
+          "search_content_types": [
+            "text",
+            "image"
+          ]
+        }
+      ],
+      "tool_choice": "auto",
+      "parallel_tool_calls": true,
+      "reasoning": {
+        "effort": "medium"
+      },
+      "store": false,
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "prompt_cache_key": "01a14d30-2f0e-7572-b451-fd1be96832a6",
+      "text": {
+        "verbosity": "low"
+      },
+      "client_metadata": {
+        "x-codex-window-id": "01a14d30-2f0e-7572-b451-fd1be96832a6:0",
+        "root_turn_id": "01a14d30-38cc-7d60-99eb-9d19fa710811",
+        "session_id": "01a14d30-2f0e-7572-b451-fd1be96832a6",
+        "x-codex-installation-id": "b085be84-699e-4c6e-9253-8dc51111f00b",
+        "thread_id": "01a14d30-2f0e-7572-b451-fd1be96832a6",
+        "turn_id": "01a14d30-38cc-7d60-99eb-9d19fa710811",
+        "x-codex-turn-metadata": "{\"installation_id\":\"b085be84-699e-4c6e-9253-8dc51111f00b\",\"session_id\":\"01a14d30-2f0e-7572-b451-fd1be96832a6\",\"thread_id\":\"01a14d30-2f0e-7572-b451-fd1be96832a6\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d30-38cc-7d60-99eb-9d19fa710811\",\"window_id\":\"01a14d30-2f0e-7572-b451-fd1be96832a6:0\",\"window_number\":0,\"context_window_id\":\"01a14d30-333a-79c3-abfa-e293a79cf27d\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d30-38cc-7d60-99eb-9d19fa710811\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"none\",\"sandbox_mode\":\"danger-full-access\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792296368812,\"analytics_enabled\":false,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}"
+      }
+    },
+    "status": 200,
+    "note": "text (tools: ['exec_command', 'write_stdin', 'request_user_input', 'apply_patch', 'view_image', 'get_goal', 'create_goal', 'update_goal', 'tool_search', 'web_search'])",
+    "probe": "cx-refresh",
+    "original_body_sha256": "d99192b281f2e4b619db50cb3bfa61a7a81b4b95c7434566802a67e20cdc9bb8",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture.",
+    "scripted_sse": "event: response.created\ndata: {\"type\": \"response.created\", \"sequence_number\": 0, \"response\": {\"id\": \"resp_spike_179\", \"object\": \"response\", \"created_at\": 1792296372, \"model\": \"gpt-5.5\", \"status\": \"in_progress\", \"output\": []}}\n\nevent: response.output_item.added\ndata: {\"type\": \"response.output_item.added\", \"sequence_number\": 1, \"output_index\": 0, \"item\": {\"type\": \"message\", \"id\": \"msg_spike_179\", \"role\": \"assistant\", \"status\": \"in_progress\", \"content\": []}}\n\nevent: response.output_text.delta\ndata: {\"type\": \"response.output_text.delta\", \"sequence_number\": 2, \"item_id\": \"msg_spike_179\", \"output_index\": 0, \"content_index\": 0, \"delta\": \"spike ok\"}\n\nevent: response.output_item.done\ndata: {\"type\": \"response.output_item.done\", \"sequence_number\": 4, \"output_index\": 0, \"item\": {\"type\": \"message\", \"id\": \"msg_spike_179\", \"role\": \"assistant\", \"status\": \"completed\", \"content\": [{\"type\": \"output_text\", \"text\": \"spike ok\", \"annotations\": []}]}}\n\nevent: response.completed\ndata: {\"type\": \"response.completed\", \"sequence_number\": 5, \"response\": {\"id\": \"resp_spike_179\", \"object\": \"response\", \"created_at\": 1792296372, \"model\": \"gpt-5.5\", \"status\": \"completed\", \"output\": [{\"type\": \"message\", \"id\": \"msg_spike_179\", \"role\": \"assistant\", \"status\": \"completed\", \"content\": [{\"type\": \"output_text\", \"text\": \"spike ok\", \"annotations\": []}]}], \"usage\": {\"input_tokens\": 9609, \"input_tokens_details\": {\"cached_tokens\": 0}, \"output_tokens\": 7, \"output_tokens_details\": {\"reasoning_tokens\": 0}, \"total_tokens\": 9616}}}\n\n"
+  },
+  {
+    "seq": 183,
+    "t": 1792296450.249,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/messages?beta=true",
+    "headers": {
+      "Accept": "application/json",
+      "Authorization": "<redacted len=187 sha256=82212116781c>",
+      "Content-Type": "application/json",
+      "User-Agent": "claude-cli/2.1.302 (external, sdk-cli)",
+      "X-Claude-Code-Session-Id": "1f294e6c-5663-4427-8bdd-d33589dbbf44",
+      "X-Stainless-Arch": "arm64",
+      "X-Stainless-Lang": "js",
+      "X-Stainless-OS": "Linux",
+      "X-Stainless-Package-Version": "0.128.0",
+      "X-Stainless-Retry-Count": "0",
+      "X-Stainless-Runtime": "node",
+      "X-Stainless-Runtime-Version": "v26.3.0",
+      "X-Stainless-Timeout": "600",
+      "anthropic-beta": "claude-code-20250219,interleaved-thinking-2025-05-14,thinking-token-count-2026-05-13,context-management-2025-06-27,prompt-caching-scope-2026-01-05,per-turn-control-2026-07-01,mid-conversation-tool-changes-2026-07-01,effort-2025-11-24",
+      "anthropic-dangerous-direct-browser-access": "true",
+      "anthropic-version": "2023-06-01",
+      "x-api-key": "<redacted len=180 sha256=69ddd582887c>",
+      "x-app": "cli",
+      "Connection": "keep-alive",
+      "Host": "172.30.0.5:8790",
+      "Accept-Encoding": "gzip, deflate, br, zstd",
+      "Content-Length": "63713"
+    },
+    "body_len": 63713,
+    "encoding": "identity",
+    "json": {
+      "model": "claude-opus-5-5",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "<system-reminder>\nAttribution for git commits and pull requests you create from here on (this replaces Claude Code's own earlier attribution guidance, such as a previous copy of this reminder; the user's own instructions about these lines, such as a CLAUDE.md or memory rule, take precedence over this reminder, but do not add attribution lines this reminder leaves out):\n- End git commit messages with:\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n- End pull request descriptions with:\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n</system-reminder>\n"
+            },
+            {
+              "type": "text",
+              "text": "SPIKE_TOOL SPIKE_CONTENT expiry and content"
+            }
+          ]
+        },
+        {
+          "role": "system",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+          "output_config": {
+            "effort": "medium"
+          }
+        }
+      ],
+      "system": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+      "tools": [
+        {
+          "name": "Agent",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Bash",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronCreate",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronDelete",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronList",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Edit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "EnterWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ExitWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ListAgents",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "NotebookEdit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Read",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ReportFindings",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ScheduleWakeup",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "SendMessage",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Skill",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "TaskStop",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebFetch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebSearch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Workflow",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Write",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        }
+      ],
+      "metadata": {
+        "user_id": "{\"session_id\": \"1f294e6c-5663-4427-8bdd-d33589dbbf44\"}"
+      },
+      "max_tokens": 128000,
+      "thinking": {
+        "type": "adaptive",
+        "display": "omitted"
+      },
+      "context_management": {
+        "edits": [
+          {
+            "type": "clear_thinking_20251015",
+            "keep": "all"
+          }
+        ]
+      },
+      "output_config": {
+        "effort": "medium"
+      },
+      "stream": true
+    },
+    "status": 200,
+    "note": "tool_use",
+    "probe": "cc-content-expiry",
+    "original_body_sha256": "f85dddbc8ea75e2d296e68acdfe69b6f319b08e16bf56611851f5c1105f7034f",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture.",
+    "scripted_sse": "event: message_start\ndata: {\"type\": \"message_start\", \"message\": {\"id\": \"msg_spike_183\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-opus-5-5\", \"content\": [], \"stop_reason\": null, \"stop_sequence\": null, \"usage\": {\"input_tokens\": 15928, \"cache_creation_input_tokens\": 0, \"cache_read_input_tokens\": 0, \"output_tokens\": 1}}}\n\nevent: content_block_start\ndata: {\"type\": \"content_block_start\", \"index\": 0, \"content_block\": {\"type\": \"tool_use\", \"id\": \"toolu_spike_183\", \"name\": \"Bash\", \"input\": {}}}\n\nevent: ping\ndata: {\"type\": \"ping\"}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"input_json_delta\", \"partial_json\": \"{\\\"command\\\": \\\"echo spike-ok > /tmp/spike-claude.txt && cat /tmp/spike-claude.txt\\\", \\\"description\\\": \\\"Write the spike marker\\\"}\"}}\n\nevent: content_block_stop\ndata: {\"type\": \"content_block_stop\", \"index\": 0}\n\nevent: message_delta\ndata: {\"type\": \"message_delta\", \"delta\": {\"stop_reason\": \"tool_use\", \"stop_sequence\": null}, \"usage\": {\"output_tokens\": 7}}\n\nevent: message_stop\ndata: {\"type\": \"message_stop\"}\n\n"
+  },
+  {
+    "seq": 188,
+    "t": 1792296488.253,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/messages?beta=true",
+    "headers": {
+      "Accept": "application/json",
+      "Authorization": "<redacted len=187 sha256=82212116781c>",
+      "Content-Type": "application/json",
+      "User-Agent": "claude-cli/2.1.302 (external, sdk-cli)",
+      "X-Claude-Code-Session-Id": "1f294e6c-5663-4427-8bdd-d33589dbbf44",
+      "X-Stainless-Arch": "arm64",
+      "X-Stainless-Lang": "js",
+      "X-Stainless-OS": "Linux",
+      "X-Stainless-Package-Version": "0.128.0",
+      "X-Stainless-Retry-Count": "0",
+      "X-Stainless-Runtime": "node",
+      "X-Stainless-Runtime-Version": "v26.3.0",
+      "X-Stainless-Timeout": "600",
+      "anthropic-beta": "claude-code-20250219,interleaved-thinking-2025-05-14,thinking-token-count-2026-05-13,context-management-2025-06-27,prompt-caching-scope-2026-01-05,per-turn-control-2026-07-01,mid-conversation-tool-changes-2026-07-01,effort-2025-11-24",
+      "anthropic-dangerous-direct-browser-access": "true",
+      "anthropic-version": "2023-06-01",
+      "x-api-key": "<redacted len=180 sha256=69ddd582887c>",
+      "x-app": "cli",
+      "Connection": "keep-alive",
+      "Host": "172.30.0.5:8790",
+      "Accept-Encoding": "gzip, deflate, br, zstd",
+      "Content-Length": "64132"
+    },
+    "body_len": 64132,
+    "encoding": "identity",
+    "json": {
+      "model": "claude-opus-5-5",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "<system-reminder>\nAttribution for git commits and pull requests you create from here on (this replaces Claude Code's own earlier attribution guidance, such as a previous copy of this reminder; the user's own instructions about these lines, such as a CLAUDE.md or memory rule, take precedence over this reminder, but do not add attribution lines this reminder leaves out):\n- End git commit messages with:\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n- End pull request descriptions with:\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n</system-reminder>\n"
+            },
+            {
+              "type": "text",
+              "text": "SPIKE_TOOL SPIKE_CONTENT expiry and content"
+            }
+          ]
+        },
+        {
+          "role": "system",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+          "output_config": {
+            "effort": "medium"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_spike_183",
+              "name": "Bash",
+              "input": {
+                "command": "echo spike-ok > /tmp/spike-claude.txt && cat /tmp/spike-claude.txt",
+                "description": "Write the spike marker"
+              }
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "tool_use_id": "toolu_spike_183",
+              "type": "tool_result",
+              "content": "spike-ok",
+              "is_error": false
+            }
+          ]
+        },
+        {
+          "role": "system",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        }
+      ],
+      "system": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+      "tools": [
+        {
+          "name": "Agent",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Bash",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronCreate",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronDelete",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronList",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Edit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "EnterWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ExitWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ListAgents",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "NotebookEdit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Read",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ReportFindings",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ScheduleWakeup",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "SendMessage",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Skill",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "TaskStop",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebFetch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebSearch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Workflow",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Write",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        }
+      ],
+      "metadata": {
+        "user_id": "{\"session_id\": \"1f294e6c-5663-4427-8bdd-d33589dbbf44\"}"
+      },
+      "max_tokens": 128000,
+      "thinking": {
+        "type": "adaptive",
+        "display": "omitted"
+      },
+      "context_management": {
+        "edits": [
+          {
+            "type": "clear_thinking_20251015",
+            "keep": "all"
+          }
+        ]
+      },
+      "output_config": {
+        "effort": "medium"
+      },
+      "stream": true
+    },
+    "status": 200,
+    "note": "text",
+    "probe": "cc-content-expiry",
+    "original_body_sha256": "6ebd774fc31a1f3760419e6ab5c81bef69ec3693163d66a09ce57652bc414357",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture.",
+    "scripted_sse": "event: message_start\ndata: {\"type\": \"message_start\", \"message\": {\"id\": \"msg_spike_188\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-opus-5-5\", \"content\": [], \"stop_reason\": null, \"stop_sequence\": null, \"usage\": {\"input_tokens\": 16033, \"cache_creation_input_tokens\": 0, \"cache_read_input_tokens\": 0, \"output_tokens\": 1}}}\n\nevent: content_block_start\ndata: {\"type\": \"content_block_start\", \"index\": 0, \"content_block\": {\"type\": \"text\", \"text\": \"\"}}\n\nevent: ping\ndata: {\"type\": \"ping\"}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"text_delta\", \"text\": \"spike \"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"text_delta\", \"text\": \"ok\"}}\n\nevent: content_block_stop\ndata: {\"type\": \"content_block_stop\", \"index\": 0}\n\nevent: message_delta\ndata: {\"type\": \"message_delta\", \"delta\": {\"stop_reason\": \"end_turn\", \"stop_sequence\": null}, \"usage\": {\"output_tokens\": 7}}\n\nevent: message_stop\ndata: {\"type\": \"message_stop\"}\n\n"
+  },
+  {
+    "seq": 201,
+    "t": 1792296582.096,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/responses",
+    "headers": {
+      "x-codex-beta-features": "remote_compaction_v2",
+      "x-codex-window-id": "01a14d33-4a8e-71d0-9bf7-f8807630ad4a:0",
+      "x-codex-turn-metadata": "{\"installation_id\":\"b085be84-699e-4c6e-9253-8dc51111f00b\",\"session_id\":\"01a14d33-4a8e-71d0-9bf7-f8807630ad4a\",\"thread_id\":\"01a14d33-4a8e-71d0-9bf7-f8807630ad4a\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d33-6df4-7a12-b6d8-55f7fafedcac\",\"window_id\":\"01a14d33-4a8e-71d0-9bf7-f8807630ad4a:0\",\"window_number\":0,\"context_window_id\":\"01a14d33-5484-7931-b9db-f96d9cffe293\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d33-6df4-7a12-b6d8-55f7fafedcac\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seccomp\",\"sandbox_mode\":\"read-only\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792296579181,\"analytics_enabled\":false,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}",
+      "x-client-request-id": "01a14d33-4a8e-71d0-9bf7-f8807630ad4a",
+      "session-id": "01a14d33-4a8e-71d0-9bf7-f8807630ad4a",
+      "thread-id": "01a14d33-4a8e-71d0-9bf7-f8807630ad4a",
+      "accept": "text/event-stream",
+      "content-type": "application/json",
+      "authorization": "<redacted len=186 sha256=89e515a402e6>",
+      "originator": "codex_exec",
+      "user-agent": "codex_exec/0.163.0 (Ubuntu 24.4.0; aarch64) unknown (codex_exec; 0.163.0)",
+      "host": "172.30.0.5:8790",
+      "content-length": "38031"
+    },
+    "body_len": 38031,
+    "encoding": "identity",
+    "json": {
+      "model": "gpt-5.5",
+      "stream": true,
+      "input": [
+        {
+          "type": "message",
+          "id": "msg_6eed2146-6059-5d25-8dff-6624aeaa56d4",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d33-76a1-7d53-9621-f589d79a3247",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d33-76a2-74d1-9443-4e3264c03cfa",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "<environment_context>\n  <cwd>/root/work</cwd>\n  <shell>bash</shell>\n  <current_date>2026-10-18</current_date>\n  <timezone>Etc/UTC</timezone>\n  <filesystem><workspace_roots><root>/root/work</root></workspace_roots><permission_profile type=\"managed\"><file_system type=\"restricted\"><entry access=\"read\"><special>:root</special></entry></file_system></permission_profile></filesystem>\n</environment_context>"
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d33-7924-7e80-ba65-291a9c5f59ad",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "SPIKE_CONTENT system enabled"
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "name": "exec_command",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "write_stdin",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "request_user_input",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "custom",
+          "name": "apply_patch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "format": {
+            "type": "grammar",
+            "syntax": "lark",
+            "definition": "start: begin_patch hunk+ end_patch\nbegin_patch: \"*** Begin Patch\" LF\nend_patch: \"*** End Patch\" LF?\n\nhunk: add_hunk | delete_hunk | update_hunk\nadd_hunk: \"*** Add File: \" filename LF add_line+\ndelete_hunk: \"*** Delete File: \" filename LF\nupdate_hunk: \"*** Update File: \" filename LF change_move? change?\n\nfilename: /(.+)/\nadd_line: \"+\" /(.*)/ LF -> line\n\nchange_move: \"*** Move to: \" filename LF\nchange: (change_context | change_line)+ eof_line?\nchange_context: (\"@@\" | \"@@ \" /(.+)/) LF\nchange_line: (\"+\" | \"-\" | \" \") /(.*)/ LF\neof_line: \"*** End of File\" LF\n\n%import common.LF\n"
+          }
+        },
+        {
+          "type": "function",
+          "name": "view_image",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "get_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "create_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "update_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "tool_search",
+          "execution": "client",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "web_search",
+          "external_web_access": false,
+          "search_content_types": [
+            "text",
+            "image"
+          ]
+        }
+      ],
+      "tool_choice": "auto",
+      "parallel_tool_calls": true,
+      "reasoning": {
+        "effort": "medium"
+      },
+      "store": false,
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "prompt_cache_key": "01a14d33-4a8e-71d0-9bf7-f8807630ad4a",
+      "text": {
+        "verbosity": "low"
+      },
+      "client_metadata": {
+        "x-codex-installation-id": "b085be84-699e-4c6e-9253-8dc51111f00b",
+        "session_id": "01a14d33-4a8e-71d0-9bf7-f8807630ad4a",
+        "thread_id": "01a14d33-4a8e-71d0-9bf7-f8807630ad4a",
+        "x-codex-window-id": "01a14d33-4a8e-71d0-9bf7-f8807630ad4a:0",
+        "turn_id": "01a14d33-6df4-7a12-b6d8-55f7fafedcac",
+        "x-codex-turn-metadata": "{\"installation_id\":\"b085be84-699e-4c6e-9253-8dc51111f00b\",\"session_id\":\"01a14d33-4a8e-71d0-9bf7-f8807630ad4a\",\"thread_id\":\"01a14d33-4a8e-71d0-9bf7-f8807630ad4a\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d33-6df4-7a12-b6d8-55f7fafedcac\",\"window_id\":\"01a14d33-4a8e-71d0-9bf7-f8807630ad4a:0\",\"window_number\":0,\"context_window_id\":\"01a14d33-5484-7931-b9db-f96d9cffe293\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d33-6df4-7a12-b6d8-55f7fafedcac\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seccomp\",\"sandbox_mode\":\"read-only\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792296579181,\"analytics_enabled\":false,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}",
+        "root_turn_id": "01a14d33-6df4-7a12-b6d8-55f7fafedcac"
+      }
+    },
+    "status": 200,
+    "note": "text (tools: ['exec_command', 'write_stdin', 'request_user_input', 'apply_patch', 'view_image', 'get_goal', 'create_goal', 'update_goal', 'tool_search', 'web_search'])",
+    "probe": "cx-system-content-pin",
+    "original_body_sha256": "4f472015c88406d403a84771e9622013234d923316807807f586b51c0fde239d",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture.",
+    "scripted_sse": "event: response.created\ndata: {\"type\": \"response.created\", \"sequence_number\": 0, \"response\": {\"id\": \"resp_spike_201\", \"object\": \"response\", \"created_at\": 1792296582, \"model\": \"gpt-5.5\", \"status\": \"in_progress\", \"output\": []}}\n\nevent: response.output_item.added\ndata: {\"type\": \"response.output_item.added\", \"sequence_number\": 1, \"output_index\": 0, \"item\": {\"type\": \"message\", \"id\": \"msg_spike_201\", \"role\": \"assistant\", \"status\": \"in_progress\", \"content\": []}}\n\nevent: response.output_text.delta\ndata: {\"type\": \"response.output_text.delta\", \"sequence_number\": 2, \"item_id\": \"msg_spike_201\", \"output_index\": 0, \"content_index\": 0, \"delta\": \"spike ok\"}\n\nevent: response.output_item.done\ndata: {\"type\": \"response.output_item.done\", \"sequence_number\": 4, \"output_index\": 0, \"item\": {\"type\": \"message\", \"id\": \"msg_spike_201\", \"role\": \"assistant\", \"status\": \"completed\", \"content\": [{\"type\": \"output_text\", \"text\": \"spike ok\", \"annotations\": []}]}}\n\nevent: response.completed\ndata: {\"type\": \"response.completed\", \"sequence_number\": 5, \"response\": {\"id\": \"resp_spike_201\", \"object\": \"response\", \"created_at\": 1792296582, \"model\": \"gpt-5.5\", \"status\": \"completed\", \"output\": [{\"type\": \"message\", \"id\": \"msg_spike_201\", \"role\": \"assistant\", \"status\": \"completed\", \"content\": [{\"type\": \"output_text\", \"text\": \"spike ok\", \"annotations\": []}]}], \"usage\": {\"input_tokens\": 9507, \"input_tokens_details\": {\"cached_tokens\": 0}, \"output_tokens\": 7, \"output_tokens_details\": {\"reasoning_tokens\": 0}, \"total_tokens\": 9514}}}\n\n"
+  },
+  {
+    "seq": 213,
+    "t": 1792297036.989,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/responses",
+    "headers": {
+      "x-codex-beta-features": "remote_compaction_v2",
+      "x-codex-window-id": "01a14d3a-33b9-7f50-b1a6-198a7a0cf7eb:0",
+      "x-codex-turn-metadata": "{\"installation_id\":\"2a32dc0b-cb42-426e-9dbe-67c6aa5a79b0\",\"session_id\":\"01a14d3a-33b9-7f50-b1a6-198a7a0cf7eb\",\"thread_id\":\"01a14d3a-33b9-7f50-b1a6-198a7a0cf7eb\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d3a-5ec4-7912-b723-f5cb1b46f90d\",\"window_id\":\"01a14d3a-33b9-7f50-b1a6-198a7a0cf7eb:0\",\"window_number\":0,\"context_window_id\":\"01a14d3a-4759-7003-9538-fc27a7f94928\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d3a-5ec4-7912-b723-f5cb1b46f90d\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seccomp\",\"sandbox_mode\":\"read-only\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792297033857,\"analytics_enabled\":false,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}",
+      "x-client-request-id": "01a14d3a-33b9-7f50-b1a6-198a7a0cf7eb",
+      "session-id": "01a14d3a-33b9-7f50-b1a6-198a7a0cf7eb",
+      "thread-id": "01a14d3a-33b9-7f50-b1a6-198a7a0cf7eb",
+      "accept": "text/event-stream",
+      "content-type": "application/json",
+      "authorization": "<redacted len=186 sha256=917904606217>",
+      "originator": "codex_exec",
+      "user-agent": "codex_exec/0.163.0 (NixOS 26.5.0; aarch64) dumb (codex_exec; 0.163.0)",
+      "host": "172.30.0.9:8790",
+      "content-length": "38020"
+    },
+    "body_len": 38020,
+    "encoding": "identity",
+    "json": {
+      "model": "gpt-5.5",
+      "stream": true,
+      "input": [
+        {
+          "type": "message",
+          "id": "msg_531067d3-577a-58a7-a638-572e6c35639e",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d3a-68e4-7463-9a3d-56fb3abd80b7",
+          "role": "developer",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d3a-68e6-7de2-bd3d-d872759823f3",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "<environment_context>\n  <cwd>/root/work</cwd>\n  <shell>bash</shell>\n  <current_date>2026-10-18</current_date>\n  <timezone>Etc/UTC</timezone>\n  <filesystem><workspace_roots><root>/root/work</root></workspace_roots><permission_profile type=\"managed\"><file_system type=\"restricted\"><entry access=\"read\"><special>:root</special></entry></file_system></permission_profile></filesystem>\n</environment_context>"
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "id": "msg_01a14d3a-6b7f-7473-873c-de76fbc9a10d",
+          "role": "user",
+          "content": [
+            {
+              "type": "input_text",
+              "text": "NixOS plain probe"
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "name": "exec_command",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "write_stdin",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "request_user_input",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "custom",
+          "name": "apply_patch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "format": {
+            "type": "grammar",
+            "syntax": "lark",
+            "definition": "start: begin_patch hunk+ end_patch\nbegin_patch: \"*** Begin Patch\" LF\nend_patch: \"*** End Patch\" LF?\n\nhunk: add_hunk | delete_hunk | update_hunk\nadd_hunk: \"*** Add File: \" filename LF add_line+\ndelete_hunk: \"*** Delete File: \" filename LF\nupdate_hunk: \"*** Update File: \" filename LF change_move? change?\n\nfilename: /(.+)/\nadd_line: \"+\" /(.*)/ LF -> line\n\nchange_move: \"*** Move to: \" filename LF\nchange: (change_context | change_line)+ eof_line?\nchange_context: (\"@@\" | \"@@ \" /(.+)/) LF\nchange_line: (\"+\" | \"-\" | \" \") /(.*)/ LF\neof_line: \"*** End of File\" LF\n\n%import common.LF\n"
+          }
+        },
+        {
+          "type": "function",
+          "name": "view_image",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "get_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "create_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "function",
+          "name": "update_goal",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "tool_search",
+          "execution": "client",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "parameters": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "type": "web_search",
+          "external_web_access": false,
+          "search_content_types": [
+            "text",
+            "image"
+          ]
+        }
+      ],
+      "tool_choice": "auto",
+      "parallel_tool_calls": true,
+      "reasoning": {
+        "effort": "medium"
+      },
+      "store": false,
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "prompt_cache_key": "01a14d3a-33b9-7f50-b1a6-198a7a0cf7eb",
+      "text": {
+        "verbosity": "low"
+      },
+      "client_metadata": {
+        "session_id": "01a14d3a-33b9-7f50-b1a6-198a7a0cf7eb",
+        "x-codex-window-id": "01a14d3a-33b9-7f50-b1a6-198a7a0cf7eb:0",
+        "root_turn_id": "01a14d3a-5ec4-7912-b723-f5cb1b46f90d",
+        "x-codex-turn-metadata": "{\"installation_id\":\"2a32dc0b-cb42-426e-9dbe-67c6aa5a79b0\",\"session_id\":\"01a14d3a-33b9-7f50-b1a6-198a7a0cf7eb\",\"thread_id\":\"01a14d3a-33b9-7f50-b1a6-198a7a0cf7eb\",\"agent_name\":\"/root\",\"turn_id\":\"01a14d3a-5ec4-7912-b723-f5cb1b46f90d\",\"window_id\":\"01a14d3a-33b9-7f50-b1a6-198a7a0cf7eb:0\",\"window_number\":0,\"context_window_id\":\"01a14d3a-4759-7003-9538-fc27a7f94928\",\"request_kind\":\"turn\",\"history_initialization\":\"new\",\"root_turn_id\":\"01a14d3a-5ec4-7912-b723-f5cb1b46f90d\",\"thread_source\":\"user\",\"turn_trigger\":\"exec\",\"sandbox\":\"seccomp\",\"sandbox_mode\":\"read-only\",\"auto_review_enabled\":false,\"node_repl_auto_review_required\":false,\"node_repl_disabled\":false,\"turn_started_at_unix_ms\":1792297033857,\"analytics_enabled\":false,\"model\":\"gpt-5.5\",\"reasoning_effort\":\"medium\"}",
+        "x-codex-installation-id": "2a32dc0b-cb42-426e-9dbe-67c6aa5a79b0",
+        "thread_id": "01a14d3a-33b9-7f50-b1a6-198a7a0cf7eb",
+        "turn_id": "01a14d3a-5ec4-7912-b723-f5cb1b46f90d"
+      }
+    },
+    "status": 200,
+    "note": "text (tools: ['exec_command', 'write_stdin', 'request_user_input', 'apply_patch', 'view_image', 'get_goal', 'create_goal', 'update_goal', 'tool_search', 'web_search'])",
+    "probe": "nix-cx-plain",
+    "original_body_sha256": "e001e2bf45a171cddfe7193f7ffc489bc3a56834a3b75331730e4f42df0bc396",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture.",
+    "scripted_sse": "event: response.created\ndata: {\"type\": \"response.created\", \"sequence_number\": 0, \"response\": {\"id\": \"resp_spike_213\", \"object\": \"response\", \"created_at\": 1792297036, \"model\": \"gpt-5.5\", \"status\": \"in_progress\", \"output\": []}}\n\nevent: response.output_item.added\ndata: {\"type\": \"response.output_item.added\", \"sequence_number\": 1, \"output_index\": 0, \"item\": {\"type\": \"message\", \"id\": \"msg_spike_213\", \"role\": \"assistant\", \"status\": \"in_progress\", \"content\": []}}\n\nevent: response.output_text.delta\ndata: {\"type\": \"response.output_text.delta\", \"sequence_number\": 2, \"item_id\": \"msg_spike_213\", \"output_index\": 0, \"content_index\": 0, \"delta\": \"spike ok\"}\n\nevent: response.output_item.done\ndata: {\"type\": \"response.output_item.done\", \"sequence_number\": 4, \"output_index\": 0, \"item\": {\"type\": \"message\", \"id\": \"msg_spike_213\", \"role\": \"assistant\", \"status\": \"completed\", \"content\": [{\"type\": \"output_text\", \"text\": \"spike ok\", \"annotations\": []}]}}\n\nevent: response.completed\ndata: {\"type\": \"response.completed\", \"sequence_number\": 5, \"response\": {\"id\": \"resp_spike_213\", \"object\": \"response\", \"created_at\": 1792297036, \"model\": \"gpt-5.5\", \"status\": \"completed\", \"output\": [{\"type\": \"message\", \"id\": \"msg_spike_213\", \"role\": \"assistant\", \"status\": \"completed\", \"content\": [{\"type\": \"output_text\", \"text\": \"spike ok\", \"annotations\": []}]}], \"usage\": {\"input_tokens\": 9505, \"input_tokens_details\": {\"cached_tokens\": 0}, \"output_tokens\": 7, \"output_tokens_details\": {\"reasoning_tokens\": 0}, \"total_tokens\": 9512}}}\n\n"
+  },
+  {
+    "seq": 216,
+    "t": 1792297180.055,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/messages?beta=true",
+    "headers": {
+      "Accept": "application/json",
+      "Authorization": "<redacted len=186 sha256=6b7f6a5e208c>",
+      "Content-Type": "application/json",
+      "User-Agent": "claude-cli/2.1.302 (external, sdk-cli)",
+      "X-Claude-Code-Session-Id": "b2cd5503-bd5c-41a3-a25b-bd5cc70d78f5",
+      "X-Stainless-Arch": "arm64",
+      "X-Stainless-Lang": "js",
+      "X-Stainless-OS": "Linux",
+      "X-Stainless-Package-Version": "0.128.0",
+      "X-Stainless-Retry-Count": "0",
+      "X-Stainless-Runtime": "node",
+      "X-Stainless-Runtime-Version": "v26.3.0",
+      "X-Stainless-Timeout": "600",
+      "anthropic-beta": "claude-code-20250219,interleaved-thinking-2025-05-14,thinking-token-count-2026-05-13,context-management-2025-06-27,prompt-caching-scope-2026-01-05,per-turn-control-2026-07-01,mid-conversation-tool-changes-2026-07-01,effort-2025-11-24",
+      "anthropic-dangerous-direct-browser-access": "true",
+      "anthropic-version": "2023-06-01",
+      "x-api-key": "<redacted len=179 sha256=2635611ea6cd>",
+      "x-app": "cli",
+      "Connection": "keep-alive",
+      "Host": "172.30.0.9:8790",
+      "Accept-Encoding": "gzip, deflate, br, zstd",
+      "Content-Length": "63700"
+    },
+    "body_len": 63700,
+    "encoding": "identity",
+    "json": {
+      "model": "claude-opus-5-5",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "<system-reminder>\nAttribution for git commits and pull requests you create from here on (this replaces Claude Code's own earlier attribution guidance, such as a previous copy of this reminder; the user's own instructions about these lines, such as a CLAUDE.md or memory rule, take precedence over this reminder, but do not add attribution lines this reminder leaves out):\n- End git commit messages with:\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n- End pull request descriptions with:\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n</system-reminder>\n"
+            },
+            {
+              "type": "text",
+              "text": "SPIKE_TOOL NixOS cache refresh"
+            }
+          ]
+        },
+        {
+          "role": "system",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+          "output_config": {
+            "effort": "medium"
+          }
+        }
+      ],
+      "system": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+      "tools": [
+        {
+          "name": "Agent",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Bash",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronCreate",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronDelete",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronList",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Edit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "EnterWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ExitWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ListAgents",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "NotebookEdit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Read",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ReportFindings",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ScheduleWakeup",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "SendMessage",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Skill",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "TaskStop",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebFetch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebSearch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Workflow",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Write",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        }
+      ],
+      "metadata": {
+        "user_id": "{\"session_id\": \"b2cd5503-bd5c-41a3-a25b-bd5cc70d78f5\"}"
+      },
+      "max_tokens": 128000,
+      "thinking": {
+        "type": "adaptive",
+        "display": "omitted"
+      },
+      "context_management": {
+        "edits": [
+          {
+            "type": "clear_thinking_20251015",
+            "keep": "all"
+          }
+        ]
+      },
+      "output_config": {
+        "effort": "medium"
+      },
+      "stream": true
+    },
+    "status": 200,
+    "note": "tool_use",
+    "probe": "nix-cc-tool-ttl",
+    "original_body_sha256": "dbeb58b44e9c36277ef69c34b7c946489271f5c1aa8b4d87475e26cd1d37fce5",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture.",
+    "scripted_sse": "event: message_start\ndata: {\"type\": \"message_start\", \"message\": {\"id\": \"msg_spike_216\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-opus-5-5\", \"content\": [], \"stop_reason\": null, \"stop_sequence\": null, \"usage\": {\"input_tokens\": 15925, \"cache_creation_input_tokens\": 0, \"cache_read_input_tokens\": 0, \"output_tokens\": 1}}}\n\nevent: content_block_start\ndata: {\"type\": \"content_block_start\", \"index\": 0, \"content_block\": {\"type\": \"tool_use\", \"id\": \"toolu_spike_216\", \"name\": \"Bash\", \"input\": {}}}\n\nevent: ping\ndata: {\"type\": \"ping\"}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"input_json_delta\", \"partial_json\": \"{\\\"command\\\": \\\"echo spike-ok > /tmp/spike-claude.txt && cat /tmp/spike-claude.txt\\\", \\\"description\\\": \\\"Write the spike marker\\\"}\"}}\n\nevent: content_block_stop\ndata: {\"type\": \"content_block_stop\", \"index\": 0}\n\nevent: message_delta\ndata: {\"type\": \"message_delta\", \"delta\": {\"stop_reason\": \"tool_use\", \"stop_sequence\": null}, \"usage\": {\"output_tokens\": 7}}\n\nevent: message_stop\ndata: {\"type\": \"message_stop\"}\n\n"
+  },
+  {
+    "seq": 221,
+    "t": 1792297235.814,
+    "server": "gateway",
+    "method": "POST",
+    "path": "/v1/messages?beta=true",
+    "headers": {
+      "Accept": "application/json",
+      "Authorization": "<redacted len=186 sha256=8d906b7f781f>",
+      "Content-Type": "application/json",
+      "User-Agent": "claude-cli/2.1.302 (external, sdk-cli)",
+      "X-Claude-Code-Session-Id": "b2cd5503-bd5c-41a3-a25b-bd5cc70d78f5",
+      "X-Stainless-Arch": "arm64",
+      "X-Stainless-Lang": "js",
+      "X-Stainless-OS": "Linux",
+      "X-Stainless-Package-Version": "0.128.0",
+      "X-Stainless-Retry-Count": "0",
+      "X-Stainless-Runtime": "node",
+      "X-Stainless-Runtime-Version": "v26.3.0",
+      "X-Stainless-Timeout": "600",
+      "anthropic-beta": "claude-code-20250219,interleaved-thinking-2025-05-14,thinking-token-count-2026-05-13,context-management-2025-06-27,prompt-caching-scope-2026-01-05,per-turn-control-2026-07-01,mid-conversation-tool-changes-2026-07-01,effort-2025-11-24",
+      "anthropic-dangerous-direct-browser-access": "true",
+      "anthropic-version": "2023-06-01",
+      "x-api-key": "<redacted len=179 sha256=4888a037d2a3>",
+      "x-app": "cli",
+      "Connection": "keep-alive",
+      "Host": "172.30.0.9:8790",
+      "Accept-Encoding": "gzip, deflate, br, zstd",
+      "Content-Length": "64119"
+    },
+    "body_len": 64119,
+    "encoding": "identity",
+    "json": {
+      "model": "claude-opus-5-5",
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "<system-reminder>\nAttribution for git commits and pull requests you create from here on (this replaces Claude Code's own earlier attribution guidance, such as a previous copy of this reminder; the user's own instructions about these lines, such as a CLAUDE.md or memory rule, take precedence over this reminder, but do not add attribution lines this reminder leaves out):\n- End git commit messages with:\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n- End pull request descriptions with:\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n</system-reminder>\n"
+            },
+            {
+              "type": "text",
+              "text": "SPIKE_TOOL NixOS cache refresh"
+            }
+          ]
+        },
+        {
+          "role": "system",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+          "output_config": {
+            "effort": "medium"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_spike_216",
+              "name": "Bash",
+              "input": {
+                "command": "echo spike-ok > /tmp/spike-claude.txt && cat /tmp/spike-claude.txt",
+                "description": "Write the spike marker"
+              }
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "tool_use_id": "toolu_spike_216",
+              "type": "tool_result",
+              "content": "spike-ok",
+              "is_error": false
+            }
+          ]
+        },
+        {
+          "role": "system",
+          "content": "[REDACTED CLI SYSTEM INSTRUCTIONS]"
+        }
+      ],
+      "system": "[REDACTED CLI SYSTEM INSTRUCTIONS]",
+      "tools": [
+        {
+          "name": "Agent",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Bash",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronCreate",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronDelete",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "CronList",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Edit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "EnterWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ExitWorktree",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ListAgents",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "NotebookEdit",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Read",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ReportFindings",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "ScheduleWakeup",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "SendMessage",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Skill",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "TaskStop",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebFetch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "WebSearch",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Workflow",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        },
+        {
+          "name": "Write",
+          "description": "[REDACTED TOOL DESCRIPTION]",
+          "input_schema": {
+            "type": "object",
+            "description": "[REDACTED SCHEMA]"
+          }
+        }
+      ],
+      "metadata": {
+        "user_id": "{\"session_id\": \"b2cd5503-bd5c-41a3-a25b-bd5cc70d78f5\"}"
+      },
+      "max_tokens": 128000,
+      "thinking": {
+        "type": "adaptive",
+        "display": "omitted"
+      },
+      "context_management": {
+        "edits": [
+          {
+            "type": "clear_thinking_20251015",
+            "keep": "all"
+          }
+        ]
+      },
+      "output_config": {
+        "effort": "medium"
+      },
+      "stream": true
+    },
+    "status": 200,
+    "note": "text",
+    "probe": "nix-cc-tool-ttl",
+    "original_body_sha256": "855e8e5a8666a5b9a05c37b061d09e36da1a98f52d50c61d82e4a1797ba87cab",
+    "redaction": "Instructions/context, tool descriptions and schemas replaced; original_body_sha256/body_len describe original bytes. Not a byte-exact capture.",
+    "scripted_sse": "event: message_start\ndata: {\"type\": \"message_start\", \"message\": {\"id\": \"msg_spike_221\", \"type\": \"message\", \"role\": \"assistant\", \"model\": \"claude-opus-5-5\", \"content\": [], \"stop_reason\": null, \"stop_sequence\": null, \"usage\": {\"input_tokens\": 16029, \"cache_creation_input_tokens\": 0, \"cache_read_input_tokens\": 0, \"output_tokens\": 1}}}\n\nevent: content_block_start\ndata: {\"type\": \"content_block_start\", \"index\": 0, \"content_block\": {\"type\": \"text\", \"text\": \"\"}}\n\nevent: ping\ndata: {\"type\": \"ping\"}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"text_delta\", \"text\": \"spike \"}}\n\nevent: content_block_delta\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"type\": \"text_delta\", \"text\": \"ok\"}}\n\nevent: content_block_stop\ndata: {\"type\": \"content_block_stop\", \"index\": 0}\n\nevent: message_delta\ndata: {\"type\": \"message_delta\", \"delta\": {\"stop_reason\": \"end_turn\", \"stop_sequence\": null}, \"usage\": {\"output_tokens\": 7}}\n\nevent: message_stop\ndata: {\"type\": \"message_stop\"}\n\n"
+  }
+]

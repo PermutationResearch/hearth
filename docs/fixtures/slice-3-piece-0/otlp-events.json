@@ -1,0 +1,3351 @@
+[
+  {
+    "source_otlp_seq": 3,
+    "content": "default",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "hearth.machine",
+                "value": {
+                  "stringValue": "ubu2"
+                }
+              },
+              {
+                "key": "host.arch",
+                "value": {
+                  "stringValue": "arm64"
+                }
+              },
+              {
+                "key": "os.type",
+                "value": {
+                  "stringValue": "linux"
+                }
+              },
+              {
+                "key": "os.version",
+                "value": {
+                  "stringValue": "6.1.188"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "claude-code"
+                }
+              },
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "2.1.302"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "com.anthropic.claude_code.events",
+                "version": "2.1.302"
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "1792294860982000000",
+                  "observedTimeUnixNano": "1792294860982000000",
+                  "body": {
+                    "stringValue": "claude_code.managed_settings_resolved"
+                  },
+                  "attributes": [
+                    {
+                      "key": "hearth.machine",
+                      "value": {
+                        "stringValue": "ubu2"
+                      }
+                    },
+                    {
+                      "key": "session.id",
+                      "value": {
+                        "stringValue": "42877415-52f7-41aa-b772-4cfbdf8fae59"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "2.1.302"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "ssh-session"
+                      }
+                    },
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "managed_settings_resolved"
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T03:41:00.979Z"
+                      }
+                    },
+                    {
+                      "key": "event.sequence",
+                      "value": {
+                        "intValue": 0
+                      }
+                    },
+                    {
+                      "key": "managed_settings.trigger",
+                      "value": {
+                        "stringValue": "startup"
+                      }
+                    },
+                    {
+                      "key": "managed_settings.sources",
+                      "value": {
+                        "arrayValue": {
+                          "values": [
+                            {
+                              "stringValue": "file"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "key": "managed_settings.source_behavior",
+                      "value": {
+                        "stringValue": "first-wins"
+                      }
+                    },
+                    {
+                      "key": "managed_settings.helper.state",
+                      "value": {
+                        "stringValue": "none"
+                      }
+                    },
+                    {
+                      "key": "managed_settings.helper.applied",
+                      "value": {
+                        "stringValue": "none"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 3,
+    "content": "default",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "hearth.machine",
+                "value": {
+                  "stringValue": "ubu2"
+                }
+              },
+              {
+                "key": "host.arch",
+                "value": {
+                  "stringValue": "arm64"
+                }
+              },
+              {
+                "key": "os.type",
+                "value": {
+                  "stringValue": "linux"
+                }
+              },
+              {
+                "key": "os.version",
+                "value": {
+                  "stringValue": "6.1.188"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "claude-code"
+                }
+              },
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "2.1.302"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "com.anthropic.claude_code.events",
+                "version": "2.1.302"
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "1792294865411000000",
+                  "observedTimeUnixNano": "1792294865411000000",
+                  "body": {
+                    "stringValue": "claude_code.plugin_loaded"
+                  },
+                  "attributes": [
+                    {
+                      "key": "hearth.machine",
+                      "value": {
+                        "stringValue": "ubu2"
+                      }
+                    },
+                    {
+                      "key": "session.id",
+                      "value": {
+                        "stringValue": "42877415-52f7-41aa-b772-4cfbdf8fae59"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "2.1.302"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "ssh-session"
+                      }
+                    },
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "plugin_loaded"
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T03:41:05.409Z"
+                      }
+                    },
+                    {
+                      "key": "event.sequence",
+                      "value": {
+                        "intValue": 1
+                      }
+                    },
+                    {
+                      "key": "plugin.name",
+                      "value": {
+                        "stringValue": "cc-plugin-sec-default"
+                      }
+                    },
+                    {
+                      "key": "marketplace.name",
+                      "value": {
+                        "stringValue": "builtin"
+                      }
+                    },
+                    {
+                      "key": "plugin.scope",
+                      "value": {
+                        "stringValue": "default-bundle"
+                      }
+                    },
+                    {
+                      "key": "enabled_via",
+                      "value": {
+                        "stringValue": "default-enable"
+                      }
+                    },
+                    {
+                      "key": "plugin_id_hash",
+                      "value": {
+                        "stringValue": "edea695a220b6dd7"
+                      }
+                    },
+                    {
+                      "key": "has_hooks",
+                      "value": {
+                        "boolValue": true
+                      }
+                    },
+                    {
+                      "key": "has_mcp",
+                      "value": {
+                        "boolValue": false
+                      }
+                    },
+                    {
+                      "key": "host_owned_mcp",
+                      "value": {
+                        "boolValue": false
+                      }
+                    },
+                    {
+                      "key": "skill_path_count",
+                      "value": {
+                        "intValue": 0
+                      }
+                    },
+                    {
+                      "key": "command_path_count",
+                      "value": {
+                        "intValue": 0
+                      }
+                    },
+                    {
+                      "key": "agent_path_count",
+                      "value": {
+                        "intValue": 0
+                      }
+                    },
+                    {
+                      "key": "safe_mode",
+                      "value": {
+                        "stringValue": "false"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 7,
+    "content": "default",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "hearth.machine",
+                "value": {
+                  "stringValue": "ubu2"
+                }
+              },
+              {
+                "key": "host.arch",
+                "value": {
+                  "stringValue": "arm64"
+                }
+              },
+              {
+                "key": "os.type",
+                "value": {
+                  "stringValue": "linux"
+                }
+              },
+              {
+                "key": "os.version",
+                "value": {
+                  "stringValue": "6.1.188"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "claude-code"
+                }
+              },
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "2.1.302"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "com.anthropic.claude_code.events",
+                "version": "2.1.302"
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "1792294904111000000",
+                  "observedTimeUnixNano": "1792294904111000000",
+                  "body": {
+                    "stringValue": "claude_code.user_prompt"
+                  },
+                  "attributes": [
+                    {
+                      "key": "hearth.machine",
+                      "value": {
+                        "stringValue": "ubu2"
+                      }
+                    },
+                    {
+                      "key": "session.id",
+                      "value": {
+                        "stringValue": "42877415-52f7-41aa-b772-4cfbdf8fae59"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "2.1.302"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "ssh-session"
+                      }
+                    },
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "user_prompt"
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T03:41:44.110Z"
+                      }
+                    },
+                    {
+                      "key": "event.sequence",
+                      "value": {
+                        "intValue": 5
+                      }
+                    },
+                    {
+                      "key": "prompt.id",
+                      "value": {
+                        "stringValue": "1ea82e23-4361-49a7-8a7c-a4ecd1a474fd"
+                      }
+                    },
+                    {
+                      "key": "prompt_length",
+                      "value": {
+                        "stringValue": "6"
+                      }
+                    },
+                    {
+                      "key": "prompt",
+                      "value": {
+                        "stringValue": "<REDACTED>"
+                      }
+                    },
+                    {
+                      "key": "prompt_text",
+                      "value": {
+                        "stringValue": "<REDACTED>"
+                      }
+                    },
+                    {
+                      "key": "message.uuid",
+                      "value": {
+                        "stringValue": "d981156a-a39b-48e4-aff1-406f540e45ba"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 7,
+    "content": "default",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "hearth.machine",
+                "value": {
+                  "stringValue": "ubu2"
+                }
+              },
+              {
+                "key": "host.arch",
+                "value": {
+                  "stringValue": "arm64"
+                }
+              },
+              {
+                "key": "os.type",
+                "value": {
+                  "stringValue": "linux"
+                }
+              },
+              {
+                "key": "os.version",
+                "value": {
+                  "stringValue": "6.1.188"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "claude-code"
+                }
+              },
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "2.1.302"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "com.anthropic.claude_code.events",
+                "version": "2.1.302"
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "1792294923019000000",
+                  "observedTimeUnixNano": "1792294923019000000",
+                  "body": {
+                    "stringValue": "claude_code.api_request"
+                  },
+                  "attributes": [
+                    {
+                      "key": "hearth.machine",
+                      "value": {
+                        "stringValue": "ubu2"
+                      }
+                    },
+                    {
+                      "key": "session.id",
+                      "value": {
+                        "stringValue": "42877415-52f7-41aa-b772-4cfbdf8fae59"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "2.1.302"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "ssh-session"
+                      }
+                    },
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "api_request"
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T03:42:03.016Z"
+                      }
+                    },
+                    {
+                      "key": "event.sequence",
+                      "value": {
+                        "intValue": 6
+                      }
+                    },
+                    {
+                      "key": "prompt.id",
+                      "value": {
+                        "stringValue": "1ea82e23-4361-49a7-8a7c-a4ecd1a474fd"
+                      }
+                    },
+                    {
+                      "key": "model",
+                      "value": {
+                        "stringValue": "claude-opus-5-5"
+                      }
+                    },
+                    {
+                      "key": "input_tokens",
+                      "value": {
+                        "intValue": 18234
+                      }
+                    },
+                    {
+                      "key": "output_tokens",
+                      "value": {
+                        "intValue": 7
+                      }
+                    },
+                    {
+                      "key": "cache_read_tokens",
+                      "value": {
+                        "intValue": 0
+                      }
+                    },
+                    {
+                      "key": "cache_creation_tokens",
+                      "value": {
+                        "intValue": 0
+                      }
+                    },
+                    {
+                      "key": "cache_creation_5m_tokens",
+                      "value": {
+                        "intValue": 0
+                      }
+                    },
+                    {
+                      "key": "cache_creation_1h_tokens",
+                      "value": {
+                        "intValue": 0
+                      }
+                    },
+                    {
+                      "key": "cost_usd",
+                      "value": {
+                        "doubleValue": 0.073076
+                      }
+                    },
+                    {
+                      "key": "cost_usd_micros",
+                      "value": {
+                        "intValue": 73076
+                      }
+                    },
+                    {
+                      "key": "duration_ms",
+                      "value": {
+                        "intValue": 2924
+                      }
+                    },
+                    {
+                      "key": "ttft_ms",
+                      "value": {
+                        "intValue": 1286
+                      }
+                    },
+                    {
+                      "key": "request_id",
+                      "value": {
+                        "stringValue": "req_spike_4"
+                      }
+                    },
+                    {
+                      "key": "speed",
+                      "value": {
+                        "stringValue": "normal"
+                      }
+                    },
+                    {
+                      "key": "query_source",
+                      "value": {
+                        "stringValue": "sdk"
+                      }
+                    },
+                    {
+                      "key": "effort",
+                      "value": {
+                        "stringValue": "medium"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 7,
+    "content": "default",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "hearth.machine",
+                "value": {
+                  "stringValue": "ubu2"
+                }
+              },
+              {
+                "key": "host.arch",
+                "value": {
+                  "stringValue": "arm64"
+                }
+              },
+              {
+                "key": "os.type",
+                "value": {
+                  "stringValue": "linux"
+                }
+              },
+              {
+                "key": "os.version",
+                "value": {
+                  "stringValue": "6.1.188"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "claude-code"
+                }
+              },
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "2.1.302"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "com.anthropic.claude_code.events",
+                "version": "2.1.302"
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "1792294923034000000",
+                  "observedTimeUnixNano": "1792294923034000000",
+                  "body": {
+                    "stringValue": "claude_code.assistant_response"
+                  },
+                  "attributes": [
+                    {
+                      "key": "hearth.machine",
+                      "value": {
+                        "stringValue": "ubu2"
+                      }
+                    },
+                    {
+                      "key": "session.id",
+                      "value": {
+                        "stringValue": "42877415-52f7-41aa-b772-4cfbdf8fae59"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "2.1.302"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "ssh-session"
+                      }
+                    },
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "assistant_response"
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T03:42:03.034Z"
+                      }
+                    },
+                    {
+                      "key": "event.sequence",
+                      "value": {
+                        "intValue": 7
+                      }
+                    },
+                    {
+                      "key": "prompt.id",
+                      "value": {
+                        "stringValue": "1ea82e23-4361-49a7-8a7c-a4ecd1a474fd"
+                      }
+                    },
+                    {
+                      "key": "response_length",
+                      "value": {
+                        "intValue": 8
+                      }
+                    },
+                    {
+                      "key": "response",
+                      "value": {
+                        "stringValue": "<REDACTED>"
+                      }
+                    },
+                    {
+                      "key": "request_id",
+                      "value": {
+                        "stringValue": "req_spike_4"
+                      }
+                    },
+                    {
+                      "key": "message.uuid",
+                      "value": {
+                        "stringValue": "68f08e65-051b-4890-9c87-63d3ae28573f"
+                      }
+                    },
+                    {
+                      "key": "model",
+                      "value": {
+                        "stringValue": "claude-opus-5-5"
+                      }
+                    },
+                    {
+                      "key": "query_source",
+                      "value": {
+                        "stringValue": "sdk"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 21,
+    "content": "default",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "hearth.machine",
+                "value": {
+                  "stringValue": "ubu2"
+                }
+              },
+              {
+                "key": "host.arch",
+                "value": {
+                  "stringValue": "arm64"
+                }
+              },
+              {
+                "key": "os.type",
+                "value": {
+                  "stringValue": "linux"
+                }
+              },
+              {
+                "key": "os.version",
+                "value": {
+                  "stringValue": "6.1.188"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "claude-code"
+                }
+              },
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "2.1.302"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "com.anthropic.claude_code.events",
+                "version": "2.1.302"
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "1792295254569000000",
+                  "observedTimeUnixNano": "1792295254569000000",
+                  "body": {
+                    "stringValue": "claude_code.tool_decision"
+                  },
+                  "attributes": [
+                    {
+                      "key": "hearth.machine",
+                      "value": {
+                        "stringValue": "ubu2"
+                      }
+                    },
+                    {
+                      "key": "session.id",
+                      "value": {
+                        "stringValue": "91a13017-c49d-4fe3-836e-4b37a6767601"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "2.1.302"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "ssh-session"
+                      }
+                    },
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "tool_decision"
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T03:47:34.568Z"
+                      }
+                    },
+                    {
+                      "key": "event.sequence",
+                      "value": {
+                        "intValue": 5
+                      }
+                    },
+                    {
+                      "key": "prompt.id",
+                      "value": {
+                        "stringValue": "1bcd9091-0406-488b-890c-1eed1e8f6fab"
+                      }
+                    },
+                    {
+                      "key": "decision",
+                      "value": {
+                        "stringValue": "accept"
+                      }
+                    },
+                    {
+                      "key": "source",
+                      "value": {
+                        "stringValue": "config"
+                      }
+                    },
+                    {
+                      "key": "tool_name",
+                      "value": {
+                        "stringValue": "Bash"
+                      }
+                    },
+                    {
+                      "key": "tool_use_id",
+                      "value": {
+                        "stringValue": "toolu_spike_19"
+                      }
+                    },
+                    {
+                      "key": "tool_source",
+                      "value": {
+                        "stringValue": "builtin"
+                      }
+                    },
+                    {
+                      "key": "permission_mode",
+                      "value": {
+                        "stringValue": "default"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 23,
+    "content": "default",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "hearth.machine",
+                "value": {
+                  "stringValue": "ubu2"
+                }
+              },
+              {
+                "key": "host.arch",
+                "value": {
+                  "stringValue": "arm64"
+                }
+              },
+              {
+                "key": "os.type",
+                "value": {
+                  "stringValue": "linux"
+                }
+              },
+              {
+                "key": "os.version",
+                "value": {
+                  "stringValue": "6.1.188"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "claude-code"
+                }
+              },
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "2.1.302"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "com.anthropic.claude_code.events",
+                "version": "2.1.302"
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "1792295265510000000",
+                  "observedTimeUnixNano": "1792295265510000000",
+                  "body": {
+                    "stringValue": "claude_code.tool_result"
+                  },
+                  "attributes": [
+                    {
+                      "key": "hearth.machine",
+                      "value": {
+                        "stringValue": "ubu2"
+                      }
+                    },
+                    {
+                      "key": "session.id",
+                      "value": {
+                        "stringValue": "91a13017-c49d-4fe3-836e-4b37a6767601"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "2.1.302"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "ssh-session"
+                      }
+                    },
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "tool_result"
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T03:47:45.504Z"
+                      }
+                    },
+                    {
+                      "key": "event.sequence",
+                      "value": {
+                        "intValue": 7
+                      }
+                    },
+                    {
+                      "key": "prompt.id",
+                      "value": {
+                        "stringValue": "1bcd9091-0406-488b-890c-1eed1e8f6fab"
+                      }
+                    },
+                    {
+                      "key": "tool_name",
+                      "value": {
+                        "stringValue": "Bash"
+                      }
+                    },
+                    {
+                      "key": "tool_use_id",
+                      "value": {
+                        "stringValue": "toolu_spike_19"
+                      }
+                    },
+                    {
+                      "key": "success",
+                      "value": {
+                        "stringValue": "true"
+                      }
+                    },
+                    {
+                      "key": "duration_ms",
+                      "value": {
+                        "stringValue": "10017"
+                      }
+                    },
+                    {
+                      "key": "tool_input_size_bytes",
+                      "value": {
+                        "stringValue": "119"
+                      }
+                    },
+                    {
+                      "key": "tool_result_size_bytes",
+                      "value": {
+                        "stringValue": "8"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 29,
+    "content": "default",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "hearth.machine",
+                "value": {
+                  "stringValue": "ubu2"
+                }
+              },
+              {
+                "key": "host.arch",
+                "value": {
+                  "stringValue": "arm64"
+                }
+              },
+              {
+                "key": "os.type",
+                "value": {
+                  "stringValue": "linux"
+                }
+              },
+              {
+                "key": "os.version",
+                "value": {
+                  "stringValue": "6.1.188"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "claude-code"
+                }
+              },
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "2.1.302"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "com.anthropic.claude_code.events",
+                "version": "2.1.302"
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "1792295289331000000",
+                  "observedTimeUnixNano": "1792295289331000000",
+                  "body": {
+                    "stringValue": "claude_code.retention_sweep"
+                  },
+                  "attributes": [
+                    {
+                      "key": "hearth.machine",
+                      "value": {
+                        "stringValue": "ubu2"
+                      }
+                    },
+                    {
+                      "key": "session.id",
+                      "value": {
+                        "stringValue": "91a13017-c49d-4fe3-836e-4b37a6767601"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "2.1.302"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "ssh-session"
+                      }
+                    },
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "retention_sweep"
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T03:48:09.329Z"
+                      }
+                    },
+                    {
+                      "key": "event.sequence",
+                      "value": {
+                        "intValue": 11
+                      }
+                    },
+                    {
+                      "key": "prompt.id",
+                      "value": {
+                        "stringValue": "1bcd9091-0406-488b-890c-1eed1e8f6fab"
+                      }
+                    },
+                    {
+                      "key": "result",
+                      "value": {
+                        "stringValue": "complete"
+                      }
+                    },
+                    {
+                      "key": "period_days",
+                      "value": {
+                        "stringValue": "30"
+                      }
+                    },
+                    {
+                      "key": "used_default",
+                      "value": {
+                        "stringValue": "true"
+                      }
+                    },
+                    {
+                      "key": "transcripts_deleted",
+                      "value": {
+                        "stringValue": "0"
+                      }
+                    },
+                    {
+                      "key": "transcripts_exempted_desktop",
+                      "value": {
+                        "stringValue": "0"
+                      }
+                    },
+                    {
+                      "key": "session_files_deleted",
+                      "value": {
+                        "stringValue": "0"
+                      }
+                    },
+                    {
+                      "key": "artifacts_deleted",
+                      "value": {
+                        "stringValue": "0"
+                      }
+                    },
+                    {
+                      "key": "files_retained_fresh",
+                      "value": {
+                        "stringValue": "7"
+                      }
+                    },
+                    {
+                      "key": "files_past_cutoff",
+                      "value": {
+                        "stringValue": "0"
+                      }
+                    },
+                    {
+                      "key": "error_count",
+                      "value": {
+                        "stringValue": "0"
+                      }
+                    },
+                    {
+                      "key": "history_entries_pruned",
+                      "value": {
+                        "stringValue": "0"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 72,
+    "content": "default",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "hearth.machine",
+                "value": {
+                  "stringValue": "ubu2"
+                }
+              },
+              {
+                "key": "host.arch",
+                "value": {
+                  "stringValue": "arm64"
+                }
+              },
+              {
+                "key": "os.type",
+                "value": {
+                  "stringValue": "linux"
+                }
+              },
+              {
+                "key": "os.version",
+                "value": {
+                  "stringValue": "6.1.188"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "claude-code"
+                }
+              },
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "2.1.302"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "com.anthropic.claude_code.events",
+                "version": "2.1.302"
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "1792295593080000000",
+                  "observedTimeUnixNano": "1792295593080000000",
+                  "body": {
+                    "stringValue": "claude_code.api_error"
+                  },
+                  "attributes": [
+                    {
+                      "key": "hearth.machine",
+                      "value": {
+                        "stringValue": "ubu2"
+                      }
+                    },
+                    {
+                      "key": "session.id",
+                      "value": {
+                        "stringValue": "5ebefd46-4d4f-4125-9aff-b49a7cb50fdb"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "2.1.302"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "ssh-session"
+                      }
+                    },
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "api_error"
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T03:53:13.068Z"
+                      }
+                    },
+                    {
+                      "key": "event.sequence",
+                      "value": {
+                        "intValue": 5
+                      }
+                    },
+                    {
+                      "key": "prompt.id",
+                      "value": {
+                        "stringValue": "d3bc12d1-389a-4ed6-8eaa-5a190c38fbe3"
+                      }
+                    },
+                    {
+                      "key": "model",
+                      "value": {
+                        "stringValue": "claude-opus-5-5"
+                      }
+                    },
+                    {
+                      "key": "error",
+                      "value": {
+                        "stringValue": "Hearth: this month's budget is used up (spike)."
+                      }
+                    },
+                    {
+                      "key": "status_code",
+                      "value": {
+                        "intValue": 429
+                      }
+                    },
+                    {
+                      "key": "duration_ms",
+                      "value": {
+                        "intValue": 2829
+                      }
+                    },
+                    {
+                      "key": "attempt",
+                      "value": {
+                        "intValue": 1
+                      }
+                    },
+                    {
+                      "key": "request_id",
+                      "value": {
+                        "stringValue": "req_spike_70"
+                      }
+                    },
+                    {
+                      "key": "speed",
+                      "value": {
+                        "stringValue": "normal"
+                      }
+                    },
+                    {
+                      "key": "query_source",
+                      "value": {
+                        "stringValue": "sdk"
+                      }
+                    },
+                    {
+                      "key": "effort",
+                      "value": {
+                        "stringValue": "medium"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 90,
+    "content": "default",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "0.163.0"
+                }
+              },
+              {
+                "key": "env",
+                "value": {
+                  "stringValue": "dev"
+                }
+              },
+              {
+                "key": "telemetry.sdk.version",
+                "value": {
+                  "stringValue": "0.31.0"
+                }
+              },
+              {
+                "key": "telemetry.sdk.name",
+                "value": {
+                  "stringValue": "opentelemetry"
+                }
+              },
+              {
+                "key": "telemetry.sdk.language",
+                "value": {
+                  "stringValue": "rust"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "codex_exec"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0,
+            "entityRefs": []
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "codex_otel.log_only",
+                "version": "",
+                "attributes": [],
+                "droppedAttributesCount": 0
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "0",
+                  "observedTimeUnixNano": "1792295944711489596",
+                  "severityNumber": 9,
+                  "severityText": "INFO",
+                  "body": null,
+                  "attributes": [
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "codex.api_request"
+                      }
+                    },
+                    {
+                      "key": "duration_ms",
+                      "value": {
+                        "stringValue": "1156"
+                      }
+                    },
+                    {
+                      "key": "http.response.status_code",
+                      "value": {
+                        "intValue": "200"
+                      }
+                    },
+                    {
+                      "key": "success",
+                      "value": {
+                        "boolValue": true
+                      }
+                    },
+                    {
+                      "key": "attempt",
+                      "value": {
+                        "intValue": "0"
+                      }
+                    },
+                    {
+                      "key": "endpoint",
+                      "value": {
+                        "stringValue": "/models"
+                      }
+                    },
+                    {
+                      "key": "auth.header_attached",
+                      "value": {
+                        "boolValue": true
+                      }
+                    },
+                    {
+                      "key": "auth.header_name",
+                      "value": {
+                        "stringValue": "authorization"
+                      }
+                    },
+                    {
+                      "key": "auth.env_openai_api_key_present",
+                      "value": {
+                        "boolValue": false
+                      }
+                    },
+                    {
+                      "key": "auth.env_codex_api_key_present",
+                      "value": {
+                        "boolValue": false
+                      }
+                    },
+                    {
+                      "key": "auth.env_codex_api_key_enabled",
+                      "value": {
+                        "boolValue": false
+                      }
+                    },
+                    {
+                      "key": "auth.env_refresh_token_url_override_present",
+                      "value": {
+                        "boolValue": false
+                      }
+                    },
+                    {
+                      "key": "auth.mode",
+                      "value": {
+                        "stringValue": "ApiKey"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0,
+                  "flags": 0,
+                  "traceId": "",
+                  "spanId": "",
+                  "eventName": "event model-provider/src/models_endpoint.rs:320"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 91,
+    "content": "default",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "0.163.0"
+                }
+              },
+              {
+                "key": "env",
+                "value": {
+                  "stringValue": "dev"
+                }
+              },
+              {
+                "key": "telemetry.sdk.version",
+                "value": {
+                  "stringValue": "0.31.0"
+                }
+              },
+              {
+                "key": "telemetry.sdk.name",
+                "value": {
+                  "stringValue": "opentelemetry"
+                }
+              },
+              {
+                "key": "telemetry.sdk.language",
+                "value": {
+                  "stringValue": "rust"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "codex_exec"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0,
+            "entityRefs": []
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "codex_otel.log_only",
+                "version": "",
+                "attributes": [],
+                "droppedAttributesCount": 0
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "0",
+                  "observedTimeUnixNano": "1792295945277462222",
+                  "severityNumber": 9,
+                  "severityText": "INFO",
+                  "body": null,
+                  "attributes": [
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "codex.conversation_starts"
+                      }
+                    },
+                    {
+                      "key": "provider_name",
+                      "value": {
+                        "stringValue": "Hearth"
+                      }
+                    },
+                    {
+                      "key": "auth.env_openai_api_key_present",
+                      "value": {
+                        "boolValue": false
+                      }
+                    },
+                    {
+                      "key": "auth.env_codex_api_key_present",
+                      "value": {
+                        "boolValue": false
+                      }
+                    },
+                    {
+                      "key": "auth.env_codex_api_key_enabled",
+                      "value": {
+                        "boolValue": true
+                      }
+                    },
+                    {
+                      "key": "auth.env_refresh_token_url_override_present",
+                      "value": {
+                        "boolValue": false
+                      }
+                    },
+                    {
+                      "key": "reasoning_summary",
+                      "value": {
+                        "stringValue": "auto"
+                      }
+                    },
+                    {
+                      "key": "approval_policy",
+                      "value": {
+                        "stringValue": "never"
+                      }
+                    },
+                    {
+                      "key": "sandbox_policy",
+                      "value": {
+                        "stringValue": "read-only"
+                      }
+                    },
+                    {
+                      "key": "mcp_servers",
+                      "value": {
+                        "stringValue": ""
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T03:59:05.274Z"
+                      }
+                    },
+                    {
+                      "key": "conversation.id",
+                      "value": {
+                        "stringValue": "01a14d29-be0b-79a0-9686-29aeefc3f88c"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "0.163.0"
+                      }
+                    },
+                    {
+                      "key": "originator",
+                      "value": {
+                        "stringValue": "codex_exec"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "unknown"
+                      }
+                    },
+                    {
+                      "key": "model",
+                      "value": {
+                        "stringValue": "gpt-5.5"
+                      }
+                    },
+                    {
+                      "key": "slug",
+                      "value": {
+                        "stringValue": "gpt-5.5"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0,
+                  "flags": 0,
+                  "traceId": "",
+                  "spanId": "",
+                  "eventName": "event otel/src/events/session_telemetry.rs:690"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 92,
+    "content": "default",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "0.163.0"
+                }
+              },
+              {
+                "key": "env",
+                "value": {
+                  "stringValue": "dev"
+                }
+              },
+              {
+                "key": "telemetry.sdk.version",
+                "value": {
+                  "stringValue": "0.31.0"
+                }
+              },
+              {
+                "key": "telemetry.sdk.name",
+                "value": {
+                  "stringValue": "opentelemetry"
+                }
+              },
+              {
+                "key": "telemetry.sdk.language",
+                "value": {
+                  "stringValue": "rust"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "codex_exec"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0,
+            "entityRefs": []
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "codex_otel.log_only",
+                "version": "",
+                "attributes": [],
+                "droppedAttributesCount": 0
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "0",
+                  "observedTimeUnixNano": "1792295947303778556",
+                  "severityNumber": 9,
+                  "severityText": "INFO",
+                  "body": null,
+                  "attributes": [
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "codex.startup_phase"
+                      }
+                    },
+                    {
+                      "key": "startup.phase",
+                      "value": {
+                        "stringValue": "thread_start_create_thread"
+                      }
+                    },
+                    {
+                      "key": "startup.status",
+                      "value": {
+                        "stringValue": "ready"
+                      }
+                    },
+                    {
+                      "key": "duration_ms",
+                      "value": {
+                        "stringValue": "3585"
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T03:59:07.302Z"
+                      }
+                    },
+                    {
+                      "key": "conversation.id",
+                      "value": {
+                        "stringValue": "01a14d29-be0b-79a0-9686-29aeefc3f88c"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "0.163.0"
+                      }
+                    },
+                    {
+                      "key": "originator",
+                      "value": {
+                        "stringValue": "codex_exec"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "unknown"
+                      }
+                    },
+                    {
+                      "key": "model",
+                      "value": {
+                        "stringValue": "gpt-5.5"
+                      }
+                    },
+                    {
+                      "key": "slug",
+                      "value": {
+                        "stringValue": "gpt-5.5"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0,
+                  "flags": 0,
+                  "traceId": "",
+                  "spanId": "",
+                  "eventName": "event otel/src/events/session_telemetry.rs:368"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 93,
+    "content": "default",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "0.163.0"
+                }
+              },
+              {
+                "key": "env",
+                "value": {
+                  "stringValue": "dev"
+                }
+              },
+              {
+                "key": "telemetry.sdk.version",
+                "value": {
+                  "stringValue": "0.31.0"
+                }
+              },
+              {
+                "key": "telemetry.sdk.name",
+                "value": {
+                  "stringValue": "opentelemetry"
+                }
+              },
+              {
+                "key": "telemetry.sdk.language",
+                "value": {
+                  "stringValue": "rust"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "codex_exec"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0,
+            "entityRefs": []
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "codex_otel.log_only",
+                "version": "",
+                "attributes": [],
+                "droppedAttributesCount": 0
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "0",
+                  "observedTimeUnixNano": "1792295948404754515",
+                  "severityNumber": 9,
+                  "severityText": "INFO",
+                  "body": null,
+                  "attributes": [
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "codex.user_prompt"
+                      }
+                    },
+                    {
+                      "key": "prompt_length",
+                      "value": {
+                        "stringValue": "6"
+                      }
+                    },
+                    {
+                      "key": "prompt",
+                      "value": {
+                        "stringValue": "[REDACTED]"
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T03:59:08.403Z"
+                      }
+                    },
+                    {
+                      "key": "conversation.id",
+                      "value": {
+                        "stringValue": "01a14d29-be0b-79a0-9686-29aeefc3f88c"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "0.163.0"
+                      }
+                    },
+                    {
+                      "key": "originator",
+                      "value": {
+                        "stringValue": "codex_exec"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "unknown"
+                      }
+                    },
+                    {
+                      "key": "model",
+                      "value": {
+                        "stringValue": "gpt-5.5"
+                      }
+                    },
+                    {
+                      "key": "slug",
+                      "value": {
+                        "stringValue": "gpt-5.5"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0,
+                  "flags": 0,
+                  "traceId": "",
+                  "spanId": "",
+                  "eventName": "event otel/src/events/session_telemetry.rs:1179"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 95,
+    "content": "default",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "0.163.0"
+                }
+              },
+              {
+                "key": "env",
+                "value": {
+                  "stringValue": "dev"
+                }
+              },
+              {
+                "key": "telemetry.sdk.version",
+                "value": {
+                  "stringValue": "0.31.0"
+                }
+              },
+              {
+                "key": "telemetry.sdk.name",
+                "value": {
+                  "stringValue": "opentelemetry"
+                }
+              },
+              {
+                "key": "telemetry.sdk.language",
+                "value": {
+                  "stringValue": "rust"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "codex_exec"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0,
+            "entityRefs": []
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "codex_otel.log_only",
+                "version": "",
+                "attributes": [],
+                "droppedAttributesCount": 0
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "0",
+                  "observedTimeUnixNano": "1792295951174196766",
+                  "severityNumber": 9,
+                  "severityText": "INFO",
+                  "body": null,
+                  "attributes": [
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "codex.sse_event"
+                      }
+                    },
+                    {
+                      "key": "event.kind",
+                      "value": {
+                        "stringValue": "response.created"
+                      }
+                    },
+                    {
+                      "key": "duration_ms",
+                      "value": {
+                        "stringValue": "17"
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T03:59:11.173Z"
+                      }
+                    },
+                    {
+                      "key": "conversation.id",
+                      "value": {
+                        "stringValue": "01a14d29-be0b-79a0-9686-29aeefc3f88c"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "0.163.0"
+                      }
+                    },
+                    {
+                      "key": "originator",
+                      "value": {
+                        "stringValue": "codex_exec"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "unknown"
+                      }
+                    },
+                    {
+                      "key": "model",
+                      "value": {
+                        "stringValue": "gpt-5.5"
+                      }
+                    },
+                    {
+                      "key": "slug",
+                      "value": {
+                        "stringValue": "gpt-5.5"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0,
+                  "flags": 0,
+                  "traceId": "",
+                  "spanId": "",
+                  "eventName": "event otel/src/events/session_telemetry.rs:1068"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 95,
+    "content": "default",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "0.163.0"
+                }
+              },
+              {
+                "key": "env",
+                "value": {
+                  "stringValue": "dev"
+                }
+              },
+              {
+                "key": "telemetry.sdk.version",
+                "value": {
+                  "stringValue": "0.31.0"
+                }
+              },
+              {
+                "key": "telemetry.sdk.name",
+                "value": {
+                  "stringValue": "opentelemetry"
+                }
+              },
+              {
+                "key": "telemetry.sdk.language",
+                "value": {
+                  "stringValue": "rust"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "codex_exec"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0,
+            "entityRefs": []
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "codex_otel.log_only",
+                "version": "",
+                "attributes": [],
+                "droppedAttributesCount": 0
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "0",
+                  "observedTimeUnixNano": "1792295951231868308",
+                  "severityNumber": 9,
+                  "severityText": "INFO",
+                  "body": null,
+                  "attributes": [
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "codex.turn_ttft"
+                      }
+                    },
+                    {
+                      "key": "duration_ms",
+                      "value": {
+                        "stringValue": "2783"
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T03:59:11.230Z"
+                      }
+                    },
+                    {
+                      "key": "conversation.id",
+                      "value": {
+                        "stringValue": "01a14d29-be0b-79a0-9686-29aeefc3f88c"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "0.163.0"
+                      }
+                    },
+                    {
+                      "key": "originator",
+                      "value": {
+                        "stringValue": "codex_exec"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "unknown"
+                      }
+                    },
+                    {
+                      "key": "model",
+                      "value": {
+                        "stringValue": "gpt-5.5"
+                      }
+                    },
+                    {
+                      "key": "slug",
+                      "value": {
+                        "stringValue": "gpt-5.5"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0,
+                  "flags": 0,
+                  "traceId": "",
+                  "spanId": "",
+                  "eventName": "event otel/src/events/session_telemetry.rs:384"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 104,
+    "content": "default",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "0.163.0"
+                }
+              },
+              {
+                "key": "telemetry.sdk.language",
+                "value": {
+                  "stringValue": "rust"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "codex_exec"
+                }
+              },
+              {
+                "key": "env",
+                "value": {
+                  "stringValue": "dev"
+                }
+              },
+              {
+                "key": "telemetry.sdk.version",
+                "value": {
+                  "stringValue": "0.31.0"
+                }
+              },
+              {
+                "key": "telemetry.sdk.name",
+                "value": {
+                  "stringValue": "opentelemetry"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0,
+            "entityRefs": []
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "codex_otel.log_only",
+                "version": "",
+                "attributes": [],
+                "droppedAttributesCount": 0
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "0",
+                  "observedTimeUnixNano": "1792295981692925614",
+                  "severityNumber": 9,
+                  "severityText": "INFO",
+                  "body": null,
+                  "attributes": [
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "codex.tool_decision"
+                      }
+                    },
+                    {
+                      "key": "tool_name",
+                      "value": {
+                        "stringValue": "exec_command"
+                      }
+                    },
+                    {
+                      "key": "tool_namespace",
+                      "value": {
+                        "stringValue": "functions"
+                      }
+                    },
+                    {
+                      "key": "call_id",
+                      "value": {
+                        "stringValue": "call_spike_103"
+                      }
+                    },
+                    {
+                      "key": "decision",
+                      "value": {
+                        "stringValue": "approved"
+                      }
+                    },
+                    {
+                      "key": "source",
+                      "value": {
+                        "stringValue": "Config"
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T03:59:41.692Z"
+                      }
+                    },
+                    {
+                      "key": "conversation.id",
+                      "value": {
+                        "stringValue": "01a14d2a-4700-77d2-98be-9d0a981f6401"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "0.163.0"
+                      }
+                    },
+                    {
+                      "key": "originator",
+                      "value": {
+                        "stringValue": "codex_exec"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "unknown"
+                      }
+                    },
+                    {
+                      "key": "model",
+                      "value": {
+                        "stringValue": "gpt-5.5"
+                      }
+                    },
+                    {
+                      "key": "slug",
+                      "value": {
+                        "stringValue": "gpt-5.5"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0,
+                  "flags": 0,
+                  "traceId": "",
+                  "spanId": "",
+                  "eventName": "event otel/src/events/session_telemetry.rs:1204"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 105,
+    "content": "default",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "0.163.0"
+                }
+              },
+              {
+                "key": "telemetry.sdk.language",
+                "value": {
+                  "stringValue": "rust"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "codex_exec"
+                }
+              },
+              {
+                "key": "env",
+                "value": {
+                  "stringValue": "dev"
+                }
+              },
+              {
+                "key": "telemetry.sdk.version",
+                "value": {
+                  "stringValue": "0.31.0"
+                }
+              },
+              {
+                "key": "telemetry.sdk.name",
+                "value": {
+                  "stringValue": "opentelemetry"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0,
+            "entityRefs": []
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "codex_otel.log_only",
+                "version": "",
+                "attributes": [],
+                "droppedAttributesCount": 0
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "0",
+                  "observedTimeUnixNano": "1792295982511210864",
+                  "severityNumber": 9,
+                  "severityText": "INFO",
+                  "body": null,
+                  "attributes": [
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "codex.tool_result"
+                      }
+                    },
+                    {
+                      "key": "tool_result_seq",
+                      "value": {
+                        "intValue": "1"
+                      }
+                    },
+                    {
+                      "key": "tool_name",
+                      "value": {
+                        "stringValue": "exec_command"
+                      }
+                    },
+                    {
+                      "key": "tool_namespace",
+                      "value": {
+                        "stringValue": "functions"
+                      }
+                    },
+                    {
+                      "key": "call_id",
+                      "value": {
+                        "stringValue": "call_spike_103"
+                      }
+                    },
+                    {
+                      "key": "duration_ms",
+                      "value": {
+                        "stringValue": "905"
+                      }
+                    },
+                    {
+                      "key": "success",
+                      "value": {
+                        "stringValue": "true"
+                      }
+                    },
+                    {
+                      "key": "output_truncated",
+                      "value": {
+                        "boolValue": false
+                      }
+                    },
+                    {
+                      "key": "agent_name",
+                      "value": {
+                        "stringValue": "/root"
+                      }
+                    },
+                    {
+                      "key": "arguments",
+                      "value": {
+                        "stringValue": "{\"cmd\": \"echo spike-ok > /tmp/spike-codex.txt && cat /tmp/spike-codex.txt\"}"
+                      }
+                    },
+                    {
+                      "key": "output",
+                      "value": {
+                        "stringValue": "Chunk ID: b6da56\nWall time: 0.0000 seconds\nProcess exited with code 101\nOriginal token count: 73\nOutput:\n\nthread 'main' (585) panicked at linux-sandbox/src/launcher.rs:60:13:\nbubblewrap is unavailable: no system bwrap was found on PATH and no bundled codex-resources/bwrap binary was found next to the Codex executable\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n"
+                      }
+                    },
+                    {
+                      "key": "mcp_server",
+                      "value": {
+                        "stringValue": ""
+                      }
+                    },
+                    {
+                      "key": "mcp_server_origin",
+                      "value": {
+                        "stringValue": ""
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T03:59:42.509Z"
+                      }
+                    },
+                    {
+                      "key": "conversation.id",
+                      "value": {
+                        "stringValue": "01a14d2a-4700-77d2-98be-9d0a981f6401"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "0.163.0"
+                      }
+                    },
+                    {
+                      "key": "originator",
+                      "value": {
+                        "stringValue": "codex_exec"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "unknown"
+                      }
+                    },
+                    {
+                      "key": "model",
+                      "value": {
+                        "stringValue": "gpt-5.5"
+                      }
+                    },
+                    {
+                      "key": "slug",
+                      "value": {
+                        "stringValue": "gpt-5.5"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0,
+                  "flags": 0,
+                  "traceId": "",
+                  "spanId": "",
+                  "eventName": "event otel/src/tool_result.rs:54"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 115,
+    "content": "default",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "telemetry.sdk.version",
+                "value": {
+                  "stringValue": "0.31.0"
+                }
+              },
+              {
+                "key": "telemetry.sdk.language",
+                "value": {
+                  "stringValue": "rust"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "codex_exec"
+                }
+              },
+              {
+                "key": "telemetry.sdk.name",
+                "value": {
+                  "stringValue": "opentelemetry"
+                }
+              },
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "0.163.0"
+                }
+              },
+              {
+                "key": "env",
+                "value": {
+                  "stringValue": "dev"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0,
+            "entityRefs": []
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "codex_otel.log_only",
+                "version": "",
+                "attributes": [],
+                "droppedAttributesCount": 0
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "0",
+                  "observedTimeUnixNano": "1792296002396644957",
+                  "severityNumber": 9,
+                  "severityText": "INFO",
+                  "body": null,
+                  "attributes": [
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "codex.auth_recovery"
+                      }
+                    },
+                    {
+                      "key": "auth.mode",
+                      "value": {
+                        "stringValue": "external"
+                      }
+                    },
+                    {
+                      "key": "auth.step",
+                      "value": {
+                        "stringValue": "external_refresh"
+                      }
+                    },
+                    {
+                      "key": "auth.outcome",
+                      "value": {
+                        "stringValue": "recovery_succeeded"
+                      }
+                    },
+                    {
+                      "key": "auth.state_changed",
+                      "value": {
+                        "boolValue": true
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T04:00:02.394Z"
+                      }
+                    },
+                    {
+                      "key": "conversation.id",
+                      "value": {
+                        "stringValue": "01a14d2a-97ba-70f2-91e5-e01698a17291"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "0.163.0"
+                      }
+                    },
+                    {
+                      "key": "originator",
+                      "value": {
+                        "stringValue": "codex_exec"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "unknown"
+                      }
+                    },
+                    {
+                      "key": "model",
+                      "value": {
+                        "stringValue": "gpt-5.5"
+                      }
+                    },
+                    {
+                      "key": "slug",
+                      "value": {
+                        "stringValue": "gpt-5.5"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0,
+                  "flags": 0,
+                  "traceId": "",
+                  "spanId": "",
+                  "eventName": "event otel/src/events/session_telemetry.rs:927"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 184,
+    "content": "visible",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "hearth.machine",
+                "value": {
+                  "stringValue": "ubu2"
+                }
+              },
+              {
+                "key": "host.arch",
+                "value": {
+                  "stringValue": "arm64"
+                }
+              },
+              {
+                "key": "os.type",
+                "value": {
+                  "stringValue": "linux"
+                }
+              },
+              {
+                "key": "os.version",
+                "value": {
+                  "stringValue": "6.1.188"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "claude-code"
+                }
+              },
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "2.1.302"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "com.anthropic.claude_code.events",
+                "version": "2.1.302"
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "1792296427442000000",
+                  "observedTimeUnixNano": "1792296427442000000",
+                  "body": {
+                    "stringValue": "claude_code.user_prompt"
+                  },
+                  "attributes": [
+                    {
+                      "key": "hearth.machine",
+                      "value": {
+                        "stringValue": "ubu2"
+                      }
+                    },
+                    {
+                      "key": "session.id",
+                      "value": {
+                        "stringValue": "1f294e6c-5663-4427-8bdd-d33589dbbf44"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "2.1.302"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "ssh-session"
+                      }
+                    },
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "user_prompt"
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T04:07:07.441Z"
+                      }
+                    },
+                    {
+                      "key": "event.sequence",
+                      "value": {
+                        "intValue": 4
+                      }
+                    },
+                    {
+                      "key": "prompt.id",
+                      "value": {
+                        "stringValue": "17eccd15-5ef2-446c-a7e4-652f6b8c67d3"
+                      }
+                    },
+                    {
+                      "key": "prompt_length",
+                      "value": {
+                        "stringValue": "43"
+                      }
+                    },
+                    {
+                      "key": "prompt",
+                      "value": {
+                        "stringValue": "SPIKE_TOOL SPIKE_CONTENT expiry and content"
+                      }
+                    },
+                    {
+                      "key": "prompt_text",
+                      "value": {
+                        "stringValue": "SPIKE_TOOL SPIKE_CONTENT expiry and content"
+                      }
+                    },
+                    {
+                      "key": "message.uuid",
+                      "value": {
+                        "stringValue": "cb012f79-7862-4ff6-a68e-2c46fae87728"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 187,
+    "content": "tool-input",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "hearth.machine",
+                "value": {
+                  "stringValue": "ubu2"
+                }
+              },
+              {
+                "key": "host.arch",
+                "value": {
+                  "stringValue": "arm64"
+                }
+              },
+              {
+                "key": "os.type",
+                "value": {
+                  "stringValue": "linux"
+                }
+              },
+              {
+                "key": "os.version",
+                "value": {
+                  "stringValue": "6.1.188"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "claude-code"
+                }
+              },
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "2.1.302"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "com.anthropic.claude_code.events",
+                "version": "2.1.302"
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "1792296471598000000",
+                  "observedTimeUnixNano": "1792296471598000000",
+                  "body": {
+                    "stringValue": "claude_code.tool_result"
+                  },
+                  "attributes": [
+                    {
+                      "key": "hearth.machine",
+                      "value": {
+                        "stringValue": "ubu2"
+                      }
+                    },
+                    {
+                      "key": "session.id",
+                      "value": {
+                        "stringValue": "1f294e6c-5663-4427-8bdd-d33589dbbf44"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "2.1.302"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "ssh-session"
+                      }
+                    },
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "tool_result"
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T04:07:51.591Z"
+                      }
+                    },
+                    {
+                      "key": "event.sequence",
+                      "value": {
+                        "intValue": 7
+                      }
+                    },
+                    {
+                      "key": "prompt.id",
+                      "value": {
+                        "stringValue": "17eccd15-5ef2-446c-a7e4-652f6b8c67d3"
+                      }
+                    },
+                    {
+                      "key": "tool_name",
+                      "value": {
+                        "stringValue": "Bash"
+                      }
+                    },
+                    {
+                      "key": "tool_use_id",
+                      "value": {
+                        "stringValue": "toolu_spike_183"
+                      }
+                    },
+                    {
+                      "key": "success",
+                      "value": {
+                        "stringValue": "true"
+                      }
+                    },
+                    {
+                      "key": "duration_ms",
+                      "value": {
+                        "stringValue": "9585"
+                      }
+                    },
+                    {
+                      "key": "tool_parameters",
+                      "value": {
+                        "stringValue": "{\"bash_command\":\"echo\",\"full_command\":\"echo spike-ok > /tmp/spike-claude.txt && cat /tmp/spike-claude.txt\",\"description\":\"Write the spike marker\"}"
+                      }
+                    },
+                    {
+                      "key": "tool_input",
+                      "value": {
+                        "stringValue": "{\"command\":\"echo spike-ok > /tmp/spike-claude.txt && cat /tmp/spike-claude.txt\",\"description\":\"Write the spike marker\"}"
+                      }
+                    },
+                    {
+                      "key": "tool_input_size_bytes",
+                      "value": {
+                        "stringValue": "119"
+                      }
+                    },
+                    {
+                      "key": "tool_result_size_bytes",
+                      "value": {
+                        "stringValue": "8"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "source_otlp_seq": 200,
+    "content": "visible",
+    "json": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "telemetry.sdk.language",
+                "value": {
+                  "stringValue": "rust"
+                }
+              },
+              {
+                "key": "service.version",
+                "value": {
+                  "stringValue": "0.163.0"
+                }
+              },
+              {
+                "key": "telemetry.sdk.name",
+                "value": {
+                  "stringValue": "opentelemetry"
+                }
+              },
+              {
+                "key": "telemetry.sdk.version",
+                "value": {
+                  "stringValue": "0.31.0"
+                }
+              },
+              {
+                "key": "env",
+                "value": {
+                  "stringValue": "dev"
+                }
+              },
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "codex_exec"
+                }
+              }
+            ],
+            "droppedAttributesCount": 0,
+            "entityRefs": []
+          },
+          "scopeLogs": [
+            {
+              "scope": {
+                "name": "codex_otel.log_only",
+                "version": "",
+                "attributes": [],
+                "droppedAttributesCount": 0
+              },
+              "logRecords": [
+                {
+                  "timeUnixNano": "0",
+                  "observedTimeUnixNano": "1792296579107955307",
+                  "severityNumber": 9,
+                  "severityText": "INFO",
+                  "body": null,
+                  "attributes": [
+                    {
+                      "key": "event.name",
+                      "value": {
+                        "stringValue": "codex.user_prompt"
+                      }
+                    },
+                    {
+                      "key": "prompt_length",
+                      "value": {
+                        "stringValue": "28"
+                      }
+                    },
+                    {
+                      "key": "prompt",
+                      "value": {
+                        "stringValue": "SPIKE_CONTENT system enabled"
+                      }
+                    },
+                    {
+                      "key": "event.timestamp",
+                      "value": {
+                        "stringValue": "2026-10-18T04:09:39.106Z"
+                      }
+                    },
+                    {
+                      "key": "conversation.id",
+                      "value": {
+                        "stringValue": "01a14d33-4a8e-71d0-9bf7-f8807630ad4a"
+                      }
+                    },
+                    {
+                      "key": "app.version",
+                      "value": {
+                        "stringValue": "0.163.0"
+                      }
+                    },
+                    {
+                      "key": "originator",
+                      "value": {
+                        "stringValue": "codex_exec"
+                      }
+                    },
+                    {
+                      "key": "terminal.type",
+                      "value": {
+                        "stringValue": "unknown"
+                      }
+                    },
+                    {
+                      "key": "model",
+                      "value": {
+                        "stringValue": "gpt-5.5"
+                      }
+                    },
+                    {
+                      "key": "slug",
+                      "value": {
+                        "stringValue": "gpt-5.5"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0,
+                  "flags": 0,
+                  "traceId": "",
+                  "spanId": "",
+                  "eventName": "event otel/src/events/session_telemetry.rs:1179"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,92 @@
+[
+  {
+    "name": "anthropic-budget",
+    "origin": "synthetic stub exercise; not a CLI capture",
+    "path": "/v1/messages?beta=true",
+    "request_headers": {
+      "Content-Type": "application/json",
+      "session-id": "fixture-anthropic-budget"
+    },
+    "request_json": {
+      "model": "claude-spike",
+      "stream": true,
+      "max_tokens": 7,
+      "messages": [
+        {
+          "role": "user",
+          "content": "SPIKE_429 fixture"
+        }
+      ]
+    },
+    "request_body_hex": "7b226d6f64656c223a2022636c617564652d7370696b65222c202273747265616d223a20747275652c20226d61785f746f6b656e73223a20372c20226d65737361676573223a205b7b22726f6c65223a202275736572222c2022636f6e74656e74223a20225350494b455f3432392066697874757265227d5d7d",
+    "response_status": 429,
+    "response_headers": {
+      "Server": "BaseHTTP/0.6 Python/3.12.3",
+      "Date": "Sun, 18 Oct 2026 04:10:37 GMT",
+      "Content-Type": "application/json",
+      "Content-Length": "118",
+      "x-should-retry": "false",
+      "request-id": "req_spike_203"
+    },
+    "response_body": "{\"type\": \"error\", \"error\": {\"type\": \"rate_limit_error\", \"message\": \"Hearth: this month's budget is used up (spike).\"}}"
+  },
+  {
+    "name": "count-tokens-unsupported",
+    "origin": "synthetic stub exercise; not a CLI capture",
+    "path": "/v1/messages/count_tokens",
+    "request_headers": {
+      "Content-Type": "application/json",
+      "session-id": "fixture-count-tokens-unsupported"
+    },
+    "request_json": {
+      "model": "claude-spike",
+      "messages": [
+        {
+          "role": "user",
+          "content": "count fixture"
+        }
+      ]
+    },
+    "request_body_hex": "7b226d6f64656c223a2022636c617564652d7370696b65222c20226d65737361676573223a205b7b22726f6c65223a202275736572222c2022636f6e74656e74223a2022636f756e742066697874757265227d5d7d",
+    "response_status": 404,
+    "response_headers": {
+      "Server": "BaseHTTP/0.6 Python/3.12.3",
+      "Date": "Sun, 18 Oct 2026 04:10:37 GMT",
+      "Content-Type": "application/json",
+      "Content-Length": "96"
+    },
+    "response_body": "{\"type\": \"error\", \"error\": {\"type\": \"not_found_error\", \"message\": \"count_tokens is not served\"}}"
+  },
+  {
+    "name": "responses-zstd-synthetic",
+    "origin": "synthetic stub exercise; not a CLI capture",
+    "path": "/v1/responses",
+    "request_headers": {
+      "Content-Type": "application/json",
+      "session-id": "fixture-responses-zstd-synthetic",
+      "Content-Encoding": "zstd"
+    },
+    "request_json": {
+      "model": "gpt-5.5",
+      "stream": true,
+      "input": [
+        {
+          "role": "user",
+          "content": "synthetic zstd fixture"
+        }
+      ],
+      "store": false
+    },
+    "request_body_hex": "28b52ffd04581503001247161990b739d058756531a3cdb6f83b1bfbb9eb2c86de9874fd3107cd5932929e8f4bd0f8d8b2809222c90e3d509e90cac0dc73aaa75a877b8c67cd3d3f2d3413e839dba2907bde307b568c6332f7b80014442e03f79c8e2cc54c010065258428c8da6c6b",
+    "response_status": 200,
+    "response_headers": {
+      "Server": "BaseHTTP/0.6 Python/3.12.3",
+      "Date": "Sun, 18 Oct 2026 04:10:37 GMT",
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      "Connection": "close",
+      "x-request-id": "req_spike_205"
+    },
+    "response_body": "event: response.created\ndata: {\"type\": \"response.created\", \"sequence_number\": 0, \"response\": {\"id\": \"resp_spike_205\", \"object\": \"response\", \"created_at\": 1792296637, \"model\": \"gpt-5.5\", \"status\": \"in_progress\", \"output\": []}}\n\nevent: response.output_item.added\ndata: {\"type\": \"response.output_item.added\", \"sequence_number\": 1, \"output_index\": 0, \"item\": {\"type\": \"message\", \"id\": \"msg_spike_205\", \"role\": \"assistant\", \"status\": \"in_progress\", \"content\": []}}\n\nevent: response.output_text.delta\ndata: {\"type\": \"response.output_text.delta\", \"sequence_number\": 2, \"item_id\": \"msg_spike_205\", \"output_index\": 0, \"content_index\": 0, \"delta\": \"spike ok\"}\n\nevent: response.output_item.done\ndata: {\"type\": \"response.output_item.done\", \"sequence_number\": 4, \"output_index\": 0, \"item\": {\"type\": \"message\", \"id\": \"msg_spike_205\", \"role\": \"assistant\", \"status\": \"completed\", \"content\": [{\"type\": \"output_text\", \"text\": \"spike ok\", \"annotations\": []}]}}\n\nevent: response.completed\ndata: {\"type\": \"response.completed\", \"sequence_number\": 5, \"response\": {\"id\": \"resp_spike_205\", \"object\": \"response\", \"created_at\": 1792296637, \"model\": \"gpt-5.5\", \"status\": \"completed\", \"output\": [{\"type\": \"message\", \"id\": \"msg_spike_205\", \"role\": \"assistant\", \"status\": \"completed\", \"content\": [{\"type\": \"output_text\", \"text\": \"spike ok\", \"annotations\": []}]}], \"usage\": {\"input_tokens\": 29, \"input_tokens_details\": {\"cached_tokens\": 0}, \"output_tokens\": 7, \"output_tokens_details\": {\"reasoning_tokens\": 0}, \"total_tokens\": 36}}}\n\n"
+  }
+]

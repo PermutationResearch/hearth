@@ -267,9 +267,9 @@ Journals, the audit log and ledgers are append-only, enforced by triggers. **Not
 
 **Five approaches were compared:** the gateway, the CLIs' built-in OpenTelemetry, agent-trace hooks, Hearth's own managed hooks, and transcript import. The approved decisions:
 - **AS-D1:** two layers.
-  - **The gateway ledger** is the source of truth for tokens and cost. It also records each CLI's session id: Claude Code sends `x-claude-code-session-id`, and Codex's source shows `session-id` and `thread-id` headers, to confirm in the spike.
+  - **The gateway ledger** is the source of truth for tokens and cost. It also records each CLI's session id: Claude Code sends `x-claude-code-session-id`; piece 0 also confirms Codex's `session-id` and `thread-id` headers.
   - **The CLIs' built-in OTel** goes to a small OTLP/HTTP receiver in `hearth-control`, and records the session's structure: prompts as lengths, tool calls with duration, success and decision, errors, subagents, commits and lines changed.
-  - **The join** between the two uses Claude Code's `client_request_id`, which the CLI also sends as the `x-client-request-id` header. The docs say it is first-party only, so the spike checks it, with `request_id` as the fallback.
+  - **The join**, confirmed in [piece 0](plans/slice-3-piece-0-findings.md), uses Claude Code's `api_request.request_id` and the provider's `request-id` response header. The custom gateway receives no Claude `x-client-request-id`. Codex's same-named header is a session UUID, not a per-call identifier.
   - **agent-trace is rejected:** it records no tokens or model calls for either CLI, cuts tool output at 1,000 characters, and needs Python plus opt-out product telemetry. **No hooks** either.
 - **AS-D2:** content is off by default, at three team levels: `none`, `prompts`, `prompts_and_tool_input`.
 - **AS-D3:** visibility follows threads (every editor of the machine), and the SSH login banner says what is recorded.
@@ -316,7 +316,7 @@ Journals, the audit log and ledgers are append-only, enforced by triggers. **Not
   - Never rewrite bodies (the thinking-binding check fails), and keep `cache_control` intact.
   - Return upstream errors verbatim, with integer `retry-after`.
   - The client retries 429s up to 10 times.
-- **Auth.** `apiKeyHelper` is a script whose output is cached for 5 minutes by default (`CLAUDE_CODE_API_KEY_HELPER_TTL_MS`). It re-runs on a 401 or 403, and before a request if the cached JWT has expired (v2.1.246+). That fits 5-minute grants.
+- **Auth.** `apiKeyHelper` is a script whose output is cached for 5 minutes by default (`CLAUDE_CODE_API_KEY_HELPER_TTL_MS`). Piece 0 confirmed recovery after a 401 but did not establish automatic JWT-expiry refresh. Explicitly keep the helper cache lifetime below the grant's remaining lifetime and retain gateway expiry enforcement.
 - **Lock-down** (`/etc/claude-code/managed-settings.json` or `managed-settings.d/*.json`):
   - managed `env.ANTHROPIC_BASE_URL`, plus `"allowedProviders": ["customEndpoint"]` (v2.1.285+), plus a managed `apiKeyHelper`;
   - **do not use `forceLoginMethod` or `forceLoginOrgUUID`**: they block gateway credentials;
@@ -341,13 +341,13 @@ Journals, the audit log and ledgers are append-only, enforced by triggers. **Not
 - **Wire.**
   - `POST {base}/responses`, with `store` hard-coded false and the full history sent each turn on the HTTP path (no `previous_response_id`). Also `GET {base}/models?client_version=…`.
   - **Session headers** (source): `session-id`, `thread-id`, and `x-client-request-id`. Note that the last one carries the *thread* id, unlike Claude Code's per-request UUID.
-  - Also `x-openai-subagent`, an echoed `x-codex-turn-state`, and `client_metadata` in the body. The body may be zstd-compressed (unverified).
+  - Also `x-openai-subagent`, an echoed `x-codex-turn-state`, and `client_metadata` in the body. The tested custom-provider path sent uncompressed bodies; pinned source gates zstd on Codex-backend auth and the OpenAI provider. The compressed fixture is synthetic.
 - **Lock-down.**
   - `/etc/codex/requirements.toml`: `allowed_login_methods = ["api"]` forbids ChatGPT login.
-    - The source also has `model_provider` and `model_providers` requirements keys, which pin the provider; the docs omit them, so verify them live.
+    - Piece 0 confirmed the source's `model_provider` and `model_providers` requirements keys pin both selection and provider definitions against conflicting CLI/managed defaults.
     - `/etc/codex/managed_config.toml` holds the provider, `[otel]` with `metrics_exporter = "none"` (the default `statsig` exporter sends to OpenAI), `[feedback] enabled = false` and `check_for_update_on_startup = false`.
-    - **Do not set `[analytics] enabled = false`.** Codex's config reference says it also disables custom OTLP exporters, which would silence agent sessions.
-  - Whether these are enforced outside an Enterprise workspace is unverified.
+    - **Set `[analytics] enabled = false`.** The pinned schema and piece 0 confirm custom OTLP logs still export. A separate `POST /v1/analytics/codex/turn-costs` lookup still reaches the custom gateway.
+  - Piece 0 confirmed provider requirements, login restrictions, and managed OTel content/exporter settings without an Enterprise login.
   - The real backstop is that guests have no route anywhere but the gateway.
 - **Install.**
   - npm `@openai/codex@0.163.0` (Apache-2.0).

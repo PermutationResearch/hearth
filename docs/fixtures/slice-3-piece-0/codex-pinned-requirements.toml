@@ -1,0 +1,10 @@
+allowed_login_methods = ["api"]
+model_provider = "hearth"
+[model_providers.hearth]
+name = "Hearth"
+base_url = "http://172.30.0.5:8790/v1"
+wire_api = "responses"
+[model_providers.hearth.auth]
+command = "/usr/local/bin/hearth-token"
+args = ["openai"]
+refresh_interval_ms = 1

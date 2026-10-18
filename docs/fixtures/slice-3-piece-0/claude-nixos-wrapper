@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /nix/store/y8g2m8zha8fdwd6klf3jngqndf9nv9j2-glibc-2.42-100/lib/ld-linux-aarch64.so.1 --library-path /nix/store/y8g2m8zha8fdwd6klf3jngqndf9nv9j2-glibc-2.42-100/lib /usr/local/bin/claude.bin "$@"
