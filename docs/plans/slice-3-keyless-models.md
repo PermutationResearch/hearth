@@ -57,7 +57,7 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
     - and created just in time when a newly granted person first connects to a running machine. When it mints that person's certificate, the control plane asks `hearth-guestd` over the host-to-guest vsock channel to create the account, so nobody waits for a restart. Access ends with the person's last five-minute certificate, and the account is locked at the next start;
   - root only through `sudo`, granted per machine by its owner;
   - the token helper's uid is read with `SO_PEERCRED` and mapped to the person.
-  - Piece 2 carries this, and smoke-ssh and smoke-console move to non-root logins.
+  - Piece 1 carries the accounts written at start, so attribution is settled before any transport or grant work. Piece 2 adds the just-in-time path, which needs vsock. smoke-ssh and smoke-console move to non-root logins.
 
 **K-D2 (approved 2026-10-17). Transport: vsock, with a small guest daemon. Not a listener on the TAP address.**
 - **The host side.** Each machine gets a vsock device before boot, through `PUT /vsock`. The control plane binds that machine's host sockets, `<uds_path>_<port>`, when the machine starts.
@@ -195,16 +195,20 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
      - which subscription-token prefixes to refuse.
    - **Output:** a findings note and redacted fixtures.
    - **Gate:** any finding that breaks a decision brings that decision back to you before piece 1.
-1. **Transport and grants:**
+1. **People on machines (K-D1 B), first, so every later piece has a person to attribute to:**
+   - the start-time mount step;
+   - personal principals `u-<user id>` in certificates;
+   - accounts and home directories written at every start from the machine's grants;
+   - the per-machine `sudo` choice;
+   - `machine_accounts` (in migration 0016, moved forward).
+   - smoke-ssh and smoke-console updated for non-root logins.
+   - Red proofs: a person without a grant has no account after a start; a revoked person's account is locked; a clone keeps no one's principal.
+2. **Transport and grants:**
    - Firecracker's vsock device, and host listeners bound at start;
    - `hearth-guestd` (bridge plus metadata socket with peer uid) and `hearth-token`;
-   - the JWT grants (K-D3) and the start-time mount step.
-   - Red proofs: an expired grant, the wrong `aud`, a grant for another machine on this socket, a person who lost access, and an unmapped uid.
-2. **People on machines (K-D1 as you choose it).** For B:
-   - personal principals in certificates;
-   - accounts and home directories written at start from the machine's grants;
-   - the per-machine `sudo` choice;
-   - smoke-ssh and smoke-console updated for non-root logins.
+   - the JWT grants (K-D3);
+   - just-in-time accounts over the host-to-guest channel.
+   - Red proofs: an expired grant, the wrong `aud`, a grant for another machine on this socket, a person who lost access, uid 0, and an unmapped uid.
 3. **The gateway:**
    - the Anthropic pass-through, then Responses, then self-hosted routes;
    - metering;
@@ -248,6 +252,7 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
 | Shared-machine attribution can be forged by root | Stated in K-D1. Option B makes root opt-in per machine |
 | NixOS is not a listed Claude Code platform | Piece 0 runs it. Fallback: Ubuntu-only Claude Code until it does |
 | x86_64 never built | This slice is proven on aarch64 like the others; x86_64 stays a known gap |
+| Self-hosting makes the operator own the isolation that a hosted product's team would own | Keep what must hold small and checked by smoke on every image build: no route out of the guest, no key or token on the disk, five-minute grants bound to one machine's socket, two small static guest binaries, and lock-down files the host rewrites at every start |
 
 ## Not in this plan
 
