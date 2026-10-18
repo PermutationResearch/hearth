@@ -110,7 +110,7 @@ Sending a multi-command script through `bash -s` allowed SSH to consume its rema
 
 ## Verification and cleanup
 
-**Passed:** the saved fixture validator checks 20 selected request captures and 21 OTel examples: Claude provider-request/session joins, Codex session headers, default/enabled content, SSE usage/function calls, error shapes, synthetic zstd round trip, all three vsock exchanges, the NixOS tool result, and selected probe outputs. Python compilation and shell syntax checks passed for the saved harness. `git diff --check` passed.
+**Passed:** the saved fixture validator checks 20 selected request captures and 21 OTel examples: Claude provider-request/session joins, Codex session headers, default/enabled content, SSE usage/function calls, error shapes, synthetic zstd round trip, all three vsock exchanges, the NixOS tool result, and selected probe outputs. Python compilation and shell syntax checks passed for the saved harness. The initial staged whitespace check failed on raw serial-log carriage returns/trailing spaces; saved log/version text was normalized, and the subsequent staged check passed. Raw recordings were preserved unchanged.
 
 ```sh
 python3 docs/fixtures/slice-3-piece-0/validate-fixtures.py docs/fixtures/slice-3-piece-0

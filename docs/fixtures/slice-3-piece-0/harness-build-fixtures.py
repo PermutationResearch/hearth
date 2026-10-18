@@ -92,4 +92,8 @@ shutil.copy2(__file__, dest/'harness-build-fixtures.py')
 harness=dest/'harness';harness.mkdir(exist_ok=True)
 for name in ('gateway.py','probe.sh','claude-managed.py','codex-config.sh','hearth-token','vsock-probe.py','stub-fixtures.py','ubuntu-next.sh','ubuntu-final.sh','ubuntu-content-system.sh','nixos-setup.sh','nixos-run.sh'):
  if (src/name).exists():shutil.copy2(src/name,harness/name)
+# Saved console/version text uses LF and has no trailing whitespace; raw files stay untouched.
+for name in ('nixos-first-boot-timeout.log','nixos-versions.out'):
+ p=dest/name
+ if p.exists():p.write_text('\n'.join(line.rstrip() for line in p.read_text().splitlines()).rstrip()+'\n')
 print(json.dumps({'requests':len(requests),'event_examples':len(events),'probes':len(probes)}))

@@ -39,7 +39,7 @@
 [    0.000000] CPU features: detected: Spectre-v4
 [    0.000000] CPU features: detected: Spectre-BHB
 [    0.000000] alternatives: applying boot alternatives
-[    0.000000] Fallback order for Node 0: 0 
+[    0.000000] Fallback order for Node 0: 0
 [    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 386568
 [    0.000000] Policy zone: DMA
 [    0.000000] Kernel command line: console=ttyS0 reboot=k panic=1 pci=off root=/dev/vda rw earlycon=uart,mmio,0x40002000
@@ -137,8 +137,8 @@
 [    1.667685] HugeTLB: registered 64.0 KiB page size, pre-allocated 0 pages
 [    1.674920] HugeTLB: 0 KiB vmemmap can be freed for a 64.0 KiB page
 [    1.846872] ACPI: Interpreter disabled.
-[    1.854179] iommu: Default domain type: Translated 
-[    1.860444] iommu: DMA domain TLB invalidation policy: strict mode 
+[    1.854179] iommu: Default domain type: Translated
+[    1.860444] iommu: DMA domain TLB invalidation policy: strict mode
 [    1.955481] SCSI subsystem initialized
 [    1.968375] pps_core: LinuxPPS API ver. 1 registered
 [    1.975920] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
@@ -243,127 +243,202 @@ starting systemd...
 [   39.607495] systemd[1]: Detected architecture arm64.
 
 [0;1;39mWelcome to [0m[0;38;2;126;186;228mNixOS 26.05 (Yarara)[0m[0;1;39m![0m
-
+
+
 [   40.045090] systemd[1]: Hostname set to <nixspike>.
 ]3008;start=64320b0cba3243659b3fb3f62ec602a9;user=root;hostname=nixspike;machineid=aa6e18d04b7cbefd5013917468e9df05;bootid=27596ac96a6a4daf8719fdc4f317cbc0;pid=1;comm=systemd;type=boot\[   42.475578] systemd[1]: bpf-restrict-fs: BPF LSM hook not enabled in the kernel, BPF LSM not supported.
 [   53.177254] systemd[1]: Queued start job for default target Multi-User System.
 [   53.765948] systemd[1]: Created slice Slice /system/getty.
-[[0;32m  OK  [0m] Created slice [0;1;39mSlice /system/getty[0m.
+[[0;32m  OK  [0m] Created slice [0;1;39mSlice /system/getty[0m.
+
 [   53.886255] systemd[1]: Created slice Slice /system/modprobe.
-[[0;32m  OK  [0m] Created slice [0;1;39mSlice /system/modprobe[0m.
+[[0;32m  OK  [0m] Created slice [0;1;39mSlice /system/modprobe[0m.
+
 [   53.904169] systemd[1]: Created slice Slice /system/serial-getty.
-[[0;32m  OK  [0m] Created slice [0;1;39mSlice /system/serial-getty[0m.
+[[0;32m  OK  [0m] Created slice [0;1;39mSlice /system/serial-getty[0m.
+
 [   53.916039] systemd[1]: Created slice User and Session Slice.
-[[0;32m  OK  [0m] Created slice [0;1;39mUser and Session Slice[0m.
+[[0;32m  OK  [0m] Created slice [0;1;39mUser and Session Slice[0m.
+
 [   53.998280] systemd[1]: Started Dispatch Password Requests to Console Directory Watch.
-[[0;32m  OK  [0m] Started [0;1;39mDispatch Password Requests to Console Directory Watch[0m.
+[[0;32m  OK  [0m] Started [0;1;39mDispatch Password Requests to Console Directory Watch[0m.
+
 [   54.033104] systemd[1]: Started Forward Password Requests to Wall Directory Watch.
-[[0;32m  OK  [0m] Started [0;1;39mForward Password Requests to Wall Directory Watch[0m.
+[[0;32m  OK  [0m] Started [0;1;39mForward Password Requests to Wall Directory Watch[0m.
+
 [   54.046971] systemd[1]: Expecting device /dev/ttyS0...
-         Expecting device [0;1;39m/dev/ttyS0[0m...
+         Expecting device [0;1;39m/dev/ttyS0[0m...
+
 [   54.055283] systemd[1]: Expecting device /sys/subsystem/net/devices/eth0...
-         Expecting device [0;1;39m/sys/subsystem/net/devices/eth0[0m...
+         Expecting device [0;1;39m/sys/subsystem/net/devices/eth0[0m...
+
 [   54.065466] systemd[1]: Reached target Local Encrypted Volumes.
-[[0;32m  OK  [0m] Reached target [0;1;39mLocal Encrypted Volumes[0m.
+[[0;32m  OK  [0m] Reached target [0;1;39mLocal Encrypted Volumes[0m.
+
 [   54.076669] systemd[1]: Reached target Virtual Machines and Containers.
-[[0;32m  OK  [0m] Reached target [0;1;39mVirtual Machines and Containers[0m.
+[[0;32m  OK  [0m] Reached target [0;1;39mVirtual Machines and Containers[0m.
+
 [   54.087316] systemd[1]: Reached target Path Units.
-[[0;32m  OK  [0m] Reached target [0;1;39mPath Units[0m.
+[[0;32m  OK  [0m] Reached target [0;1;39mPath Units[0m.
+
 [   54.096135] systemd[1]: Reached target Remote File Systems.
-[[0;32m  OK  [0m] Reached target [0;1;39mRemote File Systems[0m.
+[[0;32m  OK  [0m] Reached target [0;1;39mRemote File Systems[0m.
+
 [   54.104749] systemd[1]: Reached target Slice Units.
-[[0;32m  OK  [0m] Reached target [0;1;39mSlice Units[0m.
+[[0;32m  OK  [0m] Reached target [0;1;39mSlice Units[0m.
+
 [   54.112484] systemd[1]: Reached target Swaps.
-[[0;32m  OK  [0m] Reached target [0;1;39mSwaps[0m.
+[[0;32m  OK  [0m] Reached target [0;1;39mSwaps[0m.
+
 [   54.251169] systemd[1]: Listening on Process Core Dump Socket.
-[[0;32m  OK  [0m] Listening on [0;1;39mProcess Core Dump Socket[0m.
+[[0;32m  OK  [0m] Listening on [0;1;39mProcess Core Dump Socket[0m.
+
 [   54.302594] systemd[1]: Listening on Credential Encryption/Decryption.
-[[0;32m  OK  [0m] Listening on [0;1;39mCredential Encryption/Decryption[0m.
+[[0;32m  OK  [0m] Listening on [0;1;39mCredential Encryption/Decryption[0m.
+
 [   54.358839] systemd[1]: Starting Journal Log Access Socket...
-         Starting [0;1;39mJournal Log Access Socket[0m...
+         Starting [0;1;39mJournal Log Access Socket[0m...
+
 [   54.677842] systemd[1]: Listening on Journal Audit Socket.
-[[0;32m  OK  [0m] Listening on [0;1;39mJournal Audit Socket[0m.
+[[0;32m  OK  [0m] Listening on [0;1;39mJournal Audit Socket[0m.
+
 [   54.724359] systemd[1]: Listening on Journal Socket (/dev/log).
-[[0;32m  OK  [0m] Listening on [0;1;39mJournal Socket (/dev/log)[0m.
+[[0;32m  OK  [0m] Listening on [0;1;39mJournal Socket (/dev/log)[0m.
+
 [   54.737241] systemd[1]: Listening on Journal Sockets.
-[[0;32m  OK  [0m] Listening on [0;1;39mJournal Sockets[0m.
+[[0;32m  OK  [0m] Listening on [0;1;39mJournal Sockets[0m.
+
 [   54.746656] systemd[1]: Userspace Out-Of-Memory (OOM) Killer Socket skipped, unmet condition check ConditionPathExists=/proc/pressure/memory
 [   54.755585] systemd[1]: Make TPM PCR Policy skipped, unmet condition check ConditionSecurity=measured-uki
 [   54.762357] systemd[1]: Listening on udev Control Socket.
-[[0;32m  OK  [0m] Listening on [0;1;39mudev Control Socket[0m.
+[[0;32m  OK  [0m] Listening on [0;1;39mudev Control Socket[0m.
+
 [   54.772002] systemd[1]: Listening on udev Kernel Socket.
-[[0;32m  OK  [0m] Listening on [0;1;39mudev Kernel Socket[0m.
+[[0;32m  OK  [0m] Listening on [0;1;39mudev Kernel Socket[0m.
+
 [   55.037617] systemd[1]: Mounting Huge Pages File System...
-         Mounting [0;1;39mHuge Pages File System[0m...
+         Mounting [0;1;39mHuge Pages File System[0m...
+
 [   55.825151] systemd[1]: Mounting POSIX Message Queue File System...
-         Mounting [0;1;39mPOSIX Message Queue File System[0m...
+         Mounting [0;1;39mPOSIX Message Queue File System[0m...
+
 [   56.606766] systemd[1]: Mounting Kernel Debug File System...
-         Mounting [0;1;39mKernel Debug File System[0m...
+         Mounting [0;1;39mKernel Debug File System[0m...
+
 [   56.940512] systemd[1]: Kernel Trace File System skipped, unmet condition check ConditionPathExists=/sys/kernel/tracing
 [   57.074814] systemd[1]: Create List of Static Device Nodes skipped, unmet condition check ConditionFileNotEmpty=/run/booted-system/kernel-modules/lib/modules/6.1.188/modules.devname
 [   58.480875] systemd[1]: Starting Load Kernel Module configfs...
-         Starting [0;1;39mLoad Kernel Module configfs[0m...
+         Starting [0;1;39mLoad Kernel Module configfs[0m...
+
 [   58.742698] systemd[1]: Starting Load Kernel Module drm...
-         Starting [0;1;39mLoad Kernel Module drm[0m...
+         Starting [0;1;39mLoad Kernel Module drm[0m...
+
 [   58.790290] systemd[1]: Load Kernel Module efi_pstore skipped, unmet condition check ConditionKernelModuleLoaded=!efi_pstore
 [   59.099356] systemd[1]: Load Kernel Module fuse skipped, unmet condition check ConditionKernelModuleLoaded=!fuse
 [   59.352857] systemd[1]: Mounting FUSE Control File System...
-         Mounting [0;1;39mFUSE Control File System[0m...
+         Mounting [0;1;39mFUSE Control File System[0m...
+
 [   59.503613] systemd[1]: File System Check on Root Device skipped, unmet condition check ConditionPathIsReadWrite=!/
 [   59.517936] systemd[1]: Clear Stale Hibernate Storage Info skipped, unmet condition check ConditionPathExists=/sys/firmware/efi/efivars/HibernateLocation-8cf2644b-4b0b-428f-9387-6d876050dc67
 [   59.905783] systemd[1]: Starting Journal Service...
-         Starting [0;1;39mJournal Service[0m...
+         Starting [0;1;39mJournal Service[0m...
+
 [   60.255881] systemd[1]: Load Kernel Modules skipped, no trigger condition checks were met.
 [   60.349840] systemd[1]: Userspace Out-Of-Memory (OOM) Killer skipped, unmet condition check ConditionPathExists=/proc/pressure/memory
 [   61.090911] systemd[1]: Starting Remount Root and Kernel File Systems...
-         Starting [0;1;39mRemount Root and Kernel File Systems[0m...
+         Starting [0;1;39mRemount Root and Kernel File Systems[0m...
+
 [   61.843972] systemd[1]: Starting Apply Kernel Variables...
-         Starting [0;1;39mApply Kernel Variables[0m...
+         Starting [0;1;39mApply Kernel Variables[0m...
+
 [   62.365443] systemd-journald[211]: Collecting audit messages is enabled.
 [   64.076587] systemd[1]: Starting Create Static Device Nodes in /dev gracefully...
 [   64.424470] EXT4-fs (vda): re-mounted. Quota mode: none.
-         Starting [0;1;39mCreate Static Device Nodes in /dev gracefully[0m...
+         Starting [0;1;39mCreate Static Device Nodes in /dev gracefully[0m...
+
 [   64.664627] systemd[1]: Early TPM SRK Setup skipped, unmet condition check ConditionSecurity=measured-uki
 [   64.947197] systemd[1]: Starting Coldplug All udev Devices...
-         Starting [0;1;39mColdplug All udev Devices[0m...
+         Starting [0;1;39mColdplug All udev Devices[0m...
+
 [   65.878966] systemd[1]: Started Journal Service.
-[[0;32m  OK  [0m] Started [0;1;39mJournal Service[0m.
-[[0;32m  OK  [0m] Listening on [0;1;39mJournal Log Access Socket[0m.
-[[0;32m  OK  [0m] Mounted [0;1;39mHuge Pages File System[0m.
-[[0;32m  OK  [0m] Mounted [0;1;39mPOSIX Message Queue File System[0m.
-[[0;32m  OK  [0m] Mounted [0;1;39mKernel Debug File System[0m.
-[[0;32m  OK  [0m] Finished [0;1;39mLoad Kernel Module configfs[0m.
-[[0;32m  OK  [0m] Finished [0;1;39mLoad Kernel Module drm[0m.
-[[0;32m  OK  [0m] Mounted [0;1;39mFUSE Control File System[0m.
-[[0;32m  OK  [0m] Finished [0;1;39mRemount Root and Kernel File Systems[0m.
-[[0;32m  OK  [0m] Finished [0;1;39mApply Kernel Variables[0m.
-[[0;32m  OK  [0m] Finished [0;1;39mCreate Static Device Nodes in /dev gracefully[0m.
-         Starting [0;1;39mFlush Journal to Persistent Storage[0m...
-         Starting [0;1;39mLoad/Save OS Random Seed[0m...
-         Starting [0;1;39mNetwork Time Synchronization[0m...
-         Starting [0;1;39mCreate Static Device Nodes in /dev[0m...
-[[0;32m  OK  [0m] Finished [0;1;39mColdplug All udev Devices[0m.
+[[0;32m  OK  [0m] Started [0;1;39mJournal Service[0m.
+
+[[0;32m  OK  [0m] Listening on [0;1;39mJournal Log Access Socket[0m.
+
+[[0;32m  OK  [0m] Mounted [0;1;39mHuge Pages File System[0m.
+
+[[0;32m  OK  [0m] Mounted [0;1;39mPOSIX Message Queue File System[0m.
+
+[[0;32m  OK  [0m] Mounted [0;1;39mKernel Debug File System[0m.
+
+[[0;32m  OK  [0m] Finished [0;1;39mLoad Kernel Module configfs[0m.
+
+[[0;32m  OK  [0m] Finished [0;1;39mLoad Kernel Module drm[0m.
+
+[[0;32m  OK  [0m] Mounted [0;1;39mFUSE Control File System[0m.
+
+[[0;32m  OK  [0m] Finished [0;1;39mRemount Root and Kernel File Systems[0m.
+
+[[0;32m  OK  [0m] Finished [0;1;39mApply Kernel Variables[0m.
+
+[[0;32m  OK  [0m] Finished [0;1;39mCreate Static Device Nodes in /dev gracefully[0m.
+
+         Starting [0;1;39mFlush Journal to Persistent Storage[0m...
+
+         Starting [0;1;39mLoad/Save OS Random Seed[0m...
+
+         Starting [0;1;39mNetwork Time Synchronization[0m...
+
+         Starting [0;1;39mCreate Static Device Nodes in /dev[0m...
+
+[[0;32m  OK  [0m] Finished [0;1;39mColdplug All udev Devices[0m.
+
 [   72.240291] systemd-journald[211]: Received client request to flush runtime journal.
-[[0;32m  OK  [0m] Finished [0;1;39mLoad/Save OS Random Seed[0m.
-[[0;32m  OK  [0m] Finished [0;1;39mCreate Static Device Nodes in /dev[0m.
-[[0;32m  OK  [0m] Reached target [0;1;39mPreparation for Local File Systems[0m.
-         Mounting [0;1;39m/run/wrappers[0m...
-         Starting [0;1;39mRule-based Manager for Device Events and Files[0m...
-[[0;32m  OK  [0m] Finished [0;1;39mFlush Journal to Persistent Storage[0m.
-[[0;32m  OK  [0m] Started [0;1;39mNetwork Time Synchronization[0m.
-[[0;32m  OK  [0m] Mounted [0;1;39m/run/wrappers[0m.
-[[0;32m  OK  [0m] Reached target [0;1;39mLocal File Systems[0m.
-[[0;32m  OK  [0m] Reached target [0;1;39mSystem Time Set[0m.
-[[0;32m  OK  [0m] Listening on [0;1;39mBoot Loader Control Service Socket[0m.
-         Starting [0;1;39mCreate SUID/SGID Wrappers[0m...
-         Starting [0;1;39mCreate System Files and Directories[0m...
-[[0m[0;31m*     [0m] (1 of 5) A start job is running for… Events and Files (29s / 1min 49s)
-M[K[[0;1;31m*[0m[0;31m*    [0m] (1 of 5) A start job is running for… Events and Files (29s / 1min 49s)
-M[K[[0;31m*[0;1;31m*[0m[0;31m*   [0m] (1 of 5) A start job is running for… Events and Files (30s / 1min 49s)
-M[K[[0;32m  OK  [0m] Finished [0;1;39mCreate System Files and Directories[0m.
-[K         Starting [0;1;39mRebuild Journal Catalog[0m...
-         Starting [0;1;39mRecord System Boot/Shutdown in UTMP[0m...
-[[0;32m  OK  [0m] Started [0;1;39mRule-based Manager for Device Events and Files[0m.
-[[0;32m  OK  [0m] Finished [0;1;39mRebuild Journal Catalog[0m.
-         Starting [0;1;39mUpdate is Completed[0m...
-[[0;32m  OK  [0m] Finished [0;1;39mRecord System Boot/Shutdown in UTMP[0m.
+[[0;32m  OK  [0m] Finished [0;1;39mLoad/Save OS Random Seed[0m.
+
+[[0;32m  OK  [0m] Finished [0;1;39mCreate Static Device Nodes in /dev[0m.
+
+[[0;32m  OK  [0m] Reached target [0;1;39mPreparation for Local File Systems[0m.
+
+         Mounting [0;1;39m/run/wrappers[0m...
+
+         Starting [0;1;39mRule-based Manager for Device Events and Files[0m...
+
+[[0;32m  OK  [0m] Finished [0;1;39mFlush Journal to Persistent Storage[0m.
+
+[[0;32m  OK  [0m] Started [0;1;39mNetwork Time Synchronization[0m.
+
+[[0;32m  OK  [0m] Mounted [0;1;39m/run/wrappers[0m.
+
+[[0;32m  OK  [0m] Reached target [0;1;39mLocal File Systems[0m.
+
+[[0;32m  OK  [0m] Reached target [0;1;39mSystem Time Set[0m.
+
+[[0;32m  OK  [0m] Listening on [0;1;39mBoot Loader Control Service Socket[0m.
+
+         Starting [0;1;39mCreate SUID/SGID Wrappers[0m...
+
+         Starting [0;1;39mCreate System Files and Directories[0m...
+
+[[0m[0;31m*     [0m] (1 of 5) A start job is running for… Events and Files (29s / 1min 49s)
+
+M
+[K[[0;1;31m*[0m[0;31m*    [0m] (1 of 5) A start job is running for… Events and Files (29s / 1min 49s)
+
+M
+[K[[0;31m*[0;1;31m*[0m[0;31m*   [0m] (1 of 5) A start job is running for… Events and Files (30s / 1min 49s)
+
+M
+[K[[0;32m  OK  [0m] Finished [0;1;39mCreate System Files and Directories[0m.
+
+[K         Starting [0;1;39mRebuild Journal Catalog[0m...
+
+         Starting [0;1;39mRecord System Boot/Shutdown in UTMP[0m...
+
+[[0;32m  OK  [0m] Started [0;1;39mRule-based Manager for Device Events and Files[0m.
+
+[[0;32m  OK  [0m] Finished [0;1;39mRebuild Journal Catalog[0m.
+
+         Starting [0;1;39mUpdate is Completed[0m...
+
+[[0;32m  OK  [0m] Finished [0;1;39mRecord System Boot/Shutdown in UTMP[0m.
