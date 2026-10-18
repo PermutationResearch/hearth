@@ -4,7 +4,7 @@ Status: **all decisions settled 2026-10-17; not built.** Written at your request
 
 This plan is slice 3 of [DESIGN.md](../DESIGN.md) §6 ("keyless models + ledger", D8). It also carries the approved [agent-sessions plan](agent-sessions.md) inside it (AS-D1 to AS-D4, and the decision to build both together). The research behind it, with sources, is in [BRIEFING.md](../BRIEFING.md) §8.2. Facts that only the vendors' source code supports, or that no source confirmed, are marked as such there and here. Piece 0 checks them before code is kept.
 
-**Piece 0 update (2026-10-18):** see [findings](slice-3-piece-0-findings.md) and [fixtures](../fixtures/slice-3-piece-0/README.md). Probe work is finished; **piece 1 remains gated on K-D9** because Claude's login entry point did not refuse OAuth login. No implementation was started.
+**Piece 0 update (2026-10-18):** see [findings](slice-3-piece-0-findings.md) and [fixtures](../fixtures/slice-3-piece-0/README.md). Probe work is finished. Piece 1 was gated on K-D9, because Claude's login entry point did not refuse OAuth login. **K-D9 was decided on 2026-10-18** (below), so piece 1 is unblocked. No implementation was started.
 
 ## Goal
 
@@ -15,7 +15,9 @@ Done means:
 2. **No key on the disk.** `grep -r` of the machine's disk finds no provider key and no subscription token.
 3. **Every model request has a ledger row.** Each row has its person, machine, CLI, session id, model, exact tokens and cost, latency, and the provider's request id.
 4. **Budgets refuse.** An exhausted person or team budget refuses the next request with an error the CLI does not retry, and the CLI shows it.
-5. **Subscriptions are refused.** Signing in to a Claude or ChatGPT subscription on the machine is refused, and the gateway cannot be configured with a subscription token (D8's policy line).
+5. **Subscriptions cannot be used.**
+   - A Claude or ChatGPT subscription login on the machine cannot complete. Codex refuses it at entry. Claude Code may start its login flow, but it cannot finish without a route, and the helper's grant still carries every request (K-D9).
+   - The gateway cannot be configured with a subscription token (D8's policy line).
 6. **Sessions are visible.** The agent-sessions done-means hold: the session appears with prompts (as lengths, by default), tool calls, decisions, errors and cost; it is marked "telemetry missing" if a root user stops its telemetry; and usage stays exact.
 7. **Hearth's own agent** keeps calling models from the control plane, but now shares the same ledger, budgets and price table.
 8. **Proof.** Every rule has a test, and every new guard a red proof. Smoke tests do all of this on real Firecracker with both CLIs pointed at the scripted model server, so they spend nothing. One live run per CLI follows, with your OK and your key.
@@ -133,7 +135,7 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
 - **The Ubuntu image gets a build path:** a script in `images/ubuntu/` that installs packages into Firecracker's CI rootfs in a chroot inside `fcnest`, then imports it as today.
 - **Written by `hearth-host` at every start**, through a new mount step before Firecracker starts that uses the same symlink-safe helpers as identity files. These files come from the team's settings:
   - **`/etc/claude-code/managed-settings.d/50-hearth.json`:**
-    - in `env`: `ANTHROPIC_BASE_URL=http://127.0.0.1:<p>` (pinned in managed `env`, so a shell export cannot override it), `DISABLE_TELEMETRY=1`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `DISABLE_ERROR_REPORTING=1` and `DISABLE_UPDATES=1`;
+    - in `env`: `ANTHROPIC_BASE_URL=http://127.0.0.1:<p>` (pinned in managed `env`, so a shell export cannot override it), `DISABLE_TELEMETRY=1`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `DISABLE_ERROR_REPORTING=1`, `DISABLE_UPDATES=1` and `DISABLE_LOGIN_COMMAND=1`. The last hides `/login`, which is presentation only: K-D9's enforcement is the network and `allowedProviders`;
     - `"allowedProviders": ["customEndpoint"]` (v2.1.285+), so other providers, Anthropic sign-in included, are refused;
     - `"apiKeyHelper": "/usr/local/bin/hearth-token anthropic"`, `skipWebFetchPreflight: true`, `requiredMinimumVersion` and `requiredMaximumVersion`, `availableModels` and `enforceAvailableModels`.
     - **Not** `forceLoginMethod` or `forceLoginOrgUUID`: they block gateway credentials.
@@ -162,7 +164,14 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
 - **The ledger columns** AS-D1 needs are in this slice's first migration.
 
 **K-D9. The subscription policy is enforced in four places** (D8 policy line):
-1. Guests: `allowedProviders: ["customEndpoint"]` pins Claude inference routing; `allowed_login_methods = ["api"]` immediately refused both tested Codex subscription-login paths. **Open gate from piece 0:** `claude auth login` still printed an OAuth URL and code prompt, so refusal of login itself and prevention of saved subscription tokens are not established. Return this requirement for a decision before piece 1; do not treat endpoint pinning as proof of it.
+1. Guests: `allowedProviders: ["customEndpoint"]` pins Claude inference routing; `allowed_login_methods = ["api"]` immediately refused both tested Codex subscription-login paths.
+   - **Decided 2026-10-18** ("K-D9: accept the network and allowedProviders enforcement (no route except the gateway, helper credential first), hide /login, and add a smoke check that a subscription login cannot complete.").
+   - Enforcement is the network and `allowedProviders`, not the login screen:
+     - guests have no route except through `hearth-guestd` to the gateway, so a claude.ai OAuth login cannot complete;
+     - the managed helper's credential outranks any saved login, so every request carries a Hearth grant;
+     - `allowedProviders` refuses providers other than the pinned endpoint.
+   - `DISABLE_LOGIN_COMMAND=1` hides `/login` (K-D6). `claude auth login` may still print an authorization URL; that is accepted.
+   - Piece 7's smoke proves that a subscription login cannot complete and that no subscription credential is used.
 2. The gateway accepts only Hearth grants.
 3. Upstream routes take API keys or self-hosted URLs only. Configuration refuses a key file holding a known subscription-token format, so Claude OAuth tokens and ChatGPT access tokens are refused. Piece 0 did not establish an exhaustive subscription-token format/prefix list; keep this guard unverified until its accepted/rejected formats have cited evidence.
 4. This plan never adds a "sign in with your subscription" path.
@@ -236,7 +245,10 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
      - no key or token is on the disk;
      - every request has a row with its person and session;
      - an exhausted budget refuses;
-     - subscription login is refused;
+     - a subscription login cannot complete:
+       - Codex: refused at entry (`allowed_login_methods`).
+       - Claude Code: `claude auth login` cannot finish without a route, no Claude credential file is written, and the next request still carries the helper's grant.
+       - `/login` is hidden;
      - another machine's grant is refused.
    - **`scripts/smoke-agent-sessions.sh`**, as planned there.
    - Then **one live run per CLI**, with your OK, on your Anthropic and OpenAI keys (mode-600 file in the VM, deleted after). The ledger must match the providers' usage, as it did for OpenRouter.
