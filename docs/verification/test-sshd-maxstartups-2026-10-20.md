@@ -16,7 +16,9 @@ drops some of those at random.
 
 **Fix (test fixture only).** `tests/common/sshd.rs` sets
 `MaxStartups 64:30:128`, with a comment saying why. Afterwards: 10 of 10
-runs passed.
+runs passed. (Later the same day the fixture moved to one `sshd -i` per
+connection on a held port, where no throttle applies;
+[test-sshd-port-race](test-sshd-port-race-2026-10-20/README.md).)
 
 **Production, set later the same day.** Guests now use `MaxStartups
 64:30:128` (hearth-host's `SSHD_DROPIN` and `images/nixos/guest.nix`),

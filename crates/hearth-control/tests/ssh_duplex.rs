@@ -2,21 +2,17 @@
 //! ForceCommand belongs only to this sshd fixture; production has no custom-command seam.
 mod common;
 
-use common::TempDir;
+use common::{TempDir, sshd::Served};
 use hearth_control::{
     sshca::SshCa,
     sshexec::{AgentKey, GUEST_RELAY_COMMAND, RELAY_STDERR_BYTES, SshTarget},
 };
-use std::{
-    net::{SocketAddr, TcpListener, TcpStream},
-    process::{Child, Command, Stdio},
-    time::{Duration, Instant},
-};
+use std::{process::Command, time::Duration};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 
 struct Fixture {
     _dir: TempDir,
-    server: Child,
+    _server: Served,
     key: AgentKey,
     target: SshTarget,
 }
@@ -46,21 +42,15 @@ impl Fixture {
             format!("printf '%s\\n' \"$SSH_ORIGINAL_COMMAND\"\n{behavior}"),
         )
         .unwrap();
-        let addr: SocketAddr = TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap();
         let config = dir.0.join("sshd_config");
         std::fs::write(
             &config,
             format!(
-                "Port {}\nListenAddress 127.0.0.1\nHostKey {}/host\nPidFile {}/sshd.pid\n\
+                "HostKey {}/host\n\
                  TrustedUserCAKeys {}/ca.pub\nAuthorizedPrincipalsFile {}/principals\n\
                  AuthorizedKeysFile none\nPubkeyAuthentication yes\nPasswordAuthentication no\n\
                  KbdInteractiveAuthentication no\nUsePAM no\nStrictModes no\nLogLevel ERROR\n\
                  ForceCommand /bin/sh {}\n",
-                addr.port(),
-                dir.0.display(),
                 dir.0.display(),
                 dir.0.display(),
                 dir.0.display(),
@@ -68,24 +58,9 @@ impl Fixture {
             ),
         )
         .unwrap();
-        let log = std::fs::File::create(dir.0.join("sshd.log")).unwrap();
-        let server = Command::new("/usr/sbin/sshd")
-            .args(["-D", "-e", "-f"])
-            .arg(config)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(log)
-            .spawn()
-            .unwrap();
-        let until = Instant::now() + Duration::from_secs(10);
-        while TcpStream::connect(addr).is_err() {
-            assert!(
-                Instant::now() < until,
-                "sshd did not listen: {}",
-                std::fs::read_to_string(dir.0.join("sshd.log")).unwrap_or_default()
-            );
-            std::thread::sleep(Duration::from_millis(10));
-        }
+        // A port this fixture holds, so no test alongside can take it.
+        let server = Served::start(&config, &dir.0.join("sshd.log"));
+        let addr = server.addr;
         let user = String::from_utf8(Command::new("id").arg("-un").output().unwrap().stdout)
             .unwrap()
             .trim()
@@ -98,16 +73,9 @@ impl Fixture {
                 certificate,
             },
             _dir: dir,
-            server,
+            _server: server,
             key,
         }
-    }
-}
-
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        let _ = self.server.kill();
-        let _ = self.server.wait();
     }
 }
 

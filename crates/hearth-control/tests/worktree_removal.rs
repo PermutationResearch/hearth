@@ -5,7 +5,6 @@
 //! is held open by a ForceCommand wrapper; git is the real one.
 mod common;
 
-use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Command;
@@ -80,20 +79,9 @@ async fn a_turn_cannot_start_while_its_worktree_is_being_removed() {
     )
     .unwrap();
     std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o700)).unwrap();
-    let mut config = std::fs::OpenOptions::new()
-        .append(true)
-        .open(w.sshd.dir.0.join("sshd_config"))
-        .unwrap();
-    writeln!(config, "ForceCommand {}", wrapper.display()).unwrap();
-    let pid = std::fs::read_to_string(w.sshd.dir.0.join("sshd.pid")).unwrap();
-    assert!(
-        Command::new("kill")
-            .args(["-HUP", pid.trim()])
-            .status()
-            .unwrap()
-            .success()
-    );
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    // Later connections run it (each starts its own sshd).
+    w.sshd
+        .add_config(&format!("ForceCommand {}", wrapper.display()));
 
     let router = w.h.router.clone();
     let alice = w.alice.clone();

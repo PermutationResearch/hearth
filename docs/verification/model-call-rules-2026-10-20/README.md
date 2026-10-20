@@ -156,7 +156,8 @@ It used to say "…configured for . files".
     `subagents::at_most_four_run_at_once` failed. The first shows "REMOTE
     HOST IDENTIFICATION HAS CHANGED": `TestSshd` picks a free port, lets it
     go, then starts sshd, so under load another test's sshd can take the
-    port. Five reruns of both passed. The fixture race is left open.
+    port. Five reruns of both passed. The fixture race was fixed afterwards
+    ([test-sshd-port-race](../test-sshd-port-race-2026-10-20/README.md)).
 - **The journey against Ollama again** (`journey-ollama-4k-after.jsonl`).
   - With Ollama's 4,096-token window, every scenario now stops before any
     call that would not fit, with "the request needs about 3,9xx tokens,

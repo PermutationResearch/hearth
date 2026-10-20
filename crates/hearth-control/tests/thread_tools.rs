@@ -1445,7 +1445,6 @@ async fn a_remote_cancel_uses_the_locked_state_when_a_run_pauses_concurrently() 
 
 #[tokio::test]
 async fn unconfirmed_remote_cleanup_stops_the_batch_before_later_effects() {
-    use std::io::Write;
     use std::os::unix::fs::PermissionsExt;
     let w = world(
         vec![
@@ -1473,23 +1472,9 @@ async fn unconfirmed_remote_cleanup_stops_the_batch_before_later_effects() {
     )
     .unwrap();
     std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o700)).unwrap();
-    let mut config = std::fs::OpenOptions::new()
-        .append(true)
-        .open(w.sshd.dir.0.join("sshd_config"))
-        .unwrap();
-    writeln!(config, "ForceCommand {}", wrapper.display()).unwrap();
-    let pid: u32 = std::fs::read_to_string(w.sshd.dir.0.join("sshd.pid"))
-        .unwrap()
-        .trim()
-        .parse()
-        .unwrap();
-    assert!(
-        std::process::Command::new("kill")
-            .args(["-HUP", &pid.to_string()])
-            .status()
-            .unwrap()
-            .success()
-    );
+    // Later connections run it (each starts its own sshd).
+    w.sshd
+        .add_config(&format!("ForceCommand {}", wrapper.display()));
     let db = w.h.db.connect().await;
     let machine: String = db
         .query_one(
