@@ -22,6 +22,8 @@ use crate::{Error, Result};
 /// routine_min_interval_secs = 300                  # routines fire at most this often
 /// background_compaction = false                    # summarize idle threads between turns
 ///
+/// [tools]
+/// debug_adapter = "gdb -i=dap"                     # what `debug` runs (DAP on stdio)
 /// [tools.lsp]                                      # language servers by file extension
 /// rs = "rust-analyzer"                             # (the defaults cover rs, py, go, ts/js, c/c++)
 ///

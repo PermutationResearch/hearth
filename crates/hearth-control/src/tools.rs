@@ -17,9 +17,73 @@ use tokio::sync::watch;
 
 use crate::sshexec::{AgentKey, Output, SshTarget, group_script, quote};
 
+mod dap;
 mod lsp;
 
 pub use lsp::apply_edits;
+
+/// Run a Python helper on the machine (sent on stdin to `python3 -`, with
+/// `request` as its argument) and return the JSON line it prints, or the
+/// outcome to give instead. Used by the tools that start a program for one
+/// call (language servers, debug adapters).
+#[allow(clippy::too_many_arguments)]
+async fn run_helper(
+    key: &AgentKey,
+    target: &SshTarget,
+    workdir: &str,
+    source: &str,
+    request: &Value,
+    timeout: Duration,
+    what: &str,
+    cancel: &mut watch::Receiver<bool>,
+) -> Result<Value, Outcome> {
+    let script = format!("exec python3 - {}", quote(&request.to_string()));
+    let output = key
+        .run(
+            target,
+            &group_script(workdir, &script),
+            Some(source.as_bytes().to_vec()),
+            timeout,
+            cancel,
+        )
+        .await
+        .map_err(|e| runner_failed(&e.to_string()))?;
+    if output.ssh_failed() {
+        return Err(runner_failed(&String::from_utf8_lossy(&output.stderr)));
+    }
+    if output.cancelled {
+        return Err(Outcome {
+            cancelled: true,
+            ..Outcome::error(format!("{what} was cancelled"))
+        });
+    }
+    if output.status == Some(127) {
+        return Err(Outcome::error(format!(
+            "{what} needs python3 on the machine"
+        )));
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let reply: Value = stdout
+        .lines()
+        .rev()
+        .find_map(|line| serde_json::from_str(line).ok())
+        .ok_or_else(|| {
+            Outcome::error(format!(
+                "{what} gave no answer{}: {}",
+                if output.timed_out { " in time" } else { "" },
+                cut(String::from_utf8_lossy(&output.stderr).trim(), 500)
+            ))
+        })?;
+    if reply["ok"] != true {
+        return Err(Outcome::error(
+            reply["error"]
+                .as_str()
+                .unwrap_or("the helper failed")
+                .to_owned(),
+        ));
+    }
+    Ok(reply)
+}
 
 /// What the operator configured for the machine tools that start programs
 /// (`[tools]` in `control.toml`): never chosen by the model.
@@ -29,6 +93,9 @@ pub struct ToolSetup {
     /// The language server for each file extension, as a command line run in
     /// the thread's working directory (`lsp_find`, `lsp_rename`).
     pub lsp: std::collections::BTreeMap<String, String>,
+    /// The debug adapter `debug` runs, speaking DAP on stdio. `None` turns
+    /// the tool off.
+    pub debug_adapter: Option<String>,
 }
 
 impl Default for ToolSetup {
@@ -51,6 +118,7 @@ impl Default for ToolSetup {
                 .iter()
                 .map(|(ext, cmd)| ((*ext).to_owned(), (*cmd).to_owned()))
                 .collect(),
+            debug_adapter: Some("gdb -i=dap".to_owned()),
         }
     }
 }
@@ -266,6 +334,34 @@ pub fn builtin() -> Vec<Spec> {
                     "new_name": {"type": "string"}
                 },
                 "required": ["path", "line", "symbol", "new_name"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: true,
+            machine: true,
+        },
+        Spec {
+            name: "debug",
+            description: "Run a program under the machine's debugger, stop at breakpoints, and see where it stopped, its stack and its local variables. Give `program` (a path, with optional `args`) to launch, or `pid` to attach to one of your processes; `breakpoints` as path and line (from 1); `stops`, how many stops to record (default 1, at most 5); `timeout_secs` (default 60, at most 300). The debugger runs as you, for this call only, with no network port. When the call ends, a program it launched is stopped and a process it attached to is detached and keeps running.",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "program": {"type": "string"},
+                    "args": {"type": "array", "items": {"type": "string"}, "maxItems": 32},
+                    "pid": {"type": "integer", "minimum": 1},
+                    "breakpoints": {
+                        "type": "array", "minItems": 1, "maxItems": dap::MAX_BREAKPOINTS,
+                        "items": {
+                            "type": "object",
+                            "properties": {"path": {"type": "string"}, "line": {"type": "integer", "minimum": 1}},
+                            "required": ["path", "line"],
+                            "additionalProperties": false
+                        }
+                    },
+                    "stops": {"type": "integer", "minimum": 1, "maximum": dap::MAX_STOPS},
+                    "timeout_secs": {"type": "integer", "minimum": 1, "maximum": dap::MAX_TIMEOUT_SECS}
+                },
+                "required": ["breakpoints"],
                 "additionalProperties": false
             }),
             class: Class::Inside,
@@ -610,6 +706,7 @@ pub async fn run_machine_tool_with(
         "edit_file" => edit_file(key, target, workdir, args, cancel).await,
         "lsp_find" => lsp::find(key, target, workdir, setup, args, cancel).await,
         "lsp_rename" => lsp::rename(key, target, workdir, setup, args, cancel).await,
+        "debug" => dap::debug(key, target, workdir, setup, args, cancel).await,
         other => Outcome::error(format!("no machine tool {other}")),
     }
 }

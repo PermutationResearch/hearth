@@ -64,6 +64,7 @@ impl Machine {
     async fn run(&self, server: &str, tool: &str, args: Value) -> Outcome {
         let setup = ToolSetup {
             lsp: BTreeMap::from([("txt".to_owned(), server.to_owned())]),
+            ..ToolSetup::default()
         };
         let (_keep, mut cancel) = watch::channel(false);
         let workdir = self.work.to_str().unwrap();

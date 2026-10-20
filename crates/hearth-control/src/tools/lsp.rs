@@ -23,10 +23,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
-use super::{
-    FileChange, Outcome, ToolSetup, read_raw, runner_failed, sha256_hex, text_arg, write_raw,
-};
-use crate::sshexec::{AgentKey, SshTarget, group_script, quote};
+use super::{FileChange, Outcome, ToolSetup, read_raw, sha256_hex, text_arg, write_raw};
+use crate::sshexec::{AgentKey, SshTarget};
 
 const HELPER: &str = include_str!("lsp_helper.py");
 /// How long one server may take, start to answer (a server that indexes a
@@ -79,49 +77,17 @@ async fn ask(
     let mut request = request;
     request["server"] = json!(server);
     request["timeout"] = json!(LSP_TIMEOUT_SECS);
-    let script = format!("exec python3 - {}", quote(&request.to_string()));
-    let output = key
-        .run(
-            target,
-            &group_script(workdir, &script),
-            Some(HELPER.as_bytes().to_vec()),
-            Duration::from_secs(LSP_TIMEOUT_SECS + 15),
-            cancel,
-        )
-        .await
-        .map_err(|e| runner_failed(&e.to_string()))?;
-    if output.ssh_failed() {
-        return Err(runner_failed(&String::from_utf8_lossy(&output.stderr)));
-    }
-    if output.cancelled {
-        return Err(Outcome {
-            cancelled: true,
-            ..Outcome::error("the language server call was cancelled")
-        });
-    }
-    if output.status == Some(127) {
-        return Err(Outcome::error("the lsp tools need python3 on the machine"));
-    }
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let reply: Value = stdout
-        .lines()
-        .rev()
-        .find_map(|line| serde_json::from_str(line).ok())
-        .ok_or_else(|| {
-            Outcome::error(format!(
-                "the language server gave no answer{}: {}",
-                if output.timed_out { " in time" } else { "" },
-                super::cut(String::from_utf8_lossy(&output.stderr).trim(), 500)
-            ))
-        })?;
-    if reply["ok"] != true {
-        return Err(Outcome::error(
-            reply["error"]
-                .as_str()
-                .unwrap_or("the language server failed")
-                .to_owned(),
-        ));
-    }
+    let reply = super::run_helper(
+        key,
+        target,
+        workdir,
+        HELPER,
+        &request,
+        Duration::from_secs(LSP_TIMEOUT_SECS + 15),
+        "the language server",
+        cancel,
+    )
+    .await?;
     Ok(reply)
 }
 
