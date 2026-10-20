@@ -437,7 +437,7 @@ async fn dispatch<C: HttpCodec>(
         if response.message.is_empty() && response.tool_calls.is_empty() {
             return Err(TransportError::provider_rejected(
                 empty_reply(&response),
-                false,
+                empty_reply_is_final(&response),
             ));
         }
         return Ok(response);
@@ -757,10 +757,22 @@ async fn read_streaming_response<C: HttpCodec>(
     if response.message.is_empty() && response.tool_calls.is_empty() {
         return Err(TransportError::provider_rejected(
             empty_reply(&response),
-            false,
+            empty_reply_is_final(&response),
         ));
     }
     Ok(response)
+}
+
+/// Whether an empty reply would come back the same if asked again: one the
+/// content filter withheld, or one cut off at the output-token limit before
+/// any content. A reply with nothing in it, or one the provider interrupted
+/// (overloaded, aborted), can differ next time, so it may be retried.
+fn empty_reply_is_final(response: &ChatResponse) -> bool {
+    match &response.output_stop {
+        Some(OutputStop::Filtered) => true,
+        Some(OutputStop::Interrupted(_)) => false,
+        None => response.output_truncated,
+    }
 }
 
 /// Why a completed request with nothing in it is refused. A reply cut off at

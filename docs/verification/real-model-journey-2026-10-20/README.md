@@ -67,6 +67,11 @@
 
 ### Defects found
 
+Defects 1–7 are fixed in
+[model-call-rules](../model-call-rules-2026-10-20/README.md). The cancel
+part of defect 1 keeps one behavior on purpose: a cancelled command still
+ends the turn as "reconciliation required".
+
 1. **A cancel early in a command can leave it running.**
    - The command kept running for at least 51 s after the cancel.
    - A cancel kills the remote process group by the id the group reports

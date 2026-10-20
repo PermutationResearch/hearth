@@ -108,7 +108,13 @@ pub(super) async fn debug(
         Ok(reply) => reply,
         Err(e) => return e,
     };
-    Outcome::ok(describe(&reply, pid.is_some()))
+    let text = describe(&reply, pid.is_some());
+    // The session ended because the debugger did (it crashed, or refused
+    // the program): nothing was debugged, so the call failed.
+    if reply["ended"] == "adapter exited" {
+        return Outcome::error(text);
+    }
+    Outcome::ok(text)
 }
 
 /// What the session saw, for the model and the journal: each stop's place,

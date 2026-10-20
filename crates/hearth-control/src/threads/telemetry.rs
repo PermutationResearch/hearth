@@ -19,6 +19,18 @@ fn estimate<T: Serialize + ?Sized>(value: &T) -> Result<u64> {
     Ok((bytes.0 as u64).div_ceil(4))
 }
 
+/// A request's size in tokens, estimated as in `context.request`: the
+/// serialized system message, tools and other messages, UTF-8 bytes / 4.
+pub(super) fn request_estimate(
+    messages: &[ChatMessage],
+    definitions: &[hearth_agent_tools::ToolDefinition],
+) -> Result<u64> {
+    let Some(system) = messages.first() else {
+        return estimate(&definitions);
+    };
+    Ok(estimate(system)? + estimate(&definitions)? + estimate(&messages[1..])?)
+}
+
 pub(super) async fn require_lease(tx: &impl GenericClient, id: Uuid, owner: &str) -> Result<()> {
     let owns: bool = tx.query_one("SELECT coalesce(lease_owner = $2 AND lease_expires_at > clock_timestamp(), false) FROM threads WHERE id = $1", &[&id, &owner]).await?.get(0);
     if !owns {

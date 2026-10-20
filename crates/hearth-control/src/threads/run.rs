@@ -74,6 +74,8 @@ impl Threads {
         let (view, view_blocks) = render_blocks(&tree)?;
         let specs = self.specs();
         let definitions = tools::definitions(&specs);
+        // Failed model calls in a row that were safe to retry.
+        let mut retries = 0u32;
         loop {
             let client = self.inner.pool.get().await?;
             if let Some(by) = requested_cancel(&**client, id)
@@ -189,6 +191,27 @@ impl Threads {
             if let Some(progress) = self.progress_context(id).await? {
                 messages.push(ChatMessage::text(ChatRole::User, progress));
             }
+            // Admission: the request must fit the model's window, and its
+            // likely size the budget.
+            let estimate = telemetry::request_estimate(&messages, &definitions)?;
+            if let Some(why) = window_refusal(&model, estimate).await {
+                self.friction_now(
+                    &thread,
+                    None,
+                    &Friction {
+                        kind: "context_window",
+                        category: "model",
+                        summary: "a request did not fit the model's context window".into(),
+                        detail: why.clone(),
+                    },
+                )
+                .await;
+                return Ok(Ending::Failed(why));
+            }
+            let next = self.likely_prompt(id, &model, estimate).await?;
+            if self.budget_refuses(id, next).await? {
+                return Ok(Ending::BudgetStopped);
+            }
             let call = self
                 .ledger_start(&thread, user, "turn", &thread.model)
                 .await?;
@@ -214,10 +237,36 @@ impl Threads {
                 }
             };
             let reply = match reply {
-                Ok(reply) => reply,
+                Ok(reply) => {
+                    retries = 0;
+                    reply
+                }
                 Err(error) => {
-                    self.ledger_finish(call, ledger::Outcome::Error, None, Some(&error))
+                    self.ledger_finish(call, ledger::Outcome::Error, None, Some(&error.message))
                         .await?;
+                    // Nothing it returned was used, so a failure the provider
+                    // may get past is asked again, after a pause.
+                    if error.retryable && retries < MODEL_RETRIES {
+                        retries += 1;
+                        let wait = error
+                            .server_delay
+                            .unwrap_or(RETRY_BASE * 2u32.pow(retries - 1))
+                            .min(RETRY_LONGEST);
+                        self.append_run_event(
+                            id,
+                            "model.retry",
+                            json!({
+                                "model_call": call, "retry": retries,
+                                "error": tools::cut(&error.message, 1500),
+                                "wait_ms": wait.as_millis() as u64,
+                            }),
+                        )
+                        .await?;
+                        tokio::select! {
+                            _ = tokio::time::sleep(wait) => continue,
+                            by = wait_cancelled(cancelled) => return Ok(Ending::Cancelled(by)),
+                        }
+                    }
                     self.friction_now(
                         &thread,
                         None,
@@ -225,11 +274,19 @@ impl Threads {
                             kind: "model_error",
                             category: "model",
                             summary: "a model call failed".into(),
-                            detail: tools::cut(&error, 1500),
+                            detail: tools::cut(&error.message, 1500),
                         },
                     )
                     .await;
-                    return Ok(Ending::Failed(format!("the model call failed: {error}")));
+                    let tries = if retries > 0 {
+                        format!(" after {} tries", retries + 1)
+                    } else {
+                        String::new()
+                    };
+                    return Ok(Ending::Failed(format!(
+                        "the model call failed{tries}: {}",
+                        error.message
+                    )));
                 }
             };
             let mut reply = reply;
@@ -832,6 +889,45 @@ impl Threads {
     /// Whether this thread, or a thread it is a subagent or a successor of,
     /// has used its token budget.
     pub(super) async fn budget_spent(&self, id: Uuid) -> Result<bool> {
+        self.budget_refuses(id, 0).await
+    }
+
+    /// The prompt tokens the next call will likely use: the smaller of the
+    /// request's estimate and the prompt the thread's last call reported (a
+    /// conversation only grows, and the estimate over-counts). 0 for a
+    /// thread's first call.
+    pub(super) async fn likely_prompt(
+        &self,
+        id: Uuid,
+        model: &Model,
+        estimate: u64,
+    ) -> Result<i64> {
+        let anthropic = model.config.kind == crate::models::ModelKind::Anthropic;
+        let last: Option<i64> = self
+            .inner
+            .pool
+            .get()
+            .await?
+            .query_opt(
+                "SELECT coalesce(input_tokens, 0)
+                        + CASE WHEN $2 THEN coalesce(cache_read_tokens, 0) + coalesce(cache_write_tokens, 0)
+                               ELSE 0 END
+                   FROM model_calls
+                  WHERE thread_id = $1 AND purpose = 'turn' AND outcome = 'ok' AND input_tokens IS NOT NULL
+                  ORDER BY id DESC LIMIT 1",
+                &[&id, &anthropic],
+            )
+            .await?
+            .map(|row| row.get(0));
+        Ok(last.map_or(0, |last| {
+            last.min(i64::try_from(estimate).unwrap_or(i64::MAX))
+        }))
+    }
+
+    /// Whether a call of `next` tokens would pass a budget: this thread's, or
+    /// one up its chain (a parent's, a predecessor's). A budget already
+    /// spent refuses any call.
+    pub(super) async fn budget_refuses(&self, id: Uuid, next: i64) -> Result<bool> {
         let client = self.inner.pool.get().await?;
         Ok(client
             .query_one(
@@ -842,9 +938,10 @@ impl Threads {
                      SELECT t.id, coalesce(t.parent_thread_id, t.predecessor_thread_id),
                             t.token_budget, t.tokens_used
                        FROM threads t JOIN chain c ON t.id = c.up)
-                 SELECT coalesce(bool_or(token_budget IS NOT NULL AND tokens_used >= token_budget), false)
+                 SELECT coalesce(bool_or(token_budget IS NOT NULL
+                                         AND (tokens_used >= token_budget OR tokens_used + $2 > token_budget)), false)
                    FROM chain",
-                &[&id],
+                &[&id, &next],
             )
             .await?
             .get(0))
@@ -1101,5 +1198,29 @@ pub(super) fn usage_json(usage: &crate::models::Usage) -> Value {
         "cache_read_tokens": usage.cache_read_tokens,
         "cache_write_tokens": usage.cache_write_tokens,
         "cost_micros": usage.cost_micros,
+    })
+}
+
+/// Reply room a request leaves in the window. Anthropic gets its output
+/// limit (it is sent and enforced); other servers are not sent one, so at
+/// least this much room is kept, or the output limit if smaller.
+const REPLY_RESERVE: u64 = 1024;
+
+/// Why a request of `estimate` tokens cannot go to `model`: it would not
+/// leave room for a reply in the model's window. A server cut such a prompt
+/// silently (Ollama shifts the context and drops its start).
+async fn window_refusal(model: &Model, estimate: u64) -> Option<String> {
+    let window = model.window().await?;
+    let limit = u64::from(model.config.max_output_tokens);
+    let reserve = if model.config.kind == crate::models::ModelKind::Anthropic {
+        limit
+    } else {
+        limit.min(REPLY_RESERVE)
+    };
+    (estimate + reserve > window.tokens).then(|| {
+        format!(
+            "the request needs about {estimate} tokens, and {reserve} more for the reply, but model {} has a {}-token context window ({}); raise the server's context length (Ollama: OLLAMA_CONTEXT_LENGTH; llama.cpp: -c) or use a model with a larger window",
+            model.config.name, window.tokens, window.source
+        )
     })
 }

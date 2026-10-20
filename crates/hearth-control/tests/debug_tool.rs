@@ -224,6 +224,27 @@ async fn an_attach_detaches_and_leaves_the_process_running() {
 }
 
 #[tokio::test]
+async fn a_debugger_that_dies_is_an_error() {
+    let m = Machine::new().await;
+    // The scripted adapter cannot open a program that is not there and dies
+    // with a traceback, as a real adapter can on a bad program.
+    let seen = m
+        .debug(
+            m.fake(""),
+            json!({"program": "missing.txt", "breakpoints": [{"path": "missing.txt", "line": 1}]}),
+        )
+        .await;
+    assert!(seen.is_error, "nothing was debugged: {seen:?}");
+    assert!(
+        seen.text
+            .contains("the debugger ended the session (adapter exited)"),
+        "{}",
+        seen.text
+    );
+    nothing_left(&m.marker());
+}
+
+#[tokio::test]
 async fn an_unusable_adapter_is_said_plainly() {
     let m = Machine::new().await;
     let off = m

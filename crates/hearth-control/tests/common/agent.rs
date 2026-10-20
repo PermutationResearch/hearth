@@ -118,7 +118,7 @@ pub async fn world_with(
     lease: Duration,
     kind: ModelKind,
 ) -> World {
-    build(chat, small, lease, kind, false, None).await
+    build(chat, small, lease, kind, false, None, None).await
 }
 
 /// [`world`] whose code tools are configured with the scripted servers:
@@ -126,7 +126,31 @@ pub async fn world_with(
 /// debug adapter. Both live outside the working directory, under
 /// [`FIXTURES`] in the sshd's directory.
 pub async fn world_tooled(chat: Vec<Reply>, lease: Duration) -> World {
-    build(chat, vec![], lease, ModelKind::OpenaiCompatible, true, None).await
+    build(
+        chat,
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        true,
+        None,
+        None,
+    )
+    .await
+}
+
+/// [`world`] whose `chat` model is configured with a `window`-token
+/// context window.
+pub async fn world_windowed(chat: Vec<Reply>, lease: Duration, window: u64) -> World {
+    build(
+        chat,
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Some(window),
+    )
+    .await
 }
 
 /// A real OpenAI-compatible server for [`world_real`]: its base URL (with
@@ -147,6 +171,7 @@ pub async fn world_real(real: RealModels<'_>, lease: Duration) -> World {
         ModelKind::OpenaiCompatible,
         true,
         Some(real),
+        None,
     )
     .await
 }
@@ -180,6 +205,7 @@ async fn build(
     kind: ModelKind,
     tooled: bool,
     real: Option<RealModels<'_>>,
+    window: Option<u64>,
 ) -> World {
     let chat = ScriptedModel::start(chat).await.unwrap();
     let compressor = ScriptedModel::start(small).await.unwrap();
@@ -190,6 +216,10 @@ async fn build(
         ],
         None => vec![model_of("chat", &chat, kind), model("small", &compressor)],
     };
+    let mut configs = configs;
+    if let Some(window) = window {
+        configs[0].context_window_tokens = Some(window);
+    }
     let deploys = Arc::new(AtomicUsize::new(0));
     let mut parts = None;
     let h = {

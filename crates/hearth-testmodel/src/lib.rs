@@ -216,6 +216,10 @@ struct Shared {
     served: usize,
     requests: Vec<Recorded>,
     record_to: Option<PathBuf>,
+    /// The window `/props` reports, as llama.cpp's server does; unset: 404.
+    context_window: Option<u64>,
+    /// The loaded models `/api/ps` lists, as Ollama does; unset: 404.
+    loaded: Option<Vec<(String, u64)>>,
 }
 
 /// A running scripted model server. It stops when dropped.
@@ -243,11 +247,15 @@ impl ScriptedModel {
             served: 0,
             requests: Vec::new(),
             record_to,
+            context_window: None,
+            loaded: None,
         }));
         let router = Router::new()
             .route("/v1/chat/completions", post(openai))
             .route("/v1/messages", post(anthropic))
             .route("/v1/responses", post(responses))
+            .route("/props", axum::routing::get(props))
+            .route("/api/ps", axum::routing::get(ps))
             .fallback(|| async { refuse(StatusCode::NOT_FOUND, "scripted model: no such route") })
             .with_state(shared.clone());
         let listener = tokio::net::TcpListener::bind(addr).await?;
@@ -275,6 +283,20 @@ impl ScriptedModel {
     /// Replies not yet used.
     pub fn remaining(&self) -> usize {
         self.shared.lock().unwrap().replies.len()
+    }
+
+    /// Report `tokens` as the served context window on `/props`
+    /// (`default_generation_settings.n_ctx`, as llama.cpp does); `None`
+    /// answers 404, like a server that does not say.
+    pub fn set_context_window(&self, tokens: Option<u64>) {
+        self.shared.lock().unwrap().context_window = tokens;
+    }
+
+    /// List `models` (name, context length) as loaded on `/api/ps`, as
+    /// Ollama does; an empty list is a server whose model is not loaded
+    /// yet, and `None` answers 404.
+    pub fn set_loaded_models(&self, models: Option<Vec<(String, u64)>>) {
+        self.shared.lock().unwrap().loaded = models;
     }
 }
 
@@ -396,6 +418,37 @@ fn answer(shared: &Mutex<Shared>, api: Api, headers: &HeaderMap, raw: &[u8]) -> 
             responses_events(&reply, &model, position),
             reply.chunk_delay_ms,
         ),
+    }
+}
+
+/// `GET /api/ps`: the models set with [`ScriptedModel::set_loaded_models`].
+async fn ps(State(shared): State<Arc<Mutex<Shared>>>) -> Response {
+    let loaded = shared.lock().unwrap().loaded.clone();
+    match loaded {
+        Some(models) => (
+            [(header::CONTENT_TYPE, "application/json")],
+            json!({"models": models.iter().map(|(name, n)| json!({
+                "name": name, "model": name, "context_length": n,
+            })).collect::<Vec<_>>()})
+            .to_string(),
+        )
+            .into_response(),
+        None => refuse(
+            StatusCode::NOT_FOUND,
+            "scripted model: not an Ollama server",
+        ),
+    }
+}
+
+/// `GET /props`: the window set with [`ScriptedModel::set_context_window`].
+async fn props(State(shared): State<Arc<Mutex<Shared>>>) -> Response {
+    match shared.lock().unwrap().context_window {
+        Some(n) => (
+            [(header::CONTENT_TYPE, "application/json")],
+            json!({"default_generation_settings": {"n_ctx": n}}).to_string(),
+        )
+            .into_response(),
+        None => refuse(StatusCode::NOT_FOUND, "scripted model: no window to report"),
     }
 }
 

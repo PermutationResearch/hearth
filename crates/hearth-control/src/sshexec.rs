@@ -28,6 +28,9 @@ pub use duplex::{
 /// Bytes kept from each of stdout and stderr; the rest is read and dropped.
 const KEEP_BYTES: usize = 4 * 1024 * 1024;
 const PGID_PREFIX: &str = "hearth-pgid=";
+/// How long a cancel or timeout waits for a starting command to report its
+/// process group, so it can be ended rather than left running.
+const GROUP_REPORT_WAIT: Duration = Duration::from_secs(10);
 
 /// Where and how to reach one machine for one call.
 #[derive(Clone, Debug)]
@@ -169,7 +172,27 @@ impl AgentKey {
             _ = wait_true(cancel) => { output.cancelled = true; None }
         };
         if waited.is_none() {
-            let pgid = *pgid_rx.borrow_and_update();
+            let mut pgid = *pgid_rx.borrow_and_update();
+            if pgid.is_none() {
+                // Cancelled or timed out before the group reported its id.
+                // The command may already be starting on the machine, so
+                // wait (bounded) for the report, or for ssh to end, rather
+                // than leave it running.
+                let _ = tokio::time::timeout(GROUP_REPORT_WAIT, async {
+                    loop {
+                        tokio::select! {
+                            changed = pgid_rx.changed() => {
+                                if changed.is_err() || pgid_rx.borrow().is_some() {
+                                    break;
+                                }
+                            }
+                            _ = child.wait() => break,
+                        }
+                    }
+                })
+                .await;
+                pgid = *pgid_rx.borrow();
+            }
             if let Some(channel) = cleanup.take() {
                 output.cleanup_confirmed = finish_cleanup(channel, pgid).await;
             }

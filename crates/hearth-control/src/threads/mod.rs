@@ -112,6 +112,13 @@ updates. Done is reported progress, never proof or permission to bypass checks.{
 const MAX_STEPS: usize = 40;
 /// Failed `verify` runs before the run gives up.
 const VERIFY_ATTEMPTS: usize = 3;
+/// Retries of a model call that failed in a way that is safe to ask again
+/// (never sent, or refused for a passing reason), then the turn fails.
+const MODEL_RETRIES: u32 = 3;
+/// The first pause before a retry, doubled each time, unless the provider
+/// asks for another (`Retry-After`); never longer than [`RETRY_LONGEST`].
+const RETRY_BASE: Duration = Duration::from_millis(250);
+const RETRY_LONGEST: Duration = Duration::from_secs(30);
 const VERIFY_TIMEOUT: Duration = Duration::from_secs(600);
 /// Characters of a tool result kept in the thread memory.
 const MEMORY_TOOL_CHARS: usize = 2000;

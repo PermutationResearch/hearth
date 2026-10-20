@@ -135,6 +135,91 @@ pub struct Usage {
     pub cost_micros: Option<i64>,
 }
 
+/// Ask the server for its window ([`Model::served_window`]).
+async fn probe_window(config: &ModelConfig) -> Served {
+    let base = config.base_url.trim_end_matches('/');
+    let origin = base.strip_suffix("/v1").unwrap_or(base);
+    let Ok(client) = reqwest::Client::builder()
+        .timeout(WINDOW_PROBE_TIMEOUT)
+        .build()
+    else {
+        return Served::CannotSay;
+    };
+    let get = |path: &str| {
+        let request = client.get(format!("{origin}{path}"));
+        async move {
+            let response = request.send().await.ok()?;
+            if !response.status().is_success() {
+                return None;
+            }
+            response.json::<serde_json::Value>().await.ok()
+        }
+    };
+    // llama.cpp: the context each slot serves.
+    if let Some(n) = get("/props")
+        .await
+        .and_then(|props| props["default_generation_settings"]["n_ctx"].as_u64())
+    {
+        return Served::Known(n);
+    }
+    // Ollama: the loaded model's context; none until it is loaded.
+    let Some(ps) = get("/api/ps").await else {
+        return Served::CannotSay;
+    };
+    ps["models"]
+        .as_array()
+        .and_then(|models| {
+            models.iter().find_map(|m| {
+                (m["name"] == config.model.as_str() || m["model"] == config.model.as_str())
+                    .then(|| m["context_length"].as_u64())
+                    .flatten()
+            })
+        })
+        .map_or(Served::NotYet, Served::Known)
+}
+
+/// Why a model call failed: words a person can read, and whether trying
+/// again is safe and might help.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ModelError {
+    pub message: String,
+    /// The request never reached the provider, or the provider refused it
+    /// for a reason that can pass (a rate limit, an overload, an empty
+    /// reply). Nothing it returned was used, so asking again is safe. A
+    /// request that may have been accepted is never retried.
+    pub retryable: bool,
+    /// How long the provider asked to wait (`Retry-After`).
+    pub server_delay: Option<Duration>,
+}
+
+impl ModelError {
+    fn of(error: hearth_agent_transport::TransportError) -> Self {
+        // The transport's own rule for a call that cannot reconcile: never
+        // sent, or refused for a passing reason; never an ambiguous one.
+        let policy =
+            hearth_agent_transport::ProviderRetryPolicy::new(RecoveryCapability::ReconcileOnly);
+        Self {
+            retryable: policy.may_retry(error.boundary),
+            server_delay: error.server_delay,
+            message: error.message,
+        }
+    }
+
+    fn fatal(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            retryable: false,
+            server_delay: None,
+        }
+    }
+}
+
+impl std::fmt::Display for ModelError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
 /// What a completed call returned.
 #[derive(Clone, Debug)]
 pub struct Reply {
@@ -155,6 +240,32 @@ pub struct Reply {
 pub struct Model {
     pub config: ModelConfig,
     client: HttpModel,
+    /// The window the server last said it serves, and when it was asked.
+    served: tokio::sync::Mutex<Option<(std::time::Instant, Served)>>,
+}
+
+/// How often a server is asked for the window it serves.
+const WINDOW_PROBE_EVERY: Duration = Duration::from_secs(60);
+/// How long a server that cannot say is believed.
+const WINDOW_UNKNOWABLE_FOR: Duration = Duration::from_secs(600);
+
+/// What a server says about the window it serves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Served {
+    Known(u64),
+    /// It can say, but not yet: Ollama reports a model's window once the
+    /// model is loaded, so it is asked again at the next call.
+    NotYet,
+    /// It has no way to say (neither llama.cpp nor Ollama).
+    CannotSay,
+}
+const WINDOW_PROBE_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// The context window a call can count on, and where that number came from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Window {
+    pub tokens: u64,
+    pub source: String,
 }
 
 impl Model {
@@ -231,7 +342,61 @@ impl Model {
                 .map_err(invalid)?,
             ),
         };
-        Ok(Self { config, client })
+        Ok(Self {
+            config,
+            client,
+            served: tokio::sync::Mutex::new(None),
+        })
+    }
+
+    /// The smallest of the configured `context_window_tokens` and the window
+    /// the server says it serves ([`Model::served_window`]); `None` when
+    /// neither is known.
+    pub async fn window(&self) -> Option<Window> {
+        let configured = self.config.context_window_tokens.map(|tokens| Window {
+            tokens,
+            source: "context_window_tokens in the configuration".into(),
+        });
+        let served = self.served_window().await.map(|tokens| Window {
+            tokens,
+            source: "what the model server reports".into(),
+        });
+        match (configured, served) {
+            (Some(c), Some(s)) => Some(if s.tokens < c.tokens { s } else { c }),
+            (c, s) => c.or(s),
+        }
+    }
+
+    /// The window a self-hosted OpenAI-compatible server serves, when it
+    /// says: llama.cpp's `/props` (`n_ctx`) or Ollama's `/api/ps` (the
+    /// loaded model's `context_length`; unknown until it is loaded). A
+    /// server may serve less than the model supports (Ollama defaults to
+    /// 4,096 tokens) and cut a longer prompt silently. A known window is
+    /// believed for a minute; a server that cannot say, for ten; an Ollama
+    /// whose model is not loaded yet is asked again at the next call. Other
+    /// kinds are never asked.
+    pub async fn served_window(&self) -> Option<u64> {
+        if self.config.kind != ModelKind::OpenaiCompatible {
+            return None;
+        }
+        let mut served = self.served.lock().await;
+        let fresh = |at: std::time::Instant, said: Served| match said {
+            Served::Known(_) => at.elapsed() < WINDOW_PROBE_EVERY,
+            Served::CannotSay => at.elapsed() < WINDOW_UNKNOWABLE_FOR,
+            Served::NotYet => false,
+        };
+        let said = match *served {
+            Some((at, said)) if fresh(at, said) => said,
+            _ => {
+                let said = probe_window(&self.config).await;
+                *served = Some((std::time::Instant::now(), said));
+                said
+            }
+        };
+        match said {
+            Served::Known(tokens) => Some(tokens),
+            Served::NotYet | Served::CannotSay => None,
+        }
     }
 
     /// One model call: `system`, then `user`, streaming the reply's text to
@@ -255,7 +420,8 @@ impl Model {
                 idempotency_key,
                 on_delta,
             )
-            .await?;
+            .await
+            .map_err(|e| e.message)?;
         match &reply.stop {
             Some(hearth_agent_transport::OutputStop::Interrupted(reason)) => {
                 Err(format!("the provider interrupted the reply ({reason})"))
@@ -274,7 +440,7 @@ impl Model {
         tools: Vec<hearth_agent_tools::ToolDefinition>,
         idempotency_key: &str,
         on_delta: &mut (dyn FnMut(&str) + Send),
-    ) -> std::result::Result<Reply, String> {
+    ) -> std::result::Result<Reply, ModelError> {
         let (events, mut stream) = EventSink::channel(idempotency_key.to_owned());
         let attempt = ProviderAttempt {
             messages,
@@ -305,11 +471,13 @@ impl Model {
         while let Some(event) = stream.recv().await {
             deliver(&event, on_delta);
         }
-        let response = result.map_err(|e| format!("{e:?}"))?;
+        let response = result.map_err(ModelError::of)?;
         Ok(Reply {
             text: response.message,
             tool_calls: response.tool_calls,
-            usage: self.usage(response.provider_usage.as_ref())?,
+            usage: self
+                .usage(response.provider_usage.as_ref())
+                .map_err(ModelError::fatal)?,
             truncated: response.output_truncated,
             stop: response.output_stop,
             reasoning: response.reasoning,

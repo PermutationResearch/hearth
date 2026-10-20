@@ -159,3 +159,52 @@ async fn a_command_cut_off_by_its_time_limit_still_records_what_it_wrote() {
     assert!(ran.text.contains("timed out"), "{}", ran.text);
     assert_eq!(ran.changes, vec![wrote("early.txt", b"a")]);
 }
+
+#[tokio::test]
+async fn a_cancel_at_any_moment_leaves_nothing_running() {
+    // A cancel can come before the command's group has reported itself;
+    // it must still end the command, not leave it running on the machine.
+    let m = Machine::new().await;
+    let mut leaked = Vec::new();
+    for (i, delay) in (0..=150).step_by(10).enumerate() {
+        let command = format!("sleep 47{i:02}");
+        let (tx, mut rx) = watch::channel(false);
+        let (key, target, workdir) = (
+            m.key.clone(),
+            m.target.clone(),
+            m.work.to_str().unwrap().to_owned(),
+        );
+        let run = command.clone();
+        let call = tokio::spawn(async move {
+            tools::run_machine_tool(
+                &key,
+                &target,
+                &workdir,
+                "bash",
+                &json!({"command": run}),
+                &mut rx,
+            )
+            .await
+        });
+        tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
+        tx.send(true).unwrap();
+        let outcome = call.await.unwrap();
+        assert!(outcome.cancelled, "{outcome:?}");
+        // A command that started after the cancel would show by now.
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        let left: Vec<String> = common::sshd::processes(&command)
+            .into_iter()
+            .filter(|p| !p.contains("pgrep"))
+            .collect();
+        if !left.is_empty() {
+            leaked.push((delay, left));
+            let _ = Command::new("pkill")
+                .args(["-KILL", "-f", &command])
+                .status();
+        }
+    }
+    assert!(
+        leaked.is_empty(),
+        "cancelled commands left running: {leaked:?}"
+    );
+}

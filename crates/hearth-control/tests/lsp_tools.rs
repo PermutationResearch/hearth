@@ -271,4 +271,17 @@ async fn a_missing_server_or_a_bad_place_is_said_plainly() {
         "{}",
         unconfigured.text
     );
+    // A directory, or any path without an extension, names no server.
+    let directory = m
+        .run(
+            FAKE,
+            "lsp_find",
+            json!({"path": "sub", "line": 1, "symbol": "x", "kind": "definition"}),
+        )
+        .await;
+    assert!(directory.is_error, "{directory:?}");
+    assert_eq!(
+        directory.text,
+        "sub has no file extension, so no language server applies; give a source file (servers are configured for .txt)"
+    );
 }

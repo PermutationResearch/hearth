@@ -533,3 +533,34 @@ async fn usage_splits_cached_prompt_tokens_into_billing_classes() {
     assert_eq!(response.usage.reasoning_output_tokens, Some(20));
     assert_eq!(response.total_tokens, Some(1050));
 }
+
+#[tokio::test]
+async fn an_empty_reply_that_would_come_back_the_same_is_final() {
+    // Filtered or cut off before any content: asking again gets the same.
+    // Interrupted (the provider ran out of room or aborted): it may not.
+    for (finish, permanent) in [
+        ("content_filter", true),
+        ("length", true),
+        ("insufficient_system_resource", false),
+    ] {
+        let body = format!(
+            "data: {{\"choices\":[{{\"delta\":{{}},\"finish_reason\":\"{finish}\"}}]}}\n\ndata: [DONE]\n\n"
+        );
+        let base_url = serve(Router::new().route(
+            "/v1/chat/completions",
+            post(move || {
+                let body = body.clone();
+                async move { ([("content-type", "text/event-stream")], body) }
+            }),
+        ))
+        .await;
+        let mut model = OpenAiCompatibleModel::new(config(base_url)).unwrap();
+        let error = model.call(attempt()).await.unwrap_err();
+        assert_eq!(
+            error.boundary,
+            BoundaryOutcome::ProviderRejected { permanent },
+            "{finish}: {}",
+            error.message
+        );
+    }
+}

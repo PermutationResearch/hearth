@@ -69,6 +69,17 @@ async fn ask(
         .extension()
         .and_then(|e| e.to_str())
         .unwrap_or_default();
+    if extension.is_empty() {
+        let configured: Vec<String> = setup.lsp.keys().map(|e| format!(".{e}")).collect();
+        return Err(Outcome::error(format!(
+            "{path} has no file extension, so no language server applies; give a source file (servers are configured for {})",
+            if configured.is_empty() {
+                "no file types".to_owned()
+            } else {
+                configured.join(", ")
+            }
+        )));
+    }
     let Some(server) = setup.lsp.get(extension) else {
         return Err(Outcome::error(format!(
             "no language server is configured for .{extension} files"
