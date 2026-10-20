@@ -17,6 +17,44 @@ use tokio::sync::watch;
 
 use crate::sshexec::{AgentKey, Output, SshTarget, group_script, quote};
 
+mod lsp;
+
+pub use lsp::apply_edits;
+
+/// What the operator configured for the machine tools that start programs
+/// (`[tools]` in `control.toml`): never chosen by the model.
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ToolSetup {
+    /// The language server for each file extension, as a command line run in
+    /// the thread's working directory (`lsp_find`, `lsp_rename`).
+    pub lsp: std::collections::BTreeMap<String, String>,
+}
+
+impl Default for ToolSetup {
+    fn default() -> Self {
+        let servers = [
+            ("rs", "rust-analyzer"),
+            ("py", "pylsp"),
+            ("go", "gopls"),
+            ("ts", "typescript-language-server --stdio"),
+            ("tsx", "typescript-language-server --stdio"),
+            ("js", "typescript-language-server --stdio"),
+            ("jsx", "typescript-language-server --stdio"),
+            ("c", "clangd"),
+            ("h", "clangd"),
+            ("cc", "clangd"),
+            ("cpp", "clangd"),
+        ];
+        Self {
+            lsp: servers
+                .iter()
+                .map(|(ext, cmd)| ((*ext).to_owned(), (*cmd).to_owned()))
+                .collect(),
+        }
+    }
+}
+
 /// Characters of a tool result the model sees (head and tail).
 pub const RESULT_CHARS: usize = 30_000;
 /// Files larger than this are not read or edited whole.
@@ -81,9 +119,9 @@ pub struct Outcome {
     /// Remote effects may have completed; stop automatic continuation/retry.
     pub reconciliation_required: bool,
     pub friction: Vec<Friction>,
-    /// The file a write or edit changed, with its hashes (journaled with the
+    /// The files a call changed, with their hashes (journaled with the
     /// result, so a later step can check the tree it works on).
-    pub change: Option<Box<FileChange>>,
+    pub changes: Vec<FileChange>,
 }
 
 /// One file a call wrote: its SHA-256 before the write (`None` when it did
@@ -109,7 +147,7 @@ impl Outcome {
             cancelled: false,
             reconciliation_required: false,
             friction: Vec::new(),
-            change: None,
+            changes: Vec::new(),
         }
     }
 
@@ -120,7 +158,7 @@ impl Outcome {
             cancelled: false,
             reconciliation_required: false,
             friction: Vec::new(),
-            change: None,
+            changes: Vec::new(),
         }
     }
 
@@ -192,6 +230,42 @@ pub fn builtin() -> Vec<Spec> {
                     "new": {"type": "string"}
                 },
                 "required": ["path", "old", "new"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: true,
+            machine: true,
+        },
+        Spec {
+            name: "lsp_find",
+            description: "Ask the machine's language server where a symbol is defined (kind definition) or used (kind references). Give the file, the line (from 1) and the symbol as it appears on that line. Returns path:line:column lines. The server configured for the file type runs once, for this call.",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "line": {"type": "integer", "minimum": 1},
+                    "symbol": {"type": "string"},
+                    "kind": {"type": "string", "enum": ["definition", "references"]}
+                },
+                "required": ["path", "line", "symbol", "kind"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: false,
+            machine: true,
+        },
+        Spec {
+            name: "lsp_rename",
+            description: "Rename a symbol everywhere the machine's language server finds it. Give the file, the line (from 1), the symbol as it appears on that line and the new name. Every file changes or none does: if a file changed meanwhile or a write fails, the files already changed are restored.",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "line": {"type": "integer", "minimum": 1},
+                    "symbol": {"type": "string"},
+                    "new_name": {"type": "string"}
+                },
+                "required": ["path", "line", "symbol", "new_name"],
                 "additionalProperties": false
             }),
             class: Class::Inside,
@@ -507,11 +581,35 @@ pub async fn run_machine_tool(
     args: &Value,
     cancel: &mut watch::Receiver<bool>,
 ) -> Outcome {
+    run_machine_tool_with(
+        &ToolSetup::default(),
+        key,
+        target,
+        workdir,
+        name,
+        args,
+        cancel,
+    )
+    .await
+}
+
+/// [`run_machine_tool`] with the operator's [`ToolSetup`].
+pub async fn run_machine_tool_with(
+    setup: &ToolSetup,
+    key: &AgentKey,
+    target: &SshTarget,
+    workdir: &str,
+    name: &str,
+    args: &Value,
+    cancel: &mut watch::Receiver<bool>,
+) -> Outcome {
     match name {
         "bash" => bash(key, target, workdir, args, cancel).await,
         "read_file" => read_file(key, target, workdir, args, cancel).await,
         "write_file" => write_file(key, target, workdir, args, cancel).await,
         "edit_file" => edit_file(key, target, workdir, args, cancel).await,
+        "lsp_find" => lsp::find(key, target, workdir, setup, args, cancel).await,
+        "lsp_rename" => lsp::rename(key, target, workdir, setup, args, cancel).await,
         other => Outcome::error(format!("no machine tool {other}")),
     }
 }
@@ -558,7 +656,7 @@ async fn bash(
         cancelled: output.cancelled,
         reconciliation_required: uncertain,
         friction: Vec::new(),
-        change: None,
+        changes: Vec::new(),
     };
     if uncertain {
         outcome.text.insert_str(0, "reconciliation required: remote completion may be partial; inspect effects before retry.\n");
@@ -771,7 +869,7 @@ async fn write_raw(
     // else wrote the file right after (outside the lock), so say so.
     if change.after_sha256 != written {
         return Err(Outcome {
-            change: Some(Box::new(change.clone())),
+            changes: vec![change.clone()],
             ..Outcome::error(format!(
                 "{path} was written, but now hashes to {}, not {written}: something else changed it; re-read it",
                 change.after_sha256
@@ -804,7 +902,7 @@ async fn write_file(
     .await
     {
         Ok(change) => Outcome {
-            change: Some(Box::new(change)),
+            changes: vec![change],
             ..Outcome::ok(format!("wrote {} bytes to {path}", content.len()))
         },
         Err(e) => e,
@@ -876,7 +974,7 @@ async fn edit_file(
     .await
     {
         Ok(change) => Outcome {
-            change: Some(Box::new(change)),
+            changes: vec![change],
             ..Outcome::ok(format!("edited {path}"))
         },
         Err(e) => e,

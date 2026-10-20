@@ -314,7 +314,8 @@ impl Threads {
         let outcome = if spec.machine {
             match self.reach(thread, call_id, cancelled).await? {
                 Reach::Ready(mut session) => {
-                    let outcome = tools::run_machine_tool(
+                    let outcome = tools::run_machine_tool_with(
+                        &self.inner.tool_setup,
                         &session.key,
                         &session.target,
                         &thread.workdir,
@@ -818,12 +819,12 @@ impl Threads {
             .get()
             .await?
             .query(
-                "SELECT payload->'change'->>'path', payload->'change'->>'after_sha256'
-                   FROM thread_events
-                  WHERE thread_id = $1 AND kind = 'tool.result' AND payload ? 'change'
-                    AND seq > coalesce((SELECT max(seq) FROM thread_events
-                                         WHERE thread_id = $1 AND kind = 'user.message'), 0)
-                  ORDER BY seq",
+                "SELECT c->>'path', c->>'after_sha256'
+                   FROM thread_events e, jsonb_array_elements(e.payload->'changes') AS c
+                  WHERE e.thread_id = $1 AND e.kind = 'tool.result' AND e.payload ? 'changes'
+                    AND e.seq > coalesce((SELECT max(seq) FROM thread_events
+                                           WHERE thread_id = $1 AND kind = 'user.message'), 0)
+                  ORDER BY e.seq",
                 &[&thread.id],
             )
             .await?;
@@ -961,10 +962,10 @@ impl Threads {
             "is_error": outcome.is_error, "output": outcome.text,
             "reconciliation_required": outcome.reconciliation_required,
         });
-        // The file it wrote, with its hashes before and after, as the
-        // machine read them: the journal's proof of what the edit did.
-        if let Some(change) = &outcome.change {
-            payload["change"] = json!(change);
+        // The files it wrote, with their hashes before and after, as the
+        // machine read them: the journal's proof of what the call did.
+        if !outcome.changes.is_empty() {
+            payload["changes"] = json!(outcome.changes);
         }
         let event =
             insert_event(&*tx, thread.id, &Principal::System, "tool.result", payload).await?;

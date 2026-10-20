@@ -10,7 +10,7 @@ instead of continuing on a drifted tree." This builds on
 Before a thread's verify command runs:
 
 - **Collect.** Hearth collects the files this turn wrote: each path's last
-  `tool.result` `change` since the person's message.
+  `tool.result` `changes` entry since the person's message.
 - **Hash.** One read-only command on the machine hashes them all.
 - **Match:** a `verify.tree` event (`files: [{path, sha256}]`) is journaled,
   and then the command runs. That event is the proof of the bytes the check

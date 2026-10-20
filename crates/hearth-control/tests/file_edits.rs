@@ -117,7 +117,7 @@ async fn writes_and_edits_record_the_file_before_and_after() {
     .await;
     assert!(!edited.is_error, "{edited:?}");
     assert_eq!(
-        edited.change.as_deref(),
+        edited.changes.first(),
         Some(&FileChange {
             path: "notes.txt".into(),
             before_sha256: Some(sha256_hex(b"status: draft\n")),
@@ -129,7 +129,7 @@ async fn writes_and_edits_record_the_file_before_and_after() {
     let created = run("write_file", json!({"path": "fresh.txt", "content": "new"})).await;
     assert!(!created.is_error, "{created:?}");
     assert_eq!(
-        created.change.as_deref(),
+        created.changes.first(),
         Some(&FileChange {
             path: "fresh.txt".into(),
             before_sha256: None,
@@ -144,7 +144,7 @@ async fn writes_and_edits_record_the_file_before_and_after() {
     )
     .await;
     assert_eq!(
-        replaced.change.as_ref().map(|c| c.before_sha256.clone()),
+        replaced.changes.first().map(|c| c.before_sha256.clone()),
         Some(Some(sha256_hex(b"status: final\n"))),
         "an overwrite records what it replaced: {replaced:?}"
     );
@@ -156,5 +156,5 @@ async fn writes_and_edits_record_the_file_before_and_after() {
     )
     .await;
     assert!(refused.is_error);
-    assert!(refused.change.is_none(), "a refused edit changed nothing");
+    assert!(refused.changes.is_empty(), "a refused edit changed nothing");
 }

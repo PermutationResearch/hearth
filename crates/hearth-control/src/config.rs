@@ -22,6 +22,9 @@ use crate::{Error, Result};
 /// routine_min_interval_secs = 300                  # routines fire at most this often
 /// background_compaction = false                    # summarize idle threads between turns
 ///
+/// [tools.lsp]                                      # language servers by file extension
+/// rs = "rust-analyzer"                             # (the defaults cover rs, py, go, ts/js, c/c++)
+///
 /// [oidc]
 /// issuer = "https://idp.example.org"
 /// client_id = "hearth"
@@ -111,6 +114,10 @@ pub struct Config {
     /// next turn does not wait for them (docs/operations/thread-memory.md).
     #[serde(default)]
     pub background_compaction: bool,
+    /// The programs machine tools start, such as language servers by file
+    /// extension (`[tools.lsp]`). Defaults to common servers.
+    #[serde(default)]
+    pub tools: crate::tools::ToolSetup,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]

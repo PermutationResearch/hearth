@@ -519,7 +519,8 @@ async fn serve(config: &Config) -> Result<()> {
         .with_routine_min_interval(std::time::Duration::from_secs(
             config.routine_min_interval_secs,
         ))
-        .with_background_compaction(config.background_compaction);
+        .with_background_compaction(config.background_compaction)
+        .with_tool_setup(config.tools.clone());
     let auth = Auth::new(
         pool.clone(),
         oidc,

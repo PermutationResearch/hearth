@@ -33,17 +33,17 @@ async fn an_edit_is_journaled_with_the_file_before_and_after() {
     assert_eq!(results.len(), 1, "{results:?}");
     assert_eq!(results[0]["is_error"], false, "{results:?}");
     assert_eq!(
-        results[0]["change"],
-        json!({
+        results[0]["changes"],
+        json!([{
             "path": "plan.md",
             "before_sha256": sha256_hex(b"the draft plan\n"),
             "after_sha256": sha256_hex(b"the final plan\n"),
-        }),
+        }]),
         "the journal must say what the edit did"
     );
     assert_eq!(
         sha256_hex(&std::fs::read(w.sshd.work().join("plan.md")).unwrap()),
-        results[0]["change"]["after_sha256"].as_str().unwrap(),
+        results[0]["changes"][0]["after_sha256"].as_str().unwrap(),
         "the recorded after-hash is the file's"
     );
     assert!(w.kinds(&id).await.iter().any(|k| k == "turn.completed"));

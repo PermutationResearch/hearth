@@ -18,12 +18,14 @@ recorded: the result said only "edited {path}".
   - **Check:** the after-hash must equal the SHA-256 of the bytes Hearth
     sent. If it doesn't, the call fails, saying something else changed the
     file, and still records what the machine saw.
-- **`Outcome::change`** is `FileChange { path, before_sha256, after_sha256 }`
-  (boxed, to keep `Outcome` small). It is set by `edit_file` and
-  `write_file`; `before_sha256` is `None` for a new file.
-- **`tool.result`** gains `"change": {"path", "before_sha256",
-  "after_sha256"}` when a call wrote a file. What the model sees is
-  unchanged.
+- **`Outcome::changes`** is a list of `FileChange { path, before_sha256,
+  after_sha256 }`. It was first a boxed single `change`, kept small for
+  clippy's `result_large_err`. It is set by `edit_file`, `write_file` and
+  `lsp_rename`; `before_sha256` is `None` for a new file.
+- **`tool.result`** gains `"changes": [{"path", "before_sha256",
+  "after_sha256"}]` when a call wrote files. It started as a single
+  `change`; it became a list for `lsp_rename`, which writes several files.
+  What the model sees is unchanged.
 
 ## Results (aarch64 `fcnest`, real sshd, real certificates)
 

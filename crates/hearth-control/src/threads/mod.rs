@@ -414,6 +414,8 @@ struct Inner {
     worktree_root: Option<String>,
     /// The shortest time allowed between a routine's firings (T-D16).
     routine_min_interval: Duration,
+    /// The language servers machine tools may start (operator config).
+    tool_setup: tools::ToolSetup,
 }
 
 tokio::task_local! {
@@ -496,6 +498,7 @@ impl Threads {
                 extras: Vec::new(),
                 worktree_root: None,
                 routine_min_interval: routines::DEFAULT_MIN_INTERVAL,
+                tool_setup: tools::ToolSetup::default(),
             }),
         }
     }
@@ -530,6 +533,11 @@ impl Threads {
     /// The same, with smaller memory limits (tests).
     pub fn with_limits(self, limits: Limits) -> Self {
         self.configure(|i| i.limits = limits)
+    }
+
+    /// The programs machine tools may start (`[tools]` in the config).
+    pub fn with_tool_setup(self, setup: tools::ToolSetup) -> Self {
+        self.configure(|i| i.tool_setup = setup)
     }
 
     /// Summarize idle threads after each turn (`background_compaction`).
