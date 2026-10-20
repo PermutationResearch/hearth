@@ -1,0 +1,15 @@
+test_libguestfs_sees_only_fixed_environment (test_filesystem_helper.ControllerTests.test_libguestfs_sees_only_fixed_environment) ... FAIL
+
+======================================================================
+FAIL: test_libguestfs_sees_only_fixed_environment (test_filesystem_helper.ControllerTests.test_libguestfs_sees_only_fixed_environment)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/hearth-fs-backend-evidence/mutant-fixed-environment/test_filesystem_helper.py", line 91, in test_libguestfs_sees_only_fixed_environment
+    self.assertFalse("LIBGUESTFS_HV" in os.environ, "ambient hypervisor override survived")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : ambient hypervisor override survived
+
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+FAILED (failures=1)

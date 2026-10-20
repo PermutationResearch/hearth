@@ -1,0 +1,18 @@
+   Compiling hearth-control v0.1.0 (/tmp/hearth-p0-20261018/runtime2-final/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 19.91s
+     Running tests/provider_runtime.rs (/home/cno.guest/hearth-target/release/deps/provider_runtime-4f0e997815a22d5a)
+
+running 10 tests
+test builtin_still_uses_its_existing_model_loop ... ok
+test cancellation_during_delay_prevents_later_callback_and_completion ... ok
+test changed_program_cannot_resume_an_existing_permission ... ok
+test hearth_callbacks_use_existing_starter_approval_without_double_execution ... ok
+test native_end_is_not_hearth_verification_success ... ok
+test program_bounds_are_checked_before_installation ... ok
+test recovered_failed_cursor_cannot_become_success ... ok
+test recovered_uncertain_callback_cannot_repeat_or_claim_completion ... ok
+test synthetic_text_is_durable_and_has_no_model_ledger_or_fabricated_usage ... ok
+test uncertain_native_verification_requires_reconciliation_without_completion ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.05s
+

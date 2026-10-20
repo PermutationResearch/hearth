@@ -1,0 +1,13 @@
+# Findings of scripts/ledger_column_guard.py in migrations that were already
+# applied. Migrations are checksummed, so these cannot be fixed in place; a
+# later migration that touches the table must decide again.
+# Format: <file> <table>.<column> <add|drop|rename>  # why it is accepted
+#
+# Each column below is written after creation by the application, so it is
+# writable by design (checked 2026-10-20 against the working tree).
+0012_teammates.sql routines.teammate_id add                  # UPDATE routines ... teammate_id (threads/routines.rs:386)
+0017_verify_review.sql teammates.requires_verify_review add  # UPDATE teammates ... requires_verify_review (threads/teammates.rs:378)
+0017_verify_review.sql routines.requires_verify_review add   # UPDATE routines ... requires_verify_review (threads/routines.rs:386)
+0018_provider_bindings.sql routines.provider add             # UPDATE routines ... provider (threads/routines.rs:386)
+0018_provider_bindings.sql teammates.provider add            # UPDATE teammates ... provider (threads/teammates.rs:378)
+0023_verified_emails.sql users.email_verified add            # upsert sets email_verified on sign-in (auth.rs:503)

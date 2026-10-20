@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "status": "source-ready-native-managed-proof-pending-root-staging-and-window",
+  "scope": "adapters/acp qualification helper, consumer, tests and integration documentation only",
+  "vmCommandsRun": false,
+  "nativeVendorExecutionRun": false,
+  "productionProvidersAvailable": false,
+  "backendPolicyPublisherPinsChanged": false,
+  "sourceHashes": {
+    "qualification/managed-transport.ts": "07a546e9f8d06fba292e299352d5e8dc8e89a25e01ba4daaad3c507564e0ad6f",
+    "qualification/managed-transport.test.ts": "1fba715601a57de2b6fc37a4e508d975bf37125a044be5dc5f4b01f3df239dc7",
+    "qualification/remaining-native.test.ts": "55ad5fafd3ffb4305f30e54e239bd16c006070de0f68f99985bc50cca35c43ec",
+    "qualification/gateway.ts": "3c6c275033734845032b95f4849f50045406fa878fe9744a5c94dc991a31316e"
+  },
+  "bundledRuntimeContinuity": {
+    "reference": "qualification/source-provenance-v2-recovered-20261018.json",
+    "measuredLocalSourceInputs": 12,
+    "mismatches": [],
+    "noCurrentVMInventoryClaim": true
+  },
+  "retainedBundle": {
+    "manifestSha256": "5c573aa83422ac5fa3843cc3249a625616323fb54c362930e52a1139cb8a2a50",
+    "archiveSha256": "c63dbce4087adec4c241f605551d27baf994aad78af95beb1b45ae904ce811fb",
+    "newProtectedInstallPath": null,
+    "repackaged": false
+  },
+  "checks": {
+    "runtime": "Node 24.21.0 on Mac",
+    "focused": {"total": 7, "passed": 7, "failed": 0, "skipped": 0},
+    "combinedSelection": {
+      "command": "node --test adapter.test.ts launch.test.ts native-process.test.ts package-runtime.test.ts runtime-admission.test.ts qualification/protocol.test.ts qualification/mandatory-source.test.ts qualification/managed-transport.test.ts",
+      "total": 64,
+      "passed": 59,
+      "failed": 0,
+      "skipped": 5,
+      "cancelled": 0,
+      "skipReason": "Five existing Linux process-group cases",
+      "stdoutSha256": "dc9f05be6efab724a02a9c7ec263e639be46b9cf762dff832ee4da4466502d93"
+    },
+    "counterfactual": {
+      "kind": "memory-only single guard removal; repository source unchanged",
+      "mutation": "Stopped receipt cgroup_empty literal true replaced by boolean",
+      "total": 7,
+      "passed": 6,
+      "failed": 1,
+      "skipped": 0,
+      "failure": "only an exact root Stopped receipt with all cleanup proofs completes managed shutdown",
+      "stdoutSha256": "649824ad559105e125b01fd57706804403e0571b91547f57bd48e9a1741c07f1"
+    },
+    "types": {
+      "passed": true,
+      "version": "7.0.2",
+      "compiler": "/Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@typescript/typescript-darwin-arm64/lib/tsc",
+      "commandArguments": ["--noEmit", "--project", "/Users/cno/hearth/adapters/acp/tsconfig.json"],
+      "packageLocalLauncherFailure": "Missing @typescript/typescript-darwin-arm64; reused existing same-version compiler without changing dependencies"
+    },
+    "shellSyntax": {"passed": true, "command": "sh -n qualification/run-native.sh"},
+    "surfaceSmoke": {
+      "surface": "fixed-loopback-scripted-gateway",
+      "httpStatus": 200,
+      "exactPort": true,
+      "authorized": true,
+      "model": "claude-qualification",
+      "toolOffered": "Bash",
+      "processesJoinedAndServerClosed": true,
+      "productionGatewayIdentityClaim": false
+    },
+    "initialSandboxedLoopbackAttempt": "EPERM before loopback launch; authorized local execution context passed; not a native test failure"
+  },
+  "historicalNativeResultsUnchanged": {
+    "record": "qualification/native-source-provenance-20261018.json",
+    "remainingPassed": 6,
+    "remainingFailed": 3,
+    "baselinePassed": 22,
+    "baselineFailed": 0,
+    "managedNativeResults": null
+  },
+  "pending": [
+    "Parent root driver and RootService managed-native integration",
+    "Root-owned readonly installation path and independent inventory verification",
+    "Explicit serialized Linux runtime window and unchanged original three Claude effect assertions"
+  ],
+  "prohibitionsRespected": ["no VM work", "no paid calls", "no provider accounts", "no Nix", "no image or VM lifecycle changes", "no commit/push/release", "no production enablement"]
+}

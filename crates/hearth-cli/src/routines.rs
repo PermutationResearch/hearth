@@ -8,12 +8,13 @@ use crate::session::Session;
 use crate::{Result, done, machine_ref, positional, s, seg, take_flag, take_num};
 
 /// Flags shared by `add` and `edit`, and the field each sets.
-const FIELDS: [(&str, &str); 7] = [
+const FIELDS: [(&str, &str); 8] = [
     ("--zone", "time_zone"),
     ("--mode", "mode"),
     ("--workdir", "workdir"),
     ("--verify", "verify"),
     ("--model", "model"),
+    ("--provider", "provider"),
     ("--name", "name"),
     ("--teammate", "teammate"),
 ];
@@ -28,12 +29,16 @@ pub async fn routine(mut args: Vec<String>) -> Result<()> {
             let routines = session
                 .request(reqwest::Method::GET, &on(&team, &machine), None)
                 .await?;
-            println!(
+            outln!(
                 "{:<36}  {:<20} {:<18} {:<22} {:<16} LAST",
-                "ID", "NAME", "SCHEDULE", "NEXT (UTC)", "RUNS AS"
+                "ID",
+                "NAME",
+                "SCHEDULE",
+                "NEXT (UTC)",
+                "RUNS AS"
             );
             for r in routines.as_array().into_iter().flatten() {
-                println!(
+                outln!(
                     "{:<36}  {:<20} {:<18} {:<22} {:<16} {}",
                     s(r, "id"),
                     s(r, "name"),
@@ -58,8 +63,8 @@ pub async fn routine(mut args: Vec<String>) -> Result<()> {
             let r = session
                 .request(reqwest::Method::POST, &on(&team, &machine), Some(body))
                 .await?;
-            println!("{}", s(&r, "id"));
-            eprintln!("next: {}", next(&r));
+            outln!("{}", s(&r, "id"));
+            errln!("next: {}", next(&r));
             Ok(())
         }
         "edit" => {
@@ -74,7 +79,7 @@ pub async fn routine(mut args: Vec<String>) -> Result<()> {
             let r = session
                 .request(reqwest::Method::PATCH, &path(&id, ""), Some(body))
                 .await?;
-            println!("runs as {}; next: {}", s(&r, "runs_as_email"), next(&r));
+            outln!("runs as {}; next: {}", s(&r, "runs_as_email"), next(&r));
             Ok(())
         }
         "pause" | "resume" => {
@@ -88,13 +93,13 @@ pub async fn routine(mut args: Vec<String>) -> Result<()> {
                 )
                 .await?;
             if command == "resume" {
-                println!(
+                outln!(
                     "resumed, runs as {}; next: {}",
                     s(&r, "runs_as_email"),
                     next(&r)
                 );
             } else {
-                println!("paused");
+                outln!("paused");
             }
             Ok(())
         }
@@ -107,10 +112,10 @@ pub async fn routine(mut args: Vec<String>) -> Result<()> {
                 .await?;
             let thread = s(&fired, "thread").to_owned();
             if attach {
-                eprintln!("thread {thread}");
+                errln!("thread {thread}");
                 return crate::attach::attach(&session, &thread, true, false, None).await;
             }
-            println!("{thread}");
+            outln!("{thread}");
             Ok(())
         }
         "firings" => {
@@ -119,12 +124,14 @@ pub async fn routine(mut args: Vec<String>) -> Result<()> {
             let firings = session
                 .request(reqwest::Method::GET, &path(&id, "/firings"), None)
                 .await?;
-            println!(
+            outln!(
                 "{:<22} {:<15} {:<36}  DETAIL",
-                "DUE (UTC)", "OUTCOME", "THREAD"
+                "DUE (UTC)",
+                "OUTCOME",
+                "THREAD"
             );
             for f in firings.as_array().into_iter().flatten() {
-                println!(
+                outln!(
                     "{:<22} {:<15} {:<36}  {}",
                     utc(f["due_at_unix"].as_i64()),
                     f["outcome"].as_str().unwrap_or("starting"),
@@ -144,7 +151,7 @@ pub async fn routine(mut args: Vec<String>) -> Result<()> {
             session
                 .request(reqwest::Method::DELETE, &path(&id, ""), None)
                 .await?;
-            println!("removed");
+            outln!("removed");
             Ok(())
         }
         other => Err(format!("unknown routine command {other:?}")),

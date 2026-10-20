@@ -1,0 +1,175 @@
+# Recovery infrastructure
+
+Hearth keeps two kinds of state. Machine disks are ZFS volumes on the host.
+Everything else is in PostgreSQL. Local snapshots alone do not survive the
+loss of the host (spec §5.3). The pieces below keep independent copies and
+check them where they land.
+
+| Piece | Protects against | Script | Schedule (systemd) |
+| --- | --- | --- | --- |
+| Local snapshots | mistakes inside a machine | `hearth-snapshots.sh` | `hearth-snapshot@hourly.timer`, `@daily` |
+| Off-host replication | host or pool loss: every disk on a second host | `hearth-replicate.sh` | `hearth-replicate.timer` (15 min) |
+| WAL archive | database loss, or a bad change: recover to any moment | `hearth-wal-archive.sh` (as `archive_command`) | continuous; `archive_timeout = 60` |
+| Base backups | the starting points for WAL recovery | `hearth-pg-basebackup.sh` | `hearth-pg-basebackup.timer` (daily) |
+| Full backup sets | everything at once, including keys and config | `hearth-backup.sh` ([guide](backup-and-restore.md)) | `hearth-backup.timer` (daily) |
+| Off-host copies | host loss for the three above | `hearth-offsite.sh` | `hearth-offsite.timer` (5 min) |
+
+Install the scripts in `/usr/local/lib/hearth/` and the units from
+`deploy/systemd/`; each unit's header names its environment file.
+
+## How much can be lost
+
+| Event | Recover from | Lose at most |
+| --- | --- | --- |
+| A machine's disk damaged from inside | local snapshot | the time since the last snapshot class you keep (an hour) |
+| The database damaged by a bad change | base backup + WAL to just before it | nothing committed before the chosen moment |
+| The database host lost | off-host base backup + WAL | `archive_timeout` + the off-host copy interval (about 6 minutes) |
+| The ZFS pool or host lost | replica on the second host | the replication interval (15 minutes) |
+
+These are what the schedules above allow, not measurements of a real
+outage. Disks are crash-consistent at each snapshot, as after a power loss.
+
+## Local snapshots
+
+```bash
+hearth-snapshots.sh --pool tank --class hourly --keep 24
+hearth-snapshots.sh --pool tank --class daily --keep 14
+```
+
+Each run takes one atomic recursive snapshot, `tank/machines@hearth-auto-<class>-<UTC>`,
+and keeps the newest N of that class on every disk. It never touches
+`@base`, `@clone-*`, replication snapshots or other classes. A snapshot that
+cannot be destroyed (a clone was made from it, a hold) is kept and
+reported. Deleting a machine deletes its local snapshots; its replica stays.
+
+## Off-host replication
+
+```bash
+hearth-replicate.sh --pool tank --target backup/hearth --ssh replica@vault.example.org
+```
+
+- **What a run sends.** Every disk under `tank/images` and `tank/machines`
+  goes to `backup/hearth/...` on the other host. The first send is full; a
+  machine whose image is already there is received as a clone of that image,
+  so it costs only what it changed. Later sends are incremental from the
+  newest snapshot both sides have, matched by guid.
+- **Interruptions.** An interrupted stream is resumed on the next run.
+- **Nothing there is overwritten.** A disk changed on the replica, or one
+  with no snapshot in common, is reported and skipped, and the run exits
+  non-zero. Disks deleted here stay on the replica and are listed.
+- **Verification.** Each run checks the new snapshot by guid on both sides.
+  `--verify-data` also hashes each disk's bytes on both sides (it reads
+  every disk; run it weekly). `--status` writes a JSON summary for
+  monitoring.
+- **A replica this host cannot erase.** Give the replica account no destroy
+  right, pass `--keep-target 0`, and run retention on the replica host
+  itself:
+
+  ```bash
+  # on the replica host, as root, once:
+  zfs create -o canmount=off backup/hearth
+  zfs allow -u replica create,mount,receive,clone,canmount,snapdev backup/hearth
+  # there, on a timer:
+  hearth-replicate.sh --prune-replica --target backup/hearth --keep-target 14
+  ```
+
+  `receive` lets an account force a rollback with `receive -F`. On OpenZFS
+  versions that have it, grant `receive:append` instead (Hearth never uses
+  `-F`). The permission names follow the
+  [OpenZFS `zfs allow` documentation](https://openzfs.github.io/openzfs-docs/man/v2.4/8/zfs-allow.8.html).
+  These delegation lines have not been run.
+- **Encrypted datasets.** `--raw` sends them without their keys.
+- **Machine deletes.** Deleting a machine waits up to 10 seconds if a send
+  is reading its disk, then refuses with a message saying so.
+
+### Bringing a machine back from the replica
+
+On a replacement host, send the newest restore point back (from an account
+with `send` rights on the replica, e.g. root there), then give the records to
+`hearth-host`:
+
+```bash
+ssh root@vault zfs send -c backup/hearth/images/ubuntu@hearth-repl-<id> | zfs receive -u tank/images/ubuntu
+ssh root@vault zfs send -c backup/hearth/machines/m-<name>@hearth-repl-<id> | zfs receive -u tank/machines/m-<name>
+```
+
+Machine and image records (`/var/lib/hearth`) come from the newest backup
+set (`host-root.tar`). Restoring a whole host from a replica has not been
+drilled.
+
+## Point-in-time recovery
+
+In `postgresql.conf` (restart once to turn archiving on):
+
+```text
+wal_level = replica
+archive_mode = on
+archive_timeout = 60
+archive_command = '/usr/local/lib/hearth/hearth-wal-archive.sh push --archive /var/lib/hearth-wal --passphrase-file /etc/hearth/wal.pass %p %f'
+```
+
+- **The archive command.** It compresses with zstd and, with the
+  passphrase, encrypts with AES-256. It writes a temporary file, reads it
+  back, syncs it, then renames it. A segment pushed again with the same
+  content succeeds; different content under an archived name is refused and
+  never overwritten.
+- **Base backups.** `hearth-pg-basebackup.sh` takes a daily one: plain
+  format, with its WAL streamed alongside, checked with `pg_verifybackup`,
+  then packed, encrypted and read back. Retention keeps the newest N and
+  removes only the WAL older than the oldest kept backup. There is never an
+  age cutoff.
+- **Restoring.** Restore to a moment, into a new directory:
+
+  ```bash
+  hearth-pitr-restore.sh --base /var/lib/hearth-pg-base/base-<id>.json \
+    --archive /var/lib/hearth-wal --data-dir /var/lib/postgresql/16/restored \
+    --target-time '2026-10-20 06:39:00+00' --passphrase-file /etc/hearth/wal.pass
+  ```
+
+  It refuses a non-empty directory and a backup that differs from its
+  `.json`. It runs `pg_verifybackup` on the unpacked copy, then recovers to
+  the last transaction committed at or before the target and promotes. A
+  target the archive does not reach fails rather than stopping early.
+
+  Afterwards, check the history against an anchor you kept:
+  `hearth-control audit verify --anchor SEQ:HEX`
+  ([database roles and tamper evidence](database-roles.md)).
+- **A drill beside the live cluster.** Add `--port 5433 --socket-dir
+  /tmp/pitr --no-archive --start`. The restored cluster listens on a local
+  socket only and writes nothing into the archive. Packaged clusters keep
+  their configuration outside the data directory; the restore then writes a
+  minimal local-only one and never copies the live one, which names the
+  live data directory.
+
+## Off-host copies
+
+```bash
+hearth-offsite.sh --dest /srv/hearth --ssh offsite@vault.example.org \
+  --backups /var/backups/hearth --pg-base /var/lib/hearth-pg-base --wal /var/lib/hearth-wal
+```
+
+- **What goes.** Finished backup sets (never one marked INCOMPLETE), base
+  backups and WAL; files still being written are skipped.
+- **Append-only.** A file already there is never replaced, so corruption or
+  tampering here cannot reach the copy there.
+- **Read back there.** Every file sent must match this host's copy. Every
+  backup set must match its own manifest before it is marked
+  `.offsite-verified`. `--verify-all` rechecks everything already there.
+- **Retention there** only when asked (`--keep-backups`, `--keep-pg-base`).
+  For a copy an attacker on this host cannot erase, use a destination
+  account that cannot delete, and prune there.
+
+## Drills
+
+Each is one command on a Linux host with ZFS and PostgreSQL 16, using
+disposable pools, clusters and directories:
+
+```bash
+scripts/smoke-replication.sh                                  # snapshots + replication, 16 checks
+scripts/smoke-pitr.sh --hearth-control target/release/hearth-control   # 13 checks
+scripts/smoke-offsite.sh                                      # 7 checks
+scripts/smoke-backup.sh --hearth-control target/release/hearth-control # 19 checks
+```
+
+Run them after changing any of these scripts, ZFS or PostgreSQL versions, or
+archive targets.

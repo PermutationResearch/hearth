@@ -1,0 +1,16 @@
+
+> @hearth/acp-adapters@1.0.0 typecheck
+> tsc --noEmit
+
+file:///Users/cno/hearth/adapters/acp/node_modules/typescript/lib/getExePath.js:53
+            throw new Error("Unable to resolve " + platformPackageName + ". Either your platform is unsupported, or you are missing the package on disk.");
+                  ^
+
+Error: Unable to resolve @typescript/typescript-darwin-arm64. Either your platform is unsupported, or you are missing the package on disk.
+    at getExePath (file:///Users/cno/hearth/adapters/acp/node_modules/typescript/lib/getExePath.js:53:19)
+    at file:///Users/cno/hearth/adapters/acp/node_modules/typescript/lib/tsc.js:6:13
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.21.0

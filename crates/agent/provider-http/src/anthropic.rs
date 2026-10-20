@@ -99,12 +99,24 @@ impl HttpCodec for AnthropicCodec {
             .map(|message| message.content.as_str())
             .collect::<Vec<_>>()
             .join("\n\n");
+        let cached = self
+            .prompt_cache
+            .then(|| crate::generic::cached_message(&attempt.messages))
+            .flatten();
         let messages = attempt
             .messages
             .iter()
-            .filter(|message| message.role != ChatRole::System)
-            .map(|message| match message.role {
-                ChatRole::User => json!({"role": "user", "content": message.content}),
+            .enumerate()
+            .filter(|(_, message)| message.role != ChatRole::System)
+            .map(|(index, message)| match message.role {
+                // A message cut into cache blocks (Hearth's thread memory
+                // view) keeps the blocks the next turn shares.
+                ChatRole::User => match &cached {
+                    Some((at, blocks)) if *at == index => {
+                        json!({"role": "user", "content": blocks})
+                    }
+                    _ => json!({"role": "user", "content": message.content}),
+                },
                 ChatRole::Assistant
                     if message.tool_calls.is_empty() && message.reasoning.is_empty() =>
                 {
@@ -243,6 +255,7 @@ impl HttpCodec for AnthropicCodec {
             reasoning,
             usage,
             output_truncated: parsed["stop_reason"].as_str() == Some("max_tokens"),
+            output_stop: None,
         })
     }
 
@@ -440,6 +453,8 @@ impl Service<ProviderAttempt> for AnthropicModel {
 
 #[cfg(test)]
 mod tests {
+    use hearth_agent_transport::ChatMessage;
+
     use super::*;
 
     fn codec() -> AnthropicCodec {
@@ -448,6 +463,58 @@ mod tests {
             max_output_tokens: 16,
             prompt_cache: false,
         }
+    }
+
+    fn attempt_with(messages: Vec<ChatMessage>) -> ProviderAttempt {
+        let (events, _stream) = hearth_agent_core::EventSink::channel("cache-blocks-test".into());
+        ProviderAttempt {
+            messages,
+            tools: Vec::new(),
+            detached_call_ids: Vec::new(),
+            tool_choice: hearth_agent_transport::ToolChoice::Auto,
+            recovery_capability: hearth_agent_transport::RecoveryCapability::ReconcileOnly,
+            idempotency_key: "session-a:7".into(),
+            attempt: 1,
+            max_attempts: 1,
+            events,
+            trace: hearth_agent_transport::TraceContext::none(),
+        }
+    }
+
+    /// A view of two whole blocks and a tail, as Hearth's thread memory sends it.
+    fn view_message() -> ChatMessage {
+        ChatMessage::text(ChatRole::User, "<chat>\na\nb\n</chat>\n\nquestion")
+            .with_cache_blocks(vec![9, 11])
+    }
+
+    #[test]
+    fn cache_blocks_become_text_blocks_with_one_breakpoint_only_when_caching() {
+        let attempt = attempt_with(vec![
+            ChatMessage::text(ChatRole::System, "system"),
+            view_message(),
+            ChatMessage::text(ChatRole::Assistant, "answer"),
+        ]);
+        let cached = AnthropicCodec {
+            prompt_cache: true,
+            ..codec()
+        };
+        let body: Value = serde_json::from_slice(&cached.encode(&attempt).unwrap()).unwrap();
+        assert_eq!(
+            body["messages"][0]["content"],
+            json!([
+                {"type": "text", "text": "<chat>\na\n"},
+                {"type": "text", "text": "b\n", "cache_control": {"type": "ephemeral"}},
+                {"type": "text", "text": "</chat>\n\nquestion"},
+            ])
+        );
+        assert_eq!(body["messages"][1]["content"], "answer");
+        let marks = body.to_string().matches("cache_control").count();
+        assert_eq!(marks, 3, "system, the view block and the tail: {body}");
+        let plain: Value = serde_json::from_slice(&codec().encode(&attempt).unwrap()).unwrap();
+        assert_eq!(
+            plain["messages"][0]["content"],
+            "<chat>\na\nb\n</chat>\n\nquestion"
+        );
     }
 
     #[test]

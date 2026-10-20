@@ -1,0 +1,37 @@
+
+In scripts/smoke-slice1.sh line 253:
+[ "$mem_kib" -gt 900000 ] && pass "memory after resize (${mem_kib} KiB)" || fail "memory after resize: ${mem_kib} KiB"
+                          ^-- SC2015 (info): Note that A && B || C is not if-then-else. C may run when A is true.
+
+
+In scripts/smoke-slice1.sh line 255:
+[ "$root_kib" -gt 2900000 ] && pass "root filesystem grew (${root_kib} KiB)" || fail "root filesystem size ${root_kib} KiB"
+                            ^-- SC2015 (info): Note that A && B || C is not if-then-else. C may run when A is true.
+
+
+In scripts/smoke-slice1.sh line 271:
+[ "$(field alpha .guest_ip)" != "$(field beta .guest_ip)" ] && pass "distinct addresses" || fail "clone shares an address"
+                                                            ^-- SC2015 (info): Note that A && B || C is not if-then-else. C may run when A is true.
+
+
+In scripts/smoke-slice1.sh line 272:
+[ "$(on alpha cat /etc/machine-id)" != "$(on beta cat /etc/machine-id)" ] && pass "distinct machine-id" || fail "clone shares machine-id"
+                                                                          ^-- SC2015 (info): Note that A && B || C is not if-then-else. C may run when A is true.
+
+
+In scripts/smoke-slice1.sh line 274:
+  && pass "distinct SSH host keys" || fail "clone shares SSH host key"
+  ^-- SC2015 (info): Note that A && B || C is not if-then-else. C may run when A is true.
+
+
+In scripts/smoke-slice1.sh line 281:
+ip link show "hth$(field beta .slot)" >/dev/null 2>&1 && fail "tap left behind after crash" || pass "tap removed after crash"
+                                                      ^-- SC2015 (info): Note that A && B || C is not if-then-else. C may run when A is true.
+
+
+In scripts/smoke-slice1.sh line 305:
+  [ "$root_kib" -gt 3800000 ] && pass "root filesystem fills the 4 GiB volume (${root_kib} KiB)" || fail "root filesystem ${root_kib} KiB"
+                              ^-- SC2015 (info): Note that A && B || C is not if-then-else. C may run when A is true.
+
+For more information:
+  https://www.shellcheck.net/wiki/SC2015 -- Note that A && B || C is not if-t...

@@ -648,3 +648,227 @@ async fn a_routine_firing_being_started_keeps_the_teammate_busy() {
     assert_eq!(dispatch(&w).await, 1);
     assert_eq!(show(&w).await["asks"][0]["state"], "started", "{m}");
 }
+
+#[tokio::test]
+async fn shared_verify_needs_an_owner_and_legacy_commands_need_explicit_review() {
+    let w = world(vec![], Duration::from_secs(30)).await;
+    w.grant("bob", "editor").await;
+    let (status, _) = add(
+        &w,
+        &w.bob,
+        json!({
+            "handle": "reviewer", "machine": "dev", "brief": BRIEF, "verify": "true"
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let m = reviewer(&w).await;
+    for command in ["true", ""] {
+        assert_eq!(
+            w.call(&w.bob, "PATCH", REVIEWER, Some(json!({"verify": command})))
+                .await
+                .0,
+            StatusCode::FORBIDDEN
+        );
+    }
+    let (owner, editor) = tokio::join!(
+        w.call(&w.alice, "PATCH", REVIEWER, Some(json!({"verify": "true"}))),
+        w.call(
+            &w.bob,
+            "PATCH",
+            REVIEWER,
+            Some(json!({"brief": "Updated brief"}))
+        ),
+    );
+    assert_eq!(owner.0, StatusCode::OK, "{}", owner.1);
+    assert_eq!(editor.0, StatusCode::OK, "{}", editor.1);
+    let current = show(&w).await;
+    assert_eq!(current["verify"], "true");
+    assert_eq!(current["brief"], "Updated brief");
+    let client = w.h.db.connect().await;
+    let mate: uuid::Uuid = m["id"].as_str().unwrap().parse().unwrap();
+    client
+        .execute(
+            "UPDATE teammates SET requires_verify_review = true WHERE id = $1",
+            &[&mate],
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        w.call(
+            &w.bob,
+            "POST",
+            &format!("{REVIEWER}/asks"),
+            Some(json!({"message": "run"}))
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    assert!(w.chat.requests().is_empty());
+    // Changing prose cannot approve the saved executable.
+    assert_eq!(
+        w.call(
+            &w.bob,
+            "PATCH",
+            REVIEWER,
+            Some(json!({"brief": "Still blocked"}))
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    assert_eq!(show(&w).await["requires_verify_review"], true);
+    assert_eq!(
+        w.call(&w.alice, "PATCH", REVIEWER, Some(json!({"verify": "true"})))
+            .await
+            .0,
+        StatusCode::OK
+    );
+    assert_eq!(show(&w).await["requires_verify_review"], false);
+
+    client
+        .batch_execute(
+            "CREATE FUNCTION refuse_verify_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN RAISE EXCEPTION 'simulated audit failure'; END $$;
+         CREATE TRIGGER refuse_verify_audit BEFORE INSERT ON audit_events FOR EACH ROW
+          WHEN (NEW.action = 'teammate.update') EXECUTE FUNCTION refuse_verify_audit()",
+        )
+        .await
+        .unwrap();
+    let (status, _) = w
+        .call(
+            &w.alice,
+            "PATCH",
+            REVIEWER,
+            Some(json!({"verify": "false"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(
+        show(&w).await["verify"],
+        "true",
+        "audit failure rolls back the command"
+    );
+    let audits: i64 = client
+        .query_one(
+            "SELECT count(*) FROM audit_events WHERE action = 'teammate.update' AND outcome = 'ok'
+           AND detail->>'teammate' = $1 AND detail->>'verify_changed' = 'true'",
+            &[&mate.to_string()],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(
+        audits, 2,
+        "one audit per committed owner command change/review"
+    );
+}
+
+#[tokio::test]
+async fn a_legacy_routine_cannot_run_or_resume_until_its_runner_accepts_the_command() {
+    let w = world(vec![], Duration::from_secs(30)).await;
+    reviewer(&w).await;
+    w.grant("bob", "editor").await;
+    let (status, r) = w.call(&w.alice, "POST", "/api/v1/teams/acme/machines/dev/routines", Some(json!({
+        "name": "review", "schedule": "@daily", "message": "review", "teammate": "reviewer", "verify": "true"
+    }))).await;
+    assert_eq!(status, StatusCode::CREATED, "{r}");
+    let id = r["id"].as_str().unwrap();
+    let path = format!("/api/v1/routines/{id}");
+    let client = w.h.db.connect().await;
+    client.execute(
+        "UPDATE routines SET requires_verify_review = true, enabled = false, next_due_at = NULL WHERE id = $1::text::uuid", &[&id],
+    ).await.unwrap();
+    assert_eq!(
+        w.call(&w.bob, "POST", &format!("{path}/run"), None).await.0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        w.call(&w.bob, "PATCH", &path, Some(json!({"enabled": true})))
+            .await
+            .0,
+        StatusCode::BAD_REQUEST
+    );
+    assert!(w.chat.requests().is_empty());
+    let (status, changed) = w
+        .call(&w.bob, "PATCH", &path, Some(json!({"verify": "true"})))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{changed}");
+    assert_eq!(changed["requires_verify_review"], false);
+    assert_eq!(changed["runs_as"], user(&w, "bob@example.test").await);
+}
+
+#[tokio::test]
+async fn a_historical_bare_ask_thread_requires_reconciliation_without_replay() {
+    let w = world(vec![], Duration::from_secs(30)).await;
+    let m = reviewer(&w).await;
+    let alice = user(&w, "alice@example.test").await;
+    let db = w.h.db.connect().await;
+    let ask: i64 = db.query_one(
+        "INSERT INTO teammate_asks (teammate_id, asked_by, message, title, state, started_at) VALUES ($1::text::uuid, $2::text::uuid, 'original accepted ask', 'Original title', 'starting', now() - interval '10 minutes') RETURNING id",
+        &[&m["id"].as_str().unwrap(), &alice],
+    ).await.unwrap().get(0);
+    let original_ask: Value = db
+        .query_one(
+            "SELECT to_jsonb(a) - 'state' - 'detail' FROM teammate_asks a WHERE id=$1",
+            &[&ask],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    let id = uuid::Uuid::new_v4();
+    db.execute(
+        "INSERT INTO threads (id, team_id, machine_id, started_by, title, model, profile_digest, workdir, teammate_id, teammate_ask_id) SELECT $1, team_id, machine_id, $2::text::uuid, 'historical bare thread', 'chat', 'historical', '/home/fixture', id, $3 FROM teammates WHERE id = $4::text::uuid",
+        &[&id, &alice, &ask, &m["id"].as_str().unwrap()],
+    ).await.unwrap();
+    // The old creation crash left the creation event, but no accepted message.
+    let counter = db.query_one("INSERT INTO machine_event_counters(machine_id, seq) SELECT machine_id, 1 FROM threads WHERE id = $1 ON CONFLICT (machine_id) DO UPDATE SET seq = machine_event_counters.seq + 1 RETURNING seq", &[&id]).await.unwrap().get::<_, i64>(0);
+    db.execute("INSERT INTO thread_events(thread_id, seq, machine_id, machine_seq, actor_kind, kind, payload) SELECT id, 1, machine_id, $2, 'system', 'thread.created', '{\"historical\":true}'::jsonb FROM threads WHERE id = $1", &[&id, &counter]).await.unwrap();
+    let raw: Value = db.query_one("SELECT jsonb_build_object('thread', to_jsonb(t), 'events', (SELECT jsonb_agg(to_jsonb(e) ORDER BY seq) FROM thread_events e WHERE e.thread_id = t.id)) FROM threads t WHERE id = $1", &[&id]).await.unwrap().get(0);
+    assert_eq!(dispatch(&w).await, 0);
+    let visible = show(&w).await;
+    let recovered = visible["asks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["id"] == ask)
+        .unwrap();
+    assert_eq!(
+        recovered["state"], "failed",
+        "a bare thread is not evidence that accepted work started: {recovered}"
+    );
+    assert!(
+        recovered["detail"]
+            .as_str()
+            .unwrap()
+            .contains("reconciliation required"),
+        "{recovered}"
+    );
+    assert_eq!(recovered["message"], "original accepted ask");
+    assert_eq!(recovered["title"], "Original title");
+    assert_eq!(recovered["thread"]["id"], id.to_string());
+    let after: Value = db.query_one("SELECT jsonb_build_object('thread', to_jsonb(t), 'events', (SELECT jsonb_agg(to_jsonb(e) ORDER BY seq) FROM thread_events e WHERE e.thread_id = t.id)) FROM threads t WHERE id = $1", &[&id]).await.unwrap().get(0);
+    assert_eq!(
+        after, raw,
+        "recovery must preserve raw thread history instead of inventing the missing message"
+    );
+    let after_ask: Value = db
+        .query_one(
+            "SELECT to_jsonb(a) - 'state' - 'detail' FROM teammate_asks a WHERE id=$1",
+            &[&ask],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(
+        after_ask, original_ask,
+        "preserve the raw accepted ask and its timestamps"
+    );
+    assert_eq!(
+        dispatch(&w).await,
+        0,
+        "recovery remains settled without automatic replay"
+    );
+    assert!(w.chat.requests().is_empty());
+}

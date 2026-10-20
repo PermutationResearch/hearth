@@ -1,0 +1,7 @@
+# replay in committed snapshot candidate e754c3b of the working tree, 2026-10-20T05:07:44Z
+$ bash scripts/regression-mutation-check.sh ledger-guard-refuses-new-columns migration-guard-refuses-unlisted-files gitleaks-test-key-allowlist-stays-narrow
+CAUGHT    ledger-guard-refuses-new-columns
+CAUGHT    migration-guard-refuses-unlisted-files
+CAUGHT    gitleaks-test-key-allowlist-stays-narrow
+regression-mutation-check: all 3 defects caught
+exit=0

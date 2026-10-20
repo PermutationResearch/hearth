@@ -1,0 +1,2 @@
+- 2026-10-19T01:19:37Z [manual] Cargo reused a mutant host test artifact when switching back to a byte-pinned original snapshot sharing CARGO_TARGET_DIR: original command finished in0.03s and retained the mutant behavior. Touching only owned temporary source mtimes forced recompilation in11.25s and the selected original passed. Mutation proofs must evidence original rebuild; never delete shared targets to force it.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII

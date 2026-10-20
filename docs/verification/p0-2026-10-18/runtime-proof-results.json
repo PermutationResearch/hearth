@@ -1,0 +1,93 @@
+{
+  "proof_passed": false,
+  "red_expected_assertion": false,
+  "green_counts": [
+    {
+      "passed": 7,
+      "failed": 0,
+      "ignored": 0,
+      "measured": 0,
+      "filtered": 0
+    },
+    {
+      "passed": 15,
+      "failed": 0,
+      "ignored": 0,
+      "measured": 0,
+      "filtered": 0
+    },
+    {
+      "passed": 9,
+      "failed": 1,
+      "ignored": 0,
+      "measured": 0,
+      "filtered": 0
+    }
+  ],
+  "green_passed": 31,
+  "results": [
+    {
+      "phase": "runtime-proof-red",
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "--locked",
+        "--offline",
+        "-j1",
+        "--config",
+        "profile.release.package.hearth-control.opt-level=0",
+        "-p",
+        "hearth-control",
+        "--features",
+        "synthetic-provider",
+        "--test",
+        "provider_runtime",
+        "--",
+        "--exact",
+        "uncertain_native_verification_requires_reconciliation_without_completion",
+        "--nocapture"
+      ],
+      "exit": 101,
+      "stop": null
+    },
+    {
+      "phase": "runtime-proof-green",
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "--locked",
+        "--offline",
+        "-j1",
+        "--config",
+        "profile.release.package.hearth-control.opt-level=0",
+        "-p",
+        "hearth-control",
+        "--features",
+        "synthetic-provider",
+        "--test",
+        "ahp",
+        "--test",
+        "provider_runtime",
+        "--test",
+        "gateway_proxy",
+        "--no-fail-fast",
+        "--",
+        "--test-threads=1"
+      ],
+      "exit": 101,
+      "stop": null
+    }
+  ],
+  "guest_min_free": 2050662400,
+  "guest_final_free": 2113781760,
+  "source_manifests": {
+    "runtime-mutant": "a4e9788d10a498b625ec702aa6f892a9257c9dbe287597da86ca79880cbf9f8c",
+    "runtime": "d0933420469eb04918c8d66330247446a167fd27d59870e861c5377ac2373015"
+  },
+  "source_unchanged": {
+    "runtime-mutant": true,
+    "runtime": true
+  }
+}

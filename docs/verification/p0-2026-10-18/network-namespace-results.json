@@ -1,0 +1,13 @@
+{
+  "checks": {
+    "host_to_guest_1": true,
+    "guest_1_new_host_denied": true,
+    "host_to_guest_2": true,
+    "guest_2_new_host_denied": true,
+    "guest_lateral_denied": true,
+    "guest_ipv6_host_denied": true
+  },
+  "passed": 6,
+  "total": 6,
+  "scope": "disposable network namespace; veth TAP surrogates, not VMM boot"
+}

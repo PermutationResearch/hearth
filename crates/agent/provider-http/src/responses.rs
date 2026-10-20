@@ -158,6 +158,7 @@ impl HttpCodec for ResponsesCodec {
             reasoning,
             usage: responses_usage(&parsed["usage"]),
             output_truncated: responses_truncated(&parsed),
+            output_stop: None,
         })
     }
 

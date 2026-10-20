@@ -18,6 +18,14 @@ const queryClient = new QueryClient({
   },
 });
 
+// Installable, and opens without a network (public/sw.js keeps only the
+// console's own files). Not in development, where Vite serves live modules.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

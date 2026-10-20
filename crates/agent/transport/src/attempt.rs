@@ -48,9 +48,49 @@ pub struct ChatMessage {
     /// provider tag they understand; this is never assistant-visible text.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reasoning: Vec<ReasoningItem>,
+    /// Byte offsets in `content` where a provider that caches by content
+    /// block may start a new block; the block that ends at the last offset
+    /// is the one to cache. Empty: the content is one block, as before.
+    /// Offsets that are not ascending char boundaries inside the content are
+    /// ignored. See [`ChatMessage::content_blocks`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cache_blocks: Vec<usize>,
 }
 
 impl ChatMessage {
+    /// The same message with cache block offsets.
+    #[must_use]
+    pub fn with_cache_blocks(mut self, offsets: Vec<usize>) -> Self {
+        self.cache_blocks = offsets;
+        self
+    }
+
+    /// `content` cut at its valid cache block offsets, in order, each with
+    /// whether it is the block to cache (the one ending at the last valid
+    /// offset). One uncached block when there are no valid offsets.
+    #[must_use]
+    pub fn content_blocks(&self) -> Vec<(&str, bool)> {
+        let mut ends = Vec::new();
+        for &end in &self.cache_blocks {
+            if end > ends.last().copied().unwrap_or(0)
+                && end <= self.content.len()
+                && self.content.is_char_boundary(end)
+            {
+                ends.push(end);
+            }
+        }
+        let mut blocks = Vec::with_capacity(ends.len() + 1);
+        let mut start = 0;
+        for (i, &end) in ends.iter().enumerate() {
+            blocks.push((&self.content[start..end], i + 1 == ends.len()));
+            start = end;
+        }
+        if start < self.content.len() || blocks.is_empty() {
+            blocks.push((&self.content[start..], false));
+        }
+        blocks
+    }
+
     #[must_use]
     pub fn text(role: ChatRole, content: impl Into<String>) -> Self {
         Self {
@@ -59,6 +99,7 @@ impl ChatMessage {
             tool_calls: Vec::new(),
             tool_call_id: None,
             reasoning: Vec::new(),
+            cache_blocks: Vec::new(),
         }
     }
 
@@ -73,6 +114,7 @@ impl ChatMessage {
             tool_calls,
             tool_call_id: None,
             reasoning: Vec::new(),
+            cache_blocks: Vec::new(),
         }
     }
 
@@ -88,6 +130,7 @@ impl ChatMessage {
             tool_calls,
             tool_call_id: None,
             reasoning,
+            cache_blocks: Vec::new(),
         }
     }
 
@@ -99,6 +142,7 @@ impl ChatMessage {
             tool_calls: Vec::new(),
             tool_call_id: Some(call_id.into()),
             reasoning: Vec::new(),
+            cache_blocks: Vec::new(),
         }
     }
 }
@@ -248,6 +292,26 @@ pub struct ChatResponse {
     /// limit, so `message` and any tool arguments may be incomplete.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub output_truncated: bool,
+    /// The provider ended generation early for another reason, so the reply
+    /// is not a complete one. `None`: it finished normally (or at the limit,
+    /// which `output_truncated` reports).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_stop: Option<OutputStop>,
+}
+
+/// Why a provider ended a reply early, other than its output-token limit.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "kind", content = "reason")]
+pub enum OutputStop {
+    /// The provider interrupted generation, for example for lack of
+    /// inference capacity (`insufficient_system_resource`) or because it
+    /// aborted the request (`aborted`). Nothing in the reply is complete:
+    /// neither its text nor its tool calls may be used. The reason as the
+    /// provider reported it.
+    Interrupted(String),
+    /// The provider's content filter withheld some or all of the output. The
+    /// text that came is the provider's; tool arguments may be incomplete.
+    Filtered,
 }
 
 /// Cache and token counters as reported by the provider, with no inferred hits.

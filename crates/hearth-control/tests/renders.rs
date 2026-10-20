@@ -1,6 +1,6 @@
 //! The server side of the chat console (docs/plans/console-c2-chat.md): pages
 //! agents show in a thread (C2-D3), the html_render tool and the sandboxed,
-//! network-free route that serves them; the sidebar's thread list (C2-D1);
+//! historical source route that serves them; the sidebar's thread list (C2-D1);
 //! and the composer's models.
 
 mod common;
@@ -15,159 +15,91 @@ use serde_json::json;
 const PAGE: &str = "<!doctype html><html><head><title>t</title></head><body><div id=chart style=\"height:200px\">Build times</div><script>document.getElementById('chart').dataset.ready='1'</script></body></html>";
 
 #[tokio::test]
-async fn an_agent_shows_a_page_that_is_served_sandboxed_and_offline() {
-    let w = world(
-        vec![
-            Reply::tool(
-                "r1",
-                "html_render",
-                json!({"title": "Build times", "html": PAGE, "height": 320}),
-            ),
-            Reply::text("Thursday is the slow one.")
-                .expecting("Don't mention or describe the page"),
-        ],
-        Duration::from_secs(30),
-    )
-    .await;
-    let t = w.start("chart the build times", json!({})).await;
-    assert_eq!(w.settled(&t).await["state"], "idle");
-    let shown = w
-        .events(&t)
-        .await
-        .into_iter()
-        .find(|(k, _)| k == "render.shown")
-        .expect("a render.shown event")
-        .1;
-    assert_eq!(
-        (&shown["title"], &shown["height"]),
-        (&json!("Build times"), &json!(320))
-    );
-    let id = shown["render"].as_i64().unwrap();
-    let kinds = w.kinds(&t).await;
-    let at = |k: &str| kinds.iter().position(|x| x == k).unwrap();
-    assert!(
-        at("render.shown") < at("tool.result"),
-        "shown with the call: {kinds:?}"
-    );
-
+async fn historical_html_remains_authorized_but_is_served_as_inert_uncached_source() {
+    let w = world(vec![Reply::text("ready")], Duration::from_secs(30)).await;
+    let t = w.start("ready", json!({})).await;
+    w.settled(&t).await;
+    let client = w.h.db.connect().await;
+    let id:i64=client.query_one("INSERT INTO thread_renders(thread_id,title,height,html) VALUES($1::text::uuid,'legacy',320,$2) RETURNING id",&[&t,&PAGE]).await.unwrap().get(0);
+    let url = format!("/api/v1/renders/{id}");
     let (status, body, headers) =
         w.h.send(
             "GET",
-            &format!("/api/v1/renders/{id}"),
+            &url,
             &[("authorization", &format!("Bearer {}", w.alice))],
             None,
         )
         .await;
     assert_eq!(status, StatusCode::OK);
-    let header = |name: &str| {
-        headers
-            .get(name)
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or("")
-            .to_owned()
-    };
-    let csp = header("content-security-policy");
-    assert!(csp.starts_with("sandbox allow-scripts;"), "{csp}");
-    assert!(
-        !csp.contains("allow-same-origin"),
-        "an opaque origin: {csp}"
+    assert_eq!(
+        body.as_str(),
+        Some(PAGE),
+        "the retained bytes are readable source, never bootstrapped/executed"
     );
-    assert!(
-        csp.contains("default-src 'none'") && !csp.contains("connect-src"),
-        "no network: {csp}"
+    assert_eq!(headers["content-type"], "text/plain; charset=utf-8");
+    assert_eq!(headers["cache-control"], "no-store");
+    assert_eq!(
+        headers["content-security-policy"],
+        hearth_control::renders::CSP
     );
-    assert!(csp.contains("frame-ancestors 'self'"), "{csp}");
-    assert_eq!(header("content-type"), "text/html; charset=utf-8");
-    assert_eq!(header("x-content-type-options"), "nosniff");
-    let html = body.as_str().unwrap().to_owned();
-    let head = html.find("<head>").unwrap();
-    assert!(
-        html[head..].starts_with("<head><style id=\"hearth-theme\">"),
-        "the bootstrap opens the head"
-    );
-    assert!(
-        html.contains("hearth: \"render-size\"") && html.contains("dataset.ready"),
-        "both scripts are there"
-    );
-
-    // A viewer may see it; someone without the machine may not.
-    let (status, _, _) =
-        w.h.send(
-            "GET",
-            &format!("/api/v1/renders/{id}"),
-            &[("authorization", &format!("Bearer {}", w.bob))],
-            None,
-        )
-        .await;
-    assert_eq!(status, StatusCode::OK, "bob views dev");
     let erin = w.h.login("erin").await;
     w.call(
         &w.admin,
         "POST",
         "/api/v1/teams/acme/members",
-        Some(json!({"email": "erin@example.test", "role": "member"})),
+        Some(json!({"email":"erin@example.test","role":"member"})),
     )
     .await;
     let (status, _, _) =
         w.h.send(
             "GET",
-            &format!("/api/v1/renders/{id}"),
+            &url,
             &[("authorization", &format!("Bearer {erin}"))],
             None,
         )
         .await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-    let (status, _, _) =
-        w.h.send(
-            "GET",
-            "/api/v1/renders/999999",
-            &[("authorization", &format!("Bearer {}", w.alice))],
-            None,
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "retained source still requires current machine authority"
+    );
+    let err = client
+        .execute(
+            "UPDATE thread_renders SET html='changed' WHERE id=$1",
+            &[&id],
         )
-        .await;
-    assert_eq!(status, StatusCode::NOT_FOUND);
-
-    let client = w.h.db.connect().await;
-    let error = client
-        .execute("UPDATE thread_renders SET html = 'x' WHERE id = $1", &[&id])
         .await
         .unwrap_err();
-    assert!(format!("{error:?}").contains("append-only"), "{error:?}");
+    assert!(format!("{err:?}").contains("append-only"));
 }
 
 #[tokio::test]
-async fn a_page_too_big_or_too_tall_is_refused() {
-    let big = "x".repeat(512 * 1024 + 1);
+async fn active_html_is_disabled_without_persisting_a_page() {
     let w = world(
         vec![
             Reply::tool(
                 "r1",
                 "html_render",
-                json!({"title": "big", "html": big, "height": 300}),
+                json!({"title":"chart","height":320,"html":PAGE}),
             ),
-            Reply::tool(
-                "r2",
-                "html_render",
-                json!({"title": "tall", "html": PAGE, "height": 5000}),
-            ),
-            Reply::text("could not").expecting("80 to 2000"),
+            Reply::text("use a diagram").expecting("disabled"),
         ],
         Duration::from_secs(30),
     )
     .await;
-    let t = w.start("show it", json!({})).await;
+    let t = w.start("show a page", json!({})).await;
     w.settled(&t).await;
-    let results = w.results(&t).await;
-    assert_eq!(results.len(), 2);
-    assert!(results.iter().all(|r| r["is_error"] == true), "{results:?}");
-    assert!(
-        results[0]["output"]
-            .as_str()
-            .unwrap()
-            .contains("524288 bytes"),
-        "{results:?}"
-    );
+    assert_eq!(w.results(&t).await[0]["is_error"], true);
     assert!(!w.kinds(&t).await.iter().any(|k| k == "render.shown"));
+    let count: i64 =
+        w.h.db
+            .connect()
+            .await
+            .query_one("SELECT count(*) FROM thread_renders", &[])
+            .await
+            .unwrap()
+            .get(0);
+    assert_eq!(count, 0);
 }
 
 #[tokio::test]
@@ -209,15 +141,17 @@ async fn the_sidebar_lists_the_team_threads_a_person_may_see() {
         )
         .await;
     assert_eq!(status, StatusCode::CREATED, "{m}");
-    let principal: String = w
-        .h
-        .db
-        .connect()
-        .await
-        .query_one("SELECT host_machine_name FROM machines WHERE name = 'box'", &[])
-        .await
-        .unwrap()
-        .get(0);
+    let principal: String =
+        w.h.db
+            .connect()
+            .await
+            .query_one(
+                "SELECT host_machine_name FROM machines WHERE name = 'box'",
+                &[],
+            )
+            .await
+            .unwrap()
+            .get(0);
     w.sshd.allow(&principal);
     let (status, on_box) = w
         .call(
@@ -234,7 +168,9 @@ async fn the_sidebar_lists_the_team_threads_a_person_may_see() {
     let listed = |token: String| {
         let w = &w;
         async move {
-            let (status, body) = w.call(&token, "GET", "/api/v1/teams/acme/threads", None).await;
+            let (status, body) = w
+                .call(&token, "GET", "/api/v1/teams/acme/threads", None)
+                .await;
             assert_eq!(status, StatusCode::OK, "{body}");
             body.as_array()
                 .unwrap()
@@ -312,5 +248,8 @@ fn a_page_gets_the_theme_and_d3_only_where_it_asks() {
     let plain = with_bootstrap("<p>no chart here</p>");
     assert!(!plain.contains("d3js.org"), "d3 only when a page asks");
     let single = with_bootstrap("<script src='hearth:d3'></script>");
-    assert!(single.contains("// https://d3js.org v7.9.0"), "either quote style");
+    assert!(
+        single.contains("// https://d3js.org v7.9.0"),
+        "either quote style"
+    );
 }

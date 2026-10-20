@@ -1,0 +1,2 @@
+Started hearth-native-fixture-root.service - /usr/local/libexec/hearth-guest-launcher serve --config /var/lib/hearth-provider/config.json --receipt-key /var/lib/hearth-provider/root-receipt.key.
+Started hearth-native-fixture-gateway.service - /usr/local/libexec/hearth-native-fixture-bridge --gateway-bridge --socket /run/hearth-provider/gateway.sock --target 172.30.0.5:35385.

@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "adapterVersion": "1.0.0",
+  "protocolVersion": 1,
+  "nodeVersion": "24.21.0",
+  "providers": {
+    "codex": {
+      "interface": "official codex app-server stdio",
+      "vendorVersion": "0.163.0",
+      "productionAvailable": false,
+      "reason": "Full native execution policy, gateway attribution/budgets, guest supervision and durable recovery gates are not qualified",
+      "promptTypes": ["text"],
+      "loadSession": false,
+      "nativeCheckpoint": false,
+      "clientFilesystem": false,
+      "clientTerminal": false,
+      "modelSwitch": false,
+      "modeSwitch": false
+    },
+    "claude_agent": {
+      "interface": "official @anthropic-ai/claude-agent-sdk",
+      "vendorVersion": "0.3.302",
+      "runtimeVersion": "2.1.302",
+      "productionAvailable": false,
+      "reason": "Full native execution policy, gateway attribution/budgets, guest supervision and durable recovery gates are not qualified",
+      "promptTypes": ["text"],
+      "loadSession": false,
+      "nativeCheckpoint": false,
+      "clientFilesystem": false,
+      "clientTerminal": false,
+      "modelSwitch": false,
+      "modeSwitch": false
+    }
+  },
+  "qualifiedGuestPlatforms": [],
+  "packagingTargets": ["linux-arm64-glibc", "linux-x64-glibc"],
+  "qualification": "Packaging targets are not qualified guest platforms; actual per-image offline and policy/recovery acceptance is required"
+}

@@ -1,0 +1,452 @@
+{
+  "exit": 1,
+  "log": "/private/tmp/hearth-native-guest-compose-20261019T052000Z-run.log",
+  "aborted": true,
+  "minimumMacAvailableBytes": 4194811904,
+  "samples": [
+    {
+      "elapsedSeconds": 0.0,
+      "availableBytes": 5631619072
+    },
+    {
+      "elapsedSeconds": 1.0,
+      "availableBytes": 5409079296
+    },
+    {
+      "elapsedSeconds": 2.01,
+      "availableBytes": 5228802048
+    },
+    {
+      "elapsedSeconds": 3.01,
+      "availableBytes": 5159661568
+    },
+    {
+      "elapsedSeconds": 4.01,
+      "availableBytes": 5119287296
+    },
+    {
+      "elapsedSeconds": 5.02,
+      "availableBytes": 5095723008
+    },
+    {
+      "elapsedSeconds": 6.02,
+      "availableBytes": 5086638080
+    },
+    {
+      "elapsedSeconds": 7.02,
+      "availableBytes": 5072109568
+    },
+    {
+      "elapsedSeconds": 8.03,
+      "availableBytes": 5057347584
+    },
+    {
+      "elapsedSeconds": 9.03,
+      "availableBytes": 5028732928
+    },
+    {
+      "elapsedSeconds": 10.03,
+      "availableBytes": 5464141824
+    },
+    {
+      "elapsedSeconds": 11.03,
+      "availableBytes": 5435658240
+    },
+    {
+      "elapsedSeconds": 12.04,
+      "availableBytes": 5435187200
+    },
+    {
+      "elapsedSeconds": 13.04,
+      "availableBytes": 5398437888
+    },
+    {
+      "elapsedSeconds": 14.04,
+      "availableBytes": 5379600384
+    },
+    {
+      "elapsedSeconds": 15.05,
+      "availableBytes": 5350440960
+    },
+    {
+      "elapsedSeconds": 16.05,
+      "availableBytes": 5315903488
+    },
+    {
+      "elapsedSeconds": 17.05,
+      "availableBytes": 5300924416
+    },
+    {
+      "elapsedSeconds": 18.06,
+      "availableBytes": 5256835072
+    },
+    {
+      "elapsedSeconds": 19.06,
+      "availableBytes": 5244997632
+    },
+    {
+      "elapsedSeconds": 20.06,
+      "availableBytes": 5197172736
+    },
+    {
+      "elapsedSeconds": 21.07,
+      "availableBytes": 5181988864
+    },
+    {
+      "elapsedSeconds": 22.07,
+      "availableBytes": 5163544576
+    },
+    {
+      "elapsedSeconds": 23.07,
+      "availableBytes": 5134430208
+    },
+    {
+      "elapsedSeconds": 24.07,
+      "availableBytes": 5096046592
+    },
+    {
+      "elapsedSeconds": 25.07,
+      "availableBytes": 5056577536
+    },
+    {
+      "elapsedSeconds": 26.08,
+      "availableBytes": 5014745088
+    },
+    {
+      "elapsedSeconds": 27.08,
+      "availableBytes": 4983476224
+    },
+    {
+      "elapsedSeconds": 28.08,
+      "availableBytes": 4950298624
+    },
+    {
+      "elapsedSeconds": 29.09,
+      "availableBytes": 4909285376
+    },
+    {
+      "elapsedSeconds": 30.09,
+      "availableBytes": 4829573120
+    },
+    {
+      "elapsedSeconds": 31.1,
+      "availableBytes": 4704804864
+    },
+    {
+      "elapsedSeconds": 32.1,
+      "availableBytes": 4590776320
+    },
+    {
+      "elapsedSeconds": 33.1,
+      "availableBytes": 4505186304
+    },
+    {
+      "elapsedSeconds": 34.1,
+      "availableBytes": 4420800512
+    },
+    {
+      "elapsedSeconds": 35.11,
+      "availableBytes": 4819492864
+    },
+    {
+      "elapsedSeconds": 36.11,
+      "availableBytes": 4891238400
+    },
+    {
+      "elapsedSeconds": 37.11,
+      "availableBytes": 4847865856
+    },
+    {
+      "elapsedSeconds": 38.12,
+      "availableBytes": 4832944128
+    },
+    {
+      "elapsedSeconds": 39.12,
+      "availableBytes": 4830695424
+    },
+    {
+      "elapsedSeconds": 40.12,
+      "availableBytes": 4830576640
+    },
+    {
+      "elapsedSeconds": 41.13,
+      "availableBytes": 4830629888
+    },
+    {
+      "elapsedSeconds": 42.13,
+      "availableBytes": 4681203712
+    },
+    {
+      "elapsedSeconds": 43.13,
+      "availableBytes": 4669591552
+    },
+    {
+      "elapsedSeconds": 44.14,
+      "availableBytes": 4669562880
+    },
+    {
+      "elapsedSeconds": 45.14,
+      "availableBytes": 4669546496
+    },
+    {
+      "elapsedSeconds": 46.14,
+      "availableBytes": 4658171904
+    },
+    {
+      "elapsedSeconds": 47.15,
+      "availableBytes": 4645453824
+    },
+    {
+      "elapsedSeconds": 48.15,
+      "availableBytes": 4645462016
+    },
+    {
+      "elapsedSeconds": 49.15,
+      "availableBytes": 4645437440
+    },
+    {
+      "elapsedSeconds": 50.16,
+      "availableBytes": 4645392384
+    },
+    {
+      "elapsedSeconds": 51.16,
+      "availableBytes": 4645425152
+    },
+    {
+      "elapsedSeconds": 52.16,
+      "availableBytes": 4598726656
+    },
+    {
+      "elapsedSeconds": 53.17,
+      "availableBytes": 4598677504
+    },
+    {
+      "elapsedSeconds": 54.17,
+      "availableBytes": 4598489088
+    },
+    {
+      "elapsedSeconds": 55.17,
+      "availableBytes": 4598288384
+    },
+    {
+      "elapsedSeconds": 56.18,
+      "availableBytes": 4598259712
+    },
+    {
+      "elapsedSeconds": 57.18,
+      "availableBytes": 4565831680
+    },
+    {
+      "elapsedSeconds": 58.18,
+      "availableBytes": 4543205376
+    },
+    {
+      "elapsedSeconds": 59.19,
+      "availableBytes": 4543066112
+    },
+    {
+      "elapsedSeconds": 60.19,
+      "availableBytes": 4543025152
+    },
+    {
+      "elapsedSeconds": 61.19,
+      "availableBytes": 4543021056
+    },
+    {
+      "elapsedSeconds": 62.2,
+      "availableBytes": 4525023232
+    },
+    {
+      "elapsedSeconds": 63.2,
+      "availableBytes": 4525191168
+    },
+    {
+      "elapsedSeconds": 64.2,
+      "availableBytes": 4525182976
+    },
+    {
+      "elapsedSeconds": 65.2,
+      "availableBytes": 4525084672
+    },
+    {
+      "elapsedSeconds": 66.21,
+      "availableBytes": 4525096960
+    },
+    {
+      "elapsedSeconds": 67.21,
+      "availableBytes": 4514619392
+    },
+    {
+      "elapsedSeconds": 68.21,
+      "availableBytes": 4507197440
+    },
+    {
+      "elapsedSeconds": 69.22,
+      "availableBytes": 4507176960
+    },
+    {
+      "elapsedSeconds": 70.22,
+      "availableBytes": 4507127808
+    },
+    {
+      "elapsedSeconds": 71.22,
+      "availableBytes": 4507168768
+    },
+    {
+      "elapsedSeconds": 72.22,
+      "availableBytes": 4484837376
+    },
+    {
+      "elapsedSeconds": 73.23,
+      "availableBytes": 4484952064
+    },
+    {
+      "elapsedSeconds": 74.23,
+      "availableBytes": 4468662272
+    },
+    {
+      "elapsedSeconds": 75.23,
+      "availableBytes": 4427382784
+    },
+    {
+      "elapsedSeconds": 76.24,
+      "availableBytes": 4427374592
+    },
+    {
+      "elapsedSeconds": 77.24,
+      "availableBytes": 4427354112
+    },
+    {
+      "elapsedSeconds": 78.25,
+      "availableBytes": 4427374592
+    },
+    {
+      "elapsedSeconds": 79.25,
+      "availableBytes": 4390973440
+    },
+    {
+      "elapsedSeconds": 80.25,
+      "availableBytes": 4385955840
+    },
+    {
+      "elapsedSeconds": 81.26,
+      "availableBytes": 4385984512
+    },
+    {
+      "elapsedSeconds": 82.26,
+      "availableBytes": 4385980416
+    },
+    {
+      "elapsedSeconds": 83.26,
+      "availableBytes": 4386037760
+    },
+    {
+      "elapsedSeconds": 84.26,
+      "availableBytes": 4374646784
+    },
+    {
+      "elapsedSeconds": 85.26,
+      "availableBytes": 4374564864
+    },
+    {
+      "elapsedSeconds": 86.26,
+      "availableBytes": 4374208512
+    },
+    {
+      "elapsedSeconds": 87.27,
+      "availableBytes": 4374265856
+    },
+    {
+      "elapsedSeconds": 88.27,
+      "availableBytes": 4374274048
+    },
+    {
+      "elapsedSeconds": 89.28,
+      "availableBytes": 4374241280
+    },
+    {
+      "elapsedSeconds": 90.28,
+      "availableBytes": 4353003520
+    },
+    {
+      "elapsedSeconds": 91.28,
+      "availableBytes": 4353093632
+    },
+    {
+      "elapsedSeconds": 92.28,
+      "availableBytes": 4353069056
+    },
+    {
+      "elapsedSeconds": 93.29,
+      "availableBytes": 4352946176
+    },
+    {
+      "elapsedSeconds": 94.29,
+      "availableBytes": 4352905216
+    },
+    {
+      "elapsedSeconds": 95.29,
+      "availableBytes": 4337430528
+    },
+    {
+      "elapsedSeconds": 96.29,
+      "availableBytes": 4325822464
+    },
+    {
+      "elapsedSeconds": 97.29,
+      "availableBytes": 4325928960
+    },
+    {
+      "elapsedSeconds": 98.3,
+      "availableBytes": 4325785600
+    },
+    {
+      "elapsedSeconds": 99.3,
+      "availableBytes": 4325720064
+    },
+    {
+      "elapsedSeconds": 100.31,
+      "availableBytes": 4322779136
+    },
+    {
+      "elapsedSeconds": 101.31,
+      "availableBytes": 4310814720
+    },
+    {
+      "elapsedSeconds": 102.31,
+      "availableBytes": 4310614016
+    },
+    {
+      "elapsedSeconds": 103.32,
+      "availableBytes": 4292747264
+    },
+    {
+      "elapsedSeconds": 104.41,
+      "availableBytes": 4275339264
+    },
+    {
+      "elapsedSeconds": 105.41,
+      "availableBytes": 4275384320
+    },
+    {
+      "elapsedSeconds": 106.41,
+      "availableBytes": 4275298304
+    },
+    {
+      "elapsedSeconds": 107.42,
+      "availableBytes": 4255027200
+    },
+    {
+      "elapsedSeconds": 108.43,
+      "availableBytes": 4245360640
+    },
+    {
+      "elapsedSeconds": 109.43,
+      "availableBytes": 4243472384
+    },
+    {
+      "elapsedSeconds": 110.43,
+      "availableBytes": 4194811904
+    }
+  ]
+}

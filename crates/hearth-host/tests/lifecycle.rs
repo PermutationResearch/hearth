@@ -95,7 +95,7 @@ fn disk_shrink_is_refused_and_growth_resizes_the_filesystem() {
     assert!(
         calls
             .iter()
-            .any(|c| c == "resize2fs /dev/zvol/tank/machines/alpha"),
+            .any(|c| c == "guestfs grow /dev/zvol/tank/machines/alpha"),
         "{calls:#?}"
     );
 
@@ -236,6 +236,37 @@ fn deleting_a_running_machine_is_refused() {
 }
 
 #[test]
+fn deleting_waits_out_a_disk_briefly_held_by_a_replication_send() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    host.sys().fail_next(
+        "zfs destroy -r tank/machines/alpha",
+        "cannot destroy snapshot tank/machines/alpha@hearth-repl-1: dataset is busy",
+        3,
+    );
+    host.delete("alpha").unwrap();
+    assert!(host.show("alpha").is_err());
+
+    create(&host, "beta");
+    host.sys().fail_next(
+        "zfs destroy -r tank/machines/beta",
+        "cannot destroy snapshot tank/machines/beta@hearth-repl-1: dataset is busy",
+        u32::MAX,
+    );
+    let err = host.delete("beta").unwrap_err();
+    assert!(
+        err.message()
+            .contains("replication may be reading its disk"),
+        "got: {err}"
+    );
+    assert!(
+        host.show("beta").is_ok(),
+        "a refused delete keeps the machine"
+    );
+}
+
+#[test]
 fn deleting_a_clone_source_promotes_its_clones_first() {
     let tmp = TempDir::new();
     let host = host_with_image(&tmp);
@@ -305,7 +336,7 @@ fn identity_writes_never_follow_symlinks_out_of_the_guest_disk() {
     let tmp = TempDir::new();
     let host = host_with_image(&tmp);
     // A guest-controlled disk can hold absolute symlinks that point at the
-    // host while it is mounted there.
+    // the appliance; the trusted fixture worker must not follow them.
     let outside = tmp.0.join("host-side");
     std::fs::create_dir_all(outside.join("ssh")).unwrap();
     std::fs::write(outside.join("hosts"), "host file\n").unwrap();
@@ -349,18 +380,27 @@ fn identity_writes_never_follow_symlinks_out_of_the_guest_disk() {
 }
 
 #[test]
-fn identity_disk_is_mounted_without_exec_suid_or_devices() {
+fn identity_disk_updates_complete_in_the_isolated_helper() {
     let tmp = TempDir::new();
     let host = host_with_image(&tmp);
     create(&host, "alpha");
     let calls = host.sys().calls();
-    let mount = calls
+    let apply = calls
         .iter()
-        .find(|c| c.starts_with("mount "))
-        .expect("disk is mounted");
+        .position(|c| c == "guestfs personalize /dev/zvol/tank/machines/alpha")
+        .expect("identity helper started");
+    let complete = calls
+        .iter()
+        .position(|c| c == "guestfs complete /dev/zvol/tank/machines/alpha")
+        .expect("identity helper finished");
+    assert!(apply < complete, "{calls:?}");
     assert!(
-        mount.starts_with("mount -o nosuid,nodev,noexec "),
-        "{mount}"
+        !calls.iter().any(
+            |c| ["mount ", "umount ", "e2fsck ", "resize2fs ", "unsquashfs "]
+                .iter()
+                .any(|prefix| c.starts_with(prefix))
+        ),
+        "no host interpretation of guest filesystems: {calls:?}"
     );
 }
 
@@ -393,7 +433,7 @@ fn ext4_import_copies_sparsely_and_grows_to_the_image_size() {
     );
     let resize = calls
         .iter()
-        .position(|c| c == "resize2fs /dev/zvol/tank/images/nixos")
+        .position(|c| c == "guestfs complete /dev/zvol/tank/images/nixos")
         .expect("filesystem grown");
     let snap = calls
         .iter()

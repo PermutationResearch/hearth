@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/tmp/hearth-p0-20261018/ruzstd-ahp-final/crates/hearth-control)
+error[E0004]: non-exhaustive patterns: `calls::Verified::ReconciliationRequired(_)` not covered
+   --> crates/hearth-control/src/threads/runtime.rs:334:19
+    |
+334 |             match self.verify(thread, command, cancelled).await? {
+    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ pattern `calls::Verified::ReconciliationRequired(_)` not covered
+    |
+note: `calls::Verified` defined here
+   --> crates/hearth-control/src/threads/calls.rs:725:17
+    |
+725 | pub(super) enum Verified {
+    |                 ^^^^^^^^
+...
+728 |     ReconciliationRequired(String),
+    |     ---------------------- not covered
+    = note: the matched value is of type `calls::Verified`
+help: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown
+    |
+351 ~                 Verified::AccessLost(why) => return Ok(Ending::AccessLost(why)),
+352 ~                 calls::Verified::ReconciliationRequired(_) => todo!(),
+    |
+
+For more information about this error, try `rustc --explain E0004`.
+error: could not compile `hearth-control` (lib) due to 1 previous error

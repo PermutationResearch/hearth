@@ -12,6 +12,7 @@ fn dev(name: &str) -> NewMachine {
         vcpus: 1,
         mem_mib: 256,
         disk_gib: None,
+        region: None,
     }
 }
 
@@ -35,13 +36,15 @@ async fn an_editor_gets_a_five_minute_certificate_for_that_machine_only() {
         .await
         .unwrap();
 
-    assert_eq!(issued.principal, m.host_machine_name);
+    // One person on one machine (K-D1 B): bob's account on this machine only.
+    assert_eq!(issued.principal, format!("{}.bob", m.host_machine_name));
+    assert_eq!(issued.login, "bob");
     assert_eq!(issued.host_alias, "dev.acme.hearth");
     assert_eq!(issued.host_key, m.guest_host_key);
     let text = inspect_certificate(&tmp, &issued.certificate);
     assert!(
         text.contains(&format!(
-            "Principals: \n                {}",
+            "Principals: \n                {}.bob\n",
             m.host_machine_name
         )),
         "{text}"
@@ -178,7 +181,7 @@ async fn a_malformed_public_key_is_refused_before_signing() {
 }
 
 #[tokio::test]
-async fn machines_trust_the_ca_for_their_own_principal_and_clones_get_their_own() {
+async fn machines_and_their_clones_trust_the_ca_and_give_root_no_principal() {
     let w = World::new().await;
     let m = w
         .control
@@ -194,15 +197,12 @@ async fn machines_trust_the_ca_for_their_own_principal_and_clones_get_their_own(
     let calls = w.control.rpc().calls();
     let create = calls.iter().find(|c| c["op"] == "create").unwrap();
     assert_eq!(create["cert_access"]["user_ca"], w.ca_public.as_str());
-    assert_eq!(
-        create["cert_access"]["principals"],
-        serde_json::json!([m.host_machine_name])
-    );
+    // People's principals come with their accounts at every start; no
+    // certificate logs in as root.
+    assert_eq!(create["cert_access"]["principals"], serde_json::json!([]));
     let clone = calls.iter().find(|c| c["op"] == "clone").unwrap();
-    assert_eq!(
-        clone["cert_access"]["principals"],
-        serde_json::json!([copy.host_machine_name])
-    );
+    assert_eq!(clone["cert_access"]["user_ca"], w.ca_public.as_str());
+    assert_eq!(clone["cert_access"]["principals"], serde_json::json!([]));
     assert_ne!(m.host_machine_name, copy.host_machine_name);
     w.db.drop_db().await;
 }

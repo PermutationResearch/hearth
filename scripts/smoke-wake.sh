@@ -46,8 +46,8 @@ ssh_dev() { ssh -F "$CFG" -o BatchMode=yes -o ConnectTimeout=120 dev.acme.hearth
 # --- wake on connect -------------------------------------------------------------
 [ "$(state)" = stopped ] && pass "the new machine is stopped" || fail "state $(state)"
 t0=$(date +%s)
-got=$(ssh_dev 'echo woke > /root/wake-marker && sync && whoami' 2>&1 || true)
-[ "$got" = root ] && pass "plain ssh to a stopped machine woke it ($(( $(date +%s) - t0 ))s, nested virt)" || fail "wake: $got"
+got=$(ssh_dev 'echo woke > ~/wake-marker && sync && whoami' 2>&1 || true)
+[ "$got" = alice ] && pass "plain ssh to a stopped machine woke it and logged in as alice ($(( $(date +%s) - t0 ))s, nested virt)" || fail "wake: $got"
 [ "$(state)" = running ] && pass "the machine is running after the connect" || fail "state $(state)"
 woke=$(sq "SELECT count(*) FROM audit_events WHERE action = 'machine.start' AND detail->>'reason' = 'wake'")
 [ "$woke" = 1 ] && pass "the wake is audited as a start, reason wake" || fail "wake audit rows: $woke"
@@ -72,7 +72,7 @@ row=$(sq "SELECT actor_kind || ':' || (detail->>'reason') FROM audit_events WHER
 [ "$row" = system:idle ] && pass "the idle stop is audited as system, reason idle" || fail "stop audit: $row"
 
 # --- wake again, disk intact ------------------------------------------------------------------
-got=$(ssh_dev 'cat /root/wake-marker' 2>&1 || true)
+got=$(ssh_dev 'cat ~/wake-marker' 2>&1 || true)
 [ "$got" = woke ] && pass "the next ssh woke it again with its disk intact" || fail "second wake: $got"
 
 "$HEARTH" machine stop acme/dev >/dev/null

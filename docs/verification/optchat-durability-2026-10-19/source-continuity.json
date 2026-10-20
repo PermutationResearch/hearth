@@ -1,0 +1,14 @@
+{
+  "sourceChangedPaths": [
+    "crates/hearth-control/src/memory.rs",
+    "crates/hearth-control/src/threads/mod.rs",
+    "crates/hearth-control/src/threads/run.rs",
+    "crates/hearth-control/tests/optchat_durability.rs",
+    "crates/hearth-control/src/threads/recovery.rs"
+  ],
+  "sharedMatchesFinal": true,
+  "preexistingLintContexts": {
+    "crates/hearth-control/src/threads/mod.rs": true,
+    "crates/hearth-control/src/threads/run.rs": true
+  }
+}

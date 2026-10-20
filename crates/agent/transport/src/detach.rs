@@ -20,7 +20,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use hearth_agent_tools::ToolExecution;
+use hearth_agent_tools::{CleanupStatus, ToolExecution};
 use tokio::{sync::Notify, task::JoinHandle};
 
 /// Running work the executor stopped waiting on.
@@ -426,12 +426,18 @@ impl DetachedWorkHost for MemoryDetachHost {
         }
         let inner = Arc::clone(&self.inner);
         tokio::spawn(async move {
+            // An aborted or crashed task cannot say what its work did, nor
+            // that its cleanup finished (L03).
             let result = match handle.await {
                 Ok(result) => result,
-                Err(error) if error.is_cancelled() => {
-                    ToolExecution::error("detached tool call was cancelled")
-                }
-                Err(error) => ToolExecution::error(format!("detached tool task failed: {error}")),
+                Err(error) if error.is_cancelled() => ToolExecution::unknown(
+                    "detached tool call was cancelled; its effects and cleanup are unconfirmed",
+                )
+                .with_cleanup(CleanupStatus::Unconfirmed),
+                Err(error) => ToolExecution::unknown(format!(
+                    "detached tool task failed: {error}; its effects and cleanup are unconfirmed"
+                ))
+                .with_cleanup(CleanupStatus::Unconfirmed),
             };
             inner.land(LandedResult {
                 session_id,
@@ -608,6 +614,30 @@ mod tests {
         assert!(!landed[0].result.success());
         assert!(landed[0].result.output.contains("cancelled"));
         assert!(!host.cancel_call("run", "c1"), "already landed");
+    }
+
+    /// L03: an aborted detached task cannot say what its work did, nor
+    /// that its cleanup finished.
+    #[tokio::test]
+    async fn a_cancelled_detached_call_lands_unresolved() {
+        let host = MemoryDetachHost::new();
+        let handle = tokio::spawn(async {
+            tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+            ToolExecution::text("never")
+        });
+        host.accept(work("run", "c1", handle));
+        assert!(host.cancel_call("run", "c1"));
+        host.await_landed("run", "c1").await;
+        let landed = host.pending_landed("run").await.unwrap();
+        assert!(
+            landed[0].result.requires_reconciliation(),
+            "cancellation claimed certainty: {:?}",
+            landed[0].result
+        );
+        assert_eq!(
+            landed[0].result.outcome,
+            hearth_agent_tools::ToolOutcome::Unknown
+        );
     }
 
     #[tokio::test]

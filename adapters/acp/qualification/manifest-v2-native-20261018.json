@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "recordedAtUtc": "2026-10-18T21:08:10.139695+00:00",
+  "windowReleasedAtUtc": "2026-10-18T21:06:29.795199+00:00",
+  "candidate": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0",
+  "bundle": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-manifest-v2",
+  "approvedManifestSha256": "2e0257c00692f5e5def1c71c633ce0e534e8a8692ec5b6b5d72e064a73918aea",
+  "archiveSha256": "7fe3378d8df5f8dbf10fe2bf62724ec37ae9294ca5a0b13badbffb250403c03a",
+  "entrypointSha256": "98235b2d2d6eb3f0162205028d4a1bb5847fa7e41fc1f647ef24b55e26e56275",
+  "productionProvidersAvailable": false,
+  "checks": {
+    "installedRemaining": {
+      "total": 9,
+      "passed": 5,
+      "failed": 4,
+      "skipped": 0
+    },
+    "installedBaseline": {
+      "total": 22,
+      "passed": 19,
+      "failed": 3,
+      "skipped": 0
+    },
+    "linuxPackage": {
+      "total": 53,
+      "passed": 53,
+      "failed": 0,
+      "skipped": 0
+    },
+    "linuxTypecheckPassed": true,
+    "shellSyntaxPassed": true
+  },
+  "failureEvidence": {
+    "directConfigProbe": "Strict init schema rejects unrecognized plugins[0].source",
+    "ownedClaude": "Six owned cases returned sanitized provider-interrupted errors; no successful effect proof, no substitution by direct SDK passes"
+  },
+  "completeSanitizedMandatoryModule": {
+    "name": "cc-plugin-sec-default",
+    "path": "builtin",
+    "source": "cc-plugin-sec-default@builtin"
+  },
+  "sdkReference": {
+    "version": "0.3.302",
+    "file": "node_modules/@anthropic-ai/claude-agent-sdk/sdk.d.ts",
+    "declaredSourceField": "SDKControlReloadPluginsResponse.plugins[].source?: string, lines5025-5035",
+    "systemInitType": "SDKSystemMessage.plugins[], lines6084-6092, omits source",
+    "semanticsLimit": "Optional string type is not an allowlist or authority; parent must review exact observed literal"
+  },
+  "proposedSourceRegression": {
+    "file": "qualification/mandatory-source.test.ts",
+    "status": "Prepared only; parent semantic review pending; production schema/package scripts/bundle unchanged",
+    "counts": {
+      "total": 4,
+      "passed": 2,
+      "failed": 2,
+      "skipped": 0
+    },
+    "localTypecheckPassed": true,
+    "logSha256": "44c21692de92c5a188d5f3ddaa50a5db4af2265237a3c838ef1011dba8de96ab"
+  },
+  "privateLogs": {
+    "native-v2-remaining.log": "41798adaf4cf34a45ef2a37ba8dc99eb13d9118ab36e0d587df37d13b4dcc3eb",
+    "native-v2-baseline.log": "896b263f430e1d2db792a03f8944225d88cf8ffffcbb9268a4075bba6802f89e",
+    "native-v2-linux-checks.log": "157744d3d996a3af1d709683b0e77452fb19d0c9d9fc8497755a19f9bd4f344f",
+    "native-v2-sanitized-module.log": "16ed1360d1cc26f27ee15524332f4e42074ccc72ad3133ad8278e83b5ca9b804"
+  },
+  "continuity": {
+    "fullBundleVerificationPassed": true,
+    "approvedSourceHashesChecked": 22,
+    "approvedSourceHashMismatches": [],
+    "approvedSourceMapSha256": "0a0628acaff09830285fa3f7b225e80f0db2ee4925224a1b8be3044c73492080",
+    "newProposedTestAddedLocallyAfterLinuxFrozenChecks": true,
+    "bundleModified": false,
+    "repackaged": false
+  },
+  "cleanup": {
+    "ownedUnits": [],
+    "ownedProcesses": [],
+    "unitQueryExit": 0,
+    "processQueryExit": 0
+  },
+  "recoveryScope": {
+    "observed": "Codex owned foreground command nonexecuting/absent after cancel, stdin-disconnect and adapter SIGKILL in local Linux namespace; outer bounded unit cleanup complete",
+    "notQualified": [
+      "actual guest managed service and SSH transport",
+      "escaped descendant and epoch/revocation recovery",
+      "durable native checkpoint/export/resume",
+      "real machine-bound gateway accounting"
+    ]
+  },
+  "actionsNotPerformed": [
+    "provider enablement",
+    "permission/schema relaxation",
+    "paid/provider-account requests",
+    "Nix work",
+    "image changes",
+    "VM stop/resize",
+    "commit/push/release"
+  ]
+}

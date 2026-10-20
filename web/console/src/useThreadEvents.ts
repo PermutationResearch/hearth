@@ -2,19 +2,22 @@ import { useEffect, useReducer } from "react";
 import { type Live, addDelta, addEvent, emptyLive } from "./threads";
 import type { ThreadEvent } from "./types";
 
-type State = { live: Live; connected: boolean };
+type State = { id: string; live: Live; connected: boolean; error: string | null };
 type Change =
+  | { type: "reset"; id: string }
   | { type: "open" }
-  | { type: "lost" }
+  | { type: "lost"; reason: string }
   | { type: "event"; event: ThreadEvent }
   | { type: "delta"; text: string };
 
 function reduce(state: State, change: Change): State {
   switch (change.type) {
+    case "reset":
+      return { id: change.id, live: emptyLive, connected: false, error: null };
     case "open":
-      return { ...state, connected: true };
+      return { ...state, connected: true, error: null };
     case "lost":
-      return { ...state, connected: false };
+      return { ...state, connected: false, error: change.reason };
     case "event":
       return { ...state, live: addEvent(state.live, change.event) };
     case "delta":
@@ -22,24 +25,81 @@ function reduce(state: State, change: Change): State {
   }
 }
 
-/** A thread's journal, live: the stored events (replayed when the stream
- * opens) and the model's text as it streams. The browser reconnects by
- * itself and resumes after the last event it got (`Last-Event-ID`); a
- * server-side `resync` ends the stream so that it does. */
+/** A thread's journal, live. Native SSE retries retain Last-Event-ID. Browser
+ * offline closes even an idle socket and online resumes after its last stored
+ * sequence. Neither transition discards received history or implies freshness. */
 export function useThreadEvents(id: string): State {
-  const [state, dispatch] = useReducer(reduce, { live: emptyLive, connected: false });
+  const [state, dispatch] = useReducer(reduce, { id, live: emptyLive, connected: false, error: null });
   useEffect(() => {
-    const source = new EventSource(`/api/v1/threads/${encodeURIComponent(id)}/events`);
-    source.addEventListener("open", () => dispatch({ type: "open" }));
-    source.addEventListener("error", () => dispatch({ type: "lost" }));
-    source.addEventListener("event", (m) => {
-      dispatch({ type: "event", event: JSON.parse((m as MessageEvent<string>).data) as ThreadEvent });
-    });
-    source.addEventListener("delta", (m) => {
-      const { text } = JSON.parse((m as MessageEvent<string>).data) as { text: string };
-      dispatch({ type: "delta", text });
-    });
-    return () => source.close();
+    dispatch({ type: "reset", id });
+    let source: EventSource | null = null;
+    let cursor = 0;
+    let offline = navigator.onLine === false;
+    let failed = false;
+    let disposed = false;
+    const lost = (reason: string) => dispatch({ type: "lost", reason });
+
+    function connect() {
+      if (source || offline || failed || disposed) return;
+      const path = `/api/v1/threads/${encodeURIComponent(id)}/events`;
+      const stream = new EventSource(cursor ? `${path}?after=${cursor}` : path);
+      source = stream;
+      const current = () => !disposed && !offline && !failed && source === stream;
+      const invalid = (reason: string) => {
+        failed = true;
+        stream.close();
+        source = null;
+        lost(reason);
+      };
+      stream.addEventListener("open", () => { if (current()) dispatch({ type: "open" }); });
+      stream.addEventListener("error", () => {
+        if (current()) lost("History connection lost; reconnecting. Search includes received entries only.");
+      });
+      stream.addEventListener("event", (m) => {
+        if (!current()) return;
+        try {
+          const event = JSON.parse((m as MessageEvent<string>).data) as ThreadEvent;
+          if (!Number.isSafeInteger(event.seq) || typeof event.kind !== "string" || !event.payload || typeof event.payload !== "object") {
+            throw new Error("invalid journal event");
+          }
+          cursor = Math.max(cursor, event.seq);
+          dispatch({ type: "event", event });
+        } catch {
+          invalid("Could not read the thread history. Reload this thread to retry; search results are incomplete.");
+        }
+      });
+      stream.addEventListener("delta", (m) => {
+        if (!current()) return;
+        try {
+          const { text } = JSON.parse((m as MessageEvent<string>).data) as { text: string };
+          if (typeof text !== "string") throw new Error("invalid streamed text");
+          dispatch({ type: "delta", text });
+        } catch {
+          invalid("Could not read the live reply. Reload this thread to retry.");
+        }
+      });
+    }
+    function disconnected() {
+      offline = true;
+      if (failed) return;
+      source?.close();
+      source = null;
+      lost("Browser is offline; history may be stale. Reconnecting when online.");
+    }
+    function online() {
+      offline = false;
+      connect();
+    }
+    window.addEventListener("offline", disconnected);
+    window.addEventListener("online", online);
+    if (offline) disconnected(); else connect();
+    return () => {
+      disposed = true;
+      window.removeEventListener("offline", disconnected);
+      window.removeEventListener("online", online);
+      source?.close();
+    };
   }, [id]);
-  return state;
+  // Do not expose the previous identity during the render before effects.
+  return state.id === id ? state : { id, live: emptyLive, connected: false, error: null };
 }

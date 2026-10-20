@@ -1,0 +1,78 @@
+{
+  "recorded_at_utc": "2026-10-18T15:12:42.484614+00:00",
+  "reviewer": "Codex coordinator",
+  "candidate": "/home/cno.guest/hearth-account-cutover-20261018-RwslHdXf",
+  "head_unchanged": "6c2267a72a9c554050fe8e9f23e1cc4f350d79c1",
+  "gate": "account-cutover functional smoke gate passed",
+  "publication": "No commit, push or release performed or authorized",
+  "nix": "Blocked pending authorized dedicated remote builder destination and scoped identity; fcnest not a builder fallback",
+  "checks": {
+    "shell_syntax": "passed: smoke-threads.sh smoke-teammates.sh smoke-console.sh",
+    "scoped_diff_whitespace": "passed",
+    "commit_push_hooks": "skipped; no commit/push attempted",
+    "source_continuity": "351 compared source/build/test files match tested candidate; see final-source-continuity.json",
+    "rust_continuity": "230 Rust/Cargo files unchanged from previous live-data verification; see rust-source-continuity.json"
+  },
+  "cleanup_at_utc": "2026-10-18T15:11:45.520847+00:00",
+  "cleanup": {
+    "reserved_ports_8080_5556_9177_9178_clear": true,
+    "hearthe2e_pool_absent": true,
+    "test_state_and_pool_image_absent": true,
+    "smoke_databases_absent": true,
+    "hth_taps_absent": true,
+    "active_smokes": [],
+    "fcnest": "left running for authorized OMP work"
+  },
+  "frozen_binary_sha256": {
+    "hearth-control": "0ec998029d8924888c7d49c6dcb16a318a91e395b9022bd59381b3fa68807b8f",
+    "hearth": "0cf4c79c0673e17bc80c2d8c7d761e1ba3a85ecb361a8ef23ef863b0b0fbbad1",
+    "hearth-host": "457916027848df8fcb9af89d1344a5b982758bebb87c6e7c1a3511a06ba28bd4",
+    "hearth-testmodel": "e0f696ff10534b90a159240bcfac57fa7e09de6b90140a779f882354ac3a9e72"
+  },
+  "reviewed_logs": [
+    {
+      "file": "threads-before-fix.log",
+      "sha256": "3d4e207c5f80574702e37f00341c770c098e000124b7fc14e3a77ef44448f29d",
+      "checks_passed": 37,
+      "checks_failed": 1,
+      "smoke_passed": false
+    },
+    {
+      "file": "smoke-threads.log",
+      "sha256": "4a38091ac1532616de8a80ebff1e93f78e30aa7c4ad09117389a4b5c88c6e8dc",
+      "checks_passed": 50,
+      "checks_failed": 0,
+      "smoke_passed": true
+    },
+    {
+      "file": "smoke-teammates.log",
+      "sha256": "50f57afb334c277c761d15decc0ff3fcbc4d50e63fa5cc20e307310e61c81bca",
+      "checks_passed": 31,
+      "checks_failed": 0,
+      "browser_passed": 3,
+      "browser_skipped": 1,
+      "smoke_passed": true
+    },
+    {
+      "file": "smoke-console.log",
+      "sha256": "42c6417302bcb45597bf1f087202d4a73ba27f6b2eaf8c861039cbf14c08d2db",
+      "browser_passed": 2,
+      "browser_failed": 2,
+      "browser_skipped": 26,
+      "smoke_passed": false
+    },
+    {
+      "file": "smoke-console-after-fix.log",
+      "sha256": "956b8dba45dec3fb014b3fc10c9ceef368033d62d2118a126cacd0e28ce4b9a1",
+      "browser_passed": 4,
+      "browser_failed": 0,
+      "browser_skipped": 26,
+      "smoke_passed": true
+    }
+  ],
+  "limits": [
+    "Control verification uses release profile with hearth-control opt-level=0; not a fully optimized final production package or performance proof.",
+    "Prior SSH acceptance: 27 passed with one explicit Ubuntu sudo skip; inspected prior OMP output and source/binary continuity, not rerun by coordinator.",
+    "Raw authentication logs and Playwright traces remain in private VM evidence directory; only reviewed derived counts and hashes saved here."
+  ]
+}

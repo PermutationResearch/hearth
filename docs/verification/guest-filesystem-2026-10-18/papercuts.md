@@ -1,0 +1,2 @@
+- 2026-10-19T00:54:01Z [manual] Immutable Hearth snapshot copy preserved read-only directory modes; adding the regression overlay failed PermissionError. Reserve a fresh isolated staging tree and chmod only its newly copied owned directories before adding tests. Preserve the original snapshot. Auto-review rejected a broad Python rewrite of shared dirty source; explicit context-checked apply_patch edits then succeeded without overwriting concurrent work.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII

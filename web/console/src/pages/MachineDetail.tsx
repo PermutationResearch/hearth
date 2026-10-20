@@ -1,14 +1,18 @@
+import { Activity, ArrowUpRight, LayoutGrid, Network, Settings2, Terminal, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
+import { STROKE } from "../components/Glyphs";
+import { MachineResources } from "../components/MachineResources";
 import { StateBadge } from "../components/StateBadge";
-import { memory, minutes, sshFingerprint, sshHost, stateBadge } from "../format";
+import { minutes, sshFingerprint, sshHost, stateBadge } from "../format";
 import { useMachine, useMachines, useMe } from "../queries";
 import { can, isTeamAdmin } from "../roles";
 import type { Machine } from "../types";
 import { ConnectPanel } from "./ConnectPanel";
+import { DurableState } from "./DurableState";
 import { MachineActivity } from "./MachineActivity";
-import { CloneDialog, DeleteDialog, IdleLimit, ResizeDialog } from "./MachineSettings";
+import { Accounts, CloneDialog, DeleteDialog, IdleLimit, ResizeDialog } from "./MachineSettings";
 import { PowerButton } from "./PowerButton";
 import { ShareDialog } from "./ShareDialog";
 
@@ -33,6 +37,7 @@ export function MachineDetail() {
         <Loaded
           team={team}
           m={machine.data}
+          me={me.data?.user.email ?? null}
           teamAdmin={isTeamAdmin(teamRole)}
           open={open}
           setOpen={setOpen}
@@ -42,15 +47,10 @@ export function MachineDetail() {
   );
 }
 
-function Loaded({
-  team,
-  m,
-  teamAdmin,
-  open,
-  setOpen,
-}: {
+function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
   team: string;
   m: Machine;
+  me: string | null;
   teamAdmin: boolean;
   open: Open;
   setOpen: (o: Open) => void;
@@ -59,84 +59,84 @@ function Loaded({
   const owner = can(m.my_role, "configure");
   const note = stateBadge(m).note;
   return (
-    <>
+    <div className="machine-dashboard machine-detail-page">
       <div className="page-head">
         <div>
-          <h1 className="mono">{m.name}</h1>
+          <p className="machine-eyebrow">Persistent machine</p>
+          <h1>{m.name}</h1>
           <p className="sub mono">{sshHost(team, m.name)}</p>
         </div>
         <div className="head-actions">
-          <Link
-            className="button secondary"
-            to={`/machines/${encodeURIComponent(team)}/${encodeURIComponent(m.name)}/threads`}
-          >
-            Threads
+          <Link className="button secondary" to={`/machines/${encodeURIComponent(team)}/${encodeURIComponent(m.name)}/threads`}>
+            Threads <ArrowUpRight size={15} strokeWidth={STROKE} aria-hidden="true" />
           </Link>
+          {can(m.my_role, "ssh") && (
+            <Link className="button secondary" to={`/machines/${encodeURIComponent(team)}/${encodeURIComponent(m.name)}/terminal`}>
+              <Terminal size={15} strokeWidth={STROKE} aria-hidden="true" /> Terminal
+            </Link>
+          )}
           <PowerButton team={team} machine={m} />
           {can(m.my_role, "share") && (
-            <button type="button" className="secondary" onClick={() => setOpen("share")}>
-              Share
-            </button>
+            <button type="button" className="secondary" onClick={() => setOpen("share")}>Share</button>
           )}
         </div>
       </div>
 
-      <section aria-labelledby="facts" className="card">
-        <h2 id="facts">Machine</h2>
-        <dl className="facts">
-          <dt>State</dt>
-          <dd>
-            <StateBadge machine={m} /> {note && <span className="dim small">{note}</span>}
-          </dd>
-          <dt>Size</dt>
-          <dd>
-            {m.vcpus} vCPU · {memory(m.mem_mib)} memory · {m.disk_gib} GiB disk
-          </dd>
-          <dt>Image</dt>
-          <dd className="mono">{m.image}</dd>
-          <dt>Guest address</dt>
-          <dd className="mono">{m.guest_ip ?? "—"} <span className="dim small">(on its host's network)</span></dd>
-          <dt>Host key</dt>
-          <dd>
-            <HostKey publicKey={m.guest_host_key} />
-          </dd>
-          <dt>Idle stop</dt>
-          <dd>{owner ? <IdleLimit team={team} m={m} /> : `after ${minutes(m.idle_stop_minutes)} without connections`}</dd>
-          <dt>Your role</dt>
-          <dd>{m.my_role ?? "—"}</dd>
-          {m.cloned_from && (
-            <>
-              <dt>Cloned from</dt>
-              <dd>
-                <ClonedFrom team={team} id={m.cloned_from} />
-              </dd>
-            </>
-          )}
-        </dl>
+      <div className="machine-state-line">
+        <span role="status" aria-label="Machine state"><StateBadge machine={m} /></span>
+        <span className="dim small">Last reported state</span>
+        {note && <span className="dim small">{note}</span>}
+      </div>
+      <nav className="machine-section-nav" aria-label="Machine sections">
+        <a href="#overview"><LayoutGrid size={16} strokeWidth={STROKE} aria-hidden="true" /> Overview</a>
+        {can(m.my_role, "ssh") && <a href="#connect"><Terminal size={16} strokeWidth={STROKE} aria-hidden="true" /> Connect</a>}
+        <a href="#accounts"><Users size={16} strokeWidth={STROKE} aria-hidden="true" /> Accounts</a>
+        {owner && <a href="#manage"><Settings2 size={16} strokeWidth={STROKE} aria-hidden="true" /> Manage</a>}
+        {teamAdmin && <a href="#activity"><Activity size={16} strokeWidth={STROKE} aria-hidden="true" /> Activity</a>}
+      </nav>
+
+      <section className="machine-overview" aria-labelledby="overview">
+        <div className="machine-section-head"><h2 id="overview">Overview</h2><span className="dim small">Configured capacity</span></div>
+        <MachineResources machine={m} />
+        <p className="machine-measurement-note">Capacity is not current usage. Live CPU load, memory use and disk/network activity are not available here.</p>
       </section>
 
-      {can(m.my_role, "ssh") && <ConnectPanel team={team} name={m.name} />}
+      <div className="machine-identity-grid">
+        <section aria-labelledby="facts" className="card machine-information">
+          <h2 id="facts">Machine</h2>
+          <dl className="facts">
+            <dt>Image</dt><dd className="mono">{m.image}</dd>
+            <dt>Idle stop</dt>
+            <dd>{owner ? <IdleLimit team={team} m={m} /> : `after ${minutes(m.idle_stop_minutes)} without connections`}</dd>
+            <dt>Your role</dt><dd>{m.my_role ?? "—"}</dd>
+            {m.cloned_from && (
+              <><dt>Cloned from</dt><dd><ClonedFrom team={team} id={m.cloned_from} /></dd></>
+            )}
+          </dl>
+        </section>
+        <section aria-labelledby="network" className="card machine-network">
+          <h2 id="network"><Network size={18} strokeWidth={STROKE} aria-hidden="true" /> Guest network</h2>
+          <p className="machine-network-address mono">{m.guest_ip ?? "Not assigned"}</p>
+          <p className="dim small">{m.guest_ip ? "On its host's network" : "No guest address reported"}</p>
+          <dl className="facts"><dt>Host key</dt><dd><HostKey publicKey={m.guest_host_key} /></dd></dl>
+        </section>
+      </div>
 
+      {can(m.my_role, "ssh") && <ConnectPanel team={team} name={m.name} />}
+      <Accounts team={team} m={m} owner={owner} />
+      <DurableState team={team} name={m.name} me={me} />
       {owner && (
         <section aria-labelledby="manage" className="card">
           <h2 id="manage">Manage</h2>
           <p className="dim">Resizing and cloning need the machine stopped. Disks only grow.</p>
           <div className="button-row">
-            <button type="button" className="secondary" onClick={() => setOpen("resize")}>
-              Resize…
-            </button>
-            <button type="button" className="secondary" onClick={() => setOpen("clone")}>
-              Clone…
-            </button>
-            <button type="button" className="danger" onClick={() => setOpen("delete")}>
-              Delete…
-            </button>
+            <button type="button" className="secondary" onClick={() => setOpen("resize")}>Resize…</button>
+            <button type="button" className="secondary" onClick={() => setOpen("clone")}>Clone…</button>
+            <button type="button" className="danger" onClick={() => setOpen("delete")}>Delete…</button>
           </div>
         </section>
       )}
-
       {teamAdmin && <MachineActivity team={team} name={m.name} />}
-
       {can(m.my_role, "share") && <ShareDialog team={team} m={m} open={open === "share"} onClose={close} />}
       {owner && (
         <>
@@ -145,7 +145,7 @@ function Loaded({
           <DeleteDialog team={team} m={m} open={open === "delete"} onClose={close} />
         </>
       )}
-    </>
+    </div>
   );
 }
 

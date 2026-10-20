@@ -1,0 +1,38 @@
+{
+  "manager-recovery-guard-proof-20261018.json": {
+    "bytes": 771,
+    "sha256": "cffdcf61eb679ef54fa6eb8eae24f543319ee80eb0be43423b80019650d58568"
+  },
+  "manager-startup-red-20261018T211223Z.log": {
+    "bytes": 1125,
+    "sha256": "d270f81171ba234d7f83de95a1af530d14627bcdccd4e1b96505d5e17bef6feb"
+  },
+  "manager-periodic-red-20261018T211256Z.log": {
+    "bytes": 1117,
+    "sha256": "12e2086f34eced6e46057b82fe4b5f11a7af73b559c971950d3daa20ac621c23"
+  },
+  "manager-restored-green-20261018T211327Z.log": {
+    "bytes": 1757,
+    "sha256": "9d5eb1e388c4c48187b3d31ac77667d35bf958583495275f6fe070fa4c354324"
+  },
+  "gateway-audit-red-20261018.log": {
+    "bytes": 2474,
+    "sha256": "20fa0aa6f3c736f792ecc5b8523e613ca151231d74f1e6c49b91f7e1e14112c3"
+  },
+  "gateway-audit-green-20261018.log": {
+    "bytes": 4771,
+    "sha256": "f715407485639cf3d0f446b23c560119305fe8f2d3ce59af78e3050e04d464c2"
+  },
+  "usage-zero-red-20261018.log": {
+    "bytes": 1150,
+    "sha256": "41306cadc0ee1fda5c249c1efe773aadb35b367aa5f2446d8f0c4233fb832207"
+  },
+  "provider-final-functional-green-20261018.log": {
+    "bytes": 9857,
+    "sha256": "b1e1f4f96a52924ee8e6b98bc53a8d9b8f89b9f5be0eb3cae2c9615b4583ca7b"
+  },
+  "registry-final-green-20261018.log": {
+    "bytes": 1271,
+    "sha256": "0dd7aa56359626ff19209f23ba82db169b3440c87d98b8af107db0101a8b90f5"
+  }
+}

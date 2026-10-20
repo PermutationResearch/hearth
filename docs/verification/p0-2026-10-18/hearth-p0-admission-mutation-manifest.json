@@ -1,0 +1,21 @@
+{
+  "base_source_manifest_sha256": "3379f4d5ba1c965a578f82194457de1dda1fcc7baaa4b3900530f5f654178e02",
+  "scope": "isolated guard mutation only; shared source and original candidate unchanged",
+  "mutations": [
+    {
+      "path": "crates/hearth-control/src/threads/journal.rs",
+      "before": "e246a4ec9b60ca83d2fe41dfea86cd4b2dfe13fe72e3eeb615c62c2a7f614763",
+      "after": "e001223c5a80f73551be5c31d7e82f6550d6d809cc4aab24bb82bbd1b8e6f316"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/mod.rs",
+      "before": "d73cb43bcb405f1602032ff9774fdffa6023b1c3bebe11adeb746bf30983b004",
+      "after": "4170943f4ee4e19b981285a16d309b84b61fbeb9d3374b0c1749bb5b6171520c"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/run.rs",
+      "before": "5dfc33af5d7644fc79fce2be7af3452612b879825416fdb28bb1090024771ac1",
+      "after": "9718303532dc50689b2a1ab7acb69e4b1fc1325fc43659aeeb2cba3b53de55ad"
+    }
+  ]
+}

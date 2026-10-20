@@ -1,0 +1,93 @@
+{
+  "original_source_manifest_sha256": "2c9ac0eed236a41bdae05eb7583ec71eef2c2b7d8809eaab7cd2643c0a0e70a5",
+  "mutant_archive_sha256": "5c4baf8f680329dfdff37b3ad425ad5939335240c7acf5eb599884b7d015aed4",
+  "first_attempt": {
+    "results": [
+      {
+        "label": "ownership-red",
+        "exit": 101,
+        "expected_exit": 101,
+        "stop": null,
+        "counts": [
+          [
+            "0",
+            "1"
+          ]
+        ],
+        "intended": true
+      },
+      {
+        "label": "ownership-original-green",
+        "exit": 101,
+        "expected_exit": 0,
+        "stop": null,
+        "counts": [
+          [
+            "0",
+            "1"
+          ]
+        ],
+        "intended": false
+      }
+    ],
+    "guest_min_free": 3115839488,
+    "guest_final_free": 3117289472,
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "--locked",
+      "--offline",
+      "-j1",
+      "-p",
+      "hearth-host",
+      "--test",
+      "filesystem_recovery",
+      "uncertain_helper_blocks_every_disk_writer_and_retains_evidence_after_reboot",
+      "--",
+      "--exact",
+      "--test-threads=1"
+    ]
+  },
+  "valid_original_green": {
+    "results": [
+      {
+        "label": "ownership-original-rebuilt-green",
+        "exit": 0,
+        "expected_exit": 0,
+        "stop": null,
+        "counts": [
+          [
+            "1",
+            "0"
+          ]
+        ],
+        "intended": true
+      }
+    ],
+    "guest_min_free": 3115708416,
+    "guest_final_free": 3117273088,
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "--locked",
+      "--offline",
+      "-j1",
+      "-p",
+      "hearth-host",
+      "--test",
+      "filesystem_recovery",
+      "uncertain_helper_blocks_every_disk_writer_and_retains_evidence_after_reboot",
+      "--",
+      "--exact",
+      "--test-threads=1"
+    ]
+  },
+  "first_original_green_valid": false,
+  "source_contents_modified_in_shared_checkout": false,
+  "shared_targets_deleted": false,
+  "slot_released": true,
+  "platform_appliance_acceptance": "still blocked",
+  "x86_64_gate": "still blocked: approved destination and scoped certificate issuance path absent"
+}

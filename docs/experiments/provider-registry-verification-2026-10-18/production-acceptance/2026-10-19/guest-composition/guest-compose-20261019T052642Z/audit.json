@@ -1,0 +1,15 @@
+{
+  "atUtc": "2026-10-19T05:27:27.526016+00:00",
+  "error": "BrokenPipeError: [Errno 32] Broken pipe",
+  "cleanupErrors": [
+    "delete: Host RPC failed zfs destroy hearthnativecompose20261019/machines/m-native-proof failed: cannot destroy 'hearthnativecompose20261019/machines/m-native-proof': dataset is busy"
+  ],
+  "ownedStageRemoved": true,
+  "ownedPoolAbsent": true,
+  "remainingVmm": "",
+  "remainingTaps": [],
+  "outerFixtureIdentityNeverCreated": true,
+  "certificateScope": null,
+  "commitReleaseNativeEnablementBlocked": true,
+  "nixBlocked": true
+}

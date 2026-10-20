@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { Worker } from "node:worker_threads";
 import { changeLabel, formatValue, planChart, readNumber, ticks } from "../src/tableChart";
 
 describe("reading a cell as a number", () => {
@@ -118,5 +119,47 @@ describe("axis values", () => {
     expect(formatValue(0.3, "money")).toBe("$0.30");
     expect(ticks(0, 410)).toEqual([0, 200, 400, 600]);
     expect(ticks(-12, 30)).toEqual([-20, 0, 20, 40]);
+  });
+});
+
+
+describe("untrusted numeric table boundaries", () => {
+  const huge = `17${"0".repeat(307)}`;
+  const tiny = `0.${"0".repeat(322)}5`;
+  const padded = `8${"0".repeat(307)}`;
+
+  it("rejects non-finite parses, scaled underflow and invalid score ratios", () => {
+    for (const cell of ["9".repeat(400), `$${huge}b`, `${huge} TB`, `${huge} h`, `${tiny} ms`, "1/0", `${huge}/${tiny}`]) {
+      expect(readNumber(cell), cell).toBeNull();
+    }
+    expect(readNumber("0/12")).toEqual({ n: 0, unit: "score", total: 12 });
+  });
+
+  it("leaves unsafe persisted ranges and ratios as readable tables", () => {
+    const ordered = (values: string[]) => ({ head: ["Run", "Value"], rows: values.map((v, i) => [`step-${i}`, v]) });
+    for (const values of [["0", "1", huge, "2"], [`-${huge}`, "0", huge, "1"], [`-${padded}`, "0", padded, "1"], [tiny, tiny, tiny, tiny], ["1", "2", "3", "9".repeat(400)]]) {
+      expect(planChart(ordered(values)), JSON.stringify(values)).toEqual({ kind: "none" });
+    }
+    expect(planChart({ head: ["Metric", "Before", "After"], rows: [["Size", "1 B", `${huge} B`], ["Time", `${tiny} s`, "1 s"]] })).toEqual({ kind: "none" });
+  });
+
+  it("bounds tick generation even for overflowing endpoints and adversarial counts", async () => {
+    const worker = new Worker(`const { parentPort } = require("node:worker_threads"); const ticks = ${ticks.toString()}; parentPort.postMessage([[0, 1.7e308], [-1.7e308, 1.7e308], [0, Number.MIN_VALUE], [0, Infinity], [NaN, 1], [0, 1, 0], [0, 1, 1e9]].map(a => ticks(...a)));`, { eval: true, resourceLimits: { maxOldGenerationSizeMb: 32 } });
+    let timer: ReturnType<typeof setTimeout>;
+    try {
+      const results = await new Promise<number[][]>((resolve, reject) => {
+        timer = setTimeout(() => reject(new Error("tick generation exceeded its one-second bound")), 1000);
+        worker.once("message", resolve);
+        worker.once("error", reject);
+      });
+      for (const values of results) {
+        expect(values.length).toBeLessThanOrEqual(256);
+        expect(values.every(Number.isFinite)).toBe(true);
+        expect(values.every((value, i) => i === 0 || value > values[i - 1])).toBe(true);
+      }
+    } finally {
+      clearTimeout(timer!);
+      await worker.terminate();
+    }
   });
 });

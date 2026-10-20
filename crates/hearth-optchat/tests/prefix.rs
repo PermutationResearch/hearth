@@ -70,3 +70,44 @@ fn between_batches_each_view_extends_the_last_one_byte_for_byte() {
         "a long message's line is not shown until summarized: {waits}"
     );
 }
+
+#[test]
+fn between_batches_the_next_view_keeps_every_whole_block_of_the_last() {
+    let mut tree = Tree::new(Limits::default());
+    let mut previous: Option<(Vec<hearth_optchat::Part>, String, Vec<usize>)> = None;
+    let mut kept = 0;
+    for i in 0..300 {
+        let text = format!("message {i}: ") + &"lorem ipsum dolor ".repeat(20 + (i * 7) % 40);
+        tree.push(LogEntry::new(MessageKind::User, text, at(i as i64)));
+        summarize_all(&mut tree);
+        let (view, ends) = tree.render_blocks(4).expect("everything is built");
+        assert_eq!(view, tree.render().unwrap(), "the same view either way");
+        assert_eq!(ends.len(), tree.view().len() / 4, "one end per whole block");
+        for end in &ends {
+            assert!(view[..*end].ends_with('\n'), "a block ends at a line end");
+            assert_eq!(
+                view[..*end].matches('\n').count() % 4,
+                1,
+                "header plus whole groups"
+            );
+        }
+        if let Some((parts, text, previous_ends)) = &previous {
+            let appended =
+                tree.view().len() == parts.len() + 1 && tree.view()[..parts.len()] == parts[..];
+            if appended && let Some(last) = previous_ends.last() {
+                assert_eq!(
+                    &view[..*last],
+                    &text[..*last],
+                    "message {i}: a cached block changed"
+                );
+                assert!(
+                    ends.starts_with(previous_ends),
+                    "message {i}: block ends moved"
+                );
+                kept += 1;
+            }
+        }
+        previous = Some((tree.view().to_vec(), view, ends));
+    }
+    assert!(kept > 250, "most steps keep every block: {kept}");
+}

@@ -83,7 +83,40 @@
       TrustedUserCAKeys = "/etc/ssh/hearth_user_ca.pub";
       AuthorizedPrincipalsFile = "/etc/ssh/hearth_principals/%u";
     };
+    # Key logins read root's file only (the operator key hearth-host writes),
+    # never a home's ~/.ssh/authorized_keys: people sign in with certificates.
+    # Same as hearth-host's 00-hearth-keys.conf drop-in for other guests.
+    authorizedKeysInHomedir = false;
+    authorizedKeysFiles = lib.mkForce [ "/root/.ssh/authorized_keys" ];
   };
+
+  # The same sshd on vsock port 22, one process per connection: the host's
+  # channel into the machine (`hearth-host machine connect <name> 22`), which
+  # needs no guest network. Same configuration, same certificate rules.
+  systemd.sockets.sshd-vsock = {
+    description = "SSH over vsock";
+    wantedBy = [ "sockets.target" ];
+    listenStreams = [ "vsock::22" ];
+    socketConfig.Accept = true;
+  };
+  systemd.services."sshd-vsock@" = {
+    description = "SSH over vsock (one connection)";
+    serviceConfig = {
+      ExecStart = "-${config.services.openssh.package}/bin/sshd -i -f /etc/ssh/sshd_config";
+      StandardInput = "socket";
+      StandardError = "journal";
+    };
+  };
+
+  # People log in to their own accounts, which hearth-host writes into
+  # /etc/passwd at every start (docs/plans/slice-3-keyless-models.md K-D1 B), so
+  # users stay mutable. Their sudo is the file hearth-host writes in
+  # /etc/sudoers.d, which NixOS's generated sudoers must include.
+  users.mutableUsers = true;
+  security.sudo.enable = true;
+  security.sudo.extraConfig = ''
+    @includedir /etc/sudoers.d
+  '';
 
   # A development machine: the agent's worktrees and its changes snapshots
   # need git (docs/plans/slice-threads.md T-D7, T-D14).

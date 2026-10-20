@@ -1,0 +1,30 @@
+   Compiling hearth-agent-context v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-tool-red/source/crates/agent/context)
+   Compiling hearth-agent-core v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-tool-red/source/crates/agent/core)
+   Compiling hearth-agent-tools v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-tool-red/source/crates/agent/tools)
+   Compiling hearth-agent-transport v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-tool-red/source/crates/agent/transport)
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-tool-red/source/crates/hearth-control)
+   Compiling hearth-agent-provider-http v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-tool-red/source/crates/agent/provider-http)
+   Compiling hearth-guest-session v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-tool-red/source/crates/hearth-guest-session)
+   Compiling hearth-provider-registry v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-tool-red/source/crates/hearth-provider-registry)
+   Compiling hearth-acp-client v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-tool-red/source/crates/hearth-acp-client)
+   Compiling hearth-optchat v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-tool-red/source/crates/hearth-optchat)
+   Compiling hearth-testmodel v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-tool-red/source/crates/hearth-testmodel)
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-tool-red/source/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 37.38s
+     Running tests/usage_accounting.rs (/home/cno.guest/hearth-target/release/deps/usage_accounting-68c722d92cf4862d)
+
+running 1 test
+
+thread 'malformed_usage_cannot_admit_a_tool_or_fabricate_a_ledger_charge' (8252) panicked at crates/hearth-control/tests/usage_accounting.rs:211:5:
+malformed usage ran a bash tool before validation
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test malformed_usage_cannot_admit_a_tool_or_fabricate_a_ledger_charge ... FAILED
+
+failures:
+
+failures:
+    malformed_usage_cannot_admit_a_tool_or_fabricate_a_ledger_charge
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.82s
+
+error: test failed, to rerun pass `-p hearth-control --test usage_accounting`

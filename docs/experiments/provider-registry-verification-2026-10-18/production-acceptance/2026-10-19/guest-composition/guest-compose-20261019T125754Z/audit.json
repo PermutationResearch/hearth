@@ -1,0 +1,24 @@
+{
+  "atUtc": "2026-10-19T13:01:42.870020+00:00",
+  "error": "AssertionError: production native guest acceptance failed",
+  "cleanupErrors": [],
+  "ownedStageRemoved": true,
+  "ownedPoolAbsent": true,
+  "remainingVmm": "",
+  "remainingTaps": [],
+  "outerFixtureIdentityNeverCreated": true,
+  "ownedTestDatabaseAbsent": true,
+  "certificateScope": {
+    "validAfterUnix": 1792414837,
+    "validBeforeUnix": 1792415077,
+    "validitySeconds": 240,
+    "principal": "m-202610190001.hthprovider20261018",
+    "sourceAddress": "172.30.0.5/32",
+    "forcedCommand": "/usr/local/libexec/hearth-native-fixture-relay",
+    "acceptedOriginalCommand": "/usr/local/libexec/hearth-guest-launcher relay --socket /run/hearth-provider/control.sock",
+    "guestMachine": "9bab6c57-629f-43e2-b7b5-fae803448de8",
+    "guestBoot": "3b12c3fc-8243-4e28-9c31-be7edf8495c1"
+  },
+  "commitReleaseNativeEnablementBlocked": true,
+  "nixBlocked": true
+}

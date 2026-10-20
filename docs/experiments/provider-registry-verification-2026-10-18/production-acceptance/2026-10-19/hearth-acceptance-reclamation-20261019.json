@@ -1,0 +1,31 @@
+{
+  "atUtc": "2026-10-19T04:21:34.675289+00:00",
+  "action": "verified external backup before reclaiming inactive downloaded artifacts",
+  "entries": [
+    {
+      "location": "fcnest",
+      "original": "/home/cno.guest/hearth-acp-implementation.yE8FivSa/offline-bundle-v2.tar.gz",
+      "backup": "/Volumes/LaCie/HearthAcceptanceArchive-20261019/offline-bundle-v2.tar.gz",
+      "sha256": "acd8da8cf1e075d2e643ef9537d8ab1478b22e0e3d05bb2190eff678bdf67ff0",
+      "bytes": 339682997
+    },
+    {
+      "location": "fcnest",
+      "original": "/home/cno.guest/hearth-acp-implementation.yE8FivSa/node-24.21.0",
+      "backup": "/Volumes/LaCie/HearthAcceptanceArchive-20261019/node-24.21.0",
+      "sha256": "0f8949d1028f6d61506b2d5bc57e7e6fe893d7b1997509b7847294fc9c616584",
+      "bytes": 122893672
+    },
+    {
+      "location": "host",
+      "original": "/Users/cno/Library/Caches/ollama/updates/65199624f1e8f76cea65b4b754e54f28c7bfc38a3082fc3b0320095fa33a2dbd/Ollama-darwin.zip",
+      "backup": "/Volumes/LaCie/HearthAcceptanceArchive-20261019/Ollama-darwin.zip",
+      "sha256": "e0d61e8ceaf8697d3be5ac2adeb964e9c205bd831a01a94afe3a839e885036d7",
+      "bytes": 213263254
+    }
+  ],
+  "sourceEvidenceAndTargetsPreserved": true,
+  "reclaimed": true,
+  "restore": "Copy each backup to its recorded original path; limactl copy --backend=scp for fcnest entries.",
+  "logicalBytesReclaimed": 675839923
+}

@@ -1,3 +1,4 @@
+import { Suspense, lazy } from "react";
 import type { RouteObject } from "react-router";
 import { Shell } from "./components/Shell";
 import { Audit } from "./pages/Audit";
@@ -15,8 +16,12 @@ import { Team } from "./pages/Team";
 import { TeammatePage } from "./pages/TeammatePage";
 import { Teammates } from "./pages/Teammates";
 import { ThreadView } from "./pages/ThreadView";
+import { UsagePage } from "./pages/UsagePage";
 import { isTeamAdmin } from "./roles";
 import type { TeamRole } from "./types";
+
+// The terminal emulator is large; load it only for the terminal page.
+const TerminalPage = lazy(() => import("./pages/TerminalPage").then((m) => ({ default: m.TerminalPage })));
 
 export const routes: RouteObject[] = [
   { path: "/signed-out", element: <SignedOut /> },
@@ -27,7 +32,16 @@ export const routes: RouteObject[] = [
       { path: "machines/:team", element: <MachinesList /> },
       { path: "machines/:team/:name", element: <MachineDetail /> },
       { path: "machines/:team/:name/threads", element: <MachineThreads /> },
+      {
+        path: "machines/:team/:name/terminal",
+        element: (
+          <Suspense fallback={<p role="status">Loading the terminal…</p>}>
+            <TerminalPage />
+          </Suspense>
+        ),
+      },
       { path: "threads/:id", element: <ThreadView /> },
+      { path: "usage", element: <UsagePage /> },
       { path: "teammates/:team", element: <Teammates /> },
       { path: "teammates/:team/:handle", element: <TeammatePage /> },
       { path: "papercuts/:team", element: <Papercuts /> },
@@ -53,6 +67,7 @@ export interface NavContext {
  * server would show it to. */
 export const nav: { label: string; to: (team: string) => string; show: (c: NavContext) => boolean }[] = [
   { label: "Overview", to: () => "/", show: () => true },
+  { label: "Usage", to: (team) => `/usage${team ? `?team=${encodeURIComponent(team)}` : ""}`, show: () => true },
   { label: "Machines", to: (team) => `/machines/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Teammates", to: (team) => `/teammates/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Teams", to: (team) => `/teams/${encodeURIComponent(team)}`, show: (c) => !!c.team },

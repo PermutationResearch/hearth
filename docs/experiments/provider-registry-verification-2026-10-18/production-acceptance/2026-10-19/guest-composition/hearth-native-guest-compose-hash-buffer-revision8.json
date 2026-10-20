@@ -1,0 +1,8 @@
+{
+  "revision": 8,
+  "onlySourceOverlays": {
+    "crates/hearth-guest-session/src/bundle_verify.rs": "efedad609ce38005de522ebed80c5f6f1ae0ad52d567316948de1c9b60a2073b"
+  },
+  "change": "one bounded1MiB reusable inventory buffer; all hash/size/tree/inode/ownership checks unchanged",
+  "redEvidence": "guest-compose-20261019T124645Z: approval timeout; root syscr121916 atready,192554 after42s, read_bytes4096; no provider unit started"
+}

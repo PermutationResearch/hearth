@@ -956,6 +956,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
 
 [[package]]
+name = "hearth-acp-client"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "hearth-agent-context"
 version = "0.1.0"
 dependencies = [
@@ -1079,20 +1088,26 @@ dependencies = [
  "async-trait",
  "axum",
  "deadpool-postgres",
+ "ed25519-dalek",
  "futures-util",
+ "hearth-acp-client",
  "hearth-agent-core",
  "hearth-agent-provider-http",
  "hearth-agent-tools",
  "hearth-agent-transport",
+ "hearth-guest-session",
  "hearth-host",
  "hearth-optchat",
+ "hearth-provider-registry",
  "hearth-testmodel",
  "http-body-util",
  "include_dir",
  "jiff",
  "jsonwebtoken",
  "reqwest",
+ "rustix",
  "rustls",
+ "ruzstd",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -1102,6 +1117,20 @@ dependencies = [
  "toml",
  "tower",
  "url",
+ "uuid",
+]
+
+[[package]]
+name = "hearth-guest-session"
+version = "0.1.0"
+dependencies = [
+ "ed25519-dalek",
+ "libc",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
  "uuid",
 ]
 
@@ -1117,6 +1146,15 @@ dependencies = [
 name = "hearth-optchat"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
+name = "hearth-provider-registry"
+version = "0.1.0"
+dependencies = [
+ "serde",
  "serde_json",
  "sha2 0.10.9",
 ]
@@ -1597,6 +1635,12 @@ checksum = "61ff90caf6077a803a240f62fdbe88645a890bbca49ef8174c3cb0404362171d"
 dependencies = [
  "libc",
 ]
+
+[[package]]
+name = "linux-raw-sys"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "litemap"
@@ -2295,6 +2339,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustix"
+version = "1.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6fe4565b9518b83ef4f91bb47ce29620ca828bd32cb7e408f0062e9930ba190"
+dependencies = [
+ "bitflags 2.13.2",
+ "errno",
+ "libc",
+ "linux-raw-sys",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "rustls"
 version = "0.23.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2373,6 +2430,15 @@ name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
+
+[[package]]
+name = "ruzstd"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "69e4ce4a039f42bf25920b95667e4d789e98749ab11bbb8d2c2936f788421bb5"
+dependencies = [
+ "twox-hash",
+]
 
 [[package]]
 name = "ryu"
@@ -3206,6 +3272,12 @@ dependencies = [
  "sha1 0.11.0",
  "thiserror 2.0.21",
 ]
+
+[[package]]
+name = "twox-hash"
+version = "2.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9ea3136b675547379c4bd395ca6b938e5ad3c3d20fad76e7fe85f9e0d011419c"
 
 [[package]]
 name = "typenum"

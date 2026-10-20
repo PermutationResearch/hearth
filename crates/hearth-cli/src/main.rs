@@ -1,12 +1,18 @@
 //! `hearth`: sign in to a Hearth control plane and manage machines.
 
+// First, so its print macros are in scope in every module below.
+#[macro_use]
+mod output;
+
 mod attach;
 mod login;
+mod providers;
 mod routines;
 mod session;
 mod sshcmd;
 mod teammates;
 mod threads;
+mod warfare;
 
 use std::process::ExitCode;
 
@@ -44,15 +50,23 @@ MACHINES (named <team>/<machine>)
   machine delete <team>/<name>
   machine share <team>/<name> <email> --role viewer|editor|owner
   machine unshare <team>/<name> <email>
+  machine accounts <team>/<name>        who has an account on it, and who has sudo
+  machine sudo <team>/<name> <login> on|off
+                                        owner only; takes effect at the machine's next start
+
+PROVIDERS (availability on a machine, as the signed-in person)
+  provider list <team>/<machine>
 
 THREADS (the machine's agent; a thread is named by its id)
   thread new <team>/<machine> '<task>' [--mode auto|ask] [--workdir DIR] [--verify CMD]
-             [--model NAME] [--budget TOKENS] [--title T] [--attach]
+             [--provider ID] [--model NAME] [--budget TOKENS] [--title T] [--attach]
                                         start the agent; prints the thread id. In `auto`
                                         (the default) work inside the machine runs and
                                         anything that leaves it waits for a person; `ask`
                                         waits for every change. --verify is a command that
-                                        must pass before the agent is done
+                                        must pass before the agent is done. --provider selects
+                                        its runtime; --model selects a managed model route.
+                                        A provider change requires a new thread.
   thread list <team>/<machine>
   thread show <id>
   thread attach <id> [--follow]         print the thread and follow its turn (--follow: keep
@@ -68,11 +82,12 @@ THREADS (the machine's agent; a thread is named by its id)
 ROUTINES (scheduled prompts; each firing starts a fresh thread)
   routine list <team>/<machine>
   routine add <team>/<machine> <name> '<schedule>' '<task>' [--zone TZ] [--mode auto|ask]
-              [--workdir DIR] [--verify CMD] [--model NAME] [--budget TOKENS] [--teammate H]
+              [--workdir DIR] [--verify CMD] [--provider ID] [--model NAME] [--budget TOKENS] [--teammate H]
                                         the schedule is cron (minute hour day month weekday,
                                         e.g. '0 9 * * 1-5') or @hourly/@daily/@weekly, in
                                         --zone (default UTC); firings run as you
   routine edit <id> [--schedule S] [--message M] [--zone TZ] [--name N] [--mode ...]
+               [--provider ID] [--model NAME]
                                         changing what it does makes it run as you
   routine pause <id>
   routine resume <id>                   resuming makes it run as you
@@ -87,22 +102,30 @@ INBOX (what needs you: approvals, failures, finished asks, paused routines)
 TEAMMATES (named agents: a home machine, a brief, an inbox; each thread acts as whoever asked)
   teammate list <team>
   teammate add <team>/<machine> <handle> --brief '<what it is for>' [--name N] [--mode auto|ask]
-              [--workdir DIR] [--verify CMD] [--model NAME] [--budget TOKENS]
+              [--workdir DIR] [--verify CMD] [--provider ID] [--model NAME] [--budget TOKENS]
                                         the machine becomes its home (one teammate per machine)
   teammate show <team> <handle>         its status, inbox and recent work
   teammate edit <team> <handle> [--brief B] [--name N] [--mode ...]
+                [--provider ID] [--model NAME]
   teammate ask <team> <handle> '<message>' [--title T] [--attach]
                                         starts now if it is free; otherwise waits its turn
   teammate cancel <team> <handle> <ask> take back an ask that has not started
   teammate rm <team> <handle>           its machine, threads and history stay
 
 SSH (short-lived certificates; nothing to copy onto machines)
-  ssh <team>/<name> [-- command...]     ssh in as root with a fresh 5-minute certificate
+  ssh <team>/<name> [-- command...]     ssh in as yourself with a fresh 5-minute certificate
   config ssh [--install]                write an ssh config so plain `ssh <name>.<team>.hearth`,
                                         scp and VS Code Remote-SSH work; --install adds an
                                         Include line to the top of ~/.ssh/config (backup kept)
   cert <name>.<team>.hearth             fetch a certificate (ssh config `Match exec` hook)
   proxy <name>.<team>.hearth            ssh ProxyCommand used by the above
+
+WARFARE (one Secure Enclave key per Mac; sync public keys across devices)
+  warfare init --device <name>         create this Mac's key, register it, and enable it for SSH
+  warfare list                         list your devices and revoked keys
+  warfare sync [--github]               cache public keys; --github reconciles keys using gh
+  warfare revoke <id>                   stop new Hearth certificates for this device key
+  warfare agent                        run the native SSH agent in the foreground
 
 The session is kept in $XDG_CONFIG_HOME/hearth/session.json (or
 ~/.config/hearth/session.json), readable only by you. Exit status is 0 on
@@ -115,7 +138,7 @@ async fn main() -> ExitCode {
     match run(args).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
-            eprintln!("hearth: {err}");
+            errln!("hearth: {err}");
             ExitCode::FAILURE
         }
     }
@@ -180,7 +203,7 @@ pub(crate) fn machine_ref(value: &str) -> Result<(String, String)> {
 
 async fn run(mut args: Vec<String>) -> Result<()> {
     if args.is_empty() || args.iter().any(|a| a == "--help" || a == "-h") {
-        print!("{HELP}");
+        out!("{HELP}");
         return Ok(());
     }
     let group = args.remove(0);
@@ -191,7 +214,7 @@ async fn run(mut args: Vec<String>) -> Result<()> {
             done(&args)?;
             let session = login::login(&server, no_browser).await?;
             session.save()?;
-            println!(
+            outln!(
                 "Signed in as {} until {}.",
                 session.email.as_deref().unwrap_or("(no email)"),
                 session.expires_at_unix
@@ -205,7 +228,7 @@ async fn run(mut args: Vec<String>) -> Result<()> {
                 .request(reqwest::Method::POST, "/auth/logout", None)
                 .await;
             Session::forget()?;
-            result.map(|_| println!("Signed out."))
+            result.map(|_| outln!("Signed out."))
         }
         "whoami" => {
             done(&args)?;
@@ -241,12 +264,14 @@ async fn run(mut args: Vec<String>) -> Result<()> {
             if what != "ssh" {
                 return Err(format!("unknown config target {what:?}; only `ssh`"));
             }
-            println!("{}", sshcmd::config(install)?);
+            outln!("{}", sshcmd::config(install).await?);
             Ok(())
         }
         "team" => team(args).await,
         "machine" => machine(args).await,
         "thread" => threads::thread(args).await,
+        "provider" => providers::provider(args).await,
+        "warfare" => warfare::run(args).await,
         "routine" => routines::routine(args).await,
         "teammate" => teammates::teammate(args).await,
         "inbox" => inbox(args).await,
@@ -278,7 +303,7 @@ async fn inbox(mut args: Vec<String>) -> Result<()> {
                 Some(body),
             )
             .await?;
-        println!("marked {} read", r["read"]);
+        outln!("marked {} read", r["read"]);
         return Ok(());
     }
     let all = take_switch(&mut args, "--all");
@@ -293,9 +318,9 @@ async fn inbox(mut args: Vec<String>) -> Result<()> {
             None,
         )
         .await?;
-    println!("{} unread", r["unread"]);
+    outln!("{} unread", r["unread"]);
     for n in r["items"].as_array().into_iter().flatten() {
-        println!(
+        outln!(
             "{:>6} {:<14} {}{}",
             n["id"],
             s(n, "kind"),
@@ -307,7 +332,7 @@ async fn inbox(mut args: Vec<String>) -> Result<()> {
             }
         );
         if let Some(thread) = n["thread"].as_str() {
-            println!("       thread {thread}");
+            outln!("       thread {thread}");
         }
     }
     Ok(())
@@ -322,9 +347,9 @@ async fn team(mut args: Vec<String>) -> Result<()> {
             let teams = session
                 .request(reqwest::Method::GET, "/api/v1/teams", None)
                 .await?;
-            println!("{:<24} {:<8} NAME", "TEAM", "ROLE");
+            outln!("{:<24} {:<8} NAME", "TEAM", "ROLE");
             for t in teams.as_array().into_iter().flatten() {
-                println!("{:<24} {:<8} {}", s(t, "slug"), s(t, "role"), s(t, "name"));
+                outln!("{:<24} {:<8} {}", s(t, "slug"), s(t, "role"), s(t, "name"));
             }
             Ok(())
         }
@@ -339,7 +364,7 @@ async fn team(mut args: Vec<String>) -> Result<()> {
                     Some(json!({"slug": slug, "name": name})),
                 )
                 .await?;
-            println!("created team {}", s(&team, "slug"));
+            outln!("created team {}", s(&team, "slug"));
             Ok(())
         }
         "add" => {
@@ -354,7 +379,7 @@ async fn team(mut args: Vec<String>) -> Result<()> {
                     Some(json!({"email": email, "role": role})),
                 )
                 .await?;
-            println!("{email} is now {role} of {team}");
+            outln!("{email} is now {role} of {team}");
             Ok(())
         }
         "audit" => {
@@ -369,7 +394,7 @@ async fn team(mut args: Vec<String>) -> Result<()> {
                 )
                 .await?;
             for r in rows["rows"].as_array().into_iter().flatten() {
-                println!(
+                outln!(
                     "{:>12}  {:<8} {:<26} {:<16} {:<16} {}",
                     r["at_unix"],
                     s(r, "outcome"),
@@ -400,12 +425,17 @@ async fn machine(mut args: Vec<String>) -> Result<()> {
                 None,
             )
             .await?;
-        println!(
+        outln!(
             "{:<20} {:<9} {:<15} {:>4} {:>7} {:>6}  IMAGE",
-            "NAME", "STATE", "ADDRESS", "CPU", "MEM", "DISK"
+            "NAME",
+            "STATE",
+            "ADDRESS",
+            "CPU",
+            "MEM",
+            "DISK"
         );
         for m in machines.as_array().into_iter().flatten() {
-            println!(
+            outln!(
                 "{:<20} {:<9} {:<15} {:>4} {:>5}Mi {:>4}Gi  {}",
                 s(m, "name"),
                 s(m, "state"),
@@ -482,7 +512,7 @@ async fn machine(mut args: Vec<String>) -> Result<()> {
             session
                 .request(reqwest::Method::DELETE, &this, None)
                 .await?;
-            println!("deleted {team}/{name}");
+            outln!("deleted {team}/{name}");
             return Ok(());
         }
         "share" => {
@@ -497,7 +527,7 @@ async fn machine(mut args: Vec<String>) -> Result<()> {
                     Some(json!({"role": role})),
                 )
                 .await?;
-            println!("{email} is now {role} of {team}/{name}");
+            outln!("{email} is now {role} of {team}/{name}");
             return Ok(());
         }
         "unshare" => {
@@ -510,7 +540,34 @@ async fn machine(mut args: Vec<String>) -> Result<()> {
                     None,
                 )
                 .await?;
-            println!("{email} no longer has access to {team}/{name}");
+            outln!("{email} no longer has access to {team}/{name}");
+            return Ok(());
+        }
+        "accounts" => {
+            done(&args)?;
+            session
+                .request(reqwest::Method::GET, &format!("{this}/accounts"), None)
+                .await?
+        }
+        "sudo" => {
+            let login = positional(&mut args, "login")?;
+            let sudo = match positional(&mut args, "on|off")?.as_str() {
+                "on" => true,
+                "off" => false,
+                other => return Err(format!("expected on or off, not {other:?}")),
+            };
+            done(&args)?;
+            session
+                .request(
+                    reqwest::Method::PATCH,
+                    &format!("{this}/accounts/{}", seg(&login)),
+                    Some(json!({"sudo": sudo})),
+                )
+                .await?;
+            outln!(
+                "{login} {} sudo on {team}/{name} from its next start",
+                if sudo { "gets" } else { "loses" }
+            );
             return Ok(());
         }
         other => return Err(format!("unknown machine command {other:?}")),
@@ -532,8 +589,5 @@ pub(crate) fn seg(value: &str) -> String {
 }
 
 pub(crate) fn print_json(value: &Value) {
-    println!(
-        "{}",
-        serde_json::to_string_pretty(value).unwrap_or_default()
-    );
+    println!("{}", output::json(value));
 }

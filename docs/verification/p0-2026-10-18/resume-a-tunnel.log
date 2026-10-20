@@ -1,0 +1,7 @@
+
+running 2 tests
+test revoking_a_session_closes_an_idle_ssh_tunnel ... ok
+test revoking_machine_access_prevents_more_ssh_bytes ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.01s
+

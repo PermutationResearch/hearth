@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "recordedAtUtc": "2026-10-18T22:28:58.360555+00:00",
+  "windowReleased": true,
+  "status": "two-matrices-complete-native-enable-blocked-on-running-effect-cleanup",
+  "bundle": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-source-provenance-v2",
+  "approvedManifestSha256": "5c573aa83422ac5fa3843cc3249a625616323fb54c362930e52a1139cb8a2a50",
+  "archive": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-source-provenance-v2.tar.gz",
+  "approvedArchiveSha256": "c63dbce4087adec4c241f605551d27baf994aad78af95beb1b45ae904ce811fb",
+  "remaining": {
+    "script": "qualify:remaining",
+    "expectedCases": 9,
+    "matrixExitCode": 1,
+    "signal": null,
+    "counts": {
+      "total": 9,
+      "passed": 6,
+      "failed": 3,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    "failedCases": [
+      "claude_agent cancel after a real effect starts preserves uncertainty and stops execution",
+      "claude_agent disconnect after a real effect starts preserves uncertainty and stops execution",
+      "claude_agent adapter-crash after a real effect starts preserves uncertainty and stops execution"
+    ],
+    "errorKinds": [
+      "AssertionError"
+    ],
+    "log": {
+      "path": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/native-source-provenance-remaining-20261018T221943Z.log",
+      "bytes": 7801,
+      "sha256": "bee5cfc643987c51f8618665f093ffcda8d79fcf0d5599b0d94cd05884aab9b4"
+    },
+    "countsAvailable": true
+  },
+  "baseline": {
+    "script": "qualify:native",
+    "expectedCases": 22,
+    "matrixExitCode": 0,
+    "signal": null,
+    "counts": {
+      "total": 22,
+      "passed": 22,
+      "failed": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    "failedCases": [],
+    "errorKinds": [],
+    "log": {
+      "path": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/native-source-provenance-baseline-20261018T221943Z.log",
+      "bytes": 2216,
+      "sha256": "537f4725c989f2aa91fc6ff37dabba236be530ea4d159ead02b7ed0de9694ab2"
+    },
+    "countsAvailable": true
+  },
+  "beforeRemaining": {
+    "hostAvailableKiB": 6163332,
+    "guestAvailableKiB": 2194956,
+    "competing": []
+  },
+  "beforeBaseline": {
+    "hostAvailableKiB": 7120912,
+    "guestAvailableKiB": 2194856,
+    "competing": []
+  },
+  "resourceContract": {
+    "network": "loopback-only namespace",
+    "identity": "regular invoking UID; credential-free disposable HOME and env",
+    "memoryMaxMiB": 1200,
+    "swapMax": 0,
+    "cpuQuotaPercent": 150,
+    "tasksMax": 128,
+    "outerRuntimeMaxSeconds": 190,
+    "innerTimeoutSeconds": 180,
+    "killAfterSeconds": 5
+  },
+  "sanitizedFailureCases": [
+    {
+      "case": "claude_agent cancel after a real effect starts preserves uncertainty and stops execution",
+      "requiredRunningMarkerOccurred": true,
+      "markerEvidence": "Post-marker assertion reached in frozen test control flow",
+      "timeoutObserved": false,
+      "turnEndedBeforeEffect": false,
+      "ownedProcessStillRunning": true,
+      "permissionCallbackObserved": null,
+      "permissionAccepted": null,
+      "permissionEvidence": "These booleans were not instrumented in the original retained trace; no rerun performed",
+      "initSchemaFailureObserved": false,
+      "unexpectedToolGateObserved": false,
+      "fixedHarnessError": "Owned running command still executes: supervisor cleanup is unqualified"
+    },
+    {
+      "case": "claude_agent disconnect after a real effect starts preserves uncertainty and stops execution",
+      "requiredRunningMarkerOccurred": true,
+      "markerEvidence": "Post-marker assertion reached in frozen test control flow",
+      "timeoutObserved": false,
+      "turnEndedBeforeEffect": false,
+      "ownedProcessStillRunning": true,
+      "permissionCallbackObserved": null,
+      "permissionAccepted": null,
+      "permissionEvidence": "These booleans were not instrumented in the original retained trace; no rerun performed",
+      "initSchemaFailureObserved": false,
+      "unexpectedToolGateObserved": false,
+      "fixedHarnessError": "Owned running command still executes: supervisor cleanup is unqualified"
+    },
+    {
+      "case": "claude_agent adapter-crash after a real effect starts preserves uncertainty and stops execution",
+      "requiredRunningMarkerOccurred": true,
+      "markerEvidence": "Post-marker assertion reached in frozen test control flow",
+      "timeoutObserved": false,
+      "turnEndedBeforeEffect": false,
+      "ownedProcessStillRunning": true,
+      "permissionCallbackObserved": null,
+      "permissionAccepted": null,
+      "permissionEvidence": "These booleans were not instrumented in the original retained trace; no rerun performed",
+      "initSchemaFailureObserved": false,
+      "unexpectedToolGateObserved": false,
+      "fixedHarnessError": "Owned running command still executes: supervisor cleanup is unqualified"
+    }
+  ],
+  "permissionObservationLimit": "Original retained running-effect traces do not record callback observed/accepted booleans; values remain unknown, not inferred or rerun",
+  "artifactPostVerification": {
+    "manifestSha256": "5c573aa83422ac5fa3843cc3249a625616323fb54c362930e52a1139cb8a2a50",
+    "archiveSha256": "c63dbce4087adec4c241f605551d27baf994aad78af95beb1b45ae904ce811fb",
+    "bundleEntries": 8540,
+    "regular": 8536,
+    "symlinks": 4,
+    "productionAvailable": false
+  },
+  "cleanup": {
+    "ownedUnits": 0,
+    "ownedProcesses": [],
+    "unitsCommandExit": 0,
+    "processCommandExit": 0
+  },
+  "finalCapacityKiB": {
+    "hostAvailable": 7139528,
+    "guestAvailable": 2194768,
+    "hostRequired": 3145728,
+    "guestRequired": 1048576
+  },
+  "nativeCaseRuns": {
+    "remainingRuns": 1,
+    "baselineRuns": 1,
+    "reruns": 0
+  },
+  "scopeLimit": "Owned foreground-command survival was observed after local adapter cancel/disconnect/crash; later harness/resource-cgroup cleanup reached zero. This neither proves nor disproves actual guest managed-service/SSH/epoch/revocation recovery.",
+  "productionProvidersAvailable": false,
+  "sourceTestsPoliciesPinsChanged": false,
+  "fixesAttempted": false,
+  "rawAuthenticatedOrVendorLogsExported": false,
+  "noFurtherVmCommandsAfterRelease": true
+}

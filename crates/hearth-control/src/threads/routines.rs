@@ -47,6 +47,9 @@ pub struct NewRoutine {
     pub message: String,
     #[serde(default)]
     pub model: Option<String>,
+    /// Runtime provider; defaults to the teammate's provider, then built-in.
+    #[serde(default)]
+    pub provider: Option<String>,
     #[serde(default)]
     pub mode: Option<String>,
     #[serde(default)]
@@ -70,6 +73,7 @@ pub struct RoutineChange {
     pub time_zone: Option<String>,
     pub message: Option<String>,
     pub model: Option<String>,
+    pub provider: Option<String>,
     pub mode: Option<String>,
     pub workdir: Option<String>,
     pub verify: Option<String>,
@@ -90,6 +94,7 @@ struct Stored {
     time_zone: String,
     message: String,
     model: Option<String>,
+    provider: String,
     mode: String,
     workdir: String,
     verify: Option<String>,
@@ -98,10 +103,11 @@ struct Stored {
     enabled: bool,
     removed: bool,
     teammate: Option<Uuid>,
+    requires_verify_review: bool,
 }
 
 const STORED: &str = "id, team_id, machine_id, name, schedule, time_zone, message, model, mode, \
-    workdir, verify, token_budget, runs_as, enabled, removed_at IS NOT NULL, teammate_id";
+    workdir, verify, token_budget, runs_as, enabled, removed_at IS NOT NULL, teammate_id, requires_verify_review, provider";
 
 impl Stored {
     fn from_row(r: &tokio_postgres::Row) -> Self {
@@ -122,6 +128,8 @@ impl Stored {
             enabled: r.get(13),
             removed: r.get(14),
             teammate: r.get(15),
+            requires_verify_review: r.get(16),
+            provider: r.get(17),
         }
     }
 }
@@ -175,10 +183,19 @@ impl Threads {
             Some(handle) => Some(self.home_mate(machine.team_id, machine.id, handle).await?),
             None => None,
         };
+        if let Some(mate) = &mate {
+            mate.require_reviewed_verify()?;
+        }
         let model = self.check_model(
             new.model
                 .or_else(|| mate.as_ref().and_then(|m| m.model.clone())),
         )?;
+        let provider = new
+            .provider
+            .or_else(|| mate.as_ref().map(|m| m.provider.clone()))
+            .unwrap_or_else(|| "builtin".into());
+        self.check_provider_selection(Some(&provider), model.as_deref(), machine.id)
+            .await?;
         check_message(&new.message)?;
         let mode = new
             .mode
@@ -188,7 +205,7 @@ impl Threads {
         let workdir = new
             .workdir
             .or_else(|| mate.as_ref().map(|m| m.workdir.clone()))
-            .unwrap_or_else(|| "/root".into());
+            .unwrap_or_else(|| "~".into());
         check_workdir(&workdir)?;
         let verify = new
             .verify
@@ -208,9 +225,9 @@ impl Threads {
             .execute(
                 "INSERT INTO routines (id, team_id, machine_id, name, schedule, time_zone, message,
                                        model, mode, workdir, verify, token_budget, runs_as,
-                                       next_due_at, created_by, teammate_id)
+                                       next_due_at, created_by, teammate_id, provider)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
-                         to_timestamp($14::bigint), $13, $15)",
+                         to_timestamp($14::bigint), $13, $15, $16)",
                 &[
                     &id,
                     &machine.team_id,
@@ -227,6 +244,7 @@ impl Threads {
                     &user,
                     &next,
                     &teammate,
+                    &provider,
                 ],
             )
             .await
@@ -253,12 +271,19 @@ impl Threads {
         change: RoutineChange,
     ) -> Result<Value> {
         let user = person(who)?;
+        let validate_selection =
+            change.provider.is_some() || change.model.is_some() || change.enabled == Some(true);
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
         let mut r = locked(&*tx, id).await?;
         control
             .require_on(who, Action::UpdateRoutine, r.team, r.machine)
             .await?;
+        if r.requires_verify_review && change.verify.is_none() {
+            return Err(Error::Invalid(
+                "review and explicitly save this routine's verification command first".into(),
+            ));
+        }
         let mut reschedule = false;
         let mut takes_over = false;
         if let Some(name) = &change.name {
@@ -281,6 +306,16 @@ impl Threads {
             r.model = self.check_model(Some(model).filter(|m| !m.is_empty()))?;
             takes_over = true;
         }
+        if let Some(provider) = change.provider {
+            r.provider = provider;
+            takes_over = true;
+        }
+        // An operator can still pause a template whose provider is unavailable.
+        // Resuming or changing its selection must qualify the entire pair.
+        if validate_selection {
+            self.check_provider_selection(Some(&r.provider), r.model.as_deref(), r.machine)
+                .await?;
+        }
         if let Some(mode) = change.mode {
             check_mode(&mode)?;
             r.mode = mode;
@@ -295,6 +330,7 @@ impl Threads {
             let verify = Some(verify).filter(|v| !v.is_empty());
             check_verify(verify.as_deref())?;
             r.verify = verify;
+            r.requires_verify_review = false;
             takes_over = true;
         }
         if let Some(budget) = change.token_budget {
@@ -350,7 +386,7 @@ impl Threads {
             "UPDATE routines SET name = $2, schedule = $3, time_zone = $4, message = $5, model = $6,
                     mode = $7, workdir = $8, verify = $9, token_budget = $10, runs_as = $11,
                     enabled = $12, paused_reason = NULL, next_due_at = to_timestamp($13::bigint),
-                    teammate_id = $14, updated_at = clock_timestamp()
+                    teammate_id = $14, requires_verify_review = $15, provider = $16, updated_at = clock_timestamp()
               WHERE id = $1",
             &[
                 &id,
@@ -367,20 +403,27 @@ impl Threads {
                 &r.enabled,
                 &next,
                 &r.teammate,
+                &r.requires_verify_review,
+                &r.provider,
             ],
         )
         .await
         .map_err(|e| taken(e, &r.name))?;
+        crate::audit::record(
+            &*tx,
+            crate::audit::Event {
+                actor: who,
+                action: Action::UpdateRoutine.name(),
+                outcome: crate::audit::Outcome::Ok,
+                team: Some(r.team),
+                machine: Some(r.machine),
+                host: None,
+                detail: json!({"routine": id, "enabled": r.enabled, "runs_as": r.runs_as,
+                "verify": r.verify}),
+            },
+        )
+        .await?;
         tx.commit().await?;
-        control
-            .record_ok(
-                who,
-                Action::UpdateRoutine,
-                Some(r.team),
-                Some(r.machine),
-                json!({"routine": id, "enabled": r.enabled, "runs_as": r.runs_as}),
-            )
-            .await?;
         routine_json(&**client, id).await
     }
 
@@ -437,6 +480,14 @@ impl Threads {
             if busy(&*tx, id).await? {
                 return Err(Error::Conflict(format!(
                     "{}'s last thread is still working",
+                    r.name
+                )));
+            }
+            if let Some(mate) = r.teammate
+                && teammate_reserved(&*tx, mate).await?
+            {
+                return Err(Error::Conflict(format!(
+                    "{}'s teammate is busy; run it when it is free",
                     r.name
                 )));
             }
@@ -533,7 +584,7 @@ impl Threads {
         let Some(row) = tx
             .query_opt(
                 &format!(
-                    "SELECT {STORED}, extract(epoch FROM next_due_at)::bigint FROM routines
+                    "SELECT {STORED}, extract(epoch FROM next_due_at)::bigint AS due_at_unix FROM routines
                       WHERE next_due_at <= to_timestamp($1::bigint)
                       ORDER BY next_due_at LIMIT 1 FOR UPDATE SKIP LOCKED"
                 ),
@@ -544,7 +595,7 @@ impl Threads {
             return Ok(None);
         };
         let r = Stored::from_row(&row);
-        let due_unix: i64 = row.get(16);
+        let due_unix: i64 = row.get("due_at_unix");
         let due = Timestamp::from_second(due_unix).map_err(|e| Error::Internal(e.to_string()))?;
         let schedule = match Schedule::parse(&r.schedule, &r.time_zone) {
             Ok(s) => s,
@@ -564,7 +615,7 @@ impl Threads {
         let skip = if busy(&*tx, r.id).await? {
             Some("its last thread was still working")
         } else if match r.teammate {
-            Some(mate) => teammates::busy(&*tx, mate).await?,
+            Some(mate) => teammate_reserved(&*tx, mate).await?,
             None => false,
         } {
             Some("its teammate was busy")
@@ -636,6 +687,11 @@ impl Threads {
         due: Option<Timestamp>,
     ) -> Result<Uuid> {
         let client = self.inner.pool.get().await?;
+        if r.requires_verify_review {
+            return Err(Error::Denied(
+                "review and explicitly save this routine's verification command first".into(),
+            ));
+        }
         let names = client
             .query_opt(
                 "SELECT t.slug, m.name FROM teams t, machines m WHERE t.id = $1 AND m.id = $2",
@@ -677,11 +733,11 @@ impl Threads {
                         m.handle
                     )));
                 }
-                self.start_as_teammate(control, who, &m, new, None, Some(firing))
+                self.start_as_teammate(control, who, &m, new, None, Some(firing), &r.provider)
                     .await?
             }
             None => {
-                self.create_from(
+                self.create_from_provider(
                     control,
                     who,
                     &team,
@@ -691,6 +747,7 @@ impl Threads {
                         routine_firing: Some(firing),
                         ..Origin::default()
                     },
+                    Some(&r.provider),
                 )
                 .await?
             }
@@ -705,13 +762,16 @@ impl Threads {
             .execute(
                 &format!(
                     "UPDATE routine_firings f
-                        SET outcome = CASE WHEN EXISTS (SELECT 1 FROM threads t
-                                                         WHERE t.routine_firing_id = f.id)
-                                           THEN 'started' ELSE 'failed' END,
-                            detail = CASE WHEN EXISTS (SELECT 1 FROM threads t
-                                                        WHERE t.routine_firing_id = f.id)
-                                          THEN NULL
-                                          ELSE 'the control plane stopped while starting it' END
+                        SET outcome = CASE WHEN EXISTS (
+                            SELECT 1 FROM threads t JOIN thread_events e ON e.thread_id = t.id
+                             WHERE t.routine_firing_id = f.id AND e.kind = 'user.message')
+                            THEN 'started' ELSE 'failed' END,
+                            detail = CASE WHEN EXISTS (
+                                SELECT 1 FROM threads t JOIN thread_events e ON e.thread_id = t.id
+                                 WHERE t.routine_firing_id = f.id AND e.kind = 'user.message') THEN NULL
+                            WHEN EXISTS (SELECT 1 FROM threads t WHERE t.routine_firing_id = f.id)
+                            THEN 'reconciliation required: historical thread has no accepted initial message; original firing and history preserved'
+                            ELSE 'the control plane stopped while starting it' END
                       WHERE f.outcome IS NULL
                         AND f.fired_at < clock_timestamp() - interval '{STARTING_TIMEOUT_SECS} seconds'"
                 ),
@@ -822,6 +882,20 @@ async fn locked(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Result
 
 /// Whether the routine's last thread still works, or a firing is still
 /// starting one.
+/// A02: whether the teammate is taken, under its row lock. Every path that
+/// starts a teammate's work (an inbox ask in `claim_next`, a scheduled or a
+/// manual firing here) checks under this lock and records its claim before
+/// committing, so two of them cannot both find the teammate free.
+async fn teammate_reserved(
+    client: &impl tokio_postgres::GenericClient,
+    mate: Uuid,
+) -> Result<bool> {
+    client
+        .execute("SELECT 1 FROM teammates WHERE id = $1 FOR UPDATE", &[&mate])
+        .await?;
+    teammates::busy(client, mate).await
+}
+
 async fn busy(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Result<bool> {
     Ok(client
         .query_one(
@@ -935,7 +1009,7 @@ async fn routine_json(client: &impl tokio_postgres::GenericClient, id: Uuid) -> 
                     extract(epoch FROM r.next_due_at)::bigint,
                     extract(epoch FROM r.created_at)::bigint,
                     extract(epoch FROM r.updated_at)::bigint,
-                    (SELECT handle FROM teammates WHERE id = r.teammate_id)
+                    (SELECT handle FROM teammates WHERE id = r.teammate_id), r.requires_verify_review, r.provider
                FROM routines r JOIN users u ON u.id = r.runs_as
               WHERE r.id = $1",
             &[&id],
@@ -968,6 +1042,8 @@ async fn routine_json(client: &impl tokio_postgres::GenericClient, id: Uuid) -> 
         "created_at_unix": r.get::<_, i64>(15),
         "updated_at_unix": r.get::<_, i64>(16),
         "teammate": r.get::<_, Option<String>>(17),
+        "requires_verify_review": r.get::<_, bool>(18),
+        "provider": r.get::<_, String>(19),
         "last": last,
     }))
 }

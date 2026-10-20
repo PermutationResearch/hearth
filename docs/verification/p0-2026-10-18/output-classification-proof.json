@@ -1,0 +1,12 @@
+[
+  {
+    "mode": "red",
+    "exit": 101,
+    "exact_source_fragment_sha256": "71a6c88a639befc7472875bdf9bb58c69935bf44b39fe3c72c70566e07219e58"
+  },
+  {
+    "mode": "green",
+    "exit": 0,
+    "exact_source_fragment_sha256": "cdb0d2e3d05602dabdde092c1bf16162f63c41b0a169be1a28e100862fc60350"
+  }
+]

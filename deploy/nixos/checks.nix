@@ -1,0 +1,72 @@
+# What the modules must produce, checked by evaluation alone (nothing is
+# built): `nix eval .#evalChecks.aarch64-linux --json` must print
+# {"failures":[],"ok":true}.
+{
+  lib,
+  host,
+  control,
+  broken,
+}:
+let
+  has = sub: s: lib.hasInfix sub s;
+  failedAssertions = cfg: map (a: a.message) (lib.filter (a: !a.assertion) cfg.assertions);
+  rootKey = builtins.head host.users.users.root.openssh.authorizedKeys.keys;
+  wg = host.networking.wireguard.interfaces.hearth0;
+  pgSettings = control.services.postgresql.settings;
+  checks = {
+    "host: no failed assertions" = failedAssertions host == [ ];
+    "host: ZFS and the jail slice" =
+      lib.elem "zfs" (lib.attrNames (lib.filterAttrs (_: v: v) host.boot.supportedFilesystems))
+      && host.systemd.slices ? hearth;
+    "host: control plane key runs only hearth-host rpc, from its address" =
+      lib.hasPrefix ''restrict,from="10.77.0.1",command="'' rootKey
+      && has "/bin/hearth-host-env rpc\" ssh-ed25519 " rootKey;
+    "host: hourly and daily snapshots kept 24 and 14" =
+      has "--class hourly --keep 24" host.systemd.services.hearth-snapshot-hourly.serviceConfig.ExecStart
+      && has "--class daily --keep 14" host.systemd.services.hearth-snapshot-daily.serviceConfig.ExecStart
+      && host.systemd.timers.hearth-snapshot-hourly.timerConfig.OnCalendar == "hourly";
+    "host: replication to the vault, deleting nothing there" =
+      let
+        exec = host.systemd.services.hearth-replicate.serviceConfig.ExecStart;
+      in
+      has "--keep-target 0" exec && has "--ssh replica@vault.example.org" exec;
+    "host: SSH only on the private interface" =
+      !host.services.openssh.openFirewall
+      && lib.elem 22 host.networking.firewall.interfaces.hearth0.allowedTCPPorts
+      && !(lib.elem 22 host.networking.firewall.allowedTCPPorts);
+    "host: WireGuard mesh with the control plane" =
+      wg.ips == [ "10.77.0.2/24" ]
+      && (builtins.head wg.peers).endpoint == "control.example.org:51820"
+      && lib.elem 51820 host.networking.firewall.allowedUDPPorts;
+    "control: no failed assertions" = failedAssertions control == [ ];
+    "control: WAL archived, encrypted, through the script" =
+      pgSettings.archive_mode == "on"
+      && has "hearth-wal-archive.sh push --archive /var/lib/hearth-wal --passphrase-file /etc/hearth/wal.pass %p %f" pgSettings.archive_command
+      && pgSettings.archive_timeout == 60;
+    "control: the service user may log in as owner and serving login only" =
+      has "hearth hearth hearth_serve" control.services.postgresql.identMap
+      && has "local hearth hearth,hearth_serve peer map=hearth" control.services.postgresql.authentication;
+    "control: migrate before serve, hardened" =
+      let
+        sc = control.systemd.services.hearth-control.serviceConfig;
+      in
+      has "migrate" sc.ExecStartPre && has "serve" sc.ExecStart && sc.User == "hearth" && sc.NoNewPrivileges && sc.CapabilityBoundingSet == "";
+    "control: daily base backups and five-minute off-host copies" =
+      control.systemd.timers.hearth-pg-basebackup.timerConfig.OnCalendar == "daily"
+      && control.systemd.timers.hearth-offsite.timerConfig.OnCalendar == "*:0/5"
+      && has "--ssh offsite@vault.example.org" control.systemd.services.hearth-offsite.serviceConfig.ExecStart;
+    "control: Tailscale as the private network" =
+      control.services.tailscale.enable && control.networking.firewall.interfaces ? tailscale0;
+    "broken host: refused for missing hostId and control plane key" =
+      let
+        messages = failedAssertions broken;
+      in
+      lib.any (has "networking.hostId") messages && lib.any (has "controlPlaneKeys") messages;
+  };
+  failures = lib.attrNames (lib.filterAttrs (_: ok: !ok) checks);
+in
+{
+  ok = failures == [ ];
+  inherit failures;
+  checked = lib.length (lib.attrNames checks);
+}

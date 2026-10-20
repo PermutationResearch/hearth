@@ -1,0 +1,112 @@
+TAP version 13
+# Subtest: Codex early-approval preserves the exact current-turn approval and owned effect
+ok 1 - Codex early-approval preserves the exact current-turn approval and owned effect
+  ---
+  duration_ms: 73.81425
+  type: 'test'
+  ...
+# Subtest: Codex file-approval preserves the exact current-turn approval and owned effect
+ok 2 - Codex file-approval preserves the exact current-turn approval and owned effect
+  ---
+  duration_ms: 60.117625
+  type: 'test'
+  ...
+# Subtest: Codex known-telemetry preserves the exact current-turn approval and owned effect
+ok 3 - Codex known-telemetry preserves the exact current-turn approval and owned effect
+  ---
+  duration_ms: 57.513
+  type: 'test'
+  ...
+# Subtest: Codex startup-config-warning preserves the exact current-turn approval and owned effect
+ok 4 - Codex startup-config-warning preserves the exact current-turn approval and owned effect
+  ---
+  duration_ms: 59.393875
+  type: 'test'
+  ...
+# Subtest: Codex startup-remote-disabled preserves the exact current-turn approval and owned effect
+ok 5 - Codex startup-remote-disabled preserves the exact current-turn approval and owned effect
+  ---
+  duration_ms: 58.214291
+  type: 'test'
+  ...
+# Subtest: Codex remote-control connecting cannot admit a native session
+ok 6 - Codex remote-control connecting cannot admit a native session
+  ---
+  duration_ms: 57.389708
+  type: 'test'
+  ...
+# Subtest: Codex remote-control connected cannot admit a native session
+ok 7 - Codex remote-control connected cannot admit a native session
+  ---
+  duration_ms: 57.425833
+  type: 'test'
+  ...
+# Subtest: Codex remote-control errored cannot admit a native session
+ok 8 - Codex remote-control errored cannot admit a native session
+  ---
+  duration_ms: 57.129708
+  type: 'test'
+  ...
+# Subtest: Codex stale-approval cannot obtain approval, execute or report successful completion
+ok 9 - Codex stale-approval cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 55.907083
+  type: 'test'
+  ...
+# Subtest: Codex start-error cannot obtain approval, execute or report successful completion
+ok 10 - Codex start-error cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 61.839583
+  type: 'test'
+  ...
+# Subtest: Codex foreign-thread cannot obtain approval, execute or report successful completion
+ok 11 - Codex foreign-thread cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 57.726917
+  type: 'test'
+  ...
+# Subtest: Codex unknown-notification cannot obtain approval, execute or report successful completion
+ok 12 - Codex unknown-notification cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 57.766042
+  type: 'test'
+  ...
+# Subtest: Codex unsupported-item:mcpToolCall cannot obtain approval, execute or report successful completion
+ok 13 - Codex unsupported-item:mcpToolCall cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 58.330667
+  type: 'test'
+  ...
+# Subtest: Codex unsupported-item:dynamicToolCall cannot obtain approval, execute or report successful completion
+ok 14 - Codex unsupported-item:dynamicToolCall cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 56.347083
+  type: 'test'
+  ...
+# Subtest: Codex unsupported-item:collabAgentToolCall cannot obtain approval, execute or report successful completion
+ok 15 - Codex unsupported-item:collabAgentToolCall cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 53.873125
+  type: 'test'
+  ...
+# Subtest: Codex unsupported-item:fixtureUnknownExecution cannot obtain approval, execute or report successful completion
+ok 16 - Codex unsupported-item:fixtureUnknownExecution cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 56.643458
+  type: 'test'
+  ...
+# Subtest: a completed prior turn cannot complete a new turn before its start response
+ok 17 - a completed prior turn cannot complete a new turn before its start response
+  ---
+  duration_ms: 59.398958
+  type: 'test'
+  ...
+1..17
+# tests 17
+# suites 0
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1137.015708

@@ -76,6 +76,7 @@ impl Threads {
                     return Err(Error::Invalid("blocked_by lists task numbers".into()));
                 }
                 let tx = client.transaction().await?;
+                lock(&*tx, thread.id).await?;
                 let added = tasks::add(
                     &*tx,
                     scope,
@@ -97,6 +98,7 @@ impl Threads {
             "task_claim" => {
                 let id = id()?;
                 let tx = client.transaction().await?;
+                lock(&*tx, thread.id).await?;
                 tasks::claim(&*tx, scope, thread.id, id).await?;
                 tx.commit().await?;
                 Ok(Outcome::ok(format!("You hold task #{id}.")))
@@ -105,6 +107,7 @@ impl Threads {
                 let id = id()?;
                 let outcome = args["outcome"].as_str().unwrap_or("");
                 let tx = client.transaction().await?;
+                lock(&*tx, thread.id).await?;
                 tasks::close(
                     &*tx,
                     scope,
@@ -163,11 +166,15 @@ impl Threads {
             "stop_agent" => {
                 let child = self.child(thread, args).await?;
                 let starter = thread.starter();
+                let mut client = self.inner.pool.get().await?;
+                let tx = client.transaction().await?;
+                lock(&*tx, thread.id).await?;
                 let sent = {
                     let runs = self.inner.runs.lock().unwrap();
                     runs.get(&child.id)
                         .map(|run| run.cancel.send(Some(starter.clone())).is_ok())
                 };
+                tx.commit().await?;
                 if sent == Some(true) {
                     return Ok(Outcome::ok(format!("Stopping subagent {}.", child.id)));
                 }
@@ -269,25 +276,29 @@ impl Threads {
         }
         // The parent's mode now, not when it started.
         let mode = self.thread(parent.id).await?.mode;
-        self.insert_thread(
-            &starter,
-            ThreadRow {
-                id,
-                team: parent.team_id,
-                machine: parent.machine_id,
-                started_by: parent.started_by,
-                title: title.clone(),
-                model: parent.model.clone(),
-                token_budget: None,
-                mode,
-                workdir: workdir.clone(),
-                verify: None,
-                parent: Some(parent.id),
-                depth: parent.depth + 1,
-                origin: Origin::default(),
-            },
-        )
-        .await?;
+        let owner = self
+            .insert_thread(
+                &starter,
+                ThreadRow {
+                    id,
+                    team: parent.team_id,
+                    machine: parent.machine_id,
+                    started_by: parent.started_by,
+                    title: title.clone(),
+                    model: parent.model.clone(),
+                    provider_binding: None,
+                    token_budget: None,
+                    mode,
+                    workdir: workdir.clone(),
+                    verify: None,
+                    parent: Some(parent.id),
+                    depth: parent.depth + 1,
+                    origin: Origin::default(),
+                },
+                &task,
+                None,
+            )
+            .await?;
         access
             .record(
                 &starter,
@@ -298,8 +309,10 @@ impl Threads {
             )
             .await?;
         if let Some(tree) = &worktree {
-            let client = self.inner.pool.get().await?;
-            client
+            let mut client = self.inner.pool.get().await?;
+            let tx = client.transaction().await?;
+            lock(&*tx, parent.id).await?;
+            tx
                 .execute(
                     "INSERT INTO machine_worktrees (machine_id, team_id, thread_id, repo, path, branch, base)
                      VALUES ($1, $2, $3, $4, $5, $6, $7)",
@@ -314,8 +327,9 @@ impl Threads {
                     ],
                 )
                 .await?;
+            tx.commit().await?;
         }
-        self.start_run(id, &starter, &task, None).await?;
+        self.spawn_run(id, owner).await?;
         if args["wait"] == true {
             self.wait_child(id, MAX_WAIT, cancelled).await?;
             return Ok(Outcome::ok(format!(

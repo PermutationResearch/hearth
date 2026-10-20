@@ -48,8 +48,9 @@ pub mod tool_loop;
 pub use tower;
 
 pub use attempt::{
-    BoundaryOutcome, ChatMessage, ChatResponse, ChatRole, ProviderAttempt, ProviderToolCall,
-    ProviderUsage, ReasoningItem, TokenUsage, ToolChoice, TraceContext, TransportError,
+    BoundaryOutcome, ChatMessage, ChatResponse, ChatRole, OutputStop, ProviderAttempt,
+    ProviderToolCall, ProviderUsage, ReasoningItem, TokenUsage, ToolChoice, TraceContext,
+    TransportError,
 };
 pub use cache_identity::CacheRequestIdentity;
 pub use detach::{
@@ -57,8 +58,9 @@ pub use detach::{
     MemoryDetachHost, RunningDetachedCall,
 };
 pub use executor::{
-    DeferredCompactionLane, DurableTurnCursor, EventDetail, OverheadMeasurement,
+    filtered_call, DeferredCompactionLane, DurableTurnCursor, EventDetail, OverheadMeasurement,
     ProviderResumeState, ProviderTurnExecutor, ToolAdmission, ToolExecutionJournal,
+    FILTERED_RESPONSE_MARKER,
 };
 pub use model::Model;
 pub use replay::{

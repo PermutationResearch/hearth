@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "status": "source-frozen-local-codex-correlation-green-native-acceptance-pending",
+  "scope": "Codex turn/approval correlation and unsupported-event refusal, plus single-stop native cleanup guard required by refusal paths",
+  "sourceHashes": {
+    "codex.ts": "134bef9b5a9a24075aedbb443f05e0829b162ce05cac63367e6fedbbb25767c3",
+    "native-process.ts": "568e9565d415e1713a0a1fd42a241bd24503ba2200b6c18f8211a0e3431f2080",
+    "package.json": "45144ffd13a1d5ecfceda8a4cd15b3750b517c70f46605317a9561febbc34107",
+    "codex.test.ts": "7226c8081d9440474e76b6e8d2d86f32d0a420f09e14d44ddfa10f282aa8d9a1",
+    "qualification/codex-peer.ts": "325ccf254faae519f35be829ebc944091bfafe66a13729501ff2fc84258e5ae0"
+  },
+  "changes": {
+    "turnBinding": "Approvals/text/items/completion wait for turn/start response and match active native thread/turn/context",
+    "approvalFence": "Recheck same context and readiness gate after permission decision",
+    "unsupportedEvents": "Unknown notifications and unsupported item variants interrupt instead of silently completing; explicit passive telemetry list only",
+    "cleanup": "NativeProcess.close does not re-signal group when shutdown already issued; existing joins retained",
+    "defaultRegressionCommandUpdated": true,
+    "nativeSandboxApprovalSettingsChanged": false,
+    "vendorDependencyPinsChanged": false,
+    "claudeBackendPolicyAdmissionChanged": false,
+    "providersEnabled": false
+  },
+  "sourceGrounding": {
+    "tag": "rust-v0.163.0",
+    "commit": "83086188ae0614bd882818ff1aa23f3194962012",
+    "notifications": "https://github.com/openai/codex/blob/83086188ae0614bd882818ff1aa23f3194962012/codex-rs/app-server-protocol/src/protocol/common.rs#L1948-L2035",
+    "items": "https://github.com/openai/codex/blob/83086188ae0614bd882818ff1aa23f3194962012/codex-rs/app-server-protocol/src/protocol/v2/item.rs#L236-L433",
+    "staticSourceReviewOnly": true,
+    "sourceTagSignatureVerified": false,
+    "doesNotReplacePublisherBinaryPins": true
+  },
+  "checks": {
+    "kind": "Real CodexBackend and NativeProcess against owned scripted local Node child; exact vendor spawn intercepted and unexpected spawns rejected",
+    "vendorExecutableInvoked": false,
+    "initialRed": {"total": 11, "passed": 3, "failed": 8, "exit": 1, "includesSeparateRepeatedCloseFailure": true, "stdoutSha256": "930a87fb3a000fcb684a839d674b5ea3196e4cd72521f8fcdbf915cdcb1c9501"},
+    "scopedRedAfterSingleStopGuard": {"total": 11, "passed": 4, "failed": 7, "exit": 1, "stdoutSha256": "22c4ee0f8d0ef60162dd93d84a79ae5a5ffdadbbcbe1a90b789ec42683f9cf8e"},
+    "focusedGreen": {
+      "command": "node --test --test-reporter=tap codex.test.ts",
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "exit": 0,
+      "additionalCase": "Rejected turn/start tears down pending early approval without granting or hanging",
+      "stdoutSha256": "29840ac9451212ece8d15608ca60200c3a92f5f3e5134ac1d1889bb569f56248"
+    },
+    "packageSelection": {
+      "command": "node --test --test-reporter=tap adapter.test.ts codex.test.ts launch.test.ts native-process.test.ts package-runtime.test.ts runtime-admission.test.ts qualification/protocol.test.ts qualification/mandatory-source.test.ts",
+      "total": 69,
+      "passed": 64,
+      "failed": 0,
+      "skipped": 5,
+      "cancelled": 0,
+      "exit": 0,
+      "skipReason": "Five existing Linux-only native process-group cases",
+      "stdoutSha256": "21282ff1f480b62b2021abf787875f07aa39b7bf1f4f105bdf8fd3562d767c77"
+    },
+    "typescript": {"version": "7.0.2", "exit": 0, "noEmit": true},
+    "realStdioSmoke": [
+      {"scenario": "early-approval", "exit": 0, "outcome": "end_turn", "approvals": 1, "effect": "turn-1\n"},
+      {"scenario": "stale-approval", "exit": 0, "outcome": "refused", "approvals": 0, "effect": null}
+    ],
+    "bundledRuntimeInputsChanged": ["codex.ts", "native-process.ts", "package.json"],
+    "otherRecordedRuntimeInputsUnchanged": 9,
+    "newBundleBuilt": false,
+    "newBundleManifestPin": null,
+    "nativeRuntimeOrRootServiceAcceptanceRun": false,
+    "ownedLocalProcessMatchesAfterCleanup": 0
+  },
+  "storageOwnership": {
+    "oldCandidate": "/home/cno.guest/hearth-acp-implementation.yE8FivSa",
+    "ownedGeneratedExpansion": "offline-bundle-v2",
+    "generatedDependencyLink": "node_modules -> offline-bundle-v2/node_modules",
+    "retainedArchiveSha256": "acd8da8cf1e075d2e643ef9537d8ab1478b22e0e3d05bb2190eff678bdf67ff0",
+    "currentUseByThisChat": false,
+    "guestNpmCacheOperationQueuedOrRunningByThisChat": false,
+    "parentReportedReclamation": "Verified old expansion/generated link and inactive caches reclaimed; archive, sources, logs, history, targets and current candidate dependencies preserved",
+    "parentRestoreNote": "disposable-expansion-reclamation.json in old candidate",
+    "vmStorageInspectedOrModifiedByThisChat": false,
+    "macInstalledDependenciesStillInUse": true
+  },
+  "preserved": ["three managed Claude cleanup GREENs and receipts", "historical raw failure evidence", "all vendor pins", "managed helper source freeze", "other guest-session/control/host/UI source"],
+  "holds": ["no VM jobs until serialized release/grant", "real-stack proof before UI", "no provider enablement", "no commit/push/release", "Nix blocked"],
+  "vmCommandsRun": false,
+  "paidOrProviderAccountCalls": false,
+  "npmDependencyInstallOrBundleBuild": false,
+  "sourceFrozen": true
+}

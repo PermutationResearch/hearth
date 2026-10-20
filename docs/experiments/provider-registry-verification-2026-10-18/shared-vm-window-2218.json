@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "recordedAtUtc": "2026-10-18T22:31:31.408606+00:00",
+  "humanAuthorizedChats": [
+    "OMP",
+    "Add per-device Secure Enclave keys",
+    "Compare Overalls to Heart"
+  ],
+  "secureEnclave": {
+    "released": true,
+    "ownDisposableTargetReclaimedByOwningChat": true,
+    "sourceEvidenceRetained": true
+  },
+  "p0Shipping": {
+    "released": true,
+    "source": "/tmp/hearth-p0-20261018/source",
+    "target": "/home/cno.guest/hearth-target",
+    "preserved": true,
+    "holdUntilCompletionNotice": true
+  },
+  "rootPreflight": {
+    "guestAvailableKiB": 2194956,
+    "hostAvailableKiB": 6348356,
+    "competingCargoRustcFirecrackerAcpProcesses": 0
+  },
+  "ompWindow": {
+    "granted": true,
+    "matrices": [
+      "remaining9",
+      "baseline22"
+    ],
+    "sequential": true,
+    "expectedManifestSha256": "5c573aa83422ac5fa3843cc3249a625616323fb54c362930e52a1139cb8a2a50",
+    "expectedArchiveSha256": "c63dbce4087adec4c241f605551d27baf994aad78af95beb1b45ae904ce811fb"
+  },
+  "noClaimOfTestPass": true,
+  "commitReleaseBlocked": true,
+  "nixBlocked": true,
+  "observedPreflightAtUtcApprox": "2026-10-18T22:18:00Z",
+  "windowCompleted": true,
+  "nativeReceipt": "../../../adapters/acp/qualification/native-source-provenance-20261018.json"
+}

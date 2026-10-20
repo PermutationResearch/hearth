@@ -1,0 +1,12 @@
+# hearth-snapshot@hourly.timer, @daily, @weekly: the instance name is both
+# the snapshot class and the calendar shorthand.
+[Unit]
+Description=Hearth %i snapshots of machine disks
+
+[Timer]
+OnCalendar=%i
+RandomizedDelaySec=120
+Persistent=true
+
+[Install]
+WantedBy=timers.target

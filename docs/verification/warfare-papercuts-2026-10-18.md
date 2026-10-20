@@ -1,0 +1,6 @@
+- 2026-10-18T22:06:11Z [manual] Warfare verification: host cargo sccache wrapper failed EPERM; disabling wrapper exposed unavailable offline ahp dependency. Used isolated Lima fcnest candidate with cached dependencies instead.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII
+- 2026-10-18T22:06:11Z [manual] Warfare verification: parallel control-plane linking was OOM-killed with collect2 signal 9. Sequential cargo -j 1 passed. No shared VM checkout overwritten.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII
+- 2026-10-18T22:06:11Z [manual] Warfare native checks: Command Line Tools lacked XCTest, so checks use a dependency-free Swift runner. Unix bind was denied in sandbox; isolated test executable passed with approved escalation and no Keychain access.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII

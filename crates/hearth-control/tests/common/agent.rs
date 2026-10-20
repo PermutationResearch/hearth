@@ -18,9 +18,13 @@ use super::harness::Harness;
 use super::sshd::TestSshd;
 
 pub fn model(name: &str, server: &ScriptedModel) -> ModelConfig {
+    model_of(name, server, ModelKind::OpenaiCompatible)
+}
+
+pub fn model_of(name: &str, server: &ScriptedModel, kind: ModelKind) -> ModelConfig {
     ModelConfig {
         name: name.into(),
-        kind: ModelKind::OpenaiCompatible,
+        kind,
         base_url: server.base_url(),
         model: format!("{name}-v1"),
         key_file: None,
@@ -28,6 +32,7 @@ pub fn model(name: &str, server: &ScriptedModel) -> ModelConfig {
         output_usd_per_mtok: 15.0,
         cache_read_usd_per_mtok: 0.3,
         cache_write_usd_per_mtok: 3.75,
+        context_window_tokens: Some(32_000),
         max_output_tokens: 1024,
         timeout_secs: 10,
         prompt_cache: None,
@@ -96,9 +101,14 @@ pub fn service(
 /// Team acme: alice (member) owns machine `dev`; bob is a member with a
 /// viewer grant; carol is a team admin.
 pub async fn world(chat: Vec<Reply>, lease: Duration) -> World {
+    world_of(chat, lease, ModelKind::OpenaiCompatible).await
+}
+
+/// [`world`] with the thread model speaking `kind`'s wire format.
+pub async fn world_of(chat: Vec<Reply>, lease: Duration, kind: ModelKind) -> World {
     let chat = ScriptedModel::start(chat).await.unwrap();
     let compressor = ScriptedModel::start(vec![]).await.unwrap();
-    let configs = vec![model("chat", &chat), model("small", &compressor)];
+    let configs = vec![model_of("chat", &chat, kind), model("small", &compressor)];
     let deploys = Arc::new(AtomicUsize::new(0));
     let mut parts = None;
     let h = {

@@ -1,0 +1,14 @@
+{
+  "atUtc": "2026-10-19T01:06:04.797642+00:00",
+  "archive": "/home/cno.guest/hearth-acp-implementation.yE8FivSa/offline-bundle-v2.tar.gz",
+  "archiveSha256": "acd8da8cf1e075d2e643ef9537d8ab1478b22e0e3d05bb2190eff678bdf67ff0",
+  "manifestSha256": "94c9aa4fd7b00743d7b1cb620e78bf122c8485f7de1022bb366018247c94df5f",
+  "tarEntries": 9367,
+  "inventoryEntries": 8538,
+  "fullContentMatches": true,
+  "externalSymlinks": [
+    "/home/cno.guest/hearth-acp-implementation.yE8FivSa/node_modules"
+  ],
+  "activeReferences": [],
+  "removed": false
+}

@@ -7,6 +7,8 @@
 //! ```text
 //! {"op":"start","name":"m-0123456789ab"}
 //! {"ok":true,"result":{ ...machine... }}
+//! {"op":"start","name":"m-0123456789ab","accounts":[{"name":"alice","uid":2000,"sudo":false}]}
+//! {"ok":true,"result":{ ...machine..., "accounts":{"active":["alice"],"locked":[],"homes_created":["alice"]}}}
 //! {"ok":false,"error":"machine m-0123456789ab is already running"}
 //! ```
 //!
@@ -17,6 +19,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::cert::CertAccess;
+use crate::host::accounts::Account;
 use crate::host::{CreateRequest, Host, Resize, StopOutcome};
 use crate::sys::Sys;
 use crate::{Error, Result};
@@ -39,6 +42,10 @@ pub enum Request {
     },
     Start {
         name: String,
+        /// The people who may reach the machine now. Given, they are written
+        /// into the disk before it boots; absent, accounts are left as they are.
+        #[serde(default)]
+        accounts: Option<Vec<Account>>,
     },
     Stop {
         name: String,
@@ -66,6 +73,8 @@ pub enum Request {
     },
     List,
     Images,
+    /// CPUs, memory and pool size, for the control plane's placement.
+    Info,
 }
 
 /// Parse one request, run it, and render the response. Never panics on bad
@@ -106,7 +115,14 @@ pub fn handle<S: Sys>(host: &Host<S>, req: Request) -> Result<Value> {
             disk_gib,
             cert_access,
         })?),
-        Request::Start { name } => view(&host.start(&name)?),
+        Request::Start { name, accounts } => {
+            let (machine, applied) = host.start_with(&name, accounts.as_deref())?;
+            let mut result = view(&machine)?;
+            if let (Some(applied), Some(object)) = (applied, result.as_object_mut()) {
+                object.insert("accounts".into(), serde_json::to_value(applied)?);
+            }
+            Ok(result)
+        }
         Request::Stop { name } => {
             let outcome = match host.stop(&name)? {
                 StopOutcome::Clean => "clean",
@@ -145,5 +161,6 @@ pub fn handle<S: Sys>(host: &Host<S>, req: Request) -> Result<Value> {
             ))
         }
         Request::Images => Ok(serde_json::to_value(host.images()?)?),
+        Request::Info => Ok(serde_json::to_value(host.info()?)?),
     }
 }

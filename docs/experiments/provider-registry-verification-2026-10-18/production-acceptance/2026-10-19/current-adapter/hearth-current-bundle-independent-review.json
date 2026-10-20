@@ -1,0 +1,25 @@
+{
+  "atUtc": "2026-10-19T04:38:29.276031+00:00",
+  "manifestSha256": "e066221d10781919662fdfb026f7480b950d269fde427ad1d95ea24e7d77e806",
+  "archiveSha256": "316b95513214799ece5d83f2dbd453f086e6a01b144a163d996cf1bc02aa96e1",
+  "archiveBytes": 371663382,
+  "archivePath": "/Volumes/LaCie/HearthAcceptanceArchive-20261019/current-source-bundle-20261019T043441Z.tar.gz",
+  "verifiedFullInventoryBeforeArchive": true,
+  "independentFullArchiveInventoryVerified": true,
+  "inventoryEntries": 8540,
+  "currentFrozenRuntimeInputsVerified": [
+    "adapter.ts",
+    "backend.ts",
+    "launch.ts",
+    "native-process.ts",
+    "codex.ts",
+    "claude.ts",
+    "server.ts",
+    "bundle.ts",
+    "runtime-admission.ts",
+    "package.json",
+    "package-lock.json",
+    "compatibility.json"
+  ],
+  "productionAvailable": false
+}

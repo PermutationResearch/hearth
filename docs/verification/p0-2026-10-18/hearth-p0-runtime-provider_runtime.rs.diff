@@ -1,0 +1,67 @@
+--- /tmp/hearth-p0-ruzstd-ahp-source-20261018/crates/hearth-control/tests/provider_runtime.rs	2026-10-18 18:25:37
++++ /tmp/hearth-p0-runtime-source-20261018/crates/hearth-control/tests/provider_runtime.rs	2026-10-18 20:05:17
+@@ -329,7 +329,42 @@
+         kinds
+             .iter()
+             .all(|k| k != "turn.completed" && k != "verify.passed")
++    );
++}
++
++#[tokio::test]
++async fn uncertain_native_verification_requires_reconciliation_without_completion() {
++    let w = fixture(vec![SyntheticStep::Text("candidate done".into())]).await;
++    let id = w
++        .start(
++            "verify once",
++            json!({
++                "provider": "synthetic",
++                "verify": "printf 'ran\\n' >> uncertain-verification; exit 255",
++            }),
++        )
++        .await;
++    assert_eq!(w.settled(&id).await["state"], "failed");
++    let events = w.events(&id).await;
++    let uncertainty = events
++        .iter()
++        .find(|(kind, _)| kind == "verify.failed")
++        .expect("uncertain verification must be durably recorded");
++    assert_eq!(
++        uncertainty.1["reconciliation_required"], true,
++        "the synthetic runtime must preserve the typed uncertain outcome"
++    );
++    assert!(
++        events
++            .iter()
++            .all(|(kind, _)| kind != "turn.completed" && kind != "verify.passed"),
++        "uncertain verification cannot complete a candidate: {events:?}"
+     );
++    assert_eq!(
++        std::fs::read_to_string(w.sshd.work().join("uncertain-verification")).unwrap(),
++        "ran\n",
++        "verification must run exactly once"
++    );
+ }
+ 
+ #[test]
+@@ -400,13 +435,16 @@
+     assert_eq!(w.deploys.load(Ordering::SeqCst), 0);
+     let events = w.events(&id).await;
+     assert!(
+-        events.iter().any(|(kind, payload)| kind == "turn.failed"
+-            && payload["error"]
+-                .as_str()
+-                .unwrap_or_default()
+-                .contains("interrupted")),
++        events.iter().any(|(kind, _)| kind == "turn.failed"),
+         "{events:?}"
+     );
++    assert!(
++        events
++            .iter()
++            .any(|(kind, payload)| kind == "tool.result"
++                && payload["reconciliation_required"] == true),
++        "recovered callbacks must preserve the durable uncertainty flag: {events:?}"
++    );
+     assert!(events.iter().all(|(kind, _)| kind != "turn.completed"));
+ }
+ 

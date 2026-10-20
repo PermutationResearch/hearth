@@ -1,0 +1,11 @@
+
+running 1 test
+test production_guest_native_approval_accounting_and_recovery ... FAILED
+
+failures:
+
+failures:
+    production_guest_native_approval_accounting_and_recovery
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+

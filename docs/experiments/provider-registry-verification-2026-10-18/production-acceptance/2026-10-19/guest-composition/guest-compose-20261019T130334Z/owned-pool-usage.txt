@@ -1,0 +1,5 @@
+hearthnativecompose20261019	129M	571M
+hearthnativecompose20261019/images	128M	571M
+hearthnativecompose20261019/images/ubuntu	128M	571M
+hearthnativecompose20261019/machines	602K	571M
+hearthnativecompose20261019/machines/m-202610190001	578K	571M

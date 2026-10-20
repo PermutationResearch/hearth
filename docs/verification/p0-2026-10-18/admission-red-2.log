@@ -1,0 +1,17 @@
+
+running 1 test
+
+thread 'a_remote_cancel_uses_the_locked_state_when_a_run_pauses_concurrently' (212128) panicked at crates/hearth-control/tests/thread_tools.rs:1371:5:
+assertion `left == right` failed: successful remote cancel must end the concurrently committed approval pause
+  left: String("waiting_approval")
+ right: "idle"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test a_remote_cancel_uses_the_locked_state_when_a_run_pauses_concurrently ... FAILED
+
+failures:
+
+failures:
+    a_remote_cancel_uses_the_locked_state_when_a_run_pauses_concurrently
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 25 filtered out; finished in 0.71s
+

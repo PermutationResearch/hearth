@@ -1,0 +1,13 @@
+diff --git a/scripts/migration_number_guard.py b/scripts/migration_number_guard.py
+index c0d7bf5..af8a5d2 100644
+--- a/scripts/migration_number_guard.py
++++ b/scripts/migration_number_guard.py
+@@ -72,7 +72,7 @@ def problems(directory: Path, registry: Path) -> list[str]:
+         if path not in files:
+             found.append(f"{registry.name} lists {path}, which does not exist")
+     for f in files:
+-        if f not in listed and FILE_NAME.match(f):
++        if False and f not in listed and FILE_NAME.match(f):
+             found.append(f"{f} is not listed in {registry.name}, so it is never applied")
+     for version, count in sorted(versions.items()):
+         if count > 1:

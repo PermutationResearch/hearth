@@ -9,8 +9,8 @@ use std::{
 
 use hearth_agent_core::AgentEventKind;
 use hearth_agent_transport::{
-    tower::Service, CacheRequestIdentity, ChatResponse, ProviderAttempt, ProviderToolCall,
-    ProviderUsage, ReasoningItem, TokenUsage, TransportError,
+    tower::Service, CacheRequestIdentity, ChatResponse, OutputStop, ProviderAttempt,
+    ProviderToolCall, ProviderUsage, ReasoningItem, TokenUsage, TransportError,
 };
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -20,6 +20,32 @@ use crate::{HttpDispatchBoundary, HttpRequest, HttpResponse, StreamingHttpTransp
 pub const DEFAULT_MAX_REQUEST_BODY_BYTES: usize = 4 * 1024 * 1024;
 pub const DEFAULT_MAX_RESPONSE_BODY_BYTES: usize = 4 * 1024 * 1024;
 pub const DEFAULT_MAX_ERROR_PREVIEW_BYTES: usize = 2 * 1024;
+
+/// With prompt caching on: the last message that carries cache block
+/// offsets, as text blocks with a breakpoint on its marked block (one
+/// breakpoint, so a request stays within a provider's few). `None` when no
+/// message carries offsets.
+pub(crate) fn cached_message(
+    messages: &[hearth_agent_transport::ChatMessage],
+) -> Option<(usize, Value)> {
+    let (index, message) = messages
+        .iter()
+        .enumerate()
+        .rev()
+        .find(|(_, message)| !message.cache_blocks.is_empty())?;
+    let blocks = message
+        .content_blocks()
+        .into_iter()
+        .map(|(text, cache)| {
+            let mut block = serde_json::json!({"type": "text", "text": text});
+            if cache {
+                block["cache_control"] = serde_json::json!({"type": "ephemeral"});
+            }
+            block
+        })
+        .collect();
+    Some((index, Value::Array(blocks)))
+}
 
 pub(crate) fn reported_cost_usd(usage: &Value) -> Option<String> {
     let value = usage.get("cost_usd").or_else(|| usage.get("cost"))?;
@@ -73,6 +99,8 @@ pub enum ProviderStreamEvent {
     },
     /// The provider stopped at its output-token limit.
     OutputTruncated,
+    /// The provider ended the reply early for another reason.
+    OutputStopped(OutputStop),
     Done,
 }
 
@@ -408,7 +436,7 @@ async fn dispatch<C: HttpCodec>(
         }
         if response.message.is_empty() && response.tool_calls.is_empty() {
             return Err(TransportError::provider_rejected(
-                "provider completed the request but returned neither message content nor tool calls",
+                empty_reply(&response),
                 false,
             ));
         }
@@ -464,6 +492,7 @@ struct StreamAccumulator {
     reported_cost_usd: Option<String>,
     time_to_first_token_ms: Option<u64>,
     output_truncated: bool,
+    output_stop: Option<OutputStop>,
     done: bool,
 }
 
@@ -560,6 +589,10 @@ impl StreamAccumulator {
                 self.output_truncated = true;
                 Ok(None)
             }
+            ProviderStreamEvent::OutputStopped(stop) => {
+                self.output_stop = Some(stop);
+                Ok(None)
+            }
             ProviderStreamEvent::Done => {
                 self.done = true;
                 Ok(None)
@@ -612,6 +645,7 @@ impl StreamAccumulator {
             reasoning,
             usage: self.usage,
             output_truncated: self.output_truncated,
+            output_stop: self.output_stop,
         })
     }
 }
@@ -722,11 +756,29 @@ async fn read_streaming_response<C: HttpCodec>(
     }
     if response.message.is_empty() && response.tool_calls.is_empty() {
         return Err(TransportError::provider_rejected(
-            "provider completed the request but returned neither message content nor tool calls",
+            empty_reply(&response),
             false,
         ));
     }
     Ok(response)
+}
+
+/// Why a completed request with nothing in it is refused. A reply cut off at
+/// the output-token limit, interrupted or filtered says so, in the
+/// executor's wording.
+fn empty_reply(response: &ChatResponse) -> &'static str {
+    match &response.output_stop {
+        Some(OutputStop::Interrupted(_)) => {
+            "provider interrupted the reply before producing any content"
+        }
+        Some(OutputStop::Filtered) => "provider's content filter withheld the whole reply",
+        None if response.output_truncated => {
+            "provider hit its output-token limit before producing any content"
+        }
+        None => {
+            "provider completed the request but returned neither message content nor tool calls"
+        }
+    }
 }
 
 fn stream_decode_error(error: impl std::fmt::Display) -> TransportError {

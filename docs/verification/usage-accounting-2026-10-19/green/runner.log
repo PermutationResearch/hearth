@@ -1,0 +1,28 @@
+{"command": ["/home/cno.guest/.cargo/bin/cargo", "test", "--release", "--locked", "--offline", "-j1", "--config", "profile.release.package.hearth-control.opt-level=0", "-p", "hearth-control", "--test", "usage_accounting", "--", "--test-threads=1", "--nocapture"], "exit": 0, "stop": null, "seconds": 36.019004487000075, "minimumVmAvailableBytes": 4451581952, "sourceUnchanged": true}
+   Compiling hearth-agent-context v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-green/source/crates/agent/context)
+   Compiling hearth-agent-core v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-green/source/crates/agent/core)
+   Compiling hearth-agent-tools v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-green/source/crates/agent/tools)
+   Compiling hearth-agent-transport v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-green/source/crates/agent/transport)
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-green/source/crates/hearth-control)
+   Compiling hearth-agent-provider-http v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-green/source/crates/agent/provider-http)
+   Compiling hearth-guest-session v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-green/source/crates/hearth-guest-session)
+   Compiling hearth-provider-registry v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-green/source/crates/hearth-provider-registry)
+   Compiling hearth-acp-client v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-green/source/crates/hearth-acp-client)
+   Compiling hearth-optchat v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-green/source/crates/hearth-optchat)
+   Compiling hearth-testmodel v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-green/source/crates/hearth-testmodel)
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-green/source/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 35.45s
+     Running tests/usage_accounting.rs (/home/cno.guest/hearth-target/release/deps/usage_accounting-68c722d92cf4862d)
+
+running 7 tests
+test a_counter_outside_the_signed_ledger_range_is_rejected ... ok
+test a_price_product_outside_the_ledger_range_is_not_a_saturated_bill ... ok
+test cached_openai_input_cannot_exceed_the_reported_total_input ... ok
+test derived_token_totals_cannot_wrap_or_panic ... ok
+test invalid_operator_prices_are_rejected_during_configuration ... ok
+test malformed_usage_cannot_admit_a_tool_or_fabricate_a_ledger_charge ... ok
+test valid_cache_counts_keep_protocol_specific_prices_and_totals ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+
+

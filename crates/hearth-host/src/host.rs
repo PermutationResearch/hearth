@@ -1,16 +1,26 @@
+pub mod accounts;
+mod capacity;
 mod cleanup;
+mod connect;
+mod filesystem;
+mod jail;
+mod network;
+mod recovery;
 
 use std::fs::{self, File, OpenOptions};
 use std::net::{SocketAddr, SocketAddrV4};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::cert::CertAccess;
+use crate::filesystem::{FilesystemConfig, Operation, Reply};
 use crate::firecracker;
+use crate::jail::{JailConfig, LaunchMode};
 use crate::model::{Image, Machine, MachineView, Power, StopKind};
 use crate::names;
-use crate::net::{self, Slot};
+use crate::net;
 use crate::store::{Layout, read_json, write_json_atomic};
 use crate::sys::Sys;
 use crate::{Error, Result, bail};
@@ -72,12 +82,38 @@ pub struct Host<S: Sys> {
     cfg: HostConfig,
     layout: Layout,
     sys: S,
+    launch: LaunchMode,
+    filesystem: Option<FilesystemConfig>,
 }
 
 impl<S: Sys> Host<S> {
     pub fn new(cfg: HostConfig, sys: S) -> Self {
         let layout = Layout::new(cfg.root.clone());
-        Host { cfg, layout, sys }
+        let launch = LaunchMode::Jailed(JailConfig::unconfigured(cfg.root.join("jails")));
+        Host {
+            cfg,
+            layout,
+            sys,
+            launch,
+            filesystem: None,
+        }
+    }
+
+    pub fn with_filesystem(mut self, config: FilesystemConfig) -> Self {
+        self.filesystem = Some(config);
+        self
+    }
+
+    pub fn with_jailer(mut self, config: JailConfig) -> Self {
+        self.launch = LaunchMode::Jailed(config);
+        self
+    }
+
+    /// Explicit unsafe development seam. Production launch never falls back
+    /// to this mode when jailer configuration or environment checks fail.
+    pub fn unsafe_direct_development(mut self) -> Self {
+        self.launch = LaunchMode::UnsafeDirectDevelopment;
+        self
     }
 
     pub fn sys(&self) -> &S {
@@ -104,6 +140,7 @@ impl<S: Sys> Host<S> {
         names::validate("image", name)?;
         check_range("image size (GiB)", size_gib, 1, MAX_DISK_GIB)?;
         let _lock = self.lock()?;
+        self.require_filesystem_ready()?;
         if self.layout.image_json(name).exists() {
             bail!("image {name} already exists");
         }
@@ -115,21 +152,16 @@ impl<S: Sys> Host<S> {
         }
         self.ensure_dataset(&format!("{}/images", self.cfg.pool))?;
 
-        let staging = self.layout.tmp_dir().join(format!("import-{name}"));
-        if staging.exists() {
-            fs::remove_dir_all(&staging)?;
-        }
-        fs::create_dir_all(self.layout.tmp_dir())?;
-
         let result = match source {
             RootfsSource::Squashfs(squashfs) => {
-                self.volume_from_squashfs(&dataset, &staging, squashfs, size_gib)
+                self.volume_from_squashfs(&dataset, squashfs, size_gib)
             }
             RootfsSource::Ext4(image) => self.volume_from_ext4(&dataset, image, size_gib),
         };
-        let _ = fs::remove_dir_all(&staging);
         if let Err(err) = result {
-            let _ = self.sys.run("zfs", &["destroy", "-r", &dataset]);
+            if self.require_complete_filesystem().is_ok() {
+                let _ = self.sys.run("zfs", &["destroy", "-r", &dataset]);
+            }
             return Err(err);
         }
 
@@ -147,21 +179,18 @@ impl<S: Sys> Host<S> {
         Ok(image)
     }
 
-    fn volume_from_squashfs(
-        &self,
-        dataset: &str,
-        staging: &Path,
-        squashfs: &Path,
-        size_gib: u32,
-    ) -> Result<()> {
-        let staging_s = path_str(staging)?;
-        self.sh("unsquashfs", &["-q", "-d", staging_s, path_str(squashfs)?])?;
-        remove_host_keys(&staging.join("etc/ssh"))?;
+    fn volume_from_squashfs(&self, dataset: &str, squashfs: &Path, size_gib: u32) -> Result<()> {
         let size = format!("{size_gib}G");
         self.sh("zfs", &["create", "-s", "-V", &size, dataset])?;
         let dev = self.device(dataset);
         self.sys.wait_for_path(&dev, DEVICE_TIMEOUT)?;
-        self.sh("mkfs.ext4", &["-q", "-F", "-d", staging_s, path_str(&dev)?])?;
+        self.apply_filesystem(
+            &dev,
+            Operation::ImportSquashfs {
+                source: squashfs.into(),
+            },
+            &self.layout.mount_point("image-fixture"),
+        )?;
         self.sh("zfs", &["snapshot", &format!("{dataset}@base")])?;
         Ok(())
     }
@@ -233,6 +262,7 @@ impl<S: Sys> Host<S> {
             access.validate()?;
         }
         let _lock = self.lock()?;
+        self.require_filesystem_ready()?;
         let image = self.load_image(&req.image)?;
         let disk_gib = req.disk_gib.unwrap_or(image.size_gib);
         check_range("disk (GiB)", disk_gib, image.size_gib, MAX_DISK_GIB)
@@ -281,69 +311,183 @@ impl<S: Sys> Host<S> {
     }
 
     pub fn start(&self, name: &str) -> Result<Machine> {
+        Ok(self.start_with(name, None)?.0)
+    }
+
+    /// Start, first writing `accounts` (when given) into the stopped disk:
+    /// the people who may reach the machine now (see [`accounts`]).
+    /// An interrupted reconciliation requires another explicit account list;
+    /// direct starts are allowed only when accounts are complete.
+    pub fn start_with(
+        &self,
+        name: &str,
+        people: Option<&[accounts::Account]>,
+    ) -> Result<(Machine, Option<accounts::Applied>)> {
         let _lock = self.lock()?;
         let mut machine = self.refresh(self.load(name)?)?;
         if machine.is_running() {
             bail!("machine {name} is already running");
         }
+        self.require_complete_filesystem()?;
+        let jail_config = self.validate_launch()?;
+        self.require_complete_growth(name)?;
         let image = self.load_image(&machine.image)?;
+        let applied = match people {
+            Some(list) => {
+                accounts::validate(list)?;
+                let os = accounts::GuestOs::from_image(&image.os);
+                self.require_filesystem_ready()?;
+                self.require_idle_disk(&machine)?;
+                let marker = self.layout.accounts_incomplete(name);
+                replace_file(&marker, "account reconciliation incomplete\n", 0o600)?;
+                let reply = self.apply_filesystem(
+                    &self.device(&self.machine_dataset(name)),
+                    Operation::Accounts {
+                        machine: name.into(),
+                        os,
+                        accounts: list.to_vec(),
+                    },
+                    &self.layout.mount_point(name),
+                )?;
+                let Reply::Accounts(applied) = reply else {
+                    bail!("unexpected account response");
+                };
+                fs::remove_file(&marker)?;
+                File::open(self.layout.machine_dir(name))?.sync_all()?;
+                Some(applied)
+            }
+            None => {
+                self.require_complete_accounts(name)?;
+                None
+            }
+        };
+        self.require_idle_disk(&machine)?;
         let dataset = self.machine_dataset(name);
-        let config = firecracker::vm_config(&machine, &image.kernel_path, &self.device(&dataset));
+        let vsock = self.layout.vsock_socket(name);
+        let _ = fs::remove_file(&vsock);
+        let config =
+            firecracker::vm_config(&machine, &image.kernel_path, &self.device(&dataset), &vsock);
         write_json_atomic(&self.layout.vm_config(name), &config)?;
         let api = self.layout.api_socket(name);
         let _ = fs::remove_file(&api);
 
-        self.tap_up(machine.slot)?;
-        let pid = match self.sys.spawn_firecracker(
-            &self.cfg.firecracker,
-            &api,
-            &self.layout.vm_config(name),
-            &self.layout.serial_log(name),
-        ) {
+        let jailed = jail_config
+            .as_ref()
+            .map(|config| self.prepare_jail(&machine, &image, config))
+            .transpose()?;
+
+        // Durable intent makes a process-death window explicit even if no PID
+        // was saved. An unresolved intent never authorizes a new disk writer.
+        let launch = self.layout.machine_dir(name).join("launch-incomplete");
+        replace_file(&launch, "launch reconciliation required\n", 0o600)?;
+        if let Err(err) = self.tap_up(machine.slot) {
+            let cleanup = self.cleanup_jail(name);
+            fs::remove_file(&launch)?;
+            return Err(match cleanup {
+                Ok(()) => err,
+                Err(cleanup) => Error::msg(format!("{err}; jail cleanup incomplete: {cleanup}")),
+            });
+        }
+        let spawned = match &jailed {
+            Some(spec) => self.sys.spawn_jailed(spec, &self.layout.serial_log(name)),
+            None => self.sys.spawn_firecracker(
+                &self.cfg.firecracker,
+                &api,
+                &self.layout.vm_config(name),
+                &self.layout.serial_log(name),
+            ),
+        };
+        let pid = match spawned {
             Ok(pid) => pid,
             Err(err) => {
-                self.tap_down(machine.slot);
-                return Err(err);
+                let cleanup = self
+                    .tap_down(machine.slot)
+                    .and_then(|_| self.cleanup_jail(name));
+                fs::remove_file(&launch)?;
+                return Err(match cleanup {
+                    Ok(()) => err,
+                    Err(cleanup) => {
+                        Error::msg(format!("{err}; network cleanup incomplete: {cleanup}"))
+                    }
+                });
             }
         };
         // Record the pid before waiting, so a crash during boot is reconciled
         // by the next command instead of leaving an orphan VMM.
         machine.power = Power::Running { pid };
-        self.save(&machine)?;
+        if let Err(err) = self.save(&machine) {
+            self.kill_vmm(pid, name);
+            // Keep launch intent and state: a failed save is not proof that
+            // the VMM has stopped. The next operation inventories it again.
+            return Err(err);
+        }
+        fs::remove_file(&launch)?;
+        File::open(self.layout.machine_dir(name))?.sync_all()?;
 
         let ssh = SocketAddr::V4(SocketAddrV4::new(machine.slot.guest_ip(), 22));
         if let Err(err) = self.sys.wait_for_tcp(ssh, self.cfg.boot_timeout) {
             self.kill_vmm(pid, name);
-            self.tap_down(machine.slot);
+            if self.sys.process_alive(pid, &self.marker(name)) {
+                bail!(
+                    "machine {name} failed boot and VMM cleanup could not be proved; reconciliation required: {err}"
+                );
+            }
+            self.tap_down(machine.slot)?;
+            self.cleanup_jail(name)?;
             let _ = fs::remove_file(&api);
             machine.power = Power::Stopped {
                 last_stop: Some(StopKind::Forced),
             };
             self.save(&machine)?;
+            if jailed.is_some() {
+                bail!(
+                    "machine {name} did not come up ({err}); jailed serial capture is disabled, so boot stdout/stderr diagnostics are unavailable"
+                );
+            }
             bail!(
-                "machine {name} did not come up ({err}); serial log: {}",
+                "machine {name} did not come up ({err}); unsafe development serial log: {}",
                 self.layout.serial_log(name).display()
             );
         }
-        Ok(machine)
+        Ok((machine, applied))
+    }
+
+    fn require_complete_accounts(&self, name: &str) -> Result<()> {
+        match fs::symlink_metadata(self.layout.accounts_incomplete(name)) {
+            Ok(_) => bail!(
+                "machine {name} has incomplete account reconciliation; start with an explicit account list to repair it"
+            ),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(err) => Err(err.into()),
+        }
     }
 
     pub fn stop(&self, name: &str) -> Result<StopOutcome> {
         let _lock = self.lock()?;
         let mut machine = self.refresh(self.load(name)?)?;
         let Power::Running { pid } = machine.power else {
+            self.require_idle_disk(&machine)?;
+            self.cleanup_jail(name)?;
             return Ok(StopOutcome::AlreadyStopped);
         };
         let marker = self.marker(name);
+        let deadline = Instant::now() + self.cfg.stop_timeout;
 
         // Ask the guest first so it flushes its filesystem. The connection
         // drops as it powers off, so ssh's exit status says nothing.
         let mut args = self.ssh_args(&machine)?;
         args.extend(["systemctl".to_string(), "poweroff".to_string()]);
         let argv: Vec<&str> = args.iter().map(String::as_str).collect();
-        let _ = self.sys.run("ssh", &argv);
+        let _ = self.sys.run_bounded(
+            "ssh",
+            &argv,
+            deadline.saturating_duration_since(Instant::now()),
+        );
 
-        let polls = (self.cfg.stop_timeout.as_millis() / POLL.as_millis()).max(1) as u32;
+        let polls = (deadline
+            .saturating_duration_since(Instant::now())
+            .as_millis()
+            / POLL.as_millis()) as u32;
         let outcome = if self.wait_exit(pid, &marker, polls) {
             StopOutcome::Clean
         } else {
@@ -354,7 +498,8 @@ impl<S: Sys> Host<S> {
             StopOutcome::Forced
         };
 
-        self.tap_down(machine.slot);
+        self.tap_down(machine.slot)?;
+        self.cleanup_jail(name)?;
         let _ = fs::remove_file(self.layout.api_socket(name));
         machine.power = Power::Stopped {
             last_stop: Some(match outcome {
@@ -363,6 +508,10 @@ impl<S: Sys> Host<S> {
             }),
         };
         self.save(&machine)?;
+        let launch = self.layout.machine_dir(name).join("launch-incomplete");
+        if launch.exists() {
+            fs::remove_file(launch)?;
+        }
         Ok(outcome)
     }
 
@@ -374,6 +523,7 @@ impl<S: Sys> Host<S> {
         if machine.is_running() {
             bail!("machine {name} is running; stop it before resizing");
         }
+        self.require_idle_disk(&machine)?;
         if let Some(vcpus) = resize.vcpus {
             check_range("vcpus", u32::from(vcpus), 1, u32::from(MAX_VCPUS))?;
             machine.vcpus = vcpus;
@@ -390,10 +540,8 @@ impl<S: Sys> Host<S> {
                 );
             }
             check_range("disk (GiB)", disk, 1, MAX_DISK_GIB)?;
-            if disk > machine.disk_gib {
-                self.grow_disk(&self.machine_dataset(name), disk)?;
-                machine.disk_gib = disk;
-            }
+            self.grow_disk(&self.machine_dataset(name), disk)?;
+            machine.disk_gib = disk;
         }
         self.save(&machine)?;
         Ok(machine)
@@ -415,13 +563,19 @@ impl<S: Sys> Host<S> {
             access.validate()?;
         }
         let _lock = self.lock()?;
+        self.require_filesystem_ready()?;
         let src = self.refresh(self.load(source)?)?;
         if src.is_running() {
             bail!("machine {source} is running; stop it before cloning so its disk is consistent");
         }
+        self.require_complete_accounts(source)?;
+        self.require_complete_growth(source)?;
+        self.require_idle_disk(&src)?;
         self.ensure_new_machine(target)?;
         let slot = net::allocate(self.all_machines()?.iter().map(|m| m.slot))?;
 
+        fs::create_dir_all(self.layout.machines_dir())?;
+        fs::create_dir(self.layout.machine_dir(target))?;
         let snapshot = format!("{}@clone-{target}", self.machine_dataset(source));
         let dataset = self.machine_dataset(target);
         let machine = Machine {
@@ -433,16 +587,27 @@ impl<S: Sys> Host<S> {
             cert_access,
             ..src
         };
-        let built = self
-            .sh("zfs", &["snapshot", &snapshot])
-            .and_then(|_| self.sh("zfs", &["clone", &snapshot, &dataset]))
-            .and_then(|_| self.personalize(&machine))
-            .and_then(|_| self.save(&machine));
+        let mut snapshot_created = false;
+        let mut cloned = false;
+        let built = (|| {
+            self.sh("zfs", &["snapshot", &snapshot])?;
+            snapshot_created = true;
+            self.sh("zfs", &["clone", &snapshot, &dataset])?;
+            cloned = true;
+            self.personalize(&machine)?;
+            self.save(&machine)
+        })();
         if let Err(err) = built {
-            let _ = self.sys.run("zfs", &["destroy", "-r", &dataset]);
-            let _ = self.sys.run("zfs", &["destroy", &snapshot]);
-            let _ = fs::remove_dir_all(self.layout.machine_dir(target));
-            return Err(err);
+            let original = self.rollback_create(target, cloned, err);
+            if snapshot_created
+                && self.require_complete_filesystem().is_ok()
+                && let Err(cleanup) = self.sh("zfs", &["destroy", &snapshot])
+            {
+                return Err(Error::msg(format!(
+                    "{original}; snapshot cleanup failed: {cleanup}"
+                )));
+            }
+            return Err(original);
         }
         Ok(machine)
     }
@@ -456,15 +621,33 @@ impl<S: Sys> Host<S> {
             bail!("machine {name} is running; stop it before deleting");
         }
         let dataset = self.machine_dataset(name);
-        let first = self.sys.run("zfs", &["destroy", "-r", &dataset])?;
+        self.require_idle_disk(&machine)?;
+        self.cleanup_jail(name)?;
+        // A backup or replication reading one of its snapshots (`zfs send`)
+        // makes the disk briefly busy: wait for that, as cleanup does.
+        let mut first = self.sys.run("zfs", &["destroy", "-r", &dataset])?;
+        let mut waits = DEVICE_TIMEOUT.as_millis() / POLL.as_millis();
+        while !first.success() && waits > 0 && first.stderr.to_ascii_lowercase().contains("busy") {
+            waits -= 1;
+            self.sys.sleep(POLL);
+            first = self.sys.run("zfs", &["destroy", "-r", &dataset])?;
+        }
         if !first.success() {
             if !first.stderr.contains("dependent clones") {
-                bail!("zfs destroy {dataset} failed: {}", first.stderr.trim());
+                let hint = if first.stderr.to_ascii_lowercase().contains("busy") {
+                    " (a backup or replication may be reading its disk; try again when it finishes)"
+                } else {
+                    ""
+                };
+                bail!(
+                    "zfs destroy {dataset} failed: {}{hint}",
+                    first.stderr.trim()
+                );
             }
             for clone in self.dependent_clones(&dataset)? {
                 self.sh("zfs", &["promote", &clone])?;
             }
-            self.sh("zfs", &["destroy", "-r", &dataset])?;
+            self.retry_busy("zfs", &["destroy", "-r", &dataset])?;
         }
         if let Some(source) = &machine.cloned_from {
             // The origin snapshot is useless once its only clone is gone. It
@@ -632,22 +815,6 @@ impl<S: Sys> Host<S> {
         Ok(machines)
     }
 
-    /// A record that says running while its VMM is gone (crash, host reboot)
-    /// becomes stopped/crashed, and its TAP device is cleaned up.
-    fn refresh(&self, mut machine: Machine) -> Result<Machine> {
-        if let Power::Running { pid } = machine.power
-            && !self.sys.process_alive(pid, &self.marker(&machine.name))
-        {
-            self.tap_down(machine.slot);
-            let _ = fs::remove_file(self.layout.api_socket(&machine.name));
-            machine.power = Power::Stopped {
-                last_stop: Some(StopKind::Crashed),
-            };
-            self.save(&machine)?;
-        }
-        Ok(machine)
-    }
-
     fn wait_exit(&self, pid: u32, marker: &str, polls: u32) -> bool {
         for _ in 0..polls {
             if !self.sys.process_alive(pid, marker) {
@@ -664,48 +831,6 @@ impl<S: Sys> Host<S> {
             let _ = self.sys.run("kill", &["-KILL", &pid.to_string()]);
             self.wait_exit(pid, &marker, KILL_GRACE_POLLS);
         }
-    }
-
-    fn tap_up(&self, slot: Slot) -> Result<()> {
-        let tap = slot.tap();
-        // A tap left behind by a crash would make `tuntap add` fail.
-        let _ = self.sys.run("ip", &["link", "del", &tap]);
-        self.sh("ip", &["tuntap", "add", "dev", &tap, "mode", "tap"])?;
-        let addr = format!("{}/30", slot.host_ip());
-        let configured = self
-            .sh("ip", &["addr", "add", &addr, "dev", &tap])
-            .and_then(|_| self.sh("ip", &["link", "set", "dev", &tap, "up"]));
-        if let Err(err) = configured {
-            self.tap_down(slot);
-            return Err(err);
-        }
-        Ok(())
-    }
-
-    fn tap_down(&self, slot: Slot) {
-        let _ = self.sys.run("ip", &["link", "del", &slot.tap()]);
-    }
-
-    fn grow_disk(&self, dataset: &str, gib: u32) -> Result<()> {
-        self.sh("zfs", &["set", &format!("volsize={gib}G"), dataset])?;
-        let dev = self.device(dataset);
-        self.sys.wait_for_path(&dev, DEVICE_TIMEOUT)?;
-        self.fill_filesystem(path_str(&dev)?)
-    }
-
-    /// Check the ext4 filesystem on `dev_s`, then grow it to the device size.
-    fn fill_filesystem(&self, dev_s: &str) -> Result<()> {
-        // e2fsck exits 1 when it corrected something, which is still a pass.
-        let fsck = self.sys.run("e2fsck", &["-f", "-y", dev_s])?;
-        if fsck.code > 1 {
-            bail!(
-                "e2fsck {dev_s} failed (exit {}): {}",
-                fsck.code,
-                fsck.stderr.trim()
-            );
-        }
-        self.sh("resize2fs", &[dev_s])?;
-        Ok(())
     }
 
     fn operator_public_key(&self) -> Result<String> {
@@ -749,120 +874,11 @@ impl<S: Sys> Host<S> {
             format!("root@{}", machine.slot.guest_ip()),
         ])
     }
-
-    /// Give a freshly cloned disk its own identity: hostname, machine-id, SSH
-    /// host keys (recorded as the only trusted key for its address), and the
-    /// operator key for root.
-    fn personalize(&self, machine: &Machine) -> Result<()> {
-        let operator = self.operator_public_key()?;
-        let dev = self.device(&self.machine_dataset(&machine.name));
-        self.sys.wait_for_path(&dev, DEVICE_TIMEOUT)?;
-        let mnt = self.layout.mount_point(&machine.name);
-        fs::create_dir_all(&mnt)?;
-        // The disk's contents belong to whoever used the machine: never let
-        // them run anything or reach devices on the host.
-        if let Err(err) = self.sh(
-            "mount",
-            &[
-                "-o",
-                "nosuid,nodev,noexec",
-                path_str(&dev)?,
-                path_str(&mnt)?,
-            ],
-        ) {
-            let _ = fs::remove_dir(&mnt);
-            return Err(err);
-        }
-        let written = self.write_identity(machine, &mnt, &operator);
-        if let Err(unmount) = self.retry_busy("umount", &[path_str(&mnt)?]) {
-            return Err(match written {
-                Ok(()) => unmount,
-                Err(original) => Error::msg(format!("{original}; unmount failed: {unmount}")),
-            });
-        }
-        // Only remove the empty host directory after the guest is unmounted;
-        // never recursively traverse a still-mounted guest during rollback.
-        let _ = fs::remove_dir(&mnt);
-        written
-    }
-
-    /// Every path here is inside a disk the guest controls. A symlink in it
-    /// is absolute or relative to the *host* while mounted, so directories are
-    /// made real and files are recreated, never written through a link.
-    fn write_identity(&self, machine: &Machine, mnt: &Path, operator: &str) -> Result<()> {
-        let name = &machine.name;
-        let etc = real_dir(mnt, "etc")?;
-        replace_file(&etc.join("hostname"), &format!("{name}\n"), 0o644)?;
-        replace_file(
-            &etc.join("hosts"),
-            &format!(
-                "127.0.0.1 localhost\n127.0.1.1 {name}\n::1 localhost ip6-localhost ip6-loopback\n"
-            ),
-            0o644,
-        )?;
-        replace_file(
-            &etc.join("machine-id"),
-            &format!("{}\n", self.sys.random_hex(16)?),
-            0o444,
-        )?;
-
-        let ssh_dir = real_dir(mnt, "etc/ssh")?;
-        remove_host_keys(&ssh_dir)?;
-        self.sh("ssh-keygen", &["-A", "-f", path_str(mnt)?])?;
-        let host_key = fs::read_to_string(ssh_dir.join("ssh_host_ed25519_key.pub"))?;
-        let mut fields = host_key.split_whitespace();
-        let (Some(kind), Some(key)) = (fields.next(), fields.next()) else {
-            bail!("generated host key for {name} is malformed");
-        };
-        fs::create_dir_all(self.layout.machine_dir(name))?;
-        fs::write(
-            self.layout.known_hosts(name),
-            format!("{} {kind} {key}\n", machine.slot.guest_ip()),
-        )?;
-
-        let root_ssh = real_dir(mnt, "root/.ssh")?;
-        fs::set_permissions(&root_ssh, fs::Permissions::from_mode(0o700))?;
-        replace_file(
-            &root_ssh.join("authorized_keys"),
-            &format!("{operator}\n"),
-            0o600,
-        )?;
-        self.write_cert_access(machine, mnt)
-    }
-
-    /// Certificate trust is exactly what this create/clone says: written when
-    /// given, removed when not, so a disk cloned from another machine never
-    /// keeps that machine's principals.
-    fn write_cert_access(&self, machine: &Machine, mnt: &Path) -> Result<()> {
-        let ssh_dir = real_dir(mnt, "etc/ssh")?;
-        let principals_dir = real_dir(mnt, "etc/ssh/hearth_principals")?;
-        let dropin_dir = real_dir(mnt, "etc/ssh/sshd_config.d")?;
-        let ca = ssh_dir.join("hearth_user_ca.pub");
-        let principals = principals_dir.join("root");
-        let dropin = dropin_dir.join("hearth.conf");
-        match &machine.cert_access {
-            Some(access) => {
-                replace_file(&ca, &format!("{}\n", access.ca_line()), 0o644)?;
-                replace_file(
-                    &principals,
-                    &format!("{}\n", access.principals.join("\n")),
-                    0o644,
-                )?;
-                replace_file(&dropin, SSHD_DROPIN, 0o644)?;
-            }
-            None => {
-                for path in [&ca, &principals, &dropin] {
-                    remove_entry(path)?;
-                }
-            }
-        }
-        Ok(())
-    }
 }
 
 /// `base/rel` as a real directory: each component that is a symlink or a
 /// non-directory is removed and recreated as a directory.
-fn real_dir(base: &Path, rel: &str) -> Result<PathBuf> {
+pub(crate) fn real_dir(base: &Path, rel: &str) -> Result<PathBuf> {
     let mut path = base.to_path_buf();
     for component in rel.split('/') {
         path.push(component);
@@ -876,29 +892,73 @@ fn real_dir(base: &Path, rel: &str) -> Result<PathBuf> {
                 }
                 fs::create_dir(&path)?;
             }
-            Err(_) => fs::create_dir(&path)?,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => fs::create_dir(&path)?,
+            Err(err) => return Err(err.into()),
         }
     }
     Ok(path)
 }
 
-/// Remove whatever is at `path` (a symlink is removed, not followed) and
-/// create a new file exclusively.
-fn replace_file(path: &Path, contents: &str, mode: u32) -> Result<()> {
+/// Atomically replace a file, syncing its contents and parent directory.
+pub(crate) fn replace_file(path: &Path, contents: &str, mode: u32) -> Result<()> {
+    replace_file_before_commit(path, contents, mode, |_| Ok(()))
+}
+
+/// Prepare and sync a sibling temporary file before atomically replacing path.
+pub(super) fn replace_file_before_commit(
+    path: &Path,
+    contents: &str,
+    mode: u32,
+    prepare: impl FnOnce(&Path) -> Result<()>,
+) -> Result<()> {
     use std::io::Write;
     use std::os::unix::fs::OpenOptionsExt;
-    match fs::symlink_metadata(path) {
-        Ok(meta) if meta.is_dir() => bail!("{} is a directory", path.display()),
-        Ok(_) => fs::remove_file(path)?,
-        Err(_) => {}
+
+    static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
+    let parent = path
+        .parent()
+        .ok_or_else(|| Error::msg("file has no parent directory"))?;
+    let name = path
+        .file_name()
+        .ok_or_else(|| Error::msg("file has no name"))?;
+    let (temporary, mut file) = loop {
+        let n = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
+        let temporary = parent.join(format!(
+            ".{}.hearth-{}-{n}.tmp",
+            name.to_string_lossy(),
+            std::process::id()
+        ));
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(mode)
+            .open(&temporary)
+        {
+            Ok(file) => break (temporary, file),
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(err) => return Err(err.into()),
+        }
+    };
+    let result = (|| {
+        file.write_all(contents.as_bytes())?;
+        prepare(&temporary)?;
+        file.set_permissions(fs::Permissions::from_mode(mode))?;
+        file.sync_all()?;
+        drop(file);
+        match fs::symlink_metadata(path) {
+            Ok(meta) if meta.is_dir() => bail!("{} is a directory", path.display()),
+            Ok(_) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => return Err(err.into()),
+        }
+        fs::rename(&temporary, path)?;
+        File::open(parent)?.sync_all()?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
     }
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(mode)
-        .open(path)?;
-    file.write_all(contents.as_bytes())?;
-    Ok(())
+    result
 }
 
 /// sshd settings for certificate login. NixOS guests set the same two lines in
@@ -910,17 +970,34 @@ TrustedUserCAKeys /etc/ssh/hearth_user_ca.pub
 AuthorizedPrincipalsFile /etc/ssh/hearth_principals/%u
 ";
 
+/// The drop-in [`SSHD_KEYS_DROPIN`] is written as, named to sort first: sshd
+/// keeps the first value it reads for a setting.
+pub const SSHD_KEYS_DROPIN_NAME: &str = "00-hearth-keys.conf";
+
+/// Written at every start (see `accounts::apply`). Only root's own key file
+/// authorizes a key login, so the operator key keeps working while a key a
+/// person, or an agent running as them, adds to `~/.ssh/authorized_keys` is
+/// never read: people sign in only with five-minute certificates. sshd opens
+/// the file as the user logging in, so for anyone but root it is unreadable.
+pub const SSHD_KEYS_DROPIN: &str = "\
+# Written by hearth-host at every start. Key logins use root's file only (the
+# operator key); people sign in with Hearth certificates, never with a key they
+# add to ~/.ssh/authorized_keys.
+AuthorizedKeysFile /root/.ssh/authorized_keys
+";
+
 /// Remove a file or symlink if present. The parent must already be a real
 /// directory (see [`real_dir`]), so nothing outside the disk is touched.
-fn remove_entry(path: &Path) -> Result<()> {
+pub(crate) fn remove_entry(path: &Path) -> Result<()> {
     match fs::symlink_metadata(path) {
         Ok(meta) if meta.is_dir() => bail!("{} is a directory", path.display()),
         Ok(_) => Ok(fs::remove_file(path)?),
-        Err(_) => Ok(()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(err.into()),
     }
 }
 
-fn remove_host_keys(ssh_dir: &Path) -> Result<()> {
+pub(crate) fn remove_host_keys(ssh_dir: &Path) -> Result<()> {
     let Ok(entries) = fs::read_dir(ssh_dir) else {
         return Ok(());
     };

@@ -5,7 +5,7 @@
 # host. Two passes, desktop (1280 px) and phone (375 px). Every page gets an
 # axe scan (WCAG 2.1 A and AA), a no-sideways-scroll check and a screenshot.
 # A second test drives a thread (docs/plans/slice-threads.md, piece 6): alice
-# starts one in `ask` mode and bob approves its command from his browser,
+# starts one in `ask` mode; bob watches, and only alice approves its command,
 # with a scripted model (hearth-testmodel) answering.
 #
 #   scripts/smoke-console.sh --kernel vmlinux --rootfs-squashfs ubuntu.squashfs [--out DIR]

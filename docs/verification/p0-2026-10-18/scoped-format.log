@@ -1,0 +1,186 @@
+Diff in /Users/cno/hearth/crates/hearth-control/tests/renders.rs:19:
+     let w = world(vec![Reply::text("ready")], Duration::from_secs(30)).await;
+     let t = w.start("ready", json!({})).await;
+     w.settled(&t).await;
+-    let client=w.h.db.connect().await;
++    let client = w.h.db.connect().await;
+     let id:i64=client.query_one("INSERT INTO thread_renders(thread_id,title,height,html) VALUES($1::text::uuid,'legacy',320,$2) RETURNING id",&[&t,&PAGE]).await.unwrap().get(0);
+-    let url=format!("/api/v1/renders/{id}");
+-    let (status,body,headers)=w.h.send("GET",&url,&[("authorization",&format!("Bearer {}",w.alice))],None).await;
+-    assert_eq!(status,StatusCode::OK);
+-    assert_eq!(body.as_str(),Some(PAGE),"the retained bytes are readable source, never bootstrapped/executed");
+-    assert_eq!(headers["content-type"],"text/plain; charset=utf-8");
+-    assert_eq!(headers["cache-control"],"no-store");
+-    assert_eq!(headers["content-security-policy"],hearth_control::renders::CSP);
+-    let erin=w.h.login("erin").await;
+-    w.call(&w.admin,"POST","/api/v1/teams/acme/members",Some(json!({"email":"erin@example.test","role":"member"}))).await;
+-    let (status,_,_)=w.h.send("GET",&url,&[("authorization",&format!("Bearer {erin}"))],None).await;
+-    assert_eq!(status,StatusCode::FORBIDDEN,"retained source still requires current machine authority");
+-    let err=client.execute("UPDATE thread_renders SET html='changed' WHERE id=$1",&[&id]).await.unwrap_err();
++    let url = format!("/api/v1/renders/{id}");
++    let (status, body, headers) =
++        w.h.send(
++            "GET",
++            &url,
++            &[("authorization", &format!("Bearer {}", w.alice))],
++            None,
++        )
++        .await;
++    assert_eq!(status, StatusCode::OK);
++    assert_eq!(
++        body.as_str(),
++        Some(PAGE),
++        "the retained bytes are readable source, never bootstrapped/executed"
++    );
++    assert_eq!(headers["content-type"], "text/plain; charset=utf-8");
++    assert_eq!(headers["cache-control"], "no-store");
++    assert_eq!(
++        headers["content-security-policy"],
++        hearth_control::renders::CSP
++    );
++    let erin = w.h.login("erin").await;
++    w.call(
++        &w.admin,
++        "POST",
++        "/api/v1/teams/acme/members",
++        Some(json!({"email":"erin@example.test","role":"member"})),
++    )
++    .await;
++    let (status, _, _) =
++        w.h.send(
++            "GET",
++            &url,
++            &[("authorization", &format!("Bearer {erin}"))],
++            None,
++        )
++        .await;
++    assert_eq!(
++        status,
++        StatusCode::FORBIDDEN,
++        "retained source still requires current machine authority"
++    );
++    let err = client
++        .execute(
++            "UPDATE thread_renders SET html='changed' WHERE id=$1",
++            &[&id],
++        )
++        .await
++        .unwrap_err();
+     assert!(format!("{err:?}").contains("append-only"));
+ }
+ 
+Diff in /Users/cno/hearth/crates/hearth-control/tests/renders.rs:39:
+ #[tokio::test]
+ async fn active_html_is_disabled_without_persisting_a_page() {
+-    let w=world(vec![Reply::tool("r1","html_render",json!({"title":"chart","height":320,"html":PAGE})),
+-        Reply::text("use a diagram").expecting("disabled")],Duration::from_secs(30)).await;
+-    let t=w.start("show a page",json!({})).await;
++    let w = world(
++        vec![
++            Reply::tool(
++                "r1",
++                "html_render",
++                json!({"title":"chart","height":320,"html":PAGE}),
++            ),
++            Reply::text("use a diagram").expecting("disabled"),
++        ],
++        Duration::from_secs(30),
++    )
++    .await;
++    let t = w.start("show a page", json!({})).await;
+     w.settled(&t).await;
+-    assert_eq!(w.results(&t).await[0]["is_error"],true);
+-    assert!(!w.kinds(&t).await.iter().any(|k|k=="render.shown"));
+-    let count:i64=w.h.db.connect().await.query_one("SELECT count(*) FROM thread_renders",&[]).await.unwrap().get(0);
+-    assert_eq!(count,0);
++    assert_eq!(w.results(&t).await[0]["is_error"], true);
++    assert!(!w.kinds(&t).await.iter().any(|k| k == "render.shown"));
++    let count: i64 =
++        w.h.db
++            .connect()
++            .await
++            .query_one("SELECT count(*) FROM thread_renders", &[])
++            .await
++            .unwrap()
++            .get(0);
++    assert_eq!(count, 0);
+ }
+ 
+ #[tokio::test]
+Diff in /Users/cno/hearth/crates/hearth-control/tests/renders.rs:87:
+         )
+         .await;
+     assert_eq!(status, StatusCode::CREATED, "{m}");
+-    let principal: String = w
+-        .h
+-        .db
+-        .connect()
+-        .await
+-        .query_one("SELECT host_machine_name FROM machines WHERE name = 'box'", &[])
+-        .await
+-        .unwrap()
+-        .get(0);
++    let principal: String =
++        w.h.db
++            .connect()
++            .await
++            .query_one(
++                "SELECT host_machine_name FROM machines WHERE name = 'box'",
++                &[],
++            )
++            .await
++            .unwrap()
++            .get(0);
+     w.sshd.allow(&principal);
+     let (status, on_box) = w
+         .call(
+Diff in /Users/cno/hearth/crates/hearth-control/tests/renders.rs:112:
+     let listed = |token: String| {
+         let w = &w;
+         async move {
+-            let (status, body) = w.call(&token, "GET", "/api/v1/teams/acme/threads", None).await;
++            let (status, body) = w
++                .call(&token, "GET", "/api/v1/teams/acme/threads", None)
++                .await;
+             assert_eq!(status, StatusCode::OK, "{body}");
+             body.as_array()
+                 .unwrap()
+Diff in /Users/cno/hearth/crates/hearth-control/tests/renders.rs:190:
+     let plain = with_bootstrap("<p>no chart here</p>");
+     assert!(!plain.contains("d3js.org"), "d3 only when a page asks");
+     let single = with_bootstrap("<script src='hearth:d3'></script>");
+-    assert!(single.contains("// https://d3js.org v7.9.0"), "either quote style");
++    assert!(
++        single.contains("// https://d3js.org v7.9.0"),
++        "either quote style"
++    );
+ }
+ 
+Diff in /Users/cno/hearth/crates/hearth-control/tests/service.rs:221:
+         .await
+         .unwrap()
+         .get(0);
+-    assert_eq!(count, 1, "an unconfirmed host failure must retain its stable reservation");
++    assert_eq!(
++        count, 1,
++        "an unconfirmed host failure must retain its stable reservation"
++    );
+     assert!(w.audit().await.contains(&(
+         "machine.create".into(),
+         "failed".into(),
+Diff in /Users/cno/hearth/crates/hearth-control/tests/service.rs:228:
+         Some(user_id(&w.alice))
+     )));
+     // A retry cannot allocate a second identity while the first is uncertain.
+-    assert!(matches!(w.control
+-        .create_machine(&w.alice, "acme", &dev("dev"))
+-        .await, Err(Error::Conflict(_))));
++    assert!(matches!(
++        w.control
++            .create_machine(&w.alice, "acme", &dev("dev"))
++            .await,
++        Err(Error::Conflict(_))
++    ));
+     w.db.drop_db().await;
+ }
+ 

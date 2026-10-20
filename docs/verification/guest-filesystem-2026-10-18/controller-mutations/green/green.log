@@ -1,0 +1,15 @@
+test_envelope_and_operation_unknown_fields_are_rejected (test_filesystem_helper.ControllerTests.test_envelope_and_operation_unknown_fields_are_rejected) ... ok
+test_grow_uses_kvm_raw_drive_no_network_and_appliance_fsck (test_filesystem_helper.ControllerTests.test_grow_uses_kvm_raw_drive_no_network_and_appliance_fsck) ... ok
+test_import_uses_readonly_raw_source_and_explicit_filesystem_types (test_filesystem_helper.ControllerTests.test_import_uses_readonly_raw_source_and_explicit_filesystem_types) ... ok
+test_libguestfs_sees_only_fixed_environment (test_filesystem_helper.ControllerTests.test_libguestfs_sees_only_fixed_environment) ... ok
+test_library_failure_emits_no_success_and_closes_handle (test_filesystem_helper.ControllerTests.test_library_failure_emits_no_success_and_closes_handle) ... ok
+test_oversized_and_duplicate_field_requests_are_rejected (test_filesystem_helper.ControllerTests.test_oversized_and_duplicate_field_requests_are_rejected) ... ok
+test_oversized_worker_response_is_rejected (test_filesystem_helper.ControllerTests.test_oversized_worker_response_is_rejected) ... ok
+test_personalization_executes_only_uploaded_worker_inside_appliance (test_filesystem_helper.ControllerTests.test_personalization_executes_only_uploaded_worker_inside_appliance) ... ok
+test_worker_guard_matches_static_binary_and_replaces_stale_marker (test_filesystem_helper.ControllerTests.test_worker_guard_matches_static_binary_and_replaces_stale_marker) ... ok
+test_wrong_worker_identity_is_failure_and_handle_is_closed (test_filesystem_helper.ControllerTests.test_wrong_worker_identity_is_failure_and_handle_is_closed) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.010s
+
+OK

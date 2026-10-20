@@ -1,0 +1,27 @@
+[
+  {
+    "path": "crates/hearth-control/Cargo.toml",
+    "before_sha256": "34cef48cf266d2043f68f3e8733fa9f146ecd6ad8be367159678534043a9aae3",
+    "after_sha256": "803996df7da3aaa3dc0c3e82c6fb730eb889658fc97cad599e82b7cc57f019cb"
+  },
+  {
+    "path": "Cargo.lock",
+    "before_sha256": "99031673e1c0b2d5a641f163d70f72453da7c6e0733f38b9d8142b8e3166ac66",
+    "after_sha256": "e4c78c94ca436dd3b543b7da89ff15b51a34a3efd28ae3db7fa7af549ded1ad4"
+  },
+  {
+    "path": "crates/hearth-control/src/threads/runtime.rs",
+    "before_sha256": "161763a05c8ea80b3a57281102469067b1276145a4cd27a81b2304e06440100f",
+    "after_sha256": "b7edab74487a71f53363ab7056665835703bfa145df2761bca05267ec9ea7f0b"
+  },
+  {
+    "path": "crates/hearth-control/tests/ahp.rs",
+    "before_sha256": "515d14241084424ec37909af0c130dfce981a2355a00e2420e06d87c66321f8c",
+    "after_sha256": "f67a58834b1e01f2433edf9dcf3ca70fbe8fd8e47fa34ee6fa741484c99de690"
+  },
+  {
+    "path": "crates/hearth-control/tests/provider_runtime.rs",
+    "before_sha256": "8f53c57a31dadde368a079d7c1e1ad933f14edbd00eec3537c64a747bf83a09c",
+    "after_sha256": "1c6e67c5b30a9720d4b358db6c0e36bf4398aea2a460c48e2c7aef9fbc0c84c6"
+  }
+]

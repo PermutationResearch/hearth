@@ -1,0 +1,11 @@
+   Compiling hearth-host v0.1.0 (/tmp/hearth-filesystem-20261018/green4/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 11.25s
+     Running tests/filesystem_recovery.rs (/home/cno.guest/hearth-target/release/deps/filesystem_recovery-5fdfbca81bfd3830)
+
+running 1 test
+test uncertain_helper_blocks_every_disk_writer_and_retains_evidence_after_reboot ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.07s
+
+
+{"results": [{"label": "ownership-original-rebuilt-green", "exit": 0, "expected_exit": 0, "stop": null, "counts": [["1", "0"]], "intended": true}], "guest_min_free": 3115708416, "guest_final_free": 3117273088, "command": ["cargo", "test", "--release", "--locked", "--offline", "-j1", "-p", "hearth-host", "--test", "filesystem_recovery", "uncertain_helper_blocks_every_disk_writer_and_retains_evidence_after_reboot", "--", "--exact", "--test-threads=1"]}

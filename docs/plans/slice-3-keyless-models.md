@@ -1,10 +1,38 @@
 # Slice 3: keyless models, the ledger, and people's own Claude Code and Codex — plan
 
-Status: **all decisions settled 2026-10-17; not built.** Written at your request ("Write the Hearth slice 3 plan document now from the research, with the agent-sessions pieces inside it and person attribution as a decision for me"). **K-D1 decided 2026-10-17: option B** ("K-D1: choose B, a Unix account per person with a personal certificate principal; root only through per-machine sudo."). **K-D2 to K-D7 approved as written the same day** ("Approve K-D2 to K-D7 in the Hearth slice 3 plan as written.").
+Status: **all decisions settled 2026-10-17; piece 0 done, piece 1 built 2026-10-18 (uncommitted at the time of writing), pieces 2 to 7 not built.** Written at your request ("Write the Hearth slice 3 plan document now from the research, with the agent-sessions pieces inside it and person attribution as a decision for me"). **K-D1 decided 2026-10-17: option B** ("K-D1: choose B, a Unix account per person with a personal certificate principal; root only through per-machine sudo."). **K-D2 to K-D7 approved as written the same day** ("Approve K-D2 to K-D7 in the Hearth slice 3 plan as written.").
 
 This plan is slice 3 of [DESIGN.md](../DESIGN.md) §6 ("keyless models + ledger", D8). It also carries the approved [agent-sessions plan](agent-sessions.md) inside it (AS-D1 to AS-D4, and the decision to build both together). The research behind it, with sources, is in [BRIEFING.md](../BRIEFING.md) §8.2. Facts that only the vendors' source code supports, or that no source confirmed, are marked as such there and here. Piece 0 checks them before code is kept.
 
-**Piece 0 update (2026-10-18):** see [findings](slice-3-piece-0-findings.md) and [fixtures](../fixtures/slice-3-piece-0/README.md). Probe work is finished. Piece 1 was gated on K-D9, because Claude's login entry point did not refuse OAuth login. **K-D9 was decided on 2026-10-18** (below), so piece 1 is unblocked. No implementation was started.
+**Piece 0 update (2026-10-18):** see [findings](slice-3-piece-0-findings.md) and [fixtures](../fixtures/slice-3-piece-0/README.md). Probe work is finished. Piece 1 was gated on K-D9, because Claude's login entry point did not refuse OAuth login. **K-D9 was decided on 2026-10-18** (below), so piece 1 is unblocked.
+
+**Piece 1 update (2026-10-18): built; smokes below.** People log in to their own accounts:
+- **Logins and uids.** Each person gets one login and uid (from 2000), the same on every machine, assigned on first use and never changed (`0015_people_accounts`).
+- **Certificates.** A certificate names one person on one machine (`<machine>.<login>`, see K-D1). Root has no certificate principal.
+- **Accounts.** At every start, `hearth-host` writes an account and a home for each person allowed `machine.ssh`. It writes them into the stopped disk (mounted `nosuid,nodev,noexec`) before boot. Someone who lost access is locked (no shell, expired, no principals file) and keeps their home.
+- **Sudo.** Sudo is off until the machine's owner grants it. The grant and its successful audit event commit in one database transaction and apply at the next start. An audit failure rolls back the grant or revocation.
+- **Threads.** Threads, routines and teammates run as their person, in that person's home (`~`).
+- **Review.** R1 (host path traversal), R4 (populated migration) and the smaller piece-1 findings were fixed earlier. R2 (starter-only steering) and R3 (owner-only shared verification) are implemented; selected Linux/PostgreSQL regressions and the complete tested Ubuntu/NixOS account-cutover smoke sequence passed. See the [account-cutover report](../experiments/account-cutover-verification-2026-10-18/README.md) for scope, explicit skips and independent review.
+
+**Account recovery and workspace cutover:**
+- New homes are prepared privately in sibling staging directories, assigned their owner and mode, synced, and only then renamed into place. Existing homes are not recursively chowned or changed. Interrupted staging directories are never adopted as completed homes.
+- Before writing accounts, the host durably writes `machines/<name>/accounts-incomplete` in its own state directory. It clears the marker only after account reconciliation and successful unmount. Direct starts without accounts and clones of that source are refused while it remains. Resolve any mount/unmount failure, then start through the control plane to retry with the current authorized account list; do not remove the marker to bypass reconciliation.
+- Stop old control-plane processes before applying `0016_legacy_root_threads`. It marks existing threads whose workdir is `/root` or beneath it as `requires_workspace_migration`; it does not move files, change ownership, rewrite their workdir, or alter journal/memory history. Those threads remain readable and cancellable but cannot continue executing. An operator must select the workspace files and intended ownership, migrate them to an owned directory, and create a new thread there. Do not clear the flag or bulk-chown shared root data as a substitute for that decision.
+- New Agent Host Protocol sessions advertise the same resolved directory their threads execute in, including the default personal home and `~/path`.
+- The Accounts panel refreshes after machine lifecycle, grant, and team-membership changes.
+- **R2:** only the starter, still an editor, may message, approve/deny or change mode/budget. Other authorized editors may read and cancel. Starter mismatches are audited; HTTP and Agent Host Protocol share the guard.
+- **R3:** setting, clearing or revalidating a shared teammate `verify` requires owner-equivalent `machine.configure` authority (including existing team-admin authority). Creation/updates and their successful audits commit together. Updates lock and read the latest teammate row, so a concurrent editor's brief edit cannot restore a stale command.
+- Stop old control-plane processes before applying **`0017_verify_review`**. Existing teammate checks require an owner to explicitly save the reviewed command or clear it. Old teammate threads with saved checks cannot continue; create a new thread after review. Copied legacy routine checks require explicit command acceptance by their new runner. Commands, profile digests, memory, journals and audit history are not rewritten. Removed definitions are untouched.
+
+**Verification gate passed (2026-10-18):** the user authorized the five thread-interface improvements before real-stack proof; their details and limits remain in [console C2](console-c2-chat.md#thread-interface-improvements-2026-10-18). The Linux/PostgreSQL/Firecracker account-cutover functional prerequisite is now satisfied for the tested Ubuntu/NixOS fixtures. This is not release approval or completion of slice 3. **No commit, push, release or further feature work is authorized by the current handoff.**
+
+**Additional requested interfaces — verification update (2026-10-18):** `/usage`, request-local context, compaction lifecycle and streamed reported progress are implemented and functionally verified, following the user's instruction to finish live-data verification first. See [console C2](console-c2-chat.md#usage-context-management-and-streamed-tasks-2026-10-18) and the [live-data report](../experiments/live-data-verification-2026-10-18/README.md). The later account proof satisfies that separate prerequisite; neither report completes slice 3's gateway/provider pieces or authorizes publication.
+
+**Current checks:** the live-data session passed 99 selected control tests (including all eight account-cutover suite families) and 64 host tests. Console full-suite evidence is 150 passing before the final browser fixes; 53 focused tests passed after the offline/context fixes and the 49 affected tests passed again after the timeline fix. Final application/E2E TypeScript, console build and desktop/phone live-data acceptance passed. Rust verification used the release profile with control opt-level 0; see the report for exact limits and source hashes.
+
+**Real-guest gate results, independently reviewed:** selected PostgreSQL suites passed 79/79; Ubuntu/NixOS SSH passed 27 checks with one explicit Ubuntu sudo skip; repaired threads passed 50 checks; teammates passed 31 checks plus 3 browser tests with one deliberate skip; final console passed 4 browser tests with 26 scenario-gated skips. The permission-preserving TAP fault retained the SSH papercut assertion and added exact non-null scripted replies, successful settled ledger outcomes and final answers. Console's only final correction waits for the server-controlled checkbox in the E2E test; no production code or frozen binary changed. Threads/teammates were not rerun after that unrelated test-only change. [Report and coordinator records](../experiments/account-cutover-verification-2026-10-18/README.md) retain both red attempts, source/binary continuity and cleanup. Control verification used release opt-level 0, not a fully optimized production/performance proof. fcnest stays running at temporary 2.5 GiB; restore its original 4 GiB only when coordinated idle. **No commit/push/release authorized. Nix remains blocked on dedicated remote-builder access, with no fcnest fallback.**
+
+**Guest matrix:** the user reports Arch, AlmaLinux, FreeBSD, NixOS, OmniOS, Ubuntu and Windows Server working. This checkout's account writer still dispatches only Ubuntu/NixOS, treating every non-NixOS image as Ubuntu. Reconcile that implementation with the reported guest matrix before claiming per-person account/certificate/revocation support across all seven; boot support alone does not prove it.
 
 ## Goal
 
@@ -55,7 +83,7 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
 - Because people are no longer root by default, it also narrows AS-D4's tamper problem.
 - The certificates and principals from slice 2 change, and so do people's habits: anyone used to root needs `sudo`.
 - What B means for this slice:
-  - certificates carry a personal principal `u-<user id>`;
+  - certificates carry a personal principal. **As built in piece 1 (2026-10-18), it is `<machine>.<login>`, for example `m-0123456789ab.alice`, not `u-<user id>`.** Every machine trusts the same user CA, so a bare `u-<user id>` certificate minted for one machine would also log its holder in to any other machine where they have an account. Prefixing the machine keeps slice 2's rule that a certificate names exactly one machine. Say if you want `u-<user id>` instead;
   - each person with access gets an account, with a home directory on the persistent disk:
     - written by the host at every start, from the machine's grants;
     - and created just in time when a newly granted person first connects to a running machine. When it mints that person's certificate, the control plane asks `hearth-guestd` over the host-to-guest vsock channel to create the account, so nobody waits for a restart. Access ends with the person's last five-minute certificate, and the account is locked at the next start;
@@ -176,18 +204,20 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
 3. Upstream routes take API keys or self-hosted URLs only. Configuration refuses a key file holding a known subscription-token format, so Claude OAuth tokens and ChatGPT access tokens are refused. Piece 0 did not establish an exhaustive subscription-token format/prefix list; keep this guard unverified until its accepted/rejected formats have cited evidence.
 4. This plan never adds a "sign in with your subscription" path.
 
-## Data model (numbers fixed when built; the latest today is 0014)
+## Data model (numbers fixed when built; 0015 through 0017 are taken by piece 1)
 
-- **`0015_gateway_ledger`:**
+Piece 1 uses **`0015_people_accounts`**, **`0016_legacy_root_threads`** and **`0017_verify_review`**. Planned migrations now start at 0018: gateway ledger 0018, budgets and grants 0019, agent sessions 0020.
+
+- **`0018_gateway_ledger`:**
   - `model_calls` changes: `thread_id` becomes nullable, and `purpose` gains `cli`.
   - New columns on `model_calls`: `harness` (`hearth` | `claude_code` | `codex`), `cli_session_id`, `cli_thread_id`, `client_request_id`, `provider_request_id`, `route`, `latency_ms` (T-D8 promised it), `http_status`, `usage_estimated`, and `agent_session_id` (filled by the receiver's join).
   - The finish-once trigger's frozen-column list is updated.
-- **`0016_budgets_grants`:**
+- **`0019_budgets_grants`:**
   - `budgets` (team, nullable person, month, limit in micro-dollars);
   - `budget_reservations` (reserved, settled, `abandoned`; append-only after settle);
   - `grants` (jti, claims, minted at; append-only);
-  - for K-D1 B: `machine_accounts` (machine, person, uid, `sudo`).
-- **`0017_agent_sessions`:** as in the agent-sessions plan (`agent_sessions`, `agent_session_events`, `agent_session_metrics`).
+  - (`machine_accounts` for K-D1 B moved to piece 1's `0015_people_accounts`: a login and uid per person on `users`, and per machine the `sudo` grant, when a start last wrote the accounts, and when an account was locked.)
+- **`0020_agent_sessions`:** as in the agent-sessions plan (`agent_sessions`, `agent_session_events`, `agent_session_metrics`).
 - Nothing is deleted.
 
 ## Pieces
@@ -211,7 +241,7 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
    - personal principals `u-<user id>` in certificates;
    - accounts and home directories written at every start from the machine's grants;
    - the per-machine `sudo` choice;
-   - `machine_accounts` (in migration 0016, moved forward).
+   - `machine_accounts` (moved forward into its own migration, `0015_people_accounts`).
    - smoke-ssh and smoke-console updated for non-root logins.
    - Red proofs: a person without a grant has no account after a start; a revoked person's account is locked; a clone keeps no one's principal.
 2. **Transport and grants:**
@@ -270,7 +300,7 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
 
 ## Not in this plan
 
-- **Hearth-driven Claude Code and Codex threads over ACP** (D5): a later slice, through the third-party adapters `claude-agent-acp` and `codex-acp`.
+- **Hearth-driven Claude Agent and Codex threads over ACP** (D5): the [Hearth-owned provider registry and ACP adapter plan](provider-registry-acp.md) supersedes the earlier third-party-adapter choice. Its phase-0 qualification is separate from this slice; production enablement still requires the account, guest transport, gateway grant and reserve/settle budget gates.
 - **Repos, forge credentials and git tokens** (D9, slice 5).
 - **Egress settings for guests.** Guests stay without a route.
 - **Retention of usage and session content.**
@@ -282,3 +312,8 @@ Research, 2026-10-17: the Hearth code, Claude Code docs at about v2.1.296, and C
 2. K-D2 to K-D7: approved as written, 2026-10-17.
    - One refinement to K-D1 B, added after approval: accounts are also created just in time on a person's first connection to a running machine. It changes no decision; say if you want it out.
 3. Later: your OK, and your keys, for the two live runs in piece 7.
+4. **From piece 1 (2026-10-18), open:**
+   - **The certificate principal:** built as `<machine>.<login>`, not `u-<user id>` (reason under K-D1). Keep it?
+   - **R2 decided:** only the starter steers; other authorized editors read and cancel. Implemented; real-stack proof pending above.
+   - **R3 decided:** owner-only shared `verify`, explicit legacy revalidation and transactional audit. Implemented; real-stack proof pending above.
+   - **Shared state between people.** As built, nothing is shared. Homes are private (0700), each thread's worktrees are under its person's home, and a refresh or worktree removal runs as the person asking. A team directory would be a later, explicit choice.

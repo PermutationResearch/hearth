@@ -1,0 +1,29 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-native-guest-compose-20261019T052000Z/crates/hearth-control)
+error[E0308]: mismatched types
+   --> crates/hearth-control/tests/native_guest_acceptance.rs:425:13
+    |
+425 |   ) -> String {
+    |  _____________^
+426 | |     tokio::time::timeout(timeout, async {
+427 | |         loop {
+428 | |             let row = pool.get().await.unwrap().query_opt(
+...   |
+434 | |     }).await.expect("native run reaches a durable terminal state");
+    | |                                                                   - help: remove this semicolon to return this value
+435 | | }
+    | |_^ expected `String`, found `()`
+
+error[E0599]: no method named `model_config` found for struct `ApprovalUpstream` in the current scope
+   --> crates/hearth-control/tests/native_guest_acceptance.rs:97:20
+    |
+ 97 |         &[upstream.model_config(&gateway_keys)],
+    |                    ^^^^^^^^^^^^ method not found in `ApprovalUpstream`
+    |
+   ::: crates/hearth-control/tests/native_guest_acceptance/support.rs:276:1
+    |
+276 | pub(super) struct ApprovalUpstream {
+    | ---------------------------------- method `model_config` not found for this struct
+
+Some errors have detailed explanations: E0308, E0599.
+For more information about an error, try `rustc --explain E0308`.
+error: could not compile `hearth-control` (test "native_guest_acceptance") due to 2 previous errors

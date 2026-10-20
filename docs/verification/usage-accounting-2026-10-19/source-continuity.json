@@ -1,0 +1,10 @@
+{
+  "sharedMatchesFinal": true,
+  "changedFromRed": [
+    "crates/hearth-control/src/gateway_proxy/pricing.rs",
+    "crates/hearth-control/src/models.rs",
+    "crates/hearth-control/tests/usage_accounting.rs"
+  ],
+  "paths": 418,
+  "testWasAddedBeforeProductionFix": true
+}

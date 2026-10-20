@@ -85,3 +85,12 @@ describe("an agent's reply", () => {
     expect(screen.queryByRole("img")).toBeNull();
   });
 });
+
+
+it("retains an extreme numeric reply as a readable table without a chart", () => {
+  const huge = `17${"0".repeat(307)}`;
+  render(<AgentText text={`| Run | Value |\n| --- | --- |\n| first | 0 |\n| second | 1 |\n| third | ${huge} |\n| fourth | 2 |`} />);
+  expect(screen.getByRole("table").textContent).toContain(huge);
+  expect(screen.queryByRole("figure")).toBeNull();
+  expect(screen.queryByRole("img")).toBeNull();
+});

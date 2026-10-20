@@ -1,0 +1,24 @@
+{
+  "command": [
+    "/home/cno.guest/.cargo/bin/cargo",
+    "test",
+    "--release",
+    "--locked",
+    "--offline",
+    "-j1",
+    "--config",
+    "profile.release.package.hearth-control.opt-level=0",
+    "-p",
+    "hearth-control",
+    "--test",
+    "usage_accounting",
+    "--",
+    "--test-threads=1",
+    "--nocapture"
+  ],
+  "exit": 101,
+  "stop": null,
+  "seconds": 38.01341676999982,
+  "minimumVmAvailableBytes": 4469243904,
+  "sourceUnchanged": true
+}

@@ -1,0 +1,46 @@
+   Compiling hearth-host v0.1.0 (/tmp/hearth-filesystem-20261018/ownership-mutant/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 11.04s
+     Running tests/filesystem_recovery.rs (/home/cno.guest/hearth-target/release/deps/filesystem_recovery-5fdfbca81bfd3830)
+
+running 1 test
+test uncertain_helper_blocks_every_disk_writer_and_retains_evidence_after_reboot ... FAILED
+
+failures:
+
+---- uncertain_helper_blocks_every_disk_writer_and_retains_evidence_after_reboot stdout ----
+
+thread 'uncertain_helper_blocks_every_disk_writer_and_retains_evidence_after_reboot' (467961) panicked at crates/hearth-host/tests/filesystem_recovery.rs:61:5:
+assertion failed: host.start("beta").is_err()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    uncertain_helper_blocks_every_disk_writer_and_retains_evidence_after_reboot
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.06s
+
+error: test failed, to rerun pass `-p hearth-host --test filesystem_recovery`
+
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running tests/filesystem_recovery.rs (/home/cno.guest/hearth-target/release/deps/filesystem_recovery-5fdfbca81bfd3830)
+
+running 1 test
+test uncertain_helper_blocks_every_disk_writer_and_retains_evidence_after_reboot ... FAILED
+
+failures:
+
+---- uncertain_helper_blocks_every_disk_writer_and_retains_evidence_after_reboot stdout ----
+
+thread 'uncertain_helper_blocks_every_disk_writer_and_retains_evidence_after_reboot' (467992) panicked at crates/hearth-host/tests/filesystem_recovery.rs:61:5:
+assertion failed: host.start("beta").is_err()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    uncertain_helper_blocks_every_disk_writer_and_retains_evidence_after_reboot
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.07s
+
+error: test failed, to rerun pass `-p hearth-host --test filesystem_recovery`
+
+{"results": [{"label": "ownership-red", "exit": 101, "expected_exit": 101, "stop": null, "counts": [["0", "1"]], "intended": true}, {"label": "ownership-original-green", "exit": 101, "expected_exit": 0, "stop": null, "counts": [["0", "1"]], "intended": false}], "guest_min_free": 3115839488, "guest_final_free": 3117289472, "command": ["cargo", "test", "--release", "--locked", "--offline", "-j1", "-p", "hearth-host", "--test", "filesystem_recovery", "uncertain_helper_blocks_every_disk_writer_and_retains_evidence_after_reboot", "--", "--exact", "--test-threads=1"]}

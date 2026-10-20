@@ -1,0 +1,12 @@
+# Daily backups, catching up after downtime. Enable with
+# `systemctl enable --now hearth-backup.timer`.
+[Unit]
+Description=Daily Hearth backup
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

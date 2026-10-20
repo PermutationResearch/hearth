@@ -1,0 +1,205 @@
+# Hearth complete implementation and remaining work
+
+As of 2026-10-19. This is the consolidated completion checklist for the [canonical architecture](../ARCHITECTURE.md), not a claim that the product is production-verified. The [shipping roadmap](2026-10-18-shipping-and-overalls-gap-closure.md), [release finding register](../releases/readiness.md), [provider plan](provider-registry-acp.md) and [Nix build plan](nix-grpc-builds.md) retain their detailed contracts and evidence.
+
+## What complete means
+
+The finished architecture gives an authorized person a persistent development workspace whose machines survive stop/start and recoverable failures; whose threads, approvals and execution outcomes remain authoritative in PostgreSQL; whose tools and adapters execute as that person; whose model access is attributable and budgeted; and whose operator can install, update, back up, restore and diagnose the system. PostgreSQL/OptChat and ZFS/pi-durable must reconcile without automatic replay of uncertain effects.
+
+There are distinct delivery boundaries:
+
+- **Verified architecture:** all six canonical gates on real physical infrastructure, including qualified native integration, durability, isolation and recovery. A component test is narrower evidence.
+- **Installable self-hosted product:** verified supported capabilities plus images, repository/workspace journey, client access, packaging, documentation, monitoring and tested restoration. The existing shipping plan allows an earlier built-in-only preview with native providers disabled; that does not complete the full native-provider target.
+- **Managed Cloud/fleet product:** the same core plus multi-host operations, enrollment, capacity placement, maintenance, failure recovery, resource metering and operational/commercial systems. A single-host preview does not complete this boundary.
+- **Optional expansion:** additional guest platforms, browser editor, public ingress, cache/mirror/extension features and memory optimizations. These have their own gates and do not precede the infrastructure proof.
+
+No honest overall completion percentage follows from the current test counts. Existing evidence covers different snapshots, feature sets, profiles and platforms. Remaining implementation, integration, qualification and infrastructure dependencies are listed separately below.
+
+## What already exists
+
+These capabilities should be preserved and completed rather than rebuilt:
+
+- Rust host lifecycle code for create/start/stop/resize/clone/delete, ZFS disks, identity/account reconciliation and operation recovery.
+- PostgreSQL-backed identity/authorization, short-lived machine/person certificates, audit, thread journal, approvals, leases/fencing, routines, tasks, teammates and AHP clients.
+- OptChat's binary summary tree, persisted view, zoom and bounded context; memory is implemented, not merely an idea to import from UniiChat.
+- CLI and web console with machine/thread flows, approvals, changes, reconnect and live telemetry.
+- Typed provider registry, immutable bindings, ACP client, Hearth-owned Codex/Claude adapters, signed guest supervision and cleanup/approval persistence components. Native providers remain disabled.
+- Gateway grants, attribution, reserve/settle accounting, usage metering and proxy components.
+- P0 fixes and a separate-kernel filesystem-helper boundary in source, with scoped fixture checks and mutation evidence.
+- Pinned Nix/operator flake tooling and build fixtures; this is evaluation evidence, not a successful remote image build.
+- Optional Warfare device-key code and packaging; hardware qualification is separate from software-signer checks.
+
+Recorded evidence worth retaining:
+
+| Recorded result | What it establishes | What it does not establish |
+|---|---|---|
+| [Live-data functional acceptance](../experiments/live-data-verification-2026-10-18/README.md) | Actual service/PostgreSQL/login/browser usage, context/compaction and streamed-progress flows on desktop/phone; selected functional suites | Fully optimized release, native integration, physical host or complete current-source qualification |
+| [Account cutover](../experiments/account-cutover-verification-2026-10-18/README.md) | Tested Ubuntu/NixOS guest personal accounts, certificates, starter-only approvals and thread/teammate/console flows | Arbitrary legacy data migration, all guest platforms, native/gateway recovery or new filesystem-appliance acceptance |
+| [P0 findings and checks](../verification/p0-2026-10-18/README.md) | Scoped authorization, lifecycle, admission, cancellation, uncertainty, browser-state and dependency corrections | A combined optimized final candidate or all remaining security/operational gates |
+| [Filesystem boundary](../verification/guest-filesystem-2026-10-18/README.md) | Frozen host-only candidate:110 Rust tests, strict host Clippy,10 controller fixtures and isolated guard mutation proofs | Actual libguestfs/KVM appliance, jailed guest boot, or physical x86_64 qualification |
+| [Native components](../experiments/provider-registry-verification-2026-10-18/production-acceptance/2026-10-19/README.md) | Recorded ACP, supervision, accounting, native adapter and managed cleanup checks within their scopes | A passing complete native person/guest/gateway/recovery composition |
+| [Latest native composition](../experiments/provider-registry-verification-2026-10-18/production-acceptance/2026-10-19/guest-composition/README.md) | Retained failed root admission, artifact/certificate boundary checks, diagnostic measurements and complete owned-fixture cleanup | Successful model requests/accounting/recovery; the last warm attempt aborted before certificate/vendor execution |
+
+These recorded passes are not reruns in this consolidation. Later source changes require applicability review. Do not add overlapping test counts into a single product-completion total.
+
+## Complete work inventory
+
+Statuses describe implementation plus proof. **Partial** means some real source exists but the complete behavior is unfinished/unqualified. **Functional pass** is a bounded recorded pass. **Planned** means no sufficient delivered implementation is established. **Blocked** names an external/environment prerequisite, not a missing authorization for all already-scoped source work.
+
+| ID / workstream | Existing position | Remaining implementation / integration | Required completion proof |
+|---|---|---|---|
+| C01 Verification environment and candidate | Blocked for local runtime work; shared dirty checkout and several frozen component candidates | Recover measured capacity without deleting preserved data; coordinate VM ownership; capture intended tracked/untracked source, locks, migrations, binaries/images and configurations in one immutable candidate | At least4GiB operating floor and an explicit peak budget; substantial image work targets8GiB plus peak needs; source/artifact continuity and exact platform evidence |
+| C02 Physical infrastructure foundation | Development/fixture evidence; physical NixOS qualification open | Provision the explicitly approved physical NixOS/KVM/Firecracker/ZFS environment and its isolated test storage | Actual guest creation/boot, flushed data, stop/start, controlled host reboot and declared crash/reconciliation tests; committed bytes and identity preserved |
+| C03 Host supervisor and isolation | Partial; lifecycle and recovery code plus host fixtures | Qualify separate-kernel filesystem appliance, trusted worker and sandbox prerequisites; finish real jailer/privilege/device/cgroup/TAP enforcement, lifecycle reconciliation and resource/health enforcement | Real import/create/start/stop/resize/clone and injected failures, one writer, independent clone identity/writes, no parser fallback, bounded cleanup and network denials |
+| C04 Identity and authorization | Functional account-cutover pass; newer P0 fixes have narrower fixture proof | Requalify person accounts through the appliance; complete legacy `/root` workspace migration and historical grant audit; close applicable membership/name-allocation/issuer issues | Correct initiating UID on shared machines, wrong-person/machine/expired certificate denial, live revoke/cancel/approve checks, owner-only verification, no ambient agent root |
+| C05 Durable threads, AHP/vsock and ZFS state | PostgreSQL journal/OptChat/AHP implemented; canonical transport/storage integration unqualified | Add/finish production machine-bound vsock execution; define and implement qualified pi-durable state references, checkpoint publication and cross-store reconciliation; bind activity/process leases and epochs | Restart/reconnect at each boundary, same committed history, stale runner/approval refusal, no blind replay, no idle stop during guest work/model wait/cleanup, consistent PostgreSQL/ZFS recovery |
+| C06 OptChat correctness and long-thread behavior | Implemented pure core and PostgreSQL store with recorded conformance/prefix/reload tests | Qualify full-platform/concurrent budget admission and real provider cost disposition; qualify long-running stores and restored views; keep summaries subordinate to the authoritative log | Stable rendered bytes across restore, bounded views and actual token admission, retained source/provenance, safe fallback and accounted compressor cost; optional background/cache optimization follows benchmarks |
+| C07 Keyless gateway and accounting | Partial integration; grants/accounting/proxy/meter components have recorded tests | Complete production ingress binding to real machine/person/thread/run, route/policy checks and revocation; resolve applicable usage arithmetic/budget issues | Real guest traffic, concurrent reserve/settle/exhaustion, denied forged/expired/revoked grants, exact public/ledger settlement, explicit unknown/error states, no upstream secrets in guests |
+| C08 Codex native provider | Adapter, registry binding and root-managed components exist; complete composition RED | Resolve measured root-admission failure within required bounds; wire the real transport, durable approvals, exact execution effect and configured verification through the production path | Actual guest permission/effect/accounting/cancellation/disconnect/control-restart suite; no duplicate effect/charge, authenticated cleanup, same AHP/browser/CLI replay and unsupported capabilities kept disabled |
+| C09 Claude native provider | SDK adapter and selected managed cleanup cases pass; production integration unqualified | Complete the same production path after Codex; qualify native interception, inherited policy/config rejection and hidden/background activity coverage | Real guest SDK effect/approval/gateway/recovery/cancellation tests with full descendant cleanup and exact authority; per-provider image/OS/architecture proof |
+| C10 Native recovery and installed packaging | Durable session/receipt/decision components; exact native resume unsupported in current profile | Complete checkpoint/decision/receipt integration, conservative reconciliation and installed offline runtime packaging; declare system-bus/runtime prerequisites and rollback | Failure before/after approval, grant, effect, result publication and checkpoint; revoked access and late events fenced; independent provider/version rollout/rollback; exact native resume stays unavailable until separately proved |
+| C11 Reproducible images and remote Nix | Blocked on dedicated-builder access; client/plugin pins and evaluation exist | Prove pinned binary/ABI compatibility, mTLS roles, signing, closure retention/GC, complete offline devShell export; implement immutable-source build manifests and receiver staging | Dedicated remote build -> verified signed transfer -> import -> real rootfs/kernel boot -> persistence/clone; last-good images survive builder outage; guest image lock preserved |
+| C12 Repository launch and prebuilds | Ordinary machine tools/worktrees exist; one-click brokered repository/prebuild path incomplete | Permission-checked forge broker, exact-ref checkout, isolated dependency installation/package access, durable team-scoped build jobs/artifacts and private prebuild publication | New user opens authorized private repo/ref and runs its checks; unauthorized/cross-team requests denied; no durable forge secrets in guests; retry/GC/interruption/clone tests |
+| C13 Client/developer journey | CLI/web/AHP and live-data/account flows have bounded passes; 2026-10-20: native console projections, permission routes and approval panel built (190/190 console tests), CLI terminal escaping (A24), modal mobile sheets (A20) | Complete actual native journal projections, supported SSH/VS Code/browser terminal and scoped app-preview journey; real-browser qualification of newer auth/revocation/render/mobile changes | Login -> create/open repo -> connect -> agent edit -> exact approval -> independent verify -> reconnect/share/revoke -> stop/start, on claimed desktop/phone/client matrix |
+| C14 Recovery, audit, backup and operations | Recovery components and append-only audit exist; 2026-10-20: encrypted, hash-checked backup and empty-target restore scripts with a 16-check round trip on disposable pools ([runbook](../operations/backup-and-restore.md)); scheduling, off-host transfer, monitoring and physical-host drills unqualified | Off-host encrypted backups, PostgreSQL/ZFS consistent references, key/config recovery, clean-host restore, monitoring/alerts and install/upgrade/rollback/incident runbooks | Inject host/control/guest failures, audit-integrity checks under declared threat model, restore names/identities/permissions/files/threads/ledger on clean host, measured recovery and resource bounds |
+| C15 Security backlog and final qualification | R1–R17 verified in scoped fixtures; 2026-10-20: A01–A08, A16, A17, A20–A25 and L01–L03 fixed or verified with RED/GREEN evidence, strict workspace Clippy clean, full workspace tests run; final-candidate and real-browser qualification remain | Disposition every applicable finding/advisory on the final source; complete safe editing/worktree/dispatch/identity/model/CLI boundaries; preserve or disable unsupported paths explicitly | Whole intended optimized Linux workspace, lint, console/adapter checks, fresh/populated upgrade DBs, real guest/browser failure matrix; no applicable unresolved release blocker |
+| C16 Installable OSS distribution | Component binaries/images/scripts exist; full distribution incomplete | Product license decision, notices/provenance, pinned artifacts/signatures, supported version matrix, operator-friendly deployment and updates; coherent migration/rollback safeguards | Independent operator clean install, populated upgrade and restore, end-to-end pilot and evidence packet; separate explicit release authorization |
+| C17 Managed Cloud and fleet | Multi-host records/design exist; fleet/commercial completeness not established | Secure host enrollment, placement/capacity reservations, drain/maintenance, verified stopped-disk relocation, one writable owner, HA/failover; resource metering/quotas and commercial operations | Multi-host disconnect/failure/DB failover drills, coherent backup recovery, measured CPU/RAM/I/O/storage/egress unit economics, billing correctness and capacity limits before any price promise |
+| C18 Optional device keys and broader features | Warfare code/software tests/package exist; other expansion varies | Hardware Secure Enclave signing/persistence/authentication/cancel/locked-device/SSH-forwarding qualification; demand-led extra guests, browser editor, public app ingress, package/forge caches, launcher extension and checkpoint branches | Separate hardware/platform/feature matrices; no inference from boot-only, software-signer or one-platform tests |
+
+C03–C15 are not all green merely because their source exists. Conversely, their recorded component passes are not work to reimplement. C08 and C09 must be independently enabled only after their own acceptance; a successful Claude cleanup fixture does not clear Codex or either provider's whole-stack gate.
+
+## Remaining security/robustness register
+
+The [readiness register](../releases/readiness.md) is the detailed source of finding dispositions. This consolidation does not represent every historical issue as a freshly reproduced current defect. Each remaining applicable row needs implementation or evidence of exclusion and a verification result:
+
+- **Host/platform:** actual filesystem appliance and jailed KVM/ZFS/cgroup/device/TAP qualification; bounded diagnostics; real lifecycle, clone and cleanup fault tests.
+- **Execution/data races:** teammate dispatch reservation, version-checked atomic editing, replacement modes/symlinks, worktree-removal reservation and locked teammate partial updates (A02–A06).
+- **Identity/access:** historical `/root` migration and grant audit, transactional membership/grants, Unix-name collision handling, issuer compatibility, email lookup disclosure and real-browser auth/revocation (A01, A07–A08, A14–A17).
+- **Model/memory/accounting:** compressor budget admission, malformed usage arithmetic, private Responses continuation state and explicit truncated-response/tool admission policy (A21–A23, A25).
+- **Clients:** mobile focus/inertness, human-readable CLI control-sequence escaping and authenticated browser cache/reopen behavior (A20, A24 and R17). Arbitrary active HTML remains disabled unless separately qualified.
+- **Dependencies:** the recorded applied decoder patch cleared its finding; RSA advisory/private-operation reachability and paste maintenance disposition remain explicit. Refresh scans against the final lockfiles; do not call a failed advisory scan passed.
+- **Optional-library findings:** lazy MCP filtering/pagination/detached reconciliation (L01–L03) require call-path reachability disposition before any affected capability is enabled.
+
+An internal priority label is not a waiver of an applicable authorization, isolation, durability or accounting requirement. Do not weaken a guard or mark uncertain cleanup successful to obtain a pass.
+
+## Execution order and next action
+
+Environment/candidate preparation enables the work; it is not an alternative to the user's sequential architecture gates:
+
+1. **Prepare evidence and capacity (C01).** Coordinate shared resources and freeze the intended candidate. Do not allocate under the operating floors.
+2. **Prove physical infrastructure (C02), then the full supervisor/isolation contract (C03).** Actual NixOS + KVM + Firecracker + persistent ZFS is the next architecture milestone. Its early crash tests do not substitute for later whole-stack recovery/restore.
+3. **Finish identity (C04), then durable AHP/vsock execution and PostgreSQL/ZFS reconciliation (C05–C06).** Keep the initiating person and one authoritative journal throughout.
+4. **Prove the attributed gateway (C07), then complete Codex, Claude and installed recovery/packaging (C08–C10).** Leaf/source diagnostics can continue with appropriate resources; no higher architecture gate is claimed passed before its prerequisites.
+5. **Complete whole-stack failure, audit, restore and benchmark acceptance (C14–C15).** Packaging prerequisites and image artifacts may need implementation earlier, but qualification follows the dependency order.
+6. **Finish images, repository/prebuild launch, clients and OSS distribution (C11–C13, C16)** as their dependencies permit; run the whole user/operator journey on the final candidate. Native-complete and built-in-only previews must advertise their actual support boundary.
+7. **Deliver managed fleet/cloud operations (C17), then optional expansion (C18).** Price decisions follow measured economics in a separate business document.
+
+The exact next runnable architecture proof requires an approved physical NixOS/KVM/ZFS host and scoped access, sufficient capacity, the intended compatible image and installed filesystem-appliance prerequisites. The dedicated Nix builder is a separate role and access gate; do not assume that authorizing the runtime host authorizes builder use, or vice versa. No fcnest builder fallback is allowed.
+
+Current read-only environment observation during this consolidation: Mac available storage was1,268,609,024 bytes (1.18GiB), below the4GiB operating floor. No build, guest, installation, reboot, cleanup or paid call was started. Last native-attempt failures and cleanup remain recorded, not cleared by this planning pass.
+
+### Lifecycle acceptance harness progress
+
+The [resource-safety proof](../verification/lifecycle-smoke-2026-10-19/README.md)
+closes a scoped harness gap: fresh resource claims, identity/GUID checks,
+interrupted cleanup, outstanding filesystem-helper intent preservation,
+capacity admission and five-minute fixture certificates now have 22 passing
+command-fixture checks plus isolated baseline/guard RED proofs. These are not
+physical host, per-person login or native-provider passes. Full ShellCheck retains
+seven pre-existing informational findings. A later observation found about13GiB
+Mac free and fcnest stopped; this chat started the existing VM under prior user
+authorization after P0 confirmed its hold. The cause of reclaimed storage was
+not established. Capacity must be measured for each new job.
+
+### OptChat journal spike progress
+
+The [OptChat durability spike](../verification/optchat-durability-2026-10-19/README.md)
+uses the existing PostgreSQL journal/tree and closes reproduced mixed-snapshot
+reads, missing interrupted-summary lifecycle outcomes and per-summary token-budget
+admission. Five new Linux/PostgreSQL cases pass; historical zoom has an isolated
+intended-assertion RED proof. Existing thread/tool/core tests and final-budget
+thread/ancestor regressions pass in their recorded scopes. Strict Clippy then
+failed on ten existing findings outside this slice (cleared 2026-10-20). No guest-local authority or
+new UX was introduced. Real physical guest stop/start, process crashes, cross-store
+restore, native integration and measured provider cost/cache behavior remain open;
+C05/C06 are not production-verified by these component passes.
+
+### Usage arithmetic and admission progress
+
+The [A22 accounting proof](../verification/usage-accounting-2026-10-19/README.md)
+reproduces signed token wrap, saturated price products and contradictory cached
+input, including a real temporary SSH-tool effect on the original source.
+Checked normalization now rejects those reports before assistant/tool admission;
+unknown ledger cost and gateway retention semantics are preserved. The final
+frozen Linux component candidate passes100 tests across nine nonzero suites,
+including the prior OptChat spike, actual PostgreSQL accounting and scoped signed
+ingress checks. Strict Clippy then failed on ten existing findings outside this
+slice (cleared 2026-10-20). C07/C15 remain incomplete pending their other findings and real-stack
+qualification; these component results do not enable native providers or release.
+
+### Progress 2026-10-20 (Claude Code, continuing the 10-19 Codex goal)
+
+Every change below is uncommitted in the working tree, with evidence under
+`docs/verification/*-2026-10-20/`. All runs were on aarch64 `fcnest`: component
+and fixture evidence, not physical-host qualification.
+
+| Area | Done | Evidence |
+|---|---|---|
+| A24 CLI output | One terminal boundary for every human print; JSON escapes DEL/C1 | 5 RED → crate 29/29 |
+| A25 truncated replies | Cut-off calls never admitted; cut-off answers marked; empty ones fail | 3 RED → GREEN + 59 regressions |
+| A23 Responses state | Reasoning items kept outside the journal (migration 25), replayed within the run | mutant RED → GREEN |
+| A02, A03, A05, A07 races | Shared teammate reservation; edit lock; worktree removal reservation (migration 26); grant under membership lock | RED on the original → GREEN |
+| A01, A04, A06, A08 | Already fixed in the tree; tests confirmed by mutants | mutants RED |
+| A16, A17 identity | Issuer verbatim; authorize before resolving an email | RED → GREEN |
+| A20 mobile sheets | Modal drawer and changes panel on small screens | RED → GREEN (jsdom) |
+| L01–L03 lifted library | Lazy MCP filters and pagination; detached reconciliation gate | RED → GREEN |
+| C13 native console | Native projections, permission routes, approval panel | 10 failing tests → 190/190 |
+| C14 backup/restore | `hearth-backup.sh`, `hearth-restore.sh`, `smoke-backup.sh` | 16/16 |
+| C15 lint | Strict workspace Clippy, all targets: 0 findings (was 10 + 15 more found) | `cargo clippy -D warnings` |
+| Tests | Full workspace: 874 passed, 1 failed (a Warfare upgrade test written before migrations 23–24; fixed) | first full run |
+| Defect 5 / C14 integrity | Runtime role, audit and journal hash chains (migration 27), anchors in backup manifests | 5 mutants RED; [evidence](../verification/integrity-and-roles-2026-10-20/README.md) |
+| C14 recovery | Snapshots, off-host replication, WAL + base backups + PITR, append-only off-host copies, systemd timers | smokes 16/13/7/19; [evidence](../verification/recovery-infrastructure-2026-10-20/README.md) |
+| C17 placement, quotas, HA | Migrations 28–29; capacity placement, quotas, multi-instance relay, leases, locks, CA check, graceful hand-off | 15 mutants RED; [evidence](../verification/placement-and-multi-instance-2026-10-20/README.md) |
+| Clients | Browser terminal, installable web app | 7 mutants RED; CSP checked in Chromium; [evidence](../verification/terminal-and-app-2026-10-20/README.md) |
+| C02 host config, C05 vsock, pi-durable | `deploy/nixos` modules (evaluated), vsock device + relay + `guest_route`, pi-durable references (migration 30) | [evidence](../verification/nixos-durable-vsock-2026-10-20/README.md) |
+| C17 billing | Usage samples (migration 31), monthly statements | 3 mutants RED; [evidence](../verification/billing-2026-10-20/README.md) |
+| C06 OptChat on the journal | Memory log rebuilt from the journal; summary provenance (migration 32); audited check/restore CLI; restart (SIGKILL), interrupted call, stop/start cases; view sent as 4-line cache blocks | 7 mutants RED; [evidence](../verification/optchat-journal-2026-10-20/README.md) |
+| C06 background compaction | Opt-in, lease-free, superseded by any turn, settled on restart; M2: no waits, one extra call | 5 mutants RED; [evidence](../verification/background-compaction-2026-10-20/README.md) |
+| Provider stops | `insufficient_system_resource`, `aborted` and `content_filter` no longer pass as complete replies | 8 mutants RED; [evidence](../verification/finish-reasons-2026-10-20/README.md) |
+| Real-stack gate prep | Host spec, read-only preflight, connection plan; fcnest cannot run it (systemd 255 lacks `PrivatePIDs`) | [evidence](../verification/real-stack-gate-2026-10-20/README.md), [host](../operations/real-stack-host.md) |
+
+Still open and why:
+
+- **Needs hardware or access the session does not have.**
+  - **The physical host (C02)** and everything gated on it:
+    - the jailer and appliance (C03);
+    - booting with the vsock device;
+    - a second host for replication and the host route;
+    - the C17 fleet;
+    - a real machine stop/start.
+  - **The dedicated Nix builder (C11).**
+  - **Why not in fcnest.** The owner chose an x86_64 host and will supply
+    it. fcnest cannot run the gate however it is provisioned: systemd 255
+    has no `PrivatePIDs=`, and it has 1.5 GiB free and 2.5 GiB RAM.
+  - **A real provider's prompt-cache reads.** These need a provider key;
+    none is in a documented location.
+- **Needs an owner decision:** C16 license; C08 bundle verification strategy if the physical host still misses the admission bounds ([assessment](../experiments/provider-registry-verification-2026-10-18/production-acceptance/2026-10-19/guest-composition/README.md#assessment-2026-10-20-no-new-attempt)); hosted pricing (C17).
+- **Needs real providers:** C08/C09 end-to-end runs (provider credentials, a guest that admits within bounds).
+- **Not started:** C12 repository launch and prebuilds (forge broker, prebuild jobs); C18 optional expansion.
+- **Remaining in C14/C15:** monitoring and alerting, upgrade/rollback runbooks (rolling upgrades across schema versions are not supported); final frozen-candidate qualification and real-browser checks.
+- **Not built:** a native mobile app (no Xcode or Android SDK here), invoices and payments, a desired-state reconciler. (Background compaction and summary provenance were built on 2026-10-20; see above.)
+
+## Definition of finished and evidence to close a row
+
+For each row retain: exact source/artifact/configuration identity; named host/OS/architecture; implemented behavior; nonzero tests and realistic smoke/failure/restore results; skipped/failed/aborted checks; remaining limitations; cleanup and recovery evidence; and the authorized support/rollout boundary. Reuse old evidence only when source/dependency applicability is established. Test records from uncombined candidates do not establish one final release artifact.
+
+Full completion requires the agreed core architecture and selected product boundary to work end to end for both users and operators. It includes failure and restoration behavior, not only a happy-path demo. Existing commits/releases/native enablement remain blocked; Nix remains blocked on dedicated-builder access. This checklist authorizes documentation and planning only, not every future implementation or operational action it lists.
+
+## UniiChat follow-up
+
+UniiChat is a memory/interaction reference, not a replacement platform or completed Hearth requirement. Hearth already has hierarchical OptChat memory, zoom, persisted views and a128,000-byte default view. After the foundation, benchmark background compaction, separate compactor views and cache-prefix request coordination against the existing implementation. Measure retrieval quality, restored-view stability, actual provider cache usage, end-to-end latency and total summarizer/turn costs. Keep projects/persons/threads scoped; preserve PostgreSQL authority, approvals, gateway accounting and conservative recovery. Imported conversations and automatic optimization remain optional separately scoped work.
+
+## Review performed for this overview
+
+Inspected the canonical architecture, current worktree/file inventory, shipping plan, readiness findings, P0/filesystem evidence, provider/Nix plans, native composition report, live-data/account-cutover records and Warfare verification requirements. This is a documentation/status review, not a fresh security audit, complete source audit, platform qualification or rerun of their suites. No release authorization or calendar/completion-percentage estimate is inferred.

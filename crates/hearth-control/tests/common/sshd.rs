@@ -45,6 +45,9 @@ impl TestSshd {
             .local_addr()
             .unwrap()
             .port();
+        // MaxStartups: tests open many connections at once. OpenSSH's
+        // default (10:30:100) drops some once ten are still authenticating,
+        // which made the concurrent-edit test fail at random.
         let config = dir.0.join("sshd_config");
         std::fs::write(
             &config,
@@ -52,7 +55,8 @@ impl TestSshd {
                 "Port {port}\nListenAddress 127.0.0.1\nHostKey {host}\nPidFile {dir}/sshd.pid\n\
                  TrustedUserCAKeys {ca}\nAuthorizedPrincipalsFile {principals}\n\
                  AuthorizedKeysFile none\nPubkeyAuthentication yes\nPasswordAuthentication no\n\
-                 KbdInteractiveAuthentication no\nUsePAM no\nStrictModes no\nLogLevel ERROR\n",
+                 KbdInteractiveAuthentication no\nUsePAM no\nStrictModes no\nLogLevel ERROR\n\
+                 MaxStartups 64:30:128\n",
                 host = host.display(),
                 dir = dir.0.display(),
                 ca = ca_public_key.display(),
@@ -93,10 +97,19 @@ impl TestSshd {
         }
     }
 
-    /// Accept certificates for `principal` (the machine's name on its host).
-    pub fn allow(&self, principal: &str) {
+    /// Accept certificates for the test people on this machine (named by its
+    /// host name): one principal per person, `<machine>.<login>`, as a real
+    /// machine's principals files do. Their logins come from their emails.
+    pub fn allow(&self, host_machine_name: &str) {
         let mut file = std::fs::File::create(&self.principals).unwrap();
-        writeln!(file, "{principal}").unwrap();
+        for login in ["alice", "bob", "carol", "dave"] {
+            writeln!(
+                file,
+                "{}",
+                hearth_control::people::principal(host_machine_name, login)
+            )
+            .unwrap();
+        }
     }
 
     /// The thread's working directory, on the "machine".

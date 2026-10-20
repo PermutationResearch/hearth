@@ -1,0 +1,14 @@
+
+thread 'production_guest_native_approval_accounting_and_recovery' (2273424) panicked at crates/hearth-control/tests/native_guest_acceptance.rs:430:6:
+native once-only approval request arrives: Elapsed(())
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+   1: core::panicking::panic_fmt
+   2: core::result::unwrap_failed
+   3: native_guest_acceptance::wait_for_permission::{closure#0}
+   4: native_guest_acceptance::production_guest_native_approval_accounting_and_recovery::{closure#0}::{closure#0}
+   5: native_guest_acceptance::production_guest_native_approval_accounting_and_recovery::{closure#0}
+   6: <tokio::runtime::park::CachedParkThread>::block_on::<core::pin::Pin<&mut dyn core::future::future::Future<Output = ()>>>
+   7: <tokio::runtime::runtime::Runtime>::block_on::<core::pin::Pin<&mut dyn core::future::future::Future<Output = ()>>>
+   8: <native_guest_acceptance::production_guest_native_approval_accounting_and_recovery::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.

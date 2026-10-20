@@ -1,0 +1,12 @@
+
+thread 'production_guest_native_approval_accounting_and_recovery' (1185682) panicked at crates/hearth-control/tests/native_guest_acceptance.rs:70:13:
+called `Result::unwrap()` on an `Err` value: Error { kind: Db, cause: Some(DbError { severity: "ERROR", parsed_severity: Some(Error), code: SqlState(E23514), message: "new row for relation \"machines\" violates check constraint \"machines_host_machine_name_check\"", detail: Some("Failing row contains (df89673e-d065-4be0-9919-10f557d5c04e, 2832ea2b-a45d-4fa7-b073-c6eb1c926f4f, native-guest, c5fd36d4-ceed-427d-9fad-6fa9e9b0f126, m-native-proof, hearth-native-acceptance, 2, 1100, null, running, null, 172.30.0.6, ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAGqi4cP2rUut8lQYJWIzdstIG34..., 30, null, null, 2026-10-19 05:37:39.051415+00, null, null)."), hint: None, position: None, where_: None, schema: Some("public"), table: Some("machines"), column: None, datatype: None, constraint: Some("machines_host_machine_name_check"), file: Some("execMain.c"), line: Some(2109), routine: Some("ExecConstraints") }) }
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+   1: core::panicking::panic_fmt
+   2: core::result::unwrap_failed
+   3: native_guest_acceptance::production_guest_native_approval_accounting_and_recovery::{closure#0}
+   4: <tokio::runtime::park::CachedParkThread>::block_on::<core::pin::Pin<&mut dyn core::future::future::Future<Output = ()>>>
+   5: <tokio::runtime::runtime::Runtime>::block_on::<core::pin::Pin<&mut dyn core::future::future::Future<Output = ()>>>
+   6: <native_guest_acceptance::production_guest_native_approval_accounting_and_recovery::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.

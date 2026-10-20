@@ -24,12 +24,12 @@ use tokio::net::TcpStream;
 
 use crate::Error;
 use crate::auth::{Auth, Finished, IdentityProvider, SessionKind, csrf_token};
-use crate::authz::{MachineRole, TeamRole};
+use crate::authz::{Action, MachineRole, TeamRole};
 use crate::console::Console;
 use crate::hostrpc::HostRpc;
 use crate::principal::Principal;
 use crate::secret::constant_time_eq;
-use crate::service::{AuditFilter, Control, MachineResize, NewMachine};
+use crate::service::{AuditFilter, Control, EmailScope, MachineResize, NewMachine};
 use crate::service::{IssuedCertificate, TunnelTicket};
 use crate::threads::{
     Live, MachineAccess, NewAsk, NewRoutine, NewTeammate, NewThread, RoutineChange, TeammateChange,
@@ -51,6 +51,8 @@ pub struct Web {
     /// Mark the session cookie `Secure` (public_url is https).
     pub secure_cookies: bool,
     pub console: Console,
+    /// The bearer token `/metrics` requires; `None` leaves it unserved.
+    pub metrics_token: Option<String>,
 }
 
 impl Web {
@@ -61,11 +63,13 @@ impl Web {
             origin: url.origin().ascii_serialization(),
             secure_cookies: url.scheme() == "https",
             console,
+            metrics_token: None,
         })
     }
 }
 
 pub const SESSION_COOKIE: &str = "hearth_session";
+const LOGIN_STATE_COOKIE: &str = "hearth_login_state";
 pub const CSRF_HEADER: &str = "x-hearth-csrf";
 
 type Shared<R, P> = State<Arc<App<R, P>>>;
@@ -112,11 +116,15 @@ type ApiResult<T> = Result<T, ApiError>;
 
 pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<R, P>>) -> Router {
     Router::new()
+        .route("/healthz", get(healthz))
+        .route("/readyz", get(readyz::<R, P>))
+        .route("/metrics", get(metrics::<R, P>))
         .route("/auth/login", get(login::<R, P>))
         .route("/auth/callback", get(callback::<R, P>))
         .route("/auth/token", post(token::<R, P>))
         .route("/auth/logout", post(logout::<R, P>))
         .route("/api/v1/me", get(me::<R, P>))
+        .route("/api/v1/usage", get(usage::<R, P>))
         .route(
             "/api/v1/teams",
             get(teams::<R, P>).post(create_team::<R, P>),
@@ -126,6 +134,13 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             get(list_members::<R, P>).post(add_member::<R, P>),
         )
         .route(
+            "/api/v1/teams/{team}/quota",
+            get(team_quota::<R, P>).put(set_team_quota::<R, P>),
+        )
+        .route("/api/v1/hosts/capacity", get(host_capacities::<R, P>))
+        .route("/api/v1/teams/{team}/billing", get(team_billing::<R, P>))
+        .route("/api/v1/billing", get(all_billing::<R, P>))
+        .route(
             "/api/v1/teams/{team}/members/{email}",
             patch(set_member_role::<R, P>).delete(remove_member::<R, P>),
         )
@@ -134,18 +149,38 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             get(list_grants::<R, P>),
         )
         .route(
+            "/api/v1/teams/{team}/machines/{machine}/accounts",
+            get(list_accounts::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/accounts/{login}",
+            patch(set_account::<R, P>),
+        )
+        .route(
             "/api/v1/me/sessions",
             get(my_sessions::<R, P>).delete(revoke_other_sessions::<R, P>),
         )
         .route("/api/v1/me/sessions/{id}", delete(revoke_session::<R, P>))
         .route("/api/v1/renders/{id}", get(show_render::<R, P>))
         .route("/api/v1/models", get(list_models::<R, P>))
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/providers",
+            get(list_providers::<R, P>),
+        )
         .route("/api/v1/me/notifications", get(my_notifications::<R, P>))
         .route(
             "/api/v1/me/notifications/read",
             post(read_notifications::<R, P>),
         )
         .route("/api/v1/me/certificates", get(my_certificates::<R, P>))
+        .route(
+            "/api/v1/me/warfare/keys",
+            get(warfare_keys::<R, P>).post(register_warfare_key::<R, P>),
+        )
+        .route(
+            "/api/v1/me/warfare/keys/{id}",
+            delete(revoke_warfare_key::<R, P>),
+        )
         .route("/api/v1/images", get(images::<R, P>))
         .route("/api/v1/teams/{team}/audit", get(audit::<R, P>))
         .route(
@@ -177,6 +212,22 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .route(
             "/api/v1/teams/{team}/machines/{machine}/tunnel",
             get(tunnel::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/terminal",
+            get(terminal::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/durable",
+            get(list_durable::<R, P>).post(record_durable::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/durable/{id}",
+            delete(remove_durable::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/durable/{id}/check",
+            post(check_durable::<R, P>),
         )
         .route(
             "/api/v1/teams/{team}/machines/{machine}/ssh-cert",
@@ -213,6 +264,18 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .route(
             "/api/v1/threads/{id}/tool-calls/{call}/deny",
             post(deny_tool::<R, P>),
+        )
+        .route(
+            "/api/v1/threads/{id}/provider-permissions",
+            get(provider_permissions::<R, P>),
+        )
+        .route(
+            "/api/v1/threads/{id}/provider-permissions/{permission}/approve",
+            post(approve_provider_permission::<R, P>),
+        )
+        .route(
+            "/api/v1/threads/{id}/provider-permissions/{permission}/deny",
+            post(deny_provider_permission::<R, P>),
         )
         .route(
             "/api/v1/teams/{team}/machines/{machine}/ahp",
@@ -342,6 +405,22 @@ fn session_cookie(headers: &HeaderMap) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
+/// Reject ambiguous duplicate bindings rather than picking one cookie's scope.
+fn login_state_cookie(headers: &HeaderMap) -> Option<String> {
+    let mut bindings = headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(';'))
+        .filter_map(|pair| pair.trim().split_once('='))
+        .filter(|(name, _)| *name == LOGIN_STATE_COOKIE);
+    let (_, value) = bindings.next()?;
+    if value.is_empty() || bindings.next().is_some() {
+        return None;
+    }
+    Some(value.to_owned())
+}
+
 /// The caller's session token and the kind it must be.
 fn credential(headers: &HeaderMap) -> Option<(String, SessionKind)> {
     match bearer(headers) {
@@ -431,12 +510,25 @@ async fn callback<R: HostRpc, P: IdentityProvider>(
     let agent = headers
         .get(header::USER_AGENT)
         .and_then(|v| v.to_str().ok());
-    match app.auth.finish_login(&state, &code, agent).await {
+    let browser_state = login_state_cookie(&headers);
+    match app
+        .auth
+        .finish_login(&state, &code, agent, browser_state.as_deref())
+        .await
+    {
         Ok(Finished::Cli { redirect }) => Redirect::to(&redirect).into_response(),
         Ok(Finished::Web { session, return_to }) => {
             let cookie =
                 session_cookie_header(&app.web, &session.token, app.auth.session_seconds());
-            ([(header::SET_COOKIE, cookie)], Redirect::to(&return_to)).into_response()
+            let mut response =
+                ([(header::SET_COOKIE, cookie)], Redirect::to(&return_to)).into_response();
+            response.headers_mut().append(
+                header::SET_COOKIE,
+                login_state_cookie_header(&app.web, "", 0)
+                    .parse()
+                    .expect("valid login cookie header"),
+            );
+            response
         }
         Err(err) => text(
             StatusCode::BAD_REQUEST,
@@ -486,12 +578,14 @@ struct WebLoginQuery {
 async fn web_login<R: HostRpc, P: IdentityProvider>(
     State(app): Shared<R, P>,
     Query(q): Query<WebLoginQuery>,
-) -> ApiResult<Redirect> {
-    let url = app
+) -> ApiResult<Response> {
+    let (url, state) = app
         .auth
         .start_web_login(q.return_to.as_deref().unwrap_or("/"))
         .await?;
-    Ok(Redirect::to(&url))
+    let cookie =
+        login_state_cookie_header(&app.web, &state, i64::from(crate::auth::LOGIN_MINUTES) * 60);
+    Ok(([(header::SET_COOKIE, cookie)], Redirect::to(&url)).into_response())
 }
 
 /// Revoke the browser session and clear the cookie. Reaching here already
@@ -523,6 +617,13 @@ async fn csrf<R: HostRpc, P: IdentityProvider>(
 fn session_cookie_header(web: &Web, token: &str, max_age: i64) -> String {
     format!(
         "{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}{}",
+        if web.secure_cookies { "; Secure" } else { "" }
+    )
+}
+
+fn login_state_cookie_header(web: &Web, state: &str, max_age: i64) -> String {
+    format!(
+        "{LOGIN_STATE_COOKIE}={state}; Path=/auth/callback; HttpOnly; SameSite=Lax; Max-Age={max_age}{}",
         if web.secure_cookies { "; Secure" } else { "" }
     )
 }
@@ -561,7 +662,9 @@ async fn me<R: HostRpc, P: IdentityProvider>(
         .await
         .map_err(|_| ApiError::Unauthenticated)?;
     let teams = app.control.my_teams(&me.principal()).await?;
-    Ok(Json(json!({ "user": me, "teams": teams })))
+    // The account name this person has on every machine (K-D1 B).
+    let login = app.control.my_login(&me.principal()).await?;
+    Ok(Json(json!({ "user": me, "teams": teams, "login": login })))
 }
 
 async fn teams<R: HostRpc, P: IdentityProvider>(
@@ -603,7 +706,11 @@ async fn add_member<R: HostRpc, P: IdentityProvider>(
     Json(req): Json<NewMember>,
 ) -> ApiResult<StatusCode> {
     let who = principal(&app, &headers).await?;
-    let user = app.control.user_by_email(&req.email).await?;
+    let scope = EmailScope::Members { team: &team };
+    let user = app
+        .control
+        .user_by_email_for(&who, scope, &req.email)
+        .await?;
     app.control.add_member(&who, &team, user, req.role).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -659,6 +766,9 @@ struct CreateMachine {
     mem_mib: u32,
     #[serde(default)]
     disk_gib: Option<u32>,
+    /// Only hosts in this region.
+    #[serde(default)]
+    region: Option<String>,
 }
 
 fn default_vcpus() -> u8 {
@@ -682,6 +792,7 @@ async fn create_machine<R: HostRpc, P: IdentityProvider>(
         vcpus: req.vcpus,
         mem_mib: req.mem_mib,
         disk_gib: req.disk_gib,
+        region: req.region,
     };
     let machine = app.control.create_machine(&who, &team, &spec).await?;
     Ok((StatusCode::CREATED, Json(json!(machine))))
@@ -818,7 +929,11 @@ async fn grant<R: HostRpc, P: IdentityProvider>(
     Json(req): Json<GrantBody>,
 ) -> ApiResult<StatusCode> {
     let who = principal(&app, &headers).await?;
-    let user = app.control.user_by_email(&email).await?;
+    let scope = EmailScope::Share {
+        team: &team,
+        machine: &machine,
+    };
+    let user = app.control.user_by_email_for(&who, scope, &email).await?;
     app.control
         .grant(&who, &team, &machine, user, req.role)
         .await?;
@@ -831,7 +946,11 @@ async fn revoke<R: HostRpc, P: IdentityProvider>(
     Path((team, machine, email)): Path<(String, String, String)>,
 ) -> ApiResult<StatusCode> {
     let who = principal(&app, &headers).await?;
-    let user = app.control.user_by_email(&email).await?;
+    let scope = EmailScope::Share {
+        team: &team,
+        machine: &machine,
+    };
+    let user = app.control.user_by_email_for(&who, scope, &email).await?;
     app.control.revoke(&who, &team, &machine, user).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -859,32 +978,248 @@ async fn ssh_cert<R: HostRpc, P: IdentityProvider>(
 /// A WebSocket carrying one SSH connection to the machine's port 22. The
 /// machine is started first if it is stopped; while the socket is open the
 /// machine is not stopped for idleness. Binary frames carry the bytes.
-async fn tunnel<R: HostRpc, P: IdentityProvider>(
+async fn tunnel<R: HostRpc + 'static, P: IdentityProvider + 'static>(
     State(app): Shared<R, P>,
     headers: HeaderMap,
     Path((team, machine)): Path<(String, String)>,
     ws: WebSocketUpgrade,
 ) -> ApiResult<Response> {
     let who = principal(&app, &headers).await?;
+    let (record, _, _) = app
+        .control
+        .machine_for(&who, &team, &machine, Action::Ssh)
+        .await?;
+    let ids = (record.team_id, record.id);
     let ticket = app.control.open_tunnel(&who, &team, &machine).await?;
     let addr = ticket.guest_addr;
     let tcp = tokio::time::timeout(std::time::Duration::from_secs(15), TcpStream::connect(addr))
         .await
         .map_err(|_| Error::Host(format!("{addr} did not answer")))?
         .map_err(|e| Error::Host(format!("{addr}: {e}")))?;
+    // Waking and dialing may have awaited another service; the upgrade itself
+    // still needs a live session and current machine authority.
+    let who = principal(&app, &headers).await?;
+    app.control
+        .require_on(&who, Action::Ssh, ids.0, ids.1)
+        .await?;
     Ok(ws.on_upgrade(move |socket| async move {
-        splice(socket, tcp).await;
+        splice(app, headers, ids, socket, tcp).await;
         ticket.close().await;
     }))
 }
 
-async fn splice(socket: WebSocket, tcp: TcpStream) {
+/// pi-durable references on a machine, with its thread worktrees.
+async fn list_durable<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        crate::durable::list(&app.control, &who, &team, &machine).await?,
+    ))
+}
+
+async fn record_durable<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+    Json(new): Json<crate::durable::NewRef>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let made = crate::durable::record(&app.control, &who, &team, &machine, &new).await?;
+    Ok((StatusCode::CREATED, Json(made)))
+}
+
+async fn check_durable<R: HostRpc + 'static, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine, id)): Path<(String, String, uuid::Uuid)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        crate::durable::check(&app.control, &app.threads, &who, &team, &machine, id).await?,
+    ))
+}
+
+async fn remove_durable<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine, id)): Path<(String, String, uuid::Uuid)>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    crate::durable::remove(&app.control, &who, &team, &machine, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct TerminalSize {
+    #[serde(default = "default_cols")]
+    cols: u16,
+    #[serde(default = "default_rows")]
+    rows: u16,
+}
+
+fn default_cols() -> u16 {
+    80
+}
+
+fn default_rows() -> u16 {
+    24
+}
+
+/// What a browser sends as text frames; keystrokes come as binary frames.
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+enum TerminalControl {
+    Resize { cols: u16, rows: u16 },
+}
+
+/// Terminals open in this process ([`crate::terminal::MAX_SESSIONS`]).
+static TERMINALS: tokio::sync::Semaphore =
+    tokio::sync::Semaphore::const_new(crate::terminal::MAX_SESSIONS);
+
+/// A login shell on the machine, as the caller, over a WebSocket (the
+/// browser terminal). Needs what `hearth ssh` needs; wakes the machine and
+/// keeps it from idling like a tunnel. Binary frames carry the terminal's
+/// bytes both ways; a text frame `{"type":"resize","cols":..,"rows":..}`
+/// resizes it. It ends when access is lost, within a second.
+async fn terminal<R: HostRpc + 'static, P: IdentityProvider + 'static>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+    Query(size): Query<TerminalSize>,
+    ws: WebSocketUpgrade,
+) -> ApiResult<Response> {
+    let who = principal(&app, &headers).await?;
+    let (record, _, _) = app
+        .control
+        .machine_for(&who, &team, &machine, Action::Ssh)
+        .await?;
+    let ids = (record.team_id, record.id);
+    let permit = TERMINALS
+        .try_acquire()
+        .map_err(|_| Error::Conflict("too many terminals are open; try again shortly".into()))?;
+    let ticket = app.control.open_tunnel(&who, &team, &machine).await?;
+    let key = crate::terminal::SessionKey::generate().await?;
+    let session_id = uuid::Uuid::new_v4();
+    let issued = app
+        .control
+        .issue_terminal_certificate(&who, &team, &machine, &key.public_key, session_id)
+        .await?;
+    let target = app.threads.login_target(
+        ticket.guest_addr,
+        &issued.login,
+        issued.host_key.as_deref().unwrap_or_default(),
+    );
+    let (cols, rows) = crate::terminal::clamp_size(size.cols, size.rows);
+    let session = crate::terminal::Session::spawn(&target, key, &issued.certificate, cols, rows)?;
+    // Waking and signing awaited other services; the upgrade itself still
+    // needs a live session and current machine authority.
+    let who = principal(&app, &headers).await?;
+    app.control
+        .require_on(&who, Action::Ssh, ids.0, ids.1)
+        .await?;
+    Ok(ws.on_upgrade(move |socket| async move {
+        relay_terminal(app, headers, ids, socket, session).await;
+        ticket.close().await;
+        drop(permit);
+    }))
+}
+
+async fn relay_terminal<R: HostRpc, P: IdentityProvider>(
+    app: Arc<App<R, P>>,
+    headers: HeaderMap,
+    ids: (uuid::Uuid, uuid::Uuid),
+    socket: WebSocket,
+    session: crate::terminal::Session,
+) {
+    let (mut ws_tx, mut ws_rx) = socket.split();
+    let pty = &session.pty;
+    let to_shell = async {
+        while let Some(Ok(message)) = ws_rx.next().await {
+            match message {
+                Message::Binary(bytes) => {
+                    if !tunnel_authorized(&app, &headers, ids).await {
+                        break;
+                    }
+                    if pty.write_all(&bytes).await.is_err() {
+                        break;
+                    }
+                }
+                Message::Text(text) => {
+                    if let Ok(TerminalControl::Resize { cols, rows }) =
+                        serde_json::from_str(text.as_str())
+                    {
+                        let _ = pty.resize(cols, rows);
+                    }
+                }
+                Message::Close(_) => break,
+                _ => {}
+            }
+        }
+    };
+    let to_browser = async {
+        while let Some(chunk) = pty.read().await {
+            if !tunnel_authorized(&app, &headers, ids).await {
+                break;
+            }
+            if ws_tx
+                .send(Message::Binary(Bytes::from(chunk)))
+                .await
+                .is_err()
+            {
+                break;
+            }
+        }
+        let _ = ws_tx.send(Message::Close(None)).await;
+    };
+    let authority = async {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            if !tunnel_authorized(&app, &headers, ids).await {
+                break;
+            }
+        }
+    };
+    tokio::select! {
+        _ = to_shell => {}
+        _ = to_browser => {}
+        _ = authority => {}
+    }
+    session.close().await;
+}
+
+async fn tunnel_authorized<R: HostRpc, P: IdentityProvider>(
+    app: &App<R, P>,
+    headers: &HeaderMap,
+    ids: (uuid::Uuid, uuid::Uuid),
+) -> bool {
+    let Ok(who) = principal(app, headers).await else {
+        return false;
+    };
+    app.control
+        .require_on(&who, Action::Ssh, ids.0, ids.1)
+        .await
+        .is_ok()
+}
+
+async fn splice<R: HostRpc, P: IdentityProvider>(
+    app: Arc<App<R, P>>,
+    headers: HeaderMap,
+    ids: (uuid::Uuid, uuid::Uuid),
+    socket: WebSocket,
+    tcp: TcpStream,
+) {
     let (mut ws_tx, mut ws_rx) = socket.split();
     let (mut tcp_rx, mut tcp_tx) = tcp.into_split();
     let to_machine = async {
         while let Some(Ok(message)) = ws_rx.next().await {
             match message {
                 Message::Binary(bytes) => {
+                    if !tunnel_authorized(&app, &headers, ids).await {
+                        break;
+                    }
                     if tcp_tx.write_all(&bytes).await.is_err() {
                         break;
                     }
@@ -901,6 +1236,9 @@ async fn splice(socket: WebSocket, tcp: TcpStream) {
             match tcp_rx.read(&mut buf).await {
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
+                    if !tunnel_authorized(&app, &headers, ids).await {
+                        break;
+                    }
                     if ws_tx
                         .send(Message::Binary(Bytes::copy_from_slice(&buf[..n])))
                         .await
@@ -913,11 +1251,101 @@ async fn splice(socket: WebSocket, tcp: TcpStream) {
         }
         let _ = ws_tx.send(Message::Close(None)).await;
     };
-    // Either side closing ends the tunnel.
+    // This guard remains runnable even when either direction is blocked on I/O.
+    let authority = async {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            if !tunnel_authorized(&app, &headers, ids).await {
+                break;
+            }
+        }
+    };
     tokio::select! {
         _ = to_machine => {}
         _ = to_client => {}
+        _ = authority => {}
     }
+}
+
+async fn team_quota<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(app.control.team_quota(&who, &team).await?))
+}
+
+/// The whole quota: every limit left out is no limit.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SetQuota {
+    #[serde(default)]
+    max_machines: Option<i64>,
+    #[serde(default)]
+    max_vcpus: Option<i64>,
+    #[serde(default)]
+    max_mem_mib: Option<i64>,
+    #[serde(default)]
+    max_disk_gib: Option<i64>,
+}
+
+async fn set_team_quota<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+    Json(req): Json<SetQuota>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let quota = crate::placement::Quota {
+        max_machines: req.max_machines,
+        max_vcpus: req.max_vcpus,
+        max_mem_mib: req.max_mem_mib,
+        max_disk_gib: req.max_disk_gib,
+    };
+    Ok(Json(app.control.set_team_quota(&who, &team, quota).await?))
+}
+
+#[derive(Deserialize)]
+struct MonthQuery {
+    month: Option<String>,
+}
+
+/// `?month=YYYY-MM`, or the current UTC month.
+fn month_of(q: &MonthQuery) -> crate::Result<crate::billing::Month> {
+    match &q.month {
+        Some(m) => m.parse(),
+        None => jiff::Timestamp::now().strftime("%Y-%m").to_string().parse(),
+    }
+}
+
+async fn team_billing<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+    Query(q): Query<MonthQuery>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let month = month_of(&q)?;
+    Ok(Json(app.control.team_statement(&who, &team, month).await?))
+}
+
+async fn all_billing<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Query(q): Query<MonthQuery>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let month = month_of(&q)?;
+    Ok(Json(json!(app.control.statements(&who, month).await?)))
+}
+
+async fn host_capacities<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(app.control.host_capacities(&who).await?)))
 }
 
 async fn list_members<R: HostRpc, P: IdentityProvider>(
@@ -942,7 +1370,8 @@ async fn set_member_role<R: HostRpc, P: IdentityProvider>(
     Json(req): Json<RoleBody>,
 ) -> ApiResult<StatusCode> {
     let who = principal(&app, &headers).await?;
-    let user = app.control.user_by_email(&email).await?;
+    let scope = EmailScope::Members { team: &team };
+    let user = app.control.user_by_email_for(&who, scope, &email).await?;
     app.control
         .set_member_role(&who, &team, user, req.role)
         .await?;
@@ -955,7 +1384,8 @@ async fn remove_member<R: HostRpc, P: IdentityProvider>(
     Path((team, email)): Path<(String, String)>,
 ) -> ApiResult<StatusCode> {
     let who = principal(&app, &headers).await?;
-    let user = app.control.user_by_email(&email).await?;
+    let scope = EmailScope::Members { team: &team };
+    let user = app.control.user_by_email_for(&who, scope, &email).await?;
     app.control.remove_member(&who, &team, user).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -968,6 +1398,37 @@ async fn list_grants<R: HostRpc, P: IdentityProvider>(
     let who = principal(&app, &headers).await?;
     Ok(Json(json!(
         app.control.list_grants(&who, &team, &machine).await?
+    )))
+}
+
+async fn list_accounts<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.control.machine_accounts(&who, &team, &machine).await?
+    )))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AccountChange {
+    sudo: bool,
+}
+
+async fn set_account<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine, login)): Path<(String, String, String)>,
+    Json(req): Json<AccountChange>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.control
+            .set_account_sudo(&who, &team, &machine, &login, req.sudo)
+            .await?
     )))
 }
 
@@ -1050,6 +1511,52 @@ async fn my_certificates<R: HostRpc, P: IdentityProvider>(
     )))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UsageQuery {
+    team: Option<String>,
+    scope: Option<String>,
+    days: Option<i64>,
+    before: Option<i64>,
+}
+
+async fn usage<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Query(q): Query<UsageQuery>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let team_scope = match q.scope.as_deref().unwrap_or("me") {
+        "me" => false,
+        "team" => true,
+        _ => return Err(Error::Invalid("usage scope must be me or team".into()).into()),
+    };
+    Ok(Json(
+        app.control
+            .usage(
+                &who,
+                q.team.as_deref(),
+                team_scope,
+                q.days.unwrap_or(30),
+                q.before,
+            )
+            .await?,
+    ))
+}
+
+async fn list_providers<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.threads
+            .providers(&app.control, &who, &team, &machine)
+            .await?
+    )))
+}
+
 // ---- threads -------------------------------------------------------------------
 
 #[derive(Deserialize)]
@@ -1060,6 +1567,8 @@ struct CreateThreadBody {
     title: Option<String>,
     #[serde(default)]
     model: Option<String>,
+    #[serde(default)]
+    provider: Option<String>,
     #[serde(default)]
     token_budget: Option<i64>,
     #[serde(default)]
@@ -1079,7 +1588,7 @@ async fn create_thread<R: HostRpc, P: IdentityProvider>(
     let who = principal(&app, &headers).await?;
     let thread = app
         .threads
-        .create(
+        .create_with_provider(
             &app.control,
             &who,
             &team,
@@ -1095,6 +1604,7 @@ async fn create_thread<R: HostRpc, P: IdentityProvider>(
                 id: None,
                 turn_id: None,
             },
+            req.provider.as_deref(),
         )
         .await?;
     Ok((StatusCode::CREATED, Json(json!(thread))))
@@ -1247,6 +1757,97 @@ async fn deny_tool<R: HostRpc, P: IdentityProvider>(
     let who = principal(&app, &headers).await?;
     app.threads
         .decide(&app.control, &who, id, &call, false)
+        .await?;
+    Ok(StatusCode::ACCEPTED)
+}
+
+/// Liveness: the process answers. Unauthenticated and says nothing else.
+async fn healthz() -> &'static str {
+    "ok\n"
+}
+
+/// Readiness: the database answers with the schema this binary expects.
+async fn readyz<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+) -> (StatusCode, &'static str) {
+    match app.control.ready().await {
+        Ok(()) => (StatusCode::OK, "ready\n"),
+        Err(_) => (StatusCode::SERVICE_UNAVAILABLE, "not ready\n"),
+    }
+}
+
+/// Counts for monitoring, behind the configured bearer token. Not served
+/// without one; a wrong or missing token is a plain 401.
+async fn metrics<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    let Some(want) = app.web.metrics_token.as_deref() else {
+        return Ok(StatusCode::NOT_FOUND.into_response());
+    };
+    let given = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .unwrap_or("");
+    let same = given.len() == want.len()
+        && given
+            .bytes()
+            .zip(want.bytes())
+            .fold(0u8, |acc, (a, b)| acc | (a ^ b))
+            == 0;
+    if !same {
+        return Ok(StatusCode::UNAUTHORIZED.into_response());
+    }
+    let text = app.control.metrics_text().await?;
+    Ok((
+        [(
+            header::CONTENT_TYPE,
+            "text/plain; version=0.0.4; charset=utf-8",
+        )],
+        text,
+    )
+        .into_response())
+}
+
+/// A native provider's recorded permission requests and their decisions, for
+/// anyone who may view the thread. Deciding is the two routes below.
+async fn provider_permissions<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.threads
+            .provider_sessions()?
+            .permissions(&app.control, &who, id)
+            .await?
+    )))
+}
+
+async fn approve_provider_permission<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((id, permission)): Path<(uuid::Uuid, uuid::Uuid)>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.threads
+        .provider_sessions()?
+        .decide_permission(&app.control, &who, id, permission, true)
+        .await?;
+    Ok(StatusCode::ACCEPTED)
+}
+
+async fn deny_provider_permission<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((id, permission)): Path<(uuid::Uuid, uuid::Uuid)>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.threads
+        .provider_sessions()?
+        .decide_permission(&app.control, &who, id, permission, false)
         .await?;
     Ok(StatusCode::ACCEPTED)
 }
@@ -1484,7 +2085,7 @@ async fn show_render<R: HostRpc, P: IdentityProvider>(
 ) -> ApiResult<Response> {
     let who = principal(&app, &headers).await?;
     let html = app.threads.render(&app.control, &who, id).await?;
-    let mut response = crate::renders::with_bootstrap(&html).into_response();
+    let mut response = html.into_response();
     crate::renders::headers(response.headers_mut());
     Ok(response)
 }
@@ -1672,7 +2273,7 @@ struct AfterQuery {
 /// happen. Stored events carry their `seq` as the SSE id; `delta` events are
 /// the model's text streaming and carry none. A client that falls too far
 /// behind gets `resync` and reconnects from its last id.
-async fn thread_events<R: HostRpc, P: IdentityProvider>(
+async fn thread_events<R: HostRpc + 'static, P: IdentityProvider + 'static>(
     State(app): Shared<R, P>,
     headers: HeaderMap,
     Path(id): Path<uuid::Uuid>,
@@ -1696,36 +2297,90 @@ async fn thread_events<R: HostRpc, P: IdentityProvider>(
                 .event("event")
                 .json_data(e)
                 .unwrap_or_default(),
-            Live::Delta { text } => Event::default()
+            Live::Delta { text, .. } => Event::default()
                 .event("delta")
                 .json_data(json!({ "text": text }))
                 .unwrap_or_default(),
         }
     };
-    let replay = futures_util::stream::iter(
-        stored
-            .into_iter()
-            .map(move |e| Ok::<_, std::convert::Infallible>(sse(&Live::Event(e)))),
-    );
-    let live = futures_util::stream::unfold(Some((receiver, last)), move |state| async move {
-        let (mut receiver, last) = state?;
-        loop {
-            match receiver.recv().await {
-                Ok(Live::Event(e)) if e.seq <= last => continue,
-                Ok(Live::Event(e)) => {
-                    let seq = e.seq;
-                    return Some((Ok(sse(&Live::Event(e))), Some((receiver, seq))));
+    let stream =
+        futures_util::stream::unfold(Some((stored.into_iter(), receiver, last)), move |state| {
+            let app = app.clone();
+            let headers = headers.clone();
+            async move {
+                let (mut stored, mut receiver, mut last) = state?;
+                loop {
+                    // Authenticate again for replay, live events, and idle polling.
+                    // Never retain the upgrade/request principal as a permanent grant.
+                    let who = principal(&app, &headers).await.ok()?;
+                    app.threads.show(&app.control, &who, id).await.ok()?;
+                    if let Some(event) = stored.next() {
+                        return Some((
+                            Ok::<_, std::convert::Infallible>(sse(&Live::Event(event))),
+                            Some((stored, receiver, last)),
+                        ));
+                    }
+                    match tokio::time::timeout(std::time::Duration::from_secs(1), receiver.recv())
+                        .await
+                    {
+                        Err(_) => continue,
+                        Ok(Ok(Live::Event(event))) if event.seq <= last => continue,
+                        Ok(Ok(event)) => {
+                            // Access may have changed while recv was suspended.
+                            let who = principal(&app, &headers).await.ok()?;
+                            app.threads.show(&app.control, &who, id).await.ok()?;
+                            if let Live::Delta { ref owner, .. } = event
+                                && !app.threads.delta_current(id, owner).await.ok()?
+                            {
+                                continue;
+                            }
+                            if let Live::Event(ref e) = event {
+                                last = e.seq;
+                            }
+                            return Some((Ok(sse(&event)), Some((stored, receiver, last))));
+                        }
+                        Ok(Err(RecvError::Lagged(_))) => {
+                            return Some((
+                                Ok(Event::default().event("resync").data(last.to_string())),
+                                None,
+                            ));
+                        }
+                        Ok(Err(RecvError::Closed)) => return None,
+                    }
                 }
-                Ok(delta) => return Some((Ok(sse(&delta)), Some((receiver, last)))),
-                Err(RecvError::Lagged(_)) => {
-                    let resync = Event::default().event("resync").data(last.to_string());
-                    return Some((Ok(resync), None));
-                }
-                Err(RecvError::Closed) => return None,
             }
-        }
-    });
-    Ok(Sse::new(replay.chain(live))
+        });
+    Ok(Sse::new(stream)
         .keep_alive(KeepAlive::default())
         .into_response())
+}
+
+async fn warfare_keys<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(app.control.warfare_keys(&who).await?)))
+}
+
+async fn register_warfare_key<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Json(req): Json<crate::warfare::RegisterWarfareKey>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(json!(app.control.register_warfare_key(&who, req).await?)),
+    ))
+}
+
+async fn revoke_warfare_key<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.control.revoke_warfare_key(&who, id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }

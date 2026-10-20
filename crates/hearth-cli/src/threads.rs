@@ -19,6 +19,7 @@ pub async fn thread(mut args: Vec<String>) -> Result<()> {
                 ("--workdir", "workdir"),
                 ("--verify", "verify"),
                 ("--model", "model"),
+                ("--provider", "provider"),
                 ("--title", "title"),
             ] {
                 if let Some(v) = take_flag(&mut args, flag)? {
@@ -45,10 +46,10 @@ pub async fn thread(mut args: Vec<String>) -> Result<()> {
                 .await?;
             let id = s(&thread, "id").to_owned();
             if attach {
-                eprintln!("thread {id}");
+                errln!("thread {id}");
                 return crate::attach::attach(&session, &id, true, false, None).await;
             }
-            println!("{id}");
+            outln!("{id}");
             Ok(())
         }
         "list" => {
@@ -65,12 +66,15 @@ pub async fn thread(mut args: Vec<String>) -> Result<()> {
                     None,
                 )
                 .await?;
-            println!(
+            outln!(
                 "{:<36}  {:<16} {:<5} {:>9}  TITLE",
-                "ID", "STATE", "MODE", "TOKENS"
+                "ID",
+                "STATE",
+                "MODE",
+                "TOKENS"
             );
             for t in threads.as_array().into_iter().flatten() {
-                println!(
+                outln!(
                     "{:<36}  {:<16} {:<5} {:>9}  {}",
                     s(t, "id"),
                     s(t, "state"),
@@ -84,11 +88,10 @@ pub async fn thread(mut args: Vec<String>) -> Result<()> {
         "show" => {
             let id = positional(&mut args, "thread id")?;
             done(&args)?;
-            print_json(
-                &session
-                    .request(reqwest::Method::GET, &path(&id, ""), None)
-                    .await?,
-            );
+            let thread = session
+                .request(reqwest::Method::GET, &path(&id, ""), None)
+                .await?;
+            print_json(&crate::providers::thread_projection(&thread)?);
             Ok(())
         }
         "attach" => {
@@ -120,12 +123,15 @@ pub async fn thread(mut args: Vec<String>) -> Result<()> {
             let calls = session
                 .request(reqwest::Method::GET, &path(&id, "/tool-calls"), None)
                 .await?;
-            println!(
+            outln!(
                 "{:<28} {:<17} {:<8} {:<11}  ARGUMENTS",
-                "CALL", "STATE", "CLASS", "TOOL"
+                "CALL",
+                "STATE",
+                "CLASS",
+                "TOOL"
             );
             for c in calls.as_array().into_iter().flatten() {
-                println!(
+                outln!(
                     "{:<28} {:<17} {:<8} {:<11}  {}",
                     s(c, "call_id"),
                     s(c, "state"),
@@ -148,7 +154,7 @@ pub async fn thread(mut args: Vec<String>) -> Result<()> {
                 return crate::attach::attach(&session, &id, false, false, Some(then)).await;
             }
             decide.await?;
-            println!(
+            outln!(
                 "{}",
                 if command == "approve" {
                     "approved"
@@ -169,7 +175,7 @@ pub async fn thread(mut args: Vec<String>) -> Result<()> {
                     Some(json!({"mode": mode})),
                 )
                 .await?;
-            println!("mode {}", s(&thread, "mode"));
+            outln!("mode {}", s(&thread, "mode"));
             Ok(())
         }
         "budget" => {
@@ -190,9 +196,10 @@ pub async fn thread(mut args: Vec<String>) -> Result<()> {
                     Some(json!({"token_budget": budget})),
                 )
                 .await?;
-            println!(
+            outln!(
                 "budget {} ({} used)",
-                thread["token_budget"], thread["tokens_used"]
+                thread["token_budget"],
+                thread["tokens_used"]
             );
             Ok(())
         }
@@ -202,7 +209,7 @@ pub async fn thread(mut args: Vec<String>) -> Result<()> {
             session
                 .request(reqwest::Method::POST, &path(&id, "/cancel"), None)
                 .await?;
-            println!("cancelled");
+            outln!("cancelled");
             Ok(())
         }
         other => Err(format!("unknown thread command {other:?}")),
@@ -213,12 +220,29 @@ fn path(id: &str, rest: &str) -> String {
     format!("/api/v1/threads/{}{rest}", seg(id))
 }
 
-/// The first line of `text`, at most `chars` characters.
+/// The first line of `text`, at most `chars` characters, with terminal control
+/// characters escaped.
 pub fn one_line(text: &str, chars: usize) -> String {
     let line = text.lines().next().unwrap_or("");
     let mut out: String = line.chars().take(chars).collect();
     if line.chars().count() > chars || text.lines().nth(1).is_some() {
         out.push('…');
+    }
+    escape_controls(&out)
+}
+
+/// Replace terminal control characters (everything except newline and tab)
+/// with their visible `\u{…}` escapes, so untrusted model/tool text cannot
+/// inject terminal control sequences. Newlines and tabs are ordinary
+/// formatting and are kept.
+pub fn escape_controls(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '\n' | '\t' => out.push(c),
+            c if c.is_control() => out.extend(c.escape_unicode()),
+            c => out.push(c),
+        }
     }
     out
 }

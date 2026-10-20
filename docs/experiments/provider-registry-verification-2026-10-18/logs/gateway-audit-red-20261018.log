@@ -1,0 +1,40 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-provider-20261018/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 35.98s
+     Running tests/gateway_accounting.rs (/home/cno.guest/hearth-target/release/deps/gateway_accounting-41df4f5668c796ff)
+
+running 3 tests
+test audit::legacy_unreserved_zero_cost_does_not_prove_free_native_capacity ... FAILED
+test audit::partially_measured_priced_history_does_not_prove_native_capacity ... FAILED
+test audit::schema_keeps_pending_gateway_measurements_unknown_until_atomic_settlement ... FAILED
+
+failures:
+
+---- audit::legacy_unreserved_zero_cost_does_not_prove_free_native_capacity stdout ----
+
+thread 'audit::legacy_unreserved_zero_cost_does_not_prove_free_native_capacity' (61294) panicked at crates/hearth-control/tests/gateway_accounting/audit.rs:27:5:
+assertion `left == right` failed: unreserved historical zero is uncertain cost, even when its token counts are complete
+  left: Reserved(Reservation { id: 953d6588-2f55-4618-897f-e34aece60ae5, model_call: 4, fresh: true })
+ right: Refused(UnknownHistoricalCost)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- audit::partially_measured_priced_history_does_not_prove_native_capacity stdout ----
+
+thread 'audit::partially_measured_priced_history_does_not_prove_native_capacity' (61302) panicked at crates/hearth-control/tests/gateway_accounting/audit.rs:46:9:
+assertion `left == right` failed: a legacy price with input=Some(10), output=None lacks complete measurement evidence
+  left: Reserved(Reservation { id: 8c397e22-fdc1-4473-b884-832937cd07d1, model_call: 2, fresh: true })
+ right: Refused(UnknownHistoricalCost)
+
+---- audit::schema_keeps_pending_gateway_measurements_unknown_until_atomic_settlement stdout ----
+
+thread 'audit::schema_keeps_pending_gateway_measurements_unknown_until_atomic_settlement' (61310) panicked at crates/hearth-control/tests/gateway_accounting/audit.rs:103:9:
+pending gateway evidence cannot commit cost_micros=-1 before paired finalization
+
+
+failures:
+    audit::legacy_unreserved_zero_cost_does_not_prove_free_native_capacity
+    audit::partially_measured_priced_history_does_not_prove_native_capacity
+    audit::schema_keeps_pending_gateway_measurements_unknown_until_atomic_settlement
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 30 filtered out; finished in 1.89s
+
+error: test failed, to rerun pass `-p hearth-control --test gateway_accounting`

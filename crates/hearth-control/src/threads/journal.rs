@@ -10,11 +10,54 @@ impl Drop for AbortOnDrop {
     }
 }
 
-/// Take the thread's row lock for the rest of the transaction: every
-/// journal append happens under it, so seqs never collide.
-pub(super) async fn lock(tx: &impl GenericClient, id: Uuid) -> Result<()> {
-    tx.query_one("SELECT 1 FROM threads WHERE id = $1 FOR UPDATE", &[&id])
+/// Lock complete ancestor chains before any target row, root first. Token
+/// accounting and parent tools share these rows, so child-first locks invert
+/// with a parent steering its child.
+async fn lock_ancestries(tx: &impl GenericClient, ids: &[Uuid]) -> Result<()> {
+    let rows = tx
+        .query(
+            "WITH RECURSIVE lineage AS (
+             SELECT id, parent_thread_id, ARRAY[id] AS path FROM threads WHERE id = ANY($1)
+             UNION ALL
+             SELECT t.id, t.parent_thread_id, l.path || t.id
+               FROM threads t JOIN lineage l ON t.id = l.parent_thread_id
+              WHERE NOT t.id = ANY(l.path)
+         ), ordered AS (SELECT id, max(cardinality(path)) AS distance FROM lineage GROUP BY id)
+         SELECT t.id FROM threads t JOIN ordered o ON o.id = t.id
+          ORDER BY o.distance DESC, t.id FOR UPDATE OF t",
+            &[&ids],
+        )
         .await?;
+    if rows.is_empty() {
+        return Err(Error::NotFound("the thread no longer exists".into()));
+    }
+    Ok(())
+}
+
+pub(super) async fn lock_ancestry(tx: &impl GenericClient, id: Uuid) -> Result<()> {
+    lock_ancestries(tx, &[id]).await
+}
+
+/// Local tools may mutate a descendant or parent. Lock both chains together
+/// before validating the caller, rather than holding a leaf while awaiting it.
+pub(super) async fn lock(tx: &impl GenericClient, id: Uuid) -> Result<()> {
+    let caller = RUN_OWNER.try_with(Clone::clone).ok();
+    let mut ids = vec![id];
+    if let Some((caller, _)) = &caller {
+        ids.push(*caller);
+    }
+    lock_ancestries(tx, &ids).await?;
+    if let Some((caller, owner)) = caller {
+        telemetry::require_lease(tx, caller, &owner).await?;
+    }
+    Ok(())
+}
+
+pub(super) async fn lock_current_run(tx: &impl GenericClient) -> Result<()> {
+    if let Ok((id, owner)) = RUN_OWNER.try_with(Clone::clone) {
+        lock_ancestry(tx, id).await?;
+        telemetry::require_lease(tx, id, &owner).await?;
+    }
     Ok(())
 }
 
@@ -61,9 +104,9 @@ pub(super) async fn insert_event(
 }
 
 /// Count tokens against the thread and every thread it is a subagent of
-/// (T-D7: a subagent spends from its parent's budget). Rows are updated
-/// child first, before any journal append in the transaction, so this never
-/// waits while holding a machine's event counter.
+/// (T-D7: a subagent spends from its parent's budget). Call with the ancestor
+/// chain already locked root first, before any journal append acquires the
+/// machine's event counter.
 pub(super) async fn add_usage(client: &impl GenericClient, id: Uuid, tokens: i64) -> Result<()> {
     client
         .execute(
@@ -81,6 +124,26 @@ pub(super) async fn add_usage(client: &impl GenericClient, id: Uuid, tokens: i64
 /// The columns [`event_from_row`] reads, in order.
 pub(super) const EVENT_COLUMNS: &str =
     "seq, extract(epoch FROM at)::bigint, actor_kind, actor_user, kind, payload, machine_seq";
+
+/// The thread's events after `after`, in order, as `client` sees them (in a
+/// transaction: including what it inserted).
+pub(super) async fn events_after(
+    client: &impl GenericClient,
+    thread: Uuid,
+    after: i64,
+) -> Result<Vec<StoredEvent>> {
+    Ok(client
+        .query(
+            &format!(
+                "SELECT {EVENT_COLUMNS} FROM thread_events WHERE thread_id = $1 AND seq > $2 ORDER BY seq"
+            ),
+            &[&thread, &after],
+        )
+        .await?
+        .iter()
+        .map(event_from_row)
+        .collect())
+}
 
 pub(super) fn event_from_row(row: &tokio_postgres::Row) -> StoredEvent {
     StoredEvent {
@@ -128,9 +191,17 @@ pub(super) fn check_turn_id(turn: Option<String>) -> Result<Option<String>> {
     }
 }
 
+/// An absolute path, or `~` / `~/path` for the acting person's home (stored
+/// by routines and teammates, resolved when a thread starts).
 pub(super) fn check_workdir(workdir: &str) -> Result<()> {
-    if !workdir.starts_with('/') || workdir.len() > 1024 || workdir.contains('\0') {
-        return Err(Error::Invalid("workdir is an absolute path".into()));
+    let home_relative = workdir == "~" || workdir.starts_with("~/");
+    if !(workdir.starts_with('/') || home_relative)
+        || workdir.len() > 1024
+        || workdir.contains('\0')
+    {
+        return Err(Error::Invalid(
+            "workdir is an absolute path, or ~ for the person's home".into(),
+        ));
     }
     Ok(())
 }
@@ -201,4 +272,18 @@ pub(super) fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() as i64)
+}
+
+/// A cancellation belongs to the current user message and survives process loss.
+pub(super) async fn requested_cancel(
+    client: &impl GenericClient,
+    id: Uuid,
+) -> Result<Option<Principal>> {
+    Ok(client.query_opt(
+        "SELECT actor_user FROM thread_events WHERE thread_id = $1 AND kind = 'turn.cancel_requested' AND seq > coalesce((SELECT max(seq) FROM thread_events WHERE thread_id = $1 AND kind = 'user.message'), 0) ORDER BY seq DESC LIMIT 1",
+        &[&id],
+    ).await?.map(|row| match row.get::<_, Option<Uuid>>(0) {
+        Some(id) => Principal::User { id, instance_admin: false },
+        None => Principal::System,
+    }))
 }

@@ -4,6 +4,7 @@ import {
   addDelta,
   addEvent,
   callRow,
+  conversationMatches,
   describeCall,
   emptyLive,
   fold,
@@ -192,4 +193,21 @@ describe("work rows", () => {
     );
     expect(workSummary([c("spawn_agent", "cancelled")])).toBe("Worked with 1 subagent · 1 cancelled");
   });
+});
+
+it("finds distinct same-step tool entries and replaces streamed matches with the stored reply", () => {
+  const items = timeline([
+    { ...ev("user.message", { text: "Needle in history" }), seq: 1 },
+    { ...ev("assistant.message", { tool_calls: [
+      { id: "a", name: "bash", arguments: '{"command":"echo needle"}' },
+      { id: "b", name: "read_file", arguments: '{"path":"needle.txt"}' },
+    ] }), seq: 2 },
+  ]);
+  expect(conversationMatches(items, "live NEEDLE", " needle ").map((m) => m.key)).toEqual([
+    "user-1", "call-a", "call-b", "streaming",
+  ]);
+  expect(conversationMatches(items, "live", "missing")).toEqual([]);
+  expect(conversationMatches(items, "live", "  ")).toEqual([]);
+  const stored = [...items, ...timeline([{ ...ev("assistant.message", { text: "live needle" }), seq: 3 }])];
+  expect(conversationMatches(stored, "", "live needle").map((m) => m.key)).toEqual(["agent-3"]);
 });

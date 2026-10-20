@@ -16,9 +16,9 @@ use hearth_agent_tools::{
 };
 use hearth_agent_transport::MemorySpillStore;
 use hearth_agent_transport::{
-    ChatResponse, ChatRole, DurableTurnCursor, EventDetail, ProviderAttempt, ProviderToolCall,
-    ProviderTurnExecutor, ReasoningItem, RecoveryCapability, ToolAdmission, ToolExecutionJournal,
-    TransportError,
+    ChatResponse, ChatRole, DurableTurnCursor, EventDetail, OutputStop, ProviderAttempt,
+    ProviderToolCall, ProviderTurnExecutor, ReasoningItem, RecoveryCapability, ToolAdmission,
+    ToolExecutionJournal, TransportError,
 };
 use tower::Service;
 
@@ -99,6 +99,7 @@ fn ok(message: &str) -> Result<ChatResponse, TransportError> {
         reasoning: Vec::new(),
         usage: Default::default(),
         output_truncated: false,
+        output_stop: None,
     })
 }
 
@@ -116,6 +117,7 @@ fn tool_call(id: &str, name: &str, arguments: &str) -> Result<ChatResponse, Tran
         reasoning: Vec::new(),
         usage: Default::default(),
         output_truncated: false,
+        output_stop: None,
     })
 }
 
@@ -140,6 +142,7 @@ async fn reasoning_items_survive_a_tool_continuation_without_becoming_visible_te
             }],
             usage: Default::default(),
             output_truncated: false,
+            output_stop: None,
         }),
         ok("done"),
     ]);
@@ -595,6 +598,7 @@ async fn executor_threads_history_and_reported_tokens_through_context_manager() 
             reasoning: Vec::new(),
             usage: Default::default(),
             output_truncated: false,
+            output_stop: None,
         }),
         Ok(ChatResponse {
             message: "second".to_owned(),
@@ -605,6 +609,7 @@ async fn executor_threads_history_and_reported_tokens_through_context_manager() 
             reasoning: Vec::new(),
             usage: Default::default(),
             output_truncated: false,
+            output_stop: None,
         }),
     ]);
     let mut executor = executor(provider.clone(), RecoveryCapability::ReconcileOnly);
@@ -909,6 +914,7 @@ fn truncated(
 ) -> Result<ChatResponse, TransportError> {
     response.map(|response| ChatResponse {
         output_truncated: true,
+        output_stop: None,
         ..response
     })
 }
@@ -980,6 +986,95 @@ async fn tool_calls_from_a_truncated_response_are_not_admitted() {
         refusal.content.contains("output-token limit"),
         "{}",
         refusal.content
+    );
+}
+
+fn stopped(
+    response: Result<ChatResponse, TransportError>,
+    stop: OutputStop,
+) -> Result<ChatResponse, TransportError> {
+    response.map(|response| ChatResponse {
+        output_stop: Some(stop),
+        ..response
+    })
+}
+
+#[tokio::test]
+async fn an_interrupted_reply_fails_the_turn_and_none_of_it_is_used() {
+    let provider = ScriptedProvider::new(vec![stopped(
+        tool_call("lost-1", "double", r#"{"value":21}"#),
+        OutputStop::Interrupted("insufficient_system_resource".into()),
+    )]);
+    let tools = Tools::builder().tool(double).build().unwrap();
+    let journal = Arc::new(RecordingToolJournal::default());
+    let executor = executor(provider, RecoveryCapability::ReconcileOnly)
+        .tools(tools)
+        .tool_journal(journal.clone());
+    let (agent, _events) = spawn_agent(executor).unwrap();
+
+    let error = agent
+        .prompt("double")
+        .await
+        .unwrap()
+        .result()
+        .await
+        .expect_err("an interrupted reply is not an answer");
+    assert!(
+        error.to_string().contains("interrupted")
+            && error.to_string().contains("insufficient_system_resource"),
+        "{error}"
+    );
+    assert!(
+        journal.admissions.lock().unwrap().is_empty(),
+        "a call from an interrupted reply must never reach admission"
+    );
+}
+
+#[tokio::test]
+async fn a_filtered_answer_is_marked_and_its_tool_calls_are_not_admitted() {
+    let provider = ScriptedProvider::new(vec![
+        stopped(
+            tool_call("filtered-1", "double", r#"{"value":21}"#),
+            OutputStop::Filtered,
+        ),
+        stopped(ok("The part that came through"), OutputStop::Filtered),
+    ]);
+    let tools = Tools::builder().tool(double).build().unwrap();
+    let journal = Arc::new(RecordingToolJournal::default());
+    let executor = executor(provider.clone(), RecoveryCapability::ReconcileOnly)
+        .tools(tools)
+        .tool_journal(journal.clone());
+    let (agent, _events) = spawn_agent(executor).unwrap();
+
+    let result = agent
+        .prompt("double")
+        .await
+        .unwrap()
+        .result()
+        .await
+        .unwrap();
+    assert!(
+        journal.admissions.lock().unwrap().is_empty(),
+        "a call from a filtered reply must never reach admission"
+    );
+    let seen = provider.seen();
+    let refusal = seen[1]
+        .2
+        .iter()
+        .find(|message| message.tool_call_id.as_deref() == Some("filtered-1"))
+        .expect("the filtered call receives a tool result");
+    assert!(
+        refusal.content.contains("was not executed") && refusal.content.contains("content filter"),
+        "{}",
+        refusal.content
+    );
+    assert!(
+        result
+            .final_message
+            .starts_with("The part that came through")
+            && result.final_message.contains("[response filtered"),
+        "a filtered answer must say so: {}",
+        result.final_message
     );
 }
 

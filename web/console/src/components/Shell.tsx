@@ -2,6 +2,7 @@ import {
   Building2,
   ChevronDown,
   House,
+  Gauge,
   Inbox as InboxIcon,
   KeyRound,
   LogOut,
@@ -24,10 +25,12 @@ import { accountNav, nav, teamInPath, teamSwitchTarget } from "../routes";
 import { threadPill } from "../threads";
 import type { Inbox, Thread } from "../types";
 import { ErrorNote } from "./ErrorNote";
+import { useMedia, useOverlay } from "./useOverlay";
 import { STROKE, StatusGlyph } from "./Glyphs";
 
 const NAV_ICON: Record<string, LucideIcon> = {
   Overview: House,
+  Usage: Gauge,
   Machines: Server,
   Teammates: Users,
   Teams: Building2,
@@ -90,14 +93,13 @@ export function Shell() {
       // Remembering is a convenience.
     }
   }, []);
-  // Going somewhere closes the drawer; so does Escape.
+  // Going somewhere closes the drawer. Open on a small screen it is modal
+  // (A20): the page behind is inert, focus moves in and back, Escape closes.
   useEffect(() => setDrawer(false), [pathname]);
-  useEffect(() => {
-    if (!drawer) return;
-    const close = (e: KeyboardEvent) => e.key === "Escape" && setDrawer(false);
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [drawer]);
+  const sidebar = useRef<HTMLElement>(null);
+  const mainCol = useRef<HTMLDivElement>(null);
+  const small = useMedia("(max-width: 767px)");
+  useOverlay(drawer && small, sidebar, mainCol, () => setDrawer(false));
 
   const teams = me.data?.teams ?? [];
   const team = teamInPath(pathname) ?? (teams.some((t) => t.slug === chosen) ? chosen : teams[0]?.slug);
@@ -119,7 +121,7 @@ export function Shell() {
   const chat = pathname.startsWith("/threads/");
   return (
     <div className="workspace" data-drawer={drawer ? "open" : undefined}>
-      <aside className="sidebar" id="sidebar" aria-label="Sidebar">
+      <aside ref={sidebar} className="sidebar" id="sidebar" aria-label="Sidebar" tabIndex={-1}>
         <div className="side-top">
           <Link to="/" className="brand" aria-label="Hearth home">
             <img src="/favicon.svg" alt="" width="18" height="18" />
@@ -206,7 +208,7 @@ export function Shell() {
         </div>
       </aside>
       {drawer && <div className="scrim" aria-hidden="true" onClick={() => setDrawer(false)} />}
-      <div className="main-col">
+      <div ref={mainCol} className="main-col">
         <header className="mobilebar">
           <button
             type="button"

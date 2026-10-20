@@ -1,0 +1,112 @@
+//! The channel between a host and its guests that needs no guest network:
+//! Firecracker's virtio-vsock device. Each machine boots with one (guest CID
+//! 3, the same in every VM), backed by a Unix socket in its state directory.
+//! A host-side connection sends `CONNECT <port>\n` and, if the guest listens on
+//! that vsock port, gets `OK <host port>\n` back; the socket then carries the
+//! guest connection (Firecracker's docs/vsock.md, "Host-Initiated
+//! Connections").
+//!
+//! Hearth guests accept SSH on vsock port 22, so the control plane can reach
+//! a machine through its host (`hearth-host machine connect <name> 22`)
+//! without a route to the host's guest network.
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::os::unix::net::UnixStream;
+use std::path::Path;
+use std::time::Duration;
+
+use crate::{Result, bail};
+
+/// The CID every guest gets; each machine has its own device, so the same
+/// number never collides.
+pub const GUEST_CID: u32 = 3;
+/// The guest's SSH listener on vsock.
+pub const SSH_PORT: u32 = 22;
+/// Ports the control plane may ask for through `rpc`.
+pub const ALLOWED_PORTS: [u32; 1] = [SSH_PORT];
+
+/// Open a connection to `port` in the guest behind `socket`.
+pub fn connect(socket: &Path, port: u32) -> Result<UnixStream> {
+    let mut stream = UnixStream::connect(socket).map_err(|e| {
+        crate::Error::msg(format!(
+            "{}: {e} (is the machine running?)",
+            socket.display()
+        ))
+    })?;
+    stream.set_read_timeout(Some(Duration::from_secs(10)))?;
+    stream.write_all(format!("CONNECT {port}\n").as_bytes())?;
+    // Byte by byte: anything after the newline already belongs to the guest.
+    let mut line = Vec::new();
+    let mut byte = [0u8; 1];
+    while line.len() < 64 {
+        match stream.read(&mut byte)? {
+            0 => bail!("the guest is not listening on vsock port {port}"),
+            _ if byte[0] == b'\n' => break,
+            _ => line.push(byte[0]),
+        }
+    }
+    let reply = String::from_utf8_lossy(&line);
+    if !reply.starts_with("OK ") {
+        bail!("unexpected vsock reply {reply:?}");
+    }
+    stream.set_read_timeout(None)?;
+    Ok(stream)
+}
+
+/// Carry bytes both ways between `stream` and `input`/`output` until either
+/// side ends. `input` runs on a thread of its own.
+pub fn relay(
+    stream: UnixStream,
+    input: impl Read + Send + 'static,
+    mut output: impl Write,
+) -> Result<()> {
+    let mut to_guest = stream.try_clone()?;
+    let pump = std::thread::spawn(move || {
+        let mut input = BufReader::new(input);
+        loop {
+            let chunk = match input.fill_buf() {
+                Ok([]) | Err(_) => break,
+                Ok(chunk) => chunk.to_vec(),
+            };
+            input.consume(chunk.len());
+            if to_guest.write_all(&chunk).is_err() {
+                break;
+            }
+        }
+        let _ = to_guest.shutdown(std::net::Shutdown::Write);
+    });
+    let mut from_guest = stream;
+    let mut buf = vec![0u8; 32 * 1024];
+    loop {
+        let n = from_guest.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        output.write_all(&buf[..n])?;
+        output.flush()?;
+    }
+    // The guest closed: stop waiting for more input.
+    let _ = from_guest.shutdown(std::net::Shutdown::Both);
+    drop(pump);
+    Ok(())
+}
+
+/// `connect <name> <port>` as the control plane's key asks for it (the SSH
+/// original command under the forced `rpc`): the machine and an allowed port.
+pub fn parse_connect(command: &str) -> Result<Option<(String, u32)>> {
+    let words: Vec<&str> = command.split_whitespace().collect();
+    match words.as_slice() {
+        [] => Ok(None),
+        ["connect", name, port] => {
+            crate::names::validate("machine", name)?;
+            let port: u32 = port
+                .parse()
+                .map_err(|_| crate::Error::msg(format!("bad vsock port {port:?}")))?;
+            if !ALLOWED_PORTS.contains(&port) {
+                bail!("vsock port {port} is not open to the control plane");
+            }
+            Ok(Some((name.to_string(), port)))
+        }
+        _ => bail!("unknown remote command {command:?}"),
+    }
+}

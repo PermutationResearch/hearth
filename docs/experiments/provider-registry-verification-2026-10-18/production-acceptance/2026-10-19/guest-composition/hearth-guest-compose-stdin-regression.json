@@ -1,0 +1,12 @@
+{
+  "red_inherited_stdin": {
+    "exit": 1,
+    "stdout": "{\"childBytes\": 12, \"remaining\": \"\"}\n",
+    "stderr": "\", line 8, in <module>\n    r=run(['python3','-c','import sys;print(len(sys.stdin.buffer.read()))']);remaining=sys.stdin.buffer.read();print(json.dumps({'childBytes':int(r),'remaining':remaining.decode()}));assert int(r)==0 and remaining==b'GZIP-FIXTURE'\n                                                                                                                                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+  },
+  "green_closed_stdin": {
+    "exit": 0,
+    "stdout": "{\"childBytes\": 0, \"remaining\": \"GZIP-FIXTURE\"}\n",
+    "stderr": ""
+  }
+}

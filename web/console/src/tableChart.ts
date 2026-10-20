@@ -55,11 +55,29 @@ const SCALE: Record<string, number> = { k: 1e3, m: 1e6, b: 1e9 };
 const NUMBER = String.raw`[+-]?\d[\d,]*(?:\.\d+)?|[+-]?\.\d+`;
 
 function num(text: string): number {
-  return Number(text.replace(/,/g, ""));
+  const n = Number(text.replace(/,/g, ""));
+  return n === 0 && /[1-9]/.test(text) ? NaN : n;
 }
 
-/** A cell as a number with its unit, or null when it is not one. */
+function scaled(n: number, factor: number): number {
+  const result = n * factor;
+  return n !== 0 && result === 0 ? NaN : result;
+}
+
+function safeNumber(value: Num): boolean {
+  if (!Number.isFinite(value.n)) return false;
+  if (value.total === undefined) return true;
+  const ratio = value.n / value.total;
+  return Number.isFinite(value.total) && value.total > 0 && Number.isFinite(ratio) && (value.n === 0 || ratio !== 0);
+}
+
+/** A cell as a representable number with its unit, or null. */
 export function readNumber(cell: string): Num | null {
+  const value = parseNumber(cell);
+  return value && safeNumber(value) ? value : null;
+}
+
+function parseNumber(cell: string): Num | null {
   const t = cell
     .trim()
     .replace(/−/g, "-")
@@ -70,9 +88,9 @@ export function readNumber(cell: string): Num | null {
   m = new RegExp(`^(${NUMBER})\\s*%$`).exec(t);
   if (m) return { n: num(m[1]), unit: "percent" };
   m = new RegExp(`^([+-]?)[$€£]\\s*(${NUMBER})\\s*([kmb])?$`, "i").exec(t);
-  if (m) return { n: (m[1] === "-" ? -1 : 1) * num(m[2]) * (m[3] ? SCALE[m[3].toLowerCase()] : 1), unit: "money" };
+  if (m) return { n: scaled((m[1] === "-" ? -1 : 1) * num(m[2]), m[3] ? SCALE[m[3].toLowerCase()] : 1), unit: "money" };
   m = new RegExp(`^(${NUMBER})\\s*(b|kb|mb|gb|tb|kib|mib|gib|tib)$`, "i").exec(t);
-  if (m) return { n: num(m[1]) * BYTES[m[2].toLowerCase()], unit: "bytes" };
+  if (m) return { n: scaled(num(m[1]), BYTES[m[2].toLowerCase()]), unit: "bytes" };
   m = new RegExp(`^(${NUMBER})\\s*[×x]$`, "i").exec(t);
   if (m) return { n: num(m[1]), unit: "factor" };
   // Durations, alone or compound: "120 ms", "1.2 s", "7m 48s", "1h 2m". A
@@ -81,11 +99,11 @@ export function readNumber(cell: string): Num | null {
   if (parts.length > 0 && parts.map((p) => p[0]).join("").replace(/ /g, "") === t.replace(/ /g, "")) {
     const units = parts.map((p) => (p[2].length === 1 ? DURATION[p[2]] : DURATION[p[2].toLowerCase()]));
     if (units.every((u) => u !== undefined)) {
-      return { n: parts.reduce((sum, p, i) => sum + num(p[1]) * (units[i] as number), 0), unit: "duration" };
+      return { n: parts.reduce((sum, p, i) => sum + scaled(num(p[1]), units[i] as number), 0), unit: "duration" };
     }
   }
   m = new RegExp(`^(${NUMBER})\\s*([kmb])?$`, "i").exec(t);
-  if (m) return { n: num(m[1]) * (m[2] ? SCALE[m[2].toLowerCase()] : 1), unit: "count" };
+  if (m) return { n: scaled(num(m[1]), m[2] ? SCALE[m[2].toLowerCase()] : 1), unit: "count" };
   return null;
 }
 
@@ -143,9 +161,18 @@ function isOrdered(label: Column, table: Table): boolean {
 export function planChart(table: Table): Plan {
   const rows = table.rows.length;
   if (rows < 2 || rows > 40 || table.head.length < 2) return { kind: "none" };
+  // Unsafe numeric input is not a missing cell: keep the original table.
+  for (const row of table.rows) {
+    for (const cell of row) {
+      const value = parseNumber(cell);
+      if (value && !safeNumber(value)) return { kind: "none" };
+    }
+  }
   const columns = columnsOf(table);
   const measures = columns.filter((c) => isMeasure(c, rows));
   if (measures.length === 0) return { kind: "none" };
+  const values = measures.flatMap(c => c.values.flatMap(v => v ? [v.n] : []));
+  if (ticks(Math.min(...values), Math.max(...values)).length < 2) return { kind: "none" };
   const label = columns.find((c) => !measures.includes(c))?.index ?? -1;
 
   // Rows are metrics, each in its own unit, compared across two columns:
@@ -158,6 +185,11 @@ export function planChart(table: Table): Plan {
       return x !== null && y !== null && x.unit === y.unit && x.n > 0 && y.n > 0;
     });
     if (rowWise && (a.unit === null || b.unit === null)) {
+      if (!table.rows.every((_, i) => {
+        const ratio = b.values[i]!.n / a.values[i]!.n;
+        return ratio > 0 && Number.isFinite(ratio) && Number.isFinite(1 / ratio)
+          && Number.isFinite(10 ** Math.ceil(Math.abs(Math.log10(ratio))));
+      })) return { kind: "none" };
       return { kind: "change", label, before: a.index, after: b.index };
     }
   }
@@ -249,12 +281,29 @@ function trim(x: number): string {
 
 /** Clean axis ticks from 0 (or the minimum) to just past the maximum. */
 export function ticks(min: number, max: number, count = 4): number[] {
+  if (!Number.isFinite(min) || !Number.isFinite(max) || min > max || !Number.isSafeInteger(count) || count < 1 || count > 128) return [];
   const lo = Math.min(0, min);
   const span = max - lo || 1;
   const raw = span / count;
   const mag = 10 ** Math.floor(Math.log10(raw));
+  if (!Number.isFinite(span) || !Number.isFinite(mag) || mag <= 0 || raw <= 0) return [];
   const step = [1, 2, 2.5, 5, 10].map((f) => f * mag).find((s) => s >= raw) ?? raw;
+  const start = Math.floor(lo / step) * step;
+  const end = max + step * 0.999;
+  if (!Number.isFinite(step) || !Number.isFinite(start) || !Number.isFinite(end)) return [];
   const out: number[] = [];
-  for (let t = Math.floor(lo / step) * step; t <= max + step * 0.999; t += step) out.push(Number(t.toPrecision(12)));
-  return out;
+  // Indexing avoids accumulated rounding stalls; the explicit cap is the
+  // termination guarantee even if a future scale change breaks our bounds.
+  for (let i = 0; i < 256; i++) {
+    const value = start + i * step;
+    if (!Number.isFinite(value)) return [];
+    if (value > end) {
+      const range = out.length > 1 ? out[out.length - 1] - out[0] : 0;
+      return Number.isFinite(range) ? out : [];
+    }
+    const tick = Number(value.toPrecision(12));
+    if (!Number.isFinite(tick) || (out.length > 0 && tick <= out[out.length - 1])) return [];
+    out.push(tick);
+  }
+  return [];
 }

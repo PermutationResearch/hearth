@@ -58,12 +58,22 @@ pub struct Reply {
     /// Report the output as cut off at the token limit.
     #[serde(default)]
     pub truncated: bool,
+    /// The OpenAI Chat Completions `finish_reason` to report instead of the
+    /// one the reply implies (`stop`, `tool_calls` or `length`), for example
+    /// `content_filter` or `insufficient_system_resource`. Other APIs ignore
+    /// it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finish_reason: Option<String>,
     /// Answer with this HTTP error instead of a reply.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<ScriptedError>,
     /// Pause between streamed events, in milliseconds.
     #[serde(default)]
     pub chunk_delay_ms: u64,
+    /// A private reasoning item (OpenAI Responses `{"type": "reasoning", ...}`)
+    /// to return before the text and calls. Other APIs ignore it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning: Option<Value>,
 }
 
 /// A tool call the model makes.
@@ -152,6 +162,19 @@ impl Reply {
         self
     }
 
+    /// Finish with this Chat Completions `finish_reason`.
+    #[must_use]
+    pub fn finishing(mut self, reason: impl Into<String>) -> Self {
+        self.finish_reason = Some(reason.into());
+        self
+    }
+
+    #[must_use]
+    pub fn with_reasoning(mut self, item: Value) -> Self {
+        self.reasoning = Some(item);
+        self
+    }
+
     #[must_use]
     pub fn slow(mut self, chunk_delay_ms: u64) -> Self {
         self.chunk_delay_ms = chunk_delay_ms;
@@ -165,6 +188,7 @@ impl Reply {
 pub enum Api {
     OpenAiChat,
     AnthropicMessages,
+    OpenAiResponses,
 }
 
 /// One request as the server saw it.
@@ -223,6 +247,7 @@ impl ScriptedModel {
         let router = Router::new()
             .route("/v1/chat/completions", post(openai))
             .route("/v1/messages", post(anthropic))
+            .route("/v1/responses", post(responses))
             .fallback(|| async { refuse(StatusCode::NOT_FOUND, "scripted model: no such route") })
             .with_state(shared.clone());
         let listener = tokio::net::TcpListener::bind(addr).await?;
@@ -273,6 +298,14 @@ async fn anthropic(
     body: Bytes,
 ) -> Response {
     answer(&shared, Api::AnthropicMessages, &headers, &body)
+}
+
+async fn responses(
+    State(shared): State<Arc<Mutex<Shared>>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    answer(&shared, Api::OpenAiResponses, &headers, &body)
 }
 
 fn answer(shared: &Mutex<Shared>, api: Api, headers: &HeaderMap, raw: &[u8]) -> Response {
@@ -358,6 +391,11 @@ fn answer(shared: &Mutex<Shared>, api: Api, headers: &HeaderMap, raw: &[u8]) -> 
             anthropic_events(&reply, &model, position),
             reply.chunk_delay_ms,
         ),
+        (Api::OpenAiResponses, false) => json_response(responses_json(&reply, &model, position)),
+        (Api::OpenAiResponses, true) => sse_response(
+            responses_events(&reply, &model, position),
+            reply.chunk_delay_ms,
+        ),
     }
 }
 
@@ -416,7 +454,10 @@ fn argument_halves(arguments: &Value) -> (String, String) {
     (text[..mid].to_owned(), text[mid..].to_owned())
 }
 
-fn openai_finish(reply: &Reply) -> &'static str {
+fn openai_finish(reply: &Reply) -> String {
+    if let Some(reason) = &reply.finish_reason {
+        return reason.clone();
+    }
     if reply.truncated {
         "length"
     } else if reply.tool_calls.is_empty() {
@@ -424,6 +465,7 @@ fn openai_finish(reply: &Reply) -> &'static str {
     } else {
         "tool_calls"
     }
+    .to_owned()
 }
 
 fn openai_usage(usage: &Usage) -> Value {
@@ -584,5 +626,89 @@ fn anthropic_events(reply: &Reply, model: &str, position: usize) -> Vec<String> 
         json!({"type": "message_delta", "delta": {"stop_reason": anthropic_stop(reply)}, "usage": {"output_tokens": reply.usage.output_tokens}}),
     ));
     frames.push(event("message_stop", json!({"type": "message_stop"})));
+    frames
+}
+
+/// The Responses output items: the reasoning item, the message, then calls.
+fn responses_output(reply: &Reply) -> Vec<Value> {
+    let mut output: Vec<Value> = reply.reasoning.iter().cloned().collect();
+    if !reply.text.is_empty() {
+        output.push(json!({
+            "type": "message", "role": "assistant", "status": "completed",
+            "content": [{"type": "output_text", "text": reply.text, "annotations": []}],
+        }));
+    }
+    for call in &reply.tool_calls {
+        output.push(json!({
+            "type": "function_call", "call_id": call.id, "name": call.name,
+            "arguments": call.arguments.to_string(), "status": "completed",
+        }));
+    }
+    output
+}
+
+fn responses_json(reply: &Reply, model: &str, position: usize) -> Value {
+    let mut response = json!({
+        "id": format!("resp_scripted_{position}"),
+        "object": "response",
+        "model": model,
+        "status": if reply.truncated { "incomplete" } else { "completed" },
+        "output": responses_output(reply),
+        "usage": {
+            "input_tokens": reply.usage.input_tokens,
+            "output_tokens": reply.usage.output_tokens,
+            "total_tokens": reply.usage.input_tokens + reply.usage.output_tokens,
+            // Responses counts cached input inside `input_tokens`.
+            "input_tokens_details": {"cached_tokens": reply.usage.cache_read_tokens},
+        },
+    });
+    if reply.truncated {
+        response["incomplete_details"] = json!({"reason": "max_output_tokens"});
+    }
+    response
+}
+
+fn responses_events(reply: &Reply, model: &str, position: usize) -> Vec<String> {
+    let event = |name: &str, mut data: Value| {
+        data["type"] = json!(name);
+        format!("event: {name}\ndata: {data}\n\n")
+    };
+    let mut frames = vec![event(
+        "response.created",
+        json!({"response": {"id": format!("resp_scripted_{position}"), "model": model, "status": "in_progress"}}),
+    )];
+    let mut index = usize::from(reply.reasoning.is_some());
+    if !reply.text.is_empty() {
+        for piece in text_pieces(&reply.text) {
+            frames.push(event(
+                "response.output_text.delta",
+                json!({"output_index": index, "content_index": 0, "delta": piece}),
+            ));
+        }
+        index += 1;
+    }
+    for call in &reply.tool_calls {
+        frames.push(event(
+            "response.output_item.added",
+            json!({"output_index": index, "item": {"type": "function_call", "call_id": call.id, "name": call.name, "arguments": ""}}),
+        ));
+        let (first, second) = argument_halves(&call.arguments);
+        for part in [first, second] {
+            frames.push(event(
+                "response.function_call_arguments.delta",
+                json!({"output_index": index, "delta": part}),
+            ));
+        }
+        index += 1;
+    }
+    let terminal = if reply.truncated {
+        "response.incomplete"
+    } else {
+        "response.completed"
+    };
+    frames.push(event(
+        terminal,
+        json!({"response": responses_json(reply, model, position)}),
+    ));
     frames
 }

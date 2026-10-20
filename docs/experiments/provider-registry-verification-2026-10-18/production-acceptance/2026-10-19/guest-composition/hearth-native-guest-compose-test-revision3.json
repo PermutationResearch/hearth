@@ -1,0 +1,10 @@
+{
+  "atUtc": "2026-10-19T05:20:24.686167+00:00",
+  "baseSourceArchiveSha256": "e24c4f56226ea1ec89176694e7d21200442df1aadc6a5e0bcfac0b2304ecac60",
+  "revision": 3,
+  "onlySourceOverlays": {
+    "crates/hearth-control/tests/native_guest_acceptance.rs": "f74b78c8862f2773417e70144fbabf8f3d65c85246bd96362a923a3fe95fb15c",
+    "crates/hearth-control/tests/native_guest_acceptance/support.rs": "f3c2b0f7ae9c3940ceeae3c4f0e1b097b7f45b92d946c857a42535312557e895"
+  },
+  "purpose": "two acceptance-test-only corrections; production source unchanged; earlier inputs preserved in base tar"
+}

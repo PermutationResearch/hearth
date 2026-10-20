@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "recordedAtUtc": "2026-10-18T21:26:01.997107+00:00",
+  "status": "blocked-storage-io-failure-archive-incomplete-window-relinquished",
+  "candidate": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0",
+  "workingSource": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/source",
+  "plannedBundle": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-source-provenance-v2",
+  "partialArchive": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-source-provenance-v2.tar.gz",
+  "newSourceSnapshotPath": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/source-reviewed-literal-20261018.tar.gz",
+  "nativeVendorExecution": false,
+  "productionProvidersAvailable": false,
+  "capacityBefore": {
+    "guestAvailableKiB": 2763780,
+    "requiredGuestAvailableKiB": 2306869,
+    "guestGatePassed": true,
+    "hostCapacityNotRecheckedBeforeThisAssembly": true
+  },
+  "dependencyReuse": {
+    "approvedManifestSha256": "2e0257c00692f5e5def1c71c633ce0e534e8a8692ec5b6b5d72e064a73918aea",
+    "bundleEntries": 8540,
+    "dependencyRoot": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/source/node_modules",
+    "dependencyIsRealDirectory": true,
+    "dependencyEntries": 8526,
+    "dependencyInventorySha256": "6d9446ae9bfb58466c0a4d31e18a5fc848388b31c5473aa3f7a9db9794b82c16",
+    "mismatches": 0
+  },
+  "lockSha256": "8f7705d8dbb2c2914245d2b848a5555dc67d85de60431b25be6665073617fedf",
+  "sourceRefresh": {
+    "frozenSourceMapSha256": "17aa1cf609a415d0d75bda50887f06468c723b2b77c3da6d9395c7c1bd70ef78",
+    "files": 23,
+    "matches": true,
+    "overlaySha256": "fbdb26b7c3765176d837759e79638b5f63827157b41088f7756cf24248f99746",
+    "dependenciesReinstalledOrWritten": false
+  },
+  "preservedBeforeBuild": {
+    "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-manifest-v2/bin/node": "0f8949d1028f6d61506b2d5bc57e7e6fe893d7b1997509b7847294fc9c616584",
+    "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-manifest-v2/manifest.json": "2e0257c00692f5e5def1c71c633ce0e534e8a8692ec5b6b5d72e064a73918aea",
+    "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-manifest-v2.tar.gz": "7fe3378d8df5f8dbf10fe2bf62724ec37ae9294ca5a0b13badbffb250403c03a",
+    "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/source-snapshot.tar.gz": "8f265879b7cd59c962f5cf056fb238a1814b368698f072fe1118fbbad60093cf",
+    "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/assembly-receipt.json": "cd5ddca0f8b192a3c4f5a518e89a20b2bbd9c34432826f69ba2ed32fc8158c3b",
+    "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/source/package-lock.json": "8f7705d8dbb2c2914245d2b848a5555dc67d85de60431b25be6665073617fedf",
+    "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/native-v2-remaining.log": "41798adaf4cf34a45ef2a37ba8dc99eb13d9118ab36e0d587df37d13b4dcc3eb",
+    "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/native-v2-baseline.log": "896b263f430e1d2db792a03f8944225d88cf8ffffcbb9268a4075bba6802f89e",
+    "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/native-v2-linux-checks.log": "157744d3d996a3af1d709683b0e77452fb19d0c9d9fc8497755a19f9bd4f344f",
+    "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/native-v2-sanitized-module.log": "16ed1360d1cc26f27ee15524332f4e42074ccc72ad3133ad8278e83b5ca9b804"
+  },
+  "preservationLimit": "Old artifact/log paths were not modified by assembly commands; post-failure filesystem integrity cannot currently be verified",
+  "assembly": {
+    "exitCode": 2,
+    "bundleBuildAndExplicitVerifyPassedBeforeFailure": true,
+    "archiveComplete": false,
+    "error": "tar Codex read Input/output error; gzip/archive write Input/output error",
+    "unit": "hearth-acp-source-assemble-kngbneu0",
+    "bounds": {
+      "memoryMiB": 1200,
+      "cpuPercent": 150,
+      "tasks": 128,
+      "runtimeSeconds": 300,
+      "killMode": "control-group"
+    }
+  },
+  "linuxPackage57": "not run",
+  "linuxTypesAndShell": "not run",
+  "hostAfter": {
+    "availableKiB": 119080,
+    "capacityPercent": 100
+  },
+  "guestAfter": "Attempted read-only df/findmnt/unit/footprint and kernel queries failed before execution: /bin/bash Input/output error",
+  "cleanup": "Bounded build command returned exit2; independent zero-owned-unit/process verification blocked by guest shell EIO. Do not claim zero.",
+  "nextPrerequisite": "Root restores host backing-volume space and guest readability, then authorizes read-only integrity/cleanup assessment before any build retry",
+  "actionsNotPerformed": [
+    "archive retry",
+    "native vendor execution",
+    "provider enablement",
+    "dependency reinstall",
+    "Nix work",
+    "image changes",
+    "VM stop/resize",
+    "commit/push/release"
+  ],
+  "coordinationNoteUpdatedInVm": false
+}

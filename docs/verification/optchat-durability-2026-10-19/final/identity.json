@@ -1,0 +1,5 @@
+{
+  "base": "/private/tmp/hearth-optchat-20261020T021059Z-snapshot-green",
+  "phase": "single-snapshot and durable interrupted compaction fixes",
+  "sourceManifestSha256": "7b74df4b2d0d0515a28a324d96970868ceac6ddd1ac08511b5a6295cd6485dd0"
+}

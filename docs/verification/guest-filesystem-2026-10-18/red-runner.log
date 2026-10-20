@@ -1,0 +1,39 @@
+     Locking 11 packages to highest Rust 1.99.1 compatible versions
+   Compiling hearth-host v0.1.0 (/tmp/hearth-filesystem-20261018/red/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 1.89s
+     Running tests/filesystem_isolation.rs (/home/cno.guest/hearth-target/release/deps/filesystem_isolation-531dc43404fe2885)
+
+running 3 tests
+test growth_never_runs_host_filesystem_parsers ... FAILED
+test identity_never_mounts_a_guest_filesystem_on_the_host ... FAILED
+test import_never_unpacks_guest_files_on_the_host ... FAILED
+
+failures:
+
+---- growth_never_runs_host_filesystem_parsers stdout ----
+
+thread 'growth_never_runs_host_filesystem_parsers' (362208) panicked at crates/hearth-host/tests/filesystem_isolation.rs:7:9:
+guest filesystem was parsed on the host: e2fsck -f -y /dev/zvol/tank/machines/dev
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- identity_never_mounts_a_guest_filesystem_on_the_host stdout ----
+
+thread 'identity_never_mounts_a_guest_filesystem_on_the_host' (362210) panicked at crates/hearth-host/tests/filesystem_isolation.rs:7:9:
+guest filesystem was parsed on the host: mount -o nosuid,nodev,noexec /dev/zvol/tank/machines/dev /tmp/hearth-test-362207-1/state/mnt/dev
+
+---- import_never_unpacks_guest_files_on_the_host stdout ----
+
+thread 'import_never_unpacks_guest_files_on_the_host' (362211) panicked at crates/hearth-host/tests/filesystem_isolation.rs:7:9:
+guest filesystem was parsed on the host: unsquashfs -q -d /tmp/hearth-test-362207-2/state/tmp/import-ubuntu /tmp/hearth-test-362207-2/rootfs.squashfs
+
+
+failures:
+    growth_never_runs_host_filesystem_parsers
+    identity_never_mounts_a_guest_filesystem_on_the_host
+    import_never_unpacks_guest_files_on_the_host
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `-p hearth-host --test filesystem_isolation`
+
+{"codes": [0, 101], "stop": null, "guest_min_free": 1912500224, "guest_final_free": 1911398400, "intended_failures": 3}

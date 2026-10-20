@@ -2,6 +2,8 @@ import { type FormEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
 import { Field } from "../components/Field";
+import { ProviderField } from "../components/ProviderField";
+import { isWorkdir, WORKDIR_HINT } from "../format";
 import { useCreateTeammate, useMachines, useTeammates } from "../queries";
 import { can } from "../roles";
 import type { Machine, Teammate, TeammateFields, ThreadMode } from "../types";
@@ -107,6 +109,7 @@ function NewTeammate({ team, machines, onDone }: { team: string; machines: Machi
   const navigate = useNavigate();
   return (
     <TeammateForm
+      team={team}
       title="New teammate"
       initial={{
         handle: "",
@@ -114,11 +117,12 @@ function NewTeammate({ team, machines, onDone }: { team: string; machines: Machi
         machine: machines[0]?.name ?? "",
         brief: "",
         mode: "auto",
-        workdir: "/root",
+        workdir: "~",
         verify: "",
         token_budget: 200_000,
       }}
       machines={machines.map((m) => m.name)}
+      verifyMachines={machines.filter((m) => can(m.my_role, "configure")).map((m) => m.name)}
       pending={create.isPending}
       error={create.error}
       submit="Add teammate"
@@ -140,19 +144,25 @@ function NewTeammate({ team, machines, onDone }: { team: string; machines: Machi
 
 /** Create a teammate (with `machines` to choose its home) or edit one. */
 export function TeammateForm({
+  team,
   title,
   initial,
   machines,
+  verifyMachines,
+  verifyEditable = false,
   pending,
   error,
   submit,
   onSubmit,
   onCancel,
 }: {
+  team: string;
   title: string;
   initial: TeammateFields;
   /** Homes to choose from; absent when editing (the home is fixed). */
   machines?: string[];
+  verifyMachines?: string[];
+  verifyEditable?: boolean;
   pending: boolean;
   error: Error | null;
   submit: string;
@@ -160,19 +170,20 @@ export function TeammateForm({
   onCancel: () => void;
 }) {
   const [f, setF] = useState(initial);
+  const canVerify = verifyEditable || (verifyMachines?.includes(f.machine) ?? false);
   const [tried, setTried] = useState(false);
   const set = <K extends keyof TeammateFields>(k: K, v: TeammateFields[K]) => setF((old) => ({ ...old, [k]: v }));
   const problems = {
     handle: machines && !/^[a-z][a-z0-9-]{0,30}$/.test(f.handle) && "a-z, 0-9 and '-', starting with a letter.",
     brief: f.brief.trim() === "" && "Say what it is for.",
-    workdir: !f.workdir.startsWith("/") && "Use an absolute path.",
+    workdir: !isWorkdir(f.workdir) && WORKDIR_HINT,
     token_budget: !(Number.isInteger(f.token_budget) && f.token_budget > 0) && "A whole number of tokens.",
   };
   function go(e: FormEvent) {
     e.preventDefault();
     setTried(true);
     if (Object.values(problems).some(Boolean)) return;
-    onSubmit({ ...f, name: f.name.trim(), verify: f.verify.trim() });
+    onSubmit({ ...f, name: f.name.trim(), verify: canVerify ? f.verify.trim() : initial.verify });
   }
   return (
     <form onSubmit={go} noValidate aria-label={title} className="card">
@@ -183,7 +194,7 @@ export function TeammateForm({
             <input className="mono" value={f.handle} onChange={(e) => set("handle", e.target.value)} />
           </Field>
           <Field label="Home machine" hint="its own computer; one teammate per machine">
-            <select value={f.machine} onChange={(e) => set("machine", e.target.value)}>
+            <select value={f.machine} onChange={(e) => { set("machine", e.target.value); set("provider", undefined); }}>
               {machines.map((m) => (
                 <option key={m} value={m}>
                   {m}
@@ -199,6 +210,7 @@ export function TeammateForm({
       <Field label="Brief" error={tried && problems.brief} hint="its standing job, in a few sentences">
         <textarea rows={4} value={f.brief} onChange={(e) => set("brief", e.target.value)} />
       </Field>
+      <ProviderField team={team} machine={f.machine} value={f.provider ?? "builtin"} onChange={value => set("provider", value)} />
       <div className="row">
         <Field label="Mode">
           <select value={f.mode} onChange={(e) => set("mode", e.target.value as ThreadMode)}>
@@ -209,8 +221,8 @@ export function TeammateForm({
         <Field label="Working directory" error={tried && problems.workdir}>
           <input className="mono" value={f.workdir} onChange={(e) => set("workdir", e.target.value)} />
         </Field>
-        <Field label="Check when done (optional)" hint="a command, e.g. cargo test">
-          <input className="mono" value={f.verify} onChange={(e) => set("verify", e.target.value)} />
+        <Field label="Check when done (optional)" hint={canVerify ? "a command, e.g. cargo test" : "Only a machine owner may set or review this executable command."}>
+          <input className="mono" value={f.verify} readOnly={!canVerify} onChange={(e) => set("verify", e.target.value)} />
         </Field>
         <Field label="Token budget per thread" error={tried && problems.token_budget}>
           <input

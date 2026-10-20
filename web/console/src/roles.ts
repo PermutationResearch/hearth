@@ -12,8 +12,8 @@ export type MachineAction =
   | "share"
   | "configure"
   | "delete"
-  /** Start, message, approve, deny, cancel or switch the mode of a thread;
-   * release a task. Watching a thread needs only `view`. */
+  /** Machine-level thread access and task release. Messaging, decisions,
+   * mode and budget changes additionally require the thread's starter. */
   | "steer";
 
 const NEEDS: Record<MachineAction, MachineRole> = {

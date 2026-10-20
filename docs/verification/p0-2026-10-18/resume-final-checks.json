@@ -1,0 +1,45 @@
+[
+  {
+    "command": [
+      "git",
+      "diff",
+      "--check"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "rustfmt",
+      "--edition",
+      "2024",
+      "--check",
+      "crates/hearth-control/src/threads/runtime.rs",
+      "crates/hearth-control/tests/provider_runtime.rs"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "check": "applied5file_source_identity",
+    "passed": true,
+    "candidate_manifest_sha256": "a6e3b1bb3b1625b8320ba1b8b2e16ef0b986fc3b0b436e0b72160be9a151ddf8"
+  },
+  {
+    "check": "fresh_npm_lock_matches_shared_source",
+    "passed": true,
+    "sha256": "f02226b156c95bc9457b2dc80d5fd4159ea4c028bee11ad1cd5c2fe004b53688"
+  },
+  {
+    "check": "pre_commit_hooks",
+    "status": "skipped",
+    "reason": "no commit attempted"
+  },
+  {
+    "check": "pre_push_checks",
+    "status": "skipped",
+    "reason": "no push attempted"
+  }
+]

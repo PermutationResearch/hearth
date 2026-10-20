@@ -1,0 +1,18 @@
+{
+  "scope": "P0 resume capacity recovery; no cache deletion performed by primary chat this turn",
+  "owner_chat": "Add per-device Secure Enclave keys",
+  "owner_thread": "01a150fc-ceff-70a3-a9b9-7d1aef4040b2",
+  "confirmed_reclaimed_kib": 814788,
+  "owner_receipt_sha256": "0b151e572e85437eedc75e2b5c07f6f4ecdf14ed6742f4409ba9cfc7f2087cae",
+  "independent_absence_check": true,
+  "host_free_bytes_observed_at_start": 5949607936,
+  "host_free_bytes_observed_after_owner_cleanup": 6648664064,
+  "guest_free_bytes_before_jobs": 2803011584,
+  "preserved": [
+    "source",
+    "evidence",
+    "shared compiler targets",
+    "VM disks"
+  ],
+  "cleanup_limit": "No additional deletion needed for first bounded functional batch; substantial image gate still needs8GiB plus peak budget."
+}

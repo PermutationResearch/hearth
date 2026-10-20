@@ -1,0 +1,5 @@
+0::/system.slice/ssh.service
+cpuset cpu io memory hugetlb pids
+TARGET         SOURCE  FSTYPE  OPTIONS
+/sys/fs/cgroup cgroup2 cgroup2 rw,nosuid,nodev,noexec,relatime,nsdelegate,memory_recursiveprot
+systemd 255 (255.4-1ubuntu8.17)

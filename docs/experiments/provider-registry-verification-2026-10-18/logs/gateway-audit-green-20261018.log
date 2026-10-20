@@ -1,0 +1,69 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-provider-20261018/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 57.37s
+     Running tests/gateway_accounting.rs (/home/cno.guest/hearth-target/release/deps/gateway_accounting-41df4f5668c796ff)
+
+running 33 tests
+test a_new_user_turn_supersedes_the_previous_accounting_scope ... ok
+test actual_cost_above_reservation_is_recorded_and_blocks_later_admission ... ok
+test audit::legacy_unreserved_zero_cost_does_not_prove_free_native_capacity ... ok
+test audit::partially_measured_priced_history_does_not_prove_native_capacity ... ok
+test audit::schema_keeps_pending_gateway_measurements_unknown_until_atomic_settlement ... ok
+test evidence::absent_optional_responses_cache_counts_do_not_make_known_usage_unknown ... ok
+test evidence::admission_uses_one_database_instant_and_utc_budget_month ... ok
+test concurrent_reservations_cannot_overspend_person_or_team_capacity ... ok
+test evidence::anthropic_settlement_counts_separately_reported_cache_input_once ... ok
+test evidence::schema_refuses_an_admission_instant_different_from_the_call ... ok
+test evidence::receipt_status_reads_only_retained_pending_settled_or_recovered_evidence ... ok
+test authority_expiring_while_waiting_for_budget_locks_cannot_allocate_a_call ... ok
+test evidence::schema_refuses_reservation_attachment_to_a_nongateway_call ... ok
+test evidence::schema_refuses_an_admission_month_different_from_the_call ... ok
+test evidence::schema_refuses_terminal_measurements_different_from_retained_evidence ... ok
+test evidence::settlement_rejects_inconsistent_responses_totals_before_terminal_mutation ... ok
+test exact_settlement_releases_only_proven_difference_and_is_idempotent ... ok
+test evidence::settlement_rejects_responses_cache_counts_above_measured_input ... ok
+test missing_limits_fail_closed_and_only_team_owner_sets_audited_limits ... ok
+test ledger_cannot_finish_outside_atomic_gateway_finalization ... ok
+test partial_measurements_remain_unknown_and_do_not_invent_thread_usage ... ok
+test scope_requires_current_person_machine_run_and_ingress_authority ... ok
+test recovery_abandons_other_owner_once_and_never_refunds_late_evidence ... ok
+test replay_is_one_attempt_and_changed_estimate_is_refused ... ok
+test shared_builtin_cost_counts_and_person_limit_can_be_tighter_than_team ... ok
+test timing::activity_waiting_on_attempt_lock_rechecks_expired_execution_authority ... ok
+test timing::activity_waiting_on_attempt_lock_cannot_revive_an_expired_idle_attempt ... ok
+test idle_recovery_is_bounded_and_real_activity_delays_abandonment ... ok
+test timing::scope_expiring_while_account_share_lock_waits_is_rejected ... ok
+test unknown_usage_retains_estimate_without_fabricating_ledger_tokens_or_cost ... ok
+test unpriced_unreserved_history_does_not_turn_into_available_budget ... ok
+test timing::scope_expiring_while_membership_share_lock_waits_is_rejected ... ok
+test timing::settlement_waiting_on_attempt_lock_cannot_release_an_expired_idle_charge ... ok
+
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.69s
+
+     Running tests/gateway_grants.rs (/home/cno.guest/hearth-target/release/deps/gateway_grants-60b4b24e45e77ce5)
+
+running 9 tests
+test current_access_revocation_blocks_existing_grants_and_new_mints ... ok
+test grants_sign_full_hearth_scope_and_cap_expiry_without_recording_bearer_secrets ... ok
+test ingress_machine_is_transport_authority_independent_of_the_signed_machine_claim ... ok
+test failed_mint_audit_rolls_back_the_grant_record_atomically ... ok
+test unprotected_symlink_missing_relative_and_mismatched_keys_are_refused ... ok
+test modified_or_unregistered_signed_claims_and_wrong_algorithm_are_rejected ... ok
+test revocation_is_durable_idempotent_and_audited_without_mutating_the_mint ... ok
+test interrupted_or_expired_session_cannot_use_or_refresh_a_grant ... ok
+test verification_rechecks_expiry_after_the_grant_share_lock_waits ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.76s
+
+     Running tests/migrations.rs (/home/cno.guest/hearth-target/release/deps/migrations-f02056e9587b8675)
+
+running 7 tests
+test a_migration_edited_after_it_was_applied_is_refused ... ok
+test legacy_verify_cutover_preserves_commands_and_skips_removed_definitions ... ok
+test a_database_newer_than_the_binary_is_refused ... ok
+test legacy_root_threads_are_classified_without_rewriting_their_workspace_or_history ... ok
+test migrating_twice_changes_nothing ... ok
+test machine_event_order_numbers_existing_events_and_then_guards_the_counter ... ok
+test people_accounts_migration_preserves_removed_records ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.09s
+

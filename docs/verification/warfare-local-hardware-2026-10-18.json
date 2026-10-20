@@ -1,0 +1,55 @@
+{
+  "initialization": true,
+  "cross_process_public_key_same": true,
+  "key_fingerprint": "256 SHA256:ZnGauJyK+PZIEAfxNMYaWIotTZqAZRQpyaDPBIIdPGY hearth-warfare (ECDSA)",
+  "apple_membership_required": false,
+  "real_localhost_ssh": true,
+  "forwarded_enclave_signature": true,
+  "forwarded_signature_verified": true,
+  "verification": "Good \"warfare-forwarded\" signature for warfare-local with ECDSA key SHA256:ZnGauJyK+PZIEAfxNMYaWIotTZqAZRQpyaDPBIIdPGY",
+  "owned_fixture_processes_joined": true,
+  "native_checks": {
+    "passed": 14,
+    "failed": 0,
+    "synthetic_signer": true,
+    "real_extended_acl_regression": true
+  },
+  "hardware_probe": {
+    "generation": true,
+    "independent_reload": true,
+    "authenticated_signature_verified": true,
+    "interaction_denied": true,
+    "denied_domain": "com.apple.LocalAuthentication",
+    "denied_code": -1004
+  },
+  "old_data_protection_keychain_status": -34018,
+  "package": {
+    "signing": "ad-hoc",
+    "strict_integrity": true,
+    "provisioning_profile_required": false,
+    "restricted_entitlements_required": false,
+    "sha256": "98e6ccefe83004d1344343fc690c3fcb6ff2f818ac2cae7559150b7aa72cb203",
+    "installed_binary_matches_tested": true
+  },
+  "installed": "/Users/cno/.local/bin/HearthWarfare.app/Contents/MacOS/hearth-warfare",
+  "default_identity_initialized": true,
+  "default_identity_reload_matches": true,
+  "state_directory_mode": "0o700",
+  "handle_mode": "0o600",
+  "fcnest_used_for_this_correction": false,
+  "not_run": [
+    "screen lock behavior",
+    "physical user-cancellation/retry",
+    "cross-Mac test",
+    "Gatekeeper notarization",
+    "production control-plane registration",
+    "GitHub public-key registration"
+  ],
+  "repository_checks": {
+    "shared_tree_doctor": "pass: 0 fatal, 0 warning",
+    "agent_red_squigglies": "pass",
+    "bash_syntax": "pass",
+    "diff_whitespace": "pass"
+  },
+  "inactive_compiler_cache_reclaimed_kib": 814788
+}

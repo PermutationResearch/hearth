@@ -1,0 +1,44 @@
+[
+ {
+  "mutant": "log-times-at-completion",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 3.83s"
+ },
+ {
+  "mutant": "digest-without-line",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.80s"
+ },
+ {
+  "mutant": "restore-without-prefix-check",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.91s"
+ },
+ {
+  "mutant": "no-memory-marker-ignored",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s"
+ },
+ {
+  "mutant": "check-without-snapshot",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 1.96s"
+ },
+ {
+  "mutant": "view-sent-as-one-block",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 1.14s"
+ },
+ {
+  "mutant": "codec-marks-no-block",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s"
+ }
+]

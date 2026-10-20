@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "status": "source-ready-managed-cancel-pre-disconnect-assertion-native-proof-pending",
+  "supersedesSourceHashesIn": "qualification/managed-transport-root-wait-20261018.json",
+  "sourceHashes": {
+    "qualification/managed-transport.ts": "a609045fc11ce0b4d18f8be1b54b87a4976621a58a6cb5ece47582230e1c044b",
+    "qualification/managed-transport.test.ts": "7379447be756b59c8c9120a1932aa3d40f80036adffca3b79ca9cae030150bea",
+    "qualification/remaining-native.test.ts": "c14f6c740c0b6191b60afb191f6e4cb4b20afaf8ad0b581828ccecf85d79d04d",
+    "qualification/gateway.ts": "3c6c275033734845032b95f4849f50045406fa878fe9744a5c94dc991a31316e"
+  },
+  "change": {
+    "managedOnly": true,
+    "barrier": "Immediately after root StopAndWait via await cancel?.(), before disconnect, require owned process stamp absent or Z/X",
+    "postDisconnectAssertionRetained": true,
+    "effectGatewayCompletionUncertaintyAssertionsPreserved": true,
+    "scope": "Hearth managed cancellation includes explicit root StopAndWait; ACP session/cancel alone remains historically unqualified",
+    "fixedFailure": "Owned running command still executes after root StopAndWait: managed cancellation is unqualified"
+  },
+  "checks": {
+    "command": "node --test qualification/managed-transport.test.ts",
+    "total": 9,
+    "passed": 9,
+    "failed": 0,
+    "skipped": 0,
+    "exit": 0,
+    "stdoutSha256": "c6e626bf5810e0958b6aded3ee640ab31df84a08c62c932d66706ac8b4b95747",
+    "typescript": {"version": "7.0.2", "exit": 0},
+    "bundledRuntimeSourceInputs": 12,
+    "bundledRuntimeSourceMismatches": [],
+    "strengthenedNativeAssertionExecuted": false,
+    "fullPackageSuiteRerun": false
+  },
+  "vmCommandsRun": false,
+  "accountOrStageCreated": false,
+  "nativeTestsRun": false,
+  "backendPolicyPublisherPinsChanged": false,
+  "providersAvailable": false,
+  "historicalFailuresUnchanged": true,
+  "pending": "Parent root-worker startup/receipt fixes, serialized real RootService managed-native execution and mandatory cleanup",
+  "prohibitionsRespected": ["no VM commands", "no paid calls", "no Nix", "no native enablement", "no commit/push/release"]
+}

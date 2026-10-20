@@ -1,0 +1,86 @@
+{
+  "source_identity": "08aff7da070236d2c660e2570a36de64c68b674d3ecc58416b4e08fdba1e9084",
+  "source_sha256": {
+    "src/cert.rs": "ee06dac76f6f2157eb94b9628099676e7fd1604297c79041f0f3652eeb9d1a5b",
+    "src/error.rs": "b2501668264bdf1251baaba463074c9e66c913458396556f6dea908a5e78c0b1",
+    "src/firecracker.rs": "9061fd5dc287376d93073a46f8476dc3a6fc444a7c9f57c829a4a069a67e29ce",
+    "src/host/accounts.rs": "203cfda59bf9a026604adca6eafa01b023225d3e9f59a4566b23f7af6458c70a",
+    "src/host/cleanup.rs": "9ac2e81bd6948d4e13c466ccf4e55cccd4384a0d97b17edcbb57829d6d086a21",
+    "src/host/jail.rs": "bfc8da7a8269f3fc6d7d95711c29a0653d086b86b4ee7bd4d85ef9bfa335af01",
+    "src/host/network.rs": "d34353c3d5d55d4c55b8a681929ceb7a86147d488b52bd5626fd87f32a443468",
+    "src/host/recovery.rs": "df6a0dacb16c6c412a7e9d5c882ae63cc3a28611bcb07801a9d9bcf6833ec77c",
+    "src/host.rs": "806a1f47292610aac14b847c54f9c3d09da51cb780f21b0a7dad7886cf641bfc",
+    "src/jail.rs": "54a2ae233101ea027e23bd18acd28c1545f3bfd0f09464931a9753740a7c556b",
+    "src/lib.rs": "c8537eea74b40079b1aa75c6d66fa4704b55b506e91a0bb920545832462b2827",
+    "src/main.rs": "6ace5579fefd8cdd19f234be1bd0a569c8fcd946a0bad0ec08f0f86a45b9e984",
+    "src/model.rs": "354b3977ddf1d18cc9c05031c7206afdec2b8f3b011c8c664b84219f3862d879",
+    "src/names.rs": "ecaac9050b93c05acb7bfe62c62f888cf5fb4e6eb5d699c2b1af9a00495da8ba",
+    "src/net.rs": "15ec70a088008b4607c1d47053072284cbe9a9199cc8f0dce3fa336c1ba2650b",
+    "src/rpc.rs": "69d77b9b246af4624ab5e4a2888acf7485f67da89de6cb5016864392d6eb87e2",
+    "src/store.rs": "8bd1e76428107f08ee173a2b6e620e249a7b075eccc85fc84c8d5924289f7907",
+    "src/sys/fake.rs": "681e31b5e23ee8df23024266c78647a93ed5d6559b26853619d1c0c88f222e78",
+    "src/sys/jail.rs": "a997ed3ce50a8308c3f595ce9edec58ad465d13c92efcb10a3f00930b6cb2594",
+    "src/sys/mod.rs": "fd0d4adc96a092799c7bbf56b1a5a2b05f9d51ef999050edd8e3fdb1ab5f02a7",
+    "src/sys/real.rs": "7b0cf2eae4741f7ff94886757b014de9ded5df43592b2938cea67bbe418fce2f",
+    "tests/accounts.rs": "53dde085f17dbaf5085f3ea624855b5745729f8038ab13be08c07533edb95068",
+    "tests/accounts_recovery.rs": "bec35a37cbaa3dc0acbf8e06129a17eac123cd7f0829dae63a553d2185ef6806",
+    "tests/cert_and_rpc.rs": "7608f0f4557b9274ebb839f6c3aac343577abe595797caa0f82c9c879f414eb1",
+    "tests/common/mod.rs": "8456fedd25554e5607dc57cb87d4c9b2420c5686ff1bd42714be79b1582bc3f7",
+    "tests/create_failure.rs": "0749e18db9982b5359fcbe1f019424c08139b95f4e0574509acb7c608514b1fd",
+    "tests/jailed_launch.rs": "78721a7d2ea9c03ce29aca6dafe68a4518c3ea25e9a3b0dad2138236d34de3e0",
+    "tests/lifecycle.rs": "4b2a7dbdb291f3b19b25cdf3266ba2959fa1b2a140f36819202ecd89f1b2d8f7",
+    "tests/lifecycle_recovery.rs": "68ed270b6e60cf50049cec007cf157a602ec1732be00c188b33be26f63d991af",
+    "tests/net_and_config.rs": "ea482f64466786122dd25beeb021d12f638a68a9961ef438847da0d9dc0d8b0e",
+    "tests/network_isolation.rs": "996359706029886aee197ca5c152f2ae2b2ddef40e97385da59c1409b45e159e",
+    "tests/stop_deadline.rs": "2911ac4e082be1386a1bc510d1839472bee75eeac78a5060c869b2a374a42294"
+  },
+  "verification_platform": "isolated macOS arm64 host-only crate; offline serde/serde_json; no Linux/VM work",
+  "test_result": "90 integration tests passed, zero failures",
+  "checks": [
+    "RUSTC_WRAPPER= CARGO_TARGET_DIR=/tmp/hearth-host-p0-green-target cargo test --offline --manifest-path /tmp/hearth-host-p0-green/Cargo.toml --tests",
+    "RUSTC_WRAPPER= CARGO_TARGET_DIR=/tmp/hearth-host-p0-green-target cargo clippy --offline --manifest-path /tmp/hearth-host-p0-green/Cargo.toml --all-targets -- -D warnings",
+    "rustfmt --check --edition 2024 <all owned changed Rust source/test files>"
+  ],
+  "checks_results": [
+    "passed",
+    "passed",
+    "passed"
+  ],
+  "red_proofs": [
+    "8/8 lifecycle recovery regressions fail against pre-edit host snapshot",
+    "clone collision regression fails against pre-edit host snapshot",
+    "stop_deadline fails after isolated restoration of unbounded SSH; restored implementation passes",
+    "6/6 network regressions fail against pre-network snapshot (four behavioral failures; two missing artifact/inventory failures)",
+    "default jailed-launch refusal fails against pre-jailer source: root VMM incorrectly starts",
+    "jailed no-fallback regression fails after isolated mutation routes jailed launch to direct Firecracker",
+    "serial regression fails after isolated mutation reopens legacy serial.log; restored implementation passes",
+    "serial regression also fails if stdout/stderr are piped instead of discarded"
+  ],
+  "jailer_prerequisites": [
+    "root-owned non-writable ancestry for absolute jailer/Firecracker paths and existing jail base",
+    "same-version static 64-bit little-endian ELF jailer and Firecracker binaries",
+    "explicit reserved non-root per-slot UID/GID ranges starting at least 65536; ranges must not overflow",
+    "existing delegated cgroup-v2 parent with memory and pids enabled; Hearth never enables controllers",
+    "Linux root, namespaces, KVM, mknod/zvol access, ip/findmnt/nft host prerequisites"
+  ],
+  "behavior_limits": [
+    "HostConfig constructors preserved; Host::new defaults to unconfigured jailed launch and fails closed until explicit range configuration",
+    "unsafe_direct_development() and --unsafe-direct-development are explicit bypasses; existing low-level fixtures opt in",
+    "per-VM cgroup limits default to guest memory plus configurable 256 MiB overhead, no swap, configurable pids.max 128; no performance/capacity qualification claimed",
+    "production jailed stdout/stderr discarded and legacy serial log never opened; boot diagnostics unavailable",
+    "direct unsafe-development serial logging remains unbounded and unsupported for production",
+    "same-host control profile: host-origin IPv4 replies accepted, all other TAP input including IPv6 and all forwarding denied",
+    "unknown launch intent, remaining cgroup descendants or mounts block reuse/cleanup rather than claiming success"
+  ],
+  "remaining_release_gates": [
+    "host-kernel mounting of guest-controlled filesystems remains an open P0.4 blocker; jailer does not mitigate that boundary",
+    "actual Linux root privilege-drop, cgroup, block-device, TAP and jailed boot/lifecycle/account acceptance unrun",
+    "actual Linux nft syntax and IPv4/IPv6 controlled network denial/SSH acceptance unrun",
+    "x86_64 supported release architecture qualification remains blocked; no alternate host/identity authorized",
+    "full locked workspace frozen-candidate verification remains parent-coordinated",
+    "bounded supervised serial capture/diagnostics remain future work; production currently discards streams"
+  ],
+  "source_reference": "https://github.com/firecracker-microvm/firecracker/blob/main/docs/jailer.md",
+  "snapshot_use": "Overlay src/tests only into the parent workspace candidate; Original-workspace-Cargo.toml is the repository manifest. Cargo.toml/Cargo.lock are the isolated verification harness.",
+  "no_external_actions": "No VM operation, download, host firewall change, deployment, commit or push performed by this agent."
+}

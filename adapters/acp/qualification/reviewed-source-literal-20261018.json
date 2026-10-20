@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "recordedAtUtc": "2026-10-18T21:10:15.065432+00:00",
+  "status": "reviewed-exact-source-literal-implemented-locally-frozen-native-requalification-pending",
+  "vmWindowReleasedAtUtc": "2026-10-18T21:06:29.795199+00:00",
+  "requiredCompleteModule": {
+    "name": "cc-plugin-sec-default",
+    "path": "builtin",
+    "source": "cc-plugin-sec-default@builtin"
+  },
+  "parentReviewed": true,
+  "unknownKeysRejected": true,
+  "sourceRequired": true,
+  "fallbackAdded": false,
+  "permissionsVendorBytesAndVersionPinsChanged": false,
+  "diagnosticRetainsCompleteModule": true,
+  "fourCaseRed": {
+    "total": 4,
+    "passed": 2,
+    "failed": 2,
+    "skipped": 0
+  },
+  "fourCaseGreen": {
+    "total": 4,
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0
+  },
+  "macPackage": {
+    "total": 57,
+    "passed": 52,
+    "failed": 0,
+    "skipped": 5
+  },
+  "macPinnedTypesPassed": true,
+  "shellSyntaxPassed": true,
+  "stdinParseSmokePassed": true,
+  "privateRegressionLogSha256": {
+    "red": "44c21692de92c5a188d5f3ddaa50a5db4af2265237a3c838ef1011dba8de96ab",
+    "green": "ef41814e0c3a950b9ad13e737e5b7f55416592789be2514fea7c981fd7f090aa"
+  },
+  "approvedArtifactUnchanged": {
+    "bundle": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-manifest-v2",
+    "manifestSha256": "2e0257c00692f5e5def1c71c633ce0e534e8a8692ec5b6b5d72e064a73918aea",
+    "newSourcePackaged": false,
+    "newSourceNativeTested": false
+  },
+  "sourceMapSha256": "17aa1cf609a415d0d75bda50887f06468c723b2b77c3da6d9395c7c1bd70ef78",
+  "sourceSha256": {
+    "adapter.ts": "262b0fe07156c1ebb078075015bf5c5c7d3f0d53977116d8323d178744d53ff6",
+    "backend.ts": "e6e75a5011df98411566ca25fd12d2a05e960409cc49969e253bca0d88b0dccd",
+    "launch.ts": "6f52766987889163b21f0d85be023ddaf3a0013e1b1c07ab25c912c9d252760a",
+    "native-process.ts": "0d20fe18e329bdc35f2a914705dda24ff98ef6fb975dff38fdf6ce1acf526cdc",
+    "codex.ts": "7fa5a22336c68a9c19a2edb06641e5bb726561dd9aab242d5fbf6f167b8211cc",
+    "claude.ts": "9d1d29ec6040f8e2c2fc5b8374ec08a10dc8842f54ee102adfd2deada0eec43c",
+    "server.ts": "cb2126ae7ad318efbff016794d1f4e8fb8f916eef83398ab418c84aac3b36c6d",
+    "bundle.ts": "ffa4a914686e058fed8460a29f486293410174a1e9991d78c208e90555b7a8cc",
+    "runtime-admission.ts": "88c67fd45fb3222d93938c235a233cfcb8d1d2fa9b44fe4751b0d7dcc15689f6",
+    "package.json": "b368a914c2dfe3bd9e35ccce9c3cf51eac75efe031358214d4db71750d8c9c1d",
+    "package-lock.json": "8f7705d8dbb2c2914245d2b848a5555dc67d85de60431b25be6665073617fedf",
+    "compatibility.json": "4ab32e9d8ac7fd1f02c481e864c1500a447dca0f1a2b1c71b6bb09ba766d4231",
+    "runtime-admission.test.ts": "bfe131ad950acc6eb3ae9132d71c24c741bfad1f30cba3d0e9c1e2858af4969c",
+    "adapter.test.ts": "1f53b3d2e15fb34f10efd56d1a1c86d9bf93d5d7f82b8047bc36cf5ceabad8d8",
+    "package-runtime.test.ts": "bc354bb2e9b920534c4c5da01226af156b09ac65696e5d98fed40fddc128da94",
+    "qualification/native-boundary.ts": "282b725226cf9b09d1e55eedc6ff74362e9043c8d486d980308f7f535bc4c312",
+    "qualification/admission-native.test.ts": "e0388d3b4c0bceb716b8e80083d48c55a68eb98627f9cffc0ccc6460798bcb63",
+    "qualification/adapters-native.test.ts": "8f65101542373436b868002c37df58eccf07eccd49564c96ade04b131669ffa2",
+    "qualification/claude-config-native.test.ts": "1a36b042adf4d1b8c15e4b768f9a6f50077cef6dd78307488992b142a51e0e04",
+    "qualification/remaining-native.test.ts": "120e712ea6adf243d2244627c12473100e09ef0aa0d514bda086c3ef4311f3b3",
+    "qualification/run-native.sh": "0751b339317501946b2b0a909f747f3635d9d4cfc5b8885baeb30cab4c0a9b43",
+    "package-runtime.ts": "57fc97cd51bf835063943c7a8fa4f5ed9cdec231fc1b7033887aba29aa16c038",
+    "qualification/mandatory-source.test.ts": "e68a8c007b5cd48b9d57cc0142ab6b36ec71041c6de55a896569a09d260fefc9"
+  },
+  "existingFilesChanged": [
+    "runtime-admission.ts",
+    "package.json",
+    "runtime-admission.test.ts",
+    "qualification/claude-config-native.test.ts"
+  ],
+  "newFile": "qualification/mandatory-source.test.ts",
+  "productionProvidersAvailable": false,
+  "vmCommandsSinceRelease": 0
+}

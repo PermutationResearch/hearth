@@ -32,9 +32,78 @@ export type Item =
   | { kind: "end"; seq: number; outcome: "completed" | "failed" | "cancelled" | "stopped"; reason?: string }
   | { kind: "changes"; seq: number; files: number; repo: boolean }
   | { kind: "render"; seq: number; id: number; title: string; height: number }
-  | { kind: "note"; seq: number; text: string };
+  | { kind: "note"; seq: number; text: string }
+  | NativeTool
+  | NativeStatus
+  | NativePermissionItem;
+
+/** One native provider session (Codex, Claude Agent). Its events are what the
+ * provider reported: evidence, never Hearth's verification. */
+export interface NativeScope {
+  session: string;
+  run: string;
+  epoch: number;
+}
+export interface NativeTool {
+  kind: "native-tool";
+  seq: number;
+  call: string;
+  title: string;
+  /** As the provider reported it. */
+  status: string;
+  verified: false;
+  scope: NativeScope;
+}
+export interface NativeStatus {
+  kind: "native-status";
+  seq: number;
+  phase: "attempt-ended" | "interrupted" | "stopped";
+  reason?: string;
+  cleanup?: string;
+  scope: NativeScope;
+}
+export interface NativePermissionItem {
+  kind: "native-permission";
+  seq: number;
+  permission: string;
+  call: string;
+  title: string;
+  status: "requested" | "decided" | "delivery-intended" | "invalidated";
+  decision?: string;
+  verified: false;
+  scope: NativeScope;
+}
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
+
+function scopeOf(v: unknown): NativeScope | null {
+  const o = (v ?? {}) as Record<string, unknown>;
+  return typeof o.session === "string" && typeof o.run === "string" && typeof o.epoch === "number"
+    ? { session: o.session, run: o.run, epoch: o.epoch }
+    : null;
+}
+const sameScope = (a: NativeScope | null, b: NativeScope | null): b is NativeScope =>
+  !!a && !!b && a.session === b.session && a.run === b.run && a.epoch === b.epoch;
+const scopeKey = (s: NativeScope) => `${s.session}/${s.run}/${s.epoch}`;
+/** Reported tool states that never go back to running. */
+const TERMINAL_NATIVE = ["completed", "failed", "cancelled"];
+
+/** Whether a `provider.session.started` scope replaces the current one: only
+ * a newer epoch does; a replayed older start is fenced out. */
+function acceptsStart(current: NativeScope | null, next: NativeScope): boolean {
+  return !current || next.epoch > current.epoch || sameScope(current, next);
+}
+
+/** The native session the journal currently speaks for, or none. */
+export function nativeScope(events: ThreadEvent[]): NativeScope | null {
+  let current: NativeScope | null = null;
+  for (const e of events) {
+    if (e.kind !== "provider.session.started") continue;
+    const next = scopeOf(e.payload.scope);
+    if (next && acceptsStart(current, next)) current = next;
+  }
+  return current;
+}
 
 /** One line saying what a call does: the command, or the file. */
 export function describeCall(tool: string, args: unknown): string {
@@ -53,7 +122,9 @@ export function describeCall(tool: string, args: unknown): string {
 export function callDetail(tool: string, args: unknown): string {
   const a = (args ?? {}) as Record<string, unknown>;
   if (tool === "bash" && typeof a.command === "string") return a.command;
-  if (["read_file", "write_file", "edit_file"].includes(tool) && typeof a.path === "string") return a.path;
+  if (tool === "read_file" && typeof a.path === "string") return a.path;
+  // JSON escaping preserves exact newlines, tabs and trailing whitespace in
+  // mutations. Never abbreviate the arguments on the approval surface.
   return JSON.stringify(args ?? {}, null, 2);
 }
 
@@ -61,12 +132,119 @@ export function timeline(events: ThreadEvent[]): Item[] {
   const items: Item[] = [];
   const calls = new Map<string, Extract<Item, { kind: "call" }>>();
   const call = (id: string) => calls.get(id);
+  // Native evidence: only the current session's events count, each provider
+  // event once, and nothing after Hearth itself ended the turn.
+  let native: NativeScope | null = null;
+  let ended = false;
+  const observed = new Set<string>();
+  const tools = new Map<string, NativeTool>();
+  const permissions = new Map<string, NativePermissionItem>();
+  /** The event's scope when it is the current one and seen for the first time. */
+  const fresh = (scope: unknown, id: unknown): NativeScope | null => {
+    const s = scopeOf(scope);
+    if (!sameScope(native, s)) return null;
+    if (typeof id === "string") {
+      const key = `${scopeKey(s)}#${id}`;
+      if (observed.has(key)) return null;
+      observed.add(key);
+    }
+    return s;
+  };
   for (const e of events) {
     const p = e.payload;
     switch (e.kind) {
       case "user.message":
+        ended = false;
         items.push({ kind: "user", seq: e.seq, text: str(p.text), at: e.at_unix });
         break;
+      case "provider.session.started": {
+        const next = scopeOf(p.scope);
+        if (!next || !acceptsStart(native, next)) break;
+        if (!native || next.epoch > native.epoch) ended = false;
+        native = next;
+        break;
+      }
+      case "provider.tool.update": {
+        if (ended) break;
+        const event = (p.provider_event ?? {}) as Record<string, unknown>;
+        const scope = fresh(event, event.id);
+        if (!scope) break;
+        const key = `${scopeKey(scope)}#${str(p.call_id)}`;
+        const known = tools.get(key);
+        if (known) {
+          if (TERMINAL_NATIVE.includes(known.status)) break;
+          known.status = str(p.reported_status);
+          if (str(p.title)) known.title = str(p.title);
+        } else {
+          const item: NativeTool = {
+            kind: "native-tool",
+            seq: e.seq,
+            call: str(p.call_id),
+            title: str(p.title),
+            status: str(p.reported_status),
+            verified: false,
+            scope,
+          };
+          tools.set(key, item);
+          items.push(item);
+        }
+        break;
+      }
+      case "provider.attempt.ended": {
+        if (ended) break;
+        const event = (p.provider_event ?? {}) as Record<string, unknown>;
+        const scope = fresh(event, event.id);
+        if (scope) items.push({ kind: "native-status", seq: e.seq, phase: "attempt-ended", reason: str(p.reason), scope });
+        break;
+      }
+      case "provider.session.interrupted":
+      case "provider.session.stopped": {
+        // Cleanup facts still matter after the turn ended.
+        const scope = scopeOf(p);
+        if (!sameScope(native, scope)) break;
+        items.push({
+          kind: "native-status",
+          seq: e.seq,
+          phase: e.kind === "provider.session.stopped" ? "stopped" : "interrupted",
+          reason: str(p.reason) || undefined,
+          cleanup: str(p.cleanup) || undefined,
+          scope,
+        });
+        break;
+      }
+      case "provider.permission.requested": {
+        if (ended) break;
+        const scope = scopeOf(p);
+        if (!sameScope(native, scope) || permissions.has(str(p.permission_id))) break;
+        const item: NativePermissionItem = {
+          kind: "native-permission",
+          seq: e.seq,
+          permission: str(p.permission_id),
+          call: str(p.call_id),
+          title: str(p.title),
+          status: "requested",
+          verified: false,
+          scope,
+        };
+        permissions.set(item.permission, item);
+        items.push(item);
+        break;
+      }
+      case "provider.permission.decided":
+      case "provider.permission.delivery_intended":
+      case "provider.permission.invalidated": {
+        const known = permissions.get(str(p.permission_id));
+        if (!known || !sameScope(known.scope, scopeOf(p))) break;
+        if (e.kind === "provider.permission.decided") {
+          known.status = "decided";
+          known.decision = str(p.decision);
+        } else if (e.kind === "provider.permission.delivery_intended") {
+          known.status = "delivery-intended";
+        } else {
+          known.status = "invalidated";
+        }
+        break;
+      }
       case "user.note": {
         // Addressed to teammates: this thread's agent did not take it.
         const to = Array.isArray(p.to) ? p.to.map(str) : [];
@@ -178,15 +356,19 @@ export function timeline(events: ThreadEvent[]): Item[] {
         });
         break;
       case "turn.completed":
+        ended = true;
         items.push({ kind: "end", seq: e.seq, outcome: "completed" });
         break;
       case "turn.failed":
+        ended = true;
         items.push({ kind: "end", seq: e.seq, outcome: "failed", reason: str(p.error) });
         break;
       case "turn.cancelled":
+        ended = true;
         items.push({ kind: "end", seq: e.seq, outcome: "cancelled" });
         break;
       case "turn.stopped":
+        ended = true;
         items.push({ kind: "end", seq: e.seq, outcome: "stopped", reason: str(p.reason) });
         break;
       case "turn.resumed":
@@ -249,9 +431,16 @@ export function acceptsMessages(state: ThreadState): boolean {
 }
 
 /** The latest snapshot of what the thread changed, if any was taken. */
+export interface RecordedChanges {
+  seq: number;
+  at: number;
+  byPerson: boolean;
+  snapshot: ChangesSnapshot;
+}
+
 export function latestChanges(
   events: ThreadEvent[],
-): { seq: number; at: number; byPerson: boolean; snapshot: ChangesSnapshot } | null {
+): RecordedChanges | null {
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i];
     if (e.kind === "changes.snapshot") {
@@ -390,4 +579,33 @@ export function workSummary(calls: { tool: string; status: CallStatus }[]): stri
   if (denied) parts.push(`${denied} denied`);
   if (cancelled) parts.push(`${cancelled} cancelled`);
   return parts.join(" · ");
+}
+
+/** Stable across repeated tool calls sharing one assistant-message sequence. */
+export function itemKey(item: Item): string {
+  return item.kind === "call" ? `call-${item.id}` : `${item.kind}-${item.seq}`;
+}
+
+/** Search the recorded journal, not the model's compressed memory. Results
+ * count matching entries; embedded agent pages are intentionally not searched. */
+export function conversationMatches(items: Item[], streaming: string, query: string): { key: string; text: string }[] {
+  const needle = query.trim().toLocaleLowerCase();
+  if (!needle) return [];
+  const matches: { key: string; text: string }[] = [];
+  for (const item of items) {
+    let text = "";
+    switch (item.kind) {
+      case "user": case "agent": case "note": text = item.text; break;
+      case "call": text = `${item.tool}\n${callDetail(item.tool, item.args)}\n${item.output ?? ""}`; break;
+      case "verify": text = `${item.command}\n${item.output}`; break;
+      case "mention": text = `${item.handle}\n${item.reason ?? ""}`; break;
+      case "waiting": text = `${item.title}\n${item.what}`; break;
+      case "end": if (item.outcome !== "completed") text = item.reason ?? item.outcome; break;
+      case "native-tool": case "native-permission": text = item.title; break;
+      case "native-status": text = item.reason ?? ""; break;
+    }
+    if (text.toLocaleLowerCase().includes(needle)) matches.push({ key: itemKey(item), text });
+  }
+  if (streaming.toLocaleLowerCase().includes(needle)) matches.push({ key: "streaming", text: streaming });
+  return matches;
 }

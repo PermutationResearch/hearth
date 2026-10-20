@@ -1,0 +1,126 @@
+TAP version 13
+# Subtest: Codex early-approval preserves the exact current-turn approval and owned effect
+ok 1 - Codex early-approval preserves the exact current-turn approval and owned effect
+  ---
+  duration_ms: 187.168625
+  type: 'test'
+  ...
+# Subtest: Codex file-approval preserves the exact current-turn approval and owned effect
+ok 2 - Codex file-approval preserves the exact current-turn approval and owned effect
+  ---
+  duration_ms: 165.16875
+  type: 'test'
+  ...
+# Subtest: Codex known-telemetry preserves the exact current-turn approval and owned effect
+ok 3 - Codex known-telemetry preserves the exact current-turn approval and owned effect
+  ---
+  duration_ms: 80.579708
+  type: 'test'
+  ...
+# Subtest: Codex startup-config-warning preserves the exact current-turn approval and owned effect
+not ok 4 - Codex startup-config-warning preserves the exact current-turn approval and owned effect
+  ---
+  duration_ms: 54.871667
+  type: 'test'
+  location: '/Users/cno/hearth/adapters/acp/codex.test.ts:53:3'
+  failureType: 'testCodeFailure'
+  error: 'Invalid native callback'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    file:///Users/cno/hearth/adapters/acp/native-process.ts:56:62
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+  ...
+# Subtest: Codex startup-remote-disabled preserves the exact current-turn approval and owned effect
+not ok 5 - Codex startup-remote-disabled preserves the exact current-turn approval and owned effect
+  ---
+  duration_ms: 57.10075
+  type: 'test'
+  location: '/Users/cno/hearth/adapters/acp/codex.test.ts:53:3'
+  failureType: 'testCodeFailure'
+  error: 'Invalid native callback'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    file:///Users/cno/hearth/adapters/acp/native-process.ts:56:62
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+  ...
+# Subtest: Codex remote-control connecting cannot admit a native session
+ok 6 - Codex remote-control connecting cannot admit a native session
+  ---
+  duration_ms: 57.042333
+  type: 'test'
+  ...
+# Subtest: Codex remote-control connected cannot admit a native session
+ok 7 - Codex remote-control connected cannot admit a native session
+  ---
+  duration_ms: 57.127125
+  type: 'test'
+  ...
+# Subtest: Codex remote-control errored cannot admit a native session
+ok 8 - Codex remote-control errored cannot admit a native session
+  ---
+  duration_ms: 58.014041
+  type: 'test'
+  ...
+# Subtest: Codex stale-approval cannot obtain approval, execute or report successful completion
+ok 9 - Codex stale-approval cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 55.242375
+  type: 'test'
+  ...
+# Subtest: Codex start-error cannot obtain approval, execute or report successful completion
+ok 10 - Codex start-error cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 54.700458
+  type: 'test'
+  ...
+# Subtest: Codex foreign-thread cannot obtain approval, execute or report successful completion
+ok 11 - Codex foreign-thread cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 56.408417
+  type: 'test'
+  ...
+# Subtest: Codex unknown-notification cannot obtain approval, execute or report successful completion
+ok 12 - Codex unknown-notification cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 56.374542
+  type: 'test'
+  ...
+# Subtest: Codex unsupported-item:mcpToolCall cannot obtain approval, execute or report successful completion
+ok 13 - Codex unsupported-item:mcpToolCall cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 55.988541
+  type: 'test'
+  ...
+# Subtest: Codex unsupported-item:dynamicToolCall cannot obtain approval, execute or report successful completion
+ok 14 - Codex unsupported-item:dynamicToolCall cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 57.103166
+  type: 'test'
+  ...
+# Subtest: Codex unsupported-item:collabAgentToolCall cannot obtain approval, execute or report successful completion
+ok 15 - Codex unsupported-item:collabAgentToolCall cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 55.899416
+  type: 'test'
+  ...
+# Subtest: Codex unsupported-item:fixtureUnknownExecution cannot obtain approval, execute or report successful completion
+ok 16 - Codex unsupported-item:fixtureUnknownExecution cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 56.053792
+  type: 'test'
+  ...
+# Subtest: a completed prior turn cannot complete a new turn before its start response
+ok 17 - a completed prior turn cannot complete a new turn before its start response
+  ---
+  duration_ms: 57.184417
+  type: 'test'
+  ...
+1..17
+# tests 17
+# suites 0
+# pass 15
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1354.7505

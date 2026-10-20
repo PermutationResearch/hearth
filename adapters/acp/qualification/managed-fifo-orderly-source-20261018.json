@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "status": "source-frozen-reviewed-parent-managed-native-proof-pending",
+  "supersedesSourceHashesIn": "qualification/managed-fifo-bridge-source-20261018.json",
+  "sourceHashes": {
+    "qualification/managed-transport.ts": "0c67a16b38b8b35159e5daac69510424f896ae379a10621f5a037dae955ed61f",
+    "qualification/managed-transport.test.ts": "16409b30cf468897ddca694e20c3fc2c470a6c2c3a91deb4154ecf37f35b5fd5",
+    "qualification/remaining-native.test.ts": "c14f6c740c0b6191b60afb191f6e4cb4b20afaf8ad0b581828ccecf85d79d04d",
+    "qualification/gateway.ts": "3c6c275033734845032b95f4849f50045406fa878fe9744a5c94dc991a31316e"
+  },
+  "lifecycle": {
+    "supervisor": "Fixed pinned Bash program; TERM-catching trap, background pipefail job, explicit stdin fd3 handoff and closure",
+    "normalCompletion": "Preserve pipefail job status and reap before Bash exit",
+    "termCompletion": "Live Bash ignores repeat TERM, signals its own live group, waits/reaps and exits 143",
+    "cleanupPhasesMs": {
+      "stdinEofDrainNormalClose": 1000,
+      "liveSupervisorTermAndReap": 3000,
+      "sigkillFallbackAndJoin": 1000,
+      "groupAbsenceProbes": 3000
+    },
+    "maximumAllocatedCleanupMs": 8000,
+    "sigkillPolicy": "Fallback only while direct-child supervisor has not exited",
+    "afterSupervisorExit": "No TERM/KILL to PID or group; only nondelivering signal-0 group absence checks",
+    "uncertainConditions": "Nonempty group, EPERM, incomplete join or deadline exhaustion fail; never accepted as clean",
+    "rootReceiptBoundsMs": 35000,
+    "rootReceiptsActorIdentityAndEffectAssertionsUnchanged": true,
+    "originalErrorPreservationUnchanged": true,
+    "vendorContainment": "RootService managed cgroup; wrapper lifecycle is not vendor containment"
+  },
+  "checks": {
+    "command": "node --test --test-reporter=tap qualification/managed-transport.test.ts",
+    "red": {
+      "total": 16,
+      "passed": 14,
+      "failed": 2,
+      "skipped": 0,
+      "exit": 1,
+      "failures": ["stopping a live FIFO pipeline joins its entire owned process group", "pipeline stop gives stdin EOF a normal exit before any escalation"],
+      "stdoutSha256": "512042deb68eee3b12e2b7a4610f97b3a1695787bc68ee720a61bab606418698"
+    },
+    "green": {
+      "total": 16,
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "exit": 0,
+      "stdoutSha256": "1b4920d684ec017afa46f0be9f5fea1418b6ff28f7dd9e2955a5a88837f6ccb1"
+    },
+    "observedShutdownEffects": {
+      "activePipeline": "Bash exited 143 without a terminating signal; kernel group absent",
+      "eofPipeline": "Normal exit 0 without a terminating signal; kernel group absent",
+      "priorFifoNonzeroPinAndReceiptChecks": "All retained and green",
+      "fallbackKillRuntimeProof": false,
+      "adversarialPgidReuseRuntimeProof": false
+    },
+    "typescript": {"version": "7.0.2", "exit": 0},
+    "bundledRuntimeSourceInputs": 12,
+    "bundledRuntimeSourceMismatches": [],
+    "fullPackageSuiteRerun": false,
+    "nativeVendorTestsRunByThisChat": false
+  },
+  "cleanup": {"ownedLocalProcessMatches": 0, "vmCommandsRun": false, "vmAccountOrStageCreatedByThisChat": false},
+  "review": {
+    "parentReadOnlySourceReviewReported": "Prior KILL/reap flaw corrected; no additional actionable issue",
+    "reportedVmFixtureReadiness": "Parent reserved fcnest and prepared fresh authorized fixture; not independently probed here"
+  },
+  "freeze": {
+    "explicitlyFrozen": true,
+    "noFurtherSourceChangesDuringParentThreeCaseRun": true,
+    "pending": "Parent drives three real managed-native cases and mandatory cleanup"
+  },
+  "productionRelayGuardsChanged": false,
+  "backendPolicyPublisherPinsChanged": false,
+  "providersAvailable": false,
+  "historicalNativeFailuresUnchanged": true,
+  "prohibitionsRespected": ["no VM commands", "no paid/provider-account calls", "no Nix", "no image/VM lifecycle changes", "no commit/push/release", "no provider enablement"]
+}

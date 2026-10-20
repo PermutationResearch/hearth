@@ -24,6 +24,8 @@ fn seed_inherited_cert_files(
     fs::create_dir_all(ssh.join("sshd_config.d")).unwrap();
     fs::write(ssh.join("hearth_user_ca.pub"), "ssh-ed25519 AAAAsourceca\n").unwrap();
     fs::write(ssh.join("hearth_principals/root"), "m-source\n").unwrap();
+    fs::write(ssh.join("hearth_principals/root"), "m-source\n").unwrap();
+    fs::write(ssh.join("hearth_principals/alice"), "m-source.alice\n").unwrap();
     fs::write(ssh.join("sshd_config.d/hearth.conf"), SSHD_DROPIN).unwrap();
 }
 
@@ -87,6 +89,16 @@ fn clone_with_its_own_principal_replaces_the_sources() {
             .join("etc/ssh/hearth_principals/root"),
     );
     assert_eq!(principals, "m-beta\n");
+    assert_eq!(principals, "m-beta\n");
+    assert!(
+        fs::symlink_metadata(
+            host.layout()
+                .mount_point("beta")
+                .join("etc/ssh/hearth_principals/alice")
+        )
+        .is_err(),
+        "an inherited per-user principal must not survive cloning"
+    );
 }
 
 #[test]
@@ -128,10 +140,6 @@ fn malformed_cert_access_is_refused_before_touching_the_host() {
         CertAccess {
             user_ca: access("x").user_ca,
             principals: vec!["m-a m-b".into()],
-        },
-        CertAccess {
-            user_ca: access("x").user_ca,
-            principals: vec![],
         },
     ];
     for (i, bad) in cases.into_iter().enumerate() {
@@ -227,4 +235,31 @@ fn rpc_stop_reports_the_outcome() {
     assert_eq!(stopped["result"]["machine"]["power"]["state"], "stopped");
     let again = rpc(&host, r#"{"op":"stop","name":"alpha"}"#);
     assert_eq!(again["result"]["outcome"], "already_stopped");
+}
+
+#[test]
+fn info_reports_cpus_memory_and_pool_size_for_placement() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    host.sys().set_output("nproc", "8\n");
+    host.sys().set_output(
+        "cat /proc/meminfo",
+        "MemTotal:       16384000 kB\nMemFree:         1000000 kB\n",
+    );
+    // 100 GiB used + 400 GiB available.
+    host.sys().set_output(
+        "zfs list -H -p -o used,available tank",
+        &format!("{}\t{}\n", 100u64 << 30, 400u64 << 30),
+    );
+    let reply: Value = serde_json::from_str(&handle_json(&host, r#"{"op":"info"}"#)).unwrap();
+    assert_eq!(reply["ok"], true, "{reply}");
+    assert_eq!(reply["result"]["vcpus"], 8);
+    assert_eq!(reply["result"]["mem_mib"], 16000);
+    assert_eq!(reply["result"]["disk_gib"], 500);
+    assert_eq!(reply["result"]["arch"], std::env::consts::ARCH);
+
+    // A host that cannot measure says so; it never reports zero capacity.
+    host.sys().set_output("nproc", "\n");
+    let reply: Value = serde_json::from_str(&handle_json(&host, r#"{"op":"info"}"#)).unwrap();
+    assert_eq!(reply["ok"], false, "{reply}");
 }

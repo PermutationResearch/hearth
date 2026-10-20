@@ -1,0 +1,15 @@
+test_term_cleans_proven_owned_resources (smoke_tests.SmokeOwnershipTests.test_term_cleans_proven_owned_resources) ... FAIL
+
+======================================================================
+FAIL: test_term_cleans_proven_owned_resources (smoke_tests.SmokeOwnershipTests.test_term_cleans_proven_owned_resources)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/tests.py.txt", line 290, in test_term_cleans_proven_owned_resources
+    self.assertEqual(result.returncode, 143, result.stderr)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: -15 != 143 : 
+
+----------------------------------------------------------------------
+Ran 1 test in 1.539s
+
+FAILED (failures=1)

@@ -404,6 +404,19 @@ impl Tree {
         self.log.get(usize::try_from(seq).ok()?)
     }
 
+    /// What `part`'s summary is made from: a leaf's message (its kind and
+    /// text), or the lines of its two children. `None` when they are not
+    /// loaded.
+    #[must_use]
+    pub fn sources(&self, part: Part) -> Option<[&str; 2]> {
+        if part.level == 0 {
+            let entry = self.entry(part.index)?;
+            return Some([entry.kind.tag(), entry.text.as_deref()?]);
+        }
+        let (left, right) = self.children(part)?;
+        Some([left.text.as_str(), right.text.as_str()])
+    }
+
     fn built(&self, part: Part) -> bool {
         self.nodes.contains_key(&part)
     }
@@ -714,6 +727,25 @@ impl Tree {
         }
         out.push_str("</chat>");
         Ok(out)
+    }
+
+    /// [`render`](Self::render), and the byte offsets that end each whole
+    /// group of `lines_per_block` view lines. A provider that caches by
+    /// content block can cut the view there: while the view only grows, the
+    /// next turn's groups start with the same bytes, so the cache keeps them.
+    pub fn render_blocks(&self, lines_per_block: usize) -> Result<(String, Vec<usize>), Unbuilt> {
+        let out = self.render()?;
+        let mut ends = Vec::new();
+        if lines_per_block > 0 {
+            let mut at = "<chat>\n".len();
+            for (i, part) in self.view.iter().enumerate() {
+                at += self.line_bytes(*part);
+                if (i + 1) % lines_per_block == 0 {
+                    ends.push(at);
+                }
+            }
+        }
+        Ok((out, ends))
     }
 
     /// Open line `id+n` into its two halves; `n = 1` asks for the message

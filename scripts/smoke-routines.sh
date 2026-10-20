@@ -52,7 +52,7 @@ reply() { # reply <text> [expect] [tool json ...]
   jq -nc --arg text "$text" --arg expect "$expect" --argjson calls "$calls" \
     '{text: $text, tool_calls: $calls} + (if $expect == "" then {} else {expect: $expect} end)'
 }
-LOG_TIME='{"command":"date -u +%s >> /root/routine.log && wc -l < /root/routine.log"}'
+LOG_TIME='{"command":"date -u +%s >> /home/alice/routine.log && wc -l < /home/alice/routine.log"}'
 {
   # 1. the scheduled firing
   reply "" "write the time" "$(tool c1 bash "$LOG_TIME")"
@@ -84,13 +84,13 @@ ALICE="$WORK/alice"; BOB="$WORK/bob"
 firings() { as "$ALICE" routine firings "$R"; }
 started() { [ "$(sql "SELECT count(*) FROM routine_firings WHERE outcome = 'started'")" = "$1" ]; }
 idle() { [ "$(sql "SELECT count(*) FROM threads WHERE state <> 'idle'")" = 0 ]; }
-lines() { as "$ALICE" ssh acme/dev -- wc -l /root/routine.log 2>/dev/null | awk '{print $1}'; }
+lines() { as "$ALICE" ssh acme/dev -- wc -l /home/alice/routine.log 2>/dev/null | awk '{print $1}'; }
 
 as "$ALICE" machine create acme/dev --image ubuntu --mem-mib 1024 > /dev/null
 as "$ALICE" machine share acme/dev bob@example.test --role viewer > /dev/null
 
 # --- a routine fires on its minute --------------------------------------------------------------
-R=$(as "$ALICE" routine add acme/dev logger '* * * * *' 'write the time to /root/routine.log' 2> "$WORK/add.err")
+R=$(as "$ALICE" routine add acme/dev logger '* * * * *' 'write the time to /home/alice/routine.log' 2> "$WORK/add.err")
 check "the routine was added ($R)" test -n "$R"
 check "the CLI says when it fires next" grep -q "^next: " "$WORK/add.err"
 check "it is listed as alice's" bash -c "XDG_CONFIG_HOME='$ALICE' '$HEARTH' routine list acme/dev | grep logger | grep -q alice@example.test"

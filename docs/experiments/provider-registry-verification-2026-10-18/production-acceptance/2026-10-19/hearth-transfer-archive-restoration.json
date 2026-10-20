@@ -1,0 +1,99 @@
+{
+  "atUtc": "2026-10-19T04:24:31.786629+00:00",
+  "reason": "Redundant inactive transfer archives, exact external backups; source trees/logs and accepted current bundle retained",
+  "entries": [
+    {
+      "location": "fcnest",
+      "original": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-manifest-v2.tar.gz",
+      "backup": "/Volumes/LaCie/HearthAcceptanceArchive-20261019/guest-bundle-manifest-v2.tar.gz",
+      "sha256": "7fe3378d8df5f8dbf10fe2bf62724ec37ae9294ca5a0b13badbffb250403c03a",
+      "bytes": 339699834
+    },
+    {
+      "location": "fcnest",
+      "original": "/home/cno.guest/hearth-native-acceptance-20261019T034136Z.tar",
+      "backup": "/Volumes/LaCie/HearthAcceptanceArchive-20261019/guest-hearth-native-acceptance-20261019T034136Z.tar",
+      "sha256": "d9c2441ecdc8f5d28cffaf4af7046f240bfd589bf3a10a735daca6d38cfcc012",
+      "bytes": 5134336
+    },
+    {
+      "location": "fcnest",
+      "original": "/home/cno.guest/hearth-native-acceptance-20261019T034419Z.tar",
+      "backup": "/Volumes/LaCie/HearthAcceptanceArchive-20261019/guest-hearth-native-acceptance-20261019T034419Z.tar",
+      "sha256": "16596b6ed52896c86fec2f9e1054559f1ae17c8fac82c9031ab0f23448b998da",
+      "bytes": 5134336
+    },
+    {
+      "location": "fcnest",
+      "original": "/home/cno.guest/hearth-native-acceptance-20261019T034713Z.tar",
+      "backup": "/Volumes/LaCie/HearthAcceptanceArchive-20261019/guest-hearth-native-acceptance-20261019T034713Z.tar",
+      "sha256": "1bb74403c144073ba4d5b549be3b0618034280b3a93253de3f0363d23bf8e1e3",
+      "bytes": 5134336
+    },
+    {
+      "location": "fcnest",
+      "original": "/home/cno.guest/hearth-native-acceptance-20261019T035205Z.tar",
+      "backup": "/Volumes/LaCie/HearthAcceptanceArchive-20261019/guest-hearth-native-acceptance-20261019T035205Z.tar",
+      "sha256": "01cd67711611a2466d3d9564cec266d163251718844456d024ad65b183edf383",
+      "bytes": 5134848
+    },
+    {
+      "location": "fcnest",
+      "original": "/home/cno.guest/hearth-native-acceptance-20261019T035605Z.tar",
+      "backup": "/Volumes/LaCie/HearthAcceptanceArchive-20261019/guest-hearth-native-acceptance-20261019T035605Z.tar",
+      "sha256": "c1594d6a83b58c5ecd89f740fd3235d1405dddd28e4e96faf372fe6354b2ba47",
+      "bytes": 5135360
+    },
+    {
+      "location": "fcnest",
+      "original": "/home/cno.guest/hearth-native-acceptance-20261019T041341Z.tar",
+      "backup": "/Volumes/LaCie/HearthAcceptanceArchive-20261019/guest-hearth-native-acceptance-20261019T041341Z.tar",
+      "sha256": "6a1f8ee766dec555bd78dcd510429dc5e05212bc502e62cecdfd68741c61cc7d",
+      "bytes": 5017600
+    },
+    {
+      "location": "host",
+      "original": "/private/tmp/hearth-native-acceptance-20261019T034136Z.tar",
+      "backup": "/Volumes/LaCie/HearthAcceptanceArchive-20261019/host-hearth-native-acceptance-20261019T034136Z.tar",
+      "sha256": "d9c2441ecdc8f5d28cffaf4af7046f240bfd589bf3a10a735daca6d38cfcc012",
+      "bytes": 5134336
+    },
+    {
+      "location": "host",
+      "original": "/private/tmp/hearth-native-acceptance-20261019T034419Z.tar",
+      "backup": "/Volumes/LaCie/HearthAcceptanceArchive-20261019/host-hearth-native-acceptance-20261019T034419Z.tar",
+      "sha256": "16596b6ed52896c86fec2f9e1054559f1ae17c8fac82c9031ab0f23448b998da",
+      "bytes": 5134336
+    },
+    {
+      "location": "host",
+      "original": "/private/tmp/hearth-native-acceptance-20261019T034713Z.tar",
+      "backup": "/Volumes/LaCie/HearthAcceptanceArchive-20261019/host-hearth-native-acceptance-20261019T034713Z.tar",
+      "sha256": "1bb74403c144073ba4d5b549be3b0618034280b3a93253de3f0363d23bf8e1e3",
+      "bytes": 5134336
+    },
+    {
+      "location": "host",
+      "original": "/private/tmp/hearth-native-acceptance-20261019T035205Z.tar",
+      "backup": "/Volumes/LaCie/HearthAcceptanceArchive-20261019/host-hearth-native-acceptance-20261019T035205Z.tar",
+      "sha256": "01cd67711611a2466d3d9564cec266d163251718844456d024ad65b183edf383",
+      "bytes": 5134848
+    },
+    {
+      "location": "host",
+      "original": "/private/tmp/hearth-native-acceptance-20261019T035605Z.tar",
+      "backup": "/Volumes/LaCie/HearthAcceptanceArchive-20261019/host-hearth-native-acceptance-20261019T035605Z.tar",
+      "sha256": "c1594d6a83b58c5ecd89f740fd3235d1405dddd28e4e96faf372fe6354b2ba47",
+      "bytes": 5135360
+    },
+    {
+      "location": "host",
+      "original": "/private/tmp/hearth-native-acceptance-20261019T041341Z.tar",
+      "backup": "/Volumes/LaCie/HearthAcceptanceArchive-20261019/host-hearth-native-acceptance-20261019T041341Z.tar",
+      "sha256": "6a1f8ee766dec555bd78dcd510429dc5e05212bc502e62cecdfd68741c61cc7d",
+      "bytes": 5017600
+    }
+  ],
+  "reclaimed": true,
+  "logicalBytesReclaimed": 401081466
+}

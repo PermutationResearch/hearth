@@ -1,9 +1,10 @@
 //! SSH certificate access to a machine.
 //!
 //! The control plane holds a user CA and mints short-lived certificates whose
-//! principal names one machine. `hearth-host` writes the CA public key and the
-//! machine's principals into the guest, so sshd accepts exactly those
-//! certificates. The values end up in sshd configuration files, so they are
+//! principal names one person on one machine. `hearth-host` writes the CA
+//! public key into the guest at create, and each person's principal with
+//! their account at start ([`crate::host::accounts`]), so sshd accepts
+//! exactly those certificates. The values end up in sshd configuration files, so they are
 //! validated strictly: one line, known key types, no separators.
 
 use serde::{Deserialize, Serialize};
@@ -15,7 +16,9 @@ use crate::{Result, bail};
 pub struct CertAccess {
     /// OpenSSH public key line of the user CA, e.g. `ssh-ed25519 AAAA… hearth-user-ca`.
     pub user_ca: String,
-    /// Certificate principals allowed to log in as root, e.g. `m-0123456789ab`.
+    /// Certificate principals allowed to log in as root. Hearth sends none:
+    /// people log in to their own accounts, and root only through sudo.
+    #[serde(default)]
     pub principals: Vec<String>,
 }
 
@@ -34,8 +37,8 @@ const KEY_TYPES: &[&str] = &[
 impl CertAccess {
     pub fn validate(&self) -> Result<()> {
         validate_public_key(&self.user_ca)?;
-        if self.principals.is_empty() || self.principals.len() > MAX_PRINCIPALS {
-            bail!("between 1 and {MAX_PRINCIPALS} principals are required");
+        if self.principals.len() > MAX_PRINCIPALS {
+            bail!("at most {MAX_PRINCIPALS} principals");
         }
         for principal in &self.principals {
             validate_principal(principal)?;

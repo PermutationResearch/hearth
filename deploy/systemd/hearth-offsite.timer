@@ -1,0 +1,11 @@
+# Every 5 minutes: with archive_timeout = 60, at most a few minutes of
+# committed work exists only on this host.
+[Unit]
+Description=Hearth off-host copy every 5 minutes
+
+[Timer]
+OnCalendar=*:0/5
+Persistent=true
+
+[Install]
+WantedBy=timers.target

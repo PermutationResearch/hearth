@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/host.rs b/crates/hearth-host/src/host.rs
+index ad27260..a5c2cc5 100644
+--- a/crates/hearth-host/src/host.rs
++++ b/crates/hearth-host/src/host.rs
+@@ -861,7 +861,7 @@ pub(crate) fn real_dir(base: &Path, rel: &str) -> Result<PathBuf> {
+     let mut path = base.to_path_buf();
+     for component in rel.split('/') {
+         path.push(component);
+-        match fs::symlink_metadata(&path) {
++        match fs::metadata(&path) {
+             Ok(meta) if meta.is_dir() => {}
+             Ok(meta) => {
+                 if meta.file_type().is_symlink() || meta.is_file() {

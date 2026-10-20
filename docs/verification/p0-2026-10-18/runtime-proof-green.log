@@ -1,0 +1,69 @@
+   Compiling hearth-control v0.1.0 (/tmp/hearth-p0-20261018/runtime-final/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 1m 21s
+     Running tests/ahp.rs (/home/cno.guest/hearth-target/release/deps/ahp-26ed8469b3f34118)
+
+running 7 tests
+test a_session_created_over_ahp_becomes_a_thread_and_its_turn_streams ... ok
+test a_tool_call_waits_for_confirmation_and_a_viewer_is_refused ... ok
+test deny_and_cancel_over_ahp ... ok
+test initialize_negotiates_1_x_and_refuses_other_versions ... ok
+test reconnecting_from_every_server_seq_gives_the_same_history ... ok
+test session_directories_resolve_before_the_first_turn_and_stay_consistent ... ok
+test strangers_cannot_connect_and_access_is_checked_while_connected ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.20s
+
+     Running tests/gateway_proxy.rs (/home/cno.guest/hearth-target/release/deps/gateway_proxy-79d7956a9e1b26ed)
+
+running 15 tests
+test anthropic_preserves_beta_headers_thinking_cache_and_cumulative_usage ... ok
+test compressed_request_copy_is_bounded_and_original_bytes_are_forwarded_with_strict_frame_consumption ... ok
+test downstream_drop_cancels_and_joins_upstream_without_refunding_unknown_usage ... ok
+test idle_timeout_is_bounded_and_metadata_routes_remain_grant_bound_without_model_ledger ... ok
+test invalid_identity_model_api_body_and_budget_never_admit_upstream_work ... ok
+test missing_authoritative_context_capacity_refuses_before_reservation_or_upstream ... ok
+test missing_output_cap_preserves_raw_codex_bytes_and_reserves_full_authoritative_envelope ... ok
+test recovery::manager_periodic_recovery_classifies_an_orphan_without_any_http_model_stream ... ok
+test recovery::manager_startup_recovery_blocks_admission_until_the_durable_orphan_is_classified ... ok
+test redirects_and_ambient_proxy_settings_cannot_leak_an_upstream_key ... ok
+test repeated_idempotency_key_is_not_permission_to_forward_or_create_a_second_ledger_row ... ok
+test responses_preserve_native_bytes_auth_and_sse_while_settling_one_real_usage_row ... ok
+test silent_stream_revocation_closes_without_waiting_for_another_upstream_chunk ... ok
+test upstream_error_body_status_and_retry_after_are_forwarded_without_retry ... ok
+test utf8_request_cannot_use_an_approximate_token_count_as_a_funding_upper_bound ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.78s
+
+     Running tests/provider_runtime.rs (/home/cno.guest/hearth-target/release/deps/provider_runtime-4f0e997815a22d5a)
+
+running 10 tests
+test builtin_still_uses_its_existing_model_loop ... ok
+test cancellation_during_delay_prevents_later_callback_and_completion ... ok
+test changed_program_cannot_resume_an_existing_permission ... ok
+test hearth_callbacks_use_existing_starter_approval_without_double_execution ... ok
+test native_end_is_not_hearth_verification_success ... ok
+test program_bounds_are_checked_before_installation ... ok
+test recovered_failed_cursor_cannot_become_success ... ok
+test recovered_uncertain_callback_cannot_repeat_or_claim_completion ... ok
+test synthetic_text_is_durable_and_has_no_model_ledger_or_fabricated_usage ... ok
+test uncertain_native_verification_requires_reconciliation_without_completion ... FAILED
+
+failures:
+
+---- uncertain_native_verification_requires_reconciliation_without_completion stdout ----
+
+thread 'uncertain_native_verification_requires_reconciliation_without_completion' (282756) panicked at crates/hearth-control/tests/provider_runtime.rs:347:5:
+assertion `left == right` failed
+  left: String("idle")
+ right: "failed"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    uncertain_native_verification_requires_reconciliation_without_completion
+
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.77s
+
+error: test failed, to rerun pass `-p hearth-control --test provider_runtime`
+error: 1 target failed:
+    `-p hearth-control --test provider_runtime`

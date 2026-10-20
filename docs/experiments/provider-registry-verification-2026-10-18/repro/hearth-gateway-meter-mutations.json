@@ -1,0 +1,92 @@
+[
+  {
+    "name": "negative_integer",
+    "test": "invalid_required_or_optional_counters_never_become_refund_evidence",
+    "old": "value.as_u64().filter(|n| *n <= MAX)",
+    "new": "value.as_u64().or_else(|| value.as_i64().map(i64::unsigned_abs)).filter(|n| *n <= MAX)"
+  },
+  {
+    "name": "cache_subset",
+    "test": "invalid_required_or_optional_counters_never_become_refund_evidence",
+    "old": "if cached > input {",
+    "new": "if false && cached > input {"
+  },
+  {
+    "name": "reported_total",
+    "test": "invalid_required_or_optional_counters_never_become_refund_evidence",
+    "old": "if count(reported)? != total {",
+    "new": "if false && count(reported)? != total {"
+  },
+  {
+    "name": "total_overflow",
+    "test": "checked_totals_and_decreasing_cumulative_values_are_unknown",
+    "old": "(total <= MAX).then_some(total)",
+    "new": "Some(total)"
+  },
+  {
+    "name": "cumulative_backwards",
+    "test": "checked_totals_and_decreasing_cumulative_values_are_unknown",
+    "old": "if slot.is_some_and(|old| new < old) {",
+    "new": "if false && slot.is_some_and(|old| new < old) {"
+  },
+  {
+    "name": "terminal_required",
+    "test": "partial_missing_and_truncated_terminals_remain_unknown",
+    "old": "self.unknown || !self.terminal || !self.frame.is_empty()",
+    "new": "self.unknown || !self.frame.is_empty()"
+  },
+  {
+    "name": "trailing_frame",
+    "test": "partial_missing_and_truncated_terminals_remain_unknown",
+    "old": "self.unknown || !self.terminal || !self.frame.is_empty()",
+    "new": "self.unknown || !self.terminal"
+  },
+  {
+    "name": "delta_output_required",
+    "test": "partial_missing_and_truncated_terminals_remain_unknown",
+    "old": "if !self.started || !self.delta_output {",
+    "new": "if !self.started {"
+  },
+  {
+    "name": "duplicate_terminal",
+    "test": "duplicate_or_contradictory_terminal_data_fails_closed",
+    "old": "if self.terminal {\n            return None;\n        }",
+    "new": "if false && self.terminal {\n            return None;\n        }"
+  },
+  {
+    "name": "event_type_match",
+    "test": "duplicate_or_contradictory_terminal_data_fails_closed",
+    "old": ".is_some_and(|(a, b)| a != b)",
+    "new": ".is_some_and(|(a, b)| false && a != b)"
+  },
+  {
+    "name": "terminal_status_match",
+    "test": "duplicate_or_contradictory_terminal_data_fails_closed",
+    "old": "response.get(\"status\").is_some_and(|v| v != status)",
+    "new": "response.get(\"status\").is_some_and(|v| false && v != status)"
+  },
+  {
+    "name": "duplicate_done",
+    "test": "duplicate_or_contradictory_terminal_data_fails_closed",
+    "old": "self.protocol != Protocol::Responses || !self.terminal || self.done",
+    "new": "self.protocol != Protocol::Responses || !self.terminal"
+  },
+  {
+    "name": "raw_sse_frame_bound",
+    "test": "local_parser_cap_does_not_limit_forwarded_stream_length_and_malformed_is_unknown",
+    "old": "if self.frame.len() == LIMIT {",
+    "new": "if false && self.frame.len() == LIMIT {"
+  },
+  {
+    "name": "json_body_bound",
+    "test": "local_parser_cap_does_not_limit_forwarded_stream_length_and_malformed_is_unknown",
+    "old": "if bytes.len() > LIMIT {",
+    "new": "if false && bytes.len() > LIMIT {"
+  },
+  {
+    "name": "duplicate_json",
+    "test": "local_parser_cap_does_not_limit_forwarded_stream_length_and_malformed_is_unknown",
+    "old": "if values.contains_key(&key) {",
+    "new": "if false && values.contains_key(&key) {"
+  }
+]

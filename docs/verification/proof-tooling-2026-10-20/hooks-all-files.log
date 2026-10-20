@@ -1,0 +1,34 @@
+# every hook over every tracked and untracked file, 2026-10-20T05:07:36Z
+$ bash scripts/check-before-commit.sh --all
+check for merge conflicts..................................................Passed
+check for case conflicts...................................................Passed
+check for added large files................................................Passed
+check yaml.................................................................Passed
+check toml.................................................................Passed
+check json.................................................................Passed
+shellcheck.................................................................Passed
+gitleaks (staged diff).....................................................Passed
+rustfmt --check (each file only)...........................................Failed
+- hook id: rustfmt
+- exit code: 1
+
+rustfmt: crates/hearth-control/tests/native_permission_routes.rs is unformatted or does not parse.
+  The file is new, so formatting all of it is safe:
+    rustfmt --edition 2024 --emit stdout < crates/hearth-control/tests/native_permission_routes.rs > crates/hearth-control/tests/native_permission_routes.rs.fmt && mv crates/hearth-control/tests/native_permission_routes.rs.fmt crates/hearth-control/tests/native_permission_routes.rs
+rustfmt: crates/hearth-control/tests/ahp.rs is unformatted or does not parse.
+  HEAD's copy is formatted, so the problem is in uncommitted edits.
+  If every uncommitted hunk in it is yours (git diff HEAD -- crates/hearth-control/tests/ahp.rs), format the file:
+    rustfmt --edition 2024 --emit stdout < crates/hearth-control/tests/ahp.rs > crates/hearth-control/tests/ahp.rs.fmt && mv crates/hearth-control/tests/ahp.rs.fmt crates/hearth-control/tests/ahp.rs
+  Otherwise format only your own hunks by hand.
+rustfmt: crates/agent/tools/src/mcp_host.rs is unformatted or does not parse.
+  HEAD's copy is formatted, so the problem is in uncommitted edits.
+  If every uncommitted hunk in it is yours (git diff HEAD -- crates/agent/tools/src/mcp_host.rs), format the file:
+    rustfmt --edition 2021 --emit stdout < crates/agent/tools/src/mcp_host.rs > crates/agent/tools/src/mcp_host.rs.fmt && mv crates/agent/tools/src/mcp_host.rs.fmt crates/agent/tools/src/mcp_host.rs
+  Otherwise format only your own hunks by hand.
+rustfmt: crates/hearth-control/tests/people_accounts.rs is unformatted or does not parse.
+  The file is new, so formatting all of it is safe:
+    rustfmt --edition 2024 --emit stdout < crates/hearth-control/tests/people_accounts.rs > crates/hearth-control/tests/people_accounts.rs.fmt && mv crates/hearth-control/tests/people_accounts.rs.fmt crates/hearth-control/tests/people_accounts.rs
+
+guarded-table column changes revisit their trigger.........................Passed
+migration numbers are unique and registered in db.rs.......................Passed
+exit=1

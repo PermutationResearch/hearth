@@ -1,0 +1,22 @@
+[
+  {
+    "time_utc": "2026-10-18T23:49:33Z",
+    "data_free_bytes": 5873676288,
+    "swapusage": "vm.swapusage: total = 8192.00M  used = 6767.62M  free = 1424.38M  (encrypted)"
+  },
+  {
+    "time_utc": "2026-10-18T23:49:36Z",
+    "data_free_bytes": 5873602560,
+    "swapusage": "vm.swapusage: total = 8192.00M  used = 6767.62M  free = 1424.38M  (encrypted)"
+  },
+  {
+    "time_utc": "2026-10-18T23:49:39Z",
+    "data_free_bytes": 5873418240,
+    "swapusage": "vm.swapusage: total = 8192.00M  used = 6767.62M  free = 1424.38M  (encrypted)"
+  },
+  {
+    "time_utc": "2026-10-18T23:49:42Z",
+    "data_free_bytes": 5871718400,
+    "swapusage": "vm.swapusage: total = 8192.00M  used = 6767.62M  free = 1424.38M  (encrypted)"
+  }
+]

@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "recordedAtUtc": "2026-10-18T22:13:44.096180+00:00",
+  "classification": "coordination-precondition-failure-not-native-test-failure",
+  "status": "window-released-no-matrices-started",
+  "approvedBundle": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-source-provenance-v2",
+  "approvedManifestSha256": "5c573aa83422ac5fa3843cc3249a625616323fb54c362930e52a1139cb8a2a50",
+  "approvedArchiveSha256": "c63dbce4087adec4c241f605551d27baf994aad78af95beb1b45ae904ce811fb",
+  "capacityKiB": {
+    "hostAvailable": 7345720,
+    "guestAvailable": 2230220,
+    "hostRequired": 3145728,
+    "guestRequired": 1048576,
+    "capacityPassed": true
+  },
+  "competingProcesses": [
+    {
+      "pid": 7217,
+      "command": "cargo"
+    },
+    {
+      "pid": 7275,
+      "command": "rustc"
+    }
+  ],
+  "matrices": {
+    "remaining": {
+      "expectedCases": 9,
+      "executed": 0,
+      "status": "not run"
+    },
+    "baseline": {
+      "expectedCases": 22,
+      "executed": 0,
+      "status": "not run"
+    }
+  },
+  "qualificationUnitsStarted": 0,
+  "nativeVendorExecutions": 0,
+  "ownedVmCommandsActive": 0,
+  "bundleSourceTestsPoliciesPinsWritten": false,
+  "privateVendorLogCreated": false,
+  "bundlePinReverifiedThisAttempt": false,
+  "vmCommandsAfterRelease": 0,
+  "nextPrerequisite": "Root resolves competing compiler use and explicitly grants a new serialized window; no contacting or killing other chat work"
+}

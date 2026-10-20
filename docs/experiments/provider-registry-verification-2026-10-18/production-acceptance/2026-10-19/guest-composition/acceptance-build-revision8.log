@@ -1,0 +1,4 @@
+   Compiling hearth-guest-session v0.1.0 (/home/cno.guest/hearth-native-guest-compose-20261019T052000Z/crates/hearth-guest-session)
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-native-guest-compose-20261019T052000Z/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 2m 16s
+  Executable tests/native_guest_acceptance.rs (/home/cno.guest/hearth-target/release/deps/native_guest_acceptance-6b9997c78b07476c)

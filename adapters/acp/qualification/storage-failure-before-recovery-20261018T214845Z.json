@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "recordedAtUtc": "2026-10-18T21:49:19.263Z",
+  "classification": "setup-storage-failure-not-native-or-successful-artifact",
+  "bundle": {
+    "path": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-source-provenance-v2",
+    "bytes": 4096,
+    "mode": 16877,
+    "uid": 501,
+    "gid": 1000,
+    "inode": 588510,
+    "device": 64769,
+    "mtimeMs": 1792358597619.566,
+    "ctimeMs": 1792358606901.5994
+  },
+  "emptyManifest": {
+    "originalPath": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-source-provenance-v2/manifest.json",
+    "preservedPath": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/storage-failure-before-recovery-20261018T214845Z.manifest.json",
+    "bytes": 0,
+    "mode": 33188,
+    "uid": 501,
+    "gid": 1000,
+    "inode": 649302,
+    "device": 64769,
+    "mtimeMs": 1792358597624.566,
+    "ctimeMs": 1792358597624.566,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "partialArchive": {
+    "path": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-source-provenance-v2.tar.gz",
+    "present": false,
+    "observation": "ENOENT after reboot; no size/hash available; no bytes reclaimed from this path"
+  },
+  "authorizedReclamationOnly": [
+    "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-source-provenance-v2",
+    "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-source-provenance-v2.tar.gz"
+  ],
+  "preserve": "old bundle-manifest-v2, complete archive, all snapshots/logs/receipts, working source/node_modules",
+  "nativeVendorExecution": false
+}

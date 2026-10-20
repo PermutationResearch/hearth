@@ -1,0 +1,26 @@
+[
+  {
+    "label": "initial-green",
+    "exit": 0,
+    "log": "manager-initial-green-20261018T211146Z.log",
+    "sha256": "0040275e9d9cbd0963388747f00e22d5a7f6c73fa198371cdb2d308061704c00"
+  },
+  {
+    "label": "startup-red",
+    "exit": 101,
+    "log": "manager-startup-red-20261018T211223Z.log",
+    "sha256": "d270f81171ba234d7f83de95a1af530d14627bcdccd4e1b96505d5e17bef6feb"
+  },
+  {
+    "label": "periodic-red",
+    "exit": 101,
+    "log": "manager-periodic-red-20261018T211256Z.log",
+    "sha256": "12e2086f34eced6e46057b82fe4b5f11a7af73b559c971950d3daa20ac621c23"
+  },
+  {
+    "label": "restored-green",
+    "exit": 0,
+    "log": "manager-restored-green-20261018T211327Z.log",
+    "sha256": "9d5eb1e388c4c48187b3d31ac77667d35bf958583495275f6fe070fa4c354324"
+  }
+]

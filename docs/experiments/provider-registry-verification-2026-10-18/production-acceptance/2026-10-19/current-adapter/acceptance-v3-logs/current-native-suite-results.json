@@ -1,0 +1,23 @@
+{
+  "manifestSha256": "46de6edcf3f1ef106d16f4d8c4ebc9802dfcca489de282749ad63390ee156e4b",
+  "suites": [
+    {
+      "suite": "current-linux-typescript",
+      "exit": 0,
+      "counts": {},
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "suite": "current-codex-running-cleanup",
+      "exit": 0,
+      "counts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "stdoutSha256": "8d7eca2c4d6f901e68a6c955078d13323431698cb1d6df2c9c2797edda406f19"
+    }
+  ]
+}

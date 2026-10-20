@@ -1,0 +1,67 @@
+# Fast, check-only commit hooks. Nothing here rewrites files or compiles Rust;
+# Rust builds and tests run in the Lima VM (scripts/lima-dev.sh).
+#
+# Run them with scripts/check-before-commit.sh, which always passes the file
+# list with --files. Every other pre-commit mode stashes unstaged edits, which
+# other sessions sharing this working tree may be writing at that moment.
+#
+# Nothing installs these as a git hook yet; that is the owner's decision
+# (for example `git config core.hooksPath .githooks` with a hook that calls
+# scripts/check-before-commit.sh).
+#
+# Each hook was enabled only after it passed on every tracked and untracked
+# file of the tree (2026-10-20); see docs/verification/proof-tooling-2026-10-20/.
+# Hook revisions match Company OS's, so pre-commit reuses its cached
+# environments.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: check-added-large-files
+        args: [--maxkb=2048]
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+        # JSONC files: comments and trailing commas are legal there.
+        exclude: (^|/)(tsconfig[^/]*|jsconfig[^/]*|\.vscode/[^/]*)\.json$
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1-1
+    hooks:
+      - id: shellcheck
+        args: [--severity=error]
+        # docs/ holds byte-for-byte evidence copies (review snapshots,
+        # fixtures); linting or fixing them would falsify the evidence.
+        # scripts/lib/e2e.sh is a sourced library without a shebang (SC2148);
+        # add `# shellcheck shell=bash` as its first line, then drop it here.
+        # A repository .shellcheckrc `shell=bash` is not used: it also
+        # overrides `#!/bin/sh` shebangs and hides POSIX findings.
+        exclude: ^(docs/|scripts/lib/e2e\.sh$)
+
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: gitleaks (staged diff)
+        entry: gitleaks git --pre-commit --staged --redact --no-banner
+        language: system
+        pass_filenames: false
+      - id: rustfmt
+        name: rustfmt --check (each file only)
+        entry: scripts/hooks/rustfmt-staged.sh
+        language: script
+        types: [rust]
+        # Evidence copies under docs/ stay byte-for-byte as recorded.
+        exclude: ^docs/
+      - id: ledger-column-guard
+        name: guarded-table column changes revisit their trigger
+        entry: python3 scripts/ledger_column_guard.py
+        language: system
+        files: ^crates/hearth-control/migrations/.*\.sql$
+      - id: migration-number-guard
+        name: migration numbers are unique and registered in db.rs
+        entry: python3 scripts/migration_number_guard.py
+        language: system
+        files: ^crates/hearth-control/(migrations/.*\.sql|src/db\.rs)$
+        pass_filenames: false

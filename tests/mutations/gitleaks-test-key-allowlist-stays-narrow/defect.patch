@@ -1,0 +1,12 @@
+diff --git a/.gitleaks.toml b/.gitleaks.toml
+index 1d09c0b..e81174a 100644
+--- a/.gitleaks.toml
++++ b/.gitleaks.toml
+@@ -31,7 +31,6 @@ regexes = ['''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']
+ [[allowlists]]
+ description = "Throwaway private keys of the test identity provider and gateway fixtures"
+ condition = "AND"
+-targetRules = ["private-key"]
+ paths = [
+   '''(^|/)crates/hearth-control/tests/fixtures/attacker\.p8\.pem$''',
+   '''(^|/)crates/hearth-control/tests/common/idp\.rs$''',

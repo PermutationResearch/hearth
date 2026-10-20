@@ -7,8 +7,8 @@ use std::{
 };
 
 use hearth_agent_transport::{
-    tower::Service, ChatMessage, ChatResponse, ChatRole, ProviderAttempt, ProviderToolCall,
-    ProviderUsage, ReasoningItem, TokenUsage, TransportError,
+    tower::Service, ChatMessage, ChatResponse, ChatRole, OutputStop, ProviderAttempt,
+    ProviderToolCall, ProviderUsage, ReasoningItem, TokenUsage, TransportError,
 };
 use serde_json::json;
 
@@ -107,6 +107,13 @@ impl HttpCodec for OpenAiCodec {
             .map(openai_message)
             .collect::<Vec<_>>();
         if self.prompt_cache {
+            // A message cut into cache blocks (Hearth's thread memory view)
+            // keeps the blocks the next turn shares.
+            if let Some((index, blocks)) = crate::generic::cached_message(&attempt.messages) {
+                if attempt.messages[index].role == ChatRole::User {
+                    messages[index]["content"] = blocks;
+                }
+            }
             // Tools render before the system prompt, so this breakpoint caches
             // both; the top-level marker below moves with the tail each call.
             if let Some(system) = messages.first_mut().filter(|m| {
@@ -162,6 +169,7 @@ impl HttpCodec for OpenAiCodec {
             }),
             time_to_first_token_ms: None,
             output_truncated: parsed["choices"][0]["finish_reason"].as_str() == Some("length"),
+            output_stop: finish_stop(parsed["choices"][0]["finish_reason"].as_str()),
             usage: TokenUsage::from_openai_chat(&parsed["usage"]),
             reasoning: parsed["choices"][0]["message"]["reasoning_content"]
                 .as_str()
@@ -198,6 +206,9 @@ impl HttpCodec for OpenAiCodec {
         let mut events = Vec::new();
         if parsed["choices"][0]["finish_reason"].as_str() == Some("length") {
             events.push(ProviderStreamEvent::OutputTruncated);
+        }
+        if let Some(stop) = finish_stop(parsed["choices"][0]["finish_reason"].as_str()) {
+            events.push(ProviderStreamEvent::OutputStopped(stop));
         }
         if let Some(content) = parsed["choices"][0]["delta"]["content"].as_str() {
             if !content.is_empty() {
@@ -251,6 +262,21 @@ impl HttpCodec for OpenAiCodec {
 }
 
 /// Tokens written to the prompt cache: OpenRouter reports them in
+/// What a `finish_reason` other than `stop`, `tool_calls` or `length` (the
+/// output-token limit, reported as truncation) says about the reply.
+/// DeepSeek documents `insufficient_system_resource` and `aborted`, both an
+/// interrupted generation, and `content_filter`, which OpenAI uses too.
+/// Unknown reasons are left as a normal finish.
+fn finish_stop(reason: Option<&str>) -> Option<OutputStop> {
+    match reason? {
+        reason @ ("insufficient_system_resource" | "aborted") => {
+            Some(OutputStop::Interrupted(reason.to_owned()))
+        }
+        "content_filter" => Some(OutputStop::Filtered),
+        _ => None,
+    }
+}
+
 /// `prompt_tokens_details.cache_write_tokens` (Hearth), others at the top.
 fn cache_writes(usage: &serde_json::Value) -> Option<u64> {
     usage["cache_creation_input_tokens"]
@@ -392,6 +418,56 @@ mod tests {
         }
     }
 
+    fn attempt_with(messages: Vec<ChatMessage>) -> ProviderAttempt {
+        let (events, _stream) = hearth_agent_core::EventSink::channel("cache-blocks-test".into());
+        ProviderAttempt {
+            messages,
+            tools: Vec::new(),
+            detached_call_ids: Vec::new(),
+            tool_choice: hearth_agent_transport::ToolChoice::Auto,
+            recovery_capability: hearth_agent_transport::RecoveryCapability::ReconcileOnly,
+            idempotency_key: "session-a:7".into(),
+            attempt: 1,
+            max_attempts: 1,
+            events,
+            trace: hearth_agent_transport::TraceContext::none(),
+        }
+    }
+
+    /// A view of two whole blocks and a tail, as Hearth's thread memory sends it.
+    fn view_message() -> ChatMessage {
+        ChatMessage::text(ChatRole::User, "<chat>\na\nb\n</chat>\n\nquestion")
+            .with_cache_blocks(vec![9, 11])
+    }
+
+    #[test]
+    fn cache_blocks_become_text_parts_with_one_breakpoint_only_when_caching() {
+        let attempt = attempt_with(vec![
+            ChatMessage::text(ChatRole::System, "system"),
+            view_message(),
+        ]);
+        let cached = OpenAiCodec {
+            prompt_cache: true,
+            ..codec()
+        };
+        let body: serde_json::Value =
+            serde_json::from_slice(&cached.encode(&attempt).unwrap()).unwrap();
+        assert_eq!(
+            body["messages"][1]["content"],
+            json!([
+                {"type": "text", "text": "<chat>\na\n"},
+                {"type": "text", "text": "b\n", "cache_control": {"type": "ephemeral"}},
+                {"type": "text", "text": "</chat>\n\nquestion"},
+            ])
+        );
+        let plain: serde_json::Value =
+            serde_json::from_slice(&codec().encode(&attempt).unwrap()).unwrap();
+        assert_eq!(
+            plain["messages"][1]["content"], "<chat>\na\nb\n</chat>\n\nquestion",
+            "without caching the content stays one string"
+        );
+    }
+
     #[test]
     fn length_finish_reason_marks_the_response_truncated() {
         let truncated = codec()
@@ -402,6 +478,64 @@ mod tests {
             .decode(br#"{"choices":[{"message":{"content":"done"},"finish_reason":"stop"}]}"#)
             .unwrap();
         assert!(!complete.output_truncated);
+    }
+
+    fn buffered(reason: &str) -> ChatResponse {
+        codec()
+            .decode(
+                format!(r#"{{"choices":[{{"message":{{"content":"part"}},"finish_reason":"{reason}"}}]}}"#)
+                    .as_bytes(),
+            )
+            .unwrap()
+    }
+
+    fn streamed(reason: &str) -> Vec<ProviderStreamEvent> {
+        codec()
+            .decode_sse(
+                None,
+                &format!(r#"{{"choices":[{{"delta":{{}},"finish_reason":"{reason}"}}]}}"#),
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn interrupting_finish_reasons_mark_the_reply_interrupted_buffered_and_streamed() {
+        for reason in ["insufficient_system_resource", "aborted"] {
+            let stop = OutputStop::Interrupted(reason.into());
+            let reply = buffered(reason);
+            assert_eq!(reply.output_stop, Some(stop.clone()), "{reason}");
+            assert!(!reply.output_truncated, "{reason} is not the token limit");
+            assert_eq!(
+                streamed(reason),
+                [ProviderStreamEvent::OutputStopped(stop)],
+                "{reason}"
+            );
+        }
+    }
+
+    #[test]
+    fn content_filter_marks_the_reply_filtered_buffered_and_streamed() {
+        assert_eq!(
+            buffered("content_filter").output_stop,
+            Some(OutputStop::Filtered)
+        );
+        assert_eq!(
+            streamed("content_filter"),
+            [ProviderStreamEvent::OutputStopped(OutputStop::Filtered)]
+        );
+    }
+
+    #[test]
+    fn ordinary_finish_reasons_stop_nothing() {
+        for reason in ["stop", "tool_calls", "length", "something_new"] {
+            assert_eq!(buffered(reason).output_stop, None, "{reason}");
+            assert!(
+                !streamed(reason)
+                    .iter()
+                    .any(|e| matches!(e, ProviderStreamEvent::OutputStopped(_))),
+                "{reason}"
+            );
+        }
     }
 
     #[test]

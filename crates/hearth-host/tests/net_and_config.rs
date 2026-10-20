@@ -42,6 +42,7 @@ fn vm_config_wires_disk_network_and_size() {
         &machine,
         Path::new("/k/vmlinux"),
         Path::new("/dev/zvol/tank/machines/dev"),
+        Path::new("/var/lib/hearth/machines/dev/vsock.sock"),
     );
     assert_eq!(cfg["machine-config"]["vcpu_count"], 4);
     assert_eq!(cfg["machine-config"]["mem_size_mib"], 2048);
@@ -54,4 +55,10 @@ fn vm_config_wires_disk_network_and_size() {
     assert_eq!(cfg["network-interfaces"][0]["host_dev_name"], "hth7");
     assert_eq!(cfg["network-interfaces"][0]["guest_mac"], Slot(7).mac());
     assert_eq!(cfg["boot-source"]["kernel_image_path"], "/k/vmlinux");
+    // A vsock device for the host's channel into the guest.
+    assert_eq!(cfg["vsock"]["guest_cid"], 3);
+    assert_eq!(
+        cfg["vsock"]["uds_path"],
+        "/var/lib/hearth/machines/dev/vsock.sock"
+    );
 }

@@ -710,22 +710,114 @@ async fn strangers_cannot_connect_and_access_is_checked_while_connected() {
     alice.initialize(json!([chat])).await;
     let (status, _) = w.call(&w.alice, "POST", "/auth/logout", None).await;
     assert!(status.is_success(), "{status}");
-    alice
-        .dispatch(&chat, json!({"type": "chat/turnStarted", "turnId": "z", "startedAt": "2026-10-17T05:00:00.000Z",
-                                "message": {"text": "after sign-out", "origin": {"kind": "user"}}}))
+    let model_requests = w.chat.requests().len();
+    assert_eq!(model_requests, 2, "both authorized turns finished");
+    // Revocation can close the socket before this write reaches the host.
+    // No rejection echo is required after authority has ended.
+    let _ = alice
+        .ws
+        .send(Message::Text(
+            json!({"jsonrpc": "2.0", "method": "dispatchAction",
+                   "params": {"channel": chat, "clientSeq": alice.next_seq,
+                              "action": {"type": "chat/turnStarted", "turnId": "z",
+                                         "startedAt": "2026-10-17T05:00:00.000Z",
+                                         "message": {"text": "after sign-out", "origin": {"kind": "user"}}}}})
+            .to_string()
+            .into(),
+        ))
         .await;
-    let back = alice.action().await;
     assert!(
-        back["rejectionReason"]
-            .as_str()
-            .unwrap()
-            .contains("session ended"),
-        "{back}"
+        alice.read().await.is_none(),
+        "a revoked session closes before another data-bearing frame"
     );
-    assert!(alice.read().await.is_none(), "and the host hung up");
+    w.h.app.threads.idle_for_tests().await;
     assert_eq!(
-        w.chat.remaining(),
-        0,
+        w.chat.requests().len(),
+        model_requests,
         "the refused message reached no model"
     );
+}
+
+#[tokio::test]
+async fn session_directories_resolve_before_the_first_turn_and_stay_consistent() {
+    let w = world(
+        vec![
+            Reply::text("one"),
+            Reply::text("two"),
+            Reply::text("three"),
+            Reply::text("four"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let addr = serve(&w).await;
+    let me = w.call(&w.alice, "GET", "/api/v1/me", None).await.1;
+    let home = format!("/home/{}", me["login"].as_str().unwrap());
+    let mut client = Ahp::connect(addr, &w.alice).await;
+    client.initialize(json!(["ahp-root://"])).await;
+    for (directories, expected) in [
+        (None, home.clone()),
+        (Some(json!([])), home.clone()),
+        (Some(json!(["file://~"])), home.clone()),
+        (Some(json!(["file://~/project"])), format!("{home}/project")),
+    ] {
+        let id = uuid::Uuid::new_v4();
+        let session = format!("ahp-session:/{id}");
+        let chat = format!("ahp-chat:/{id}");
+        let mut params = json!({"channel": session});
+        if let Some(directories) = directories {
+            params["workingDirectories"] = directories;
+        }
+        let created = client.request("createSession", params).await;
+        assert!(created.get("error").is_none(), "{created}");
+        let expected_uris = json!([format!("file://{expected}")]);
+        let added = client
+            .inbox
+            .iter()
+            .find(|frame| {
+                frame["method"] == "root/sessionAdded"
+                    && frame["params"]["summary"]["resource"] == session
+            })
+            .unwrap();
+        assert_eq!(
+            added["params"]["summary"]["workingDirectories"],
+            expected_uris
+        );
+        let pending = client.subscribe(&session).await;
+        assert_eq!(pending["state"]["workingDirectories"], expected_uris);
+        let list = client
+            .request("listSessions", json!({"channel": "ahp-root://"}))
+            .await;
+        let summary = list["result"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["resource"] == session)
+            .unwrap();
+        assert_eq!(summary["workingDirectories"], expected_uris);
+        client.subscribe(&chat).await;
+        client
+            .dispatch(
+                &chat,
+                json!({"type": "chat/turnStarted", "turnId": "first",
+            "startedAt": "2026-10-17T05:00:00.000Z",
+            "message": {"text": "hello", "origin": {"kind": "user"}}}),
+            )
+            .await;
+        client
+            .actions_until(|a| kind(a) == "chat/turnComplete" && a["channel"] == chat)
+            .await;
+        assert_eq!(w.thread(&id.to_string()).await["workdir"], expected);
+        assert_eq!(
+            client.subscribe(&session).await["state"]["workingDirectories"],
+            expected_uris
+        );
+        // A new connection rebuilds its projector from the stored thread.
+        let mut fresh = Ahp::connect(addr, &w.alice).await;
+        fresh.initialize(json!([])).await;
+        assert_eq!(
+            fresh.subscribe(&session).await["state"]["workingDirectories"],
+            expected_uris
+        );
+    }
 }

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/run.rs b/crates/hearth-control/src/threads/run.rs
+index 4795dff..0991631 100644
+--- a/crates/hearth-control/src/threads/run.rs
++++ b/crates/hearth-control/src/threads/run.rs
+@@ -790,7 +790,7 @@ impl Threads {
+                      UNION ALL
+                      SELECT t.id, t.parent_thread_id, t.token_budget, t.tokens_used
+                        FROM threads t JOIN chain c ON t.id = c.parent_thread_id)
+-                 SELECT coalesce(bool_or(token_budget IS NOT NULL AND tokens_used >= token_budget), false)
++                 SELECT coalesce(bool_or(token_budget IS NOT NULL AND tokens_used >= token_budget AND false), false)
+                    FROM chain",
+                 &[&id],
+             )

@@ -1,0 +1,74 @@
+{
+  "proof_passed": true,
+  "red_expected_assertion": true,
+  "green_counts": [
+    {
+      "passed": 10,
+      "failed": 0,
+      "ignored": 0,
+      "measured": 0,
+      "filtered": 0
+    }
+  ],
+  "green_passed": 10,
+  "results": [
+    {
+      "phase": "runtime2-proof-red",
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "--locked",
+        "--offline",
+        "-j1",
+        "--config",
+        "profile.release.package.hearth-control.opt-level=0",
+        "-p",
+        "hearth-control",
+        "--features",
+        "synthetic-provider",
+        "--test",
+        "provider_runtime",
+        "--",
+        "--exact",
+        "uncertain_native_verification_requires_reconciliation_without_completion",
+        "--nocapture"
+      ],
+      "exit": 101,
+      "stop": null
+    },
+    {
+      "phase": "runtime2-proof-green",
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "--locked",
+        "--offline",
+        "-j1",
+        "--config",
+        "profile.release.package.hearth-control.opt-level=0",
+        "-p",
+        "hearth-control",
+        "--features",
+        "synthetic-provider",
+        "--test",
+        "provider_runtime",
+        "--",
+        "--test-threads=1"
+      ],
+      "exit": 0,
+      "stop": null
+    }
+  ],
+  "guest_min_free": 2023510016,
+  "guest_final_free": 2086477824,
+  "source_manifests": {
+    "runtime2-mutant": "3e6822b141fd9282efd59abff2f30df237153e3a26fb921bc6b25f8bf10b47bd",
+    "runtime2": "a6e3b1bb3b1625b8320ba1b8b2e16ef0b986fc3b0b436e0b72160be9a151ddf8"
+  },
+  "source_unchanged": {
+    "runtime2-mutant": true,
+    "runtime2": true
+  }
+}

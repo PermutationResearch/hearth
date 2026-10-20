@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { ago, clientName, shortAgo, createBody, nameProblem, sshFingerprint, stateBadge, vscodeUrl } from "../src/format";
+import { ago, clientName, shortAgo, createBody, isWorkdir, nameProblem, sshFingerprint, stateBadge, vscodeUrl } from "../src/format";
 
 describe("sshFingerprint", () => {
   it("matches ssh-keygen -l", async () => {
@@ -51,8 +51,16 @@ it("reads a timestamp slightly ahead of this clock as now, not the future", () =
   expect(ago(now / 1000 - 120, now)).toBe("2 minutes ago");
 });
 
-it("builds the VS Code Remote-SSH link from the ssh config's host name", () => {
-  expect(vscodeUrl("acme", "dev")).toBe("vscode://vscode-remote/ssh-remote+dev.acme.hearth/root");
+it("builds the VS Code Remote-SSH link from the ssh config's host name, opened in your home", () => {
+  expect(vscodeUrl("acme", "dev", "alice")).toBe("vscode://vscode-remote/ssh-remote+dev.acme.hearth/home/alice");
+  expect(vscodeUrl("acme", "dev", null), "no login yet: no path, never root's home").toBe(
+    "vscode://vscode-remote/ssh-remote+dev.acme.hearth",
+  );
+});
+
+it("accepts an absolute working directory or your home", () => {
+  for (const ok of ["/srv/app", "~", "~/proj"]) expect(isWorkdir(ok), ok).toBe(true);
+  for (const bad of ["", "proj", "~proj", "./x"]) expect(isWorkdir(bad), bad).toBe(false);
 });
 
 describe("clientName", () => {

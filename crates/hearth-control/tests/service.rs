@@ -13,6 +13,7 @@ fn dev(name: &str) -> NewMachine {
         vcpus: 2,
         mem_mib: 512,
         disk_gib: None,
+        region: None,
     }
 }
 
@@ -204,7 +205,7 @@ async fn team_admins_act_on_any_machine_and_members_list_only_their_grants() {
 }
 
 #[tokio::test]
-async fn a_host_failure_leaves_no_machine_behind_and_is_audited() {
+async fn an_unconfirmed_host_failure_preserves_its_reservation_and_is_audited() {
     let w = World::new().await;
     w.control.rpc().fail_next("no space left on pool");
 
@@ -221,17 +222,22 @@ async fn a_host_failure_leaves_no_machine_behind_and_is_audited() {
         .await
         .unwrap()
         .get(0);
-    assert_eq!(count, 0, "a failed create must not leave a registry row");
+    assert_eq!(
+        count, 1,
+        "an unconfirmed host failure must retain its stable reservation"
+    );
     assert!(w.audit().await.contains(&(
         "machine.create".into(),
         "failed".into(),
         Some(user_id(&w.alice))
     )));
-    // The name is free again.
-    w.control
-        .create_machine(&w.alice, "acme", &dev("dev"))
-        .await
-        .unwrap();
+    // A retry cannot allocate a second identity while the first is uncertain.
+    assert!(matches!(
+        w.control
+            .create_machine(&w.alice, "acme", &dev("dev"))
+            .await,
+        Err(Error::Conflict(_))
+    ));
     w.db.drop_db().await;
 }
 

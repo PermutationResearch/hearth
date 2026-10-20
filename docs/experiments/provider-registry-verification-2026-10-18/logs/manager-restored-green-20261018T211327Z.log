@@ -1,0 +1,23 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-provider-20261018/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 26.86s
+     Running tests/gateway_proxy.rs (/home/cno.guest/hearth-target/release/deps/gateway_proxy-6b7400c99a4156bb)
+
+running 15 tests
+test downstream_drop_cancels_and_joins_upstream_without_refunding_unknown_usage ... ok
+test anthropic_preserves_beta_headers_thinking_cache_and_cumulative_usage ... ok
+test compressed_request_copy_is_bounded_and_original_bytes_are_forwarded_with_strict_frame_consumption ... ok
+test missing_authoritative_context_capacity_refuses_before_reservation_or_upstream ... ok
+test missing_output_cap_preserves_raw_codex_bytes_and_reserves_full_authoritative_envelope ... ok
+test invalid_identity_model_api_body_and_budget_never_admit_upstream_work ... ok
+test idle_timeout_is_bounded_and_metadata_routes_remain_grant_bound_without_model_ledger ... ok
+test redirects_and_ambient_proxy_settings_cannot_leak_an_upstream_key ... ok
+test repeated_idempotency_key_is_not_permission_to_forward_or_create_a_second_ledger_row ... ok
+test responses_preserve_native_bytes_auth_and_sse_while_settling_one_real_usage_row ... ok
+test silent_stream_revocation_closes_without_waiting_for_another_upstream_chunk ... ok
+test recovery::manager_startup_recovery_blocks_admission_until_the_durable_orphan_is_classified ... ok
+test upstream_error_body_status_and_retry_after_are_forwarded_without_retry ... ok
+test utf8_request_cannot_use_an_approximate_token_count_as_a_funding_upper_bound ... ok
+test recovery::manager_periodic_recovery_classifies_an_orphan_without_any_http_model_stream ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.74s
+

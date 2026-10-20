@@ -104,6 +104,34 @@ impl ToolExecutionJournal for LandingJournal {
     }
 }
 
+/// Like [`SlowTool`], but its effects are unknown when it finishes (say, the
+/// connection dropped mid-write).
+struct UncertainTool {
+    release: Arc<tokio::sync::Notify>,
+    started: Arc<AtomicUsize>,
+}
+
+#[async_trait::async_trait]
+impl Tool for UncertainTool {
+    fn name(&self) -> &str {
+        "slow"
+    }
+
+    fn definition(&self) -> hearth_agent_tools::ToolDefinition {
+        hearth_agent_tools::ToolDefinition::function(
+            self.name(),
+            "Blocks until released, then cannot say what it did.",
+            serde_json::json!({"type": "object"}),
+        )
+    }
+
+    async fn execute(&self, _input: ToolInput, _context: ToolContext<'_>) -> ToolExecution {
+        self.started.fetch_add(1, Ordering::SeqCst);
+        self.release.notified().await;
+        ToolExecution::unknown("the connection dropped mid-write")
+    }
+}
+
 fn slow_tools(release: &Arc<tokio::sync::Notify>, started: &Arc<AtomicUsize>) -> Tools {
     Tools::builder()
         .tool(SlowTool {
@@ -447,5 +475,64 @@ async fn cancelling_the_turn_stops_a_spawned_tool_instead_of_orphaning_it() {
     assert!(
         host.running(&journal.session_id()).is_empty(),
         "an aborted call is not handed to the detach host"
+    );
+}
+
+/// L03: a detached result whose effects are unresolved passes the same stop
+/// gate as a foreground one. It is journaled, then the loop stops before the
+/// model can act on it or repeat the call.
+#[tokio::test]
+async fn a_landed_result_with_unknown_effects_stops_before_the_model() {
+    let provider = ScriptedProvider::new(vec![
+        tool_call("c1", "slow", "{}"),
+        ok("first turn done"),
+        ok("never reached"),
+    ]);
+    let release = Arc::new(tokio::sync::Notify::new());
+    let started = Arc::new(AtomicUsize::new(0));
+    let host = Arc::new(MemoryDetachHost::new());
+    let journal = Arc::new(LandingJournal::default());
+    let tools = Tools::builder()
+        .tool(UncertainTool {
+            release: Arc::clone(&release),
+            started: Arc::clone(&started),
+        })
+        .build()
+        .unwrap();
+    let executor = executor(provider.clone(), RecoveryCapability::ReconcileOnly)
+        .tools(tools)
+        .tool_journal(Arc::clone(&journal) as Arc<dyn ToolExecutionJournal>)
+        .detach_host(Arc::clone(&host) as Arc<dyn DetachedWorkHost>);
+    let (agent, _events) = spawn_agent(executor).unwrap();
+
+    let turn = agent.prompt("go").await.unwrap();
+    wait_until_started(&started).await;
+    let session_id = journal.session_id();
+    host.request_detach(&session_id, "c1", "slow").unwrap();
+    turn.result().await.unwrap();
+    release.notify_waiters();
+    host.await_landed(&session_id, "c1").await;
+
+    let second = agent.prompt("anything new?").await.unwrap().result().await;
+    assert!(
+        matches!(
+            second,
+            Err(hearth_agent_core::AgentError::ReconciliationRequired(_))
+        ),
+        "an unresolved detached result must stop the loop, got {second:?}"
+    );
+    assert_eq!(
+        provider.seen().len(),
+        2,
+        "the model never saw the unresolved result"
+    );
+    assert_eq!(
+        journal.landings.lock().unwrap().len(),
+        1,
+        "the landing is journaled before the stop"
+    );
+    assert!(
+        host.knows(&session_id, "c1"),
+        "the landing stays for reconciliation, not acknowledged as delivered"
     );
 }

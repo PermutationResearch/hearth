@@ -4,8 +4,9 @@ import { ApiError } from "../api";
 import { Dialog } from "../components/Dialog";
 import { ErrorNote } from "../components/ErrorNote";
 import { Field } from "../components/Field";
+import { ProviderField } from "../components/ProviderField";
 import { TableWrap } from "../components/TableWrap";
-import { ago } from "../format";
+import { ago, isWorkdir, WORKDIR_HINT } from "../format";
 import {
   useCreateRoutine,
   useCreateThread,
@@ -125,19 +126,20 @@ function NewThreadForm({ team, m }: { team: string; m: Machine }) {
   const create = useCreateThread(team, m.name);
   const navigate = useNavigate();
   const [message, setMessage] = useState("");
+  const [provider, setProvider] = useState("builtin");
   const [mode, setMode] = useState<ThreadMode>("auto");
-  const [workdir, setWorkdir] = useState("/root");
+  const [workdir, setWorkdir] = useState("~");
   const [verify, setVerify] = useState("");
   const [tried, setTried] = useState(false);
   const empty = message.trim() === "";
-  const badDir = !workdir.startsWith("/");
+  const badDir = !isWorkdir(workdir);
 
   function submit(e: FormEvent) {
     e.preventDefault();
     setTried(true);
     if (empty || badDir) return;
     create.mutate(
-      { message, mode, workdir, ...(verify.trim() ? { verify: verify.trim() } : {}) },
+      { message, mode, workdir, ...(provider !== "builtin" ? { provider } : {}), ...(verify.trim() ? { verify: verify.trim() } : {}) },
       { onSuccess: (t) => navigate(`/threads/${encodeURIComponent(t.id)}`) },
     );
   }
@@ -149,6 +151,7 @@ function NewThreadForm({ team, m }: { team: string; m: Machine }) {
         <Field label="Task" error={tried && empty && "Say what the agent should do."}>
           <textarea rows={4} value={message} onChange={(e) => setMessage(e.target.value)} />
         </Field>
+        <ProviderField team={team} machine={m.name} value={provider} onChange={setProvider} />
         <div className="row">
           <Field
             label="Mode"
@@ -159,7 +162,7 @@ function NewThreadForm({ team, m }: { team: string; m: Machine }) {
               <option value="ask">ask</option>
             </select>
           </Field>
-          <Field label="Working directory" error={tried && badDir && "Use an absolute path."}>
+          <Field label="Working directory" error={tried && badDir && WORKDIR_HINT}>
             <input className="mono" value={workdir} onChange={(e) => setWorkdir(e.target.value)} />
           </Field>
           <Field label="Check when done (optional)" hint="a command, e.g. cargo test">
@@ -429,7 +432,7 @@ function RoutineRow({
           <button
             type="button"
             className="secondary small"
-            disabled={act.run.isPending}
+            disabled={act.run.isPending || r.requires_verify_review}
             onClick={() =>
               act.run.mutate(undefined, {
                 onSuccess: ({ thread }) => navigate(`/threads/${encodeURIComponent(thread)}`),
@@ -441,7 +444,7 @@ function RoutineRow({
           <button
             type="button"
             className="secondary small"
-            disabled={act.update.isPending}
+            disabled={act.update.isPending || r.requires_verify_review}
             onClick={() => act.update.mutate({ enabled: !r.enabled })}
           >
             {r.enabled ? "Pause" : "Resume"}
@@ -492,7 +495,7 @@ const BLANK: RoutineFields = {
   time_zone: "UTC",
   message: "",
   mode: "auto",
-  workdir: "/root",
+  workdir: "~",
   verify: "",
   token_budget: 200_000,
 };
@@ -511,6 +514,8 @@ function NewRoutine({
   const create = useCreateRoutine(team, machine);
   return (
     <RoutineForm
+      team={team}
+      machine={machine}
       title="New routine"
       mate={mate}
       initial={{ ...BLANK, time_zone: defaultZone(), teammate: "" }}
@@ -538,6 +543,7 @@ function EditRoutine({
 }) {
   const { update } = useRoutine(team, machine, r.id);
   const initial: RoutineFields = {
+    provider: r.provider === "builtin" ? undefined : r.provider,
     name: r.name,
     schedule: r.schedule,
     time_zone: r.time_zone,
@@ -550,18 +556,20 @@ function EditRoutine({
   };
   return (
     <RoutineForm
+      team={team}
+      machine={machine}
       title={`Edit ${r.name}`}
       mate={mate ?? r.teammate ?? undefined}
       initial={initial}
       pending={update.isPending}
       error={update.error}
       submit="Save"
-      note="Saving a change to what it does makes it run as you."
+      note={r.requires_verify_review ? "Review the verification command. Saving explicitly accepts it and makes this routine run as you." : "Saving a change to what it does makes it run as you."}
       onSubmit={(fields) => {
         // Only what changed, so an unchanged routine keeps its runner.
         const change = Object.fromEntries(
           (Object.keys(fields) as (keyof RoutineFields)[])
-            .filter((k) => fields[k] !== initial[k])
+            .filter((k) => fields[k] !== initial[k] || (k === "verify" && r.requires_verify_review))
             .map((k) => [k, fields[k]]),
         );
         if (Object.keys(change).length === 0) return onDone();
@@ -573,6 +581,8 @@ function EditRoutine({
 }
 
 function RoutineForm({
+  team,
+  machine,
   title,
   mate,
   initial,
@@ -583,6 +593,8 @@ function RoutineForm({
   onSubmit,
   onCancel,
 }: {
+  team: string;
+  machine: string;
   title: string;
   /** The teammate living on this machine, if any. */
   mate?: string;
@@ -601,7 +613,7 @@ function RoutineForm({
     name: f.name.trim() === "" && "Name it.",
     schedule: f.schedule.trim() === "" && "Say when it fires.",
     message: f.message.trim() === "" && "Say what the agent should do.",
-    workdir: !f.workdir.startsWith("/") && "Use an absolute path.",
+    workdir: !isWorkdir(f.workdir) && WORKDIR_HINT,
     token_budget: !(Number.isInteger(f.token_budget) && f.token_budget > 0) && "A whole number of tokens.",
   };
   function go(e: FormEvent) {
@@ -631,6 +643,7 @@ function RoutineForm({
       <Field label="Task" error={tried && problems.message}>
         <textarea rows={3} value={f.message} onChange={(e) => set("message", e.target.value)} />
       </Field>
+      <ProviderField team={team} machine={machine} value={f.provider ?? "builtin"} onChange={value => set("provider", value)} />
       <div className="row">
         <Field label="Mode">
           <select value={f.mode} onChange={(e) => set("mode", e.target.value as ThreadMode)}>

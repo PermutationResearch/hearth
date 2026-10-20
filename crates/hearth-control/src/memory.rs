@@ -5,9 +5,10 @@
 use std::collections::HashMap;
 
 use hearth_optchat::{
-    Limits, LogEntry, MessageKind, Node, NodeSource, Part, ResolvedNode, Tree, ViewState,
+    Limits, LogEntry, MessageKind, Node, NodeSource, Part, ResolvedNode, Tree, ViewState, prompts,
 };
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
@@ -16,66 +17,69 @@ use crate::{Error, Result};
 /// The thread's tree as stored. Message text is loaded only for leaves that
 /// still need a summary; the rest is known by its size.
 pub async fn load(client: &impl GenericClient, thread: Uuid, limits: Limits) -> Result<Tree> {
+    // One SQL statement owns one PostgreSQL snapshot, including for callers
+    // using a plain client or a READ COMMITTED transaction. Separate SELECTs
+    // can combine an old log with a concurrently committed view or nodes.
     let rows = client
         .query(
-            "SELECT l.seq, l.kind, octet_length(l.text), l.at,
-                    CASE WHEN n.thread_id IS NULL THEN l.text END
+            "SELECT 0 AS record, l.seq, l.kind, octet_length(l.text) AS bytes, l.at,
+                    CASE WHEN n.thread_id IS NULL THEN l.text END AS text,
+                    NULL::integer AS level, NULL::bigint AS idx,
+                    NULL::jsonb AS parts, NULL::integer AS target
                FROM thread_memory_log l
                LEFT JOIN thread_memory_nodes n
                  ON n.thread_id = l.thread_id AND n.level = 0 AND n.idx = l.seq
               WHERE l.thread_id = $1
-              ORDER BY l.seq",
+              UNION ALL
+             SELECT 1, NULL, NULL, NULL, oldest_at, text, level, idx, NULL, NULL
+               FROM thread_memory_nodes WHERE thread_id = $1
+              UNION ALL
+             SELECT 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL, parts, target
+               FROM thread_memory_view WHERE thread_id = $1
+              ORDER BY record, seq",
             &[&thread],
         )
         .await?;
-    let mut log = Vec::with_capacity(rows.len());
-    for row in &rows {
-        let kind = kind(row.get(1))?;
-        let text_bytes: i32 = row.get(2);
-        log.push(LogEntry {
-            kind,
-            bytes: kind.tag().len() + 2 + text_bytes as usize,
-            at: row.get(3),
-            text: row.get(4),
-        });
-    }
-    let nodes = client
-        .query(
-            "SELECT level, idx, text, oldest_at FROM thread_memory_nodes WHERE thread_id = $1",
-            &[&thread],
-        )
-        .await?
-        .iter()
-        .map(|row| {
-            let level: i32 = row.get(0);
-            (
-                Part {
-                    level: level as u32,
-                    index: row.get::<_, i64>(1) as u64,
-                },
-                Node {
-                    text: row.get(2),
-                    oldest_at: row.get(3),
-                },
-            )
-        })
-        .collect::<HashMap<_, _>>();
-    let state = match client
-        .query_opt(
-            "SELECT parts, target FROM thread_memory_view WHERE thread_id = $1",
-            &[&thread],
-        )
-        .await?
-    {
-        Some(row) => ViewState {
-            parts: parts_from_json(&row.get::<_, Value>(0))?,
-            target: row.get::<_, Option<i32>>(1).map(|t| t as usize),
-        },
-        None => ViewState {
-            parts: Vec::new(),
-            target: None,
-        },
+    let mut log = Vec::new();
+    let mut nodes = HashMap::new();
+    let mut state = ViewState {
+        parts: Vec::new(),
+        target: None,
     };
+    for row in &rows {
+        match row.get::<_, i32>(0) {
+            0 => {
+                let kind = kind(row.get(2))?;
+                let text_bytes: i32 = row.get(3);
+                log.push(LogEntry {
+                    kind,
+                    bytes: kind.tag().len() + 2 + text_bytes as usize,
+                    at: row.get(4),
+                    text: row.get(5),
+                });
+            }
+            1 => {
+                let level: i32 = row.get(6);
+                nodes.insert(
+                    Part {
+                        level: level as u32,
+                        index: row.get::<_, i64>(7) as u64,
+                    },
+                    Node {
+                        text: row.get(5),
+                        oldest_at: row.get(4),
+                    },
+                );
+            }
+            2 => {
+                state = ViewState {
+                    parts: parts_from_json(&row.get::<_, Value>(8))?,
+                    target: row.get::<_, Option<i32>>(9).map(|t| t as usize),
+                };
+            }
+            _ => return Err(Error::Internal("unexpected memory record".into())),
+        }
+    }
     Tree::restore(log, nodes, state, limits)
         .map_err(|e| Error::Internal(format!("thread {thread} memory: {e}")))
 }
@@ -107,28 +111,78 @@ pub async fn append(
     save_view(client, thread, tree).await
 }
 
-/// Store a resolved node. Nodes are insert-only; one built twice keeps the
-/// first.
+/// Store a resolved node with its provenance: the digest of its sources and
+/// line ([`node_digest`]), the model call that made it, if one did, and for a
+/// compressor's line the prompts it ran under. Nodes are insert-only; one
+/// built twice keeps the first.
 pub async fn save_node(
     client: &impl GenericClient,
     thread: Uuid,
+    tree: &Tree,
     resolved: &ResolvedNode,
+    model_call: Option<i64>,
 ) -> Result<()> {
+    let part = resolved.part;
+    let sources = tree.sources(part).ok_or_else(|| {
+        Error::Internal(format!(
+            "thread {thread} memory: no sources for the summary at {}:{}",
+            part.level, part.index
+        ))
+    })?;
+    let digest = node_digest(part, sources, &resolved.node.text);
+    let prompt = (resolved.source == NodeSource::Compressor).then(compressor_prompt_digest);
     client
         .execute(
-            "INSERT INTO thread_memory_nodes (thread_id, level, idx, text, oldest_at, source)
-             VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING",
+            "INSERT INTO thread_memory_nodes
+                    (thread_id, level, idx, text, oldest_at, source, digest, model_call, prompt_sha256)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT DO NOTHING",
             &[
                 &thread,
-                &(resolved.part.level as i32),
-                &(resolved.part.index as i64),
+                &(part.level as i32),
+                &(part.index as i64),
                 &resolved.node.text,
                 &resolved.node.oldest_at,
                 &source(resolved.source),
+                &digest,
+                &model_call,
+                &prompt,
             ],
         )
         .await?;
     Ok(())
+}
+
+/// The digest a summary is stored with: its place, what it was made from
+/// ([`Tree::sources`]) and its line, each length-prefixed.
+pub fn node_digest(part: Part, sources: [&str; 2], line: &str) -> String {
+    let mut hash = Sha256::new();
+    hash.update(b"hearth-optchat-node/1");
+    hash.update(u64::from(part.level).to_be_bytes());
+    hash.update(part.index.to_be_bytes());
+    for text in sources.into_iter().chain([line]) {
+        hash.update((text.len() as u64).to_be_bytes());
+        hash.update(text.as_bytes());
+    }
+    hex(&hash.finalize())
+}
+
+/// The digest of the compressor's prompts: its system text and both step
+/// templates.
+pub fn compressor_prompt_digest() -> String {
+    let mut hash = Sha256::new();
+    for text in [
+        prompts::COMPACT.to_owned(),
+        prompts::compress_step("{kind}", "{text}"),
+        prompts::merge_step("{left}", "{right}"),
+    ] {
+        hash.update((text.len() as u64).to_be_bytes());
+        hash.update(text.as_bytes());
+    }
+    hex(&hash.finalize())
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 pub async fn save_view(client: &impl GenericClient, thread: Uuid, tree: &Tree) -> Result<()> {

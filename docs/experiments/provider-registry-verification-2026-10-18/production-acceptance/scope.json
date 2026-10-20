@@ -1,0 +1,12 @@
+{
+  "atUtc": "2026-10-19T01:15:41.379006+00:00",
+  "humanAuthorization": "Scoped Hearth signed receipts, durable native cleanup/approvals, gateway wiring and acceptance tests",
+  "fixture": "Existing locked disposable UID25000 in fcnest only; no password/SSH/sudo; mandatory cleanup and audit",
+  "commitReleaseBlocked": true,
+  "providerEnabled": false,
+  "nixBlocked": "Dedicated remote builder access pending",
+  "realStackBeforeUi": true,
+  "machineScopedCertificates": true,
+  "ownerOnlyVerify": true,
+  "sharedTargetsProtected": true
+}

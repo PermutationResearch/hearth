@@ -93,10 +93,31 @@ fn ensure_key(p: &Paths) -> Result<String> {
         .map_err(|e| e.to_string())
 }
 
+struct Identity {
+    public_key: String,
+    file: PathBuf,
+    agent: Option<PathBuf>,
+}
+
+fn identity(p: &Paths) -> Result<Identity> {
+    if let Some(key) = crate::warfare::identity()? {
+        return Ok(Identity {
+            public_key: key.public_key,
+            file: key.public_file,
+            agent: Some(key.socket),
+        });
+    }
+    Ok(Identity {
+        public_key: ensure_key(p)?,
+        file: p.key.clone(),
+        agent: None,
+    })
+}
+
 /// Get a fresh certificate for the machine and pin its host key.
 async fn refresh(team: &str, machine: &str) -> Result<Value> {
     let p = paths()?;
-    let public_key = ensure_key(&p)?;
+    let public_key = identity(&p)?.public_key;
     let session = Session::load()?;
     let issued = session
         .request(
@@ -272,10 +293,20 @@ pub async fn ssh(target: &str, command: &[String]) -> Result<()> {
     let (team, machine) = parse_target(target)?;
     // Fetch once up front so errors (no access, stopped) read as errors here
     // rather than as an ssh connection failure.
-    refresh(&team, &machine).await?;
+    let issued = refresh(&team, &machine).await?;
+    let login = issued["login"]
+        .as_str()
+        .ok_or("the certificate reply names no login")?
+        .to_string();
     let p = paths()?;
     let name = alias(&team, &machine);
-    let err = Command::new("ssh")
+    let identity = identity(&p)?;
+    let mut ssh = Command::new("ssh");
+    if let Some(socket) = &identity.agent {
+        ssh.arg("-o")
+            .arg(format!("IdentityAgent={}", config_quote(socket)?));
+    }
+    let err = ssh
         .args(["-F", "none"])
         .arg("-o")
         .arg(format!(
@@ -283,7 +314,7 @@ pub async fn ssh(target: &str, command: &[String]) -> Result<()> {
             shell_quote(&self_exe()?)
         ))
         .arg("-i")
-        .arg(&p.key)
+        .arg(&identity.file)
         .arg("-o")
         .arg(format!(
             "CertificateFile={}",
@@ -295,8 +326,8 @@ pub async fn ssh(target: &str, command: &[String]) -> Result<()> {
             "-o",
             "StrictHostKeyChecking=yes",
             "-o",
-            "User=root",
         ])
+        .arg(format!("User={login}"))
         .arg("-o")
         .arg(format!("UserKnownHostsFile={}", p.known_hosts.display()))
         .arg(&name)
@@ -307,16 +338,29 @@ pub async fn ssh(target: &str, command: &[String]) -> Result<()> {
 
 /// Write `~/.config/hearth/ssh_config`; with `install`, also make
 /// `~/.ssh/config` include it (first line, so it applies to every host).
-pub fn config(install: bool) -> Result<String> {
+/// Machines log you in to your own account, the same name on every machine.
+pub async fn config(install: bool) -> Result<String> {
+    let me = Session::load()?
+        .request(reqwest::Method::GET, "/api/v1/me", None)
+        .await?;
+    let login = me["login"]
+        .as_str()
+        .filter(|l| {
+            !l.is_empty()
+                && l.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        })
+        .ok_or("the server did not say your login name")?
+        .to_string();
     let p = paths()?;
-    ensure_key(&p)?;
+    let identity = identity(&p)?;
     let exe = self_exe()?;
     let exe = shell_quote(&exe);
     let text = format!(
         "# Written by `hearth config ssh`. Lets plain ssh, scp and VS Code reach\n\
          # Hearth machines as <machine>.<team>{SUFFIX}.\n\
          Host *{SUFFIX}\n    \
-             User root\n    \
+             User {login}\n    \
              ProxyCommand {exe} proxy %n\n    \
              IdentityFile {}\n    \
              IdentitiesOnly yes\n    \
@@ -326,13 +370,27 @@ pub fn config(install: bool) -> Result<String> {
          # ssh evaluates this while reading its config, before it loads keys, so\n\
          # the certificate fetched here is the one this connection presents.\n\
          Match host *{SUFFIX} exec \"{exe} cert %n\"\n    \
-             CertificateFile {}/%n-cert.pub\n",
-        p.key.display(),
-        p.known_hosts.display(),
-        p.certs.display(),
+             CertificateFile {}\n",
+        config_quote(&identity.file)?,
+        config_quote(&p.known_hosts)?,
+        config_quote(&p.certs.join("%n-cert.pub"))?,
     );
+    let text = if let Some(socket) = identity.agent {
+        // Scope the socket to Hearth hosts; forwarding remains explicitly opt-in
+        // in the caller's SSH settings.
+        text.replacen(
+            "    IdentitiesOnly yes",
+            &format!(
+                "    IdentityAgent {}\n    IdentitiesOnly yes",
+                config_quote(&socket)?
+            ),
+            1,
+        )
+    } else {
+        text
+    };
     write_private(&p.ssh_config, &text)?;
-    let include = format!("Include {}", p.ssh_config.display());
+    let include = format!("Include {}", config_quote(&p.ssh_config)?);
     if !install {
         return Ok(format!(
             "Wrote {}.\nAdd this as the first line of ~/.ssh/config (or rerun with --install):\n  {include}",
@@ -368,6 +426,18 @@ fn shell_quote(s: &str) -> String {
     } else {
         format!("'{}'", s.replace('\'', r"'\''"))
     }
+}
+
+/// SSH parses option values separately from shell command arguments.
+fn config_quote(path: &Path) -> Result<String> {
+    let text = path.to_str().ok_or("SSH path is not UTF-8")?;
+    if text.chars().any(char::is_control) {
+        return Err("SSH paths cannot contain control characters".into());
+    }
+    Ok(format!(
+        "\"{}\"",
+        text.replace('\\', "\\\\").replace('"', "\\\"")
+    ))
 }
 
 #[cfg(test)]

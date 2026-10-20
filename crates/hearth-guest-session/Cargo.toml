@@ -1,0 +1,18 @@
+[package]
+name = "hearth-guest-session"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+sha2.workspace = true
+ed25519-dalek = "=2.2.0"
+tokio = { workspace = true, features = ["sync", "process", "io-util", "time", "net", "fs"] }
+libc = "=0.2.191"
+rustix = { version = "=1.1.4", features = ["fs"] }
+
+[lints]
+workspace = true

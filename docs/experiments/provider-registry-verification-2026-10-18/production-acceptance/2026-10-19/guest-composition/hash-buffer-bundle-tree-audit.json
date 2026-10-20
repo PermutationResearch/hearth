@@ -1,0 +1,10 @@
+{
+  "atUtc": "2026-10-19T12:54:07.867937+00:00",
+  "exit": 0,
+  "allOwnedStageTreeRemoved": true,
+  "noFixtureAccountCreated": true,
+  "artifact": {
+    "path": "/home/cno.guest/hearth-target/release/deps/bundle_tree-07ca3678ed749756",
+    "sha256": "eba6c142d622a9e6b06ebcc7fb25752910995e4ed31a4692e1ac7e1124e60a72"
+  }
+}

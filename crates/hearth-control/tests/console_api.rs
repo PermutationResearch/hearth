@@ -18,6 +18,7 @@ fn dev() -> NewMachine {
         vcpus: 1,
         mem_mib: 256,
         disk_gib: None,
+        region: None,
     }
 }
 

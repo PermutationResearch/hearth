@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation, useRoutes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { routes } from "../src/routes";
-import type { Machine, MachineRole, Me } from "../src/types";
+import { Accounts } from "../src/pages/MachineSettings";
+import { keys, useGrantActions, useMachineActions, useMemberActions } from "../src/queries";
+import type { Machine, MachineAccount, MachineRole, Me } from "../src/types";
 
 const me: Me = {
   user: { id: "u1", email: "alice@example.test", display_name: "Alice", instance_admin: false, issuer: "https://idp.test" },
@@ -12,7 +14,14 @@ const me: Me = {
     { slug: "acme", name: "Acme", role: "member" },
     { slug: "lab", name: "Lab", role: "member" },
   ],
+  login: "alice",
 };
+
+const accounts: MachineAccount[] = [
+  { email: "alice@example.test", display_name: "Alice", login: "alice", uid: 2000, sudo: true, status: "active" },
+  { email: "bob@example.test", display_name: null, login: "bob", uid: 2001, sudo: false, status: "next_start" },
+  { email: "carol@example.test", display_name: null, login: "carol", uid: 2002, sudo: false, status: "locked" },
+];
 
 const machine = (role: MachineRole | null, state: Machine["state"] = "stopped"): Machine => ({
   id: "m1",
@@ -33,20 +42,22 @@ const machine = (role: MachineRole | null, state: Machine["state"] = "stopped"):
   my_role: role,
 });
 
-let requests: { method: string; url: string }[];
+let requests: { method: string; url: string; body?: unknown }[];
 
 /** Serve the routes the detail page reads; record every request. */
 function serve(m: Machine) {
   requests = [];
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const method = init.method ?? "GET";
-    requests.push({ method, url });
+    requests.push({ method, url, body: init.body ? JSON.parse(String(init.body)) : undefined });
     const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
     if (url === "/api/v1/me") return ok(me);
     if (url === "/api/v1/csrf") return ok({ csrf: "t" });
     if (url === "/api/v1/teams/acme/machines/dev" && method === "GET") return ok(m);
     if (url === "/api/v1/teams/acme/machines/dev" && method === "DELETE") return new Response(null, { status: 204 });
     if (url === "/api/v1/teams/acme/machines") return ok([]);
+    if (url === "/api/v1/teams/acme/machines/dev/accounts") return ok(accounts);
+    if (url === "/api/v1/teams/acme/machines/dev/accounts/bob" && method === "PATCH") return ok({ ...accounts[1], sudo: true });
     return ok({ error: `no fake for ${method} ${url}` }, 404);
   });
 }
@@ -78,6 +89,52 @@ beforeEach(() => vi.unstubAllGlobals());
 afterEach(cleanup);
 
 describe("machine detail", () => {
+  it.each([
+    ["grant", "active", "locks_at_next_start"],
+    ["membership", "active", "locks_at_next_start"],
+    ["start", "next_start", "active"],
+  ] as const)("refreshes account eligibility after %s changes", async (operation, initial, result) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const base = "/api/v1/teams/acme/machines/dev";
+    let status: MachineAccount["status"] = initial;
+    const mutation = {
+      grant: `${base}/grants/bob%40example.test`,
+      membership: "/api/v1/teams/acme/members/bob%40example.test",
+      start: `${base}/start`,
+    }[operation];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
+      const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+      if (url === "/api/v1/csrf") return ok({ csrf: "t" });
+      if (url === `${base}/accounts`) return ok([{ ...accounts[1], status }]);
+      if (url === mutation && init.method === (operation === "start" ? "POST" : "DELETE")) {
+        status = result;
+        return ok({});
+      }
+      return new Response(null, { status: 404 });
+    });
+    function Change() {
+      const grants = useGrantActions("acme", "dev");
+      const members = useMemberActions("acme");
+      const machine = useMachineActions("acme", "dev");
+      return <button onClick={() => {
+        if (operation === "grant") grants.revoke.mutate("bob@example.test");
+        else if (operation === "membership") members.remove.mutate("bob@example.test");
+        else machine.start.mutate();
+      }}>Apply change</button>;
+    }
+    render(<QueryClientProvider client={client}><MemoryRouter>
+      <Accounts team="acme" m={machine("owner")} owner={true} />
+      <Change />
+    </MemoryRouter></QueryClientProvider>);
+    const panel = await screen.findByRole("region", { name: "Accounts" });
+    await within(panel).findByRole("checkbox");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Apply change" }));
+    await waitFor(() => expect(client.getQueryData<MachineAccount[]>(keys.accounts("acme", "dev"))?.[0].status).toBe(result));
+    if (result === "locks_at_next_start") {
+      await waitFor(() => expect(within(panel).queryByRole("checkbox")).toBeNull());
+    }
+  });
+
   it.each([
     ["viewer", [], ["Start", "Share", "Resize…", "Delete…"]],
     ["editor", ["Start"], ["Share", "Resize…", "Delete…"]],
@@ -133,6 +190,45 @@ describe("machine detail", () => {
     show("/machines/acme/dev");
     await user.click(await screen.findByRole("button", { name: "Clone…" }));
     expect(document.activeElement).toBe(screen.getByLabelText("New machine name"));
+  });
+
+  it("lets the owner, and only the owner, grant sudo; changes apply at the next start", async () => {
+    serve(machine("owner"));
+    const user = userEvent.setup();
+    show("/machines/acme/dev");
+    const section = await screen.findByRole("region", { name: "Accounts" });
+    await waitFor(() => expect(section.textContent).toContain("bob"));
+    expect(section.textContent).toContain("next starts");
+    expect(section.textContent).toContain("created at next start");
+    expect(section.textContent).toContain("locked, home kept");
+    expect(screen.queryByRole("checkbox", { name: /carol/ }), "a locked account has no sudo to change").toBeNull();
+    await user.click(screen.getByRole("checkbox", { name: /bob/ }));
+    await waitFor(() =>
+      expect(requests.find((r) => r.method === "PATCH")).toEqual({
+        method: "PATCH",
+        url: "/api/v1/teams/acme/machines/dev/accounts/bob",
+        body: { sudo: true },
+      }),
+    );
+  });
+
+  it("shows an editor who has sudo without letting them change it", async () => {
+    serve(machine("editor"));
+    show("/machines/acme/dev");
+    const section = await screen.findByRole("region", { name: "Accounts" });
+    await waitFor(() => expect(section.textContent).toContain("alice"));
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(section.textContent).toContain("The owner grants sudo.");
+  });
+
+  it("tells people they log in as themselves, and opens VS Code in their home", async () => {
+    serve(machine("editor"));
+    show("/machines/acme/dev");
+    const connect = (await screen.findByRole("heading", { name: "Connect" })).closest("section")!;
+    await waitFor(() => expect(connect.textContent).toContain("You log in as alice, not root"));
+    expect(screen.getByRole("link", { name: "Open in VS Code" }).getAttribute("href")).toBe(
+      "vscode://vscode-remote/ssh-remote+dev.acme.hearth/home/alice",
+    );
   });
 
   it("offers every team the person belongs to in the switcher", async () => {

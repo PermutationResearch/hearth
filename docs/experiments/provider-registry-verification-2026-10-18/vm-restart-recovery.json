@@ -1,0 +1,23 @@
+{
+  "atUtc": "2026-10-18T21:48:41.496536+00:00",
+  "userAuthorization": "coordinate with OMP and restart fcnest yourself, then continue native verification",
+  "ompCoordination": "Observed explicit no-active-VM-job confirmation and hold in Tern before restart; only a later serialized assembly window was granted.",
+  "normalStop": {
+    "command": "/opt/homebrew/bin/limactl stop fcnest",
+    "exitCode": 0,
+    "completedAtUtc": "2026-10-18T21:44:22Z"
+  },
+  "start": {
+    "command": "/opt/homebrew/bin/limactl start --tty=false --timeout=120s fcnest",
+    "exitCode": 0,
+    "readyAtUtc": "2026-10-18T21:44:44Z"
+  },
+  "instance": "existing fcnest",
+  "vmDiskDeleted": false,
+  "vmResized": false,
+  "postRestartReadOnlyProof": "postrestart-integrity.json",
+  "newBundleRejected": "empty manifest after storage interruption; no native execution",
+  "nextWindow": "OMP may record/reclaim only the two failed generated outputs, revalidate inputs and both capacity gates, then reassemble/package/typecheck; independent review required before native execution.",
+  "commitReleaseBlocked": true,
+  "nixBlocked": "dedicated remote-builder access required"
+}

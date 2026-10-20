@@ -1,0 +1,1 @@
+owned pool/state/backing removed; no VMM or hth TAP remains

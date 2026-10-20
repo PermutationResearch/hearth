@@ -1,0 +1,47 @@
+{
+  "atUtc": "2026-10-19T04:31:52.456338+00:00",
+  "fixture": {
+    "owner": "hearth-native-cleanup-20261018",
+    "phase": "ready",
+    "uid": 25000,
+    "login": "hthprovider20261018",
+    "stage": "/var/lib/hearth-native-cleanup-20261018",
+    "home": "/home/hthprovider20261018",
+    "artifacts": {
+      "bundle_state": {
+        "path": "/home/cno.guest/hearth-target/release/deps/bundle_state-16f87ddce4f0a39f",
+        "sha256": "40c3d6f94471f8b7d38db2865d80e3f172bee6600fa2846cdf92f62aa5d31732"
+      },
+      "bundle_tree": {
+        "path": "/home/cno.guest/hearth-target/release/deps/bundle_tree-07ca3678ed749756",
+        "sha256": "f8cadc2339c64e5703b441020d0becc6b63b15e3bf5cc0e449e0403a0754f022"
+      }
+    },
+    "authorization": "Explicit human approval fcnest-only disposable locked UID/GID25000, nologin/no password/SSH/sudo, drop vendor code to UID, remove account/state after batch including failure"
+  },
+  "batch": "bundle-contract",
+  "exit": 0,
+  "error": null,
+  "results": [
+    {
+      "target": "bundle_state",
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0,
+      "stdoutSha256": "5fcc7c821801600ea3d35cce4efb7cee055ef4a4bbabf1ad7bc6dd5d4acda64e"
+    },
+    {
+      "target": "bundle_tree",
+      "passed": 6,
+      "failed": 0,
+      "ignored": 0,
+      "stdoutSha256": "48631f65e14e716d37a6f057af68d08abb914d6824dcba83695cde4612a978b0"
+    }
+  ],
+  "rootContract": null,
+  "cleanupError": null,
+  "fixtureAccountStageHomeRemoved": true,
+  "vendorCodeNeverRoot": true,
+  "commitReleaseBlocked": true,
+  "nixBlocked": true
+}

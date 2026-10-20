@@ -1,0 +1,178 @@
+   Compiling hearth-control v0.1.0 (/tmp/hearth-p0-20261018/ruzstd-final/crates/hearth-control)
+   Compiling ruzstd v0.9.1
+    Finished `release` profile [optimized] target(s) in 2m 54s
+     Running tests/ahp.rs (/home/cno.guest/hearth-target/release/deps/ahp-465c9b22ef90ddb7)
+
+running 7 tests
+test a_session_created_over_ahp_becomes_a_thread_and_its_turn_streams ... ok
+test a_tool_call_waits_for_confirmation_and_a_viewer_is_refused ... ok
+test deny_and_cancel_over_ahp ... ok
+test initialize_negotiates_1_x_and_refuses_other_versions ... ok
+test reconnecting_from_every_server_seq_gives_the_same_history ... ok
+test session_directories_resolve_before_the_first_turn_and_stay_consistent ... ok
+test strangers_cannot_connect_and_access_is_checked_while_connected ... FAILED
+
+failures:
+
+---- strangers_cannot_connect_and_access_is_checked_while_connected stdout ----
+
+thread 'strangers_cannot_connect_and_access_is_checked_while_connected' (243191) panicked at crates/hearth-control/tests/ahp.rs:151:22:
+closed while waiting for an action
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    strangers_cannot_connect_and_access_is_checked_while_connected
+
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.27s
+
+error: test failed, to rerun pass `-p hearth-control --test ahp`
+     Running tests/gateway_proxy.rs (/home/cno.guest/hearth-target/release/deps/gateway_proxy-0e010ae0f1d452f1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/http_auth.rs (/home/cno.guest/hearth-target/release/deps/http_auth-772dd0b1ce0116b1)
+
+running 8 tests
+test a_one_time_code_works_once_and_only_with_the_clis_verifier ... ok
+test a_provider_callback_works_once ... ok
+test admins_named_in_config_create_teams_and_members_run_machines ... ok
+test login_yields_a_working_session_and_only_hashes_are_stored ... ok
+test only_ip_loopback_redirects_are_accepted ... ok
+test serving_refuses_configs_that_would_leak_sessions ... ok
+test the_api_needs_a_live_session ... ok
+test tokens_from_another_login_or_another_key_create_no_user ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.37s
+
+     Running tests/oidc_verify.rs (/home/cno.guest/hearth-target/release/deps/oidc_verify-a04cf8e889bdacc7)
+
+running 9 tests
+test a_token_signed_by_another_key_is_rejected ... ok
+test a_valid_token_yields_the_identity ... ok
+test an_unverified_email_is_not_trusted ... ok
+test expiry_allows_60_seconds_of_skew_and_no_more ... ok
+test hmac_and_unknown_keys_are_rejected ... ok
+test issuer_audience_and_authorized_party_must_be_ours ... ok
+test only_plain_http_loopback_counts_as_loopback ... ok
+test pkce_and_encoding_match_the_rfc_vectors ... ok
+test the_nonce_must_be_this_logins ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/p0_access.rs (/home/cno.guest/hearth-target/release/deps/p0_access-4312ed10c1558da0)
+
+running 7 tests
+test active_html_is_refused_until_an_isolated_renderer_is_qualified ... ok
+test ahp_rechecks_session_before_initialization_and_closes_idle_connections ... ok
+test an_idle_initialized_ahp_socket_closes_after_revocation ... ok
+test authenticated_render_documents_are_never_cached ... ok
+test historical_render_documents_are_served_as_inert_source ... ok
+test idle_sse_closes_after_session_revocation ... ok
+test sse_discards_deltas_from_a_replaced_run_generation ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.01s
+
+     Running tests/p0_reconcile.rs (/home/cno.guest/hearth-target/release/deps/p0_reconcile-143a28951b1d9b7e)
+
+running 2 tests
+test a_lost_clone_reply_retains_the_clone_and_its_source_reference ... ok
+test a_lost_create_reply_retains_the_only_resource_identity ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+
+     Running tests/p0_ssh_limits.rs (/home/cno.guest/hearth-target/release/deps/p0_ssh_limits-232512cfde584110)
+
+running 5 tests
+test cancellation_keeps_cleanup_authority_after_the_certificate_expires ... ok
+test cancelled_file_tools_preserve_the_typed_cancel_outcome ... ok
+test invalid_process_group_markers_are_retained_as_stderr ... ok
+test stderr_without_a_marker_is_capped_across_first_line_and_remaining_bytes ... ok
+test timed_out_mutations_require_reconciliation_even_after_group_cleanup ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.73s
+
+     Running tests/people_accounts.rs (/home/cno.guest/hearth-target/release/deps/people_accounts-d3cadc77dd35d8ec)
+
+running 10 tests
+test a_certificate_names_one_person_on_one_machine ... ok
+test a_login_lost_to_a_concurrent_request_moves_on_to_the_next_name ... ok
+test a_running_machine_refuses_a_certificate_until_the_account_is_written ... ok
+test a_start_sends_an_account_for_everyone_who_can_connect_and_no_one_else ... ok
+test logins_are_assigned_once_unique_and_never_change ... ok
+test new_machines_trust_the_ca_but_give_root_no_certificate_principal ... ok
+test someone_who_loses_access_is_locked_at_the_next_start_and_keeps_their_home ... ok
+test sudo_changes_roll_back_when_their_audit_cannot_be_written ... ok
+test sudo_is_granted_by_the_owner_only_audited_and_sent_at_the_next_start ... ok
+test the_control_plane_and_the_host_agree_on_names_and_principals ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.72s
+
+     Running tests/provider_runtime.rs (/home/cno.guest/hearth-target/release/deps/provider_runtime-46f6d85f5300f587)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/renders.rs (/home/cno.guest/hearth-target/release/deps/renders-b910682b1663c6e8)
+
+running 5 tests
+test a_page_gets_the_theme_and_d3_only_where_it_asks ... ok
+test active_html_is_disabled_without_persisting_a_page ... ok
+test historical_html_remains_authorized_but_is_served_as_inert_uncached_source ... ok
+test the_composer_can_list_the_models ... ok
+test the_sidebar_lists_the_team_threads_a_person_may_see ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.68s
+
+     Running tests/service.rs (/home/cno.guest/hearth-target/release/deps/service-c5e7d25ae7a1f522)
+
+running 13 tests
+test a_member_creates_a_machine_and_owns_it ... ok
+test a_viewer_cannot_start_and_the_host_is_never_asked ... ok
+test an_editor_starts_and_stops_and_the_registry_follows_the_host ... ok
+test an_unconfirmed_host_failure_preserves_its_reservation_and_is_audited ... ok
+test audit_rows_cannot_be_changed_or_removed ... ok
+test clone_resize_and_delete_go_through_the_host ... ok
+test enrollment_refuses_a_malformed_host_key ... ok
+test grants_go_only_to_team_members ... ok
+test leaving_the_team_ends_machine_access_despite_old_grants ... ok
+test names_are_unique_per_team_not_per_host ... ok
+test outsiders_cannot_tell_a_missing_team_from_a_forbidden_one ... ok
+test team_admins_act_on_any_machine_and_members_list_only_their_grants ... ok
+test the_local_admin_manages_the_installation_but_not_machines ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.40s
+
+     Running tests/ssh_certs.rs (/home/cno.guest/hearth-target/release/deps/ssh_certs-2e51d51d426bd2a9)
+
+running 6 tests
+test a_malformed_public_key_is_refused_before_signing ... ok
+test an_editor_gets_a_five_minute_certificate_for_that_machine_only ... ok
+test certificate_records_cannot_be_changed_or_removed ... ok
+test machines_and_their_clones_trust_the_ca_and_give_root_no_principal ... ok
+test viewers_and_outsiders_get_no_certificate ... ok
+test without_a_ca_no_certificate_is_issued ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.49s
+
+     Running tests/web_auth.rs (/home/cno.guest/hearth-target/release/deps/web_auth-ebfa3083e9b34e52)
+
+running 10 tests
+test a_tunnel_upgrade_from_another_site_is_refused_before_the_host_is_asked ... ok
+test browser_sign_in_sets_a_locked_down_cookie_and_returns_to_the_page ... ok
+test browser_sign_out_revokes_the_session_and_clears_the_cookie ... ok
+test cli_and_browser_sessions_only_work_on_their_own_path ... ok
+test cookie_requests_that_change_state_need_our_origin_and_the_csrf_token ... ok
+test cookies_are_secure_and_the_origin_exact_under_https ... ok
+test csrf_tokens_differ_per_session ... ok
+test sign_in_only_returns_to_a_page_on_this_site ... ok
+test the_console_is_served_with_a_strict_policy_and_never_shadows_the_api ... ok
+test without_a_built_console_the_binary_says_so ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.19s
+
+error: 1 target failed:
+    `-p hearth-control --test ahp`

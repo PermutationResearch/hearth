@@ -51,8 +51,8 @@ reply() { # reply <text> [expect] [tool json ...]
   jq -nc --arg text "$text" --arg expect "$expect" --argjson calls "$calls" \
     '{text: $text, tool_calls: $calls} + (if $expect == "" then {} else {expect: $expect} end)'
 }
-note() { jq -nc --arg c "echo $1 >> /root/notes.txt && cat /root/notes.txt" '{command: $c}'; }
-BRIEF='You keep /root/notes.txt: one line per thing you are told to note.'
+note() { jq -nc --arg c "echo $1 >> ~/notes.txt && cat ~/notes.txt" '{command: $c}'; }
+BRIEF='You keep ~/notes.txt: one line per thing you are told to note.'
 {
   # 1. alice's ask: a change, so in `ask` mode it waits for her approval
   reply "" "note first" "$(tool c1 bash "$(note first)")"
@@ -112,9 +112,12 @@ T2=$(sql "SELECT t.id FROM threads t JOIN teammate_asks a ON a.id = t.teammate_a
 check "it acts as bob, who asked" test "$(sql "SELECT started_by FROM threads WHERE id = '$T2'")" = "$(user_id bob@example.test)"
 check "it was told what the first thread concluded" bash -c "psql -h /var/run/postgresql -d '$E2E_DB' -tAc \"SELECT preamble FROM threads WHERE id = '$T2'\" | grep -q '\"note first\" (idle): noted first'"
 check "it waits for an approval too" until_true 60 is_state "$T2" waiting_approval
-as "$ALICE" thread approve "$T2" c2 > /dev/null
+check "even the owner cannot approve another person's thread" bash -c "! XDG_CONFIG_HOME='$ALICE' '$HEARTH' thread approve '$T2' c2 2>/dev/null"
+as "$BOB" thread approve "$T2" c2 > /dev/null
 check "the second thread finished" until_true 120 is_state "$T2" idle
-check "both notes are on the machine, in order" test "$(as "$ALICE" ssh acme/dev -- cat /root/notes.txt | tr '\n' ' ')" = "first second "
+# Each ask runs as the person who asked, in their own home (slice 3 K-D1 B).
+check "alice's ask wrote in her home" test "$(as "$ALICE" ssh acme/dev -- cat /home/alice/notes.txt)" = first
+check "bob's ask wrote in his own home, not hers" test "$(as "$BOB" ssh acme/dev -- cat /home/bob/notes.txt)" = second
 
 # --- the browser -----------------------------------------------------------------------------------
 # Phone first: it only reads; the desktop pass asks for work.
@@ -134,8 +137,10 @@ check "it fired within a minute and a bit" until_true 80 count_is "SELECT count(
 as "$ALICE" routine pause "$R" > /dev/null
 T4=$(sql "SELECT t.id FROM threads t JOIN routine_firings f ON f.id = t.routine_firing_id")
 check "its thread is the teammate's work, with its brief" \
-  test "$(sql "SELECT (teammate_id IS NOT NULL AND preamble LIKE '%keep /root/notes.txt%')::text FROM threads WHERE id = '$T4'")" = true
+  test "$(sql "SELECT (teammate_id IS NOT NULL AND preamble LIKE '%keep ~/notes.txt%')::text FROM threads WHERE id = '$T4'")" = true
 check "and it finished" until_true 120 is_state "$T4" idle
+check "the routine delivered its expected final answer" \
+  test "$(sql "SELECT payload->>'text' FROM thread_events WHERE thread_id = '$T4' AND kind = 'assistant.message' ORDER BY seq DESC LIMIT 1")" = "the routine ran"
 
 # --- removal keeps the record ----------------------------------------------------------------------
 as "$ALICE" teammate rm acme scribe > /dev/null
@@ -146,6 +151,10 @@ for action in teammate.create teammate.ask teammate.remove; do
   check "$action is audited" grep -q " $action" <<<"$audit"
 done
 check "every model call has a ledger row" test "$(sql "SELECT count(*) FROM model_calls")" = "$(wc -l < "$WORK/requests.jsonl")"
+reply_indices=$(jq -sc 'map(.reply)' "$WORK/requests.jsonl")
+expected_indices=$(jq -c '[range(0; length)]' "$WORK/script.json")
+check "scripted replies are non-null and in exact order ($reply_indices)" test "$reply_indices" = "$expected_indices"
+check "every model call settled successfully" test "$(sql "SELECT count(*) FROM model_calls WHERE outcome IS DISTINCT FROM 'ok' OR finished_at IS NULL")" = 0
 
 as "$ALICE" machine stop acme/dev > /dev/null
 as "$ALICE" machine delete acme/dev > /dev/null

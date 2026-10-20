@@ -1,0 +1,15 @@
+test_import_uses_readonly_raw_source_and_explicit_filesystem_types (test_filesystem_helper.ControllerTests.test_import_uses_readonly_raw_source_and_explicit_filesystem_types) ... FAIL
+
+======================================================================
+FAIL: test_import_uses_readonly_raw_source_and_explicit_filesystem_types (test_filesystem_helper.ControllerTests.test_import_uses_readonly_raw_source_and_explicit_filesystem_types)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/hearth-fs-backend-evidence/mutant-readonly-source/test_filesystem_helper.py", line 62, in test_import_uses_readonly_raw_source_and_explicit_filesystem_types
+    self.assertIn(("add_drive_opts", ("/hearth-source",), {"format": "raw", "readonly": True, "protocol": "file"}), guest.calls)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('add_drive_opts', ('/hearth-source',), {'format': 'raw', 'readonly': True, 'protocol': 'file'}) not found in [('set_backend', ('direct',), {}), ('set_backend_settings', (['force_kvm'],), {}), ('set_path', ('/appliance',), {}), ('set_network', (False,), {}), ('set_memsize', (512,), {}), ('set_verbose', (False,), {}), ('set_trace', (False,), {}), ('add_drive_opts', ('/dev/hearth-disk',), {'format': 'raw', 'readonly': False, 'protocol': 'file'}), ('add_drive_opts', ('/hearth-source',), {'format': 'raw', 'readonly': False, 'protocol': 'file'}), ('launch', (), {}), ('mkfs', ('ext4', '/dev/sda'), {}), ('mount_vfs', ('', 'ext4', '/dev/sda', '/'), {}), ('mkdir', ('/.hearth-source-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',), {}), ('mount_vfs', ('ro', 'squashfs', '/dev/sdb', '/.hearth-source-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), {}), ('cp_a', ('/.hearth-source-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/.', '/'), {}), ('umount', ('/.hearth-source-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',), {}), ('rmdir', ('/.hearth-source-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',), {}), ('sync', (), {}), ('umount_all', (), {}), ('shutdown', (), {}), ('close', (), {})]
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (failures=1)

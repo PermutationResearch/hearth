@@ -1,0 +1,118 @@
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /tmp/hearth-p0-20261018/source/crates/hearth-host/Cargo.toml
+workspace: /tmp/hearth-p0-20261018/source/Cargo.toml
+   Compiling hearth-control v0.1.0 (/tmp/hearth-p0-20261018/source/crates/hearth-control)
+   Compiling hearth-host v0.1.0 (/tmp/hearth-p0-20261018/source/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 2m 33s
+     Running tests/p0_access.rs (/home/cno.guest/hearth-target/release/deps/p0_access-a106a60979808bdf)
+
+running 7 tests
+test active_html_is_refused_until_an_isolated_renderer_is_qualified ... ok
+test ahp_rechecks_session_before_initialization_and_closes_idle_connections ... ok
+test an_idle_initialized_ahp_socket_closes_after_revocation ... ok
+test authenticated_render_documents_are_never_cached ... ok
+test historical_render_documents_are_served_as_inert_source ... ok
+test idle_sse_closes_after_session_revocation ... ok
+test sse_discards_deltas_from_a_replaced_run_generation ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.46s
+
+     Running tests/p0_reconcile.rs (/home/cno.guest/hearth-target/release/deps/p0_reconcile-7fa5c40a81086619)
+
+running 2 tests
+test a_lost_clone_reply_retains_the_clone_and_its_source_reference ... ok
+test a_lost_create_reply_retains_the_only_resource_identity ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s
+
+     Running tests/p0_ssh_limits.rs (/home/cno.guest/hearth-target/release/deps/p0_ssh_limits-c4fa8b9c6bf98c51)
+
+running 4 tests
+test cancellation_keeps_cleanup_authority_after_the_certificate_expires ... ok
+test cancelled_file_tools_preserve_the_typed_cancel_outcome ... ok
+test invalid_process_group_markers_are_retained_as_stderr ... ok
+test stderr_without_a_marker_is_capped_across_first_line_and_remaining_bytes ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.86s
+
+     Running tests/renders.rs (/home/cno.guest/hearth-target/release/deps/renders-a1d6404ddaa1e30e)
+
+running 5 tests
+test a_page_gets_the_theme_and_d3_only_where_it_asks ... ok
+test active_html_is_disabled_without_persisting_a_page ... ok
+test historical_html_remains_authorized_but_is_served_as_inert_uncached_source ... ok
+test the_composer_can_list_the_models ... ok
+test the_sidebar_lists_the_team_threads_a_person_may_see ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.45s
+
+     Running tests/service.rs (/home/cno.guest/hearth-target/release/deps/service-bcd36dd2e1a580c8)
+
+running 13 tests
+test a_member_creates_a_machine_and_owns_it ... ok
+test a_viewer_cannot_start_and_the_host_is_never_asked ... ok
+test an_editor_starts_and_stops_and_the_registry_follows_the_host ... ok
+test an_unconfirmed_host_failure_preserves_its_reservation_and_is_audited ... ok
+test audit_rows_cannot_be_changed_or_removed ... ok
+test clone_resize_and_delete_go_through_the_host ... ok
+test enrollment_refuses_a_malformed_host_key ... ok
+test grants_go_only_to_team_members ... ok
+test leaving_the_team_ends_machine_access_despite_old_grants ... ok
+test names_are_unique_per_team_not_per_host ... ok
+test outsiders_cannot_tell_a_missing_team_from_a_forbidden_one ... ok
+test team_admins_act_on_any_machine_and_members_list_only_their_grants ... ok
+test the_local_admin_manages_the_installation_but_not_machines ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.70s
+
+     Running tests/thread_tools.rs (/home/cno.guest/hearth-target/release/deps/thread_tools-8f6b07e19930289e)
+
+running 22 tests
+test a_call_cut_short_by_a_restart_is_uncertain_and_never_run_again ... ok
+test a_cancel_ends_a_run_that_waits_for_approval ... ok
+test a_denied_call_goes_back_to_the_model_as_denied ... ok
+test a_durable_cancel_request_stops_later_calls_even_without_a_local_signal ... ok
+test a_remote_cancel_uses_the_locked_state_when_a_run_pauses_concurrently ... ok
+test a_revoked_starter_cannot_approve_until_access_is_restored ... ok
+test a_thread_rejects_a_bad_definition ... ok
+test a_timeout_kills_every_process_the_command_started ... ok
+test an_outside_call_waits_for_an_editor_and_runs_exactly_once ... ok
+test an_unknown_tool_fails_without_running_anything ... ok
+test ask_mode_waits_for_changes_but_not_for_reads ... ok
+test auto_mode_runs_inside_tools_on_the_machine ... ok
+test cancel_kills_a_running_command ... ok
+test friction_becomes_papercuts_counted_resolved_and_reopened ... ok
+test legacy_running_calls_become_uncertain_once_even_when_cancel_races_recovery ... ok
+test legacy_threads_remain_readable_and_cancellable_but_cannot_continue ... ok
+test mode_changes_during_a_batch_apply_before_the_next_mutation ... ok
+test only_a_running_tool_call_keeps_the_machine_awake ... ok
+test only_the_starter_steers_while_other_editors_can_watch_and_cancel ... ok
+test recovery_cannot_execute_or_complete_an_unreviewed_legacy_teammate_thread ... ok
+test recovery_retires_legacy_runs_without_tools_models_or_success ... ok
+test the_verify_command_sends_failures_back_until_it_passes ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.57s
+
+     Running tests/threads.rs (/home/cno.guest/hearth-target/release/deps/threads-efd0c70e9023d2cc)
+
+running 17 tests
+test a_compressor_that_keeps_failing_leaves_a_fixed_cut ... ok
+test a_late_spawn_cannot_replace_the_recovered_generations_handle ... ok
+test a_live_runner_losing_ownership_cannot_publish_or_finish_replacement_work ... ok
+test a_run_whose_control_plane_stopped_is_resumed_once_and_answers_once ... ok
+test a_running_turn_can_be_cancelled ... ok
+test a_thread_needs_a_configured_model ... ok
+test a_thread_stops_at_its_token_budget_until_it_is_raised ... ok
+test a_turn_streams_to_clients_and_is_journaled_and_metered ... ok
+test initial_message_failure_rolls_back_the_entire_thread ... ok
+test legacy_recovery_does_not_complete_a_previously_recorded_answer_or_change_memory ... ok
+test provider_discovery_is_authenticated_and_reports_unavailable_reasons ... ok
+test provider_selection_defaults_to_builtin_and_is_immutable ... ok
+test provider_selection_rejects_unknown_and_unqualified_before_allocation ... ok
+test recovery_fences_a_live_old_runner_without_aborting_its_task ... ok
+test the_journal_and_the_ledger_cannot_be_rewritten ... ok
+test the_memory_carries_the_thread_and_long_messages_are_summarized ... ok
+test viewers_watch_threads_but_only_editors_steer_them ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.33s
+

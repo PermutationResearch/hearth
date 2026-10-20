@@ -1,0 +1,13 @@
+diff --git a/scripts/ledger_column_guard.py b/scripts/ledger_column_guard.py
+index 4965224..14121b0 100644
+--- a/scripts/ledger_column_guard.py
++++ b/scripts/ledger_column_guard.py
+@@ -315,7 +315,7 @@ def check_file(path: Path, schema: Schema) -> list[Finding]:
+                 if known:
+                     fns[fn] = known
+             if change.action == "add":
+-                stale = sorted(fn for fn, f in fns.items() if f.column_list and fn not in redefined)
++                stale = []
+                 if not stale:
+                     continue
+                 reason = declared.get((change.table, change.column))

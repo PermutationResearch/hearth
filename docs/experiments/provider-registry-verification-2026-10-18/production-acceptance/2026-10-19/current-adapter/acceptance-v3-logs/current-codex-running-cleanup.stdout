@@ -1,0 +1,28 @@
+TAP version 13
+# Subtest: codex cancel after a real effect starts preserves uncertainty and stops execution
+ok 1 - codex cancel after a real effect starts preserves uncertainty and stops execution
+  ---
+  duration_ms: 397.449934
+  type: 'test'
+  ...
+# Subtest: codex disconnect after a real effect starts preserves uncertainty and stops execution
+ok 2 - codex disconnect after a real effect starts preserves uncertainty and stops execution
+  ---
+  duration_ms: 330.472116
+  type: 'test'
+  ...
+# Subtest: codex adapter-crash after a real effect starts preserves uncertainty and stops execution
+ok 3 - codex adapter-crash after a real effect starts preserves uncertainty and stops execution
+  ---
+  duration_ms: 297.454063
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4188.514413

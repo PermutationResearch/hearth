@@ -1,0 +1,38 @@
+tar: Ignoring unknown extended header keyword 'SCHILY.fflags'
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 11.64s
+     Running tests/truncated_replies.rs (/home/cno.guest/hearth-target/release/deps/truncated_replies-71682880cd9507af)
+
+running 3 tests
+test a_cut_off_answer_is_marked_incomplete ... FAILED
+test a_cut_off_reply_cannot_run_its_tool_calls ... FAILED
+test a_cut_off_reply_with_nothing_in_it_fails_the_turn ... FAILED
+
+failures:
+
+---- a_cut_off_answer_is_marked_incomplete stdout ----
+
+thread 'a_cut_off_answer_is_marked_incomplete' (11156) panicked at crates/hearth-control/tests/truncated_replies.rs:79:5:
+a cut-off answer must say so: "the first half of the answer"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- a_cut_off_reply_cannot_run_its_tool_calls stdout ----
+
+thread 'a_cut_off_reply_cannot_run_its_tool_calls' (11171) panicked at crates/hearth-control/tests/truncated_replies.rs:32:5:
+a tool call from a cut-off reply ran
+
+---- a_cut_off_reply_with_nothing_in_it_fails_the_turn stdout ----
+
+thread 'a_cut_off_reply_with_nothing_in_it_fails_the_turn' (11212) panicked at crates/hearth-control/tests/truncated_replies.rs:96:5:
+the turn needs a durable reason: [("thread.created", Object {"mode": String("auto"), "model": String("chat"), "provider": String("builtin"), "provider_binding": Object {"digest": String("sha256:9a0425bed84e9ac5bf1215a69699b38b2f37c687adc268384545140f6a9f44a0"), "snapshot": Object {"descriptor": Object {"adapter_version": Null, "artifact": Object {"kind": String("embedded"), "version": String("0.1.0")}, "configuration_schema": String("hearth-provider-config-v1:no-user-launch-configuration"), "deployment": Object {"state": String("available")}, "display_name": String("Hearth"), "execution": String("builtin"), "id": String("builtin"), "last_successful_probe": Null, "model_apis": Array [String("openai_responses"), String("openai_chat_completions"), String("anthropic_messages")], "platforms": Array [Object {"architecture": String("aarch64"), "os": String("linux")}, Object {"architecture": String("x86_64"), "os": String("linux")}], "policy_profile_digest": String("sha256:3b281264065758c273024df0fd5e184283538b7f43d4fbf5ddeefc78de1df2d5"), "protocol_version": Null, "qualified_capabilities": Array [String("text_prompt"), String("stream_text"), String("tool_lifecycle"), String("permission_requests"), String("file_read"), String("file_write"), String("terminal"), String("cancel"), String("model_selection")], "vendor_version": Null}, "effective_capabilities": Array [String("text_prompt"), String("stream_text"), String("tool_lifecycle"), String("permission_requests"), String("file_read"), String("file_write"), String("terminal"), String("cancel"), String("model_selection")], "model_api": String("openai_chat_completions"), "model_route": String("chat"), "platform": Object {"architecture": String("aarch64"), "os": String("linux")}, "policy": Object {"allowed": Array [String("text_prompt"), String("stream_text"), String("tool_lifecycle"), String("permission_requests"), String("file_read"), String("file_write"), String("terminal"), String("cancel"), String("load_session"), String("native_checkpoint"), String("model_selection"), String("config_options")], "revision": String("hearth-thread-policy-v1")}, "registry_version": Number(1), "version": Number(1)}}, "title": String("explain it"), "token_budget": Null, "verify": Null, "workdir": String("/tmp/hearth-control-test-11155-8/work")}), ("user.message", Object {"text": String("explain it")}), ("turn.started", Object {"memory_messages": Number(0), "model": String("chat"), "view_bytes": Number(14), "view_lines": Number(0), "view_parts": Array [], "view_sha256": String("807fba0bd773cb6717e5e484a7e6a6d0d238ceb81596b21f4b30c48c10ee9fb5")}), ("context.request", Object {"capacity": Number(32000), "categories": Object {"memory": Number(4), "messages": Number(20), "skills": Null, "system": Number(511), "tools": Number(2546)}, "compaction_policy": String("Memory-tree summarization between turns; no token-window auto-compaction threshold configured."), "compaction_threshold": Null, "input_estimate": Number(3081), "input_includes_cache": Bool(true), "model": String("chat"), "model_call": Number(1), "output_reserve": Null, "source": String("Estimate: serialized request UTF-8 bytes / 4. Provider tokenizer/framing not measured.")}), ("turn.failed", Object {"error": String("the model call failed: TransportError { message: \"provider completed the request but returned neither message content nor tool calls\", boundary: ProviderRejected { permanent: false }, server_delay: None }")})]
+
+
+failures:
+    a_cut_off_answer_is_marked_incomplete
+    a_cut_off_reply_cannot_run_its_tool_calls
+    a_cut_off_reply_with_nothing_in_it_fails_the_turn
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.01s
+
+error: test failed, to rerun pass `-p hearth-control --test truncated_replies`
+exit=101

@@ -1,0 +1,23 @@
+{
+  "atUtc": "2026-10-19T00:01:16.358900+00:00",
+  "authorization": "User authorized disposable build/cache reclamation for native verification",
+  "beforeFreeBytes": 5047508992,
+  "removed": [
+    {
+      "path": "/Users/cno/hyper-stigmergic-morphogenesisII/target/company-os-commands/debug/deps",
+      "allocatedBytes": 251383808,
+      "openFiles": 0
+    },
+    {
+      "path": "/Users/cno/hyper-stigmergic-morphogenesisII/target/company-os-commands/debug/build",
+      "allocatedBytes": 21008384,
+      "openFiles": 0
+    },
+    {
+      "path": "/Users/cno/Library/Caches/ollama/updates/65199624f1e8f76cea65b4b754e54f28c7bfc38a3082fc3b0320095fa33a2dbd/Ollama-darwin.zip",
+      "allocatedBytes": 213266432,
+      "openFiles": 0
+    }
+  ],
+  "afterFreeBytes": 5523238912
+}

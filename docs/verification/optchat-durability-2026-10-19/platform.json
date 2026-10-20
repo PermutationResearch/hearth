@@ -1,0 +1,10 @@
+{
+  "host": "fcnest",
+  "kernelPlatform": "Linux aarch64",
+  "os": "Ubuntu 24.04.4 LTS",
+  "rustc": "1.99.1 (58cf8f9c3 2026-10-13)",
+  "postgresql": "16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+  "profile": "release with profile.release.package.hearth-control.opt-level=0; functional evidence, not optimized production/performance qualification",
+  "compilerJobs": 1,
+  "network": "Cargo locked/offline; scripted loopback model servers"
+}

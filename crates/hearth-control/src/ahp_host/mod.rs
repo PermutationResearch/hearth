@@ -161,8 +161,16 @@ pub async fn serve<R: HostRpc + 'static, P: IdentityProvider + 'static>(
         closing: false,
     };
     let (mut tx, mut rx) = socket.split();
+    let mut authority = tokio::time::interval(std::time::Duration::from_secs(1));
+    authority.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         let frames = tokio::select! {
+            _ = authority.tick() => {
+                if conn.refresh_access().await.is_err() {
+                    conn.closing = true;
+                }
+                Vec::new()
+            }
             message = rx.next() => match message {
                 Some(Ok(Message::Text(text))) => conn.handle(text.as_str()).await,
                 Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break,
@@ -226,6 +234,7 @@ impl<R: HostRpc, P: IdentityProvider> Conn<R, P> {
         is_request: bool,
         frames: &mut Vec<Value>,
     ) -> std::result::Result<Value, Fail> {
+        self.refresh_access().await?;
         if method == "ping" {
             return Ok(Value::Null);
         }
@@ -377,6 +386,7 @@ impl<R: HostRpc, P: IdentityProvider> Conn<R, P> {
                 "resource": session_uri(*id), "provider": PROVIDER,
                 "title": pending.new.title.clone().unwrap_or_default(), "status": 1,
                 "createdAt": now, "modifiedAt": now, "defaultChat": chat_uri(*id),
+                "workingDirectories": [format!("file://{}", pending.new.workdir.as_deref().expect("resolved at creation"))],
             }));
         }
         for t in threads {
@@ -450,18 +460,25 @@ impl<R: HostRpc, P: IdentityProvider> Conn<R, P> {
             .unwrap_or(json!({}));
         let text = |key: &str| options[key].as_str().map(str::to_owned);
         let title = text("title").unwrap_or_else(|| "New thread".into());
+        let login = self
+            .app
+            .control
+            .my_login(&self.who)
+            .await?
+            .ok_or_else(|| Fail::new(code::PERMISSION_DENIED, "only people start threads"))?;
+        let workdir = crate::people::resolve_workdir(workdir.as_deref(), &login);
         let new = NewThread {
             message: String::new(),
             title: Some(title.clone()),
             model: text("model"),
             token_budget: options["token_budget"].as_i64(),
             mode: text("mode"),
-            workdir: workdir.clone(),
+            workdir: Some(workdir.clone()),
             verify: text("verify"),
             id: Some(id),
             turn_id: None,
         };
-        let proj = Projector::empty(id, &title, now(), workdir.as_deref().unwrap_or("/root"))?;
+        let proj = Projector::empty(id, &title, now(), &workdir)?;
         self.followed.insert(
             id,
             Followed {
@@ -478,6 +495,7 @@ impl<R: HostRpc, P: IdentityProvider> Conn<R, P> {
                 "params": {"channel": ROOT, "summary": {
                     "resource": session_uri(id), "provider": PROVIDER, "title": title, "status": 1,
                     "createdAt": now, "modifiedAt": now, "defaultChat": chat_uri(id),
+                    "workingDirectories": [format!("file://{workdir}")],
                 }},
             }));
         }
@@ -709,21 +727,34 @@ impl<R: HostRpc, P: IdentityProvider> Conn<R, P> {
         self.catch_up().await.unwrap_or_default()
     }
 
+    /// The upgrade is not an authorization lease: re-resolve the live session
+    /// before data-bearing commands and while an otherwise idle socket waits.
+    async fn refresh_access(&mut self) -> Result<()> {
+        let result = async {
+            let who = crate::http::principal(&self.app, &self.headers)
+                .await
+                .map_err(|_| Error::Denied("the session expired or was revoked".into()))?;
+            self.app
+                .control
+                .require_on(&who, Action::ViewThread, self.team_id, self.machine_id)
+                .await?;
+            self.who = who;
+            Ok(())
+        }
+        .await;
+        if result.is_err() {
+            self.closing = true;
+        }
+        result
+    }
+
     /// Send every machine event since the last one sent, as actions for the
     /// channels this client follows.
     async fn catch_up(&mut self) -> Result<Vec<Value>> {
-        // Still allowed to watch this machine?
-        if let Err(err) = self
-            .app
-            .control
-            .require_on(&self.who, Action::ViewThread, self.team_id, self.machine_id)
-            .await
-        {
-            self.closing = true;
-            return Err(err);
-        }
+        self.refresh_access().await?;
         let mut frames = Vec::new();
         loop {
+            self.refresh_access().await?;
             let events = self
                 .app
                 .threads

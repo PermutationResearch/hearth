@@ -55,6 +55,8 @@ Routines can be a teammate's work too. Done means:
 
 ## Decisions
 
+**R2/R3 refinement (2026-10-18):** only a thread's starter may steer it; other authorized editors may read/cancel. Setting, clearing or revalidating shared `verify` requires owner-equivalent machine authority. Definition changes and their successful audits commit together under the teammate row lock. Stop old control-plane processes before migration `0017_verify_review`: it quarantines old shared commands and saved teammate-thread commands without rewriting history. An owner explicitly saves a reviewed teammate command; copied routine commands need explicit runner acceptance; old flagged threads require a new thread. The historical smoke evidence above predates these rules. Updated real-stack proof remains blocked; see [the retained gate](slice-3-keyless-models.md).
+
 **TM-D1. A teammate never holds authority of its own.** Every thread it runs acts as a person:
 - the one who asked;
 - for a routine, the person the routine runs as (T-D16).

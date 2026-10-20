@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use hearth_agent_tools::ToolDefinition;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 
 use crate::sshexec::{AgentKey, Output, SshTarget, group_script, quote};
@@ -76,6 +77,8 @@ pub struct Outcome {
     pub text: String,
     pub is_error: bool,
     pub cancelled: bool,
+    /// Remote effects may have completed; stop automatic continuation/retry.
+    pub reconciliation_required: bool,
     pub friction: Vec<Friction>,
 }
 
@@ -85,6 +88,7 @@ impl Outcome {
             text: text.into(),
             is_error: false,
             cancelled: false,
+            reconciliation_required: false,
             friction: Vec::new(),
         }
     }
@@ -94,7 +98,15 @@ impl Outcome {
             text: text.into(),
             is_error: true,
             cancelled: false,
+            reconciliation_required: false,
             friction: Vec::new(),
+        }
+    }
+
+    pub fn uncertain(text: impl Into<String>) -> Self {
+        Self {
+            reconciliation_required: true,
+            ..Self::error(format!("reconciliation required: {}", text.into()))
         }
     }
 
@@ -108,7 +120,7 @@ pub fn builtin() -> Vec<Spec> {
     vec![
         Spec {
             name: "bash",
-            description: "Run a shell command on the machine, in the thread's working directory, and get its exit status and output. Output beyond 30,000 characters is cut in the middle. Commands time out after timeout_secs (default 120, at most 1800); a timeout kills every process the command started.",
+            description: "Run a shell command on the machine, in the thread's working directory, and get its exit status and output. Output beyond 30,000 characters is cut in the middle. Commands time out after timeout_secs (default 120, at most 1800); A timeout attempts to stop the remote process group and ends the turn for reconciliation; escaped descendants are not certified absent.",
             parameters: json!({
                 "type": "object",
                 "properties": {
@@ -205,6 +217,23 @@ pub fn builtin() -> Vec<Spec> {
                 "additionalProperties": false
             }),
             class: Class::Inside,
+            changes: false,
+            machine: false,
+        },
+        Spec {
+            name: "todo",
+            description: "Publish the complete phase/task checklist for this thread while working. Keep stable IDs and every existing task. At most one task is in_progress; blocked tasks require a reason. Done is agent-reported progress, not verified completion or authority to bypass checks.",
+            parameters: json!({"type":"object","additionalProperties":false,"required":["phases"],"properties":{
+                "phases":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","additionalProperties":false,"required":["id","title","tasks"],"properties":{
+                    "id":{"type":"string","minLength":1,"maxLength":80},"title":{"type":"string","minLength":1,"maxLength":200},
+                    "tasks":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","additionalProperties":false,"required":["id","text","state"],"properties":{
+                        "id":{"type":"string","minLength":1,"maxLength":80},"text":{"type":"string","minLength":1,"maxLength":500},
+                        "state":{"type":"string","enum":["pending","in_progress","done","blocked"]},"reason":{"type":"string","minLength":1,"maxLength":2000}
+                    }}}
+                }}}
+            }}),
+            class: Class::Inside,
+            // Bookkeeping only; never grants permission or executes machine work.
             changes: false,
             machine: false,
         },
@@ -465,19 +494,28 @@ async fn bash(
         Ok(o) => o,
         Err(e) => return runner_failed(&e.to_string()),
     };
-    if output.ssh_failed() {
-        return runner_failed(&String::from_utf8_lossy(&output.stderr));
-    }
+    let uncertain = output.completion_uncertain();
     let mut outcome = Outcome {
         text: describe(&output, timeout),
         is_error: output.status != Some(0),
         cancelled: output.cancelled,
+        reconciliation_required: uncertain,
         friction: Vec::new(),
     };
+    if uncertain {
+        outcome.text.insert_str(0, "reconciliation required: remote completion may be partial; inspect effects before retry.\n");
+    }
     if output.timed_out {
-        outcome.text.push_str(&format!(
-            "\n[timed out after {timeout} s; every process the command started was killed]"
-        ));
+        outcome
+            .text
+            .push_str(&format!("\n[timed out after {timeout} s]"));
+    }
+    if output.timed_out || output.cancelled {
+        outcome.text.push_str(if output.cleanup_confirmed {
+            "\n[remote process group no longer exists]"
+        } else {
+            "\n[remote cleanup unconfirmed; effects require reconciliation before retry]"
+        });
     }
     if outcome.text.chars().count() > RESULT_CHARS || output.dropped > 0 {
         outcome = outcome.with(Friction {
@@ -531,11 +569,23 @@ async fn read_raw(
         p = quote(path)
     );
     let output = key
-        .run(target, &script, None, Duration::from_secs(60), cancel)
+        .run(
+            target,
+            &group_script(workdir, &script),
+            None,
+            Duration::from_secs(60),
+            cancel,
+        )
         .await
         .map_err(|e| runner_failed(&e.to_string()))?;
     if output.ssh_failed() {
         return Err(runner_failed(&String::from_utf8_lossy(&output.stderr)));
+    }
+    if output.cancelled {
+        return Err(Outcome {
+            cancelled: true,
+            ..Outcome::error("file operation cancelled; remote effects may require reconciliation")
+        });
     }
     if output.status != Some(0) {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -573,25 +623,59 @@ async fn write_raw(
     workdir: &str,
     path: &str,
     content: Vec<u8>,
+    expected: Option<&str>,
     cancel: &mut watch::Receiver<bool>,
 ) -> Result<(), Outcome> {
+    let p = quote(path);
+    // A read-modify-write caller (edit_file) passes the SHA-256 of the
+    // content it read; refuse the write if the file changed since, so
+    // concurrent edits refuse instead of silently overwriting each other.
+    let stale = match expected {
+        Some(hash) => format!(
+            "if command -v sha256sum >/dev/null 2>&1; then a=$(sha256sum {p} | cut -d' ' -f1); else a=$(shasum -a 256 {p} | cut -d' ' -f1); fi && if [ \"$a\" != {h} ]; then echo \"hearth: file changed since it was read; re-read it and retry\" >&2; exit 3; fi && ",
+            p = p,
+            h = quote(hash),
+        ),
+        None => String::new(),
+    };
+    // The check and the rename happen under one lock on the directory, or two
+    // edits that read the same content can both pass the check (A03). Every
+    // write takes it so a write_file cannot slip between an edit's check and
+    // its rename. An edit refuses on a machine without flock; a plain write
+    // has no check to protect and goes ahead.
+    let lock = format!(
+        "if command -v flock >/dev/null 2>&1; then exec 9<\"$d\" && flock -w 30 9 || {{ echo \"hearth: could not lock $d for writing\" >&2; exit 3; }}; elif {required}; then echo \"hearth: this machine has no flock, so an edit cannot be made safely\" >&2; exit 3; fi && ",
+        required = if expected.is_some() { "true" } else { "false" },
+    );
     let script = format!(
-        "cd -- {w} && d=$(dirname -- {p}) && mkdir -p -- \"$d\" && t=$(mktemp \"$d/.hearth-XXXXXX\") && cat > \"$t\" && mv -f -- \"$t\" {p}",
+        "cd -- {w} && d=$(dirname -- {p}) && mkdir -p -- \"$d\" && {lock}if [ -L {p} ]; then echo \"hearth: refusing to write through a symlink\" >&2; exit 3; fi && {stale}t=$(mktemp \"$d/.hearth-XXXXXX\") && if [ -f {p} ]; then cp -p -- {p} \"$t\"; fi && cat > \"$t\" && mv -f -- \"$t\" {p}",
         w = quote(workdir),
-        p = quote(path)
+        p = p,
+        lock = lock,
+        stale = stale,
     );
     let output = key
         .run(
             target,
-            &script,
+            &group_script(workdir, &script),
             Some(content),
             Duration::from_secs(60),
             cancel,
         )
         .await
         .map_err(|e| runner_failed(&e.to_string()))?;
-    if output.ssh_failed() {
-        return Err(runner_failed(&String::from_utf8_lossy(&output.stderr)));
+    if output.completion_uncertain() {
+        let cleanup = if output.cleanup_confirmed {
+            "remote process group no longer exists"
+        } else {
+            "remote cleanup unconfirmed"
+        };
+        return Err(Outcome {
+            cancelled: output.cancelled,
+            ..Outcome::uncertain(format!(
+                "write to {path} may have completed partially; {cleanup}; inspect the file before retry"
+            ))
+        });
     }
     if output.status != Some(0) {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -620,6 +704,7 @@ async fn write_file(
         workdir,
         path,
         content.as_bytes().to_vec(),
+        None,
         cancel,
     )
     .await
@@ -651,6 +736,7 @@ async fn edit_file(
         Ok(b) => b,
         Err(e) => return e,
     };
+    let expected = format!("{:x}", Sha256::digest(&bytes));
     let Ok(text) = String::from_utf8(bytes) else {
         return Outcome::error(format!("{path} is not UTF-8 text"));
     };
@@ -681,7 +767,17 @@ async fn edit_file(
         });
     }
     let updated = text.replacen(old, new, 1);
-    match write_raw(key, target, workdir, path, updated.into_bytes(), cancel).await {
+    match write_raw(
+        key,
+        target,
+        workdir,
+        path,
+        updated.into_bytes(),
+        Some(&expected),
+        cancel,
+    )
+    .await
+    {
         Ok(()) => Outcome::ok(format!("edited {path}")),
         Err(e) => e,
     }

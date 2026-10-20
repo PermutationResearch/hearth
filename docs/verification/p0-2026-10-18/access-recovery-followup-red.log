@@ -1,0 +1,93 @@
+
+COMMAND ['/home/cno.guest/hearth-target/release/deps/p0_auth-b069e9879a9d71a8', '--test-threads=1']
+
+running 2 tests
+test a_web_callback_requires_its_initiating_browser_without_consuming_other_browsers_login ... FAILED
+test omitted_email_verified_cannot_identify_a_permission_recipient ... FAILED
+
+failures:
+
+---- a_web_callback_requires_its_initiating_browser_without_consuming_other_browsers_login stdout ----
+
+thread 'a_web_callback_requires_its_initiating_browser_without_consuming_other_browsers_login' (90432) panicked at crates/hearth-control/tests/p0_auth.rs:90:5:
+assertion `left == right` failed: a copied callback must not create a session in another browser
+  left: 303
+ right: 400
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- omitted_email_verified_cannot_identify_a_permission_recipient stdout ----
+
+thread 'omitted_email_verified_cannot_identify_a_permission_recipient' (90479) panicked at crates/hearth-control/tests/p0_auth.rs:53:5:
+an omitted verification claim must not become an authorized email: {"login":"unverified-recipient","teams":[],"user":{"display_name":"unverified-recipient","email":"unverified-recipient@example.test","id":"c47da036-df11-40c0-9112-638d8ca427bc","instance_admin":false,"issuer":"https://idp.test"}}
+
+
+failures:
+    a_web_callback_requires_its_initiating_browser_without_consuming_other_browsers_login
+    omitted_email_verified_cannot_identify_a_permission_recipient
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.38s
+
+
+COMMAND ['/home/cno.guest/hearth-target/release/deps/p0_ssh_limits-c4fa8b9c6bf98c51', '--test-threads=1', '--exact', 'timed_out_mutations_require_reconciliation_even_after_group_cleanup']
+
+running 1 test
+test timed_out_mutations_require_reconciliation_even_after_group_cleanup ... FAILED
+
+failures:
+
+---- timed_out_mutations_require_reconciliation_even_after_group_cleanup stdout ----
+
+thread 'timed_out_mutations_require_reconciliation_even_after_group_cleanup' (90511) panicked at crates/hearth-control/tests/p0_ssh_limits.rs:188:5:
+stopping the process group cannot prove which effects already happened: Outcome { text: "killed\n[stderr]\nsetsid: child 90541 did not exit normally: Success\n\n[timed out after 1 s]\n[remote process group no longer exists]", is_error: true, cancelled: false, friction: [] }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    timed_out_mutations_require_reconciliation_even_after_group_cleanup
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 1.10s
+
+
+COMMAND ['/home/cno.guest/hearth-target/release/deps/thread_tools-8f6b07e19930289e', '--test-threads=1', '--exact', 'a_recovered_running_mutation_stops_for_reconciliation_before_model_continuation']
+
+running 1 test
+test a_recovered_running_mutation_stops_for_reconciliation_before_model_continuation ... FAILED
+
+failures:
+
+---- a_recovered_running_mutation_stops_for_reconciliation_before_model_continuation stdout ----
+
+thread 'a_recovered_running_mutation_stops_for_reconciliation_before_model_continuation' (90585) panicked at crates/hearth-control/tests/thread_tools.rs:1168:5:
+assertion `left == right` failed: recovery must require reconciliation of the interrupted effect
+  left: "turn.completed"
+ right: "turn.failed"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_recovered_running_mutation_stops_for_reconciliation_before_model_continuation
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 25 filtered out; finished in 1.21s
+
+
+COMMAND ['sudo', 'unshare', '--net', '--', 'bash', '-c', 'ip link set lo up && sysctl -qw net.ipv4.ip_unprivileged_port_start=0 && exec runuser -u "$1" -- env HEARTH_TEST_HOST_NETNS="$2" HEARTH_TEST_TUNNEL_NETNS=1 HEARTH_TEST_DATABASE_URL="host=/var/run/postgresql dbname=postgres" "$3" --ignored --test-threads=1 --nocapture', 'hearth-p0-owned-netns', 'cno', 'net:[4026531840]', '/home/cno.guest/hearth-target/release/deps/p0_tunnel_revoke-dc34de5f58a41a2d']
+
+running 2 tests
+test revoking_a_session_closes_an_idle_ssh_tunnel ... 
+thread 'revoking_a_session_closes_an_idle_ssh_tunnel' (90696) panicked at crates/hearth-control/tests/p0_tunnel_revoke.rs:223:5:
+a revoked session must lose even an idle tunnel within the authority polling bound
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test revoking_machine_access_prevents_more_ssh_bytes ... 
+thread 'revoking_machine_access_prevents_more_ssh_bytes' (90914) panicked at crates/hearth-control/tests/p0_tunnel_revoke.rs:261:5:
+revoked machine access must close the tunnel instead of echoing new bytes
+FAILED
+
+failures:
+
+failures:
+    revoking_a_session_closes_an_idle_ssh_tunnel
+    revoking_machine_access_prevents_more_ssh_bytes
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.21s
+

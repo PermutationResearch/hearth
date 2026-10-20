@@ -1,0 +1,14 @@
+{
+  "atUtc": "2026-10-19T13:04:05.438394+00:00",
+  "error": null,
+  "cleanupErrors": [],
+  "ownedStageRemoved": true,
+  "ownedPoolAbsent": true,
+  "remainingVmm": "",
+  "remainingTaps": [],
+  "outerFixtureIdentityNeverCreated": true,
+  "ownedTestDatabaseAbsent": null,
+  "certificateScope": null,
+  "commitReleaseNativeEnablementBlocked": true,
+  "nixBlocked": true
+}

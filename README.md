@@ -2,6 +2,8 @@
 
 Self-hosted dev machines: persistent Firecracker microVMs that keep their disk, name and address across stop, start, resize and clone, with a durable agent built in (later slices). The design is in [docs/DESIGN.md](docs/DESIGN.md).
 
+[Warfare](docs/WARFARE.md) provides per-Mac Secure Enclave SSH identities and public-key sync across devices, with optional GitHub registration. Private keys stay on their originating Macs. Local macOS use needs no Apple Developer account, paid membership, or provisioning profile; see the linked setup and verification instructions.
+
 **Status: slices 1 and 2 done** ([control plane plan](docs/plans/slice-2-control-plane.md)); the web console is next ([console plan](docs/plans/console-c1.md)). Acceptance for slice 2: `scripts/smoke-slice2.sh`. `hearth-host` manages machines on a single host. `hearth-control` keeps the registry (Postgres), decides every action in one `authorize` function, audits everything, and drives hosts over SSH. People sign in through the organisation's own OIDC provider, either with `hearth login` (PKCE, loopback redirect) for the CLI or in a browser at `/auth/web/login`. The browser gets an HttpOnly cookie session, and every change it makes needs a matching Origin and CSRF token. Access is by SSH certificate: the control plane's CA signs a five-minute certificate for one machine for anyone allowed `machine.ssh`, and `hearth ssh <team>/<machine>` or plain `ssh <machine>.<team>.hearth` (after `hearth config ssh --install`) uses it. Nothing is copied onto machines when people join or leave. Connections go through the control plane as a WebSocket tunnel: connecting to a stopped machine starts it, and a machine with no open connection for its `idle_stop_minutes` (default 30) is stopped again. Its disk is kept either way. There is no agent, model gateway or browser access yet.
 
 ## What works in slice 1
@@ -27,7 +29,7 @@ Identity files are written into a guest-controlled disk. Directories that are sy
 
 Not in slice 1:
 - memory snapshots;
-- the jailer;
+- the jailer (added later, and now required to start a machine; it has not run on a real host yet, see `docs/releases/readiness.md`);
 - outbound network (guests have no default route);
 - clones of running machines.
 

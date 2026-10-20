@@ -1,0 +1,114 @@
+{
+  "qualification_only": true,
+  "packages": [
+    {
+      "Package": "dbus",
+      "Version": "1.14.10-4ubuntu4.1",
+      "Filename": "pool/main/d/dbus/dbus_1.14.10-4ubuntu4.1_arm64.deb",
+      "SHA256": "f9b947c4fddeba344187ecfa13e582095a927e9e483f97f466bda4f1914f28a0"
+    },
+    {
+      "Package": "dbus-daemon",
+      "Version": "1.14.10-4ubuntu4.1",
+      "Filename": "pool/main/d/dbus/dbus-daemon_1.14.10-4ubuntu4.1_arm64.deb",
+      "SHA256": "619c216342a7487091e8fcd2f81859eb8ca23121fdeed53ac8c67a9459b17dc3"
+    },
+    {
+      "Package": "dbus-bin",
+      "Version": "1.14.10-4ubuntu4.1",
+      "Filename": "pool/main/d/dbus/dbus-bin_1.14.10-4ubuntu4.1_arm64.deb",
+      "SHA256": "d9c530ab00e6a4dd94581b039f825f789ccd3c2075e332d3a27d189034d166ab"
+    },
+    {
+      "Package": "dbus-system-bus-common",
+      "Version": "1.14.10-4ubuntu4.1",
+      "Filename": "pool/main/d/dbus/dbus-system-bus-common_1.14.10-4ubuntu4.1_all.deb",
+      "SHA256": "4db2e3e18c6abee1a1d1e2f91289e229dd862e6e1ef00463c5533c612c4f1809"
+    },
+    {
+      "Package": "dbus-session-bus-common",
+      "Version": "1.14.10-4ubuntu4.1",
+      "Filename": "pool/main/d/dbus/dbus-session-bus-common_1.14.10-4ubuntu4.1_all.deb",
+      "SHA256": "aa88bf2f2107e7d948d0e01001b447fc6cae81b285a6e7daf33dcb62737de62f"
+    },
+    {
+      "Package": "libdbus-1-3",
+      "Version": "1.14.10-4ubuntu4.1",
+      "Filename": "pool/main/d/dbus/libdbus-1-3_1.14.10-4ubuntu4.1_arm64.deb",
+      "SHA256": "c907237716178bea0afb61845d7bcb3c716803830df4537e0bc6633b56903a7c"
+    }
+  ],
+  "runtime_libraries": [
+    {
+      "soname": "libdbus-1.so.3",
+      "source": "/usr/lib/aarch64-linux-gnu/libdbus-1.so.3.32.4",
+      "sha256": "9b8d0d8b10bdffc68f6699b03e7be99d4dc40552aca189be43b55c5f84753241"
+    },
+    {
+      "soname": "libsystemd.so.0",
+      "source": "/usr/lib/aarch64-linux-gnu/libsystemd.so.0.38.0",
+      "sha256": "6c2255f2d61559d51ef711dae7172555930ad12557def699271549949edc1241"
+    },
+    {
+      "soname": "libexpat.so.1",
+      "source": "/usr/lib/aarch64-linux-gnu/libexpat.so.1.9.1",
+      "sha256": "b4b445a092ad711e535cfa7241974f709b716194c58227abc75b05e3a3bec7f7"
+    },
+    {
+      "soname": "libselinux.so.1",
+      "source": "/usr/lib/aarch64-linux-gnu/libselinux.so.1",
+      "sha256": "bc36fbbc9f066f882948ba3429f272cc75840a096e0a3e3461c3badaed18c5ba"
+    },
+    {
+      "soname": "libaudit.so.1",
+      "source": "/usr/lib/aarch64-linux-gnu/libaudit.so.1.0.0",
+      "sha256": "4cbb8b5e261b64f5322b21efad4d8fa7087aa7fc6acf3c0bbec8642d6d2d8e62"
+    },
+    {
+      "soname": "libcap-ng.so.0",
+      "source": "/usr/lib/aarch64-linux-gnu/libcap-ng.so.0.0.0",
+      "sha256": "210a16552e9becf19127b3068f6523ef8f87d9ee2916f4facc33a9b1621fed01"
+    },
+    {
+      "soname": "libapparmor.so.1",
+      "source": "/usr/lib/aarch64-linux-gnu/libapparmor.so.1.17.2",
+      "sha256": "83c690c54cb51d301331e761e0071e61383a03654a69982230ec4403261040a6"
+    },
+    {
+      "soname": "libcap.so.2",
+      "source": "/usr/lib/aarch64-linux-gnu/libcap.so.2.66",
+      "sha256": "1b6d3932cf8b60b2f27f80cdd26d9a296b8a9608fc02b4eccb8fb2fdab73fea2"
+    },
+    {
+      "soname": "libgcrypt.so.20",
+      "source": "/usr/lib/aarch64-linux-gnu/libgcrypt.so.20.4.3",
+      "sha256": "0021b10f8cf217477b73eb3721ed5711c02f77d9251a346552f6099928329151"
+    },
+    {
+      "soname": "liblz4.so.1",
+      "source": "/usr/lib/aarch64-linux-gnu/liblz4.so.1.9.4",
+      "sha256": "d1482a2f74152881d8b83708fedae7bca039f5608024f1178dc21a17df9887a7"
+    },
+    {
+      "soname": "liblzma.so.5",
+      "source": "/usr/lib/aarch64-linux-gnu/liblzma.so.5.4.5",
+      "sha256": "47ea0f43683ef829cda43bfe1862c1b06f085fbd813bb58d2d142477f5380139"
+    },
+    {
+      "soname": "libzstd.so.1",
+      "source": "/usr/lib/aarch64-linux-gnu/libzstd.so.1.5.5",
+      "sha256": "fe726238b170b83aa83bf1f8a79109b8b61b9eb45234304511d093bbe5f5fb20"
+    },
+    {
+      "soname": "libpcre2-8.so.0",
+      "source": "/usr/lib/aarch64-linux-gnu/libpcre2-8.so.0.11.2",
+      "sha256": "aa4e91ff910dbb8e40472ed4fcaaeebfef19ad13fe925d9ed8e22e87d45ce13b"
+    },
+    {
+      "soname": "libgpg-error.so.0",
+      "source": "/usr/lib/aarch64-linux-gnu/libgpg-error.so.0.34.0",
+      "sha256": "ff2dccba4993ef97775b70c1ed1144f70dfe8581ee48c1eb25c76878c6cdfdf7"
+    }
+  ],
+  "source_os": "PRETTY_NAME=\"Ubuntu 24.04.4 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\nVERSION=\"24.04.4 LTS (Noble Numbat)\"\nVERSION_CODENAME=noble\nID=ubuntu\nID_LIKE=debian\nHOME_URL=\"https://www.ubuntu.com/\"\nSUPPORT_URL=\"https://help.ubuntu.com/\"\nBUG_REPORT_URL=\"https://bugs.launchpad.net/ubuntu/\"\nPRIVACY_POLICY_URL=\"https://www.ubuntu.com/legal/terms-and-policies/privacy-policy\"\nUBUNTU_CODENAME=noble\nLOGO=ubuntu-logo\n"
+}

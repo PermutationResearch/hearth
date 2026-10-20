@@ -1,0 +1,8 @@
+/usr/bin/tar
+/usr/bin/gzip
+Filesystem     1K-blocks   Used Available Use% Mounted on
+/dev/root        1992552 390148   1481164  21% /
+/dev/vda on / type ext4 (rw,relatime,stripe=4)
+devtmpfs on /dev type devtmpfs (rw,relatime,size=540128k,nr_inodes=135032,mode=755)
+proc on /proc type proc (rw,nosuid,nodev,noexec,relatime)
+sysfs on /sys type sysfs (rw,nosuid,nodev,noexec,relatime)

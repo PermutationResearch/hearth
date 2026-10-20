@@ -1,0 +1,19 @@
+# PostgreSQL base backup with retention (scripts/hearth-pg-basebackup.sh), as
+# the postgres user over the local socket. /etc/hearth/pg-basebackup.env sets
+# HEARTH_PG_BASE_DIR, HEARTH_WAL_ARCHIVE and HEARTH_PG_BASE_KEEP; the
+# passphrase is /etc/hearth/wal.pass (postgres, 0600), the same one the
+# archive_command uses.
+[Unit]
+Description=Hearth PostgreSQL base backup
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=postgres
+EnvironmentFile=/etc/hearth/pg-basebackup.env
+ExecStart=/usr/local/lib/hearth/hearth-pg-basebackup.sh --dbname "host=/var/run/postgresql dbname=postgres" --out ${HEARTH_PG_BASE_DIR} --passphrase-file /etc/hearth/wal.pass --keep ${HEARTH_PG_BASE_KEEP} --archive ${HEARTH_WAL_ARCHIVE}
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077
+Nice=10
+IOSchedulingClass=idle

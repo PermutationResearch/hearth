@@ -1,0 +1,54 @@
+{
+  "source_manifest_sha256": "3379f4d5ba1c965a578f82194457de1dda1fcc7baaa4b3900530f5f654178e02",
+  "cargo_lock_sha256": "99031673e1c0b2d5a641f163d70f72453da7c6e0733f38b9d8142b8e3166ac66",
+  "database": {
+    "advisory-count": 1338,
+    "last-commit": "999ec89d5d3f10f20be14750ec8c2d8b44e0ac9b",
+    "last-updated": "2026-10-17T17:23:59+02:00"
+  },
+  "rust_vulnerabilities": [
+    {
+      "package": "rsa",
+      "version": "0.9.10",
+      "advisory": "RUSTSEC-2023-0071",
+      "title": "Marvin Attack: potential key recovery through timing sidechannels",
+      "patched": []
+    },
+    {
+      "package": "ruzstd",
+      "version": "0.8.3",
+      "advisory": "RUSTSEC-2026-0344",
+      "title": "Decompression bomb in `ruzstd`: a tiny input can exhaust memory (OOM)",
+      "patched": [
+        ">=0.9.1"
+      ]
+    }
+  ],
+  "rust_warnings": {
+    "unmaintained": [
+      {
+        "package": "paste",
+        "advisory": "RUSTSEC-2024-0436"
+      }
+    ]
+  },
+  "npm": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "dependencies": {
+      "prod": 132,
+      "dev": 139,
+      "optional": 47,
+      "peer": 12,
+      "peerOptional": 0,
+      "total": 270
+    }
+  },
+  "npm_lock_sha256": "f02226b156c95bc9457b2dc80d5fd4159ea4c028bee11ad1cd5c2fe004b53688"
+}

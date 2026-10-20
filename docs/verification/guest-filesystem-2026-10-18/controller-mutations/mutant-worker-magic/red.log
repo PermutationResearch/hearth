@@ -1,0 +1,15 @@
+test_worker_guard_matches_static_binary_and_replaces_stale_marker (test_filesystem_helper.ControllerTests.test_worker_guard_matches_static_binary_and_replaces_stale_marker) ... FAIL
+
+======================================================================
+FAIL: test_worker_guard_matches_static_binary_and_replaces_stale_marker (test_filesystem_helper.ControllerTests.test_worker_guard_matches_static_binary_and_replaces_stale_marker)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/hearth-fs-backend-evidence/mutant-worker-magic/test_filesystem_helper.py", line 85, in test_worker_guard_matches_static_binary_and_replaces_stale_marker
+    self.assertIn(entry, guest.calls)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('write', ('/.hearth-fs-appliance-worker', 'hearth-fs-appliance-v1\n'), {}) not found in [('set_backend', ('direct',), {}), ('set_backend_settings', (['force_kvm'],), {}), ('set_path', ('/appliance',), {}), ('set_network', (False,), {}), ('set_memsize', (512,), {}), ('set_verbose', (False,), {}), ('set_trace', (False,), {}), ('add_drive_opts', ('/dev/hearth-disk',), {'format': 'raw', 'readonly': False, 'protocol': 'file'}), ('launch', (), {}), ('mount_vfs', ('', 'ext4', '/dev/sda', '/'), {}), ('mkdir', ('/.hearth-worker-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',), {}), ('chmod', (448, '/.hearth-worker-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), {}), ('rm_f', ('/.hearth-fs-appliance-worker',), {}), ('write', ('/.hearth-fs-appliance-worker', 'wrong marker\n'), {}), ('chmod', (384, '/.hearth-fs-appliance-worker'), {}), ('chown', (0, 0, '/.hearth-fs-appliance-worker'), {}), ('upload', ('/hearth-worker', '/.hearth-worker-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/worker'), {}), ('chmod', (320, '/.hearth-worker-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/worker'), {}), ('upload', ('/hearth-request.json', '/.hearth-worker-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/request.json'), {}), ('chmod', (256, '/.hearth-worker-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/request.json'), {}), ('command', (['/.hearth-worker-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/worker', '/.hearth-worker-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/request.json'],), {}), ('rm', ('/.hearth-worker-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/worker',), {}), ('rm', ('/.hearth-worker-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/request.json',), {}), ('rmdir', ('/.hearth-worker-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',), {}), ('rm', ('/.hearth-fs-appliance-worker',), {}), ('sync', (), {}), ('umount_all', (), {}), ('shutdown', (), {}), ('close', (), {})]
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (failures=1)

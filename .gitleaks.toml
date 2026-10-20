@@ -1,0 +1,68 @@
+# gitleaks configuration for the commit hook (.pre-commit-config.yaml).
+#
+# Gitleaks' default rules, plus allowlists for false positives that were
+# reviewed on 2026-10-20 (docs/verification/proof-tooling-2026-10-20/). Each
+# allowlist is limited to one value shape, and where possible to one path and
+# one rule, so a real credential in the same file is still found.
+# scripts/test_gitleaks_config.py plants real-shaped fake secrets in these
+# exact places and fails if gitleaks stops finding them.
+
+title = "Hearth gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "SHA-256 file digests in evidence source manifests (keys are file names such as auth.rs or secret.rs)"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''(^|/)docs/.*(manifest|continuity)[^/]*\.json$''']
+regexTarget = "secret"
+regexes = ['''^[0-9a-f]{64}$''']
+
+[[allowlists]]
+description = "prompt_cache_key UUIDs in captured CLI request fixtures"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''(^|/)docs/.*fixtures/.*requests\.json$''']
+regexTarget = "secret"
+regexes = ['''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']
+
+[[allowlists]]
+description = "Throwaway private keys of the test identity provider and gateway fixtures"
+condition = "AND"
+targetRules = ["private-key"]
+paths = [
+  '''(^|/)crates/hearth-control/tests/fixtures/attacker\.p8\.pem$''',
+  '''(^|/)crates/hearth-control/tests/common/idp\.rs$''',
+  '''(^|/)crates/hearth-control/tests/native_gateway/support\.rs$''',
+  '''(^|/)crates/hearth-control/tests/native_guest_acceptance/support\.rs$''',
+]
+
+[[allowlists]]
+description = "A PEM header literal used to validate a key's format, not a key"
+condition = "AND"
+targetRules = ["private-key"]
+paths = ['''(^|/)crates/hearth-host/src/filesystem/worker\.rs$''']
+regexTarget = "line"
+regexes = ['''starts_with\("-----BEGIN''']
+
+[[allowlists]]
+description = "Test request token in hearth-fs-worker's #[cfg(test)] module"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''(^|/)crates/hearth-host/src/bin/hearth-fs-worker\.rs$''']
+regexTarget = "line"
+regexes = ['''^\s*const VALID: &\[u8\] = br#"''', '''^\s*assert_eq!\(request\.token, "''']
+
+[[allowlists]]
+description = "RFC 6455's published sample Sec-WebSocket-Key"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+regexes = ['''^dGhlIHNhbXBsZSBub25jZQ==$''']
+
+[[allowlists]]
+description = "SSH public-key fingerprints (key SHA256:<43 base64>), which are public identifiers"
+targetRules = ["generic-api-key"]
+regexTarget = "match"
+regexes = ['''key (printed )?SHA256:[A-Za-z0-9+/]{43}''']

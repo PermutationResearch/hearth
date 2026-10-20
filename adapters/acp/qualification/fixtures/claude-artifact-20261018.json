@@ -1,0 +1,13 @@
+{
+  "status": "artifact-measurement-only-not-an-admission-policy",
+  "sdkVersion": "0.3.302",
+  "runtimeVersion": "2.1.302",
+  "platform": "linux-arm64-glibc",
+  "runtimePath": "node_modules/@anthropic-ai/claude-agent-sdk-linux-arm64/claude",
+  "runtimeSha256": "2bd4f4e5ed5cb09955b490098f745321cb5491e7ea8c752ba1e3bb010cdadb10",
+  "packagePath": "node_modules/@anthropic-ai/claude-agent-sdk/package.json",
+  "packageSha256": "1f4a8eea732e9678f25f94fc7660888c9b6a58d7323bfc50bc4a84c5cda7e850",
+  "evidenceManifestSha256": "94c9aa4fd7b00743d7b1cb620e78bf122c8485f7de1022bb366018247c94df5f",
+  "moduleBaselineQualified": false,
+  "reason": "Native initialization module paths/version/origin still require observed evidence and independent review; do not derive an allow policy from the runtime's own claims."
+}

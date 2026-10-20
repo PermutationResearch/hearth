@@ -1,12 +1,13 @@
 import { ArrowUp, Box, ChevronDown, Server, SlidersHorizontal } from "lucide-react";
-import { type FormEvent, type KeyboardEvent, useId, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
 import { STROKE } from "../components/Glyphs";
 import { ModeControl } from "../components/ModeControl";
 import { useWorkspace } from "../components/Shell";
 import { StateBadge } from "../components/StateBadge";
-import { sshHost } from "../format";
+import { ProviderField } from "../components/ProviderField";
+import { isWorkdir, sshHost, WORKDIR_HINT } from "../format";
 import { useMachines, useMe, useModels, useRecentAudit, useStartThread } from "../queries";
 import { can, isTeamAdmin } from "../roles";
 import type { Me, ThreadMode } from "../types";
@@ -105,23 +106,27 @@ function StartThread({ fallback }: { fallback: string }) {
   const machines = useMachines(team);
   const models = useModels();
   const start = useStartThread(team);
+  const pending = useRef(false);
   const navigate = useNavigate();
   const ids = { task: useId(), dir: useId(), check: useId() };
   const [message, setMessage] = useState("");
   const [machine, setMachine] = useState("");
   const [mode, setMode] = useState<ThreadMode>("auto");
   const [model, setModel] = useState("");
-  const [workdir, setWorkdir] = useState("/root");
+  const [provider, setProvider] = useState("builtin");
+  const [workdir, setWorkdir] = useState("~");
   const [verify, setVerify] = useState("");
   const [tried, setTried] = useState(false);
   const steerable = (machines.data ?? []).filter((m) => can(m.my_role, "steer"));
   const on = steerable.find((m) => m.name === machine)?.name ?? steerable[0]?.name ?? "";
-  const badDir = !workdir.startsWith("/");
+  const badDir = !isWorkdir(workdir);
+  useEffect(() => { setProvider("builtin"); }, [team, on]);
 
   function submit(e?: FormEvent) {
     e?.preventDefault();
     setTried(true);
-    if (!message.trim() || !on || badDir) return;
+    if (!message.trim() || !on || badDir || pending.current) return;
+    pending.current = true;
     start.mutate(
       {
         machine: on,
@@ -129,9 +134,13 @@ function StartThread({ fallback }: { fallback: string }) {
         mode,
         workdir,
         ...(model ? { model } : {}),
+        ...(provider !== "builtin" ? { provider } : {}),
         ...(verify.trim() ? { verify: verify.trim() } : {}),
       },
-      { onSuccess: (t) => navigate(`/threads/${encodeURIComponent(t.id)}`) },
+      {
+        onSuccess: (t) => navigate(`/threads/${encodeURIComponent(t.id)}`),
+        onSettled: () => { pending.current = false; },
+      },
     );
   }
   function onKey(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -151,7 +160,7 @@ function StartThread({ fallback }: { fallback: string }) {
           <Link to={`/machines/${encodeURIComponent(team)}`}>Machines</Link>
         </p>
       ) : (
-        <form className="composer home-composer" onSubmit={submit} noValidate>
+        <form className="composer home-composer" aria-busy={start.isPending} onSubmit={submit} noValidate>
           <label htmlFor={ids.task} className="visually-hidden">
             Task
           </label>
@@ -159,16 +168,18 @@ function StartThread({ fallback }: { fallback: string }) {
             id={ids.task}
             rows={3}
             value={message}
+            disabled={start.isPending}
             placeholder="Describe a task, ask a question, or share an idea…"
             aria-invalid={tried && !message.trim() ? true : undefined}
             onChange={(e) => setMessage(e.target.value)}
             onKeyDown={onKey}
           />
+          <ProviderField team={team} machine={on} value={provider} onChange={setProvider} />
           <div className="composer-foot">
             <label className="control">
               <Server size={15} strokeWidth={STROKE} aria-hidden="true" />
               <span className="visually-hidden">Machine</span>
-              <select value={on} onChange={(e) => setMachine(e.target.value)}>
+              <select value={on} onChange={(e) => { setMachine(e.target.value); setProvider("builtin"); }}>
                 {steerable.map((m) => (
                   <option key={m.id} value={m.name}>
                     {m.name}
@@ -223,7 +234,7 @@ function StartThread({ fallback }: { fallback: string }) {
                   aria-invalid={tried && badDir ? true : undefined}
                   onChange={(e) => setWorkdir(e.target.value)}
                 />
-                {tried && badDir && <span className="field-error">Use an absolute path.</span>}
+                {tried && badDir && <span className="field-error">{WORKDIR_HINT}</span>}
               </div>
               <div className="field">
                 <label htmlFor={ids.check} className="label">

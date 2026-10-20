@@ -3,8 +3,8 @@ import { useNavigate } from "react-router";
 import { Dialog } from "../components/Dialog";
 import { ErrorNote } from "../components/ErrorNote";
 import { nameProblem, whole } from "../format";
-import { useMachineActions } from "../queries";
-import type { Machine } from "../types";
+import { useAccounts, useMachineActions, useSetSudo } from "../queries";
+import type { Machine, MachineAccount } from "../types";
 import { Field } from "../components/Field";
 
 const machineUrl = (team: string, name: string) => `/machines/${encodeURIComponent(team)}/${encodeURIComponent(name)}`;
@@ -37,6 +37,74 @@ export function IdleLimit({ team, m }: { team: string; m: Machine }) {
       {!valid && <span className="field-error">Use 1 to 1440 minutes.</span>}
       {configure.error && <ErrorNote error={configure.error} what={m.name} />}
     </form>
+  );
+}
+
+const ACCOUNT_STATUS: Record<MachineAccount["status"], string> = {
+  active: "active",
+  next_start: "created at next start",
+  locks_at_next_start: "locked at next start",
+  locked: "locked, home kept",
+};
+
+/** Who logs in to the machine as themselves, and who has sudo. Everyone
+ * who can connect gets an account; sudo is off until the owner grants it, and
+ * changes apply when the machine next starts. */
+export function Accounts({ team, m, owner }: { team: string; m: Machine; owner: boolean }) {
+  const accounts = useAccounts(team, m.name, true);
+  const setSudo = useSetSudo(team, m.name);
+  return (
+    <section aria-labelledby="accounts" className="card">
+      <h2 id="accounts">Accounts</h2>
+      <p className="dim">
+        People log in as themselves, not root. {owner ? "Grant sudo only to people who need root." : "The owner grants sudo."}{" "}
+        Changes take effect when {m.name} next starts.
+      </p>
+      {accounts.error && <ErrorNote error={accounts.error} what={`${m.name} accounts`} />}
+      {accounts.data && accounts.data.length === 0 && <p className="dim">Nobody can connect yet.</p>}
+      {accounts.data && accounts.data.length > 0 && (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Login</th>
+                <th scope="col">Person</th>
+                <th scope="col">Account</th>
+                <th scope="col">Sudo</th>
+              </tr>
+            </thead>
+            <tbody>
+              {accounts.data.map((a) => (
+                <tr key={a.login ?? a.email ?? ""}>
+                  <td className="mono">{a.login ?? "—"}</td>
+                  <td>{a.display_name ?? a.email ?? "—"}</td>
+                  <td>{ACCOUNT_STATUS[a.status]}</td>
+                  <td>
+                    {owner && a.login && a.status !== "locked" && a.status !== "locks_at_next_start" ? (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={a.sudo}
+                          disabled={setSudo.isPending}
+                          onChange={(e) => setSudo.mutate({ login: a.login!, sudo: e.target.checked })}
+                        />{" "}
+                        <span className="visually-hidden">Sudo for {a.login}</span>
+                        {a.sudo ? "yes" : "no"}
+                      </label>
+                    ) : a.sudo ? (
+                      "yes"
+                    ) : (
+                      "no"
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {setSudo.error && <ErrorNote error={setSudo.error} what="sudo" />}
+    </section>
   );
 }
 

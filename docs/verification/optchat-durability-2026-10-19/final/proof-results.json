@@ -1,0 +1,177 @@
+{
+  "results": [
+    {
+      "name": "history-red",
+      "command": [
+        "/home/cno.guest/.cargo/bin/cargo",
+        "test",
+        "--release",
+        "--locked",
+        "--offline",
+        "-j1",
+        "--config",
+        "profile.release.package.hearth-control.opt-level=0",
+        "-p",
+        "hearth-control",
+        "--test",
+        "optchat_durability",
+        "--",
+        "--exact",
+        "summarized_history_is_recoverable_through_zoom_and_survives_reload",
+        "--nocapture"
+      ],
+      "exit": 101,
+      "stop": null,
+      "seconds": 22.01681623400009,
+      "counts": [
+        {
+          "passed": 0,
+          "failed": 1,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 3
+        }
+      ]
+    },
+    {
+      "name": "control-green",
+      "command": [
+        "/home/cno.guest/.cargo/bin/cargo",
+        "test",
+        "--release",
+        "--locked",
+        "--offline",
+        "-j1",
+        "--config",
+        "profile.release.package.hearth-control.opt-level=0",
+        "-p",
+        "hearth-control",
+        "--test",
+        "optchat_durability",
+        "--test",
+        "threads",
+        "--test",
+        "thread_tools",
+        "--no-fail-fast",
+        "--",
+        "--test-threads=1"
+      ],
+      "exit": 0,
+      "stop": null,
+      "seconds": 88.08122746699996,
+      "counts": [
+        {
+          "passed": 4,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 27,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 18,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0
+        }
+      ]
+    },
+    {
+      "name": "optchat-core",
+      "command": [
+        "/home/cno.guest/.cargo/bin/cargo",
+        "test",
+        "--release",
+        "--locked",
+        "--offline",
+        "-j1",
+        "--config",
+        "profile.release.package.hearth-control.opt-level=0",
+        "-p",
+        "hearth-optchat"
+      ],
+      "exit": 0,
+      "stop": null,
+      "seconds": 4.005652349999991,
+      "counts": [
+        {
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 3,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 3,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 12,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filtered": 0
+        }
+      ]
+    },
+    {
+      "name": "clippy",
+      "command": [
+        "/home/cno.guest/.cargo/bin/cargo",
+        "clippy",
+        "--release",
+        "--locked",
+        "--offline",
+        "-j1",
+        "--config",
+        "profile.release.package.hearth-control.opt-level=0",
+        "--no-deps",
+        "-p",
+        "hearth-control",
+        "--test",
+        "optchat_durability",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit": 101,
+      "stop": null,
+      "seconds": 41.01931229799993,
+      "counts": []
+    }
+  ],
+  "minimumVmAvailableBytes": 4620292096,
+  "sourceUnchanged": true,
+  "clippyPassed": false
+}

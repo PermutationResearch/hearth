@@ -66,13 +66,29 @@ impl TestDb {
         db::migrate_with(&mut client, migrations)
             .await
             .expect("migrate");
-        let pool = db::pool(&url, 8).unwrap();
+        // HEARTH_TEST_DATABASE_ROLE=hearth_app runs the application side of
+        // every test as the restricted serving role (database-roles.md).
+        let role = std::env::var("HEARTH_TEST_DATABASE_ROLE").ok();
+        let pool = db::pool_as(&url, 8, role.as_deref()).unwrap();
         TestDb {
             pool,
             url,
             name,
             admin_url,
             dropped: false,
+        }
+    }
+
+    /// A database another process created (a child test process): never
+    /// dropped from here.
+    pub fn existing(url: &str) -> TestDb {
+        let role = std::env::var("HEARTH_TEST_DATABASE_ROLE").ok();
+        TestDb {
+            pool: db::pool_as(url, 8, role.as_deref()).unwrap(),
+            url: url.to_owned(),
+            name: String::new(),
+            admin_url: String::new(),
+            dropped: true,
         }
     }
 
@@ -195,6 +211,8 @@ pub struct FakeRpc {
     host: Mutex<Host<FakeSys>>,
     calls: Mutex<Vec<Value>>,
     fail_next: Mutex<Option<String>>,
+    /// Where `connect` (the host's vsock relay) leads, when set.
+    relay_to: Mutex<Option<std::net::SocketAddr>>,
     _dir: TempDir,
 }
 
@@ -218,7 +236,8 @@ impl FakeRpc {
                 stop_timeout: Duration::from_secs(2),
             },
             fake,
-        );
+        )
+        .unsafe_direct_development(); // FakeSys fixtures never launch a production VMM.
         let kernel = dir.0.join("vmlinux");
         std::fs::write(&kernel, b"kernel").unwrap();
         host.image_import(
@@ -233,6 +252,7 @@ impl FakeRpc {
             host: Mutex::new(host),
             calls: Mutex::new(Vec::new()),
             fail_next: Mutex::new(None),
+            relay_to: Mutex::new(None),
             _dir: dir,
         }
     }
@@ -277,6 +297,25 @@ impl FakeRpc {
 }
 
 impl HostRpc for FakeRpc {
+    async fn connect(
+        &self,
+        _host: &registry::Host,
+        machine: &str,
+        port: u16,
+    ) -> Result<hearth_control::hostrpc::GuestStream> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(serde_json::json!({"op": "connect", "machine": machine, "port": port}));
+        let to = (*self.relay_to.lock().unwrap())
+            .ok_or_else(|| Error::Host("no relay configured".into()))?;
+        Ok(Box::new(
+            tokio::net::TcpStream::connect(to)
+                .await
+                .map_err(|e| Error::Host(e.to_string()))?,
+        ))
+    }
+
     async fn call(&self, _host: &registry::Host, request: &Value) -> Result<Value> {
         self.calls.lock().unwrap().push(request.clone());
         if let Some(error) = self.fail_next.lock().unwrap().take() {
@@ -284,9 +323,58 @@ impl HostRpc for FakeRpc {
         }
         let reply = {
             let host = self.host.lock().unwrap();
-            hearth_host::rpc::handle_json(&host, &request.to_string())
+            let reply = hearth_host::rpc::handle_json(&host, &request.to_string());
+            // FakeSys mounts nothing, so a machine's mount point is its disk:
+            // give new disks the account files a real image has.
+            let made = match request["op"].as_str() {
+                Some("create") => request["name"].as_str(),
+                Some("clone") => request["target"].as_str(),
+                _ => None,
+            };
+            if let Some(name) = made.filter(|_| reply.contains(r#""ok":true"#)) {
+                seed_guest_accounts(&host.layout().mount_point(name));
+            }
+            reply
         };
         parse_reply(&reply)
+    }
+}
+
+/// Ubuntu-like account files, written once per new disk.
+pub fn seed_guest_accounts(root: &std::path::Path) {
+    let etc = root.join("etc");
+    std::fs::create_dir_all(&etc).unwrap();
+    for (file, text) in [
+        (
+            "passwd",
+            "root:x:0:0:root:/root:/bin/bash\nubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash\n",
+        ),
+        ("group", "root:x:0:\nsudo:x:27:ubuntu\nubuntu:x:1000:\n"),
+        (
+            "shadow",
+            "root:*:19000:0:99999:7:::\nubuntu:!:19000:0:99999:7:::\n",
+        ),
+    ] {
+        if !etc.join(file).exists() {
+            std::fs::write(etc.join(file), text).unwrap();
+        }
+    }
+}
+
+impl FakeRpc {
+    /// The disk (mount point) of `host_name` on the fake host.
+    pub fn disk(&self, host_name: &str) -> std::path::PathBuf {
+        self.host.lock().unwrap().layout().mount_point(host_name)
+    }
+
+    /// Make `connect` (the host's vsock relay) lead to `to`.
+    pub fn relay_to(&self, to: std::net::SocketAddr) {
+        *self.relay_to.lock().unwrap() = Some(to);
+    }
+
+    /// Commands on the fake host starting with `prefix` print `stdout`.
+    pub fn set_host_output(&self, prefix: &str, stdout: &str) {
+        self.host.lock().unwrap().sys().set_output(prefix, stdout);
     }
 }
 

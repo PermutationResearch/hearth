@@ -95,6 +95,9 @@ impl<P: IdentityProvider> Auth<P> {
         Auth {
             pool,
             provider,
+            // The key users are stored under: the issuer without a trailing
+            // slash, as every existing row has it. Verification itself
+            // compares the issuer verbatim (oidc.rs, A16).
             issuer: issuer.trim_end_matches('/').to_string(),
             admins,
             session_hours: i32::try_from(session_hours).unwrap_or(12).clamp(1, 24 * 30),
@@ -138,7 +141,7 @@ impl<P: IdentityProvider> Auth<P> {
 
     /// Browser sign-in, step 1. `return_to` is where the console wants to be
     /// after sign-in: a path on this site, never another site.
-    pub async fn start_web_login(&self, return_to: &str) -> Result<String> {
+    pub async fn start_web_login(&self, return_to: &str) -> Result<(String, String)> {
         check_return_to(return_to)?;
         let state = random_token(32)?;
         let nonce = random_token(32)?;
@@ -151,9 +154,11 @@ impl<P: IdentityProvider> Auth<P> {
                 &[&state, &nonce, &verifier, &return_to, &LOGIN_MINUTES],
             )
             .await?;
-        self.provider
+        let url = self
+            .provider
             .authorize_url(&state, &nonce, &pkce_challenge(&verifier))
-            .await
+            .await?;
+        Ok((url, state))
     }
 
     /// Step 2. For a CLI login, returns the CLI's loopback URL with a one-time
@@ -163,9 +168,24 @@ impl<P: IdentityProvider> Auth<P> {
         state: &str,
         code: &str,
         user_agent: Option<&str>,
+        browser_state: Option<&str>,
     ) -> Result<Finished> {
         let client = self.pool.get().await?;
-        // Consumed whether or not the rest succeeds: a callback replays never.
+        // Check the initiating browser before consuming the one-time login.
+        // A copied callback must not sign another browser in or invalidate
+        // the rightful browser's pending request. CLI logins retain PKCE.
+        let pending = client.query_opt(
+            "SELECT kind FROM login_requests WHERE state = $1 AND consumed_at IS NULL AND expires_at > clock_timestamp()",
+            &[&state],
+        ).await?.ok_or_else(|| Error::Denied("unknown, expired or already used login".into()))?;
+        if pending.get::<_, String>(0) == "web"
+            && !browser_state.is_some_and(|binding| constant_time_eq(binding, state))
+        {
+            return Err(Error::Denied(
+                "this web login belongs to another browser".into(),
+            ));
+        }
+        // A valid initiating request is consumed even if provider exchange fails.
         let row = client
             .query_opt(
                 "UPDATE login_requests SET consumed_at = clock_timestamp()
@@ -230,7 +250,7 @@ impl<P: IdentityProvider> Auth<P> {
                 "INSERT INTO sessions (id, user_id, token_sha256, expires_at, user_agent, kind)
                  VALUES ($1, $2, $3, clock_timestamp() + make_interval(hours => $4), $5, $6)
                  RETURNING extract(epoch FROM expires_at)::bigint,
-                           (SELECT email FROM users WHERE id = $2)",
+                           (SELECT email FROM users WHERE id = $2 AND email_verified)",
                 &[
                     &Uuid::new_v4(),
                     &user,
@@ -292,7 +312,7 @@ impl<P: IdentityProvider> Auth<P> {
         let client = self.pool.get().await?;
         let row = client
             .query_opt(
-                "SELECT u.id, u.email, u.display_name, u.oidc_issuer, u.oidc_subject
+                "SELECT u.id, CASE WHEN u.email_verified THEN u.email END, u.display_name, u.oidc_issuer, u.oidc_subject
                  FROM sessions s JOIN users u ON u.id = s.user_id
                  WHERE s.token_sha256 = $1 AND s.kind = $2
                    AND s.revoked_at IS NULL AND s.expires_at > clock_timestamp()",
@@ -476,10 +496,11 @@ impl Me {
 async fn upsert_user(client: &deadpool_postgres::Object, identity: &Identity) -> Result<Uuid> {
     let row = client
         .query_one(
-            "INSERT INTO users (id, oidc_issuer, oidc_subject, email, display_name)
-             VALUES ($1, $2, $3, $4, $5)
+            "INSERT INTO users (id, oidc_issuer, oidc_subject, email, display_name, email_verified)
+             VALUES ($1, $2, $3, $4, $5, $6)
              ON CONFLICT (oidc_issuer, oidc_subject)
-             DO UPDATE SET email = EXCLUDED.email, display_name = EXCLUDED.display_name
+             DO UPDATE SET email = EXCLUDED.email, display_name = EXCLUDED.display_name,
+                           email_verified = EXCLUDED.email_verified
              RETURNING id",
             &[
                 &Uuid::new_v4(),
@@ -487,6 +508,7 @@ async fn upsert_user(client: &deadpool_postgres::Object, identity: &Identity) ->
                 &identity.subject,
                 &identity.email,
                 &identity.name,
+                &identity.email.is_some(),
             ],
         )
         .await?;

@@ -1,0 +1,88 @@
+{
+  "sources": {
+    "candidate.sh.txt": "92a007a44d1c1cf3aff052d92bd95f07f1c5dc2b2bf2a1a7deffb38a35a07c81",
+    "tests.py.txt": "898273c77cad5ebd8d053bd17b48db95195cdb9eab0acd3a1b7a4d5b7a17d894",
+    "baseline.sh.txt": "52c344bad36cbb6a7b4a84d1bc4dd939fd88c75bf7359975b332ae3644b88988",
+    "without-helper-guard.sh.txt": "fe69cb7158bc30aaad0ea268ef9c777f9de7125f69038a2cac30a029e0d7f4cc",
+    "overlong-certificate.sh.txt": "568f06becba093e3d0a6f1ca7647811141eee683b90353506d0f01c85eb53f33",
+    "without-cleanup-recheck.sh.txt": "27836c46e2ee8d7f766590506cb90ef53448324777303074a25e61acabc5110d",
+    "without-capacity-guard.sh.txt": "0e1eabbb7ec4f420ae69ad912efb7f44bda971828fb8d578645fd9204a939332",
+    "without-term-cleanup.sh.txt": "6f41d6dfc5436c7537bbde90635474b8b4f61453976109dc9f9d69d0d0d709fc"
+  },
+  "cases": [
+    {
+      "name": "baseline",
+      "source": "baseline.sh.txt",
+      "tests": [
+        "test_preexisting_pool_is_refused_and_preserved",
+        "test_preexisting_state_is_refused_before_any_host_operation",
+        "test_backing_symlink_is_refused_without_touching_target",
+        "test_unknown_pool_inventory_is_not_treated_as_absent",
+        "test_pool_created_by_competing_owner_is_preserved",
+        "test_owned_pool_is_cleaned_after_import_failure",
+        "test_missing_pool_identity_preserves_resources_for_reconciliation",
+        "test_changed_state_ownership_blocks_destructive_cleanup",
+        "test_changed_pool_guid_blocks_destructive_cleanup"
+      ],
+      "count": 9,
+      "failures": 8
+    },
+    {
+      "name": "helper-intent",
+      "source": "without-helper-guard.sh.txt",
+      "tests": [
+        "test_incomplete_filesystem_helper_preserves_pool_and_intent",
+        "test_broken_helper_intent_link_is_not_treated_as_absent",
+        "test_helper_uncertainty_during_stop_preserves_pool"
+      ],
+      "count": 3,
+      "failures": 3
+    },
+    {
+      "name": "certificate",
+      "source": "overlong-certificate.sh.txt",
+      "tests": [
+        "test_issued_certificate_intervals_do_not_exceed_five_minutes"
+      ],
+      "count": 1,
+      "failures": 3
+    },
+    {
+      "name": "cleanup-recheck",
+      "source": "without-cleanup-recheck.sh.txt",
+      "tests": [
+        "test_ownership_change_during_stop_preserves_pool"
+      ],
+      "count": 1,
+      "failures": 1
+    },
+    {
+      "name": "capacity",
+      "source": "without-capacity-guard.sh.txt",
+      "tests": [
+        "test_low_capacity_refuses_allocation",
+        "test_unknown_capacity_refuses_allocation",
+        "test_malformed_capacity_refuses_allocation"
+      ],
+      "count": 3,
+      "failures": 3
+    },
+    {
+      "name": "term",
+      "source": "without-term-cleanup.sh.txt",
+      "tests": [
+        "test_term_cleans_proven_owned_resources"
+      ],
+      "count": 1,
+      "failures": 1
+    },
+    {
+      "name": "green",
+      "source": "candidate.sh.txt",
+      "tests": null,
+      "count": 22,
+      "failures": 0
+    }
+  ],
+  "scope": "Nonprivileged CLI command fixtures and real OpenSSH certificate inspection. No actual ZFS, VM, account, root login or platform acceptance."
+}

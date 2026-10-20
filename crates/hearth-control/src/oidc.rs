@@ -114,9 +114,7 @@ pub fn verify_id_token(
         return Err(reject("nonce does not match this login".into()));
     }
     // An unverified email is a display hint only; never let it identify.
-    let email = claims
-        .email
-        .filter(|_| claims.email_verified != Some(false));
+    let email = claims.email.filter(|_| claims.email_verified == Some(true));
     Ok(Identity {
         issuer: claims.iss,
         subject: claims.sub,
@@ -151,7 +149,8 @@ impl Oidc {
             .build()
             .map_err(|e| Error::Internal(format!("http client: {e}")))?;
         Ok(Oidc {
-            issuer: issuer.trim_end_matches('/').to_string(),
+            // Verbatim: tokens carry the issuer exactly as configured (A16).
+            issuer: issuer.to_string(),
             client_id: client_id.to_string(),
             client_secret: client_secret.to_string(),
             redirect_uri: redirect_uri.to_string(),
@@ -165,11 +164,15 @@ impl Oidc {
         if let Some(d) = self.discovery.read().await.clone() {
             return Ok(d);
         }
-        let url = format!("{}/.well-known/openid-configuration", self.issuer);
+        // Only the URL drops a trailing slash, so it is not doubled.
+        let url = format!(
+            "{}/.well-known/openid-configuration",
+            self.issuer.trim_end_matches('/')
+        );
         let d: Discovery = self.get_json(&url).await?;
-        if d.issuer.trim_end_matches('/') != self.issuer {
+        if d.issuer != self.issuer {
             return Err(Error::Internal(format!(
-                "provider says its issuer is {}, configured {}",
+                "provider says its issuer is {}, configured {}; configure it exactly as the provider states it",
                 d.issuer, self.issuer
             )));
         }

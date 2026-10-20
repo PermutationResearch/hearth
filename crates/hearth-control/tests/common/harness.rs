@@ -24,6 +24,8 @@ use super::{FakeRpc, TempDir, TestDb};
 
 /// Where the control plane is served in these tests.
 pub const ORIGIN: &str = "http://control.test";
+/// The bearer token `/metrics` takes in tests.
+pub const METRICS_TOKEN: &str = "test-metrics-token-0123456789abcdef";
 
 pub const CLI_VERIFIER: &str = "cli-verifier-0123456789-abcdefghijklmnopqrstuvwxyz";
 pub const CLI_REDIRECT: &str = "http://127.0.0.1:43123/callback";
@@ -60,30 +62,56 @@ impl Harness {
         Self::with_setup(Console::Embedded, make).await
     }
 
+    /// A second control plane on a database another harness set up (a
+    /// child process in a restart test): no host is enrolled, nothing is
+    /// dropped.
+    pub async fn attach(
+        url: &str,
+        make: impl FnOnce(deadpool_postgres::Pool) -> Threads,
+    ) -> Harness {
+        Self::assemble(
+            TestDb::existing(url),
+            Console::Embedded,
+            false,
+            |pool, _| make(pool),
+        )
+        .await
+    }
+
     async fn with_setup(
         console: Console,
         make: impl FnOnce(deadpool_postgres::Pool, &std::path::Path) -> Threads,
     ) -> Harness {
-        let db = TestDb::new().await;
+        Self::assemble(TestDb::new().await, console, true, make).await
+    }
+
+    async fn assemble(
+        db: TestDb,
+        console: Console,
+        enroll: bool,
+        make: impl FnOnce(deadpool_postgres::Pool, &std::path::Path) -> Threads,
+    ) -> Harness {
         let keys = TempDir::new();
         let ca = hearth_control::sshca::SshCa::ensure(&keys.0.join("user_ca")).unwrap();
         let control = Control::new(db.pool.clone(), FakeRpc::new()).with_ssh_ca(ca);
-        control
-            .enroll_host(
-                &Principal::LocalAdmin,
-                &HostEnrollment {
-                    name: "h1".into(),
-                    ssh_user: "root".into(),
-                    ssh_address: "127.0.0.1".into(),
-                    ssh_port: 22,
-                    ssh_host_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHostKeyForTests0123456789"
-                        .into(),
-                    region: "local".into(),
-                    arch: "aarch64".into(),
-                },
-            )
-            .await
-            .unwrap();
+        if enroll {
+            control
+                .enroll_host(
+                    &Principal::LocalAdmin,
+                    &HostEnrollment {
+                        name: "h1".into(),
+                        ssh_user: "root".into(),
+                        ssh_address: "127.0.0.1".into(),
+                        ssh_port: 22,
+                        ssh_host_key:
+                            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHostKeyForTests0123456789".into(),
+                        region: "local".into(),
+                        arch: "aarch64".into(),
+                    },
+                )
+                .await
+                .unwrap();
+        }
         let auth = Auth::new(
             db.pool.clone(),
             FakeIdp::new(),
@@ -93,7 +121,8 @@ impl Harness {
             }],
             12,
         );
-        let web = Web::from_public_url(ORIGIN, console).unwrap();
+        let mut web = Web::from_public_url(ORIGIN, console).unwrap();
+        web.metrics_token = Some(METRICS_TOKEN.to_owned());
         let threads = make(db.pool.clone(), &keys.0);
         let app = Arc::new(App {
             control,
@@ -178,8 +207,18 @@ impl Harness {
             "/auth/web/login?return_to={}",
             url::form_urlencoded::byte_serialize(return_to.as_bytes()).collect::<String>()
         );
-        let (status, body, _) = self.send("GET", &uri, &[], None).await;
+        let (status, body, started) = self.send("GET", &uri, &[], None).await;
         assert_eq!(status, StatusCode::SEE_OTHER, "{body}");
+        let binding = started
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .find(|value| value.starts_with("hearth_login_state="))
+            .expect("the browser login has a binding cookie")
+            .split(';')
+            .next()
+            .unwrap()
+            .to_owned();
         let (state, nonce, _) = self.app.auth.provider.last_authorize();
         self.app
             .auth
@@ -189,7 +228,7 @@ impl Harness {
             .send(
                 "GET",
                 &format!("/auth/callback?code=idp-code&state={state}"),
-                &[],
+                &[("cookie", &binding)],
                 None,
             )
             .await;

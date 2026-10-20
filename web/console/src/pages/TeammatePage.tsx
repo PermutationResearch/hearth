@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { Dialog } from "../components/Dialog";
 import { ErrorNote } from "../components/ErrorNote";
 import { Field } from "../components/Field";
+import { providerLabel } from "../components/ProviderField";
 import { ago } from "../format";
 import { useMachine, useTeammate, useTeammateActions } from "../queries";
 import { can } from "../roles";
@@ -56,8 +57,9 @@ function Loaded({ team, m }: { team: string; m: TeammateDetail }) {
           </div>
         )}
       </div>
-      {editing && <Edit team={team} m={m} onDone={() => setEditing(false)} />}
-      {steer && <AskBox team={team} m={m} />}
+      {m.requires_verify_review && <p role="status">A machine owner must review and explicitly save this teammate's verification command before it can start work.</p>}
+      {editing && <Edit team={team} m={m} verifyEditable={can(home.data?.my_role, "configure")} onDone={() => setEditing(false)} />}
+      {steer && !m.requires_verify_review && <AskBox team={team} m={m} />}
       <section aria-labelledby="inbox" className="card">
         <h2 id="inbox">Inbox</h2>
         {waiting.length === 0 ? (
@@ -107,7 +109,7 @@ function Loaded({ team, m }: { team: string; m: TeammateDetail }) {
         <p className="brief">{m.brief}</p>
         <p className="dim small">
           Threads run in <span className="mono">{m.workdir}</span>, mode {m.mode}, up to {m.token_budget.toLocaleString()}{" "}
-          tokens{m.model && <>, model {m.model}</>}
+          tokens, provider {providerLabel(m.provider ?? "builtin")}{m.model && <>, model {m.model}</>}
           {m.verify && (
             <>
               , checked with <span className="mono">{m.verify}</span>
@@ -197,9 +199,10 @@ function WaitingAsk({ team, handle, a, steer }: { team: string; handle: string; 
   );
 }
 
-function Edit({ team, m, onDone }: { team: string; m: TeammateDetail; onDone: () => void }) {
+function Edit({ team, m, verifyEditable, onDone }: { team: string; m: TeammateDetail; verifyEditable: boolean; onDone: () => void }) {
   const { update } = useTeammateActions(team, m.handle);
   const initial = {
+    provider: m.provider === "builtin" ? undefined : m.provider,
     handle: m.handle,
     name: m.name,
     machine: m.machine ?? "",
@@ -211,15 +214,17 @@ function Edit({ team, m, onDone }: { team: string; m: TeammateDetail; onDone: ()
   };
   return (
     <TeammateForm
+      team={team}
       title={`Edit @${m.handle}`}
       initial={initial}
+      verifyEditable={verifyEditable}
       pending={update.isPending}
       error={update.error}
       submit="Save"
       onSubmit={(fields) => {
         const change = Object.fromEntries(
-          (["name", "brief", "mode", "workdir", "verify", "token_budget"] as const)
-            .filter((k) => fields[k] !== initial[k])
+          (["name", "brief", "mode", "workdir", "verify", "token_budget", "provider"] as const)
+            .filter((k) => fields[k] !== initial[k] || (k === "verify" && verifyEditable && m.requires_verify_review))
             .map((k) => [k, fields[k]]),
         );
         if (Object.keys(change).length === 0) return onDone();

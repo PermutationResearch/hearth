@@ -49,6 +49,84 @@ async fn a_database_newer_than_the_binary_is_refused() {
     db.drop_db().await;
 }
 
+#[tokio::test]
+async fn people_accounts_migration_preserves_removed_records() {
+    let db = TestDb::with_migrations(&MIGRATIONS[..14]).await;
+    let client = db.connect().await;
+    let user = Uuid::new_v4();
+    let team = Uuid::new_v4();
+    let removed_teammate = Uuid::new_v4();
+    let active_teammate = Uuid::new_v4();
+    let removed_routine = Uuid::new_v4();
+    let active_routine = Uuid::new_v4();
+    client
+        .execute(
+            "INSERT INTO users (id, oidc_issuer, oidc_subject) VALUES ($1, 'test', 'migration')",
+            &[&user],
+        )
+        .await
+        .unwrap();
+    client
+        .execute(
+            "INSERT INTO teams (id, slug, name) VALUES ($1, 'migration', 'Migration')",
+            &[&team],
+        )
+        .await
+        .unwrap();
+    for (id, removed) in [(removed_teammate, true), (active_teammate, false)] {
+        client
+            .execute(
+                "INSERT INTO teammates (id, team_id, handle, name, machine_id, brief, mode, workdir,
+                    token_budget, created_by, removed_at, removed_by)
+                 VALUES ($1, $2, $3, 'Name', $1, 'brief', 'ask', '/root', 100, $4,
+                    CASE WHEN $5 THEN now() END, CASE WHEN $5 THEN $4::uuid END)",
+                &[&id, &team, &format!("m{}", &id.simple().to_string()[..8]), &user, &removed],
+            )
+            .await
+            .unwrap();
+    }
+    for (id, removed) in [(removed_routine, true), (active_routine, false)] {
+        client
+            .execute(
+                "INSERT INTO routines (id, team_id, machine_id, name, schedule, time_zone, message,
+                    mode, workdir, token_budget, runs_as, created_by, removed_at, removed_by)
+                 VALUES ($1, $2, $1, 'Name', '* * * * *', 'UTC', 'message', 'ask', '/root', 100,
+                    $3, $3, CASE WHEN $4 THEN now() END, CASE WHEN $4 THEN $3::uuid END)",
+                &[&id, &team, &user, &removed],
+            )
+            .await
+            .unwrap();
+    }
+    drop(client);
+    let mut client = db.connect().await;
+    hearth_control::db::migrate(&mut client).await.unwrap();
+    for (table, removed, active) in [
+        ("teammates", removed_teammate, active_teammate),
+        ("routines", removed_routine, active_routine),
+    ] {
+        let removed_workdir: String = client
+            .query_one(
+                &format!("SELECT workdir FROM {table} WHERE id = $1"),
+                &[&removed],
+            )
+            .await
+            .unwrap()
+            .get(0);
+        let active_workdir: String = client
+            .query_one(
+                &format!("SELECT workdir FROM {table} WHERE id = $1"),
+                &[&active],
+            )
+            .await
+            .unwrap()
+            .get(0);
+        assert_eq!(removed_workdir, "/root");
+        assert_eq!(active_workdir, "~");
+    }
+    drop(client);
+    db.drop_db().await;
+}
+
 /// Migration 8 numbers the events already written, per machine, in the order
 /// they were written; afterwards the counter is the only way to a number.
 #[tokio::test]
@@ -175,5 +253,332 @@ async fn machine_event_order_numbers_existing_events_and_then_guards_the_counter
         )
         .await
         .unwrap();
+    db.drop_db().await;
+}
+
+#[tokio::test]
+async fn legacy_root_threads_are_classified_without_rewriting_their_workspace_or_history() {
+    let db = TestDb::with_migrations(&MIGRATIONS[..15]).await;
+    let mut client = db.connect().await;
+    let user = Uuid::new_v4();
+    let team = Uuid::new_v4();
+    client
+        .execute(
+            "INSERT INTO users (id, oidc_issuer, oidc_subject) VALUES ($1, 'test', 'legacy')",
+            &[&user],
+        )
+        .await
+        .unwrap();
+    client
+        .execute(
+            "INSERT INTO teams (id, slug, name) VALUES ($1, 'legacy', 'Legacy')",
+            &[&team],
+        )
+        .await
+        .unwrap();
+    let mut before = Vec::new();
+    for workdir in [
+        "/root",
+        "/root/project",
+        "/root/",
+        "/rooted",
+        "/srv/project",
+        "/home/alice",
+    ] {
+        let id = Uuid::new_v4();
+        client.execute(
+            "INSERT INTO threads (id, team_id, machine_id, started_by, title, model, profile_digest, workdir)
+             VALUES ($1, $2, $1, $3, 'old thread', 'chat', 'original profile', $4)",
+            &[&id, &team, &user, &workdir],
+        ).await.unwrap();
+        client
+            .execute(
+                "INSERT INTO thread_memory_log (thread_id, seq, kind, text, at)
+             VALUES ($1, 0, 'user', 'original memory', 123)",
+                &[&id],
+            )
+            .await
+            .unwrap();
+        client
+            .execute(
+                "INSERT INTO machine_event_counters (machine_id, seq) VALUES ($1, 1)",
+                &[&id],
+            )
+            .await
+            .unwrap();
+        client.execute(
+            "INSERT INTO thread_events (thread_id, seq, machine_id, machine_seq, actor_kind, kind, payload)
+             VALUES ($1, 1, $1, 1, 'system', 'thread.created', jsonb_build_object('workdir', $2::text))",
+            &[&id, &workdir],
+        ).await.unwrap();
+        let snapshot: serde_json::Value = client
+            .query_one("SELECT to_jsonb(t) FROM threads t WHERE id = $1", &[&id])
+            .await
+            .unwrap()
+            .get(0);
+        before.push((id, workdir, snapshot));
+    }
+    assert_eq!(
+        migrate(&mut client).await.unwrap(),
+        MIGRATIONS
+            .iter()
+            .filter(|m| m.version >= 16)
+            .map(|m| m.version)
+            .collect::<Vec<_>>()
+    );
+    for (id, workdir, snapshot) in before {
+        let row = client.query_one(
+            "SELECT to_jsonb(t) - ARRAY['requires_workspace_migration', 'requires_verify_review', 'provider', 'provider_binding'], requires_workspace_migration,
+                (SELECT text FROM thread_memory_log WHERE thread_id = t.id),
+                (SELECT payload->>'workdir' FROM thread_events WHERE thread_id = t.id), provider, provider_binding
+             FROM threads t WHERE id = $1", &[&id],
+        ).await.unwrap();
+        assert_eq!(row.get::<_, serde_json::Value>(0), snapshot);
+        assert_eq!(
+            row.get::<_, bool>(1),
+            workdir == "/root" || workdir.starts_with("/root/")
+        );
+        assert_eq!(row.get::<_, String>(2), "original memory");
+        assert_eq!(row.get::<_, String>(3), workdir);
+        assert_eq!(row.get::<_, String>(4), "builtin");
+        assert_eq!(
+            row.get::<_, serde_json::Value>(5),
+            serde_json::json!({"version":0,"provider":"builtin","legacy":true}),
+            "old history is explicitly labeled, without invented descriptor evidence"
+        );
+    }
+    // An explicit root directory chosen after cutover is not a legacy thread.
+    let id = Uuid::new_v4();
+    let row = client.query_one(
+        "INSERT INTO threads (id, team_id, machine_id, started_by, title, model, profile_digest, workdir)
+         VALUES ($1, $2, $1, $3, 'new thread', 'chat', 'new', '/root/project')
+         RETURNING requires_workspace_migration", &[&id, &team, &user],
+    ).await.unwrap();
+    assert!(!row.get::<_, bool>(0));
+    assert!(migrate(&mut client).await.unwrap().is_empty());
+    drop(client);
+    db.drop_db().await;
+}
+
+#[tokio::test]
+async fn legacy_verify_cutover_preserves_commands_and_skips_removed_definitions() {
+    let db = TestDb::with_migrations(&MIGRATIONS[..16]).await;
+    let mut client = db.connect().await;
+    let user = Uuid::new_v4();
+    let team = Uuid::new_v4();
+    client
+        .execute(
+            "INSERT INTO users (id, oidc_issuer, oidc_subject) VALUES ($1, 'test', 'verify')",
+            &[&user],
+        )
+        .await
+        .unwrap();
+    client
+        .execute(
+            "INSERT INTO teams (id, slug, name) VALUES ($1, 'verify', 'Verify')",
+            &[&team],
+        )
+        .await
+        .unwrap();
+    let mut records = Vec::new();
+    for removed in [false, true] {
+        let id = Uuid::new_v4();
+        client.execute(
+            "INSERT INTO teammates (id, team_id, machine_id, handle, name, brief, mode, workdir,
+                 verify, token_budget, created_by, removed_at, removed_by)
+             VALUES ($1, $2, $1, 'reviewer', 'Reviewer', 'brief', 'auto', '~', 'original-check', 1000, $3,
+                 CASE WHEN $4 THEN clock_timestamp() END, CASE WHEN $4 THEN $3::uuid END)",
+            &[&id, &team, &user, &removed],
+        ).await.unwrap();
+        client.execute(
+            "INSERT INTO threads (id, team_id, machine_id, started_by, title, model, profile_digest,
+                 workdir, verify, teammate_id)
+             VALUES ($1, $2, $1, $3, 'legacy', 'chat', 'original-profile', '/home/verify', 'original-check', $1)",
+            &[&id, &team, &user],
+        ).await.unwrap();
+        client.execute(
+            "INSERT INTO routines (id, team_id, machine_id, name, schedule, time_zone, message, mode,
+                 workdir, verify, token_budget, runs_as, created_by, teammate_id, enabled, removed_at, removed_by)
+             VALUES ($1, $2, $1, 'legacy', '@daily', 'UTC', 'work', 'auto', '~', 'original-check',
+                 1000, $3, $3, $1, NOT $4, CASE WHEN $4 THEN clock_timestamp() END, CASE WHEN $4 THEN $3::uuid END)",
+            &[&id, &team, &user, &removed],
+        ).await.unwrap();
+        records.push((id, removed));
+    }
+    assert_eq!(
+        migrate(&mut client).await.unwrap(),
+        MIGRATIONS
+            .iter()
+            .filter(|m| m.version >= 17)
+            .map(|m| m.version)
+            .collect::<Vec<_>>()
+    );
+    for (id, removed) in records {
+        for table in ["teammates", "routines", "threads"] {
+            let row = client
+                .query_one(
+                    &format!("SELECT verify, requires_verify_review FROM {table} WHERE id = $1"),
+                    &[&id],
+                )
+                .await
+                .unwrap();
+            assert_eq!(row.get::<_, String>(0), "original-check");
+            assert_eq!(row.get::<_, bool>(1), table == "threads" || !removed);
+        }
+        let row = client
+            .query_one(
+                "SELECT enabled, next_due_at IS NULL FROM routines WHERE id = $1",
+                &[&id],
+            )
+            .await
+            .unwrap();
+        assert!(!row.get::<_, bool>(0));
+        assert!(row.get::<_, bool>(1));
+    }
+    assert!(migrate(&mut client).await.unwrap().is_empty());
+    drop(client);
+    db.drop_db().await;
+}
+
+#[tokio::test]
+async fn verified_email_upgrade_preserves_identity_grants_and_sessions() {
+    use common::harness::{CLI_REDIRECT, CLI_VERIFIER, loopback_code};
+    use common::idp::{FakeIdp, ISSUER, Signer, claims, sign};
+    use hearth_control::Error;
+    use hearth_control::auth::{Auth, Finished, SessionKind};
+    use hearth_control::secret::{pkce_challenge, sha256_hex};
+    use hearth_control::service::Control;
+
+    let db = TestDb::with_migrations(&MIGRATIONS[..22]).await;
+    let mut client = db.connect().await;
+    let user = Uuid::new_v4();
+    let team = Uuid::new_v4();
+    let host = Uuid::new_v4();
+    let machine = Uuid::new_v4();
+    let session = Uuid::new_v4();
+    let token = "historical-upgrade-session";
+    client
+        .execute(
+            "INSERT INTO users (id, oidc_issuer, oidc_subject, email, unix_name, unix_uid)
+         VALUES ($1, $2, 'upgrade-person', 'upgrade-person@example.test', 'upgrade', 2042)",
+            &[&user, &ISSUER],
+        )
+        .await
+        .unwrap();
+    client
+        .execute(
+            "INSERT INTO teams (id, slug, name) VALUES ($1, 'upgrade', 'Upgrade')",
+            &[&team],
+        )
+        .await
+        .unwrap();
+    client.execute(
+        "INSERT INTO hosts (id, name, ssh_user, ssh_address, ssh_port, ssh_host_key, region, arch)
+         VALUES ($1, 'upgrade', 'root', '127.0.0.1', 22, 'test-key', 'local', 'aarch64')",
+        &[&host],
+    ).await.unwrap();
+    client.execute(
+        "INSERT INTO machines (id, team_id, name, host_id, host_machine_name, image, vcpus, mem_mib, state)
+         VALUES ($1, $2, 'upgrade', $3, 'm-012345abcdef', 'test', 1, 512, 'stopped')",
+        &[&machine, &team, &host],
+    ).await.unwrap();
+    client
+        .execute(
+            "INSERT INTO machine_grants (machine_id, user_id, role) VALUES ($1, $2, 'editor')",
+            &[&machine, &user],
+        )
+        .await
+        .unwrap();
+    client
+        .execute(
+            "INSERT INTO sessions (id, user_id, token_sha256, expires_at)
+         VALUES ($1, $2, $3, clock_timestamp() + interval '1 hour')",
+            &[&session, &user, &sha256_hex(token)],
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(
+        migrate(&mut client).await.unwrap(),
+        vec![23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
+    );
+    let auth = Auth::new(db.pool.clone(), FakeIdp::new(), ISSUER, vec![], 12);
+    let control = Control::new(db.pool.clone(), common::FakeRpc::new());
+    let me = auth.me(token, SessionKind::Cli).await.unwrap();
+    assert_eq!(me.id, user, "the existing subject session stays valid");
+    assert!(
+        me.email.is_none(),
+        "upgrade must not infer historical verification"
+    );
+    assert!(matches!(
+        control.user_by_email("upgrade-person@example.test").await,
+        Err(Error::NotFound(_))
+    ));
+
+    auth.start_login(
+        CLI_REDIRECT,
+        "cli-state-1",
+        &pkce_challenge(CLI_VERIFIER),
+        "S256",
+    )
+    .await
+    .unwrap();
+    let (state, nonce, _) = auth.provider.last_authorize();
+    auth.provider.issue(
+        "upgrade-code",
+        sign(&claims("upgrade-person", &nonce), Signer::Provider),
+    );
+    let Finished::Cli { redirect } = auth
+        .finish_login(&state, "upgrade-code", None, None)
+        .await
+        .unwrap()
+    else {
+        panic!("a CLI login must return its one-time loopback code");
+    };
+    let restored = auth
+        .redeem(&loopback_code(&redirect), CLI_VERIFIER, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        restored.user_id, user,
+        "verified login preserves the durable identity"
+    );
+    assert_eq!(
+        control
+            .user_by_email("upgrade-person@example.test")
+            .await
+            .unwrap(),
+        user
+    );
+    assert_eq!(
+        auth.me(token, SessionKind::Cli)
+            .await
+            .unwrap()
+            .email
+            .as_deref(),
+        Some("upgrade-person@example.test")
+    );
+
+    let row = client
+        .query_one(
+            "SELECT u.unix_name, u.unix_uid, g.role, s.id, s.revoked_at IS NULL
+         FROM users u JOIN machine_grants g ON g.user_id = u.id
+         JOIN sessions s ON s.user_id = u.id
+         WHERE u.id = $1 AND g.machine_id = $2 AND s.id = $3",
+            &[&user, &machine, &session],
+        )
+        .await
+        .unwrap();
+    assert_eq!(row.get::<_, String>(0), "upgrade");
+    assert_eq!(row.get::<_, i32>(1), 2042);
+    assert_eq!(
+        row.get::<_, String>(2),
+        "editor",
+        "historical grants are retained for operator review"
+    );
+    assert_eq!(row.get::<_, Uuid>(3), session);
+    assert!(row.get::<_, bool>(4));
+    assert!(migrate(&mut client).await.unwrap().is_empty());
+    drop(client);
     db.drop_db().await;
 }

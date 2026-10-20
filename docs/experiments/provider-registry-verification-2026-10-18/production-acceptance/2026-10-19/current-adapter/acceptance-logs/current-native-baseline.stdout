@@ -1,0 +1,177 @@
+TAP version 13
+# Subtest: native oversized rejects pending work instead of reporting success
+ok 1 - native oversized rejects pending work instead of reporting success
+  ---
+  duration_ms: 19.674316
+  type: 'test'
+  ...
+# Subtest: native unknown-response rejects pending work instead of reporting success
+ok 2 - native unknown-response rejects pending work instead of reporting success
+  ---
+  duration_ms: 14.582215
+  type: 'test'
+  ...
+# Subtest: native duplicate-request rejects pending work instead of reporting success
+ok 3 - native duplicate-request rejects pending work instead of reporting success
+  ---
+  duration_ms: 13.608046
+  type: 'test'
+  ...
+# Subtest: native exit rejects pending work instead of reporting success
+ok 4 - native exit rejects pending work instead of reporting success
+  ---
+  duration_ms: 13.378919
+  type: 'test'
+  ...
+# Subtest: closing an active native process rejects its pending request and joins it
+ok 5 - closing an active native process rejects its pending request and joins it
+  ---
+  duration_ms: 13.397754
+  type: 'test'
+  ...
+# Subtest: native qualification has enforced CPU, memory and task ceilings
+ok 6 - native qualification has enforced CPU, memory and task ceilings
+  ---
+  duration_ms: 9.34599
+  type: 'test'
+  ...
+# Subtest: codex owned ACP allow: actual artifact, gateway grant and terminal outcome
+not ok 7 - codex owned ACP allow: actual artifact, gateway grant and terminal outcome
+  ---
+  duration_ms: 341.824022
+  type: 'test'
+  location: '/var/lib/hearth-native-cleanup-20261018/current-source/qualification/adapters-native.test.ts:38:5'
+  failureType: 'testCodeFailure'
+  error: 'Internal error'
+  code: -32603
+  name: 'RequestError'
+  stack: |-
+    Connection.handleResponse (file:///var/lib/hearth-native-cleanup-20261018/bundle/node_modules/@agentclientprotocol/sdk/dist/jsonrpc.js:844:40)
+    Connection.receiveMessage (file:///var/lib/hearth-native-cleanup-20261018/bundle/node_modules/@agentclientprotocol/sdk/dist/jsonrpc.js:741:18)
+    Connection.receiveWireMessage (file:///var/lib/hearth-native-cleanup-20261018/bundle/node_modules/@agentclientprotocol/sdk/dist/jsonrpc.js:671:14)
+    Connection.receive (file:///var/lib/hearth-native-cleanup-20261018/bundle/node_modules/@agentclientprotocol/sdk/dist/jsonrpc.js:639:26)
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+  ...
+# Subtest: codex owned ACP deny: actual artifact, gateway grant and terminal outcome
+not ok 8 - codex owned ACP deny: actual artifact, gateway grant and terminal outcome
+  ---
+  duration_ms: 232.153446
+  type: 'test'
+  location: '/var/lib/hearth-native-cleanup-20261018/current-source/qualification/adapters-native.test.ts:38:5'
+  failureType: 'testCodeFailure'
+  error: 'Internal error'
+  code: -32603
+  name: 'RequestError'
+  stack: |-
+    Connection.handleResponse (file:///var/lib/hearth-native-cleanup-20261018/bundle/node_modules/@agentclientprotocol/sdk/dist/jsonrpc.js:844:40)
+    Connection.receiveMessage (file:///var/lib/hearth-native-cleanup-20261018/bundle/node_modules/@agentclientprotocol/sdk/dist/jsonrpc.js:741:18)
+    Connection.receiveWireMessage (file:///var/lib/hearth-native-cleanup-20261018/bundle/node_modules/@agentclientprotocol/sdk/dist/jsonrpc.js:671:14)
+    Connection.receive (file:///var/lib/hearth-native-cleanup-20261018/bundle/node_modules/@agentclientprotocol/sdk/dist/jsonrpc.js:639:26)
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+  ...
+# Subtest: codex owned ACP cancel: actual artifact, gateway grant and terminal outcome
+not ok 9 - codex owned ACP cancel: actual artifact, gateway grant and terminal outcome
+  ---
+  duration_ms: 284.924373
+  type: 'test'
+  location: '/var/lib/hearth-native-cleanup-20261018/current-source/qualification/adapters-native.test.ts:38:5'
+  failureType: 'testCodeFailure'
+  error: 'Internal error'
+  code: -32603
+  name: 'RequestError'
+  stack: |-
+    Connection.handleResponse (file:///var/lib/hearth-native-cleanup-20261018/bundle/node_modules/@agentclientprotocol/sdk/dist/jsonrpc.js:844:40)
+    Connection.receiveMessage (file:///var/lib/hearth-native-cleanup-20261018/bundle/node_modules/@agentclientprotocol/sdk/dist/jsonrpc.js:741:18)
+    Connection.receiveWireMessage (file:///var/lib/hearth-native-cleanup-20261018/bundle/node_modules/@agentclientprotocol/sdk/dist/jsonrpc.js:671:14)
+    Connection.receive (file:///var/lib/hearth-native-cleanup-20261018/bundle/node_modules/@agentclientprotocol/sdk/dist/jsonrpc.js:639:26)
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+  ...
+# Subtest: claude_agent owned ACP allow: actual artifact, gateway grant and terminal outcome
+ok 10 - claude_agent owned ACP allow: actual artifact, gateway grant and terminal outcome
+  ---
+  duration_ms: 8510.283673
+  type: 'test'
+  ...
+# Subtest: claude_agent owned ACP deny: actual artifact, gateway grant and terminal outcome
+ok 11 - claude_agent owned ACP deny: actual artifact, gateway grant and terminal outcome
+  ---
+  duration_ms: 7987.126537
+  type: 'test'
+  ...
+# Subtest: claude_agent owned ACP cancel: actual artifact, gateway grant and terminal outcome
+ok 12 - claude_agent owned ACP cancel: actual artifact, gateway grant and terminal outcome
+  ---
+  duration_ms: 7783.045937
+  type: 'test'
+  ...
+# Subtest: native settings resolver excludes repository allow rules when sources are empty
+ok 13 - native settings resolver excludes repository allow rules when sources are empty
+  ---
+  duration_ms: 13.243961
+  type: 'test'
+  ...
+# Subtest: Claude Agent native Write allow observes the effect
+ok 14 - Claude Agent native Write allow observes the effect
+  ---
+  duration_ms: 212.645539
+  type: 'test'
+  ...
+# Claude Code runtime 2.1.302
+# Subtest: Claude Agent native Write deny observes the effect
+ok 15 - Claude Agent native Write deny observes the effect
+  ---
+  duration_ms: 185.480699
+  type: 'test'
+  ...
+# Subtest: Claude Agent native Bash deny observes the effect
+ok 16 - Claude Agent native Bash deny observes the effect
+  ---
+  duration_ms: 195.935192
+  type: 'test'
+  ...
+# Subtest: Claude Agent native WebFetch deny observes the effect
+ok 17 - Claude Agent native WebFetch deny observes the effect
+  ---
+  duration_ms: 186.966496
+  type: 'test'
+  ...
+# Subtest: Claude Agent native Read deny observes the effect
+ok 18 - Claude Agent native Read deny observes the effect
+  ---
+  duration_ms: 179.913348
+  type: 'test'
+  ...
+# Subtest: Codex App Server native write accept observes the effect
+ok 19 - Codex App Server native write accept observes the effect
+  ---
+  duration_ms: 193.30135
+  type: 'test'
+  ...
+# Codex App Server hearth-qualification/0.163.0 (Ubuntu 24.4.0; aarch64) unknown (hearth-qualification; 0.0.0)
+# Subtest: Codex App Server native write decline observes the effect
+ok 20 - Codex App Server native write decline observes the effect
+  ---
+  duration_ms: 108.922154
+  type: 'test'
+  ...
+# Subtest: Codex App Server native write cancel observes the effect
+ok 21 - Codex App Server native write cancel observes the effect
+  ---
+  duration_ms: 116.416928
+  type: 'test'
+  ...
+# Subtest: Codex App Server native network decline observes the effect
+ok 22 - Codex App Server native network decline observes the effect
+  ---
+  duration_ms: 116.014427
+  type: 'test'
+  ...
+1..22
+# tests 22
+# suites 0
+# pass 19
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 27219.524115

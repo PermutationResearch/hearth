@@ -1,0 +1,21 @@
+
+running 16 tests
+test accepted_unix_disconnect_stops_and_reaps_complete_unit ... ok
+test http::root_http_attests_exact_body_both_credentials_and_root_only_socket_mapping ... ok
+test http::root_http_refuses_workload_receipts_duplicate_credentials_and_ambiguous_framing ... ok
+test http::root_http_stop_joins_inflight_upstream_and_cannot_reuse_prior_epoch_socket ... ok
+test native::managed_native_mounts_anchor_fresh_state_and_root_injected_runtime_admission ... ok
+test native::owner_completion_receipt_and_transport_eof_follow_root_cleanup ... ok
+test native::refused_preexisting_unit_is_not_stopped_or_claimed_by_failed_launch ... ok
+test native::root_accepts_native_manifest_identity_separately_from_executable_pin ... ok
+test pid1_expiry_survives_root_daemon_death ... ok
+test receipts::authenticated_wire_checks_nonce_before_execution_and_retains_signed_cleanup ... ok
+test receipts::root_receipt_identity_requires_separate_private_key_and_never_falls_back ... ok
+test receipts::root_signed_admission_and_cleanup_remain_retrievable_after_daemon_restart ... ok
+test root_daemon_rejects_wrong_kernel_uid_and_json_uid_shortcut ... ok
+test root_restart_reconciles_active_unit_and_refuses_stale_launch ... ok
+test root_service_runs_person_and_reaps_setsid_descendants ... ok
+test signed_renewal_extends_pid1_and_bootstrap_deadlines ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.91s
+

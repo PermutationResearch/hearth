@@ -18,6 +18,7 @@ use super::routines::DEFAULT_TOKEN_BUDGET;
 use super::{
     NewThread, Origin, Threads, check_message, check_mode, check_verify, check_workdir, title_from,
 };
+use crate::audit::{self, Event, Outcome};
 use crate::authz::Action;
 use crate::hostrpc::HostRpc;
 use crate::principal::Principal;
@@ -46,6 +47,8 @@ pub struct NewTeammate {
     #[serde(default)]
     pub model: Option<String>,
     #[serde(default)]
+    pub provider: Option<String>,
+    #[serde(default)]
     pub mode: Option<String>,
     #[serde(default)]
     pub workdir: Option<String>,
@@ -62,6 +65,7 @@ pub struct TeammateChange {
     pub name: Option<String>,
     pub brief: Option<String>,
     pub model: Option<String>,
+    pub provider: Option<String>,
     pub mode: Option<String>,
     pub workdir: Option<String>,
     pub verify: Option<String>,
@@ -86,17 +90,29 @@ pub(super) struct Mate {
     pub machine: Uuid,
     pub brief: String,
     pub model: Option<String>,
+    pub provider: String,
     pub mode: String,
     pub workdir: String,
     pub verify: Option<String>,
     pub token_budget: i64,
     pub removed: bool,
+    pub requires_verify_review: bool,
 }
 
 const MATE: &str = "id, team_id, handle, name, machine_id, brief, model, mode, workdir, verify, \
-    token_budget, removed_at IS NOT NULL";
+    token_budget, removed_at IS NOT NULL, requires_verify_review, provider";
 
 impl Mate {
+    pub(super) fn require_reviewed_verify(&self) -> Result<()> {
+        if self.requires_verify_review {
+            return Err(Error::Denied(format!(
+                "a machine owner must review and explicitly save @{}'s verification command",
+                self.handle
+            )));
+        }
+        Ok(())
+    }
+
     fn from_row(r: &tokio_postgres::Row) -> Self {
         Self {
             id: r.get(0),
@@ -111,6 +127,8 @@ impl Mate {
             verify: r.get(9),
             token_budget: r.get(10),
             removed: r.get(11),
+            requires_verify_review: r.get(12),
+            provider: r.get(13),
         }
     }
 }
@@ -228,46 +246,61 @@ impl Threads {
         let name = check_name(new.name.as_deref().unwrap_or(&handle))?;
         check_brief(&new.brief)?;
         let model = self.check_mate_model(new.model.filter(|m| !m.is_empty()))?;
+        let provider = new.provider.unwrap_or_else(|| "builtin".into());
+        self.check_provider_selection(Some(&provider), model.as_deref(), machine.id)
+            .await?;
         let mode = new.mode.unwrap_or_else(|| "auto".into());
         check_mode(&mode)?;
-        let workdir = new.workdir.unwrap_or_else(|| "/root".into());
+        // `~`: each thread works in the home of the person it acts for.
+        let workdir = new.workdir.unwrap_or_else(|| "~".into());
         check_workdir(&workdir)?;
         let verify = new.verify.filter(|v| !v.is_empty());
         check_verify(verify.as_deref())?;
+        if verify.is_some() {
+            control
+                .require_on(who, Action::Configure, machine.team_id, machine.id)
+                .await?;
+        }
         let budget = check_budget(new.token_budget.unwrap_or(DEFAULT_TOKEN_BUDGET))?;
         let id = Uuid::new_v4();
-        let client = self.inner.pool.get().await?;
-        client
-            .execute(
-                "INSERT INTO teammates (id, team_id, handle, name, machine_id, brief, model, mode,
-                                        workdir, verify, token_budget, created_by)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
-                &[
-                    &id,
-                    &machine.team_id,
-                    &handle,
-                    &name,
-                    &machine.id,
-                    &new.brief,
-                    &model,
-                    &mode,
-                    &workdir,
-                    &verify,
-                    &budget,
-                    &user,
-                ],
-            )
-            .await
-            .map_err(|e| taken(e, &handle, &machine.name))?;
-        control
-            .record_ok(
-                who,
-                Action::CreateTeammate,
-                target.team,
-                Some(machine.id),
-                json!({"teammate": id, "handle": handle}),
-            )
-            .await?;
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        tx.execute(
+            "INSERT INTO teammates (id, team_id, handle, name, machine_id, brief, model, mode,
+                                        workdir, verify, token_budget, created_by, provider)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+            &[
+                &id,
+                &machine.team_id,
+                &handle,
+                &name,
+                &machine.id,
+                &new.brief,
+                &model,
+                &mode,
+                &workdir,
+                &verify,
+                &budget,
+                &user,
+                &provider,
+            ],
+        )
+        .await
+        .map_err(|e| taken(e, &handle, &machine.name))?;
+        audit::record(
+            &*tx,
+            Event {
+                actor: who,
+                action: Action::CreateTeammate.name(),
+                outcome: Outcome::Ok,
+                team: target.team,
+                machine: Some(machine.id),
+                host: target.host,
+                detail: json!({"teammate": id, "handle": handle, "verify": verify}),
+            },
+        )
+        .await?;
+        tx.commit().await?;
         detail(&**client, id).await
     }
 
@@ -279,9 +312,33 @@ impl Threads {
         handle: &str,
         change: TeammateChange,
     ) -> Result<Value> {
-        let mut m = self
+        let validate_selection = change.provider.is_some() || change.model.is_some();
+        let authorized = self
             .mate_for(control, who, team, handle, Action::UpdateTeammate)
             .await?;
+        let verify_changed = change.verify.is_some();
+        if verify_changed {
+            control
+                .require_on(who, Action::Configure, authorized.team, authorized.machine)
+                .await?;
+        }
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        // Read under the same lock as the update: an editor changing the brief
+        // must never restore a stale verification command set by an owner.
+        let row = tx
+            .query_one(
+                &format!("SELECT {MATE} FROM teammates WHERE id = $1 FOR UPDATE"),
+                &[&authorized.id],
+            )
+            .await?;
+        let mut m = Mate::from_row(&row);
+        if m.removed {
+            return Err(Error::NotFound(format!(
+                "teammate @{} was removed",
+                m.handle
+            )));
+        }
         if let Some(name) = &change.name {
             m.name = check_name(name)?;
         }
@@ -291,6 +348,13 @@ impl Threads {
         }
         if let Some(model) = change.model {
             m.model = self.check_mate_model(Some(model).filter(|m| !m.is_empty()))?;
+        }
+        if let Some(provider) = change.provider {
+            m.provider = provider;
+        }
+        if validate_selection {
+            self.check_provider_selection(Some(&m.provider), m.model.as_deref(), m.machine)
+                .await?;
         }
         if let Some(mode) = change.mode {
             check_mode(&mode)?;
@@ -304,15 +368,15 @@ impl Threads {
             let verify = Some(verify).filter(|v| !v.is_empty());
             check_verify(verify.as_deref())?;
             m.verify = verify;
+            m.requires_verify_review = false;
         }
         if let Some(budget) = change.token_budget {
             m.token_budget = check_budget(budget)?;
         }
-        let client = self.inner.pool.get().await?;
-        client
+        tx
             .execute(
                 "UPDATE teammates SET name = $2, brief = $3, model = $4, mode = $5, workdir = $6,
-                        verify = $7, token_budget = $8, updated_at = clock_timestamp()
+                        verify = $7, token_budget = $8, requires_verify_review = $9, provider = $10, updated_at = clock_timestamp()
                   WHERE id = $1",
                 &[
                     &m.id,
@@ -323,18 +387,18 @@ impl Threads {
                     &m.workdir,
                     &m.verify,
                     &m.token_budget,
+                    &m.requires_verify_review,
+                    &m.provider,
                 ],
             )
             .await?;
-        control
-            .record_ok(
-                who,
-                Action::UpdateTeammate,
-                Some(m.team),
-                Some(m.machine),
-                json!({"teammate": m.id, "handle": m.handle}),
-            )
-            .await?;
+        audit::record(&*tx, Event {
+            actor: who, action: Action::UpdateTeammate.name(), outcome: Outcome::Ok,
+            team: Some(m.team), machine: Some(m.machine), host: None,
+            detail: json!({"teammate": m.id, "handle": m.handle, "verify_changed": verify_changed,
+                "verify": if verify_changed { m.verify.as_deref() } else { None }}),
+        }).await?;
+        tx.commit().await?;
         detail(&**client, m.id).await
     }
 
@@ -415,6 +479,7 @@ impl Threads {
             .mate_for(control, who, team, handle, Action::AskTeammate)
             .await?;
         check_message(&ask.message)?;
+        m.require_reviewed_verify()?;
         let title = match ask.title.map(|t| t.trim().to_owned()) {
             Some(t) if t.is_empty() || t.chars().count() > 200 => {
                 return Err(Error::Invalid("a title has 1 to 200 characters".into()));
@@ -560,7 +625,7 @@ impl Threads {
                 turn_id: None,
             };
             match self
-                .start_as_teammate(control, &who, &m, new, Some(ask.id), None)
+                .start_as_teammate(control, &who, &m, new, Some(ask.id), None, &m.provider)
                 .await
             {
                 Ok(_) => {
@@ -645,6 +710,7 @@ impl Threads {
 
     /// Start a thread as the teammate's work, acting as `who`: on its home
     /// machine, with its brief and memory in the system prompt.
+    #[allow(clippy::too_many_arguments)]
     pub(super) async fn start_as_teammate<R: HostRpc>(
         &self,
         control: &Control<R>,
@@ -653,7 +719,9 @@ impl Threads {
         new: NewThread,
         ask: Option<i64>,
         routine_firing: Option<i64>,
+        provider: &str,
     ) -> Result<super::Thread> {
+        m.require_reviewed_verify()?;
         let client = self.inner.pool.get().await?;
         let names = client
             .query_opt(
@@ -668,7 +736,7 @@ impl Threads {
             preamble.push_str(&source_context(&**client, ask).await?);
         }
         drop(client);
-        self.create_from(
+        self.create_from_provider(
             control,
             who,
             &team,
@@ -680,6 +748,7 @@ impl Threads {
                 teammate_ask: ask,
                 preamble: Some(preamble),
             },
+            Some(provider),
         )
         .await
     }
@@ -691,7 +760,9 @@ impl Threads {
         for row in client
             .query(
                 &format!(
-                    "SELECT id, EXISTS (SELECT 1 FROM threads t WHERE t.teammate_ask_id = a.id)
+                    "SELECT id, EXISTS (SELECT 1 FROM threads t WHERE t.teammate_ask_id = a.id),
+                            EXISTS (SELECT 1 FROM threads t JOIN thread_events e ON e.thread_id = t.id
+                                     WHERE t.teammate_ask_id = a.id AND e.kind = 'user.message')
                        FROM teammate_asks a
                       WHERE state = 'starting'
                         AND started_at < clock_timestamp() - interval '{STARTING_TIMEOUT_SECS} seconds'"
@@ -700,13 +771,13 @@ impl Threads {
             )
             .await?
         {
-            let (id, made): (i64, bool) = (row.get(0), row.get(1));
-            set_state(
-                &self.inner.pool,
-                id,
-                if made { "started" } else { "queued" },
-                None,
-            )
+            let (id, made, accepted): (i64, bool, bool) = (row.get(0), row.get(1), row.get(2));
+            let (state, detail) = match (made, accepted) {
+                (false, _) => ("queued", None),
+                (true, true) => ("started", None),
+                (true, false) => ("failed", Some("reconciliation required: historical thread has no accepted initial message; original ask and history preserved")),
+            };
+            set_state(&self.inner.pool, id, state, detail)
             .await?;
         }
         Ok(())
@@ -835,8 +906,12 @@ impl Threads {
                 access
                     .allowed(&starter, &thread.team, &machine, Action::AskTeammate)
                     .await?;
+                drop(client);
+                let mut client = self.inner.pool.get().await?;
+                let tx = client.transaction().await?;
+                super::lock(&*tx, thread.id).await?;
                 let id = insert_ask(
-                    &**client,
+                    &*tx,
                     m.id,
                     thread.started_by,
                     message,
@@ -845,6 +920,7 @@ impl Threads {
                     "agent",
                 )
                 .await?;
+                tx.commit().await?;
                 drop(client);
                 access
                     .record(
@@ -1331,7 +1407,7 @@ async fn summary(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Resul
                 "SELECT t.id, t.handle, t.name, m.name, t.brief,
                         (SELECT count(*) FROM teammate_asks a
                           WHERE a.teammate_id = t.id AND a.state IN ('queued', 'starting')),
-                        c.id, c.title, c.state
+                        c.id, c.title, c.state, t.provider
                    FROM teammates t
                    LEFT JOIN machines m ON m.id = t.machine_id
                    LEFT JOIN LATERAL (
@@ -1352,6 +1428,7 @@ async fn summary(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Resul
         // None once the machine is deleted.
         "machine": r.get::<_, Option<String>>(3),
         "brief": r.get::<_, String>(4),
+        "provider": r.get::<_, String>(9),
         "waiting": r.get::<_, i64>(5),
         // `idle`, `working`, or `waiting` on a person (an approval or a budget).
         "status": match state.as_deref() {
@@ -1373,7 +1450,8 @@ async fn detail(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Result
     let r = client
         .query_one(
             "SELECT t.model, t.mode, t.workdir, t.verify, t.token_budget, u.email,
-                    extract(epoch FROM t.created_at)::bigint, extract(epoch FROM t.updated_at)::bigint
+                    extract(epoch FROM t.created_at)::bigint, extract(epoch FROM t.updated_at)::bigint,
+                    t.requires_verify_review
                FROM teammates t JOIN users u ON u.id = t.created_by WHERE t.id = $1",
             &[&id],
         )
@@ -1418,6 +1496,7 @@ async fn detail(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Result
         "created_by": r.get::<_, Option<String>>(5),
         "created_at_unix": r.get::<_, i64>(6),
         "updated_at_unix": r.get::<_, i64>(7),
+        "requires_verify_review": r.get::<_, bool>(8),
         "asks": asks,
         "work": work,
     });

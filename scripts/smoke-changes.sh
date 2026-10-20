@@ -48,8 +48,8 @@ reply() { # reply <text> [expect] [tool json ...]
 }
 GIT='git -c user.name=t -c user.email=t@example.test'
 {
-  # 1. a repository, made by a thread working in /root (not a repository)
-  reply "" "" "$(tool c1 bash "$(jq -nc --arg c "mkdir -p /root/repo && cd /root/repo && git init -q -b main && printf 'hello\n' > README.md && git add . && $GIT commit -qm first && git log --oneline" '{command: $c}')")"
+  # 1. a repository, made by a thread working in alice's home (not a repository)
+  reply "" "" "$(tool c1 bash "$(jq -nc --arg c "mkdir -p /home/alice/repo && cd /home/alice/repo && git init -q -b main && printf 'hello\n' > README.md && git add . && $GIT commit -qm first && git log --oneline" '{command: $c}')")"
   reply "made the repository" "first"
   # 2. a thread in the repository changes two files
   reply "" "" "$(tool c2 bash '{"command":"printf '"'"'x\n'"'"' >> README.md && echo new > new.txt"}')"
@@ -89,7 +89,7 @@ api() { curl -s -H "Authorization: Bearer $TOKEN" "$@"; }
 snapshot() { sql "SELECT payload FROM thread_events WHERE thread_id = '$1' AND kind = 'changes.snapshot' ORDER BY seq DESC LIMIT 1"; }
 on_machine() { as "$ALICE" ssh acme/dev -- "$@"; }
 diff_has() { jq -r "$1" <<<"$2" | grep -qxF -- "$3"; }        # diff_has <jq path> <json> <line>
-in_worktrees() { on_machine git -C /root/repo worktree list | grep -qF -- "$1"; }
+in_worktrees() { on_machine git -C /home/alice/repo worktree list | grep -qF -- "$1"; }
 not_in_worktrees() { ! in_worktrees "$1"; }
 
 as "$ALICE" machine create acme/dev --image nixos --mem-mib 1024 > /dev/null
@@ -99,11 +99,11 @@ as "$ALICE" machine share acme/dev bob@example.test --role viewer > /dev/null
 as "$ALICE" thread new acme/dev "make a repository" --attach > "$WORK/t1.out" 2> "$WORK/t1.err"
 T1=$(sed -n 's/^thread //p' "$WORK/t1.err")
 check "the thread made a repository on the NixOS machine" grep -q "made the repository" "$WORK/t1.out"
-check "its snapshot says /root is not a repository" test "$(snapshot "$T1")" = '{"repo": false}'
-FIRST=$(on_machine git -C /root/repo rev-parse HEAD)
+check "its snapshot says alice's home is not a repository" test "$(snapshot "$T1")" = '{"repo": false}'
+FIRST=$(on_machine git -C /home/alice/repo rev-parse HEAD)
 
 # --- 2. a thread in the repository: its changes are recorded --------------------------------
-as "$ALICE" thread new acme/dev "change two files" --workdir /root/repo --attach > "$WORK/t2.out" 2> "$WORK/t2.err"
+as "$ALICE" thread new acme/dev "change two files" --workdir /home/alice/repo --attach > "$WORK/t2.out" 2> "$WORK/t2.err"
 T2=$(sed -n 's/^thread //p' "$WORK/t2.err")
 s=$(snapshot "$T2")
 check "the run's snapshot is on main at the first commit" test "$(jq -r '.branch + " " + .head' <<<"$s")" = "main $FIRST"
@@ -112,7 +112,7 @@ check "its diff has the added line" diff_has .diff "$s" "+x"
 check "the snapshot was taken before the turn ended" test "$(sql "SELECT string_agg(kind, ',' ORDER BY seq) FROM thread_events WHERE thread_id = '$T2' AND seq >= (SELECT max(seq) - 2 FROM thread_events WHERE thread_id = '$T2')")" = "changes.snapshot,assistant.message,turn.completed"
 
 # --- an editor refreshes; a viewer cannot -------------------------------------------------------
-on_machine "printf 'later\n' >> /root/repo/README.md"
+on_machine "printf 'later\n' >> /home/alice/repo/README.md"
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $BOB_TOKEN" "$E2E_SERVER/api/v1/threads/$T2/changes")
 check "a viewer cannot take a snapshot ($code)" test "$code" = 403
 fresh=$(api -X POST "$E2E_SERVER/api/v1/threads/$T2/changes")
@@ -120,7 +120,7 @@ check "an editor's refresh sees the newer change" diff_has .payload.diff "$fresh
 check "and it is recorded as theirs" test "$(jq -r .actor_kind <<<"$fresh")" = user
 
 # --- 3. a subagent in its own worktree ------------------------------------------------------------
-as "$ALICE" thread new acme/dev "delegate the change" --workdir /root/repo --attach > "$WORK/t3.out" 2> "$WORK/t3.err"
+as "$ALICE" thread new acme/dev "delegate the change" --workdir /home/alice/repo --attach > "$WORK/t3.out" 2> "$WORK/t3.err"
 T3=$(sed -n 's/^thread //p' "$WORK/t3.err")
 check "the parent read the subagent's result" grep -q "the brancher committed y" "$WORK/t3.out"
 CHILD=$(sql "SELECT id FROM threads WHERE parent_thread_id = '$T3'")
@@ -145,7 +145,7 @@ for project in phone desktop; do
 done
 check "Playwright: the Changes panel and the worktree removal" test "$status" = 0
 check "the worktree is gone from git" not_in_worktrees "$WTPATH"
-check "the branch and its commit stay" test "$(on_machine git -C /root/repo log -1 --format=%s "$BRANCH")" = "add y"
+check "the branch and its commit stay" test "$(on_machine git -C /home/alice/repo log -1 --format=%s "$BRANCH")" = "add y"
 check "the removal is recorded as forced" test "$(sql "SELECT forced FROM machine_worktrees WHERE thread_id = '$CHILD'")" = t
 audit=$(as "$ALICE" team audit acme --limit 500)
 for action in thread.changes worktree.remove; do

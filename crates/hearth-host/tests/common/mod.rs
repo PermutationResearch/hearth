@@ -17,11 +17,15 @@ pub struct TempDir(pub PathBuf);
 
 impl TempDir {
     pub fn new() -> Self {
-        let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-        let path = std::env::temp_dir().join(format!("hearth-test-{}-{n}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
-        TempDir(path)
+        loop {
+            let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+            let path = std::env::temp_dir().join(format!("hearth-test-{}-{n}", std::process::id()));
+            match std::fs::create_dir(&path) {
+                Ok(()) => return TempDir(path),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => panic!("reserve test fixture: {e}"),
+            }
+        }
     }
 }
 
@@ -45,7 +49,8 @@ pub fn host_with_image(tmp: &TempDir) -> Host<FakeSys> {
             stop_timeout: Duration::from_secs(2),
         },
         fake,
-    );
+    )
+    .unsafe_direct_development();
     let kernel = tmp.0.join("vmlinux");
     std::fs::write(&kernel, b"kernel").unwrap();
     host.image_import(

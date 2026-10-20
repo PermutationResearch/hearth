@@ -1,0 +1,11 @@
+--- /tmp/hearth-p0-final-source-20261018/crates/hearth-control/Cargo.toml	2026-10-18 16:46:27
++++ /tmp/hearth-p0-ruzstd-source-20261018/crates/hearth-control/Cargo.toml	2026-10-18 19:50:57
+@@ -28,7 +28,7 @@
+ include_dir.workspace = true
+ hearth-optchat = { path = "../hearth-optchat" }
+ hearth-agent-core = { path = "../agent/core" }
+-ruzstd = "=0.8.3"
++ruzstd = "=0.9.1"
+ hearth-agent-transport = { path = "../agent/transport" }
+ hearth-agent-provider-http = { path = "../agent/provider-http" }
+ hearth-agent-tools = { path = "../agent/tools" }

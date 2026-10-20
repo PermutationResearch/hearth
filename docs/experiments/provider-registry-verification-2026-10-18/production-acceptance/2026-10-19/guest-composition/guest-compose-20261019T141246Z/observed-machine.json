@@ -1,0 +1,33 @@
+{
+  "accounts": {
+    "active": [
+      "hthprovider20261018"
+    ],
+    "homes_created": [
+      "hthprovider20261018"
+    ],
+    "locked": []
+  },
+  "cert_access": {
+    "principals": [],
+    "user_ca": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIxmRgA6U8VIsOv9MEEyq66sdg3RKDB7cCsMlZEcIL77 one-guest-fixture-ca"
+  },
+  "cloned_from": null,
+  "created_at_unix": 1792419173,
+  "dataset": "hearthnativecompose20261019/machines/m-202610190001",
+  "disk_gib": 3,
+  "guest_ip": "172.30.0.6",
+  "host_ip": "172.30.0.5",
+  "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHdas5wEjbs+j14J3gK10wFABUW7zQ6Zk9el2XeobcYy",
+  "image": "ubuntu",
+  "mac": "06:00:ac:1e:00:06",
+  "mem_mib": 1100,
+  "name": "m-202610190001",
+  "power": {
+    "pid": 2341899,
+    "state": "running"
+  },
+  "slot": 1,
+  "tap": "hth1",
+  "vcpus": 2
+}

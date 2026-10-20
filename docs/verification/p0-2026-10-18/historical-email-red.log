@@ -1,0 +1,32 @@
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /tmp/hearth-p0-20261018/historical-email-red/crates/hearth-host/Cargo.toml
+workspace: /tmp/hearth-p0-20261018/historical-email-red/Cargo.toml
+   Compiling hearth-control v0.1.0 (/tmp/hearth-p0-20261018/historical-email-red/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 24.11s
+     Running tests/p0_auth.rs (/home/cno.guest/hearth-target/release/deps/p0_auth-b069e9879a9d71a8)
+
+running 2 tests
+test historical_email_cannot_resolve_a_recipient_until_verified_login ... FAILED
+test historical_email_is_hidden_from_existing_session_until_verified_login ... FAILED
+
+failures:
+
+---- historical_email_cannot_resolve_a_recipient_until_verified_login stdout ----
+
+thread 'historical_email_cannot_resolve_a_recipient_until_verified_login' (115618) panicked at crates/hearth-control/tests/p0_auth.rs:166:5:
+an address persisted without verification provenance cannot resolve a permission recipient
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- historical_email_is_hidden_from_existing_session_until_verified_login stdout ----
+
+thread 'historical_email_is_hidden_from_existing_session_until_verified_login' (115672) panicked at crates/hearth-control/tests/p0_auth.rs:217:5:
+an existing session must not present an address without verification provenance as trusted: {"login":"historical-session","teams":[],"user":{"display_name":null,"email":"historical-session@example.test","id":"1b3a8a7c-7743-43fd-83db-70efd50e7783","instance_admin":false,"issuer":"https://idp.test"}}
+
+
+failures:
+    historical_email_cannot_resolve_a_recipient_until_verified_login
+    historical_email_is_hidden_from_existing_session_until_verified_login
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 2 filtered out; finished in 1.27s
+
+error: test failed, to rerun pass `-p hearth-control --test p0_auth`

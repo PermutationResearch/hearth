@@ -10,6 +10,11 @@ use crate::{Error, Result, bail};
 
 impl<S: Sys> Host<S> {
     pub(super) fn rollback_create(&self, name: &str, cloned: bool, original: Error) -> Error {
+        if let Err(incomplete) = self.require_complete_filesystem() {
+            return Error::msg(format!(
+                "{original}; {incomplete}; retaining dataset and state"
+            ));
+        }
         let mut failures = Vec::new();
         if cloned {
             let dataset = self.machine_dataset(name);

@@ -1,0 +1,7 @@
+
+running 2 tests
+test completion_tests::ordinary_exit_codes_preserve_completed_command_results ... ok
+test completion_tests::a_missing_exit_status_requires_reconciliation_after_remote_work_started ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

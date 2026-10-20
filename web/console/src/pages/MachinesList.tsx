@@ -1,12 +1,14 @@
+import { ArrowUpRight, Box, Clock3, Server } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
 import { StateBadge } from "../components/StateBadge";
-import { minutes, size, sshHost } from "../format";
+import { minutes, sshHost } from "../format";
 import { useMachines, useMe } from "../queries";
 import { CreateMachineDialog } from "./CreateMachineDialog";
 import { PowerButton } from "./PowerButton";
-import { TableWrap } from "../components/TableWrap";
+import { MachineResources } from "../components/MachineResources";
+import { STROKE } from "../components/Glyphs";
 
 export function MachinesList() {
   const { team = "" } = useParams();
@@ -16,9 +18,10 @@ export function MachinesList() {
   const membership = me.data?.teams.find((t) => t.slug === team);
 
   return (
-    <>
+    <div className="machine-dashboard machine-list-page">
       <div className="page-head">
         <div>
+          <p className="machine-eyebrow">Your workspace</p>
           <h1>Machines</h1>
           <p className="sub">{membership ? membership.name : team}</p>
         </div>
@@ -38,47 +41,46 @@ export function MachinesList() {
         </section>
       )}
       {machines.data && machines.data.length > 0 && (
-        <TableWrap label="Machines">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">State</th>
-                <th scope="col">Size</th>
-                <th scope="col">Image</th>
-                <th scope="col">Idle stop</th>
-                <th scope="col">Your role</th>
-                <th scope="col">
-                  <span className="visually-hidden">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {machines.data.map((m) => (
-                <tr key={m.id}>
-                  <td>
-                    <Link to={`/machines/${encodeURIComponent(team)}/${encodeURIComponent(m.name)}`} className="mono">
-                      {m.name}
-                    </Link>
-                    <div className="dim mono small">{sshHost(team, m.name)}</div>
-                  </td>
-                  <td>
+        <>
+          <p className="machine-list-summary">
+            {machines.data.length} {machines.data.length === 1 ? "machine" : "machines"}
+            <span aria-hidden="true"> · </span>
+            {machines.data.filter((m) => m.state === "running").length} running
+            <span className="dim"> · Resources show configured capacity, not live usage.</span>
+          </p>
+          <ul className="machine-card-grid" aria-label="Machines">
+            {machines.data.map((m) => (
+              <li key={m.id}>
+                <article className="machine-card" aria-labelledby={`machine-${m.id}`}>
+                  <header className="machine-card-head">
+                    <span className="machine-emblem"><Server size={20} strokeWidth={STROKE} aria-hidden="true" /></span>
+                    <div className="machine-card-name">
+                      <h2 id={`machine-${m.id}`}>
+                        <Link to={`/machines/${encodeURIComponent(team)}/${encodeURIComponent(m.name)}`}>{m.name}</Link>
+                      </h2>
+                      <p className="dim mono small">{sshHost(team, m.name)}</p>
+                    </div>
                     <StateBadge machine={m} />
-                  </td>
-                  <td className="nowrap">{size(m)}</td>
-                  <td className="mono">{m.image}</td>
-                  <td className="nowrap">{minutes(m.idle_stop_minutes)}</td>
-                  <td>{m.my_role ?? "—"}</td>
-                  <td className="actions">
+                  </header>
+                  <MachineResources machine={m} compact />
+                  <dl className="machine-card-details">
+                    <div><dt><Box size={14} strokeWidth={STROKE} aria-hidden="true" /> Image</dt><dd>{m.image}</dd></div>
+                    <div><dt><Clock3 size={14} strokeWidth={STROKE} aria-hidden="true" /> Idle stop</dt><dd>{minutes(m.idle_stop_minutes)}</dd></div>
+                    <div><dt>Your role</dt><dd>{m.my_role ?? "—"}</dd></div>
+                  </dl>
+                  <footer className="machine-card-actions">
+                    <Link className="machine-open" to={`/machines/${encodeURIComponent(team)}/${encodeURIComponent(m.name)}`} aria-label={`Open ${m.name}`}>
+                      Open machine <ArrowUpRight size={16} strokeWidth={STROKE} aria-hidden="true" />
+                    </Link>
                     <PowerButton team={team} machine={m} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableWrap>
+                  </footer>
+                </article>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       <CreateMachineDialog team={team} open={creating} onClose={() => setCreating(false)} />
-    </>
+    </div>
   );
 }

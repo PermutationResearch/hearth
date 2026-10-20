@@ -1,0 +1,13 @@
+bundle compressed bytes fed 67108864
+bundle compressed bytes fed 134217728
+bundle compressed bytes fed 201326592
+bundle compressed bytes fed 268435456
+bundle compressed bytes fed 335544320
+Traceback (most recent call last):
+  File "/home/cno.guest/hearth-native-guest-compose-20261019T052000Z/hearth-native-guest-compose.py", line 122, in <module>
+    capacity()
+  File "/home/cno.guest/hearth-native-guest-compose-20261019T052000Z/hearth-native-guest-compose.py", line 46, in capacity
+    assert not (candidate/'abort-capacity').exists(),'Mac capacity monitor requested teardown'
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Mac capacity monitor requested teardown
+{"evidence": "/home/cno.guest/hearth-native-guest-compose-20261019T052000Z/guest-compose-20261019T141600Z", "atUtc": "2026-10-19T14:17:51.310350+00:00", "error": "AssertionError: Mac capacity monitor requested teardown", "cleanupErrors": [], "ownedStageRemoved": true, "ownedPoolAbsent": true, "remainingVmm": "", "remainingTaps": [], "outerFixtureIdentityNeverCreated": true, "ownedTestDatabaseAbsent": null, "certificateScope": null, "commitReleaseNativeEnablementBlocked": true, "nixBlocked": true}

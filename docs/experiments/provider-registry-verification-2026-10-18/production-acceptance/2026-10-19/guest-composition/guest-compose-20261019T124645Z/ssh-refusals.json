@@ -1,0 +1,22 @@
+[
+  {
+    "case": "alternate-command",
+    "exit": 126,
+    "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "case": "expired",
+    "exit": 255,
+    "stderrSha256": "fd7a8d6e06afae716a7e4c7a5c08ffd64c3724688a575bf799afd30452753053"
+  },
+  {
+    "case": "wrong-machine",
+    "exit": 255,
+    "stderrSha256": "fd7a8d6e06afae716a7e4c7a5c08ffd64c3724688a575bf799afd30452753053"
+  },
+  {
+    "case": "wrong-login",
+    "exit": 255,
+    "stderrSha256": "76a44dbd7516c0655b31a0e387ee47d8757c99f6b8fe616c461c582951f34bc7"
+  }
+]

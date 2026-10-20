@@ -1,0 +1,56 @@
+   Compiling hearth-agent-context v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-red/source/crates/agent/context)
+   Compiling hearth-agent-core v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-red/source/crates/agent/core)
+   Compiling hearth-agent-tools v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-red/source/crates/agent/tools)
+   Compiling hearth-agent-transport v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-red/source/crates/agent/transport)
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-red/source/crates/hearth-control)
+   Compiling hearth-agent-provider-http v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-red/source/crates/agent/provider-http)
+   Compiling hearth-guest-session v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-red/source/crates/hearth-guest-session)
+   Compiling hearth-provider-registry v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-red/source/crates/hearth-provider-registry)
+   Compiling hearth-acp-client v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-red/source/crates/hearth-acp-client)
+   Compiling hearth-optchat v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-red/source/crates/hearth-optchat)
+   Compiling hearth-testmodel v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-red/source/crates/hearth-testmodel)
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-red/source/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 37.50s
+     Running tests/usage_accounting.rs (/home/cno.guest/hearth-target/release/deps/usage_accounting-68c722d92cf4862d)
+
+running 7 tests
+test a_counter_outside_the_signed_ledger_range_is_rejected ... 
+thread 'a_counter_outside_the_signed_ledger_range_is_rejected' (7306) panicked at crates/hearth-control/tests/usage_accounting.rs:62:5:
+malformed usage was accepted: counter exceeds i64: Ok(Reply { text: "answer", tool_calls: [], usage: Usage { input_tokens: Some(9223372036854775807), output_tokens: Some(0), cache_read_tokens: Some(0), cache_write_tokens: Some(0), total_tokens: 9223372036854775807, cost_micros: Some(9223372036854775807) }, truncated: false })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test a_price_product_outside_the_ledger_range_is_not_a_saturated_bill ... 
+thread 'a_price_product_outside_the_ledger_range_is_not_a_saturated_bill' (7307) panicked at crates/hearth-control/tests/usage_accounting.rs:62:5:
+malformed usage was accepted: price product overflow: Ok(Reply { text: "answer", tool_calls: [], usage: Usage { input_tokens: Some(4611686018427387903), output_tokens: Some(0), cache_read_tokens: Some(0), cache_write_tokens: Some(0), total_tokens: 4611686018427387903, cost_micros: Some(9223372036854775807) }, truncated: false })
+FAILED
+test cached_openai_input_cannot_exceed_the_reported_total_input ... 
+thread 'cached_openai_input_cannot_exceed_the_reported_total_input' (7308) panicked at crates/hearth-control/tests/usage_accounting.rs:62:5:
+malformed usage was accepted: contradictory cache classes: Ok(Reply { text: "answer", tool_calls: [], usage: Usage { input_tokens: Some(1), output_tokens: Some(0), cache_read_tokens: Some(2), cache_write_tokens: Some(0), total_tokens: 1, cost_micros: Some(1) }, truncated: false })
+FAILED
+test derived_token_totals_cannot_wrap_or_panic ... 
+thread 'derived_token_totals_cannot_wrap_or_panic' (7309) panicked at crates/hearth-control/tests/usage_accounting.rs:62:5:
+malformed usage was accepted: derived total exceeds i64: Ok(Reply { text: "answer", tool_calls: [], usage: Usage { input_tokens: Some(9223372036854775807), output_tokens: Some(1), cache_read_tokens: Some(0), cache_write_tokens: Some(0), total_tokens: -9223372036854775808, cost_micros: Some(9223372036854775807) }, truncated: false })
+FAILED
+test invalid_operator_prices_are_rejected_during_configuration ... 
+thread 'invalid_operator_prices_are_rejected_during_configuration' (7310) panicked at crates/hearth-control/tests/usage_accounting.rs:178:13:
+invalid model price accepted: field=0, value=-1
+FAILED
+test malformed_usage_cannot_admit_a_tool_or_fabricate_a_ledger_charge ... 
+thread 'malformed_usage_cannot_admit_a_tool_or_fabricate_a_ledger_charge' (7311) panicked at crates/hearth-control/tests/usage_accounting.rs:213:5:
+the rejected usage needs a durable error: [("thread.created", Object {"mode": String("auto"), "model": String("chat"), "provider": String("builtin"), "provider_binding": Object {"digest": String("sha256:9a0425bed84e9ac5bf1215a69699b38b2f37c687adc268384545140f6a9f44a0"), "snapshot": Object {"descriptor": Object {"adapter_version": Null, "artifact": Object {"kind": String("embedded"), "version": String("0.1.0")}, "configuration_schema": String("hearth-provider-config-v1:no-user-launch-configuration"), "deployment": Object {"state": String("available")}, "display_name": String("Hearth"), "execution": String("builtin"), "id": String("builtin"), "last_successful_probe": Null, "model_apis": Array [String("openai_responses"), String("openai_chat_completions"), String("anthropic_messages")], "platforms": Array [Object {"architecture": String("aarch64"), "os": String("linux")}, Object {"architecture": String("x86_64"), "os": String("linux")}], "policy_profile_digest": String("sha256:3b281264065758c273024df0fd5e184283538b7f43d4fbf5ddeefc78de1df2d5"), "protocol_version": Null, "qualified_capabilities": Array [String("text_prompt"), String("stream_text"), String("tool_lifecycle"), String("permission_requests"), String("file_read"), String("file_write"), String("terminal"), String("cancel"), String("model_selection")], "vendor_version": Null}, "effective_capabilities": Array [String("text_prompt"), String("stream_text"), String("tool_lifecycle"), String("permission_requests"), String("file_read"), String("file_write"), String("terminal"), String("cancel"), String("model_selection")], "model_api": String("openai_chat_completions"), "model_route": String("chat"), "platform": Object {"architecture": String("aarch64"), "os": String("linux")}, "policy": Object {"allowed": Array [String("text_prompt"), String("stream_text"), String("tool_lifecycle"), String("permission_requests"), String("file_read"), String("file_write"), String("terminal"), String("cancel"), String("load_session"), String("native_checkpoint"), String("model_selection"), String("config_options")], "revision": String("hearth-thread-policy-v1")}, "registry_version": Number(1), "version": Number(1)}}, "title": String("do the work"), "token_budget": Null, "verify": Null, "workdir": String("/tmp/hearth-control-test-7305-7/work")}), ("user.message", Object {"text": String("do the work")}), ("turn.started", Object {"memory_messages": Number(0), "model": String("chat"), "view_bytes": Number(14), "view_lines": Number(0), "view_parts": Array [], "view_sha256": String("807fba0bd773cb6717e5e484a7e6a6d0d238ceb81596b21f4b30c48c10ee9fb5")}), ("context.request", Object {"capacity": Number(32000), "categories": Object {"memory": Number(4), "messages": Number(20), "skills": Null, "system": Number(511), "tools": Number(2546)}, "compaction_policy": String("Memory-tree summarization between turns; no token-window auto-compaction threshold configured."), "compaction_threshold": Null, "input_estimate": Number(3081), "input_includes_cache": Bool(true), "model": String("chat"), "model_call": Number(1), "output_reserve": Null, "source": String("Estimate: serialized request UTF-8 bytes / 4. Provider tokenizer/framing not measured.")}), ("turn.failed", Object {"error": String("internal: database: db error")})]
+FAILED
+test valid_cache_counts_keep_protocol_specific_prices_and_totals ... ok
+
+failures:
+
+failures:
+    a_counter_outside_the_signed_ledger_range_is_rejected
+    a_price_product_outside_the_ledger_range_is_not_a_saturated_bill
+    cached_openai_input_cannot_exceed_the_reported_total_input
+    derived_token_totals_cannot_wrap_or_panic
+    invalid_operator_prices_are_rejected_during_configuration
+    malformed_usage_cannot_admit_a_tool_or_fabricate_a_ledger_charge
+
+test result: FAILED. 1 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+
+error: test failed, to rerun pass `-p hearth-control --test usage_accounting`

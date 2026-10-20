@@ -64,6 +64,7 @@ mod tests {
                 reasoning: Vec::new(),
                 usage: Default::default(),
                 output_truncated: false,
+                output_stop: None,
             }))
         }
     }

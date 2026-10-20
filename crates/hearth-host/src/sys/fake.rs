@@ -1,5 +1,5 @@
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::net::SocketAddr;
 use std::path::Path;
@@ -14,15 +14,24 @@ use crate::{Result, bail};
 pub struct FakeSys {
     calls: RefCell<Vec<String>>,
     alive: RefCell<HashMap<u32, bool>>,
+    markers: RefCell<HashMap<u32, String>>,
+    volumes: RefCell<HashMap<String, u64>>,
+    taps: RefCell<HashSet<String>>,
+    filters: RefCell<HashSet<String>>,
     next_pid: Cell<u32>,
     counter: Cell<u32>,
     failures: RefCell<Vec<(String, String, u32)>>,
     outputs: RefCell<HashMap<String, String>>,
     guest_ignores_poweroff: Cell<bool>,
     boot_fails: Cell<bool>,
+    boot_epoch: Cell<u32>,
 }
 
 impl FakeSys {
+    /// Simulate a host reboot for explicit incomplete-helper recovery tests.
+    pub fn simulate_reboot(&self) {
+        self.boot_epoch.set(self.boot_epoch.get() + 1);
+    }
     pub fn new() -> Self {
         let fake = FakeSys::default();
         fake.next_pid.set(1000);
@@ -93,10 +102,14 @@ impl FakeSys {
             }
             "ssh-keygen" => {
                 let path = arg_after(args, "-f").expect("ssh-keygen needs -f");
-                fs::write(path, "fake private key\n")?;
+                fs::write(
+                    path,
+                    "-----BEGIN OPENSSH PRIVATE KEY-----\nQUFBQUFB\n-----END OPENSSH PRIVATE KEY-----\n",
+                )?;
+                let n = self.next_id();
                 fs::write(
                     format!("{path}.pub"),
-                    "ssh-ed25519 AAAAfakeoperator hearth\n",
+                    format!("ssh-ed25519 AAAAFakeGeneratedTestKeyMaterial{n} hearth\n"),
                 )?;
             }
             "ssh" if args.contains(&"poweroff") && !self.guest_ignores_poweroff.get() => {
@@ -125,6 +138,50 @@ fn arg_after<'a>(args: &[&'a str], flag: &str) -> Option<&'a str> {
 }
 
 impl Sys for FakeSys {
+    fn boot_id(&self) -> Result<String> {
+        Ok(format!("fixture-boot-{}", self.boot_epoch.get()))
+    }
+
+    fn validate_filesystem(
+        &self,
+        _config: Option<&crate::filesystem::FilesystemConfig>,
+    ) -> Result<()> {
+        Ok(())
+    }
+
+    fn reconcile_filesystem(
+        &self,
+        _config: Option<&crate::filesystem::FilesystemConfig>,
+        request: &crate::filesystem::Request,
+        _workspace: &Path,
+        fixture_root: &Path,
+    ) -> Result<crate::filesystem::Reply> {
+        use crate::filesystem::{Operation, Reply};
+        request.validate()?;
+        let dev = request
+            .device
+            .to_str()
+            .ok_or_else(|| crate::Error::msg("invalid fixture device"))?;
+        let out = self.run("guestfs", &[request.action(), dev])?;
+        if !out.success() {
+            bail!("filesystem helper failed: {}", out.stderr.trim());
+        }
+        let reply = match &request.operation {
+            Operation::Grow {} | Operation::ImportSquashfs { .. } => Reply::Done,
+            operation => {
+                fs::create_dir_all(fixture_root)?;
+                crate::filesystem::worker::apply(fixture_root, operation, &|p, u, g| {
+                    self.chown(p, u, g)
+                })?
+            }
+        };
+        let out = self.run("guestfs", &["complete", dev])?;
+        if !out.success() {
+            bail!("filesystem helper completion failed: {}", out.stderr.trim());
+        }
+        Ok(reply)
+    }
+
     fn run(&self, program: &str, args: &[&str]) -> Result<Output> {
         let line = std::iter::once(program)
             .chain(args.iter().copied())
@@ -146,6 +203,67 @@ impl Sys for FakeSys {
         }
         drop(failures);
 
+        if program == "zfs" {
+            let dataset = *args.last().unwrap_or(&"");
+            match args.first().copied() {
+                Some("create") => {
+                    if let Some(size) = arg_after(args, "-V") {
+                        let gib: u64 = size.trim_end_matches('G').parse().unwrap();
+                        self.volumes.borrow_mut().insert(dataset.into(), gib << 30);
+                    }
+                }
+                Some("clone") => {
+                    let origin = args[1].split('@').next().unwrap();
+                    let size = self
+                        .volumes
+                        .borrow()
+                        .get(origin)
+                        .copied()
+                        .unwrap_or(2 << 30);
+                    self.volumes.borrow_mut().insert(dataset.into(), size);
+                }
+                Some("set") if args[1].starts_with("volsize=") => {
+                    let gib: u64 = args[1]
+                        .trim_start_matches("volsize=")
+                        .trim_end_matches('G')
+                        .parse()
+                        .unwrap();
+                    self.volumes.borrow_mut().insert(dataset.into(), gib << 30);
+                }
+                _ => {}
+            }
+        }
+        let mut network_output = None;
+        if program == "ip" {
+            if args.starts_with(&["tuntap", "add", "dev"]) {
+                self.taps.borrow_mut().insert(args[3].to_string());
+            } else if args.starts_with(&["link", "del"]) {
+                self.taps.borrow_mut().remove(args[2]);
+            } else if args == ["-j", "link", "show"] {
+                network_output = Some(serde_json::to_string(
+                    &self
+                        .taps
+                        .borrow()
+                        .iter()
+                        .map(|tap| serde_json::json!({"ifname":tap}))
+                        .collect::<Vec<_>>(),
+                )?);
+            }
+        }
+        if program == "nft" {
+            if args.first() == Some(&"-f") {
+                let batch = fs::read_to_string(args[1])?;
+                for line in batch.lines() {
+                    if let Some(name) = line.strip_prefix("add table inet ") {
+                        self.filters.borrow_mut().insert(name.into());
+                    }
+                }
+            } else if args.starts_with(&["delete", "table", "inet"]) {
+                self.filters.borrow_mut().remove(args[3]);
+            } else if args == ["-j", "list", "tables"] {
+                network_output = Some(serde_json::json!({"nftables":self.filters.borrow().iter().map(|name|serde_json::json!({"table":{"family":"inet","name":name}})).collect::<Vec<_>>()}).to_string());
+            }
+        }
         self.simulate(program, args)?;
         let stdout = self
             .outputs
@@ -154,6 +272,24 @@ impl Sys for FakeSys {
             .find(|(prefix, _)| line.starts_with(prefix.as_str()))
             .map(|(_, out)| out.clone())
             .unwrap_or_default();
+        let stdout = if stdout.is_empty()
+            && let Some(output) = network_output
+        {
+            output
+        } else if stdout.is_empty()
+            && program == "zfs"
+            && args.first() == Some(&"get")
+            && args.contains(&"volsize")
+        {
+            self.volumes
+                .borrow()
+                .get(*args.last().unwrap())
+                .copied()
+                .unwrap_or(2 << 30)
+                .to_string()
+        } else {
+            stdout
+        };
         Ok(Output {
             code: 0,
             stdout,
@@ -164,7 +300,7 @@ impl Sys for FakeSys {
     fn spawn_firecracker(
         &self,
         _bin: &Path,
-        _api: &Path,
+        api: &Path,
         config: &Path,
         _log: &Path,
     ) -> Result<u32> {
@@ -174,11 +310,81 @@ impl Sys for FakeSys {
             .borrow_mut()
             .push(format!("spawn firecracker {}", config.display()));
         self.alive.borrow_mut().insert(pid, true);
+        self.markers
+            .borrow_mut()
+            .insert(pid, api.display().to_string());
         Ok(pid)
     }
 
-    fn process_alive(&self, pid: u32, _marker: &str) -> bool {
+    fn validate_jailer(&self, config: &crate::jail::JailConfig, _firecracker: &Path) -> Result<()> {
+        let out = self.run("jail-validate", &[config.base.to_str().unwrap()])?;
+        if !out.success() {
+            bail!("jailer validation failed: {}", out.stderr.trim());
+        }
+        Ok(())
+    }
+    fn jail_quiescent(
+        &self,
+        _config: &crate::jail::JailConfig,
+        _firecracker: &Path,
+        id: &str,
+    ) -> Result<()> {
+        let out = self.run("jail-quiescent", &[id])?;
+        if !out.success() {
+            bail!(
+                "jail process/mount reconciliation failed: {}",
+                out.stderr.trim()
+            );
+        }
+        Ok(())
+    }
+    fn stage_block_device(&self, _source: &Path, target: &Path, uid: u32, gid: u32) -> Result<()> {
+        let out = self.run("jail-device", &[target.to_str().unwrap()])?;
+        if !out.success() {
+            bail!("jailed device staging failed: {}", out.stderr.trim());
+        }
+        fs::write(target, b"block device fixture")?;
+        self.chown(target, uid, gid)
+    }
+    fn cleanup_jail_cgroup(&self, _config: &crate::jail::JailConfig, id: &str) -> Result<()> {
+        let out = self.run("jail-cgroup-remove", &[id])?;
+        if !out.success() {
+            bail!("jail cgroup cleanup failed: {}", out.stderr.trim());
+        }
+        Ok(())
+    }
+    fn spawn_jailed(&self, launch: &crate::jail::JailedLaunch, _log: &Path) -> Result<u32> {
+        let out = self.run(
+            "jailer",
+            &launch.argv().iter().map(String::as_str).collect::<Vec<_>>(),
+        )?;
+        if !out.success() {
+            bail!("jailed launch failed: {}", out.stderr.trim());
+        }
+        let pid = self.next_pid.get() + 1;
+        self.next_pid.set(pid);
+        self.alive.borrow_mut().insert(pid, true);
+        self.markers
+            .borrow_mut()
+            .insert(pid, launch.api_socket.display().to_string());
+        Ok(pid)
+    }
+
+    fn process_alive(&self, pid: u32, marker: &str) -> bool {
         self.alive.borrow().get(&pid).copied().unwrap_or(false)
+            && self.markers.borrow().get(&pid).is_some_and(|m| m == marker)
+    }
+
+    fn matching_processes(&self, marker: &str) -> Result<Vec<u32>> {
+        Ok(self
+            .running_pids()
+            .into_iter()
+            .filter(|pid| self.process_alive(*pid, marker))
+            .collect())
+    }
+
+    fn run_bounded(&self, program: &str, args: &[&str], _timeout: Duration) -> Result<Output> {
+        self.run(program, args)
     }
 
     fn wait_for_path(&self, _path: &Path, _timeout: Duration) -> Result<()> {
@@ -196,5 +402,13 @@ impl Sys for FakeSys {
 
     fn random_hex(&self, bytes: usize) -> Result<String> {
         Ok(format!("{:0width$x}", self.next_id(), width = bytes * 2))
+    }
+
+    /// Recorded, not performed: tests run without root.
+    fn chown(&self, path: &Path, uid: u32, gid: u32) -> Result<()> {
+        self.calls
+            .borrow_mut()
+            .push(format!("chown {uid}:{gid} {}", path.display()));
+        Ok(())
     }
 }

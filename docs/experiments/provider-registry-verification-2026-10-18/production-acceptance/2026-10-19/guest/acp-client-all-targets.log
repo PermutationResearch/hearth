@@ -1,0 +1,27 @@
+   Compiling hearth-acp-client v0.1.0 (/home/cno.guest/hearth-native-acceptance-20261019T041602Z/crates/hearth-acp-client)
+    Finished `release` profile [optimized] target(s) in 4.46s
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/release/deps/hearth_acp_client-edb15bf79ba05b49)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/protocol.rs (/home/cno.guest/hearth-target/release/deps/protocol-04f23a8e76cdd6d2)
+
+running 13 tests
+test cancel_denies_pending_permission_and_rejects_late_policy ... ok
+test captured_official_sdk_fixture_matches_wire ... ok
+test duplex_permission_and_update_continue_while_prompt_is_pending ... ok
+test duplicate_reply_is_rejected_after_completed_request ... ok
+test expired_permission_terminates_prompt_and_joins ... ok
+test full_event_queue_closes_instead_of_blocking_callbacks ... ok
+test malformed_envelope_is_rejected ... ok
+test oversized_unterminated_frame_is_bounded ... ok
+test shutdown_joins_even_with_stalled_peer ... ok
+test stalled_request_times_out_and_join_completes ... ok
+test unknown_response_fails_closed ... ok
+test unsolicited_wrong_session_fails_closed ... ok
+test wrong_session_during_live_prompt_fails_closed ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+

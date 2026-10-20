@@ -1,8 +1,8 @@
 use std::str::FromStr;
 
-use deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
+use deadpool_postgres::{Hook, HookError, Manager, ManagerConfig, Pool, RecyclingMethod};
 use sha2::{Digest, Sha256};
-use tokio_postgres::{Client, NoTls};
+use tokio_postgres::{Client, GenericClient, NoTls};
 
 use crate::{Error, Result};
 
@@ -92,6 +92,112 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "renders",
         sql: include_str!("../migrations/0014_renders.sql"),
     },
+    Migration {
+        version: 15,
+        name: "people_accounts",
+        sql: include_str!("../migrations/0015_people_accounts.sql"),
+    },
+    Migration {
+        version: 16,
+        name: "legacy_root_threads",
+        sql: include_str!("../migrations/0016_legacy_root_threads.sql"),
+    },
+    Migration {
+        version: 17,
+        name: "verify_review",
+        sql: include_str!("../migrations/0017_verify_review.sql"),
+    },
+    Migration {
+        version: 18,
+        name: "provider_bindings",
+        sql: include_str!("../migrations/0018_provider_bindings.sql"),
+    },
+    Migration {
+        version: 19,
+        name: "provider_runtime_sessions",
+        sql: include_str!("../migrations/0019_provider_runtime_sessions.sql"),
+    },
+    Migration {
+        version: 20,
+        name: "gateway_accounting",
+        sql: include_str!("../migrations/0020_gateway_accounting.sql"),
+    },
+    Migration {
+        version: 21,
+        name: "gateway_grants",
+        sql: include_str!("../migrations/0021_gateway_grants.sql"),
+    },
+    Migration {
+        version: 22,
+        name: "warfare_keys",
+        sql: include_str!("../migrations/0022_warfare_keys.sql"),
+    },
+    Migration {
+        version: 23,
+        name: "verified_emails",
+        sql: include_str!("../migrations/0023_verified_emails.sql"),
+    },
+    Migration {
+        version: 24,
+        name: "provider_native_lifecycle",
+        sql: include_str!("../migrations/0024_provider_native_lifecycle.sql"),
+    },
+    Migration {
+        version: 25,
+        name: "thread_provider_state",
+        sql: include_str!("../migrations/0025_thread_provider_state.sql"),
+    },
+    Migration {
+        version: 26,
+        name: "worktree_removals",
+        sql: include_str!("../migrations/0026_worktree_removals.sql"),
+    },
+    Migration {
+        version: 27,
+        name: "integrity_chain",
+        sql: include_str!("../migrations/0027_integrity_chain.sql"),
+    },
+    Migration {
+        version: 28,
+        name: "placement_and_quotas",
+        sql: include_str!("../migrations/0028_placement_and_quotas.sql"),
+    },
+    Migration {
+        version: 29,
+        name: "multi_instance",
+        sql: include_str!("../migrations/0029_multi_instance.sql"),
+    },
+    Migration {
+        version: 30,
+        name: "durable_refs",
+        sql: include_str!("../migrations/0030_durable_refs.sql"),
+    },
+    Migration {
+        version: 31,
+        name: "usage_samples",
+        sql: include_str!("../migrations/0031_usage_samples.sql"),
+    },
+    Migration {
+        version: 32,
+        name: "memory_provenance",
+        sql: include_str!("../migrations/0032_memory_provenance.sql"),
+    },
+];
+
+/// The role a serving control plane can act as (`database_role` in the
+/// config). The operator creates it once (`CREATE ROLE hearth_app NOLOGIN`)
+/// and makes the serving login a member; every `migrate` then grants it
+/// exactly what serving needs ([`apply_runtime_grants`]).
+pub const RUNTIME_ROLE: &str = "hearth_app";
+
+/// Trigger functions that refuse every change they guard. A table guarded by
+/// one of them on UPDATE or DELETE gets no such right for the runtime role, so
+/// even a bug or an injected statement cannot disable the trigger and rewrite
+/// history: only the table owner can.
+const APPEND_ONLY_FUNCTIONS: [&str; 3] = [
+    "threads_append_only",
+    "audit_events_append_only",
+    "ssh_certificates_append_only",
 ];
 
 /// Any key works; it only has to be the same for every control plane process
@@ -101,6 +207,12 @@ const MIGRATION_LOCK: i64 = 0x6865_6172_7468;
 /// Connection pool. Unix-socket and localhost connections only for now
 /// (NoTls); a remote database needs TLS first.
 pub fn pool(database_url: &str, max_size: usize) -> Result<Pool> {
+    pool_as(database_url, max_size, None)
+}
+
+/// [`pool`] whose every connection acts as `role` from its first statement,
+/// so the session holds only that role's rights (see [`RUNTIME_ROLE`]).
+pub fn pool_as(database_url: &str, max_size: usize, role: Option<&str>) -> Result<Pool> {
     let config = tokio_postgres::Config::from_str(database_url)
         .map_err(|e| Error::Invalid(format!("database_url: {e}")))?;
     let manager = Manager::from_config(
@@ -110,10 +222,115 @@ pub fn pool(database_url: &str, max_size: usize) -> Result<Pool> {
             recycling_method: RecyclingMethod::Fast,
         },
     );
-    Pool::builder(manager)
-        .max_size(max_size)
+    let mut builder = Pool::builder(manager).max_size(max_size);
+    if let Some(role) = role {
+        let set_role = format!("SET ROLE {}", quote_ident(role));
+        builder = builder.post_create(Hook::async_fn(move |client, _| {
+            let set_role = set_role.clone();
+            Box::pin(async move {
+                client
+                    .batch_execute(&set_role)
+                    .await
+                    .map_err(HookError::Backend)
+            })
+        }));
+    }
+    builder
         .build()
         .map_err(|e| Error::Internal(format!("database pool: {e}")))
+}
+
+fn quote_ident(name: &str) -> String {
+    format!("\"{}\"", name.replace('"', "\"\""))
+}
+
+/// Give [`RUNTIME_ROLE`] what serving needs, if the operator created it:
+/// read and write every table, then take back UPDATE and DELETE wherever an
+/// append-only trigger guards them, TRUNCATE everywhere, and any write to the
+/// migration record and the audit chain head. Idempotent; runs inside every
+/// `migrate`, so tables added later are covered. Returns whether the role
+/// exists.
+pub async fn apply_runtime_grants(client: &impl GenericClient) -> Result<bool> {
+    let exists = client
+        .query_opt(
+            "SELECT 1 FROM pg_roles WHERE rolname = $1",
+            &[&RUNTIME_ROLE],
+        )
+        .await?
+        .is_some();
+    if !exists {
+        return Ok(false);
+    }
+    let role = quote_ident(RUNTIME_ROLE);
+    client
+        .batch_execute(&format!(
+            "GRANT USAGE ON SCHEMA public TO {role};
+             GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {role};
+             GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO {role};
+             REVOKE TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public FROM {role};
+             REVOKE INSERT, UPDATE, DELETE ON schema_migrations FROM {role};"
+        ))
+        .await?;
+    let has_head: bool = client
+        .query_one(
+            "SELECT to_regclass('public.audit_chain_head') IS NOT NULL",
+            &[],
+        )
+        .await?
+        .get(0);
+    if has_head {
+        client
+            .batch_execute(&format!(
+                "REVOKE INSERT, UPDATE, DELETE ON audit_chain_head FROM {role}"
+            ))
+            .await?;
+    }
+    // The first instance records the installation's CA; none may change it.
+    let has_identity: bool = client
+        .query_one(
+            "SELECT to_regclass('public.control_plane_identity') IS NOT NULL",
+            &[],
+        )
+        .await?
+        .get(0);
+    if has_identity {
+        client
+            .batch_execute(&format!(
+                "REVOKE UPDATE, DELETE ON control_plane_identity FROM {role}"
+            ))
+            .await?;
+    }
+    // tgtype bits: 8 = DELETE, 16 = UPDATE.
+    let guarded = client
+        .query(
+            "SELECT c.relname::text,
+                    bool_or(t.tgtype & 16 <> 0),
+                    bool_or(t.tgtype & 8 <> 0)
+               FROM pg_trigger t
+               JOIN pg_class c ON c.oid = t.tgrelid
+               JOIN pg_proc p ON p.oid = t.tgfoid
+              WHERE NOT t.tgisinternal
+                AND c.relnamespace = 'public'::regnamespace
+                AND p.proname = ANY($1)
+              GROUP BY c.relname
+              ORDER BY c.relname",
+            &[&APPEND_ONLY_FUNCTIONS.as_slice()],
+        )
+        .await?;
+    for row in guarded {
+        let table = quote_ident(row.get::<_, &str>(0));
+        if row.get::<_, bool>(1) {
+            client
+                .batch_execute(&format!("REVOKE UPDATE ON {table} FROM {role}"))
+                .await?;
+        }
+        if row.get::<_, bool>(2) {
+            client
+                .batch_execute(&format!("REVOKE DELETE ON {table} FROM {role}"))
+                .await?;
+        }
+    }
+    Ok(true)
 }
 
 /// Refuse to serve against a schema older (or newer) than this binary.
@@ -197,6 +414,7 @@ pub async fn migrate_with(client: &mut Client, migrations: &[Migration]) -> Resu
             }
         }
     }
+    apply_runtime_grants(&tx).await?;
     tx.commit().await?;
     Ok(ran)
 }

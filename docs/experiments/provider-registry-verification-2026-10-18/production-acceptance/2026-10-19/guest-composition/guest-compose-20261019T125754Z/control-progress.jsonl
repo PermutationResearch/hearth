@@ -1,0 +1,13 @@
+{"events" : [{"seq":3,"kind":"turn.started","payload":{"model": "managed", "context": "hearth_durable_memory", "provider": "codex", "checkpoint_recovery": "unsupported"}}], "gateway_calls" : 0}
+{"events" : [{"seq":3,"kind":"turn.started","payload":{"model": "managed", "context": "hearth_durable_memory", "provider": "codex", "checkpoint_recovery": "unsupported"}}], "gateway_calls" : 0}
+{"events" : [{"seq":3,"kind":"turn.started","payload":{"model": "managed", "context": "hearth_durable_memory", "provider": "codex", "checkpoint_recovery": "unsupported"}}], "gateway_calls" : 0}
+{"events" : [{"seq":3,"kind":"turn.started","payload":{"model": "managed", "context": "hearth_durable_memory", "provider": "codex", "checkpoint_recovery": "unsupported"}}], "gateway_calls" : 0}
+{"events" : [{"seq":7,"kind":"turn.failed","payload":{"error": "conflict: root receipt ended before newline"}}, 
+ {"seq":6,"kind":"provider.session.interrupted","payload":{"run": "de126334-d2d4-4776-ab3a-bf7d2320584d", "epoch": 1, "reason": "authenticated native root cleanup is uncertain", "cleanup": "uncertain", "session": "953a816b-6b18-45cc-8037-d0afb30316ee"}}, 
+ {"seq":3,"kind":"turn.started","payload":{"model": "managed", "context": "hearth_durable_memory", "provider": "codex", "checkpoint_recovery": "unsupported"}}], "gateway_calls" : 0}
+{"events" : [{"seq":7,"kind":"turn.failed","payload":{"error": "conflict: root receipt ended before newline"}}, 
+ {"seq":6,"kind":"provider.session.interrupted","payload":{"run": "de126334-d2d4-4776-ab3a-bf7d2320584d", "epoch": 1, "reason": "authenticated native root cleanup is uncertain", "cleanup": "uncertain", "session": "953a816b-6b18-45cc-8037-d0afb30316ee"}}, 
+ {"seq":3,"kind":"turn.started","payload":{"model": "managed", "context": "hearth_durable_memory", "provider": "codex", "checkpoint_recovery": "unsupported"}}], "gateway_calls" : 0}
+{"events" : [{"seq":7,"kind":"turn.failed","payload":{"error": "conflict: root receipt ended before newline"}}, 
+ {"seq":6,"kind":"provider.session.interrupted","payload":{"run": "de126334-d2d4-4776-ab3a-bf7d2320584d", "epoch": 1, "reason": "authenticated native root cleanup is uncertain", "cleanup": "uncertain", "session": "953a816b-6b18-45cc-8037-d0afb30316ee"}}, 
+ {"seq":3,"kind":"turn.started","payload":{"model": "managed", "context": "hearth_durable_memory", "provider": "codex", "checkpoint_recovery": "unsupported"}}], "gateway_calls" : 0}

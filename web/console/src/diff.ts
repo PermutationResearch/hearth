@@ -59,3 +59,13 @@ export function statusEntries(lines: string[]): { state: string; path: string }[
     return { state, path };
   });
 }
+
+/** Index the bounded captured patch; parse only the selected file's body. */
+export function diffIndex(text: string): { path: string; start: number; end: number }[] {
+  const headers = [...text.matchAll(/^diff --git .*$/gm)];
+  return headers.map((header, i) => ({
+    path: parseDiff(header[0])[0].path,
+    start: header.index!,
+    end: headers[i + 1]?.index ?? text.length,
+  }));
+}

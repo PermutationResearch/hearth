@@ -50,6 +50,10 @@ impl Layout {
         self.machine_dir(name).join("machine.json")
     }
 
+    pub fn accounts_incomplete(&self, name: &str) -> PathBuf {
+        self.machine_dir(name).join("accounts-incomplete")
+    }
+
     pub fn vm_config(&self, name: &str) -> PathBuf {
         self.machine_dir(name).join("vm.json")
     }
@@ -62,6 +66,11 @@ impl Layout {
         self.machine_dir(name).join("api.sock")
     }
 
+    /// The guest's vsock channel (in a jail: this path inside its root).
+    pub fn vsock_socket(&self, name: &str) -> PathBuf {
+        self.machine_dir(name).join("vsock.sock")
+    }
+
     pub fn known_hosts(&self, name: &str) -> PathBuf {
         self.machine_dir(name).join("known_hosts")
     }
@@ -72,6 +81,10 @@ impl Layout {
 
     pub fn tmp_dir(&self) -> PathBuf {
         self.root.join("tmp")
+    }
+
+    pub fn filesystem_incomplete(&self) -> PathBuf {
+        self.root.join("filesystem-incomplete.json")
     }
 
     pub fn operator_key(&self) -> PathBuf {
@@ -93,6 +106,7 @@ pub fn write_json_atomic(path: &Path, value: &impl Serialize) -> Result<()> {
     file.write_all(b"\n")?;
     file.sync_all()?;
     fs::rename(&tmp, path)?;
+    fs::File::open(dir)?.sync_all()?;
     Ok(())
 }
 

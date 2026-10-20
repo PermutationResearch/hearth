@@ -1,14 +1,7 @@
-//! Pages agents show in a thread (docs/plans/console-c2-chat.md C2-D3, C2-D7),
-//! as T3 Code's html_render does: a self-contained document served from this
-//! origin into an `<iframe sandbox="allow-scripts">`.
-//!
-//! The response's own CSP makes the document sandboxed (an opaque origin:
-//! no cookies, storage or API) and network-free (`default-src 'none'`): a
-//! model-written page may run its scripts but cannot call out. Hearth adds
-//! the console's colours as CSS variables under T3's names, a base
-//! stylesheet, and a small script that reports the page's height and hands
-//! clicked links to the console. A page that asks for d3 gets Hearth's
-//! vendored copy inlined, since it cannot load one from a CDN.
+//! Retained agent HTML is served as inert plain text with no cache.
+//! Active arbitrary scripts remain disabled until an enforceable isolated
+//! renderer is qualified. Historical bootstrap helpers below are retained
+//! for source compatibility but are never applied to the HTTP response.
 
 use axum::http::{HeaderMap, HeaderValue, header};
 
@@ -18,9 +11,7 @@ pub const MIN_HEIGHT: i32 = 80;
 pub const MAX_HEIGHT: i32 = 2000;
 
 /// The CSP of a served page.
-pub const CSP: &str = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; \
-                       style-src 'unsafe-inline'; img-src data: blob:; font-src data:; \
-                       media-src data: blob:; frame-ancestors 'self'";
+pub const CSP: &str = "sandbox; default-src 'none'; frame-ancestors 'self'";
 
 /// d3 v7.9.0 (ISC), unchanged from npm (assets/d3/README.md).
 const D3: &str = include_str!("../assets/d3/d3.v7.9.0.min.js");
@@ -132,7 +123,7 @@ fn with_d3(html: &str) -> String {
 pub fn headers(headers: &mut HeaderMap) {
     headers.insert(
         header::CONTENT_TYPE,
-        HeaderValue::from_static("text/html; charset=utf-8"),
+        HeaderValue::from_static("text/plain; charset=utf-8"),
     );
     headers.insert(
         header::CONTENT_SECURITY_POLICY,
@@ -146,9 +137,6 @@ pub fn headers(headers: &mut HeaderMap) {
         header::REFERRER_POLICY,
         HeaderValue::from_static("no-referrer"),
     );
-    // A render never changes.
-    headers.insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static("private, max-age=86400, immutable"),
-    );
+    // Content is immutable, but authorization and the signed-in person can change.
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
 }

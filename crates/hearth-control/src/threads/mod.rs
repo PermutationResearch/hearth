@@ -53,13 +53,38 @@ use crate::tools::{self, Extra, Friction, Outcome, Spec};
 use crate::{Error, Result};
 
 mod agents;
+pub mod bus;
 mod calls;
 mod changes;
+mod compaction;
 mod journal;
+mod memory_check;
+mod native_runtime;
+mod progress;
+mod providers;
+mod recovery;
 mod routines;
 mod run;
+mod runtime;
+mod sessions;
 mod teammates;
+mod telemetry;
 
+#[cfg(feature = "synthetic-provider")]
+pub use runtime::{SyntheticProgram, SyntheticStep};
+
+pub use native_runtime::{
+    NativeGatewayFactory, NativeGatewaySession, NativeMachineTrust, NativeRuntime,
+    validate_gateway_scope,
+};
+
+pub use sessions::{
+    NativePermissionOption, NativePermissionReply, NativePermissionRequest, ProviderObservation,
+    ProviderSessions, RecordedNativeLaunch, SessionLease, SessionReconciliation, SessionScope,
+};
+
+pub use compaction::CompactionEnd;
+pub use memory_check::MemoryCheck;
 pub use routines::{NewRoutine, RoutineChange};
 pub use teammates::{NewAsk, NewTeammate, TeammateChange};
 
@@ -77,7 +102,9 @@ builds and tests. Do the work, check it the way the project checks things, and s
 you did and what you did not verify. When a picture explains better than words, draw it: a \
 diagram or chart in a ```mermaid block, a drawing as an SVG in a ```svg block, or a whole page (a \
 chart, a dashboard, a mockup) with html_render. A Markdown table of numbers is charted for the reader \
-under it, so compare numbers in a table. People see it as you write it.{verify}";
+under it, so compare numbers in a table. People see it as you write it. For multi-step work, use \
+todo to publish phases, stable task IDs and blockers while working; retain every task across \
+updates. Done is reported progress, never proof or permission to bypass checks.{verify}";
 
 /// Model calls one run may make before it gives up.
 const MAX_STEPS: usize = 40;
@@ -86,8 +113,12 @@ const VERIFY_ATTEMPTS: usize = 3;
 const VERIFY_TIMEOUT: Duration = Duration::from_secs(600);
 /// Characters of a tool result kept in the thread memory.
 const MEMORY_TOOL_CHARS: usize = 2000;
+const RECONCILIATION: &str = "Remote effects require reconciliation before continuing. Inspect the machine's state before starting another turn.";
 const UNCERTAIN: &str = "The control plane stopped while this call was running, so its result is \
 unknown and it was not run again. Check the machine's state before relying on it.";
+
+const WORKSPACE_MIGRATION: &str = "This legacy thread uses the shared root workspace and cannot continue. An operator must migrate the chosen files and their ownership to an owned directory, then create a new thread there. This thread's files, working directory, memory and history have not been moved or rewritten.";
+const VERIFY_REVIEW: &str = "This legacy thread contains an unreviewed teammate verification command and cannot continue. A machine owner must review the teammate's command, then start a new thread. History and commands have not been rewritten.";
 
 /// Live updates for attached clients: stored events (with their `seq`) and
 /// the model's text as it streams (not stored; the final message is).
@@ -95,7 +126,12 @@ unknown and it was not run again. Check the machine's state before relying on it
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Live {
     Event(StoredEvent),
-    Delta { text: String },
+    Delta {
+        text: String,
+        /// Delivery authority only; never part of the client wire payload.
+        #[serde(skip_serializing)]
+        owner: String,
+    },
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
@@ -118,6 +154,8 @@ pub struct Thread {
     pub started_by: Uuid,
     pub title: String,
     pub model: String,
+    pub provider: String,
+    pub provider_binding: Value,
     pub mode: String,
     pub state: String,
     pub token_budget: Option<i64>,
@@ -125,6 +163,9 @@ pub struct Thread {
     pub created_at_unix: i64,
     pub updated_at_unix: i64,
     pub workdir: String,
+    /// Set at cutover for shared-root history; only a new thread may execute.
+    pub requires_workspace_migration: bool,
+    pub requires_verify_review: bool,
     pub verify: Option<String>,
     /// The newest journal seq: a client attaches after it to see only what
     /// comes next.
@@ -154,7 +195,8 @@ const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model,
     (SELECT f.routine_id FROM routine_firings f WHERE f.id = threads.routine_firing_id),
     (SELECT r.name FROM routine_firings f JOIN routines r ON r.id = f.routine_id
       WHERE f.id = threads.routine_firing_id),
-    teammate_id, (SELECT handle FROM teammates WHERE teammates.id = threads.teammate_id), preamble";
+    teammate_id, (SELECT handle FROM teammates WHERE teammates.id = threads.teammate_id), preamble,
+    requires_workspace_migration, requires_verify_review, provider, provider_binding";
 
 impl Thread {
     fn from_row(row: &tokio_postgres::Row) -> Thread {
@@ -183,6 +225,27 @@ impl Thread {
             teammate_id: row.get(21),
             teammate_handle: row.get(22),
             preamble: row.get(23),
+            requires_workspace_migration: row.get(24),
+            requires_verify_review: row.get(25),
+            provider: row.get(26),
+            provider_binding: row.get(27),
+        }
+    }
+
+    fn require_workspace(&self) -> Result<()> {
+        if let Some(reason) = self.execution_block_reason() {
+            return Err(Error::Conflict(reason.into()));
+        }
+        Ok(())
+    }
+
+    fn execution_block_reason(&self) -> Option<&'static str> {
+        if self.requires_workspace_migration {
+            Some(WORKSPACE_MIGRATION)
+        } else if self.requires_verify_review {
+            Some(VERIFY_REVIEW)
+        } else {
+            None
         }
     }
 
@@ -222,7 +285,7 @@ pub struct NewThread {
     pub token_budget: Option<i64>,
     /// `auto` (default) or `ask` (T-D4).
     pub mode: Option<String>,
-    /// Where tools run (default `/root`).
+    /// Where tools run (default: the acting person's home; `~` names it).
     pub workdir: Option<String>,
     /// A command whose success means the work is done.
     pub verify: Option<String>,
@@ -240,6 +303,7 @@ pub(super) struct ThreadRow {
     pub started_by: Uuid,
     pub title: String,
     pub model: String,
+    pub provider_binding: Option<hearth_provider_registry::ProviderBinding>,
     pub token_budget: Option<i64>,
     pub mode: String,
     pub workdir: String,
@@ -322,19 +386,28 @@ pub struct Threads {
 struct Inner {
     pool: deadpool_postgres::Pool,
     models: Models,
+    providers: hearth_provider_registry::ProviderRegistry,
+    native: Option<NativeRuntime>,
+    #[cfg(feature = "synthetic-provider")]
+    synthetic: Option<runtime::SyntheticProgram>,
     /// This process, as a lease owner and ledger owner.
     instance: String,
     lease: Duration,
     limits: Limits,
     hub: StdMutex<HashMap<Uuid, broadcast::Sender<Live>>>,
+    /// The highest stored event delivered to this instance's viewers, per
+    /// thread: the relay ([`bus`]) never sends one twice.
+    delivered: StdMutex<HashMap<Uuid, i64>>,
     /// Bumped after every stored event is published, on any thread: AHP
     /// connections wake on it and read what is new from Postgres.
     changed: watch::Sender<u64>,
     runs: StdMutex<HashMap<Uuid, RunHandle>>,
+    /// Background compaction passes in flight, one per thread at most.
+    compactions: StdMutex<HashMap<Uuid, JoinHandle<()>>>,
+    background_compaction: bool,
     next_run: std::sync::atomic::AtomicU64,
     access: OnceLock<Weak<dyn MachineAccess>>,
     agent_key: Option<AgentKey>,
-    ssh_user: String,
     ssh_override: Option<SshOverride>,
     extras: Vec<Extra>,
     /// Where subagents' git worktrees go (default `$HOME/.hearth/worktrees`).
@@ -343,10 +416,16 @@ struct Inner {
     routine_min_interval: Duration,
 }
 
+tokio::task_local! {
+    /// Database ownership of this specific runner, never just the process.
+    static RUN_OWNER: (Uuid, String);
+}
+
 struct RunHandle {
     /// Which run this is: a run that ends removes its own handle only, not
     /// one a decision started after it.
     token: u64,
+    owner: String,
     cancel: watch::Sender<Option<Principal>>,
     task: Option<JoinHandle<()>>,
 }
@@ -366,6 +445,8 @@ enum Ending {
     CancelledWaiting(Option<Principal>),
     /// The thread's starter can no longer use the machine.
     AccessLost(String),
+    /// A legacy workspace or executable requires an explicit cutover.
+    ExecutionBlocked(&'static str),
     /// Nothing was open (it ended before the lease was let go).
     Nothing,
 }
@@ -374,8 +455,19 @@ enum Ending {
 /// built, everything recorded since.
 struct OpenRun {
     text: String,
+    /// The person's message: its place in the journal and its time.
+    message_seq: i64,
+    at: i64,
     started_seq: Option<i64>,
     events: Vec<StoredEvent>,
+}
+
+impl OpenRun {
+    /// Where the turn's own events begin: after its first `turn.started`,
+    /// or after the message when it never started.
+    fn turn_from(&self) -> i64 {
+        self.started_seq.unwrap_or(self.message_seq)
+    }
 }
 
 impl Threads {
@@ -384,22 +476,46 @@ impl Threads {
             inner: Arc::new(Inner {
                 pool,
                 models,
+                providers: hearth_provider_registry::ProviderRegistry::production(),
+                native: None,
+                #[cfg(feature = "synthetic-provider")]
+                synthetic: None,
                 instance: format!("control-{}", Uuid::new_v4().simple()),
                 lease,
                 limits: Limits::default(),
                 hub: StdMutex::new(HashMap::new()),
+                delivered: StdMutex::new(HashMap::new()),
                 changed: watch::channel(0).0,
                 runs: StdMutex::new(HashMap::new()),
+                compactions: StdMutex::new(HashMap::new()),
+                background_compaction: false,
                 next_run: std::sync::atomic::AtomicU64::new(1),
                 access: OnceLock::new(),
                 agent_key: None,
-                ssh_user: "root".into(),
                 ssh_override: None,
                 extras: Vec::new(),
                 worktree_root: None,
                 routine_min_interval: routines::DEFAULT_MIN_INTERVAL,
             }),
         }
+    }
+
+    /// Explicit operator composition, before the service is shared. Metadata alone
+    /// cannot install a driver or replace an existing native composition.
+    pub fn with_native_runtime(self, native: NativeRuntime) -> Result<Self> {
+        if !native.is_composed()
+            || self.inner.native.is_some()
+            || self.inner.lease < Duration::from_secs(3)
+            || self.inner.lease > Duration::from_secs(300)
+        {
+            return Err(Error::Conflict(
+                "native runtime requires explicit services, immutable installation, and a 3..=300-second parent lease".into(),
+            ));
+        }
+        Ok(self.configure(|inner| {
+            inner.providers = native.registry().clone();
+            inner.native = Some(native);
+        }))
     }
 
     fn configure(self, change: impl FnOnce(&mut Inner)) -> Self {
@@ -416,9 +532,36 @@ impl Threads {
         self.configure(|i| i.limits = limits)
     }
 
+    /// Summarize idle threads after each turn (`background_compaction`).
+    pub fn with_background_compaction(self, on: bool) -> Self {
+        self.configure(|i| i.background_compaction = on)
+    }
+
     /// The control plane's agent key (`state_dir/agent_ed25519`).
     pub fn with_agent_key(self, key: AgentKey) -> Self {
         self.configure(|i| i.agent_key = Some(key))
+    }
+
+    /// Where a person's own login on a machine goes: the machine itself, or
+    /// the test override that also redirects the agent.
+    pub fn login_target(
+        &self,
+        addr: std::net::SocketAddr,
+        login: &str,
+        host_key: &str,
+    ) -> crate::terminal::Target {
+        match &self.inner.ssh_override {
+            Some(o) => crate::terminal::Target {
+                addr: o.addr,
+                user: o.user.clone(),
+                host_key: o.host_key.clone(),
+            },
+            None => crate::terminal::Target {
+                addr,
+                user: login.to_string(),
+                host_key: host_key.to_string(),
+            },
+        }
     }
 
     pub fn with_ssh_override(self, target: SshOverride) -> Self {
@@ -485,10 +628,46 @@ impl Threads {
         new: NewThread,
         origin: Origin,
     ) -> Result<Thread> {
+        self.create_from_provider(control, who, team, machine, new, origin, None)
+            .await
+    }
+
+    pub async fn create_with_provider<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        new: NewThread,
+        provider: Option<&str>,
+    ) -> Result<Thread> {
+        self.create_from_provider(
+            control,
+            who,
+            team,
+            machine,
+            new,
+            Origin::default(),
+            provider,
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) async fn create_from_provider<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        new: NewThread,
+        origin: Origin,
+        provider: Option<&str>,
+    ) -> Result<Thread> {
         let user = who
             .user_id()
             .ok_or_else(|| Error::Denied("only people start threads".into()))?;
-        let (machine, _host, target) = control
+        let (machine, host, target) = control
             .machine_for(who, team, machine, Action::CreateThread)
             .await?;
         let model = match &new.model {
@@ -503,13 +682,24 @@ impl Threads {
         if self.inner.models.get(&model).is_none() {
             return Err(Error::Invalid(format!("no model named {model}")));
         }
+        let binding = self.select_provider(
+            provider,
+            Some(&model),
+            providers::platform(Some(&host.arch)),
+            Some(machine.id),
+        )?;
         check_message(&new.message)?;
         if new.token_budget.is_some_and(|b| b <= 0) {
             return Err(Error::Invalid("token_budget must be positive".into()));
         }
         let mode = new.mode.unwrap_or_else(|| "auto".into());
         check_mode(&mode)?;
-        let workdir = new.workdir.unwrap_or_else(|| "/root".into());
+        // Tools run as the person the thread acts for, in their home unless
+        // the spawn payload says otherwise (`~` names that home).
+        let login = crate::people::identity(&**self.inner.pool.get().await?, user)
+            .await?
+            .0;
+        let workdir = crate::people::resolve_workdir(new.workdir.as_deref(), &login);
         check_workdir(&workdir)?;
         check_verify(new.verify.as_deref())?;
         let title = new
@@ -522,25 +712,29 @@ impl Threads {
         }
         let turn_id = check_turn_id(new.turn_id)?;
         let id = new.id.unwrap_or_else(Uuid::new_v4);
-        self.insert_thread(
-            who,
-            ThreadRow {
-                id,
-                team: target.team.expect("machine_for sets the team"),
-                machine: machine.id,
-                started_by: user,
-                title,
-                model,
-                token_budget: new.token_budget,
-                mode,
-                workdir,
-                verify: new.verify,
-                parent: None,
-                depth: 0,
-                origin: origin.clone(),
-            },
-        )
-        .await?;
+        let owner = self
+            .insert_thread(
+                who,
+                ThreadRow {
+                    id,
+                    team: target.team.expect("machine_for sets the team"),
+                    machine: machine.id,
+                    started_by: user,
+                    title,
+                    model,
+                    provider_binding: Some(binding),
+                    token_budget: new.token_budget,
+                    mode,
+                    workdir,
+                    verify: new.verify,
+                    parent: None,
+                    depth: 0,
+                    origin: origin.clone(),
+                },
+                &new.message,
+                turn_id,
+            )
+            .await?;
         let mut detail = json!({"thread": id});
         if let Some(firing) = origin.routine_firing {
             detail["routine_firing"] = json!(firing);
@@ -560,14 +754,34 @@ impl Threads {
                 detail,
             )
             .await?;
-        self.start_run(id, who, &new.message, turn_id).await?;
+        self.spawn_run(id, owner).await?;
         self.thread(id).await
     }
 
     /// Insert a thread and journal its creation.
-    pub(super) async fn insert_thread(&self, actor: &Principal, row: ThreadRow) -> Result<()> {
+    pub(super) async fn insert_thread(
+        &self,
+        actor: &Principal,
+        row: ThreadRow,
+        text: &str,
+        turn_id: Option<String>,
+    ) -> Result<String> {
+        let binding = match row.provider_binding.as_ref() {
+            Some(binding) => binding.clone(),
+            None => {
+                self.select_provider(None, Some(&row.model), providers::platform(None), None)?
+            }
+        };
+        let binding_json: Value = serde_json::from_str(
+            &binding
+                .encode()
+                .map_err(|e| Error::Internal(format!("provider binding: {e}")))?,
+        )
+        .map_err(|e| Error::Internal(format!("provider binding: {e}")))?;
+        let provider = binding.provider().as_str();
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
+        lock_current_run(&*tx).await?;
         if tx
             .query_opt("SELECT 1 FROM threads WHERE id = $1", &[&row.id])
             .await?
@@ -578,8 +792,8 @@ impl Threads {
         tx.execute(
             "INSERT INTO threads (id, team_id, machine_id, started_by, title, model, token_budget,
                                   profile_digest, mode, workdir, verify, parent_thread_id, depth,
-                                  routine_firing_id, teammate_id, teammate_ask_id, preamble)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)",
+                                  routine_firing_id, teammate_id, teammate_ask_id, preamble, provider, provider_binding)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)",
             &[
                 &row.id,
                 &row.team,
@@ -598,11 +812,13 @@ impl Threads {
                 &row.origin.teammate,
                 &row.origin.teammate_ask,
                 &row.origin.preamble,
+                &provider,
+                &binding_json,
             ],
         )
         .await?;
         let mut payload = json!({
-            "title": row.title, "model": row.model, "mode": row.mode, "token_budget": row.token_budget,
+            "title": row.title, "model": row.model, "provider": provider, "provider_binding": binding_json, "mode": row.mode, "token_budget": row.token_budget,
             "workdir": row.workdir, "verify": row.verify,
         });
         if let Some(parent) = row.parent {
@@ -619,9 +835,16 @@ impl Threads {
             payload["teammate_ask"] = json!(ask);
         }
         let created = insert_event(&*tx, row.id, actor, "thread.created", payload).await?;
+        let owner = self.claim(&*tx, row.id).await?;
+        let mut message = json!({"text": text});
+        if let Some(turn) = turn_id {
+            message["turn_id"] = json!(turn);
+        }
+        let initial = insert_event(&*tx, row.id, actor, "user.message", message).await?;
         tx.commit().await?;
         self.publish(row.id, Live::Event(created));
-        Ok(())
+        self.publish(row.id, Live::Event(initial));
+        Ok(owner)
     }
 
     /// A person's message: starts a run unless one is open.
@@ -648,6 +871,7 @@ impl Threads {
             .authorized(control, who, id, Action::MessageThread)
             .await?;
         check_message(text)?;
+        thread.require_workspace()?;
         let turn_id = check_turn_id(turn_id)?;
         // A person's `@handle` hands that teammate an ask (TM-D8); a message
         // that opens with handles is addressed to them, not to this agent.
@@ -687,23 +911,46 @@ impl Threads {
         let thread = self
             .authorized(control, who, id, Action::CancelThread)
             .await?;
-        let sent = {
-            let runs = self.inner.runs.lock().unwrap();
-            runs.get(&id)
-                .map(|run| run.cancel.send(Some(who.clone())).is_ok())
-        };
-        if sent != Some(true) {
-            if thread.state != "waiting_approval" {
+        let (state, sent) = {
+            let mut client = self.inner.pool.get().await?;
+            let tx = client.transaction().await?;
+            lock(&*tx, id).await?;
+            let row = tx
+                .query_one(
+                    "SELECT state, lease_owner FROM threads WHERE id = $1",
+                    &[&id],
+                )
+                .await?;
+            let state: String = row.get(0);
+            let owner: Option<String> = row.get(1);
+            if !matches!(state.as_str(), "running" | "waiting_approval") {
                 return Err(Error::Conflict("no turn is running in this thread".into()));
             }
-            self.end_waiting(&thread, who).await?;
-        } else if self.thread(id).await?.state == "waiting_approval" {
-            // The run paused as the cancel was sent; whichever of us gets
-            // there first ends the pause.
+            let event = insert_event(&*tx, id, who, "turn.cancel_requested", json!({})).await?;
+            // Signal only the generation whose state we locked. A new turn
+            // cannot acquire the row between this request and the signal.
+            let sent = self
+                .inner
+                .runs
+                .lock()
+                .unwrap()
+                .get(&id)
+                .filter(|run| Some(run.owner.as_str()) == owner.as_deref())
+                .is_some_and(|run| run.cancel.send(Some(who.clone())).is_ok());
+            tx.commit().await?;
+            self.publish(id, Live::Event(event));
+            (state, sent)
+        };
+        if state == "waiting_approval" {
             match self.end_waiting(&thread, who).await {
+                // An approval can win the second lock; its runner still sees
+                // the durable request before executing the approved call.
                 Ok(()) | Err(Error::Conflict(_)) => {}
-                Err(err) => return Err(err),
+                Err(error) => return Err(error),
             }
+        } else if !sent && thread.execution_block_reason().is_some() {
+            self.finish(id, Ending::Cancelled(Some(who.clone())))
+                .await?;
         }
         control
             .record_ok(
@@ -818,13 +1065,15 @@ impl Threads {
             Action::DenyTool
         };
         let thread = self.authorized(control, who, id, action).await?;
+        thread.require_workspace()?;
         let user = who
             .user_id()
             .ok_or_else(|| Error::Denied("only people decide tool calls".into()))?;
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
+        lock(&*tx, id).await?;
         let state: String = tx
-            .query_one("SELECT state FROM threads WHERE id = $1 FOR UPDATE", &[&id])
+            .query_one("SELECT state FROM threads WHERE id = $1", &[&id])
             .await?
             .get(0);
         let call = tx
@@ -895,7 +1144,7 @@ impl Threads {
             .await?;
             events.push(result);
         }
-        self.claim(&*tx, id).await?;
+        let owner = self.claim(&*tx, id).await?;
         tx.commit().await?;
         for event in events {
             self.publish(id, Live::Event(event));
@@ -909,7 +1158,7 @@ impl Threads {
                 json!({"thread": id, "call": call_id, "tool": tool}),
             )
             .await?;
-        self.spawn_run(id);
+        self.spawn_run(id, owner).await?;
         Ok(())
     }
 
@@ -1068,45 +1317,6 @@ impl Threads {
 
     // ---- recovery ---------------------------------------------------------
 
-    /// Take over runs whose lease expired (their process stopped), mark the
-    /// model calls they left unfinished `abandoned`, and carry each run on
-    /// from its journal. Called on start and then periodically. Returns how
-    /// many runs were taken over.
-    pub async fn recover(&self) -> Result<usize> {
-        let client = self.inner.pool.get().await?;
-        let lease = lease_interval(self.inner.lease);
-        let taken = client
-            .query(
-                "UPDATE threads SET lease_owner = $1, lease_expires_at = clock_timestamp() + make_interval(secs => $2)
-                  WHERE state = 'running' AND lease_expires_at < clock_timestamp()
-                  RETURNING id",
-                &[&self.inner.instance, &lease],
-            )
-            .await?;
-        let mut resumed = 0;
-        for row in taken {
-            let id: Uuid = row.get(0);
-            client
-                .execute(
-                    "UPDATE model_calls SET outcome = 'abandoned', finished_at = clock_timestamp(),
-                            error = 'the control plane stopped during the call'
-                      WHERE thread_id = $1 AND outcome IS NULL AND owner <> $2",
-                    &[&id, &self.inner.instance],
-                )
-                .await?;
-            self.append(
-                id,
-                &Principal::System,
-                "turn.resumed",
-                json!({"reason": "the control plane that ran this turn stopped"}),
-            )
-            .await?;
-            self.spawn_run(id);
-            resumed += 1;
-        }
-        Ok(resumed)
-    }
-
     /// Stop every run of this process without letting go of anything, as
     /// a crash would. For tests of recovery only.
     #[doc(hidden)]
@@ -1116,13 +1326,19 @@ impl Threads {
                 task.abort();
             }
         }
+        for (_, task) in self.inner.compactions.lock().unwrap().drain() {
+            task.abort();
+        }
     }
 
-    /// Wait until no run of this process is in flight (tests).
+    /// Wait until no run or background compaction of this process is in
+    /// flight (tests).
     #[doc(hidden)]
     pub async fn idle_for_tests(&self) {
         loop {
-            if self.inner.runs.lock().unwrap().is_empty() {
+            if self.inner.runs.lock().unwrap().is_empty()
+                && self.inner.compactions.lock().unwrap().is_empty()
+            {
                 return;
             }
             tokio::time::sleep(Duration::from_millis(20)).await;
@@ -1148,6 +1364,27 @@ impl Threads {
         control
             .require_on(who, action, thread.team_id, thread.machine_id)
             .await?;
+        if matches!(
+            action,
+            Action::MessageThread | Action::ApproveTool | Action::DenyTool | Action::SetThreadMode
+        ) && who.user_id() != Some(thread.started_by)
+        {
+            let client = self.inner.pool.get().await?;
+            crate::audit::record(
+                &**client,
+                crate::audit::Event {
+                    actor: who,
+                    action: action.name(),
+                    outcome: crate::audit::Outcome::Denied,
+                    team: Some(thread.team_id),
+                    machine: Some(thread.machine_id),
+                    host: None,
+                    detail: json!({"thread": id, "needs": "thread starter"}),
+                },
+            )
+            .await?;
+            return Err(Error::Denied("only the thread starter may steer it".into()));
+        }
         Ok(thread)
     }
 
@@ -1207,6 +1444,11 @@ impl Threads {
     }
 
     fn publish(&self, id: Uuid, live: Live) {
+        if let Live::Event(e) = &live {
+            let mut delivered = self.inner.delivered.lock().unwrap();
+            let mark = delivered.entry(id).or_insert(e.seq);
+            *mark = (*mark).max(e.seq);
+        }
         let stored = matches!(live, Live::Event(_));
         // No receivers is fine: nobody is attached.
         let _ = self.sender(id).send(live);
@@ -1216,6 +1458,16 @@ impl Threads {
     }
 
     // ---- reads for the AHP host (it authorizes per machine) -----------------
+
+    /// An ephemeral delta is readable only while its publishing generation
+    /// still owns this running turn. Live transports recheck before delivery.
+    pub async fn delta_current(&self, id: Uuid, owner: &str) -> Result<bool> {
+        let client = self.inner.pool.get().await?;
+        Ok(client.query_opt(
+            "SELECT coalesce(state = 'running' AND lease_owner = $2 AND lease_expires_at > clock_timestamp(), false) FROM threads WHERE id = $1",
+            &[&id, &owner],
+        ).await?.is_some_and(|row| row.get(0)))
+    }
 
     /// Wakes after any thread event was stored and published.
     pub(crate) fn changes(&self) -> watch::Receiver<u64> {
@@ -1285,51 +1537,11 @@ impl Threads {
 
     /// html_render (C2-D3): keep the page with the thread and show it in the
     /// journal; the reply should not restate it.
-    pub(super) async fn publish_render(&self, thread: &Thread, args: &Value) -> tools::Outcome {
-        let title = args["title"].as_str().unwrap_or("").trim();
-        let html = args["html"].as_str().unwrap_or("");
-        let height = args["height"].as_i64().unwrap_or(0);
-        if title.is_empty() || title.chars().count() > 200 {
-            return tools::Outcome::error("title: 1 to 200 characters");
-        }
-        if html.trim().is_empty() || html.len() > crate::renders::MAX_HTML_BYTES {
-            return tools::Outcome::error(format!(
-                "html: a whole document of at most {} bytes",
-                crate::renders::MAX_HTML_BYTES
-            ));
-        }
-        if !(i64::from(crate::renders::MIN_HEIGHT)..=i64::from(crate::renders::MAX_HEIGHT))
-            .contains(&height)
-        {
-            return tools::Outcome::error("height: 80 to 2000 CSS pixels");
-        }
-        let stored: Result<i64> = async {
-            let client = self.inner.pool.get().await?;
-            let id: i64 = client
-                .query_one(
-                    "INSERT INTO thread_renders (thread_id, title, height, html)
-                     VALUES ($1, $2, $3, $4) RETURNING id",
-                    &[&thread.id, &title, &(height as i32), &html],
-                )
-                .await?
-                .get(0);
-            drop(client);
-            self.append(
-                thread.id,
-                &Principal::System,
-                "render.shown",
-                json!({"render": id, "title": title, "height": height}),
-            )
-            .await?;
-            Ok(id)
-        }
-        .await;
-        match stored {
-            Ok(_) => tools::Outcome::ok(
-                "Shown to the reader above your reply. Don't mention or describe the page; reply with only what it doesn't already say.",
-            ),
-            Err(e) => tools::Outcome::error(e.to_string()),
-        }
+    pub(super) async fn publish_render(&self, _thread: &Thread, _args: &Value) -> tools::Outcome {
+        // Arbitrary active content has no qualified zero-egress boundary.
+        tools::Outcome::error(
+            "Active HTML rendering is disabled pending isolated renderer qualification. Use Markdown, SVG or Mermaid instead.",
+        )
     }
 
     /// A page an agent showed, for someone who may view its thread.
@@ -1380,25 +1592,69 @@ impl Threads {
         self.inner.models.names()
     }
 
-    /// Mark the thread running and leased to this process.
-    async fn claim(&self, tx: &impl GenericClient, id: Uuid) -> Result<()> {
-        tx.execute(
+    /// Hand every run this instance holds to the others: its leases expire
+    /// now, so another instance's recovery resumes them, and this process's
+    /// fenced writes stop. For shutdown.
+    pub async fn release_leases(&self) -> Result<u64> {
+        let client = self.inner.pool.get().await?;
+        Ok(client
+            .execute(
+                "UPDATE threads SET lease_expires_at = clock_timestamp()
+                  WHERE state = 'running' AND lease_expires_at > clock_timestamp()
+                    AND (lease_owner = $1 OR starts_with(lease_owner, $1 || ':'))",
+                &[&self.inner.instance],
+            )
+            .await?)
+    }
+
+    fn new_run_owner(&self) -> String {
+        format!("{}:{}", self.inner.instance, Uuid::new_v4())
+    }
+
+    fn run_owner(&self) -> String {
+        RUN_OWNER
+            .try_with(|(_, owner)| owner.clone())
+            .unwrap_or_else(|_| self.inner.instance.clone())
+    }
+
+    /// Mark runnable work with a fresh generation, even on this same process.
+    async fn claim(&self, tx: &impl GenericClient, id: Uuid) -> Result<String> {
+        // A05: a worktree removal reserved this thread (under the same lock).
+        let removing: bool = tx
+            .query_one(
+                "SELECT EXISTS (SELECT 1 FROM worktree_removals
+                                 WHERE thread_id = $1 AND reserved_until > clock_timestamp())",
+                &[&id],
+            )
+            .await?
+            .get(0);
+        if removing {
+            return Err(Error::Conflict(
+                "its worktree is being removed; try again when that finishes".into(),
+            ));
+        }
+        let owner = self.new_run_owner();
+        let claimed = tx.execute(
             "UPDATE threads SET state = 'running', lease_owner = $2,
                     lease_expires_at = clock_timestamp() + make_interval(secs => $3), updated_at = clock_timestamp()
-              WHERE id = $1",
-            &[&id, &self.inner.instance, &lease_interval(self.inner.lease)],
+              WHERE id = $1 AND NOT requires_workspace_migration AND NOT requires_verify_review",
+            &[&id, &owner, &lease_interval(self.inner.lease)],
         )
         .await?;
-        Ok(())
+        if claimed != 1 {
+            return Err(Error::Conflict(
+                "this legacy thread requires an explicit cutover".into(),
+            ));
+        }
+        Ok(owner)
     }
 
     /// Let go of the thread while a call waits for a person.
     async fn pause(&self, tx: &impl GenericClient, id: Uuid) -> Result<()> {
         tx.execute(
-            "UPDATE threads SET state = 'waiting_approval', lease_owner = NULL,
-                    lease_expires_at = NULL, updated_at = clock_timestamp()
+            "UPDATE threads SET state = 'waiting_approval', updated_at = clock_timestamp()
               WHERE id = $1 AND lease_owner = $2",
-            &[&id, &self.inner.instance],
+            &[&id, &self.run_owner()],
         )
         .await?;
         Ok(())
@@ -1418,8 +1674,9 @@ impl Threads {
         }
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
+        lock(&*tx, id).await?;
         let state: String = tx
-            .query_one("SELECT state FROM threads WHERE id = $1 FOR UPDATE", &[&id])
+            .query_one("SELECT state FROM threads WHERE id = $1", &[&id])
             .await?
             .get(0);
         match state.as_str() {
@@ -1436,7 +1693,7 @@ impl Threads {
             }
             _ => {}
         }
-        self.claim(&*tx, id).await?;
+        let owner = self.claim(&*tx, id).await?;
         let mut payload = json!({"text": text});
         if let Some(turn) = turn_id {
             payload["turn_id"] = json!(turn);
@@ -1444,41 +1701,70 @@ impl Threads {
         let event = insert_event(&*tx, id, who, "user.message", payload).await?;
         tx.commit().await?;
         self.publish(id, Live::Event(event));
-        self.spawn_run(id);
+        self.spawn_run(id, owner).await?;
         Ok(())
     }
 
-    fn spawn_run(&self, id: Uuid) {
-        let (cancel, cancelled) = watch::channel(None);
-        let this = self.clone();
-        let token = self
-            .inner
-            .next_run
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        // Held while spawning, so the run cannot remove its handle before it
-        // is inserted.
-        let mut runs = self.inner.runs.lock().unwrap();
-        let task = tokio::spawn(async move {
-            this.run(id, cancelled).await;
-            let mut runs = this.inner.runs.lock().unwrap();
-            if runs.get(&id).is_some_and(|run| run.token == token) {
-                runs.remove(&id);
+    fn spawn_run(
+        &self,
+        id: Uuid,
+        owner: String,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + '_>> {
+        Box::pin(async move {
+            let mut client = self.inner.pool.get().await?;
+            let tx = client.transaction().await?;
+            lock_ancestry(&*tx, id).await?;
+            let owns: bool = tx.query_one(
+                "SELECT coalesce(state = 'running' AND lease_owner = $2 AND lease_expires_at > clock_timestamp(), false) FROM threads WHERE id = $1",
+                &[&id, &owner],
+            ).await?.get(0);
+            if !owns {
+                // Recovery (or completion) won before this late spawn. Never
+                // replace the current generation's local cancellation handle.
+                return Ok(());
             }
-        });
-        runs.insert(
-            id,
-            RunHandle {
-                token,
-                cancel,
-                task: Some(task),
-            },
-        );
+            let (cancel, cancelled) = watch::channel(None);
+            let this = self.clone();
+            let token = self
+                .inner
+                .next_run
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            {
+                // Held while spawning, so the task cannot remove its handle
+                // before insertion. No std mutex guard crosses an await.
+                let mut runs = self.inner.runs.lock().unwrap();
+                let runner_cancel = cancel.clone();
+                let task = tokio::spawn(RUN_OWNER.scope((id, owner.clone()), async move {
+                    this.run(id, cancelled, runner_cancel).await;
+                    let mut runs = this.inner.runs.lock().unwrap();
+                    if runs.get(&id).is_some_and(|run| run.token == token) {
+                        runs.remove(&id);
+                    }
+                }));
+                runs.insert(
+                    id,
+                    RunHandle {
+                        token,
+                        owner,
+                        cancel,
+                        task: Some(task),
+                    },
+                );
+            }
+            tx.commit().await?;
+            Ok(())
+        })
     }
 
-    async fn run(&self, id: Uuid, mut cancelled: watch::Receiver<Option<Principal>>) {
+    async fn run(
+        &self,
+        id: Uuid,
+        mut cancelled: watch::Receiver<Option<Principal>>,
+        cancel: watch::Sender<Option<Principal>>,
+    ) {
         // Dropped with this future, so a run that dies (or is aborted) stops
         // renewing its lease and another control plane can take over.
-        let _renewer = AbortOnDrop(self.renew_lease(id));
+        let _renewer = AbortOnDrop(self.renew_lease(id, self.run_owner(), cancel));
         let ending = match self.drive(id, &mut cancelled).await {
             Ok(ending) => ending,
             Err(err) => Ending::Failed(err.to_string()),
@@ -1488,7 +1774,10 @@ impl Threads {
             self.snapshot_open_run(id).await;
         }
         let ending = match ending {
-            Ending::Completed => return,
+            Ending::Completed => {
+                self.after_turn(id);
+                return;
+            }
             // A cancel that arrived as the run paused ends the pause.
             Ending::WaitingApproval => match cancelled.borrow().clone() {
                 Some(by) => Ending::CancelledWaiting(Some(by)),
@@ -1498,7 +1787,7 @@ impl Threads {
         };
         let waiting = matches!(ending, Ending::CancelledWaiting(_));
         match self.finish(id, ending).await {
-            Ok(()) => {}
+            Ok(()) => self.after_turn(id),
             // The person's own request ended the pause first.
             Err(Error::Conflict(_)) if waiting => {}
             Err(err) => {
@@ -1507,22 +1796,52 @@ impl Threads {
         }
     }
 
-    fn renew_lease(&self, id: Uuid) -> JoinHandle<()> {
+    fn renew_lease(
+        &self,
+        id: Uuid,
+        owner: String,
+        cancel: watch::Sender<Option<Principal>>,
+    ) -> JoinHandle<()> {
         let this = self.clone();
         tokio::spawn(async move {
-            let every = this.inner.lease / 3;
+            let every = (this.inner.lease / 3).min(Duration::from_secs(1));
+            // Until when this runner's lease is proven: the start of its last
+            // successful renewal plus the lease (the database set it later).
+            let mut proven_until = tokio::time::Instant::now() + this.inner.lease;
             loop {
                 tokio::time::sleep(every).await;
-                let Ok(client) = this.inner.pool.get().await else {
-                    continue;
-                };
-                let _ = client
-                    .execute(
+                let attempt = tokio::time::Instant::now();
+                // A stalled database cannot leave an old runner executing past
+                // its last proven lease. Pool acquisition and SQL share a bound.
+                let renewal = tokio::time::timeout(every, async {
+                    let client = this.inner.pool.get().await?;
+                    let renewed = client.execute(
                         "UPDATE threads SET lease_expires_at = clock_timestamp() + make_interval(secs => $3)
-                          WHERE id = $1 AND lease_owner = $2",
-                        &[&id, &this.inner.instance, &lease_interval(this.inner.lease)],
-                    )
-                    .await;
+                          WHERE id = $1 AND lease_owner = $2 AND lease_expires_at > clock_timestamp()",
+                        &[&id, &owner, &lease_interval(this.inner.lease)],
+                    ).await?;
+                    if renewed != 1 { return Err(Error::Conflict("this runner lost its lease".into())); }
+                    requested_cancel(&**client, id).await
+                }).await;
+                match renewal {
+                    Ok(Ok(None)) => proven_until = attempt + this.inner.lease,
+                    Ok(Ok(Some(by))) => {
+                        let _ = cancel.send(Some(by));
+                        return;
+                    }
+                    // Taken over, or cancelled: stop now.
+                    Ok(Err(Error::Conflict(_))) => {
+                        let _ = cancel.send(Some(Principal::System));
+                        return;
+                    }
+                    // A slow or failing database: try again while the lease
+                    // still certainly holds through the next attempt.
+                    _ if tokio::time::Instant::now() + 2 * every < proven_until => {}
+                    _ => {
+                        let _ = cancel.send(Some(Principal::System));
+                        return;
+                    }
+                }
             }
         })
     }
@@ -1532,7 +1851,7 @@ impl Threads {
         let client = self.inner.pool.get().await?;
         let Some(message) = client
             .query_opt(
-                "SELECT seq, payload->>'text' FROM thread_events
+                "SELECT seq, payload->>'text', extract(epoch FROM at)::bigint FROM thread_events
                   WHERE thread_id = $1 AND kind = 'user.message'
                     AND seq > coalesce((SELECT max(seq) FROM thread_events
                                          WHERE thread_id = $1 AND kind = ANY($2)), 0)
@@ -1545,6 +1864,7 @@ impl Threads {
         };
         let message_seq: i64 = message.get(0);
         let text: String = message.get::<_, Option<String>>(1).unwrap_or_default();
+        let at: i64 = message.get(2);
         let started_seq: Option<i64> = client
             .query_opt(
                 "SELECT min(seq) FROM thread_events
@@ -1559,6 +1879,8 @@ impl Threads {
         };
         Ok(Some(OpenRun {
             text,
+            message_seq,
+            at,
             started_seq,
             events,
         }))

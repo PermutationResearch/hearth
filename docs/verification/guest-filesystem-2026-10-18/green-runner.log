@@ -1,0 +1,38 @@
+     Locking 11 packages to highest Rust 1.99.1 compatible versions
+   Compiling hearth-host v0.1.0 (/tmp/hearth-filesystem-20261018/green/crates/hearth-host)
+error[E0425]: cannot find function `chown` in module `fs`
+   --> crates/hearth-host/src/sys/filesystem.rs:122:9
+    |
+122 |     fs::chown(&request_file, Some(config.uid), Some(config.gid))?;
+    |         ^^^^^ not found in `fs`
+    |
+help: consider importing this function
+    |
+  7 + use std::os::unix::fs::chown;
+    |
+help: if you import `chown`, refer to it directly
+    |
+122 -     fs::chown(&request_file, Some(config.uid), Some(config.gid))?;
+122 +     chown(&request_file, Some(config.uid), Some(config.gid))?;
+    |
+
+error[E0425]: cannot find function `chown` in module `fs`
+   --> crates/hearth-host/src/sys/filesystem.rs:286:9
+    |
+286 |     fs::chown(target, Some(uid), Some(gid))?;
+    |         ^^^^^ not found in `fs`
+    |
+help: consider importing this function
+    |
+  7 + use std::os::unix::fs::chown;
+    |
+help: if you import `chown`, refer to it directly
+    |
+286 -     fs::chown(target, Some(uid), Some(gid))?;
+286 +     chown(target, Some(uid), Some(gid))?;
+    |
+
+For more information about this error, try `rustc --explain E0425`.
+error: could not compile `hearth-host` (lib) due to 2 previous errors
+
+{"codes": [0, 101], "stop": null, "guest_min_free": 1906556928, "guest_final_free": 1909346304, "test_counts": []}

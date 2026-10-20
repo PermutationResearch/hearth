@@ -1,0 +1,25 @@
+{
+  "atUtc": "2026-10-19T01:08:40.036173+00:00",
+  "authorization": "Human authorized disposable build/cache reclamation; no shared targets or source/history/evidence removal",
+  "removedGeneratedPaths": [
+    "/home/cno.guest/hearth-acp-implementation.yE8FivSa/node_modules",
+    "/home/cno.guest/hearth-acp-implementation.yE8FivSa/offline-bundle-v2",
+    "/home/cno.guest/.npm/_cacache"
+  ],
+  "retainedArchive": "/home/cno.guest/hearth-acp-implementation.yE8FivSa/offline-bundle-v2.tar.gz",
+  "archiveSha256": "acd8da8cf1e075d2e643ef9537d8ab1478b22e0e3d05bb2190eff678bdf67ff0",
+  "inventoryEntriesVerified": 8538,
+  "tarEntriesVerified": 9367,
+  "removedSymlinkTarget": "offline-bundle-v2/node_modules",
+  "restoreCommands": [
+    "cd /home/cno.guest/hearth-acp-implementation.yE8FivSa",
+    "tar xzf offline-bundle-v2.tar.gz",
+    "ln -s offline-bundle-v2/node_modules node_modules"
+  ],
+  "inactiveReferencesVerified": true,
+  "beforeAvailableBytes": 1872117760,
+  "expandedKiB": 877924,
+  "cacheKiB": 297140,
+  "afterAvailableBytes": 3075379200,
+  "cleanupComplete": true
+}

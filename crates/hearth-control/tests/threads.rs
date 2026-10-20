@@ -28,6 +28,7 @@ fn model(name: &str, server: &ScriptedModel) -> ModelConfig {
         output_usd_per_mtok: 15.0,
         cache_read_usd_per_mtok: 0.3,
         cache_write_usd_per_mtok: 3.75,
+        context_window_tokens: Some(32_000),
         max_output_tokens: 1024,
         timeout_secs: 10,
         prompt_cache: None,
@@ -264,6 +265,7 @@ async fn a_turn_streams_to_clients_and_is_journaled_and_metered() {
             "thread.created",
             "user.message",
             "turn.started",
+            "context.request",
             "assistant.message",
             "turn.completed"
         ]
@@ -273,7 +275,11 @@ async fn a_turn_streams_to_clients_and_is_journaled_and_metered() {
         .filter(|(n, _)| n == "event")
         .map(|(_, e)| e["seq"].as_i64().unwrap())
         .collect();
-    assert_eq!(seqs, [1, 2, 3, 4, 5], "the journal is dense and in order");
+    assert_eq!(
+        seqs,
+        [1, 2, 3, 4, 5, 6],
+        "the journal is dense and in order"
+    );
     let deltas: String = events
         .iter()
         .filter(|(name, _)| name == "delta")
@@ -380,6 +386,41 @@ async fn the_memory_carries_the_thread_and_long_messages_are_summarized() {
         .collect();
     assert_eq!(purposes, ["turn", "turn", "compress", "turn"]);
     assert_eq!(w.compressor.requests().len(), 1);
+    let lifecycle = sse(
+        w.h.router.clone(),
+        w.alice.clone(),
+        format!("/api/v1/threads/{id}/events?after=0"),
+        "context.compaction",
+    )
+    .await;
+    let started = lifecycle
+        .iter()
+        .find(|(_, event)| event["kind"] == "context.compaction")
+        .unwrap();
+    assert_eq!(started.1["payload"]["state"], "started");
+    let after = started.1["seq"].as_i64().unwrap();
+    let lifecycle = sse(
+        w.h.router.clone(),
+        w.alice.clone(),
+        format!("/api/v1/threads/{id}/events?after={after}"),
+        "context.compaction",
+    )
+    .await;
+    let installed = lifecycle
+        .iter()
+        .find(|(_, event)| event["kind"] == "context.compaction")
+        .unwrap();
+    assert_eq!(installed.1["payload"]["state"], "installed");
+    assert_eq!(
+        installed.1["payload"]["model_call"],
+        started.1["payload"]["model_call"]
+    );
+    assert_eq!(installed.1["payload"]["scope"], "memory_part");
+    assert!(installed.1["payload"]["summary_bytes"].as_u64().unwrap() > 0);
+    assert!(
+        installed.1["payload"]["source_bytes"].as_u64().unwrap()
+            > installed.1["payload"]["summary_bytes"].as_u64().unwrap()
+    );
 }
 
 #[tokio::test]
@@ -423,6 +464,37 @@ async fn a_compressor_that_keeps_failing_leaves_a_fixed_cut() {
         .map(|c| c["outcome"].clone())
         .collect();
     assert_eq!(outcomes, vec![json!("error"); 10]);
+    let mut cursor = 0;
+    let mut states = Vec::new();
+    for _ in 0..21 {
+        let events = sse(
+            w.h.router.clone(),
+            w.alice.clone(),
+            format!("/api/v1/threads/{id}/events?after={cursor}"),
+            "context.compaction",
+        )
+        .await;
+        let event = &events
+            .iter()
+            .find(|(_, event)| event["kind"] == "context.compaction")
+            .unwrap()
+            .1;
+        cursor = event["seq"].as_i64().unwrap();
+        states.push(event["payload"]["state"].as_str().unwrap().to_owned());
+        if event["payload"]["state"] == "failed" {
+            assert!(!event["payload"]["error"].as_str().unwrap().is_empty());
+        }
+    }
+    assert_eq!(
+        states.iter().filter(|state| *state == "started").count(),
+        10
+    );
+    assert_eq!(states.iter().filter(|state| *state == "failed").count(), 10);
+    assert_eq!(states.last().unwrap(), "fallback");
+    assert!(
+        !states.iter().any(|state| state == "installed"),
+        "a failed summary must not be reported as installed"
+    );
     assert_eq!(w.chat.remaining(), 0);
 }
 
@@ -599,7 +671,9 @@ async fn a_run_whose_control_plane_stopped_is_resumed_once_and_answers_once() {
             "thread.created",
             "user.message",
             "turn.started",
+            "context.request",
             "turn.resumed",
+            "context.request",
             "assistant.message",
             "turn.completed"
         ],
@@ -767,4 +841,436 @@ async fn the_journal_and_the_ledger_cannot_be_rewritten() {
     ] {
         assert!(client.execute(sql, &[&id]).await.is_err(), "{why}: {sql}");
     }
+}
+
+#[tokio::test]
+async fn legacy_recovery_does_not_complete_a_previously_recorded_answer_or_change_memory() {
+    let w = world(
+        vec![Reply::text("first answer")],
+        vec![],
+        Duration::from_secs(30),
+    )
+    .await;
+    // Explicit directories on new threads keep their behavior after cutover.
+    let id = w.start("first", json!({"workdir": "/root/project"})).await;
+    let original = w.settled(&id).await;
+    assert_eq!(original["requires_workspace_migration"], false);
+    assert_eq!(original["workdir"], "/root/project");
+    let mut client = w.h.db.connect().await;
+    let memory: Value = client
+        .query_one(
+            "SELECT jsonb_agg(to_jsonb(l) ORDER BY seq) FROM thread_memory_log l
+         WHERE thread_id = $1::text::uuid",
+            &[&id],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    // Stand in for a pre-cutover process that recorded its last answer but
+    // stopped before completing the run. Recovery must not call it success.
+    let tx = client.transaction().await.unwrap();
+    tx.execute(
+        "UPDATE threads SET requires_workspace_migration = true, state = 'running',
+            lease_owner = 'old-control', lease_expires_at = now() - interval '1 minute'
+         WHERE id = $1::text::uuid",
+        &[&id],
+    )
+    .await
+    .unwrap();
+    for (kind, payload) in [
+        ("user.message", json!({"text": "unfinished turn"})),
+        ("turn.started", json!({})),
+        (
+            "assistant.message",
+            json!({"text": "old recorded answer", "tool_calls": []}),
+        ),
+    ] {
+        let counter = tx
+            .query_one(
+                "UPDATE machine_event_counters SET seq = seq + 1
+             WHERE machine_id = (SELECT machine_id FROM threads WHERE id = $1::text::uuid)
+             RETURNING machine_id, seq",
+                &[&id],
+            )
+            .await
+            .unwrap();
+        tx.execute(
+            "INSERT INTO thread_events (thread_id, seq, machine_id, machine_seq, actor_kind, kind, payload)
+             SELECT id, (SELECT max(seq) + 1 FROM thread_events WHERE thread_id = t.id),
+                $2, $3, 'system', $4, $5 FROM threads t WHERE id = $1::text::uuid",
+            &[&id, &counter.get::<_, uuid::Uuid>(0), &counter.get::<_, i64>(1), &kind, &payload],
+        ).await.unwrap();
+    }
+    tx.commit().await.unwrap();
+    let before_calls = w.calls(&id).await;
+    assert_eq!(w.h.app.threads.recover().await.unwrap(), 1);
+    let retired = w.settled(&id).await;
+    assert_eq!(retired["state"], "stopped");
+    assert_eq!(retired["workdir"], "/root/project");
+    assert_eq!(retired["started_by"], original["started_by"]);
+    assert_eq!(retired["tokens_used"], original["tokens_used"]);
+    let kinds = w.kinds(&id).await;
+    assert_eq!(kinds.last().unwrap(), "turn.stopped");
+    assert_eq!(
+        kinds
+            .iter()
+            .filter(|kind| kind.as_str() == "turn.completed")
+            .count(),
+        1
+    );
+    assert_eq!(
+        w.calls(&id).await,
+        before_calls,
+        "no new ledger entries or billing"
+    );
+    assert_eq!(w.chat.requests().len(), 1);
+    assert!(w.compressor.requests().is_empty());
+    let after: Value = client
+        .query_one(
+            "SELECT jsonb_agg(to_jsonb(l) ORDER BY seq) FROM thread_memory_log l
+         WHERE thread_id = $1::text::uuid",
+            &[&id],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(after, memory, "the old conversation's memory stays intact");
+}
+
+#[tokio::test]
+async fn provider_selection_defaults_to_builtin_and_is_immutable() {
+    let w = world(
+        vec![Reply::text("builtin answer").with_usage(usage())],
+        vec![],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("hello", json!({})).await;
+    let thread = w.settled(&id).await;
+    assert_eq!(
+        thread["provider"], "builtin",
+        "legacy clients retain the built-in driver: {thread}"
+    );
+    assert_eq!(
+        thread["provider_binding"]["snapshot"]["descriptor"]["id"],
+        "builtin"
+    );
+    let binding = thread["provider_binding"].clone();
+    assert!(
+        binding["digest"]
+            .as_str()
+            .is_some_and(|s| s.starts_with("sha256:") && s.len() == 71),
+        "binding includes an immutable snapshot digest: {binding}"
+    );
+    let (status, _) = w
+        .call(
+            &w.alice,
+            "PATCH",
+            &format!("/api/v1/threads/{id}"),
+            Some(json!({"provider":"codex"})),
+        )
+        .await;
+    assert!(
+        !status.is_success(),
+        "provider changes require a new thread"
+    );
+    let current = w
+        .call(&w.alice, "GET", &format!("/api/v1/threads/{id}"), None)
+        .await
+        .1;
+    assert_eq!(current["provider_binding"], binding);
+    let db = w.h.db.connect().await;
+    let err = db
+        .execute(
+            "UPDATE threads SET model = 'different-route' WHERE id = $1::text::uuid",
+            &[&id],
+        )
+        .await
+        .unwrap_err();
+    assert!(
+        err.to_string().contains("db error"),
+        "binding update refused at the storage boundary: {err}"
+    );
+    assert_eq!(w.chat.requests().len(), 1);
+}
+
+#[tokio::test]
+async fn provider_selection_rejects_unknown_and_unqualified_before_allocation() {
+    let w = world(vec![], vec![], Duration::from_secs(30)).await;
+    for provider in ["untrusted-path", "codex", "claude_agent"] {
+        let (status, body) = w
+            .call(
+                &w.alice,
+                "POST",
+                "/api/v1/teams/acme/machines/dev/threads",
+                Some(json!({"message":"hello","provider":provider})),
+            )
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{provider}: {body}");
+        assert!(
+            body["error"]
+                .as_str()
+                .is_some_and(|s| s.contains("provider")),
+            "specific provider refusal: {body}"
+        );
+    }
+    let db = w.h.db.connect().await;
+    let allocated: i64 = db
+        .query_one("SELECT count(*) FROM threads", &[])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(
+        allocated, 0,
+        "rejected providers allocate no threads or sessions"
+    );
+    assert!(w.chat.requests().is_empty());
+}
+
+#[tokio::test]
+async fn provider_discovery_is_authenticated_and_reports_unavailable_reasons() {
+    let w = world(vec![], vec![], Duration::from_secs(30)).await;
+    let path = "/api/v1/teams/acme/machines/dev/providers";
+    let (status, body) = w.call(&w.alice, "GET", path, None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let rows = body.as_array().expect("provider descriptors");
+    assert!(
+        rows.iter()
+            .any(|p| p["id"] == "builtin" && p["availability"]["state"] == "available")
+    );
+    for provider in ["codex", "claude_agent"] {
+        let p = rows.iter().find(|p| p["id"] == provider).unwrap();
+        assert_eq!(p["availability"]["state"], "disabled");
+        assert!(!p["availability"]["reason"].as_str().unwrap().is_empty());
+    }
+    let (status, _, _) = w.h.send("GET", path, &[], None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let stranger = w.h.login("stranger").await;
+    let (status, _) = w.call(&stranger, "GET", path, None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn initial_message_failure_rolls_back_the_entire_thread() {
+    let w = world(
+        vec![Reply::text("must not run")],
+        vec![],
+        Duration::from_secs(30),
+    )
+    .await;
+    let db = w.h.db.connect().await;
+    db.batch_execute("CREATE FUNCTION reject_initial_message() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.kind = 'user.message' THEN RAISE EXCEPTION 'injected initial message failure'; END IF; RETURN NEW; END $$; CREATE TRIGGER reject_initial_message BEFORE INSERT ON thread_events FOR EACH ROW EXECUTE FUNCTION reject_initial_message();").await.unwrap();
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/teams/acme/machines/dev/threads",
+            Some(json!({"message":"durably accepted work"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{body}");
+    let count: i64 = db
+        .query_one("SELECT count(*) FROM threads", &[])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(
+        count, 0,
+        "a failed initial message must not leave a thread that queue recovery mistakes for dispatched work"
+    );
+    assert!(
+        w.chat.requests().is_empty(),
+        "spawn only after the creation transaction commits"
+    );
+}
+
+#[tokio::test]
+async fn a_live_runner_losing_ownership_cannot_publish_or_finish_replacement_work() {
+    let w = world(
+        vec![Reply::text("old answer ".repeat(20)).slow(30)],
+        vec![],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("old work", json!({})).await;
+    for _ in 0..100 {
+        if !w.chat.requests().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(w.chat.requests().len(), 1);
+    let db = w.h.db.connect().await;
+    db.execute("UPDATE threads SET lease_owner = 'replacement-generation', lease_expires_at = clock_timestamp() + interval '1 minute' WHERE id = $1::text::uuid", &[&id]).await.unwrap();
+    let before = w.kinds(&id).await;
+    w.h.app.threads.idle_for_tests().await;
+    assert_eq!(
+        w.kinds(&id).await,
+        before,
+        "the stale runner cannot append an answer, failure or terminal event"
+    );
+    let row = db.query_one("SELECT state, lease_owner, (SELECT count(*) FROM thread_memory_log WHERE thread_id = threads.id) FROM threads WHERE id = $1::text::uuid", &[&id]).await.unwrap();
+    assert_eq!(row.get::<_, String>(0), "running");
+    assert_eq!(row.get::<_, String>(1), "replacement-generation");
+    assert_eq!(
+        row.get::<_, i64>(2),
+        0,
+        "stale results must not enter memory"
+    );
+}
+
+#[tokio::test]
+async fn recovery_fences_a_live_old_runner_without_aborting_its_task() {
+    let lease = Duration::from_secs(30);
+    let w = world(
+        vec![
+            Reply::tool("stale", "unknown_stale_tool", json!({})).slow(100),
+            Reply::text("replacement answer"),
+        ],
+        vec![],
+        lease,
+    )
+    .await;
+    let id = w
+        .start("recover while the old runner lives", json!({}))
+        .await;
+    for _ in 0..100 {
+        if !w.chat.requests().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(w.chat.requests().len(), 1);
+    let db = w.h.db.connect().await;
+    db.execute("UPDATE threads SET lease_expires_at = clock_timestamp() - interval '1 second' WHERE id = $1::text::uuid", &[&id]).await.unwrap();
+    let configs = vec![model("chat", &w.chat), model("small", &w.compressor)];
+    let next = Threads::new(
+        w.h.db.pool.clone(),
+        Models::from_config(&configs, Some("chat"), Some("small")).unwrap(),
+        lease,
+    );
+    assert_eq!(next.recover().await.unwrap(), 1);
+    next.idle_for_tests().await;
+    w.h.app.threads.idle_for_tests().await;
+    let kinds = w.kinds(&id).await;
+    assert_eq!(
+        kinds
+            .iter()
+            .filter(|kind| kind.as_str() == "turn.completed")
+            .count(),
+        1,
+        "{kinds:?}"
+    );
+    assert!(
+        !kinds.iter().any(|kind| matches!(
+            kind.as_str(),
+            "turn.failed" | "tool.started" | "tool.result"
+        )),
+        "a live old runner cannot append calls or terminal state after takeover: {kinds:?}"
+    );
+    let count: i64 = db
+        .query_one(
+            "SELECT count(*) FROM thread_tool_calls WHERE thread_id = $1::text::uuid",
+            &[&id],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(count, 0, "stale proposals cannot enter the replacement run");
+    assert_eq!(w.settled(&id).await["state"], "idle");
+}
+
+#[tokio::test]
+async fn a_late_spawn_cannot_replace_the_recovered_generations_handle() {
+    let w = world(
+        vec![Reply::text("replacement still running ".repeat(30)).slow(100)],
+        vec![],
+        Duration::from_secs(30),
+    )
+    .await;
+    let mut blocker = w.h.db.connect().await;
+    let barrier = blocker.transaction().await.unwrap();
+    barrier
+        .execute("SELECT pg_advisory_xact_lock(811028)", &[])
+        .await
+        .unwrap();
+    let db = w.h.db.connect().await;
+    db.batch_execute("CREATE FUNCTION hold_thread_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action = 'thread.create' THEN PERFORM pg_advisory_xact_lock(811028); END IF; RETURN NEW; END $$; CREATE TRIGGER hold_thread_audit BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION hold_thread_audit();").await.unwrap();
+    let create = w.call(
+        &w.alice,
+        "POST",
+        "/api/v1/teams/acme/machines/dev/threads",
+        Some(json!({"message":"durable work before late spawn"})),
+    );
+    let recover_before_spawn = async {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        let id: uuid::Uuid = loop {
+            if let Some(row) = db
+                .query_opt("SELECT id FROM threads WHERE state = 'running'", &[])
+                .await
+                .unwrap()
+            {
+                break row.get(0);
+            }
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "creation must persist runnable work before audit"
+            );
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        };
+        db.execute("UPDATE threads SET lease_expires_at = clock_timestamp() - interval '1 second' WHERE id = $1", &[&id]).await.unwrap();
+        assert_eq!(w.h.app.threads.recover().await.unwrap(), 1);
+        while w.chat.requests().is_empty() {
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "replacement runner must start"
+            );
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        barrier.commit().await.unwrap();
+    };
+    let ((status, body), ()) = tokio::join!(create, recover_before_spawn);
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    assert!(
+        tokio::time::timeout(Duration::from_millis(100), w.h.app.threads.idle_for_tests())
+            .await
+            .is_err(),
+        "late old-generation spawn must retain the still-running replacement handle"
+    );
+    w.h.app.threads.idle_for_tests().await;
+    assert_eq!(
+        w.chat.requests().len(),
+        1,
+        "the old generation must not dispatch again"
+    );
+    let id = body["id"].as_str().unwrap();
+    assert_eq!(w.kinds(id).await.last().unwrap(), "turn.completed");
+}
+
+#[tokio::test]
+async fn a_failed_reply_transaction_settles_only_its_current_generation_calls() {
+    let reply = Reply::tool("duplicate", "date", json!({"id":1}))
+        .and_tool("duplicate", "date", json!({"id":2}))
+        .slow(100);
+    let w = world(vec![reply], vec![], Duration::from_secs(30)).await;
+    let id = w.start("reject the duplicate call IDs", json!({})).await;
+    let db = w.h.db.connect().await;
+    db.execute("INSERT INTO model_calls(thread_id,team_id,machine_id,user_id,purpose,model,owner) SELECT id,team_id,machine_id,started_by,'compress','small','different-generation' FROM threads WHERE id=$1::text::uuid", &[&id]).await.unwrap();
+    assert_eq!(w.settled(&id).await["state"], "idle");
+    assert_eq!(w.kinds(&id).await.last().unwrap(), "turn.failed");
+    let rows = w.calls(&id).await;
+    assert_eq!(rows.len(), 2);
+    let failed = rows.iter().find(|row| row["purpose"] == "turn").unwrap();
+    assert_eq!(
+        failed["outcome"], "abandoned",
+        "a rolled-back reply must not leave its unfinished ledger row on an idle thread: {rows:?}"
+    );
+    assert!(failed["error"].as_str().unwrap().contains("turn ended"));
+    assert!(
+        rows.iter()
+            .find(|row| row["purpose"] == "compress")
+            .unwrap()["outcome"]
+            .is_null(),
+        "terminal cleanup must not settle another generation's call"
+    );
 }

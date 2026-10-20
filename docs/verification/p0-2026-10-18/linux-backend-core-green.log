@@ -1,0 +1,58 @@
+   Compiling hearth-control v0.1.0 (/tmp/hearth-p0-20261018/final/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 1m 29s
+     Running tests/migrations.rs (/home/cno.guest/hearth-target/release/deps/migrations-fd70762b13da1a50)
+
+running 8 tests
+test a_database_newer_than_the_binary_is_refused ... ok
+test a_migration_edited_after_it_was_applied_is_refused ... ok
+test legacy_root_threads_are_classified_without_rewriting_their_workspace_or_history ... ok
+test legacy_verify_cutover_preserves_commands_and_skips_removed_definitions ... ok
+test machine_event_order_numbers_existing_events_and_then_guards_the_counter ... ok
+test migrating_twice_changes_nothing ... ok
+test people_accounts_migration_preserves_removed_records ... ok
+test verified_email_upgrade_preserves_identity_grants_and_sessions ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.13s
+
+     Running tests/p0_auth.rs (/home/cno.guest/hearth-target/release/deps/p0_auth-b069e9879a9d71a8)
+
+running 4 tests
+test a_web_callback_requires_its_initiating_browser_without_consuming_other_browsers_login ... ok
+test historical_email_cannot_resolve_a_recipient_until_verified_login ... ok
+test historical_email_is_hidden_from_existing_session_until_verified_login ... ok
+test omitted_email_verified_cannot_identify_a_permission_recipient ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.72s
+
+     Running tests/thread_tools.rs (/home/cno.guest/hearth-target/release/deps/thread_tools-8f6b07e19930289e)
+
+running 26 tests
+test a_call_cut_short_by_a_restart_is_uncertain_and_never_run_again ... ok
+test a_cancel_ends_a_run_that_waits_for_approval ... ok
+test a_denied_call_goes_back_to_the_model_as_denied ... ok
+test a_durable_cancel_request_stops_later_calls_even_without_a_local_signal ... ok
+test a_persisted_verify_reconciliation_flag_survives_failure_to_finish_the_turn ... ok
+test a_recovered_running_mutation_stops_for_reconciliation_before_model_continuation ... ok
+test a_remote_cancel_uses_the_locked_state_when_a_run_pauses_concurrently ... ok
+test a_revoked_starter_cannot_approve_until_access_is_restored ... ok
+test a_thread_rejects_a_bad_definition ... ok
+test a_timeout_kills_every_process_the_command_started ... ok
+test an_outside_call_waits_for_an_editor_and_runs_exactly_once ... ok
+test an_unknown_tool_fails_without_running_anything ... ok
+test ask_mode_waits_for_changes_but_not_for_reads ... ok
+test auto_mode_runs_inside_tools_on_the_machine ... ok
+test cancel_kills_a_running_command ... ok
+test friction_becomes_papercuts_counted_resolved_and_reopened ... ok
+test legacy_running_calls_become_uncertain_once_even_when_cancel_races_recovery ... ok
+test legacy_threads_remain_readable_and_cancellable_but_cannot_continue ... ok
+test mode_changes_during_a_batch_apply_before_the_next_mutation ... ok
+test only_a_running_tool_call_keeps_the_machine_awake ... ok
+test only_the_starter_steers_while_other_editors_can_watch_and_cancel ... ok
+test recovery_cannot_execute_or_complete_an_unreviewed_legacy_teammate_thread ... ok
+test recovery_retires_legacy_runs_without_tools_models_or_success ... ok
+test the_verify_command_sends_failures_back_until_it_passes ... ok
+test uncertain_verification_completion_stops_without_another_model_call ... ok
+test unconfirmed_remote_cleanup_stops_the_batch_before_later_effects ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 47.94s
+

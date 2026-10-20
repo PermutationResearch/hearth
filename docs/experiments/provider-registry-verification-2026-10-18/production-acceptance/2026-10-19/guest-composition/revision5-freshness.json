@@ -1,0 +1,14 @@
+{
+  "beforeBinarySha256": "1cd9eda16a7f80b8a27086e0d8f8e09475756f45a99177c7080859d1c49753c8",
+  "reason": "tar source overlays preserved epoch mtimes; explicitly advance only two owned changed test-file mtimes to invalidate Cargo freshness",
+  "sources": {
+    "crates/hearth-control/tests/native_guest_acceptance.rs": {
+      "sha256": "62c2ba9bedeb4540dfa7c42c4e115fdbddb1ca3941718704417e00fc9bd8a4b4",
+      "mtime": 1792387415.0510142
+    },
+    "crates/hearth-control/tests/native_guest_acceptance/support.rs": {
+      "sha256": "cd2ad82669cc43fbd58440af44148231096f79e9da5c66d7163644ba128558e6",
+      "mtime": 1792387415.0510142
+    }
+  }
+}

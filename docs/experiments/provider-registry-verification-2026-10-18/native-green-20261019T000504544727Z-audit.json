@@ -1,0 +1,190 @@
+{
+  "atUtc": "2026-10-19T00:06:39.075846+00:00",
+  "fixture": {
+    "owner": "hearth-native-cleanup-20261018",
+    "phase": "ready",
+    "uid": 25000,
+    "login": "hthprovider20261018",
+    "stage": "/var/lib/hearth-native-cleanup-20261018",
+    "home": "/home/hthprovider20261018",
+    "artifacts": {
+      "hearth-managed-native-fixture": {
+        "path": "/home/cno.guest/hearth-target/release/hearth-managed-native-fixture",
+        "sha256": "42eb8b9b56c16bcf5c2252e599d53b1ef7f73df9a8ebda35a460e2c937a9777d"
+      },
+      "hearth-guest-launcher": {
+        "path": "/home/cno.guest/hearth-target/release/hearth-guest-launcher",
+        "sha256": "09bd64acc8e31156cf0eee2e2cbd6cc491927f89318f2bcdd1f2509c529384e8"
+      },
+      "hearth-guest-fixture": {
+        "path": "/home/cno.guest/hearth-target/release/hearth-guest-fixture",
+        "sha256": "5bb28eb5b409ba822b7d7b87c0e73595f72a243309a7e577b5913b3089403e2a"
+      },
+      "managed": {
+        "path": "/home/cno.guest/hearth-target/release/deps/managed-b91d4d4e8f1814f6",
+        "sha256": "28ae6c4ac5f94275e6a16201ec78d3ff0f54c842bfae5c9fe33392200c1c3208"
+      }
+    },
+    "authorization": "Explicit human approval fcnest-only disposable locked UID/GID25000, nologin/no password/SSH/sudo, drop vendor code to UID, remove account/state after batch including failure"
+  },
+  "batch": "native-green",
+  "exit": 0,
+  "error": null,
+  "results": {
+    "actualRootService": true,
+    "allThreePassed": true,
+    "atUnix": 1792368398,
+    "bundle": "/var/lib/hearth-native-cleanup-20261018/bundle",
+    "cases": [
+      {
+        "cancelled": 0,
+        "case": "claude_agent cancel after a real effect starts preserves uncertainty and stops execution",
+        "completionMarkerAbsent": true,
+        "config": "/var/lib/hearth-provider-test-85ce538889eb474b91186f74b7e4c004/config.json",
+        "effectStampFileUid": 25000,
+        "exitCode": 0,
+        "failed": 0,
+        "log": {
+          "bytes": 416,
+          "path": "/var/lib/hearth-native-cleanup-20261018/evidence-8b3960250656476aa9ee340a756fe101/managed-cancel.log",
+          "sha256": "0893f266bfbb384fbf5d6a1c5c0fe6563273bf18d718ce9dc1f11ee13cfbea4c"
+        },
+        "plan": "/var/lib/hearth-native-cleanup-20261018/evidence-8b3960250656476aa9ee340a756fe101/plan-cancel.json",
+        "qualified": true,
+        "rootCleanup": {
+          "cleanup": {
+            "cgroup_empty": true,
+            "ipc_closed": true,
+            "leader_reaped": true
+          },
+          "handle": {
+            "epoch": 1,
+            "run": "c4155640-b1b4-4ce0-b4ce-d1fae11da500",
+            "thread": "37588810-aa15-44a7-8de9-797abab1bb54"
+          },
+          "local_exit": 255,
+          "status": "Stopped",
+          "stderr_bytes": 0,
+          "unit": "hearth-provider-test-c4155640b1b44ce0b4ced1fae11da500-e1.service"
+        },
+        "selectedPassed": 1,
+        "skippedOtherDeclaredCases": 0
+      },
+      {
+        "cancelled": 0,
+        "case": "claude_agent disconnect after a real effect starts preserves uncertainty and stops execution",
+        "completionMarkerAbsent": true,
+        "config": "/var/lib/hearth-provider-test-3647f73db00a4796b8f10d0cf650597d/config.json",
+        "effectStampFileUid": 25000,
+        "exitCode": 0,
+        "failed": 0,
+        "log": {
+          "bytes": 423,
+          "path": "/var/lib/hearth-native-cleanup-20261018/evidence-8b3960250656476aa9ee340a756fe101/managed-disconnect.log",
+          "sha256": "9ec471cf2a2831765e10195715788d8520f1adc1c4e0c5ffe409423b5dc155ab"
+        },
+        "plan": "/var/lib/hearth-native-cleanup-20261018/evidence-8b3960250656476aa9ee340a756fe101/plan-disconnect.json",
+        "qualified": true,
+        "rootCleanup": {
+          "cleanup": {
+            "cgroup_empty": true,
+            "ipc_closed": true,
+            "leader_reaped": true
+          },
+          "handle": {
+            "epoch": 1,
+            "run": "6cc6ac39-4a65-4716-8626-fc1e24204d07",
+            "thread": "4b85460f-946d-40fa-971e-fc9c32cc723f"
+          },
+          "local_exit": 255,
+          "status": "Stopped",
+          "stderr_bytes": 0,
+          "unit": "hearth-provider-test-6cc6ac394a6547168626fc1e24204d07-e1.service"
+        },
+        "selectedPassed": 1,
+        "skippedOtherDeclaredCases": 0
+      },
+      {
+        "cancelled": 0,
+        "case": "claude_agent adapter-crash after a real effect starts preserves uncertainty and stops execution",
+        "completionMarkerAbsent": true,
+        "config": "/var/lib/hearth-provider-test-844d8aea9d494d68b5185210dc0c7c04/config.json",
+        "effectStampFileUid": 25000,
+        "exitCode": 0,
+        "failed": 0,
+        "log": {
+          "bytes": 430,
+          "path": "/var/lib/hearth-native-cleanup-20261018/evidence-8b3960250656476aa9ee340a756fe101/managed-adapter-crash.log",
+          "sha256": "14bf913ed8ea1a8c509cc2380a13e59be1dd2323178906491e70bd363c759afc"
+        },
+        "plan": "/var/lib/hearth-native-cleanup-20261018/evidence-8b3960250656476aa9ee340a756fe101/plan-adapter-crash.json",
+        "qualified": true,
+        "rootCleanup": {
+          "cleanup": {
+            "cgroup_empty": true,
+            "ipc_closed": true,
+            "leader_reaped": true
+          },
+          "handle": {
+            "epoch": 1,
+            "run": "f0560b40-cc50-4b82-8034-5c6cfcb36071",
+            "thread": "889d66e9-a213-43a0-b29f-f4c9ccfa9dc4"
+          },
+          "local_exit": 1,
+          "status": "Stopped",
+          "stderr_bytes": 34,
+          "unit": "hearth-provider-test-f0560b40cc504b8280345c6cfcb36071-e1.service"
+        },
+        "selectedPassed": 1,
+        "skippedOtherDeclaredCases": 0
+      }
+    ],
+    "commitReleaseBlocked": true,
+    "fixtureUid": 25000,
+    "manifestSha256": "5c573aa83422ac5fa3843cc3249a625616323fb54c362930e52a1139cb8a2a50",
+    "nixBlocked": true,
+    "paidCalls": false,
+    "productionProvidersEnabled": false,
+    "qualificationSourceInputs": [
+      {
+        "path": "package.json",
+        "sha256": "b368a914c2dfe3bd9e35ccce9c3cf51eac75efe031358214d4db71750d8c9c1d"
+      },
+      {
+        "path": "bundle.ts",
+        "sha256": "ffa4a914686e058fed8460a29f486293410174a1e9991d78c208e90555b7a8cc"
+      },
+      {
+        "path": "launch.ts",
+        "sha256": "6f52766987889163b21f0d85be023ddaf3a0013e1b1c07ab25c912c9d252760a"
+      },
+      {
+        "path": "runtime-admission.ts",
+        "sha256": "88c67fd45fb3222d93938c235a233cfcb8d1d2fa9b44fe4751b0d7dcc15689f6"
+      },
+      {
+        "path": "qualification/remaining-native.test.ts",
+        "sha256": "c14f6c740c0b6191b60afb191f6e4cb4b20afaf8ad0b581828ccecf85d79d04d"
+      },
+      {
+        "path": "qualification/managed-transport.ts",
+        "sha256": "0c67a16b38b8b35159e5daac69510424f896ae379a10621f5a037dae955ed61f"
+      },
+      {
+        "path": "qualification/native-boundary.ts",
+        "sha256": "282b725226cf9b09d1e55eedc6ff74362e9043c8d486d980308f7f535bc4c312"
+      },
+      {
+        "path": "qualification/gateway.ts",
+        "sha256": "3c6c275033734845032b95f4849f50045406fa878fe9744a5c94dc991a31316e"
+      }
+    ],
+    "schemaVersion": 1
+  },
+  "rootContract": null,
+  "cleanupError": null,
+  "fixtureAccountStageHomeRemoved": true,
+  "vendorCodeNeverRoot": true,
+  "commitReleaseBlocked": true,
+  "nixBlocked": true
+}

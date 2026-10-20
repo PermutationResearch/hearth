@@ -90,6 +90,7 @@ fn respond(name: &str, bytes: Vec<u8>) -> Response {
         "js" | "mjs" => "text/javascript; charset=utf-8",
         "css" => "text/css; charset=utf-8",
         "json" | "map" => "application/json",
+        "webmanifest" => "application/manifest+json",
         "svg" => "image/svg+xml",
         "png" => "image/png",
         "ico" => "image/x-icon",
@@ -132,4 +133,46 @@ fn security_headers(headers: &mut axum::http::HeaderMap) {
         HeaderValue::from_static("same-origin"),
     );
     headers.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The installable app's files: the manifest with its own type, and the
+    /// service worker fetched fresh so an update reaches every browser.
+    #[test]
+    fn the_app_manifest_and_service_worker_are_served_as_browsers_require() {
+        let dir =
+            std::env::temp_dir().join(format!("hearth-console-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(dir.join("assets")).unwrap();
+        std::fs::write(dir.join("manifest.webmanifest"), "{}").unwrap();
+        std::fs::write(dir.join("sw.js"), "// worker").unwrap();
+        std::fs::write(dir.join("assets/app-abc.js"), "// app").unwrap();
+        let console = Console::Dir(dir.clone());
+        let header = |path: &str, name: header::HeaderName| {
+            console
+                .serve(path)
+                .headers()
+                .get(name)
+                .map(|v| v.to_str().unwrap().to_string())
+        };
+        assert_eq!(
+            header("manifest.webmanifest", header::CONTENT_TYPE).as_deref(),
+            Some("application/manifest+json")
+        );
+        assert_eq!(
+            header("sw.js", header::CONTENT_TYPE).as_deref(),
+            Some("text/javascript; charset=utf-8")
+        );
+        assert_eq!(
+            header("sw.js", header::CACHE_CONTROL).as_deref(),
+            Some("no-cache")
+        );
+        assert_eq!(
+            header("assets/app-abc.js", header::CACHE_CONTROL).as_deref(),
+            Some("public, max-age=31536000, immutable")
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

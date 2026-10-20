@@ -1,0 +1,8 @@
+{
+  "revision": 4,
+  "onlySourceOverlays": {
+    "crates/hearth-control/tests/native_guest_acceptance.rs": "0d53994068934bdf88c3ceb49e5568ba499b890ed676d6a553bfce8bbd4a60ff"
+  },
+  "previous": "hearth-native-guest-compose-test-revision3.json",
+  "change": "make the explicitly joined upstream server mutable"
+}

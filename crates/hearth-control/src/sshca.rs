@@ -1,9 +1,10 @@
 //! The SSH user certificate authority.
 //!
-//! Machines trust this CA's public key for root, restricted to their own
-//! principal (`m-<12 hex>`, written by `hearth-host`). The control plane signs
-//! a user's public key for one machine at a time, valid for five minutes, after
-//! [`crate::authz`] allows `machine.ssh`. Signing is done by OpenSSH's own
+//! Machines trust this CA's public key for each person's own account: the
+//! account's principals file, written by `hearth-host` at every start, names
+//! one principal, `<machine>.<login>`, and root has none. The control plane
+//! signs a person's public key for one machine at a time, valid for five
+//! minutes, after [`crate::authz`] allows `machine.ssh`. Signing is done by OpenSSH's own
 //! `ssh-keygen -s`; the private key is a 0600 file beside the control plane's
 //! other state, never in the database.
 
@@ -45,10 +46,17 @@ impl SshCa {
     /// Load the CA at `key`, creating it on first use.
     pub fn ensure(key: &Path) -> Result<SshCa> {
         let public = key.with_extension("pub");
+        if let Some(dir) = key.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        // Two processes starting together create one CA, not two halves.
+        let lock = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(key.with_extension("lock"))?;
+        lock.lock()?;
         if !key.exists() {
-            if let Some(dir) = key.parent() {
-                std::fs::create_dir_all(dir)?;
-            }
             let status = std::process::Command::new("ssh-keygen")
                 .args([
                     "-q",

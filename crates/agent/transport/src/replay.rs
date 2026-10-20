@@ -38,6 +38,8 @@ pub struct ReplayChatResponse {
     pub usage: crate::TokenUsage,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub output_truncated: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_stop: Option<crate::OutputStop>,
 }
 
 impl From<ReplayChatResponse> for ChatResponse {
@@ -51,6 +53,7 @@ impl From<ReplayChatResponse> for ChatResponse {
             reasoning: value.reasoning,
             usage: value.usage,
             output_truncated: value.output_truncated,
+            output_stop: value.output_stop,
         }
     }
 }
@@ -67,6 +70,7 @@ impl From<ChatResponse> for ReplayChatResponse {
             reasoning: value.reasoning,
             usage: value.usage,
             output_truncated: value.output_truncated,
+            output_stop: value.output_stop,
         }
     }
 }
@@ -497,6 +501,7 @@ mod tests {
                     reasoning: Vec::new(),
                     usage: Default::default(),
                     output_truncated: false,
+                    output_stop: None,
                 }),
                 fault: None,
             }],
@@ -713,6 +718,7 @@ mod tests {
             reasoning: Vec::new(),
             usage: crate::TokenUsage::default(),
             output_truncated: true,
+            output_stop: None,
         };
         let replay = ReplayChatResponse::from(live.clone());
         let back = ChatResponse::from(replay);

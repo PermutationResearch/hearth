@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDiff, statusEntries } from "../src/diff";
+import { diffIndex, parseDiff, statusEntries } from "../src/diff";
 
 const diff = `diff --git a/README.md b/README.md
 index e965047..b1a3b5d 100644
@@ -48,4 +48,17 @@ describe("statusEntries", () => {
       { state: "renamed", path: "a -> b" },
     ]);
   });
+});
+
+it("isolates each captured file for lazy parsing, including deletion and binary boundaries", () => {
+  const entries = diffIndex(diff);
+  expect(entries.map((entry) => {
+    const files = parseDiff(diff.slice(entry.start, entry.end));
+    return [entry.path, files.map((file) => file.path), files[0].binary];
+  })).toEqual([
+    ["README.md", ["README.md"], false],
+    ["old.txt", ["old.txt"], false],
+    ["logo.png", ["logo.png"], true],
+  ]);
+  expect(diffIndex("")).toEqual([]);
 });

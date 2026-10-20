@@ -1,0 +1,93 @@
+   Compiling hearth-control v0.1.0 (/tmp/hearth-p0-20261018/final/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 1m 36s
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/release/deps/hearth_control-3958ab29a8396d2d)
+
+running 8 tests
+test people::tests::logins_come_from_the_email_and_avoid_reserved_names ... ok
+test people::tests::workdirs_resolve_to_the_person_acting ... ok
+test sshexec::completion_tests::a_missing_exit_status_requires_reconciliation_after_remote_work_started ... ok
+test sshexec::completion_tests::ordinary_exit_codes_preserve_completed_command_results ... ok
+test threads::progress::tests::progress_preserves_blockers_and_rejects_forged_verification ... ok
+test threads::telemetry::tests::estimates_count_serialized_unicode_and_tool_metadata_not_billing_history ... ok
+test warfare::tests::open_ssh_export_canonicalizes_comment_variants ... ok
+test warfare::tests::open_ssh_validation_rejects_fake_or_wrong_curve_public_blobs ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/p0_tunnel_revoke.rs (/home/cno.guest/hearth-target/release/deps/p0_tunnel_revoke-dc34de5f58a41a2d)
+
+running 2 tests
+test revoking_a_session_closes_an_idle_ssh_tunnel ... ignored, requires isolated network namespace and Unix Postgres; see file header
+test revoking_machine_access_prevents_more_ssh_bytes ... ignored, requires isolated network namespace and Unix Postgres; see file header
+
+test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/routines.rs (/home/cno.guest/hearth-target/release/deps/routines-2076d3c6f2f2c5ad)
+
+running 9 tests
+test a_firing_cut_off_by_a_restart_is_settled ... ok
+test a_historical_bare_firing_thread_requires_reconciliation_without_replay ... ok
+test a_routine_whose_last_thread_still_works_skips ... ok
+test a_scheduled_firing_starts_a_fresh_thread_once ... ok
+test editors_change_and_run_routines_and_viewers_read_them ... ok
+test leap_second_clock_still_records_a_started_firing_with_its_thread ... ok
+test missed_times_fire_once_and_a_removed_routine_keeps_its_history ... ok
+test schedules_that_cannot_work_are_refused ... ok
+test the_person_it_runs_as_is_checked_at_every_firing ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.66s
+
+     Running tests/subagents.rs (/home/cno.guest/hearth-target/release/deps/subagents-f16e8f7e873e2a96)
+
+running 7 tests
+test a_child_waiting_on_its_ancestor_does_not_hold_the_child_row ... ok
+test a_subagent_can_work_in_its_own_worktree ... ok
+test a_subagent_does_its_part_and_reports_back ... ok
+test a_subagents_approval_shows_in_its_parent_and_it_can_be_stopped_and_steered ... ok
+test at_most_four_run_at_once ... ok
+test subagents_nest_two_levels_deep ... ok
+test subagents_spend_from_the_parents_budget ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.90s
+
+     Running tests/teammates.rs (/home/cno.guest/hearth-target/release/deps/teammates-1fe147daf9380aa5)
+
+running 11 tests
+test a_historical_bare_ask_thread_requires_reconciliation_without_replay ... ok
+test a_legacy_routine_cannot_run_or_resume_until_its_runner_accepts_the_command ... ok
+test a_routine_can_be_a_teammates_work ... ok
+test a_routine_firing_being_started_keeps_the_teammate_busy ... ok
+test a_start_cut_off_by_a_restart_goes_back_in_the_queue ... ok
+test a_teammate_lives_on_one_machine_under_a_unique_handle ... ok
+test an_ask_that_cannot_start_fails_and_the_next_one_goes ... ok
+test asks_wait_their_turn_and_each_thread_is_told_where_it_left_off ... ok
+test cancelling_and_removing_keep_the_record ... ok
+test shared_verify_needs_an_owner_and_legacy_commands_need_explicit_review ... ok
+test the_memory_is_bounded ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.62s
+
+     Running tests/threads.rs (/home/cno.guest/hearth-target/release/deps/threads-efd0c70e9023d2cc)
+
+running 18 tests
+test a_compressor_that_keeps_failing_leaves_a_fixed_cut ... ok
+test a_failed_reply_transaction_settles_only_its_current_generation_calls ... ok
+test a_late_spawn_cannot_replace_the_recovered_generations_handle ... ok
+test a_live_runner_losing_ownership_cannot_publish_or_finish_replacement_work ... ok
+test a_run_whose_control_plane_stopped_is_resumed_once_and_answers_once ... ok
+test a_running_turn_can_be_cancelled ... ok
+test a_thread_needs_a_configured_model ... ok
+test a_thread_stops_at_its_token_budget_until_it_is_raised ... ok
+test a_turn_streams_to_clients_and_is_journaled_and_metered ... ok
+test initial_message_failure_rolls_back_the_entire_thread ... ok
+test legacy_recovery_does_not_complete_a_previously_recorded_answer_or_change_memory ... ok
+test provider_discovery_is_authenticated_and_reports_unavailable_reasons ... ok
+test provider_selection_defaults_to_builtin_and_is_immutable ... ok
+test provider_selection_rejects_unknown_and_unqualified_before_allocation ... ok
+test recovery_fences_a_live_old_runner_without_aborting_its_task ... ok
+test the_journal_and_the_ledger_cannot_be_rewritten ... ok
+test the_memory_carries_the_thread_and_long_messages_are_summarized ... ok
+test viewers_watch_threads_but_only_editors_steer_them ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.79s
+

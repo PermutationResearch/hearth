@@ -1,0 +1,29 @@
+[
+  {
+    "name": "rust",
+    "exit": 1,
+    "command": [
+      "cargo",
+      "audit",
+      "--json",
+      "--db",
+      "/tmp/hearth-p0-fresh-audit-20261018/advisory-db",
+      "--file",
+      "/tmp/hearth-p0-final-source-20261018/Cargo.lock"
+    ]
+  },
+  {
+    "name": "npm",
+    "exit": 0,
+    "command": [
+      "npm",
+      "--prefix",
+      "/tmp/hearth-p0-final-source-20261018/web/console",
+      "audit",
+      "--json",
+      "--cache",
+      "/tmp/hearth-p0-fresh-audit-20261018/npm-cache",
+      "--registry=https://registry.npmjs.org"
+    ]
+  }
+]

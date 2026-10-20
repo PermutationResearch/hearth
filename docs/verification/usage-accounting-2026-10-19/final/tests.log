@@ -1,0 +1,167 @@
+   Compiling hearth-agent-context v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-final/source/crates/agent/context)
+   Compiling hearth-agent-core v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-final/source/crates/agent/core)
+   Compiling hearth-agent-tools v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-final/source/crates/agent/tools)
+   Compiling hearth-agent-transport v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-final/source/crates/agent/transport)
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-final/source/crates/hearth-control)
+   Compiling hearth-agent-provider-http v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-final/source/crates/agent/provider-http)
+   Compiling hearth-guest-session v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-final/source/crates/hearth-guest-session)
+   Compiling hearth-provider-registry v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-final/source/crates/hearth-provider-registry)
+   Compiling hearth-acp-client v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-final/source/crates/hearth-acp-client)
+   Compiling hearth-optchat v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-final/source/crates/hearth-optchat)
+   Compiling hearth-testmodel v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-final/source/crates/hearth-testmodel)
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth-usage-20261020T023713Z-final/source/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 1m 07s
+     Running tests/console_telemetry.rs (/home/cno.guest/hearth-target/release/deps/console_telemetry-58e4e61cc7821c61)
+
+running 7 tests
+test a_worker_that_loses_its_lease_cannot_publish_progress ... ok
+test bounded_progress_is_durable_and_replays_after_a_cursor ... ok
+test recovery_keeps_committed_progress_once_and_supplies_it_to_the_next_request ... ok
+test reported_tasks_do_not_approve_work_and_accounting_is_person_scoped ... ok
+test usage_distinguishes_pending_failed_unpriced_and_priced_attempts ... ok
+test usage_proves_paired_gateway_zero_without_calling_legacy_zero_or_partial_cost_known ... ok
+test usage_snapshot_includes_attempts_started_in_the_current_subsecond ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.34s
+
+     Running tests/gateway_accounting.rs (/home/cno.guest/hearth-target/release/deps/gateway_accounting-d0dbd77a14b59926)
+
+running 35 tests
+test a_new_user_turn_supersedes_the_previous_accounting_scope ... ok
+test actual_cost_above_reservation_is_recorded_and_blocks_later_admission ... ok
+test audit::legacy_unreserved_zero_cost_does_not_prove_free_native_capacity ... ok
+test audit::partially_measured_priced_history_does_not_prove_native_capacity ... ok
+test audit::schema_keeps_pending_gateway_measurements_unknown_until_atomic_settlement ... ok
+test authority_expiring_while_waiting_for_budget_locks_cannot_allocate_a_call ... ok
+test concurrent_reservations_cannot_overspend_person_or_team_capacity ... ok
+test evidence::absent_optional_responses_cache_counts_do_not_make_known_usage_unknown ... ok
+test evidence::admission_uses_one_database_instant_and_utc_budget_month ... ok
+test evidence::anthropic_settlement_counts_separately_reported_cache_input_once ... ok
+test evidence::receipt_status_reads_only_retained_pending_settled_or_recovered_evidence ... ok
+test evidence::schema_refuses_an_admission_instant_different_from_the_call ... ok
+test evidence::schema_refuses_an_admission_month_different_from_the_call ... ok
+test evidence::schema_refuses_reservation_attachment_to_a_nongateway_call ... ok
+test evidence::schema_refuses_terminal_measurements_different_from_retained_evidence ... ok
+test evidence::settlement_rejects_inconsistent_responses_totals_before_terminal_mutation ... ok
+test evidence::settlement_rejects_responses_cache_counts_above_measured_input ... ok
+test exact_settlement_releases_only_proven_difference_and_is_idempotent ... ok
+test idle_recovery_is_bounded_and_real_activity_delays_abandonment ... ok
+test ledger_cannot_finish_outside_atomic_gateway_finalization ... ok
+test missing_limits_fail_closed_and_only_team_owner_sets_audited_limits ... ok
+test partial_measurements_remain_unknown_and_do_not_invent_thread_usage ... ok
+test process_owner::one_process_accounting_authorizes_two_distinct_live_run_owners ... ok
+test process_owner::same_process_recovery_preserves_both_live_runs_and_their_manager_reservations ... ok
+test recovery_abandons_other_owner_once_and_never_refunds_late_evidence ... ok
+test replay_is_one_attempt_and_changed_estimate_is_refused ... ok
+test scope_requires_current_person_machine_run_and_ingress_authority ... ok
+test shared_builtin_cost_counts_and_person_limit_can_be_tighter_than_team ... ok
+test timing::activity_waiting_on_attempt_lock_cannot_revive_an_expired_idle_attempt ... ok
+test timing::activity_waiting_on_attempt_lock_rechecks_expired_execution_authority ... ok
+test timing::scope_expiring_while_account_share_lock_waits_is_rejected ... ok
+test timing::scope_expiring_while_membership_share_lock_waits_is_rejected ... ok
+test timing::settlement_waiting_on_attempt_lock_cannot_release_an_expired_idle_charge ... ok
+test unknown_usage_retains_estimate_without_fabricating_ledger_tokens_or_cost ... ok
+test unpriced_unreserved_history_does_not_turn_into_available_budget ... ok
+
+test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 33.52s
+
+     Running tests/gateway_meter.rs (/home/cno.guest/hearth-target/release/deps/gateway_meter-83db443ce20a7202)
+
+running 9 tests
+test anthropic_split_utf8_crlf_comments_and_cumulative_usage_are_observed ... ok
+test checked_totals_and_decreasing_cumulative_values_are_unknown ... ok
+test duplicate_or_contradictory_terminal_data_fails_closed ... ok
+test invalid_required_or_optional_counters_never_become_refund_evidence ... ok
+test local_parser_cap_does_not_limit_forwarded_stream_length_and_malformed_is_unknown ... ok
+test nonstream_terminal_json_decodes_both_protocols_without_inferred_cache ... ok
+test partial_missing_and_truncated_terminals_remain_unknown ... ok
+test responses_failed_incomplete_and_null_terminal_usage_stay_explicit ... ok
+test responses_multidata_frames_and_done_keep_exact_usage ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/gateway_proxy.rs (/home/cno.guest/hearth-target/release/deps/gateway_proxy-a93e0a3281663be2)
+
+running 15 tests
+test anthropic_preserves_beta_headers_thinking_cache_and_cumulative_usage ... ok
+test compressed_request_copy_is_bounded_and_original_bytes_are_forwarded_with_strict_frame_consumption ... ok
+test downstream_drop_cancels_and_joins_upstream_without_refunding_unknown_usage ... ok
+test idle_timeout_is_bounded_and_metadata_routes_remain_grant_bound_without_model_ledger ... ok
+test invalid_identity_model_api_body_and_budget_never_admit_upstream_work ... ok
+test missing_authoritative_context_capacity_refuses_before_reservation_or_upstream ... ok
+test missing_output_cap_preserves_raw_codex_bytes_and_reserves_full_authoritative_envelope ... ok
+test recovery::manager_periodic_recovery_classifies_an_orphan_without_any_http_model_stream ... ok
+test recovery::manager_startup_recovery_blocks_admission_until_the_durable_orphan_is_classified ... ok
+test redirects_and_ambient_proxy_settings_cannot_leak_an_upstream_key ... ok
+test repeated_idempotency_key_is_not_permission_to_forward_or_create_a_second_ledger_row ... ok
+test responses_preserve_native_bytes_auth_and_sse_while_settling_one_real_usage_row ... ok
+test silent_stream_revocation_closes_without_waiting_for_another_upstream_chunk ... ok
+test upstream_error_body_status_and_retry_after_are_forwarded_without_retry ... ok
+test utf8_request_cannot_use_an_approximate_token_count_as_a_funding_upper_bound ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.20s
+
+     Running tests/native_gateway.rs (/home/cno.guest/hearth-target/release/deps/native_gateway-531794fb91585abe)
+
+running 2 tests
+test signed_ingress_preserves_body_and_accounts_once_while_durable_nonce_refuses_replay ... ok
+test token_alone_wrong_root_boot_and_changed_body_cannot_reach_accounting_or_upstream ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+     Running tests/optchat_durability.rs (/home/cno.guest/hearth-target/release/deps/optchat_durability-350a325d0bba7f78)
+
+running 5 tests
+test a_memory_read_during_a_concurrent_commit_observes_one_committed_version ... ok
+test concurrent_client_messages_are_admitted_once_or_explicitly_refused ... ok
+test interrupted_summarization_recovers_history_and_reports_the_abandoned_attempt ... ok
+test summarization_stops_at_the_thread_budget_and_resumes_without_repeating_a_summary ... ok
+test summarized_history_is_recoverable_through_zoom_and_survives_reload ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.86s
+
+     Running tests/prompt_cache.rs (/home/cno.guest/hearth-target/release/deps/prompt_cache-035705eda322734e)
+
+running 2 tests
+test cache_writes_are_counted_and_priced ... ok
+test claude_models_mark_the_prompt_for_the_cache ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/threads.rs (/home/cno.guest/hearth-target/release/deps/threads-f491d9bd757cfbce)
+
+running 18 tests
+test a_compressor_that_keeps_failing_leaves_a_fixed_cut ... ok
+test a_failed_reply_transaction_settles_only_its_current_generation_calls ... ok
+test a_late_spawn_cannot_replace_the_recovered_generations_handle ... ok
+test a_live_runner_losing_ownership_cannot_publish_or_finish_replacement_work ... ok
+test a_run_whose_control_plane_stopped_is_resumed_once_and_answers_once ... ok
+test a_running_turn_can_be_cancelled ... ok
+test a_thread_needs_a_configured_model ... ok
+test a_thread_stops_at_its_token_budget_until_it_is_raised ... ok
+test a_turn_streams_to_clients_and_is_journaled_and_metered ... ok
+test initial_message_failure_rolls_back_the_entire_thread ... ok
+test legacy_recovery_does_not_complete_a_previously_recorded_answer_or_change_memory ... ok
+test provider_discovery_is_authenticated_and_reports_unavailable_reasons ... ok
+test provider_selection_defaults_to_builtin_and_is_immutable ... ok
+test provider_selection_rejects_unknown_and_unqualified_before_allocation ... ok
+test recovery_fences_a_live_old_runner_without_aborting_its_task ... ok
+test the_journal_and_the_ledger_cannot_be_rewritten ... ok
+test the_memory_carries_the_thread_and_long_messages_are_summarized ... ok
+test viewers_watch_threads_but_only_editors_steer_them ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.42s
+
+     Running tests/usage_accounting.rs (/home/cno.guest/hearth-target/release/deps/usage_accounting-51aeca51f7a3eeb4)
+
+running 7 tests
+test a_counter_outside_the_signed_ledger_range_is_rejected ... ok
+test a_price_product_outside_the_ledger_range_is_not_a_saturated_bill ... ok
+test cached_openai_input_cannot_exceed_the_reported_total_input ... ok
+test derived_token_totals_cannot_wrap_or_panic ... ok
+test invalid_operator_prices_are_rejected_during_configuration ... ok
+test malformed_usage_cannot_admit_a_tool_or_fabricate_a_ledger_charge ... ok
+test valid_cache_counts_keep_protocol_specific_prices_and_totals ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+

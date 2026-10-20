@@ -1,0 +1,84 @@
+test_issued_certificate_intervals_do_not_exceed_five_minutes (smoke_tests.SmokeOwnershipTests.test_issued_certificate_intervals_do_not_exceed_five_minutes) ... 
+  test_issued_certificate_intervals_do_not_exceed_five_minutes (smoke_tests.SmokeOwnershipTests.test_issued_certificate_intervals_do_not_exceed_five_minutes) (certificate='for-other-cert.pub') ... FAIL
+  test_issued_certificate_intervals_do_not_exceed_five_minutes (smoke_tests.SmokeOwnershipTests.test_issued_certificate_intervals_do_not_exceed_five_minutes) (certificate='for-nix1-cert.pub') ... FAIL
+  test_issued_certificate_intervals_do_not_exceed_five_minutes (smoke_tests.SmokeOwnershipTests.test_issued_certificate_intervals_do_not_exceed_five_minutes) (certificate='for-alpha-cert.pub') ... FAIL
+
+======================================================================
+FAIL: test_issued_certificate_intervals_do_not_exceed_five_minutes (smoke_tests.SmokeOwnershipTests.test_issued_certificate_intervals_do_not_exceed_five_minutes) (certificate='for-other-cert.pub')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/tests.py.txt", line 256, in test_issued_certificate_intervals_do_not_exceed_five_minutes
+    self.assertLessEqual(seconds, 300, inspected)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 360.0 not less than or equal to 300 : /private/var/folders/bc/_hmrgqjs4xdbn66pr415v39c0000gn/T/hearth-smoke-boundary-fw4vmj6s/certificates/for-other-cert.pub:
+        Type: ssh-ed25519-cert-v01@openssh.com user certificate
+        Public key: ED25519-CERT SHA256:3re3+1Bz+q9zq+j/cmmRA+FsTMoneSJO0frc7FuV9CA
+        Signing CA: ED25519 SHA256:rClAVUULS/2RPZRmwQEC0snMnBNRSQPK70ymIqOyY6k (using ssh-ed25519)
+        Key ID: "for-other"
+        Serial: 0
+        Valid: from 2026-10-19T22:06:17 to 2026-10-19T22:12:17
+        Principals: 
+                m-other
+        Critical Options: (none)
+        Extensions: 
+                permit-X11-forwarding
+                permit-agent-forwarding
+                permit-port-forwarding
+                permit-pty
+                permit-user-rc
+
+
+======================================================================
+FAIL: test_issued_certificate_intervals_do_not_exceed_five_minutes (smoke_tests.SmokeOwnershipTests.test_issued_certificate_intervals_do_not_exceed_five_minutes) (certificate='for-nix1-cert.pub')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/tests.py.txt", line 256, in test_issued_certificate_intervals_do_not_exceed_five_minutes
+    self.assertLessEqual(seconds, 300, inspected)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 360.0 not less than or equal to 300 : /private/var/folders/bc/_hmrgqjs4xdbn66pr415v39c0000gn/T/hearth-smoke-boundary-fw4vmj6s/certificates/for-nix1-cert.pub:
+        Type: ssh-ed25519-cert-v01@openssh.com user certificate
+        Public key: ED25519-CERT SHA256:lmN4UnB78FBd+8SKzsBc2hR2K1ZZCokf1Gd8PL9alJc
+        Signing CA: ED25519 SHA256:rClAVUULS/2RPZRmwQEC0snMnBNRSQPK70ymIqOyY6k (using ssh-ed25519)
+        Key ID: "for-nix1"
+        Serial: 0
+        Valid: from 2026-10-19T22:06:17 to 2026-10-19T22:12:17
+        Principals: 
+                m-nix1
+        Critical Options: (none)
+        Extensions: 
+                permit-X11-forwarding
+                permit-agent-forwarding
+                permit-port-forwarding
+                permit-pty
+                permit-user-rc
+
+
+======================================================================
+FAIL: test_issued_certificate_intervals_do_not_exceed_five_minutes (smoke_tests.SmokeOwnershipTests.test_issued_certificate_intervals_do_not_exceed_five_minutes) (certificate='for-alpha-cert.pub')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/tests.py.txt", line 256, in test_issued_certificate_intervals_do_not_exceed_five_minutes
+    self.assertLessEqual(seconds, 300, inspected)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 360.0 not less than or equal to 300 : /private/var/folders/bc/_hmrgqjs4xdbn66pr415v39c0000gn/T/hearth-smoke-boundary-fw4vmj6s/certificates/for-alpha-cert.pub:
+        Type: ssh-ed25519-cert-v01@openssh.com user certificate
+        Public key: ED25519-CERT SHA256:GudY03Ve9CKzGkj/PUtS6acd1yisd2cBrq3bQhVal0c
+        Signing CA: ED25519 SHA256:rClAVUULS/2RPZRmwQEC0snMnBNRSQPK70ymIqOyY6k (using ssh-ed25519)
+        Key ID: "for-alpha"
+        Serial: 0
+        Valid: from 2026-10-19T22:06:16 to 2026-10-19T22:12:16
+        Principals: 
+                m-alpha
+        Critical Options: (none)
+        Extensions: 
+                permit-X11-forwarding
+                permit-agent-forwarding
+                permit-port-forwarding
+                permit-pty
+                permit-user-rc
+
+
+----------------------------------------------------------------------
+Ran 1 test in 1.583s
+
+FAILED (failures=3)

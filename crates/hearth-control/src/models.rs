@@ -60,6 +60,14 @@ pub struct ModelConfig {
     pub cache_read_usd_per_mtok: f64,
     #[serde(default)]
     pub cache_write_usd_per_mtok: f64,
+    /// Authoritative operator-configured context capacity; absent means unknown.
+    /// Native gateway funding additionally trusts this as the pinned upstream's
+    /// upper bound on total billable input, output and cache tokens. It reserves
+    /// the full capacity at the highest configured token price; a tokenizer
+    /// estimate or local output default cannot establish this contract. Missing
+    /// capacity refuses native admission. Unknown non-token fees stay unqualified.
+    #[serde(default)]
+    pub context_window_tokens: Option<u64>,
     /// Anthropic needs a cap on output tokens per call.
     #[serde(default = "default_max_output_tokens")]
     pub max_output_tokens: u32,
@@ -73,6 +81,17 @@ pub struct ModelConfig {
 }
 
 impl ModelConfig {
+    fn valid_prices(&self) -> bool {
+        [
+            self.input_usd_per_mtok,
+            self.output_usd_per_mtok,
+            self.cache_read_usd_per_mtok,
+            self.cache_write_usd_per_mtok,
+        ]
+        .into_iter()
+        .all(|price| price.is_finite() && (0.0..=1e9).contains(&price))
+    }
+
     /// Whether requests carry cache breakpoints.
     pub fn caches_prompt(&self) -> bool {
         self.prompt_cache.unwrap_or(match self.kind {
@@ -113,7 +132,7 @@ pub struct Usage {
     /// Every input token (cached or not) plus every output token: what a
     /// thread's budget counts.
     pub total_tokens: i64,
-    pub cost_micros: i64,
+    pub cost_micros: Option<i64>,
 }
 
 /// What a completed call returned.
@@ -124,6 +143,13 @@ pub struct Reply {
     pub tool_calls: Vec<hearth_agent_transport::ProviderToolCall>,
     pub usage: Usage,
     pub truncated: bool,
+    /// The provider ended the reply early for another reason: interrupted
+    /// (nothing in it may be used) or filtered (the text is partial).
+    pub stop: Option<hearth_agent_transport::OutputStop>,
+    /// Private provider continuation state (OpenAI Responses reasoning items,
+    /// Anthropic signed thinking). Opaque, never shown to a person; replayed
+    /// to the provider for the rest of the run (A23).
+    pub reasoning: Vec<hearth_agent_transport::ReasoningItem>,
 }
 
 pub struct Model {
@@ -133,6 +159,20 @@ pub struct Model {
 
 impl Model {
     fn build(config: ModelConfig) -> Result<Self> {
+        if config
+            .context_window_tokens
+            .is_some_and(|v| v == 0 || v > 1_000_000_000)
+        {
+            return Err(Error::Invalid(
+                "context_window_tokens must be 1–1,000,000,000 or omitted".into(),
+            ));
+        }
+        if !config.valid_prices() {
+            return Err(Error::Invalid(format!(
+                "model {}: token prices must be finite and within 0..=1,000,000,000 USD per million tokens",
+                config.name
+            )));
+        }
         let key = match &config.key_file {
             Some(path) => Some(
                 std::fs::read_to_string(path)
@@ -196,7 +236,8 @@ impl Model {
 
     /// One model call: `system`, then `user`, streaming the reply's text to
     /// `on_delta` as it arrives. A call is never retried here: the caller
-    /// records each attempt in the ledger.
+    /// records each attempt in the ledger. A reply the provider interrupted
+    /// or filtered is an error: its text is not a whole answer.
     pub async fn complete(
         &self,
         system: &str,
@@ -204,16 +245,26 @@ impl Model {
         idempotency_key: &str,
         on_delta: &mut (dyn FnMut(&str) + Send),
     ) -> std::result::Result<Reply, String> {
-        self.converse(
-            vec![
-                ChatMessage::text(ChatRole::System, system),
-                ChatMessage::text(ChatRole::User, user),
-            ],
-            Vec::new(),
-            idempotency_key,
-            on_delta,
-        )
-        .await
+        let reply = self
+            .converse(
+                vec![
+                    ChatMessage::text(ChatRole::System, system),
+                    ChatMessage::text(ChatRole::User, user),
+                ],
+                Vec::new(),
+                idempotency_key,
+                on_delta,
+            )
+            .await?;
+        match &reply.stop {
+            Some(hearth_agent_transport::OutputStop::Interrupted(reason)) => {
+                Err(format!("the provider interrupted the reply ({reason})"))
+            }
+            Some(hearth_agent_transport::OutputStop::Filtered) => {
+                Err("the provider's content filter withheld part of the reply".into())
+            }
+            None => Ok(reply),
+        }
     }
 
     /// One model call over a whole conversation, with tools on offer.
@@ -258,48 +309,91 @@ impl Model {
         Ok(Reply {
             text: response.message,
             tool_calls: response.tool_calls,
-            usage: self.usage(response.provider_usage.as_ref()),
+            usage: self.usage(response.provider_usage.as_ref())?,
             truncated: response.output_truncated,
+            stop: response.output_stop,
+            reasoning: response.reasoning,
         })
     }
 
     /// Provider usage normalized for budgets and priced. Anthropic reports
-    /// cached input apart from `input_tokens`; OpenAI includes it.
-    pub fn usage(&self, reported: Option<&hearth_agent_transport::ProviderUsage>) -> Usage {
+    /// cached input apart from `input_tokens`; OpenAI includes it. Reject
+    /// unrepresentable/contradictory usage before the reply can admit tools;
+    /// missing reports stay unknown rather than becoming a fabricated charge.
+    pub fn usage(
+        &self,
+        reported: Option<&hearth_agent_transport::ProviderUsage>,
+    ) -> std::result::Result<Usage, String> {
         let Some(reported) = reported else {
-            return Usage::default();
+            return Ok(Usage::default());
         };
-        let n = |v: Option<u64>| v.map(|v| i64::try_from(v).unwrap_or(i64::MAX));
+        let range_error = || "model usage exceeds the signed accounting range".to_owned();
+        let n = |v: Option<u64>| -> std::result::Result<Option<i64>, String> {
+            v.map(i64::try_from).transpose().map_err(|_| range_error())
+        };
         let (input, output, read, write) = (
-            n(reported.input_tokens),
-            n(reported.output_tokens),
-            n(reported.cached_input_tokens),
-            n(reported.cache_creation_input_tokens),
+            n(reported.input_tokens)?,
+            n(reported.output_tokens)?,
+            n(reported.cached_input_tokens)?,
+            n(reported.cache_creation_input_tokens)?,
         );
+        let cached = read
+            .unwrap_or(0)
+            .checked_add(write.unwrap_or(0))
+            .ok_or_else(range_error)?;
         let (uncached, all_input) = match self.config.kind {
             ModelKind::Anthropic => {
                 let uncached = input.unwrap_or(0);
-                (uncached, uncached + read.unwrap_or(0) + write.unwrap_or(0))
+                (
+                    uncached,
+                    uncached.checked_add(cached).ok_or_else(range_error)?,
+                )
             }
             ModelKind::OpenaiCompatible | ModelKind::OpenaiResponses => {
                 let all = input.unwrap_or(0);
-                ((all - read.unwrap_or(0) - write.unwrap_or(0)).max(0), all)
+                let uncached = if input.is_some() {
+                    all.checked_sub(cached)
+                        .filter(|value| *value >= 0)
+                        .ok_or_else(|| "model usage cached input exceeds total input".to_owned())?
+                } else {
+                    0
+                };
+                (uncached, all)
             }
         };
+        let total_tokens = all_input
+            .checked_add(output.unwrap_or(0))
+            .ok_or_else(range_error)?;
         let c = &self.config;
-        let cost = uncached as f64 * c.input_usd_per_mtok
-            + output.unwrap_or(0) as f64 * c.output_usd_per_mtok
-            + read.unwrap_or(0) as f64 * c.cache_read_usd_per_mtok
-            + write.unwrap_or(0) as f64 * c.cache_write_usd_per_mtok;
-        Usage {
+        if !c.valid_prices() {
+            return Err("model usage has invalid token prices".into());
+        }
+        let priced = c.input_usd_per_mtok > 0.0
+            || c.output_usd_per_mtok > 0.0
+            || c.cache_read_usd_per_mtok > 0.0
+            || c.cache_write_usd_per_mtok > 0.0;
+        let cost_micros = if input.is_some() && output.is_some() && priced {
+            // USD per million tokens times tokens equals microdollars.
+            let cost = (uncached as f64 * c.input_usd_per_mtok
+                + output.unwrap_or(0) as f64 * c.output_usd_per_mtok
+                + read.unwrap_or(0) as f64 * c.cache_read_usd_per_mtok
+                + write.unwrap_or(0) as f64 * c.cache_write_usd_per_mtok)
+                .round();
+            if !cost.is_finite() || !(0.0..i64::MAX as f64).contains(&cost) {
+                return Err("model usage cost exceeds the signed accounting range".into());
+            }
+            Some(cost as i64)
+        } else {
+            None
+        };
+        Ok(Usage {
             input_tokens: input,
             output_tokens: output,
             cache_read_tokens: read,
             cache_write_tokens: write,
-            total_tokens: all_input + output.unwrap_or(0),
-            // usd per million tokens × tokens = micro-dollars.
-            cost_micros: cost.round() as i64,
-        }
+            total_tokens,
+            cost_micros,
+        })
     }
 }
 

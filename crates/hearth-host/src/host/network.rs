@@ -1,0 +1,132 @@
+//! Host-enforced, per-TAP IPv4/IPv6 isolation. Only this module's owned table
+//! is replaced or removed; installation must succeed before a TAP comes up.
+
+use std::fs;
+
+use super::{Host, path_str, replace_file};
+use crate::net::Slot;
+use crate::sys::Sys;
+use crate::{Error, Result, bail};
+
+impl<S: Sys> Host<S> {
+    pub(super) fn tap_up(&self, slot: Slot) -> Result<()> {
+        self.tap_down(slot)?;
+        let tap = slot.tap();
+        let mut args = vec!["tuntap", "add", "dev", &tap, "mode", "tap"];
+        let owner = match &self.launch {
+            crate::jail::LaunchMode::Jailed(config) => Some(config.identity(slot)?.0.to_string()),
+            crate::jail::LaunchMode::UnsafeDirectDevelopment => None,
+        };
+        if let Some(owner) = &owner {
+            args.extend(["user", owner]);
+        }
+        self.sh("ip", &args)?;
+        let configured = (|| {
+            self.install_tap_filter(slot)?;
+            let addr = format!("{}/30", slot.host_ip());
+            self.sh("ip", &["addr", "add", &addr, "dev", &tap])?;
+            self.sh("ip", &["link", "set", "dev", &tap, "up"])?;
+            Ok(())
+        })();
+        if let Err(original) = configured {
+            return Err(match self.tap_down(slot) {
+                Ok(()) => original,
+                Err(cleanup) => {
+                    Error::msg(format!("{original}; network cleanup incomplete: {cleanup}"))
+                }
+            });
+        }
+        Ok(())
+    }
+
+    pub(super) fn tap_down(&self, slot: Slot) -> Result<()> {
+        let tap = slot.tap();
+        let deleted = self.sys.run("ip", &["link", "del", &tap])?;
+        if !deleted.success() {
+            // Do not mistake permission errors for an already absent device.
+            let listing = self.sh("ip", &["-j", "link", "show"])?;
+            let links: Vec<serde_json::Value> = serde_json::from_str(&listing)
+                .map_err(|err| Error::msg(format!("cannot verify TAP cleanup for {tap}: {err}")))?;
+            if links
+                .iter()
+                .any(|link| link.get("ifname").and_then(|v| v.as_str()) == Some(&tap))
+            {
+                bail!(
+                    "cannot remove TAP {tap}; isolation retained: {}",
+                    deleted.stderr.trim()
+                );
+            }
+        }
+        // The TAP must be absent before its fail-closed filter can disappear.
+        let table = table_name(slot);
+        if self.owns_tap_table(&table)? {
+            self.sh("nft", &["delete", "table", "inet", &table])?;
+        }
+        let policy = self.tap_policy_path(slot);
+        match fs::remove_file(policy) {
+            Ok(()) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => return Err(err.into()),
+        }
+        Ok(())
+    }
+
+    fn install_tap_filter(&self, slot: Slot) -> Result<()> {
+        let table = table_name(slot);
+        let existing = self.owns_tap_table(&table)?;
+        let tap = slot.tap();
+        let guest = slot.guest_ip();
+        // The current single-host profile permits host-origin IPv4 SSH and
+        // its replies. Guests have no supported IPv6 address; all TAP IPv6
+        // ingress is denied. Remote control planes need a separately scoped
+        // management-source allowlist before forwarding can be enabled.
+        let mut policy = String::new();
+        if existing {
+            policy.push_str(&format!("delete table inet {table}\n"));
+        }
+        policy.push_str(&format!(
+            "add table inet {table}\n\
+add chain inet {table} input {{ type filter hook input priority -10; policy accept; }}\n\
+add rule inet {table} input iifname \"{tap}\" ip saddr {guest} ct direction reply ct state established,related accept\n\
+add rule inet {table} input iifname \"{tap}\" drop\n\
+add chain inet {table} forward {{ type filter hook forward priority -10; policy accept; }}\n\
+add rule inet {table} forward iifname \"{tap}\" drop\n\
+add rule inet {table} forward oifname \"{tap}\" drop\n"
+        ));
+        let path = self.tap_policy_path(slot);
+        fs::create_dir_all(path.parent().unwrap())?;
+        replace_file(&path, &policy, 0o600)?;
+        // nft commits the complete batch atomically. Failed syntax, missing
+        // nft or unsupported kernel features leave the new TAP down.
+        self.sh("nft", &["-f", path_str(&path)?])?;
+        Ok(())
+    }
+
+    fn owns_tap_table(&self, table: &str) -> Result<bool> {
+        let listing = self.sh("nft", &["-j", "list", "tables"])?;
+        let listing: serde_json::Value = serde_json::from_str(&listing)
+            .map_err(|err| Error::msg(format!("cannot verify Hearth filter ownership: {err}")))?;
+        let objects = listing
+            .get("nftables")
+            .and_then(|value| value.as_array())
+            .ok_or_else(|| Error::msg("nft table inventory has no nftables array"))?;
+        Ok(objects
+            .iter()
+            .filter_map(|value| value.get("table"))
+            .any(|value| {
+                value.get("family").and_then(|v| v.as_str()) == Some("inet")
+                    && value.get("name").and_then(|v| v.as_str()) == Some(table)
+            }))
+    }
+
+    fn tap_policy_path(&self, slot: Slot) -> std::path::PathBuf {
+        self.layout
+            .root()
+            .join("network")
+            .join(format!("{}.nft", slot.tap()))
+    }
+}
+
+fn table_name(slot: Slot) -> String {
+    format!("hearth_{}", slot.tap())
+}

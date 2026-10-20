@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "status": "source-ready-root-wait-aligned-privileged-fixture-authorization-pending",
+  "supersedesSourceHashesIn": "qualification/managed-transport-source-20261018.json",
+  "sourceHashes": {
+    "qualification/managed-transport.ts": "a609045fc11ce0b4d18f8be1b54b87a4976621a58a6cb5ece47582230e1c044b",
+    "qualification/managed-transport.test.ts": "7379447be756b59c8c9120a1932aa3d40f80036adffca3b79ca9cae030150bea",
+    "qualification/remaining-native.test.ts": "55ad5fafd3ffb4305f30e54e239bd16c006070de0f68f99985bc50cca35c43ec",
+    "qualification/gateway.ts": "3c6c275033734845032b95f4849f50045406fa878fe9744a5c94dc991a31316e"
+  },
+  "api": {
+    "payloadStartTime": "required positive decimal string; numeric input refused",
+    "rootCompletionBoundMs": 25000,
+    "consumerBoundMs": 35000,
+    "existingCaseTimeoutMs": 45000,
+    "waitRequest": {"op": "wait_stopped", "handle": {"thread": "UUID", "run": "UUID", "epoch": "positive integer"}},
+    "stopAndWaitRequest": {"op": "stop_and_wait", "handle": {"thread": "UUID", "run": "UUID", "epoch": "positive integer"}, "reason": "Cancelled or Shutdown"},
+    "requiredProof": "same-handle root report status Stopped and cgroup_empty/leader_reaped/ipc_closed all true",
+    "eofAloneAuthoritative": false,
+    "missingOrTimeoutOutcome": "failure; cleanup remains unproven/uncertain; no successful replay",
+    "unchangedOriginalThreeEffectAssertions": true
+  },
+  "checks": {
+    "focusedCommand": "node --test qualification/managed-transport.test.ts",
+    "red": {"total": 9, "passed": 7, "failed": 2, "skipped": 0, "exit": 1, "stdoutSha256": "7f0065fe0f0b04e385bb122bb3375f6daf2df37b9c93fe9fa23eaeba70386f04", "failures": ["root ACK must bind the exact handle and positive kernel identity", "root completion wait covers 25-second service bound but still times out"]},
+    "green": {"total": 9, "passed": 9, "failed": 0, "skipped": 0, "exit": 0, "stdoutSha256": "efaf9eb831d1dc0f472fa1d656cf03a6fe7c207766fdc67c0477bfe9dc1fe249"},
+    "timeoutTechnique": "fake clock; no wall-clock sleep or native execution",
+    "types": {"version": "7.0.2", "exit": 0, "compiler": "/Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@typescript/typescript-darwin-arm64/lib/tsc"},
+    "realStdinSmoke": [
+      {"scenario": "complete root receipt", "exit": 0, "cleanupVerified": true},
+      {"scenario": "daemon EOF without receipt", "exit": 2, "cleanupVerified": false, "uncertain": true}
+    ],
+    "bundledRuntimeSourceInputs": 12,
+    "bundledRuntimeSourceMismatches": [],
+    "fullPackageSuiteRerunThisFollowup": false
+  },
+  "rootReportedInstall": {
+    "path": "/var/lib/hearth-native-cleanup-20261018/bundle",
+    "action": "moved not copied; root-owned readonly",
+    "manifestSha256": "5c573aa83422ac5fa3843cc3249a625616323fb54c362930e52a1139cb8a2a50",
+    "independentlyProbedByThisChat": false
+  },
+  "vmCommandsRun": false,
+  "accountOrRootStageCreated": false,
+  "rootOrNativeTestsRun": false,
+  "productionBackendPolicyPublisherPinsChanged": false,
+  "providersAvailable": false,
+  "historicalFailuresUnchanged": true,
+  "gate": "explicit human authorization for disposable privileged fixture plus serialized root test grant",
+  "prohibitionsRespected": ["no VM commands", "no account/stage creation", "no native execution", "no paid calls", "no provider accounts", "no Nix", "no image or VM lifecycle changes", "no commit/push/release", "no native enablement"]
+}

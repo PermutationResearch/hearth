@@ -2,3 +2,8 @@
 /web/console/node_modules
 /web/console/dist
 /web/console/e2e-out
+/adapters/acp/node_modules
+# Review snapshots of the source and built app packages: local only.
+/docs/.review-*/
+/build/warfare-macos-*/package/
+.DS_Store

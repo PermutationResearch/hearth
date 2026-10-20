@@ -1,0 +1,46 @@
+{
+  "status": "blocked_missing_apple_signing_assets",
+  "recorded_at_utc": "2026-10-18T22:39:32.660784+00:00",
+  "signing_identities": {
+    "exit_code": 0,
+    "stdout": "0 valid identities found",
+    "stderr": ""
+  },
+  "hardware_availability": {
+    "exit_code": 0,
+    "stdout": "{\"authentication_error_code\":0,\"owner_authentication_available\":true,\"secure_enclave_available\":true}",
+    "stderr": ""
+  },
+  "bundle_integrity": {
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": "/private/tmp/warfare-macos-release-01a150fc/sealed-package/HearthWarfare.app: valid on disk\n/private/tmp/warfare-macos-release-01a150fc/sealed-package/HearthWarfare.app: satisfies its Designated Requirement"
+  },
+  "signature_metadata": {
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": "Executable=/private/tmp/warfare-macos-release-01a150fc/sealed-package/HearthWarfare.app/Contents/MacOS/hearth-warfare\nIdentifier=com.hearth.warfare\nFormat=app bundle with Mach-O thin (arm64)\nCodeDirectory v=20400 size=619 flags=0x2(adhoc) hashes=13+3 location=embedded\nVersionPlatform=1\nVersionMin=851968\nVersionSDK=984320\nHash type=sha256 size=32\nCandidateCDHash sha256=700b772992abf25d6f9781f0b7c275bfa575687e\nCandidateCDHashFull sha256=700b772992abf25d6f9781f0b7c275bfa575687e9adf9e99fde8ccbd306bf85d\nHash choices=sha256\nCMSDigest=700b772992abf25d6f9781f0b7c275bfa575687e9adf9e99fde8ccbd306bf85d\nCMSDigestType=2\nExecutable Segment base=0\nExecutable Segment limit=81920\nExecutable Segment flags=0x1\nPage size=16384\nCDHash=700b772992abf25d6f9781f0b7c275bfa575687e\nSignature=adhoc\nInfo.plist entries=5\nTeamIdentifier=not set\nSealed Resources version=2 rules=13 files=0\nInternal requirements count=0 size=12"
+  },
+  "public_key_read_only": {
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "hearth-warfare: No Warfare key exists on this Mac. Run hearth warfare init first."
+  },
+  "tampered_bundle_rejected": {
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "/private/tmp/warfare-macos-release-01a150fc/tampered-package/HearthWarfare.app: invalid Info.plist (plist or signature have been modified)\nIn architecture: arm64"
+  },
+  "executable_sha256": "2597214408f902ec18246cac3300e3eddff04554ad0540f260d5288f153d5be6",
+  "hardware_key_created": false,
+  "private_signatures_requested": 0,
+  "fcnest_used": false,
+  "unrun": [
+    "Apple-provisioned signing",
+    "Secure Enclave key enrollment and persistence",
+    "per-signature user authentication",
+    "authentication cancellation",
+    "locked-device refusal",
+    "live SSH and agent forwarding"
+  ]
+}

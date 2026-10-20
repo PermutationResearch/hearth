@@ -510,7 +510,7 @@ Out (later):
   - `ask` available per thread;
   - a per-machine egress setting (`open` by default, `restricted` to an allowlist, or `none`) for locked-down work. That setting comes with host networking, not in this slice. Locking down is opt-in, not the default.
 - A paused call is stored as `pending_approval`; the scheduler ends the model loop there and the thread waits, holding no machine and no process. When a person approves (console button, `hearth thread approve`, or AHP `chat/toolCallConfirmed`), the stored call runs exactly once and the loop continues. A denial is returned to the model as the tool result.
-- Approvers need `editor` on the machine. The first decision wins; later ones are refused.
+- Approvers must be the thread's starter and still have `editor` on the machine (R2, 2026-10-18). The first decision wins; later ones are refused. Messaging, mode and budget changes have the same starter requirement; other authorized editors can read and cancel. This supersedes earlier editor-only steering evidence in this document; updated real-stack smokes remain pending.
 - A call that was **running** when the control plane stopped becomes **uncertain**: it is never re-run, and the model is told the result is unknown and should check the machine's state. (The lifted chain's `ToolExecutionJournal` has exactly this `admit → Execute | Replay | ReconciliationRequired` seam; Hearth implements it on Postgres.)
 - A thread acts **as the person who started it**. Every tool call re-checks that they still have `editor` on the machine; if not, the thread pauses with that reason.
 
@@ -670,8 +670,9 @@ Out (later):
 | Action | Needs |
 |---|---|
 | `thread.view`, attach | `viewer` on the machine |
-| `thread.create`, `thread.message`, `thread.cancel`, `tool.approve`, `tool.deny` | `editor` on the machine |
-| `thread.mode` | `editor`; never the agent |
+| `thread.create`, `thread.cancel` | `editor` on the machine |
+| `thread.message`, budget changes, `tool.approve`, `tool.deny` | the thread's starter, still `editor` |
+| `thread.mode` | the thread's starter, still `editor`; never the agent |
 | tool execution, task tools, `papercut` | the thread's starter still `editor` (checked per call) |
 | viewing a machine's tasks | `viewer` on the machine |
 | `task.release` | `editor` on the machine |

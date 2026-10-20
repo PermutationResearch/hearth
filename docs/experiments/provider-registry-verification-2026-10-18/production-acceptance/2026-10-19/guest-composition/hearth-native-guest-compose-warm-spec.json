@@ -1,0 +1,16 @@
+{
+  "candidate": "/home/cno.guest/hearth-native-guest-compose-20261019T052000Z",
+  "launcher": {
+    "path": "/home/cno.guest/hearth-target/release/hearth-guest-launcher",
+    "sha256": "a4cb73cca2418d20bebecb2ecb798514111b17a890ff539255f72d32469d0264"
+  },
+  "bridge": {
+    "path": "/home/cno.guest/hearth-target/release/hearth-guest-fixture",
+    "sha256": "bdc665013a9f55ce33d6ede6287575f44078dab2db573502c3cb2ad3f2644cb8"
+  },
+  "test": {
+    "path": "/home/cno.guest/hearth-target/release/deps/native_guest_acceptance-6b9997c78b07476c",
+    "sha256": "5c5134c8d3733024f73cfa1908b1b06e9aa359b97f74137abffece359fe5d5c9"
+  },
+  "warmReadPasses": 2
+}

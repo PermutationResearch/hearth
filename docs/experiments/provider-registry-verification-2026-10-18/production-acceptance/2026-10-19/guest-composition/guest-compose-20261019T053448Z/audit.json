@@ -1,0 +1,23 @@
+{
+  "atUtc": "2026-10-19T05:37:43.577366+00:00",
+  "error": "AssertionError: control exited before gateway ready",
+  "cleanupErrors": [],
+  "ownedStageRemoved": true,
+  "ownedPoolAbsent": true,
+  "remainingVmm": "",
+  "remainingTaps": [],
+  "outerFixtureIdentityNeverCreated": true,
+  "certificateScope": {
+    "validAfterUnix": 1792388253,
+    "validBeforeUnix": 1792388493,
+    "validitySeconds": 240,
+    "principal": "m-native-proof.hthprovider20261018",
+    "sourceAddress": "172.30.0.5/32",
+    "forcedCommand": "/usr/local/libexec/hearth-native-fixture-relay",
+    "acceptedOriginalCommand": "/usr/local/libexec/hearth-guest-launcher relay --socket /run/hearth-provider/control.sock",
+    "guestMachine": "df89673e-d065-4be0-9919-10f557d5c04e",
+    "guestBoot": "9eda4845-3c77-4ded-9ffe-bb1109fa00c2"
+  },
+  "commitReleaseNativeEnablementBlocked": true,
+  "nixBlocked": true
+}

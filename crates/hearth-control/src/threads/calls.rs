@@ -14,29 +14,55 @@ impl Threads {
         specs: &[Spec],
         cancelled: &mut watch::Receiver<Option<Principal>>,
     ) -> Result<Option<Ending>> {
-        let mode = self.thread(thread.id).await?.mode;
         let calls = {
             let client = self.inner.pool.get().await?;
+            let uncertain: bool = client.query_one(
+                "SELECT EXISTS (SELECT 1 FROM thread_events WHERE thread_id=$1 AND seq>$2 AND kind='tool.result' AND payload->>'reconciliation_required'='true')",
+                &[&thread.id, &started_seq],
+            ).await?.get(0);
+            if uncertain {
+                return Ok(Some(Ending::Failed(RECONCILIATION.into())));
+            }
             client
                 .query(
-                    "SELECT call_id, tool, arguments, state FROM thread_tool_calls
-                      WHERE thread_id = $1 AND run_seq = $2
-                        AND state IN ('proposed', 'pending_approval', 'approved', 'running')
-                      ORDER BY reply_seq, position",
+                    "SELECT c.call_id, c.tool, c.arguments, c.state,
+                            coalesce(e.payload->>'truncated' = 'true', false),
+                            coalesce(e.payload->>'filtered' = 'true', false)
+                       FROM thread_tool_calls c
+                       LEFT JOIN thread_events e ON e.thread_id = c.thread_id AND e.seq = c.reply_seq
+                      WHERE c.thread_id = $1 AND c.run_seq = $2
+                        AND c.state IN ('proposed', 'pending_approval', 'approved', 'running')
+                      ORDER BY c.reply_seq, c.position",
                     &[&thread.id, &started_seq],
                 )
                 .await?
         };
         for row in calls {
+            let client = self.inner.pool.get().await?;
+            if let Some(by) = requested_cancel(&**client, thread.id)
+                .await?
+                .or_else(|| cancelled.borrow().clone())
+            {
+                return Ok(Some(Ending::Cancelled(Some(by))));
+            }
+            drop(client);
             let call_id: String = row.get(0);
             let tool: String = row.get(1);
             let arguments: Value = row.get(2);
             let state: String = row.get(3);
+            let cut_off: bool = row.get(4);
+            let filtered: bool = row.get(5);
             match state.as_str() {
                 "running" => {
                     // Its control plane stopped mid-call: never run it again.
                     let seq = self
-                        .call_result(thread, &call_id, &tool, "uncertain", UNCERTAIN, true)
+                        .call_result(
+                            thread,
+                            &call_id,
+                            &tool,
+                            "uncertain",
+                            &Outcome::uncertain(UNCERTAIN),
+                        )
                         .await?;
                     self.friction_now(
                         thread,
@@ -49,6 +75,7 @@ impl Threads {
                         },
                     )
                     .await;
+                    return Ok(Some(Ending::Failed(RECONCILIATION.into())));
                 }
                 "pending_approval" => {
                     // Found on resume: the pause was recorded but the thread
@@ -68,16 +95,67 @@ impl Threads {
                         return Ok(Some(ending));
                     }
                 }
+                _ if cut_off => {
+                    // A25: the reply stopped at the output-token limit, so
+                    // these arguments may be incomplete. Never admitted.
+                    let seq = self
+                        .call_result(
+                            thread,
+                            &call_id,
+                            &tool,
+                            "failed",
+                            &Outcome::error(super::run::cut_off_call(&tool)),
+                        )
+                        .await?;
+                    self.friction_now(
+                        thread,
+                        Some(seq),
+                        &Friction {
+                            kind: "truncated_call",
+                            category: "model",
+                            summary: "a tool call came in a reply cut off at its token limit"
+                                .into(),
+                            detail: tool.clone(),
+                        },
+                    )
+                    .await;
+                    continue;
+                }
+                _ if filtered => {
+                    // The provider's content filter cut into the reply, so
+                    // these arguments may be incomplete too. Never admitted.
+                    let seq = self
+                        .call_result(
+                            thread,
+                            &call_id,
+                            &tool,
+                            "failed",
+                            &Outcome::error(hearth_agent_transport::filtered_call(&tool)),
+                        )
+                        .await?;
+                    self.friction_now(
+                        thread,
+                        Some(seq),
+                        &Friction {
+                            kind: "filtered_call",
+                            category: "model",
+                            summary: "a tool call came in a reply the provider's filter cut into"
+                                .into(),
+                            detail: tool.clone(),
+                        },
+                    )
+                    .await;
+                    continue;
+                }
                 _ => {
-                    let Some(spec) = specs.iter().find(|s| s.name == tool) else {
+                    let Some(_) = specs.iter().find(|s| s.name == tool) else {
                         let seq = self
                             .call_result(
                                 thread,
                                 &call_id,
                                 &tool,
                                 "failed",
-                                &format!("There is no tool called {tool}."),
-                                true,
+                                &Outcome::error(format!("There is no tool called {tool}.")),
                             )
                             .await?;
                         self.friction_now(
@@ -100,8 +178,7 @@ impl Threads {
                                 &call_id,
                                 &tool,
                                 "failed",
-                                "The arguments were not valid JSON.",
-                                true,
+                                &Outcome::error("The arguments were not valid JSON."),
                             )
                             .await?;
                         self.friction_now(
@@ -116,59 +193,6 @@ impl Threads {
                         )
                         .await;
                         continue;
-                    }
-                    if tools::needs_approval(spec, &mode) {
-                        let mut client = self.inner.pool.get().await?;
-                        let tx = client.transaction().await?;
-                        lock(&*tx, thread.id).await?;
-                        tx.execute(
-                            "UPDATE thread_tool_calls SET state = 'pending_approval'
-                              WHERE thread_id = $1 AND call_id = $2",
-                            &[&thread.id, &call_id],
-                        )
-                        .await?;
-                        self.pause(&*tx, thread.id).await?;
-                        let event = insert_event(
-                            &*tx,
-                            thread.id,
-                            &Principal::System,
-                            "tool.pending",
-                            json!({
-                                "call_id": call_id, "tool": tool, "arguments": arguments,
-                                "class": spec.class.as_str(), "mode": mode,
-                            }),
-                        )
-                        .await?;
-                        notifications::notify(
-                            &*tx,
-                            notifications::Note {
-                                user: thread.started_by,
-                                team: Some(thread.team_id),
-                                kind: "approval",
-                                title: format!("\"{}\" waits for your decision", thread.title),
-                                body: tools::cut(&format!("{tool}: {arguments}"), 300),
-                                thread: Some(thread.id),
-                                teammate: thread.teammate_id,
-                                routine: None,
-                            },
-                        )
-                        .await?;
-                        tx.commit().await?;
-                        self.publish(thread.id, Live::Event(event));
-                        // A subagent's approval shows in its parent too (T-D7).
-                        if let Some(parent) = thread.parent_thread_id {
-                            self.append(
-                                parent,
-                                &Principal::System,
-                                "agent.waiting",
-                                json!({
-                                    "agent": thread.id, "title": thread.title, "call_id": call_id,
-                                    "tool": tool, "arguments": arguments,
-                                }),
-                            )
-                            .await?;
-                        }
-                        return Ok(Some(Ending::WaitingApproval));
                     }
                     if let Some(ending) = self
                         .execute(thread, &call_id, &tool, &arguments, specs, cancelled)
@@ -192,6 +216,7 @@ impl Threads {
         specs: &[Spec],
         cancelled: &mut watch::Receiver<Option<Principal>>,
     ) -> Result<Option<Ending>> {
+        thread.require_workspace()?;
         let spec = specs
             .iter()
             .find(|s| s.name == tool)
@@ -200,9 +225,78 @@ impl Threads {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
             lock(&*tx, thread.id).await?;
+            if let Some(by) = requested_cancel(&*tx, thread.id)
+                .await?
+                .or_else(|| cancelled.borrow().clone())
+            {
+                return Ok(Some(Ending::Cancelled(Some(by))));
+            }
+            let row = tx.query_one(
+                "SELECT t.mode, c.state, t.state FROM threads t JOIN thread_tool_calls c ON c.thread_id = t.id WHERE t.id = $1 AND c.call_id = $2",
+                &[&thread.id, &call_id],
+            ).await?;
+            let mode: String = row.get(0);
+            let state: String = row.get(1);
+            if row.get::<_, String>(2) != "running"
+                || !matches!(state.as_str(), "proposed" | "approved")
+            {
+                return Err(Error::Conflict(
+                    "this tool call is no longer admissible".into(),
+                ));
+            }
+            if state != "approved" && tools::needs_approval(spec, &mode) {
+                tx.execute(
+                    "UPDATE thread_tool_calls SET state = 'pending_approval'
+                      WHERE thread_id = $1 AND call_id = $2",
+                    &[&thread.id, &call_id],
+                )
+                .await?;
+                self.pause(&*tx, thread.id).await?;
+                let event = insert_event(
+                    &*tx,
+                    thread.id,
+                    &Principal::System,
+                    "tool.pending",
+                    json!({
+                        "call_id": call_id, "tool": tool, "arguments": arguments,
+                        "class": spec.class.as_str(), "mode": mode,
+                    }),
+                )
+                .await?;
+                notifications::notify(
+                    &*tx,
+                    notifications::Note {
+                        user: thread.started_by,
+                        team: Some(thread.team_id),
+                        kind: "approval",
+                        title: format!("\"{}\" waits for your decision", thread.title),
+                        body: tools::cut(&format!("{tool}: {arguments}"), 300),
+                        thread: Some(thread.id),
+                        teammate: thread.teammate_id,
+                        routine: None,
+                    },
+                )
+                .await?;
+                tx.commit().await?;
+                self.publish(thread.id, Live::Event(event));
+                // A subagent's approval shows in its parent too (T-D7).
+                if let Some(parent) = thread.parent_thread_id {
+                    self.append(
+                        parent,
+                        &Principal::System,
+                        "agent.waiting",
+                        json!({
+                            "agent": thread.id, "title": thread.title, "call_id": call_id,
+                            "tool": tool, "arguments": arguments,
+                        }),
+                    )
+                    .await?;
+                }
+                return Ok(Some(Ending::WaitingApproval));
+            }
             tx.execute(
                 "UPDATE thread_tool_calls SET state = 'running', started_at = clock_timestamp()
-                  WHERE thread_id = $1 AND call_id = $2",
+                  WHERE thread_id = $1 AND call_id = $2 AND state IN ('proposed', 'approved')",
                 &[&thread.id, &call_id],
             )
             .await?;
@@ -234,14 +328,20 @@ impl Threads {
                 }
                 Reach::Unreachable(outcome) => outcome,
                 Reach::AccessLost(why) => {
-                    self.call_result(thread, call_id, tool, "failed", &why, true)
+                    self.call_result(thread, call_id, tool, "failed", &Outcome::error(&why))
                         .await?;
                     return Ok(Some(Ending::AccessLost(why)));
                 }
             }
+        } else if tool == "todo" {
+            self.update_progress(thread, call_id, arguments).await?
         } else {
             self.run_local(thread, tool, arguments, cancelled).await
         };
+        let mut outcome = outcome;
+        if cancelled.borrow().is_some() {
+            outcome.cancelled = true;
+        }
         let state = if outcome.cancelled {
             "cancelled"
         } else if outcome.is_error {
@@ -250,17 +350,13 @@ impl Threads {
             "done"
         };
         let seq = self
-            .call_result(
-                thread,
-                call_id,
-                tool,
-                state,
-                &outcome.text,
-                outcome.is_error,
-            )
+            .call_result(thread, call_id, tool, state, &outcome)
             .await?;
         for friction in &outcome.friction {
             self.friction_now(thread, Some(seq), friction).await;
+        }
+        if outcome.reconciliation_required {
+            return Ok(Some(Ending::Failed(RECONCILIATION.into())));
         }
         if outcome.cancelled {
             return Ok(Some(Ending::Cancelled(cancelled.borrow().clone())));
@@ -289,6 +385,13 @@ impl Threads {
         call: &str,
         cancelled: &watch::Receiver<Option<Principal>>,
     ) -> Result<Reach> {
+        thread.require_workspace()?;
+        {
+            let mut client = self.inner.pool.get().await?;
+            let tx = client.transaction().await?;
+            lock(&*tx, thread.id).await?;
+            tx.commit().await?;
+        }
         let access = self
             .inner
             .access
@@ -328,6 +431,7 @@ impl Threads {
                 return Ok(Reach::Unreachable(tools::runner_failed(&err.to_string())));
             }
         };
+        let certificate_expires_at = certificate.valid_before_unix;
         let target = match &self.inner.ssh_override {
             Some(o) => SshTarget {
                 addr: o.addr,
@@ -335,13 +439,44 @@ impl Threads {
                 host_key: o.host_key.clone(),
                 certificate: certificate.certificate,
             },
+            // The thread acts as its starter: their account, not root (K-D1 B).
             None => SshTarget {
                 addr: ticket.guest_addr,
-                user: self.inner.ssh_user.clone(),
+                user: certificate.login.clone(),
                 host_key: certificate.host_key.unwrap_or_default(),
                 certificate: certificate.certificate,
             },
         };
+        // Access and certificate issuance may have awaited a host. Recheck
+        // the generation immediately before handing out execution authority.
+        let admitted: Result<Option<Principal>> = async {
+            let mut client = self.inner.pool.get().await?;
+            let tx = client.transaction().await?;
+            lock(&*tx, thread.id).await?;
+            let by = if RUN_OWNER.try_with(|_| ()).is_ok() {
+                requested_cancel(&*tx, thread.id)
+                    .await?
+                    .or_else(|| cancelled.borrow().clone())
+            } else {
+                cancelled.borrow().clone()
+            };
+            tx.commit().await?;
+            Ok(by)
+        }
+        .await;
+        match admitted {
+            Err(error) => {
+                ticket.close().await;
+                return Err(error);
+            }
+            Ok(Some(_)) => {
+                ticket.close().await;
+                let mut outcome = Outcome::error("The run was cancelled before remote execution.");
+                outcome.cancelled = true;
+                return Ok(Reach::Unreachable(outcome));
+            }
+            Ok(None) => {}
+        }
         // The tools take a plain flag; a person's cancel sets it.
         let (flag_tx, flag) = watch::channel(false);
         let mut watcher = cancelled.clone();
@@ -349,13 +484,14 @@ impl Threads {
             wait_cancelled(&mut watcher).await;
             let _ = flag_tx.send(true);
         }));
-        Ok(Reach::Ready(Session {
+        Ok(Reach::Ready(Box::new(Session {
             key,
             target,
+            certificate_expires_at,
             flag,
             ticket,
             _bridge: bridge,
-        }))
+        })))
     }
 
     /// Tools that do not need the machine.
@@ -480,51 +616,173 @@ impl Threads {
     ) -> Result<Verified> {
         let script = group_script(&thread.workdir, command);
         let call = format!("verify-{}", Uuid::new_v4().simple());
+        let native = matches!(thread.provider.as_str(), "codex" | "claude_agent");
         let mut session = match self.reach(thread, &call, cancelled).await? {
             Reach::Ready(session) => session,
             Reach::Unreachable(outcome) => return self.verify_unreachable(thread, outcome).await,
             Reach::AccessLost(why) => return Ok(Verified::AccessLost(why)),
         };
+        let timeout = if native {
+            let access = match self.inner.access.get().and_then(Weak::upgrade) {
+                Some(access) => access,
+                None => {
+                    session.close().await;
+                    return Err(Error::Internal(
+                        "native verification has no machine authority service".into(),
+                    ));
+                }
+            };
+            let (team, machine) = match self.names(thread).await {
+                Ok(names) => names,
+                Err(Error::NotFound(why)) => {
+                    session.close().await;
+                    return Ok(Verified::AccessLost(lost(&why)));
+                }
+                Err(error) => {
+                    session.close().await;
+                    return Err(error);
+                }
+            };
+            match access
+                .allowed(&thread.starter(), &team, &machine, Action::Configure)
+                .await
+            {
+                Ok(()) => {}
+                Err(Error::Denied(why) | Error::NotFound(why)) => {
+                    session.close().await;
+                    return Ok(Verified::AccessLost(lost(&why)));
+                }
+                Err(error) => {
+                    session.close().await;
+                    return Err(error);
+                }
+            }
+
+            let now = match SystemTime::now().duration_since(UNIX_EPOCH) {
+                Ok(now) => now.as_secs() as i64,
+                Err(_) => {
+                    session.close().await;
+                    return Err(Error::Internal("verification clock predates epoch".into()));
+                }
+            };
+            let remaining = session.certificate_expires_at.saturating_sub(now);
+            if remaining <= 0 {
+                session.close().await;
+                return Ok(Verified::Failed(
+                    None,
+                    "the native verification certificate expired before execution".into(),
+                ));
+            }
+            let timeout = VERIFY_TIMEOUT.min(Duration::from_secs(remaining as u64));
+
+            // A wake or certificate issuance can take long enough for the
+            // owner to lose Configure access or this run to lose its lease.
+            // Recheck both under the run row lock immediately before recording
+            // verification intent and issuing the only verify command.
+            let owner = match RUN_OWNER.try_with(Clone::clone) {
+                Ok((id, owner)) if id == thread.id => owner,
+                _ => {
+                    session.close().await;
+                    return Err(Error::Conflict(
+                        "native verification requires the owning run lease".into(),
+                    ));
+                }
+            };
+            let admission: Result<(bool, Option<Principal>, Option<StoredEvent>)> = async {
+                let mut client = self.inner.pool.get().await?;
+                let tx = client.transaction().await?;
+                lock(&*tx, thread.id).await?;
+                telemetry::require_lease(&*tx, thread.id, &owner).await?;
+                let by = requested_cancel(&*tx, thread.id)
+                    .await?
+                    .or_else(|| cancelled.borrow().clone());
+                if by.is_some() {
+                    tx.commit().await?;
+                    return Ok((false, by, None));
+                }
+                let already_started: bool = tx
+                    .query_one(
+                        "SELECT EXISTS (
+                           SELECT 1 FROM thread_events e
+                            WHERE e.thread_id = $1 AND e.kind = 'provider.verify.started'
+                              AND e.seq > coalesce((
+                                SELECT max(seq) FROM thread_events
+                                 WHERE thread_id = $1 AND kind = 'turn.started'
+                              ), 0)
+                         )",
+                        &[&thread.id],
+                    )
+                    .await?
+                    .get(0);
+                if already_started {
+                    return Ok((true, None, None));
+                }
+                let event = insert_event(
+                    &*tx,
+                    thread.id,
+                    &Principal::System,
+                    "provider.verify.started",
+                    json!({"command": command}),
+                )
+                .await?;
+                tx.commit().await?;
+                Ok((false, None, Some(event)))
+            }
+            .await;
+            match admission {
+                Err(error) => {
+                    session.close().await;
+                    return Err(error);
+                }
+                Ok((true, _, _)) => {
+                    session.close().await;
+                    return Ok(Verified::ReconciliationRequired(
+                        "Hearth verification was interrupted; it was not replayed".into(),
+                    ));
+                }
+                Ok((false, Some(by), _)) => {
+                    session.close().await;
+                    return Ok(Verified::Cancelled(Some(by)));
+                }
+                Ok((false, None, Some(event))) => self.publish(thread.id, Live::Event(event)),
+                Ok((false, None, None)) => {
+                    session.close().await;
+                    return Err(Error::Internal(
+                        "native verify admission did not record its intent".into(),
+                    ));
+                }
+            }
+            timeout
+        } else {
+            VERIFY_TIMEOUT
+        };
         let ran = session
             .key
-            .run(
-                &session.target,
-                &script,
-                None,
-                VERIFY_TIMEOUT,
-                &mut session.flag,
-            )
+            .run(&session.target, &script, None, timeout, &mut session.flag)
             .await;
         session.close().await;
         let output = match ran {
-            Ok(output) if !output.ssh_failed() => output,
-            Ok(output) => {
-                let why = String::from_utf8_lossy(&output.stderr).into_owned();
-                return self
-                    .verify_unreachable(thread, tools::runner_failed(&why))
-                    .await;
-            }
-            Err(err) => {
-                return self
-                    .verify_unreachable(thread, tools::runner_failed(&err.to_string()))
-                    .await;
+            Ok(output) => output,
+            Err(error) => {
+                return Ok(Verified::ReconciliationRequired(format!(
+                    "Verification transport failed; {RECONCILIATION} {error}"
+                )));
             }
         };
-        if output.cancelled {
-            return Ok(Verified::Cancelled(cancelled.borrow().clone()));
-        }
         let mut text = format!(
             "{}{}",
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
         if output.timed_out {
-            text.push_str(&format!(
-                "\n[timed out after {} s]",
-                VERIFY_TIMEOUT.as_secs()
-            ));
+            text.push_str(&format!("\n[timed out after {} s]", timeout.as_secs()));
         }
         let text = hearth_optchat::cap_text(&text, 4000);
+        if output.completion_uncertain() {
+            return Ok(Verified::ReconciliationRequired(format!(
+                "{RECONCILIATION}\n{text}"
+            )));
+        }
         Ok(match output.status {
             Some(0) => Verified::Passed(text),
             other => Verified::Failed(other, text),
@@ -540,6 +798,12 @@ impl Threads {
         for friction in &outcome.friction {
             self.friction_now(thread, None, friction).await;
         }
+        if outcome.reconciliation_required {
+            return Ok(Verified::ReconciliationRequired(outcome.text));
+        }
+        if outcome.cancelled {
+            return Ok(Verified::Cancelled(None));
+        }
         Ok(Verified::Failed(None, outcome.text))
     }
 
@@ -550,8 +814,7 @@ impl Threads {
         call_id: &str,
         tool: &str,
         state: &str,
-        output: &str,
-        is_error: bool,
+        outcome: &Outcome,
     ) -> Result<i64> {
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
@@ -569,7 +832,8 @@ impl Threads {
             "tool.result",
             json!({
                 "call_id": call_id, "tool": tool, "state": state,
-                "is_error": is_error, "output": output,
+                "is_error": outcome.is_error, "output": outcome.text,
+                "reconciliation_required": outcome.reconciliation_required,
             }),
         )
         .await?;
@@ -625,6 +889,7 @@ impl Threads {
 pub(super) struct Session {
     pub(super) key: AgentKey,
     pub(super) target: SshTarget,
+    pub(super) certificate_expires_at: i64,
     /// Set when a person cancels the run.
     pub(super) flag: watch::Receiver<bool>,
     pub(super) ticket: TunnelTicket,
@@ -638,7 +903,9 @@ impl Session {
 }
 
 pub(super) enum Reach {
-    Ready(Session),
+    /// Boxed: a session (ticket, certificate, target) is far larger than the
+    /// other outcomes.
+    Ready(Box<Session>),
     /// The machine could not be woken or the key not signed: nothing ran.
     Unreachable(Outcome),
     AccessLost(String),
@@ -647,6 +914,7 @@ pub(super) enum Reach {
 pub(super) enum Verified {
     Passed(String),
     Failed(Option<i32>, String),
+    ReconciliationRequired(String),
     Cancelled(Option<Principal>),
     AccessLost(String),
 }

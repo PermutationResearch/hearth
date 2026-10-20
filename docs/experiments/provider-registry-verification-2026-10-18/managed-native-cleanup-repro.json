@@ -1,0 +1,13 @@
+{
+  "humanAuthorizationRequired": "Disposable fcnest-only locked UID25000, no password/SSH/sudo/login; vendor code drops to UID; mandatory cleanup on all outcomes. These files are preserved evidence, not permission to provision a new fixture elsewhere.",
+  "batch": "native-green",
+  "reproSha256": {
+    "native-cleanup-batch.py": "88377d1ae4937434601c323d48a6d1ce96de283a6d9aa88e06a23782a0d0ccea",
+    "restore-native-into-stage.py": "6585f36bb8b2320f01aa2d2fb37bf5edb03ebf3f8186c394819a56aa0cca4e81"
+  },
+  "sourceFreeze": "../../../adapters/acp/qualification/managed-fifo-orderly-source-20261018.json",
+  "fixtureAudit": "native-green-20261019T000504544727Z-audit.json",
+  "productionProvidersEnabled": false,
+  "commitReleaseBlocked": true,
+  "nixBlocked": true
+}

@@ -1,0 +1,48 @@
+--- /tmp/hearth-p0-ruzstd-source-20261018/crates/hearth-control/tests/ahp.rs	2026-10-18 06:30:17
++++ /tmp/hearth-p0-ruzstd-ahp-source-20261018/crates/hearth-control/tests/ahp.rs	2026-10-18 19:59:16
+@@ -710,22 +710,30 @@
+     alice.initialize(json!([chat])).await;
+     let (status, _) = w.call(&w.alice, "POST", "/auth/logout", None).await;
+     assert!(status.is_success(), "{status}");
+-    alice
+-        .dispatch(&chat, json!({"type": "chat/turnStarted", "turnId": "z", "startedAt": "2026-10-17T05:00:00.000Z",
+-                                "message": {"text": "after sign-out", "origin": {"kind": "user"}}}))
+-        .await;
+-    let back = alice.action().await;
+-    assert!(
+-        back["rejectionReason"]
+-            .as_str()
+-            .unwrap()
+-            .contains("session ended"),
+-        "{back}"
+-    );
+-    assert!(alice.read().await.is_none(), "and the host hung up");
++    let model_requests = w.chat.requests().len();
++    assert_eq!(model_requests, 2, "both authorized turns finished");
++    // Revocation can close the socket before this write reaches the host.
++    // No rejection echo is required after authority has ended.
++    let _ = alice
++        .ws
++        .send(Message::Text(
++            json!({"jsonrpc": "2.0", "method": "dispatchAction",
++                   "params": {"channel": chat, "clientSeq": alice.next_seq,
++                              "action": {"type": "chat/turnStarted", "turnId": "z",
++                                         "startedAt": "2026-10-17T05:00:00.000Z",
++                                         "message": {"text": "after sign-out", "origin": {"kind": "user"}}}}})
++            .to_string()
++            .into(),
++        ))
++        .await;
++    assert!(
++        alice.read().await.is_none(),
++        "a revoked session closes before another data-bearing frame"
++    );
++    w.h.app.threads.idle_for_tests().await;
+     assert_eq!(
+-        w.chat.remaining(),
+-        0,
++        w.chat.requests().len(),
++        model_requests,
+         "the refused message reached no model"
+     );
+ }

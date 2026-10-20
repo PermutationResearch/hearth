@@ -66,60 +66,24 @@ test("a Mermaid diagram grows line by line, drawn by Pele", async ({ browser }) 
   await context.close();
 });
 
-test("a page the agent shows runs sandboxed, fits its frame, and cannot reach the network", async ({ browser }) => {
+test("active HTML rendering is refused without issuing network probes", async ({ browser }) => {
   const context = await newContext(browser);
   const alice = await signIn(context, ALICE);
   const probes: string[] = [];
-  alice.on("response", (r) => {
-    if (r.url().includes("probe-from-render")) probes.push(r.url());
+  alice.on("request", request => {
+    if (request.url().includes("probe-from-render")) probes.push(request.url());
   });
   await alice.goto("/machines/acme/dev/threads");
   await alice.getByLabel("Task", { exact: true }).fill("chart the build times");
   await alice.getByRole("button", { name: "Start" }).click();
   await expect(alice).toHaveURL(/\/threads\//);
-
-  const frame = alice.locator("li.j-render iframe");
-  await expect(frame).toHaveAttribute("title", "Build times", { timeout: 30_000 });
-  await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
-  await expect(frame, "borderless on the thread").toHaveCSS("border-top-width", "0px");
-  const page = alice.frameLocator("li.j-render iframe");
-  // d3, inlined by Hearth, drew the bars; the page's fetch out was refused;
-  // it has no storage of this origin's; it has the theme's variables.
-  await expect(page.locator("#chart rect.bar")).toHaveCount(5);
-  expect(
-    await (await frame.elementHandle())!
-      .contentFrame()
-      .then((f) => f!.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--chart-1").trim())),
-  ).toMatch(/^#[0-9a-f]{6}$/);
-  await expect(page.locator("#net")).toHaveText("blocked");
-  await expect(page.locator("#storage")).toHaveText("no storage");
-  // The agent asked for 600 px; the frame shrinks to the page's content:
-  // nothing cut off below its last line, and no tall empty space.
-  const inner = await (await frame.elementHandle())!.contentFrame();
-  const last = await inner!.evaluate(() => Math.ceil(document.getElementById("storage")!.getBoundingClientRect().bottom));
-  expect(last, "the page is shorter than the frame asked for").toBeLessThan(450);
-  await expect
-    .poll(async () => Number(await frame.getAttribute("height")), { timeout: 10_000 })
-    .toBeGreaterThanOrEqual(last);
-  expect(Number(await frame.getAttribute("height")), "fitted, not as asked").toBeLessThanOrEqual(last + 48);
-  await expect(alice.getByText("Thursday is the slow one.")).toBeVisible({ timeout: 30_000 });
-  await check(alice, "render");
-
-  // A link in the page opens in a new tab; the page stays in the thread.
-  const opened = alice.context().waitForEvent("page");
-  await page.locator("#out").click();
-  const tab = await opened;
-  await tab.waitForURL(/^http:\/\/127\.0\.0\.1:8080\//);
-  await tab.close();
-  await expect(page.locator("#chart rect.bar")).toHaveCount(5);
-
-  await alice.getByRole("button", { name: "Open full screen" }).click();
-  const dialog = alice.getByRole("dialog", { name: "Build times" });
-  await expect(dialog.locator("iframe")).toHaveAttribute("sandbox", "allow-scripts");
-  await expect(alice.frameLocator("dialog iframe").locator(".bar")).toHaveCount(5);
-  await alice.screenshot({ path: `${process.env.HEARTH_E2E_OUT}/screens/${test.info().project.name}/render-full.png` });
-  await dialog.getByRole("button", { name: "Close" }).click();
-  expect(probes, "no request left the page").toEqual([]);
+  const call = alice.locator("li.j-call").filter({ hasText: "Build times" });
+  await expect(call.locator("summary")).toBeVisible({ timeout: 30_000 });
+  await call.locator("summary").click();
+  await expect(call).toContainText("Active HTML rendering is disabled");
+  await expect(alice.locator("li.j-render iframe")).toHaveCount(0);
+  expect(probes, "refused HTML cannot issue a network probe").toEqual([]);
+  await check(alice, "render-refused");
   await context.close();
 });
 

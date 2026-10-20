@@ -1,0 +1,7 @@
+Running as unit: hearth-native-cleanup-20261018-root.service; invocation ID: e77fc9c032964e7a803bdfe0e292014a
+Finished with result: success
+Main processes terminated with: code=exited/status=0
+Service runtime: 1.597s
+CPU time consumed: 2.203s
+Memory peak: 1.5M
+Memory swap peak: 0B

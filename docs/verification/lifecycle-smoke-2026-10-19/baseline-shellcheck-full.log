@@ -1,0 +1,43 @@
+
+In /Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/baseline.sh.txt line 64:
+  for m in $(ls "$HEARTH_ROOT/machines" 2>/dev/null); do hh machine stop "$m" >/dev/null 2>&1 || true; done
+           ^-- SC2045 (error): Iterating over ls output is fragile. Use globs.
+
+
+In /Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/baseline.sh.txt line 104:
+[ "$mem_kib" -gt 900000 ] && pass "memory after resize (${mem_kib} KiB)" || fail "memory after resize: ${mem_kib} KiB"
+                          ^-- SC2015 (info): Note that A && B || C is not if-then-else. C may run when A is true.
+
+
+In /Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/baseline.sh.txt line 106:
+[ "$root_kib" -gt 2900000 ] && pass "root filesystem grew (${root_kib} KiB)" || fail "root filesystem size ${root_kib} KiB"
+                            ^-- SC2015 (info): Note that A && B || C is not if-then-else. C may run when A is true.
+
+
+In /Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/baseline.sh.txt line 122:
+[ "$(field alpha .guest_ip)" != "$(field beta .guest_ip)" ] && pass "distinct addresses" || fail "clone shares an address"
+                                                            ^-- SC2015 (info): Note that A && B || C is not if-then-else. C may run when A is true.
+
+
+In /Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/baseline.sh.txt line 123:
+[ "$(on alpha cat /etc/machine-id)" != "$(on beta cat /etc/machine-id)" ] && pass "distinct machine-id" || fail "clone shares machine-id"
+                                                                          ^-- SC2015 (info): Note that A && B || C is not if-then-else. C may run when A is true.
+
+
+In /Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/baseline.sh.txt line 125:
+  && pass "distinct SSH host keys" || fail "clone shares SSH host key"
+  ^-- SC2015 (info): Note that A && B || C is not if-then-else. C may run when A is true.
+
+
+In /Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/baseline.sh.txt line 132:
+ip link show "hth$(field beta .slot)" >/dev/null 2>&1 && fail "tap left behind after crash" || pass "tap removed after crash"
+                                                      ^-- SC2015 (info): Note that A && B || C is not if-then-else. C may run when A is true.
+
+
+In /Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/baseline.sh.txt line 156:
+  [ "$root_kib" -gt 3800000 ] && pass "root filesystem fills the 4 GiB volume (${root_kib} KiB)" || fail "root filesystem ${root_kib} KiB"
+                              ^-- SC2015 (info): Note that A && B || C is not if-then-else. C may run when A is true.
+
+For more information:
+  https://www.shellcheck.net/wiki/SC2045 -- Iterating over ls output is fragi...
+  https://www.shellcheck.net/wiki/SC2015 -- Note that A && B || C is not if-t...

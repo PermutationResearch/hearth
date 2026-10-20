@@ -1,0 +1,69 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-optchat-20261020T021059Z-recovery-green/source/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 33.66s
+     Running tests/optchat_durability.rs (/home/cno.guest/hearth-target/release/deps/optchat_durability-41379096d6ed19ec)
+
+running 4 tests
+test a_memory_read_during_a_concurrent_commit_observes_one_committed_version ... ok
+test concurrent_client_messages_are_admitted_once_or_explicitly_refused ... ok
+test interrupted_summarization_recovers_history_and_reports_the_abandoned_attempt ... ok
+test summarized_history_is_recoverable_through_zoom_and_survives_reload ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.87s
+
+     Running tests/thread_tools.rs (/home/cno.guest/hearth-target/release/deps/thread_tools-536c69e418107726)
+
+running 27 tests
+test a_call_cut_short_by_a_restart_is_uncertain_and_never_run_again ... ok
+test a_cancel_ends_a_run_that_waits_for_approval ... ok
+test a_denied_call_goes_back_to_the_model_as_denied ... ok
+test a_durable_cancel_request_stops_later_calls_even_without_a_local_signal ... ok
+test a_persisted_verify_reconciliation_flag_survives_failure_to_finish_the_turn ... ok
+test a_recovered_running_mutation_stops_for_reconciliation_before_model_continuation ... ok
+test a_remote_cancel_uses_the_locked_state_when_a_run_pauses_concurrently ... ok
+test a_revoked_starter_cannot_approve_until_access_is_restored ... ok
+test a_thread_rejects_a_bad_definition ... ok
+test a_timeout_kills_every_process_the_command_started ... ok
+test an_outside_call_waits_for_an_editor_and_runs_exactly_once ... ok
+test an_unknown_tool_fails_without_running_anything ... ok
+test ask_mode_waits_for_changes_but_not_for_reads ... ok
+test auto_mode_runs_inside_tools_on_the_machine ... ok
+test cancel_kills_a_running_command ... ok
+test friction_becomes_papercuts_counted_resolved_and_reopened ... ok
+test legacy_running_calls_become_uncertain_once_even_when_cancel_races_recovery ... ok
+test legacy_threads_remain_readable_and_cancellable_but_cannot_continue ... ok
+test mode_changes_during_a_batch_apply_before_the_next_mutation ... ok
+test only_a_running_tool_call_keeps_the_machine_awake ... ok
+test only_the_starter_steers_while_other_editors_can_watch_and_cancel ... ok
+test recovery_cannot_execute_or_complete_an_unreviewed_legacy_teammate_thread ... ok
+test recovery_retires_legacy_runs_without_tools_models_or_success ... ok
+test the_verify_command_sends_failures_back_until_it_passes ... ok
+test uncertain_verification_completion_stops_without_another_model_call ... ok
+test unconfirmed_remote_cleanup_stops_the_batch_before_later_effects ... ok
+test write_file_preserves_mode_and_refuses_symlinks ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 27.94s
+
+     Running tests/threads.rs (/home/cno.guest/hearth-target/release/deps/threads-c23a234d1b6d4918)
+
+running 18 tests
+test a_compressor_that_keeps_failing_leaves_a_fixed_cut ... ok
+test a_failed_reply_transaction_settles_only_its_current_generation_calls ... ok
+test a_late_spawn_cannot_replace_the_recovered_generations_handle ... ok
+test a_live_runner_losing_ownership_cannot_publish_or_finish_replacement_work ... ok
+test a_run_whose_control_plane_stopped_is_resumed_once_and_answers_once ... ok
+test a_running_turn_can_be_cancelled ... ok
+test a_thread_needs_a_configured_model ... ok
+test a_thread_stops_at_its_token_budget_until_it_is_raised ... ok
+test a_turn_streams_to_clients_and_is_journaled_and_metered ... ok
+test initial_message_failure_rolls_back_the_entire_thread ... ok
+test legacy_recovery_does_not_complete_a_previously_recorded_answer_or_change_memory ... ok
+test provider_discovery_is_authenticated_and_reports_unavailable_reasons ... ok
+test provider_selection_defaults_to_builtin_and_is_immutable ... ok
+test provider_selection_rejects_unknown_and_unqualified_before_allocation ... ok
+test recovery_fences_a_live_old_runner_without_aborting_its_task ... ok
+test the_journal_and_the_ledger_cannot_be_rewritten ... ok
+test the_memory_carries_the_thread_and_long_messages_are_summarized ... ok
+test viewers_watch_threads_but_only_editors_steer_them ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.65s
+

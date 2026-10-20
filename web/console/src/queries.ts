@@ -4,14 +4,19 @@ import type {
   AuditFilter,
   AuditPage,
   Certificate,
+  DurableRef,
+  DurableState,
   Grant,
+  MachineAccount,
   Image,
   Inbox,
   Machine,
   MachineRole,
   Me,
   Member,
+  NativePermission,
   Papercut,
+  ProviderInfo,
   SessionInfo,
   Task,
   TeamRole,
@@ -34,6 +39,8 @@ export const keys = {
   machines: (team: string) => ["machines", team] as const,
   machine: (team: string, name: string) => ["machine", team, name] as const,
   grants: (team: string, name: string) => ["grants", team, name] as const,
+  durable: (team: string, name: string) => ["durable", team, name] as const,
+  accounts: (team: string, name: string) => ["accounts", team, name] as const,
   audit: (team: string, machine: string) => ["audit", team, machine] as const,
   auditLog: (team: string, filter: AuditFilter) => ["audit-log", team, filter] as const,
   members: (team: string) => ["members", team] as const,
@@ -43,8 +50,10 @@ export const keys = {
   /** Every thread of a team the person may see; a prefix of each machine's. */
   teamThreads: (team: string) => ["threads", team] as const,
   models: ["models"] as const,
+  providers: (team: string, machine: string) => ["providers", team, machine] as const,
   thread: (id: string) => ["thread", id] as const,
   toolCalls: (id: string) => ["tool-calls", id] as const,
+  permissions: (id: string) => ["provider-permissions", id] as const,
   tasks: (team: string, machine: string, all: boolean) => ["tasks", team, machine, all] as const,
   papercuts: (team: string, all: boolean) => ["papercuts", team, all] as const,
   worktrees: (team: string, machine: string) => ["worktrees", team, machine] as const,
@@ -87,6 +96,15 @@ export function useMachines(team: string) {
   });
 }
 
+export function useProviders(team: string, machine: string) {
+  return useQuery({
+    queryKey: keys.providers(team, machine),
+    queryFn: () => api.get<ProviderInfo[]>(`${machinePath(team, machine)}/providers`),
+    enabled: !!team && !!machine,
+    retry: false,
+  });
+}
+
 export function useMachine(team: string, name: string) {
   return useQuery({
     queryKey: keys.machine(team, name),
@@ -100,6 +118,28 @@ export function useGrants(team: string, name: string, enabled: boolean) {
     queryKey: keys.grants(team, name),
     queryFn: () => api.get<Grant[]>(`${machinePath(team, name)}/grants`),
     enabled,
+  });
+}
+
+export function useAccounts(team: string, name: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.accounts(team, name),
+    queryFn: () => api.get<MachineAccount[]>(`${machinePath(team, name)}/accounts`),
+    enabled,
+  });
+}
+
+/** Owner-only: grant or take away sudo; applies at the machine's next start. */
+export function useSetSudo(team: string, name: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ login, sudo }: { login: string; sudo: boolean }) =>
+      api.patch<MachineAccount>(`${machinePath(team, name)}/accounts/${p(login)}`, { sudo }),
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: keys.accounts(team, name) }),
+        qc.invalidateQueries({ queryKey: keys.audit(team, name) }),
+      ]),
   });
 }
 
@@ -119,6 +159,7 @@ export function useMachineActions(team: string, name: string) {
     Promise.all([
       qc.invalidateQueries({ queryKey: keys.machines(team) }),
       qc.invalidateQueries({ queryKey: keys.machine(team, name) }),
+      qc.invalidateQueries({ queryKey: keys.accounts(team, name) }),
       qc.invalidateQueries({ queryKey: keys.audit(team, name) }),
       qc.invalidateQueries({ queryKey: ["audit-log", team] }),
     ]);
@@ -154,6 +195,7 @@ export function useGrantActions(team: string, name: string) {
   const settle = () =>
     Promise.all([
       qc.invalidateQueries({ queryKey: keys.grants(team, name) }),
+      qc.invalidateQueries({ queryKey: keys.accounts(team, name) }),
       qc.invalidateQueries({ queryKey: keys.audit(team, name) }),
     ]);
   const path = (email: string) => `${machinePath(team, name)}/grants/${p(email)}`;
@@ -167,7 +209,16 @@ export function useGrantActions(team: string, name: string) {
 }
 
 export function useSignOut() {
-  return useMutation({ mutationFn: () => api.post("/auth/web/logout") });
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post("/auth/web/logout"),
+    onSuccess: async () => {
+      // Cancel before clearing: a late private response must not repopulate
+      // data that history navigation or a different session could reuse.
+      await qc.cancelQueries();
+      qc.clear();
+    },
+  });
 }
 
 export function useRecentAudit(team: string, enabled: boolean, limit = 8) {
@@ -200,6 +251,7 @@ export function useMemberActions(team: string) {
   const settle = () =>
     Promise.all([
       qc.invalidateQueries({ queryKey: keys.members(team) }),
+      qc.invalidateQueries({ queryKey: ["accounts", team] }),
       qc.invalidateQueries({ queryKey: keys.me }),
       qc.invalidateQueries({ queryKey: keys.machines(team) }),
       qc.invalidateQueries({ queryKey: ["audit-log", team] }),
@@ -284,6 +336,7 @@ export function useToolCalls(id: string) {
 }
 
 export interface NewThread {
+  provider?: string;
   message: string;
   mode: ThreadMode;
   model?: string;
@@ -327,6 +380,24 @@ export function useThreadActions(id: string) {
     cancel: one((_: void) => api.post(`${threadPath(id)}/cancel`)),
     mode: one((mode: ThreadMode) => api.patch<Thread>(threadPath(id), { mode })),
   };
+}
+
+/** A native thread's recorded permission requests (C13). */
+export function useNativePermissions(id: string) {
+  return useQuery({
+    queryKey: keys.permissions(id),
+    queryFn: () => api.get<NativePermission[]>(`${threadPath(id)}/provider-permissions`),
+  });
+}
+
+/** Decide one native request: its own route, never a tool-call decision. */
+export function useNativePermissionDecision(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ permission, approve }: { permission: string; approve: boolean }) =>
+      api.act(`${threadPath(id)}/provider-permissions/${p(permission)}/${approve ? "approve" : "deny"}`),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.permissions(id) }),
+  });
 }
 
 export function useTasks(team: string, machine: string, all: boolean) {
@@ -483,4 +554,30 @@ export function useReadNotifications() {
     mutationFn: (ids?: number[]) => api.post<{ read: number }>("/api/v1/me/notifications/read", ids ? { ids } : {}),
     onSettled: () => qc.invalidateQueries({ queryKey: ["inbox"] }),
   });
+}
+
+const durablePath = (team: string, name: string) => `${machinePath(team, name)}/durable`;
+
+/** pi-durable references on a machine, with its thread worktrees. */
+export function useDurable(team: string, name: string) {
+  return useQuery({
+    queryKey: keys.durable(team, name),
+    queryFn: () => api.get<DurableState>(durablePath(team, name)),
+  });
+}
+
+/** Check (as its owner) or forget one reference; the list refreshes after. */
+export function useDurableActions(team: string, name: string) {
+  const client = useQueryClient();
+  const settle = () => client.invalidateQueries({ queryKey: keys.durable(team, name) });
+  return {
+    check: useMutation({
+      mutationFn: (id: string) => api.act<DurableRef>(`${durablePath(team, name)}/${encodeURIComponent(id)}/check`),
+      onSettled: settle,
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) => api.del(`${durablePath(team, name)}/${encodeURIComponent(id)}`),
+      onSettled: settle,
+    }),
+  };
 }

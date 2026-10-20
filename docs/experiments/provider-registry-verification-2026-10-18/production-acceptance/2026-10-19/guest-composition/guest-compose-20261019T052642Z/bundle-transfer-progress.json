@@ -1,0 +1,1 @@
+{"bytesFed": 3145728, "exit": 2, "stderrTail": "\ngzip: stdin: not in gzip format\ntar: Child died with signal 13\ntar: Error is not recoverable: exiting now\n"}

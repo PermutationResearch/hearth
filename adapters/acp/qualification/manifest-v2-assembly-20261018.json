@@ -1,0 +1,195 @@
+{
+  "schemaVersion": 1,
+  "recordedAtUtc": "2026-10-18T20:55:08.845047+00:00",
+  "status": "assembled-and-verified-native-execution-paused-for-independent-root-review",
+  "candidate": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0",
+  "sourceDirectory": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/source",
+  "bundleDirectory": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-manifest-v2",
+  "archive": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-manifest-v2.tar.gz",
+  "sourceSnapshot": {
+    "path": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/source-snapshot.tar.gz",
+    "sha256": "8f265879b7cd59c962f5cf056fb238a1814b368698f072fe1118fbbad60093cf",
+    "bytes": 71680,
+    "sourceMapSha256": "0a0628acaff09830285fa3f7b225e80f0db2ee4925224a1b8be3044c73492080",
+    "sourceHashes": {
+      "adapter.ts": "262b0fe07156c1ebb078075015bf5c5c7d3f0d53977116d8323d178744d53ff6",
+      "backend.ts": "e6e75a5011df98411566ca25fd12d2a05e960409cc49969e253bca0d88b0dccd",
+      "launch.ts": "6f52766987889163b21f0d85be023ddaf3a0013e1b1c07ab25c912c9d252760a",
+      "native-process.ts": "0d20fe18e329bdc35f2a914705dda24ff98ef6fb975dff38fdf6ce1acf526cdc",
+      "codex.ts": "7fa5a22336c68a9c19a2edb06641e5bb726561dd9aab242d5fbf6f167b8211cc",
+      "claude.ts": "9d1d29ec6040f8e2c2fc5b8374ec08a10dc8842f54ee102adfd2deada0eec43c",
+      "server.ts": "cb2126ae7ad318efbff016794d1f4e8fb8f916eef83398ab418c84aac3b36c6d",
+      "bundle.ts": "ffa4a914686e058fed8460a29f486293410174a1e9991d78c208e90555b7a8cc",
+      "runtime-admission.ts": "0f1466075127d9bf2987fce221c665eeba8841269f77edbc320998fbf44a4a23",
+      "package.json": "f8956d6ab8290703b8e0c953f639807a92f371a2c889401df1df226280be4484",
+      "package-lock.json": "8f7705d8dbb2c2914245d2b848a5555dc67d85de60431b25be6665073617fedf",
+      "compatibility.json": "4ab32e9d8ac7fd1f02c481e864c1500a447dca0f1a2b1c71b6bb09ba766d4231",
+      "runtime-admission.test.ts": "bdb2e613fe01e966ad10983a96f6f85a8d137f0936a45c025a5aa62d2eb669d8",
+      "adapter.test.ts": "1f53b3d2e15fb34f10efd56d1a1c86d9bf93d5d7f82b8047bc36cf5ceabad8d8",
+      "package-runtime.test.ts": "bc354bb2e9b920534c4c5da01226af156b09ac65696e5d98fed40fddc128da94",
+      "qualification/native-boundary.ts": "282b725226cf9b09d1e55eedc6ff74362e9043c8d486d980308f7f535bc4c312",
+      "qualification/admission-native.test.ts": "e0388d3b4c0bceb716b8e80083d48c55a68eb98627f9cffc0ccc6460798bcb63",
+      "qualification/adapters-native.test.ts": "8f65101542373436b868002c37df58eccf07eccd49564c96ade04b131669ffa2",
+      "qualification/claude-config-native.test.ts": "84e3daae3db8a71fd6279289d26cdb4213c41f7a5ee5be386764b3b5be78146f",
+      "qualification/remaining-native.test.ts": "120e712ea6adf243d2244627c12473100e09ef0aa0d514bda086c3ef4311f3b3",
+      "qualification/run-native.sh": "0751b339317501946b2b0a909f747f3635d9d4cfc5b8885baeb30cab4c0a9b43",
+      "package-runtime.ts": "57fc97cd51bf835063943c7a8fa4f5ed9cdec231fc1b7033887aba29aa16c038"
+    },
+    "sourceContinuityChecked": 22,
+    "sourceContinuityMismatches": []
+  },
+  "manifest": {
+    "version": 2,
+    "platform": "linux",
+    "architecture": "arm64",
+    "versions": {
+      "node": "24.21.0",
+      "acp": "1.9.0",
+      "codex": "0.163.0",
+      "claudeAgentSdk": "0.3.302"
+    },
+    "productionAvailable": false,
+    "requirements": [
+      "linux-vdso.so.1 (0x0000f7c065ffc000)",
+      "libdl.so.2 => /lib/aarch64-linux-gnu/libdl.so.2 (0x0000f7c065f80000)",
+      "libstdc++.so.6 => /lib/aarch64-linux-gnu/libstdc++.so.6 (0x0000f7c065cf0000)",
+      "libm.so.6 => /lib/aarch64-linux-gnu/libm.so.6 (0x0000f7c065c40000)",
+      "libgcc_s.so.1 => /lib/aarch64-linux-gnu/libgcc_s.so.1 (0x0000f7c065c00000)",
+      "libpthread.so.0 => /lib/aarch64-linux-gnu/libpthread.so.0 (0x0000f7c065bd0000)",
+      "libc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x0000f7c065a10000)",
+      "/lib/ld-linux-aarch64.so.1 (0x0000f7c065fb0000)"
+    ],
+    "entries": 8540,
+    "regular": 8536,
+    "symlinks": 4
+  },
+  "artifacts": [
+    {
+      "path": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/source-snapshot.tar.gz",
+      "bytes": 71680,
+      "sha256": "8f265879b7cd59c962f5cf056fb238a1814b368698f072fe1118fbbad60093cf"
+    },
+    {
+      "path": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-manifest-v2.tar.gz",
+      "bytes": 339699834,
+      "sha256": "7fe3378d8df5f8dbf10fe2bf62724ec37ae9294ca5a0b13badbffb250403c03a"
+    },
+    {
+      "path": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-manifest-v2/manifest.json",
+      "bytes": 1665566,
+      "sha256": "2e0257c00692f5e5def1c71c633ce0e534e8a8692ec5b6b5d72e064a73918aea"
+    },
+    {
+      "path": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-manifest-v2/hearth-acp",
+      "bytes": 113,
+      "sha256": "98235b2d2d6eb3f0162205028d4a1bb5847fa7e41fc1f647ef24b55e26e56275"
+    },
+    {
+      "path": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-manifest-v2/bin/node",
+      "bytes": 122893672,
+      "sha256": "0f8949d1028f6d61506b2d5bc57e7e6fe893d7b1997509b7847294fc9c616584"
+    },
+    {
+      "path": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-manifest-v2/node_modules/@anthropic-ai/claude-agent-sdk/package.json",
+      "bytes": 2546,
+      "sha256": "1f4a8eea732e9678f25f94fc7660888c9b6a58d7323bfc50bc4a84c5cda7e850"
+    },
+    {
+      "path": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-manifest-v2/node_modules/@anthropic-ai/claude-agent-sdk/sdk.mjs",
+      "bytes": 1290292,
+      "sha256": "baf41bb694a59df1a1ac2577b06d759c5cd81f4f13953161c1a91c4b54434d6b"
+    },
+    {
+      "path": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-manifest-v2/node_modules/@anthropic-ai/claude-agent-sdk-linux-arm64/claude",
+      "bytes": 285335616,
+      "sha256": "2bd4f4e5ed5cb09955b490098f745321cb5491e7ea8c752ba1e3bb010cdadb10"
+    },
+    {
+      "path": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-manifest-v2/node_modules/@openai/codex/bin/codex.js",
+      "bytes": 8790,
+      "sha256": "61b0194f3bb6534439c8d26a3ed57d0805f84b884588b761795323eeb92fcf70"
+    },
+    {
+      "path": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-manifest-v2/node_modules/@openai/codex/package.json",
+      "bytes": 1082,
+      "sha256": "691468e75b276e5a824cbf8ad180f072307dcf01178d403405af6f11d6b5ce14"
+    },
+    {
+      "path": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-manifest-v2/node_modules/@openai/codex-linux-arm64/vendor/aarch64-unknown-linux-musl/bin/codex",
+      "bytes": 257816200,
+      "sha256": "8a96f66d059d653e68bfd5f3c79337e6f1d7d170d80bf705eb7d0249b34c0ece"
+    }
+  ],
+  "bundledRuntimeInputHashes": {
+    "adapter.ts": "262b0fe07156c1ebb078075015bf5c5c7d3f0d53977116d8323d178744d53ff6",
+    "backend.ts": "e6e75a5011df98411566ca25fd12d2a05e960409cc49969e253bca0d88b0dccd",
+    "launch.ts": "6f52766987889163b21f0d85be023ddaf3a0013e1b1c07ab25c912c9d252760a",
+    "native-process.ts": "0d20fe18e329bdc35f2a914705dda24ff98ef6fb975dff38fdf6ce1acf526cdc",
+    "codex.ts": "7fa5a22336c68a9c19a2edb06641e5bb726561dd9aab242d5fbf6f167b8211cc",
+    "claude.ts": "9d1d29ec6040f8e2c2fc5b8374ec08a10dc8842f54ee102adfd2deada0eec43c",
+    "server.ts": "cb2126ae7ad318efbff016794d1f4e8fb8f916eef83398ab418c84aac3b36c6d",
+    "bundle.ts": "ffa4a914686e058fed8460a29f486293410174a1e9991d78c208e90555b7a8cc",
+    "runtime-admission.ts": "0f1466075127d9bf2987fce221c665eeba8841269f77edbc320998fbf44a4a23",
+    "package.json": "f8956d6ab8290703b8e0c953f639807a92f371a2c889401df1df226280be4484",
+    "package-lock.json": "8f7705d8dbb2c2914245d2b848a5555dc67d85de60431b25be6665073617fedf",
+    "compatibility.json": "4ab32e9d8ac7fd1f02c481e864c1500a447dca0f1a2b1c71b6bb09ba766d4231"
+  },
+  "bundledRuntimeInputsChecked": 12,
+  "bundledRuntimeInputMismatches": [],
+  "assembly": {
+    "exitCode": 0,
+    "dependencyInstall": "112 packages; npm ci --offline --ignore-scripts --no-audit --no-fund; fresh directory and empty credential-free HOME/config",
+    "nodeExecutable": "/home/cno.guest/hearth-acp-implementation.yE8FivSa/offline-bundle-v2/bin/node",
+    "nodeVersion": "24.21.0",
+    "npmCliInvokedByPinnedNode": "/nix/store/kw0ar2m29a94lsvajxzvjdd2pla90w6q-nodejs-slim-24.21.0-npm/lib/node_modules/npm/bin/npm-cli.js",
+    "unit": "hearth-acp-v2-assemble-kngbneu0",
+    "configuredBounds": {
+      "memoryMaxMiB": 1200,
+      "memorySwapMax": 0,
+      "cpuQuotaPercent": 150,
+      "tasksMax": 128,
+      "runtimeMaxSeconds": 300,
+      "killMode": "control-group"
+    },
+    "assemblyAndExplicitVerificationPassed": true,
+    "assemblyLogSha256": "fe22f7c2c7bf11069d7102a08932301bf54b89af767c179b4bbea9973d3ea94b",
+    "packagingTarget": "linux-arm64-glibc",
+    "guestQualification": false
+  },
+  "capacityKiBBefore": {
+    "macDataAvailable": 3164216,
+    "vmAvailable": 4767700
+  },
+  "footprintKiBAfterBeforeReceipt": {
+    "dependencies": 756324,
+    "bundle": 878120,
+    "archive": 331744,
+    "candidate": 1966596,
+    "vmAvailable": 2800916
+  },
+  "cleanup": {
+    "ownedUnits": [],
+    "ownedProcesses": [],
+    "unitsCommandExit": 0,
+    "processCommandExit": 0
+  },
+  "historicalArtifact": {
+    "path": "/home/cno.guest/hearth-acp-implementation.yE8FivSa/offline-bundle-v2.tar.gz",
+    "sha256VerifiedBeforeAssembly": "acd8da8cf1e075d2e643ef9537d8ab1478b22e0e3d05bb2190eff678bdf67ff0",
+    "manifestSha256VerifiedBeforeAssembly": "94c9aa4fd7b00743d7b1cb620e78bf122c8485f7de1022bb366018247c94df5f",
+    "modifiedByThisSlice": false
+  },
+  "qualification": {
+    "nativeCasesExecuted": 0,
+    "remainingCasesPending": 9,
+    "baselineCasesPending": 22,
+    "requires": "Root independently verifies exact manifest and publisher entries, then separately authorizes matrices",
+    "productionProvidersAvailable": false
+  },
+  "limits": "No paid/provider-account calls, Nix work, image changes, VM stop/resize, commit/push/release, or native provider process executed",
+  "setupFailuresPreserved": [
+    "Initial runuser name incorrectly assumed home-directory basename; corrected to actual invoking regular user cno before npm ran",
+    "npm refused identical user/global config path /dev/null; isolated distinct config paths before offline ci",
+    "First measurement-only JS had an extra parenthesis; corrected throwaway probe, no artifact/code changes"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "origin": "Captured from the Hearth synthetic ACP v1 peer; not a vendor transcript or production authorization proof",
+  "normalization": "Session IDs, tool-call IDs and temporary cwd replaced; JSON-RPC IDs and message ordering retained",
+  "messages": [
+    { "direction": "client_to_agent", "message": { "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": 1, "clientCapabilities": {} } } },
+    { "direction": "agent_to_client", "message": { "jsonrpc": "2.0", "id": 1, "result": { "protocolVersion": 1, "agentCapabilities": { "loadSession": false }, "authMethods": [], "agentInfo": { "name": "hearth-synthetic-qualification", "version": "0.0.0" } } } },
+    { "direction": "client_to_agent", "message": { "jsonrpc": "2.0", "id": 2, "method": "session/new", "params": { "cwd": "/qualification/workspace", "mcpServers": [] } } },
+    { "direction": "agent_to_client", "message": { "jsonrpc": "2.0", "id": 2, "result": { "sessionId": "qualification-session" } } },
+    { "direction": "client_to_agent", "message": { "jsonrpc": "2.0", "id": 3, "method": "session/prompt", "params": { "sessionId": "qualification-session", "prompt": [{ "type": "text", "text": "write" }] } } },
+    { "direction": "agent_to_client", "message": { "jsonrpc": "2.0", "method": "session/update", "params": { "sessionId": "qualification-session", "update": { "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": "Awaiting permission" } } } } },
+    { "direction": "agent_to_client", "message": { "jsonrpc": "2.0", "id": 0, "method": "session/request_permission", "params": { "sessionId": "qualification-session", "toolCall": { "toolCallId": "qualification-tool-call", "title": "Write qualification artifact", "kind": "edit", "status": "pending", "rawInput": { "path": "artifact.txt", "content": "qualified\n" } }, "options": [{ "optionId": "allow", "name": "Allow once", "kind": "allow_once" }, { "optionId": "deny", "name": "Deny once", "kind": "reject_once" }] } } },
+    { "direction": "client_to_agent", "message": { "jsonrpc": "2.0", "id": 0, "result": { "outcome": { "outcome": "selected", "optionId": "allow" } } } },
+    { "direction": "agent_to_client", "message": { "jsonrpc": "2.0", "id": 3, "result": { "stopReason": "end_turn" } } }
+  ]
+}

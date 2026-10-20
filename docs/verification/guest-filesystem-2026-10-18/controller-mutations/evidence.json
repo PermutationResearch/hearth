@@ -1,0 +1,47 @@
+{
+  "force-kvm": {
+    "exit": 1,
+    "tests": 1,
+    "expected": "RED"
+  },
+  "readonly-source": {
+    "exit": 1,
+    "tests": 1,
+    "expected": "RED"
+  },
+  "reply-identity": {
+    "exit": 1,
+    "tests": 1,
+    "expected": "RED"
+  },
+  "message-bound": {
+    "exit": 1,
+    "tests": 1,
+    "expected": "RED"
+  },
+  "request-bound": {
+    "exit": 1,
+    "tests": 1,
+    "expected": "RED"
+  },
+  "fixed-environment": {
+    "exit": 1,
+    "tests": 1,
+    "expected": "RED"
+  },
+  "worker-magic": {
+    "exit": 1,
+    "tests": 1,
+    "expected": "RED"
+  },
+  "green": {
+    "exit": 0,
+    "tests": 10
+  },
+  "source_sha256": {
+    "filesystem.rs": "c1f8f8c727796ce8b7057d40cd2e4a208483d3a0daa3fa5193c57990ec64e34c",
+    "helper": "1e53358857df0188fdf492e8a7ce39bd1f9f48084f88c385cfe5bdefd80d307d"
+  },
+  "rust_checks": "unrun: parent owns serialized build window",
+  "appliance_acceptance": "OPEN: guestfs/qemu/fixed appliance unavailable"
+}

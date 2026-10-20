@@ -1,3 +1,4 @@
+use hearth_host::jail::JailConfig;
 use std::io::Read;
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
@@ -7,9 +8,9 @@ use std::time::Duration;
 use hearth_host::cert::CertAccess;
 use hearth_host::host::{CreateRequest, Host, HostConfig, Resize, RootfsSource, StopOutcome};
 use hearth_host::model::{Machine, Power};
-use hearth_host::rpc;
 use hearth_host::sys::RealSys;
 use hearth_host::{Error, Result, bail};
+use hearth_host::{rpc, vsock};
 
 const HELP: &str = "\
 hearth-host: manage persistent Firecracker machines on this host
@@ -25,6 +26,7 @@ COMMANDS
                [--size-gib 2] [--os ubuntu]
                                     ext4 = a bare filesystem image, e.g. images/nixos `.#rootfs`
   image list
+  filesystem reconcile              after host reboot only; retains failed helper evidence
   machine create <name> --image <image> [--vcpus 2] [--mem-mib 1024] [--disk-gib <image size>]
                  [--user-ca <ca.pub> --principal <p>...]
   machine start <name>              boot it and wait until SSH answers
@@ -47,9 +49,39 @@ CERTIFICATE ACCESS
 GLOBAL FLAGS (or environment)
   --root <dir>              HEARTH_ROOT         state directory (default /var/lib/hearth)
   --pool <name>             HEARTH_POOL         ZFS pool (default hearth)
-  --firecracker <path>      HEARTH_FIRECRACKER  VMM binary (default firecracker on PATH)
+  --firecracker <path>      HEARTH_FIRECRACKER  static VMM (default /usr/bin/firecracker)
+  --jailer <path>           HEARTH_JAILER       same-version static jailer (/usr/bin/jailer)
+  --jail-base <dir>         HEARTH_JAIL_BASE    trusted existing root-owned jail base
+  --jail-uid-base <n>       HEARTH_JAIL_UID_BASE  reserved UID base >=65536 (required to start)
+  --jail-gid-base <n>       HEARTH_JAIL_GID_BASE  reserved GID base >=65536 (required to start)
+  --jail-cgroup-parent <p>  HEARTH_JAIL_CGROUP_PARENT  delegated cgroup-v2 parent (hearth)
+  --jail-memory-overhead-mib <n> HEARTH_JAIL_MEMORY_OVERHEAD_MIB  VMM headroom (256)
+  --jail-pids-max <n>       HEARTH_JAIL_PIDS_MAX  per-VM process limit (128)
+  --unsafe-direct-development  explicitly bypass jailer for local development only
+  --filesystem-worker <path>    HEARTH_FILESYSTEM_WORKER static trusted appliance worker
+  --filesystem-runner <path>    HEARTH_FILESYSTEM_RUNNER trusted Python libguestfs runner
+  --filesystem-appliance <dir>  HEARTH_FILESYSTEM_APPLIANCE preprovisioned fixed appliance
+  --filesystem-uid <n>         HEARTH_FILESYSTEM_UID reserved helper UID >=65536
+  --filesystem-gid <n>         HEARTH_FILESYSTEM_GID reserved helper GID >=65536
   --boot-timeout-secs <n>   default 90
   --stop-timeout-secs <n>   default 30
+
+JAILED LAUNCH PREREQUISITES
+  Root-owned, non-writable binary/jail ancestry; same-version static ELF jailer
+  and Firecracker; reserved per-slot UID/GID ranges; existing cgroup-v2 parent
+  with memory and pids delegated. Hearth does not enable controllers. Launch
+  fails closed when configuration or prerequisites are missing. Resource limits
+  need platform capacity qualification. TAP filtering currently requires a
+  same-host control plane; guest forwarding and IPv6 are denied. Jailed VMM
+  stdout/stderr are discarded until bounded supervised capture exists; boot
+  serial diagnostics are unavailable. Unsafe direct development retains logs.
+
+FILESYSTEM PREREQUISITES
+  Guest filesystems are parsed only in a KVM libguestfs appliance, including
+  image import, growth and account writes. Provision its fixed image, Python
+  binding, static worker, reserved identity and supported systemd sandbox first.
+  There is no host-mount fallback, including in unsafe development mode.
+  A failed helper blocks disk writers until reboot and explicit reconciliation.
 
 EXAMPLES
   hearth-host image import ubuntu-24.04 --kernel vmlinux --rootfs-squashfs ubuntu-24.04.squashfs
@@ -81,7 +113,7 @@ struct Args {
     rest: Vec<String>,
 }
 
-const BOOL_FLAGS: &[&str] = &["--help", "-h"];
+const BOOL_FLAGS: &[&str] = &["--help", "-h", "--unsafe-direct-development"];
 
 fn parse(raw: Vec<String>) -> Result<Args> {
     let mut args = Args {
@@ -137,12 +169,12 @@ impl Args {
         values
     }
 
-    /// `--user-ca <file>` plus one or more `--principal`, or neither.
+    /// `--user-ca <file>`, optionally with `--principal`s for root, or neither.
     fn cert_access(&mut self) -> Result<Option<CertAccess>> {
         let principals = self.take_all("--principal");
         match (self.take("--user-ca"), principals.is_empty()) {
             (None, true) => Ok(None),
-            (Some(path), false) => {
+            (Some(path), _) => {
                 let user_ca = std::fs::read_to_string(&path)
                     .map_err(|e| Error::msg(format!("cannot read --user-ca {path}: {e}")))?;
                 Ok(Some(CertAccess {
@@ -150,7 +182,7 @@ impl Args {
                     principals,
                 }))
             }
-            _ => bail!("--user-ca and --principal go together"),
+            (None, false) => bail!("--principal needs --user-ca"),
         }
     }
 
@@ -178,6 +210,19 @@ fn env_or(flag: Option<String>, var: &str, default: &str) -> String {
         .unwrap_or_else(|| default.to_string())
 }
 
+fn env_num(flag: Option<u32>, var: &str, default: u32) -> Result<u32> {
+    if let Some(value) = flag {
+        return Ok(value);
+    }
+    match std::env::var(var) {
+        Ok(value) => value
+            .parse()
+            .map_err(|_| Error::msg(format!("{var} expects an unsigned number"))),
+        Err(std::env::VarError::NotPresent) => Ok(default),
+        Err(_) => Err(Error::msg(format!("{var} must be valid Unicode"))),
+    }
+}
+
 fn run(raw: Vec<String>) -> Result<()> {
     let mut args = parse(raw)?;
     if args.take("--help").is_some() || args.take("-h").is_some() || args.positional.is_empty() {
@@ -194,19 +239,96 @@ fn run(raw: Vec<String>) -> Result<()> {
         firecracker: PathBuf::from(env_or(
             args.take("--firecracker"),
             "HEARTH_FIRECRACKER",
-            "firecracker",
+            "/usr/bin/firecracker",
         )),
         boot_timeout: Duration::from_secs(args.take_num("--boot-timeout-secs")?.unwrap_or(90)),
         stop_timeout: Duration::from_secs(args.take_num("--stop-timeout-secs")?.unwrap_or(30)),
     };
-    let host = Host::new(cfg, RealSys);
+    let unsafe_direct = args.take("--unsafe-direct-development").is_some();
+    let jail = JailConfig {
+        jailer: PathBuf::from(env_or(
+            args.take("--jailer"),
+            "HEARTH_JAILER",
+            "/usr/bin/jailer",
+        )),
+        base: PathBuf::from(env_or(
+            args.take("--jail-base"),
+            "HEARTH_JAIL_BASE",
+            &cfg.root.join("jails").display().to_string(),
+        )),
+        uid_base: env_num(args.take_num("--jail-uid-base")?, "HEARTH_JAIL_UID_BASE", 0)?,
+        gid_base: env_num(args.take_num("--jail-gid-base")?, "HEARTH_JAIL_GID_BASE", 0)?,
+        cgroup_parent: env_or(
+            args.take("--jail-cgroup-parent"),
+            "HEARTH_JAIL_CGROUP_PARENT",
+            "hearth",
+        ),
+        memory_overhead_mib: env_num(
+            args.take_num("--jail-memory-overhead-mib")?,
+            "HEARTH_JAIL_MEMORY_OVERHEAD_MIB",
+            256,
+        )?,
+        pids_max: env_num(
+            args.take_num("--jail-pids-max")?,
+            "HEARTH_JAIL_PIDS_MAX",
+            128,
+        )?,
+    };
+    let filesystem = hearth_host::filesystem::FilesystemConfig {
+        worker: PathBuf::from(env_or(
+            args.take("--filesystem-worker"),
+            "HEARTH_FILESYSTEM_WORKER",
+            "/usr/libexec/hearth-fs-worker",
+        )),
+        runner: PathBuf::from(env_or(
+            args.take("--filesystem-runner"),
+            "HEARTH_FILESYSTEM_RUNNER",
+            "/usr/libexec/hearth-filesystem-helper.py",
+        )),
+        appliance: PathBuf::from(env_or(
+            args.take("--filesystem-appliance"),
+            "HEARTH_FILESYSTEM_APPLIANCE",
+            "/usr/lib/guestfs/appliance",
+        )),
+        uid: env_num(
+            args.take_num("--filesystem-uid")?,
+            "HEARTH_FILESYSTEM_UID",
+            0,
+        )?,
+        gid: env_num(
+            args.take_num("--filesystem-gid")?,
+            "HEARTH_FILESYSTEM_GID",
+            0,
+        )?,
+    };
+    let host = Host::new(cfg, RealSys).with_filesystem(filesystem);
+    let host = if unsafe_direct {
+        host.unsafe_direct_development()
+    } else {
+        host.with_jailer(jail)
+    };
     let pos = args.positional.clone();
     let group = pos[0].as_str();
     let command = pos.get(1).map(String::as_str).unwrap_or("");
 
     match (group, command) {
+        ("filesystem", "reconcile") => {
+            args.finish()?;
+            host.reconcile_filesystem()?;
+            println!(
+                "filesystem ownership reconciled after reboot; operation markers and evidence retained"
+            );
+        }
         ("rpc", "") => {
             args.finish()?;
+            // The control plane's key is forced to `rpc`; what it asked for
+            // arrives here. `connect <machine> 22` relays SSH over vsock.
+            if let Some((name, port)) =
+                vsock::parse_connect(&std::env::var("SSH_ORIGINAL_COMMAND").unwrap_or_default())?
+            {
+                let stream = host.connect(&name, port)?;
+                return vsock::relay(stream, std::io::stdin(), std::io::stdout());
+            }
             let mut input = String::new();
             std::io::stdin()
                 .take(rpc::MAX_REQUEST_BYTES as u64 + 1)
@@ -326,6 +448,15 @@ fn run(raw: Vec<String>) -> Result<()> {
             args.finish()?;
             let m = host.show(&name)?;
             println!("{}", serde_json::to_string_pretty(&host.view(&m))?);
+        }
+        ("machine", "connect") => {
+            let name = positional(&pos, 2, "machine name")?;
+            let port: u32 = positional(&pos, 3, "vsock port")?
+                .parse()
+                .map_err(|_| hearth_host::Error::msg("the port is a number"))?;
+            args.finish()?;
+            let stream = host.connect(&name, port)?;
+            vsock::relay(stream, std::io::stdin(), std::io::stdout())?;
         }
         ("machine", "ssh") => {
             let name = positional(&pos, 2, "machine name")?;

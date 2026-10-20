@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "status": "superseded-by-reviewed-orderly-supervisor-source",
+  "supersededBy": "qualification/managed-fifo-orderly-source-20261018.json",
+  "supersedesSourceHashesIn": "qualification/managed-cancel-barrier-source-20261018.json",
+  "sourceHashes": {
+    "qualification/managed-transport.ts": "51bd689adf2307d7fe2fd3aabb4c93e71f8a230e32adca3ae1b1f742cfd92414",
+    "qualification/managed-transport.test.ts": "ad9e41878f8935e34d1e873b77e5c6f8cb3c0dec83bd0b4d17d9056847c9614a",
+    "qualification/remaining-native.test.ts": "c14f6c740c0b6191b60afb191f6e4cb4b20afaf8ad0b581828ccecf85d79d04d",
+    "qualification/gateway.ts": "3c6c275033734845032b95f4849f50045406fa878fe9744a5c94dc991a31316e"
+  },
+  "planContract": {
+    "requiredNewField": "pipeBridge:{path:\"/usr/bin/bash\",sha256:<64 lowercase hex>}",
+    "pinVerification": "root-owned protected canonical executable measured like launcher before spawn",
+    "linuxCommand": "/usr/bin/bash -o pipefail -c '/usr/bin/cat | \"$1\" relay --socket \"$2\" | /usr/bin/cat' hearth-managed-relay <verified-launcher> <protected-socket>",
+    "macProbeSubstitution": "fixed /bin/bash and /bin/cat; Linux uses /usr/bin paths unchanged",
+    "environment": "empty",
+    "detachedOwnedGroup": true,
+    "cleanupBoundMs": 5000,
+    "cleanupProof": "child joined and kernel reports owned process group absent; EPERM/present/timeout never accepted",
+    "rawStderrRetained": false,
+    "stderrMetadata": "byte count capped at 4096 plus truncation flag",
+    "cleanupFailurePreservesOriginal": "original error is AggregateError cause and first error",
+    "inputClosure": {
+      "crash": "after killing ACK payload and before waiting for relay EOF/root WaitStopped",
+      "cancel": "after authenticated StopAndWait receipt",
+      "disconnectClose": "before waiting for relay EOF",
+      "management": "after writing request"
+    },
+    "rootReceiptsAndActorIdentityUnchanged": true,
+    "preDisconnectCancelAssertionRetained": true,
+    "wrapperGroupIsNotVendorContainment": true
+  },
+  "checks": {
+    "directSpawnFifoRed": {
+      "total": 10,
+      "passed": 9,
+      "failed": 1,
+      "exit": 1,
+      "failure": "managed relay receives real FIFOs on fd0/fd1 without evaluating positional arguments",
+      "stdoutSha256": "9d8c4506d70fc7b8eb003fef315d1ddd68688c979e96c28f10255c31615debb8"
+    },
+    "focusedGreen": {
+      "command": "node --test --test-reporter=tap qualification/managed-transport.test.ts",
+      "total": 15,
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "exit": 0,
+      "stdoutSha256": "3519d7443fef81d1153690f18e49a4d23da01b5dcc0fbc92c96212368e7d4438"
+    },
+    "inProcessFocusedGreen": {
+      "total": 15,
+      "passed": 15,
+      "failed": 0,
+      "stdoutSha256": "5cb12aa52d4807b51dd0dc12d702145daec78728e2f3db2edbc4ba846cf00165"
+    },
+    "observableProofs": [
+      "Actual Mac direct Node stdio is socketpair, not FIFO",
+      "Actual bridged child fd0/fd1 are FIFO",
+      "Metacharacters and spaces in paths/args remain literal positional data",
+      "Nonzero relay exit 37 survives pipefail",
+      "Only bounded generic stderr metadata retained",
+      "Stopping live bridge removes entire owned process group",
+      "Original error survives cleanup failure",
+      "Wrong executable pin rejected before execution"
+    ],
+    "typescript": {"version": "7.0.2", "exit": 0},
+    "bundledRuntimeSourceInputs": 12,
+    "bundledRuntimeSourceMismatches": [],
+    "fullPackageSuiteRerun": false,
+    "linuxDescriptorProbeRun": false,
+    "localSetupFailures": [
+      "Absent Mac /usr/bin/cat caused local pipeline exit 127; Linux fixed path preserved, Mac probe uses fixed /bin/cat",
+      "Early full local run timed out; exact owned worker/group killed and its generated probe directory removed",
+      "Finite probes now resume paused stdout before waiting for close",
+      "Incidental exact error-message expectation removed; actual valid-pin/wrong-pin behavior retained"
+    ]
+  },
+  "cleanup": {
+    "ownedLocalProcessMatches": 0,
+    "failedProbeDirectoryRemoved": true,
+    "vmCommandsRun": false,
+    "vmAccountOrStageCreated": false,
+    "vmCleanupClaim": false
+  },
+  "nativeTestsRun": false,
+  "productionRelayGuardsChanged": false,
+  "backendPolicyPublisherPinsChanged": false,
+  "providersAvailable": false,
+  "historicalNativeFailuresUnchanged": true,
+  "pending": "Parent serialized real RootService cases using pinned FIFO bridge; no execution grant received",
+  "prohibitionsRespected": ["no VM commands", "no paid/provider-account calls", "no Nix", "no image/VM lifecycle changes", "no commit/push/release", "no provider enablement"]
+}

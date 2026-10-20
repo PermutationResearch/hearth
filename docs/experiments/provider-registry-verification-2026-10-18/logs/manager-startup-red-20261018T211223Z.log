@@ -1,0 +1,22 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-provider-20261018/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 35.09s
+     Running tests/gateway_proxy.rs (/home/cno.guest/hearth-target/release/deps/gateway_proxy-6b7400c99a4156bb)
+
+running 1 test
+test recovery::manager_startup_recovery_blocks_admission_until_the_durable_orphan_is_classified ... FAILED
+
+failures:
+
+---- recovery::manager_startup_recovery_blocks_admission_until_the_durable_orphan_is_classified stdout ----
+
+thread 'recovery::manager_startup_recovery_blocks_admission_until_the_durable_orphan_is_classified' (61970) panicked at crates/hearth-control/tests/gateway_proxy/recovery.rs:138:5:
+admission replied before startup recovery was allowed to finish
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    recovery::manager_startup_recovery_blocks_admission_until_the_durable_orphan_is_classified
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 14 filtered out; finished in 1.72s
+
+error: test failed, to rerun pass `-p hearth-control --test gateway_proxy`

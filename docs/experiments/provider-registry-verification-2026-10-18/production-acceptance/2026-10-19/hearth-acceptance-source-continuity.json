@@ -1,0 +1,12 @@
+{
+  "controlToGuestChangedFiles": [
+    "crates/hearth-guest-session/src/bin/hearth-managed-native-fixture.rs",
+    "crates/hearth-guest-session/src/relay.rs",
+    "crates/hearth-guest-session/src/rootfs.rs",
+    "crates/hearth-guest-session/tests/managed/http.rs",
+    "crates/hearth-guest-session/tests/managed/native.rs",
+    "crates/hearth-guest-session/tests/managed.rs"
+  ],
+  "currentRustSourceDrift": [],
+  "controlTestsNeedRerun": false
+}

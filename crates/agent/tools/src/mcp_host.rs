@@ -11,9 +11,12 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::{
-    mcp_config::McpServerSet,
-    mcp_protocol::{McpClientSession, McpProtocolError, McpToolsPage},
-    tool_search::{DeferredCatalog, DeferredToolEntry, SearchResponse},
+    mcp_config::{McpServer, McpServerSet},
+    mcp_protocol::{
+        deferred_entries_for_page, McpClientSession, McpDiscoveredTool, McpProtocolError,
+        McpToolsPage,
+    },
+    tool_search::{DeferredCatalog, SearchResponse},
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -52,6 +55,11 @@ pub struct LazyMcpHost {
     client_name: String,
     client_version: String,
     server_names: Vec<String>,
+    /// Each server's configuration, for its enabled/disabled tool filters.
+    configs: BTreeMap<String, McpServer>,
+    /// Pages of a paginated tools/list not yet committed. Discarded when
+    /// discovery fails, so no partial tool set is ever activated.
+    partial: BTreeMap<String, Vec<McpDiscoveredTool>>,
     sessions: BTreeMap<String, McpClientSession>,
     catalog: DeferredCatalog,
 }
@@ -69,6 +77,11 @@ impl LazyMcpHost {
             .iter()
             .map(|server| server.name.clone())
             .collect::<Vec<_>>();
+        let configs = servers
+            .servers()
+            .iter()
+            .map(|server| (server.name.clone(), server.config.clone()))
+            .collect();
         Self {
             state: McpHostState::Dormant,
             protocol_version: protocol_version.into(),
@@ -76,6 +89,8 @@ impl LazyMcpHost {
             client_version: client_version.into(),
             catalog: servers.catalog(),
             server_names,
+            configs,
+            partial: BTreeMap::new(),
             sessions: BTreeMap::new(),
         }
     }
@@ -162,6 +177,7 @@ impl LazyMcpHost {
         if !self.sessions.contains_key(server) {
             return Err(McpHostError::UnknownServer(server.to_owned()));
         }
+        self.partial.remove(server);
         self.catalog.complete_server(server, Err(error.into()));
         self.finish_if_ready();
         Ok(())
@@ -204,23 +220,24 @@ impl LazyMcpHost {
         server: &str,
         page: McpToolsPage,
     ) -> Result<Option<Value>, McpHostError> {
+        // Every page accumulates; only the last one commits them all (L02).
+        self.partial
+            .entry(server.to_owned())
+            .or_default()
+            .extend(page.tools);
         if let Some(cursor) = page.next_cursor {
             return Ok(Some(self.tools_list_request(server, Some(&cursor))?));
         }
-        let entries = page
-            .tools
-            .iter()
-            .map(|tool| {
-                DeferredToolEntry::new(
-                    server,
-                    &tool.name,
-                    tool.title.as_deref(),
-                    &tool.description,
-                    &tool.input_schema,
-                    tool.output_schema.as_ref(),
-                )
-            })
-            .collect();
+        let all = McpToolsPage {
+            tools: self.partial.remove(server).unwrap_or_default(),
+            next_cursor: None,
+        };
+        let config = self
+            .configs
+            .get(server)
+            .ok_or_else(|| McpHostError::UnknownServer(server.to_owned()))?;
+        // The server's configured filters apply, as in eager discovery (L01).
+        let entries = deferred_entries_for_page(config, server, &all);
         self.catalog.complete_server(server, Ok(entries));
         self.finish_if_ready();
         Ok(None)
@@ -299,5 +316,98 @@ mod tests {
         assert_eq!(host.state(), McpHostState::Ready);
         assert!(host.search("calendar", None).unwrap().tools.len() == 1);
         assert_eq!(host.available_definitions().len(), 1);
+    }
+
+    fn tool(name: &str) -> serde_json::Value {
+        json!({"name": name, "description": format!("The {name} tool"),
+               "inputSchema": {"type": "object", "properties": {}}})
+    }
+
+    /// Initialize `demo` and answer its first tools/list with `first`.
+    fn first_page(host: &mut LazyMcpHost, first: serde_json::Value) -> Option<serde_json::Value> {
+        host.discover().unwrap();
+        host.accept_initialize(
+            "demo",
+            &json!({"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18"}}),
+        )
+        .unwrap();
+        let list = host.tools_list_request("demo", None).unwrap();
+        host.accept_tools_page(
+            "demo",
+            &json!({"jsonrpc": "2.0", "id": list["id"].clone(), "result": first}),
+        )
+        .unwrap()
+    }
+
+    /// L01: lazy discovery keeps the server's configured tool filters.
+    #[test]
+    fn discovery_keeps_the_servers_tool_filters() {
+        let servers = McpBuilder::default()
+            .server("demo", McpServer::stdio("node").disabled_tools(["rm"]))
+            .build()
+            .unwrap();
+        let mut host = LazyMcpHost::new(servers, "2025-06-18", "test", "0.1");
+        assert!(first_page(
+            &mut host,
+            json!({"tools": [tool("calendar_lookup"), tool("rm")]})
+        )
+        .is_none());
+        assert_eq!(host.state(), McpHostState::Ready);
+        assert!(
+            host.search("rm", None).unwrap().tools.is_empty(),
+            "a disabled tool was discovered"
+        );
+        assert_eq!(host.search("calendar", None).unwrap().tools.len(), 1);
+        assert_eq!(host.available_definitions().len(), 1);
+    }
+
+    /// L02: every page of a paginated tools/list reaches the catalog.
+    #[test]
+    fn paginated_discovery_keeps_every_page() {
+        let mut host = host();
+        let next = first_page(
+            &mut host,
+            json!({"tools": [tool("calendar_lookup")], "nextCursor": "page-2"}),
+        )
+        .expect("a cursor asks for the next page");
+        assert_eq!(next["params"]["cursor"], "page-2");
+        assert_eq!(
+            host.state(),
+            McpHostState::Discovering,
+            "not ready mid-pagination"
+        );
+        assert!(host
+            .accept_tools_page(
+                "demo",
+                &json!({"jsonrpc": "2.0", "id": next["id"].clone(),
+                        "result": {"tools": [tool("mail_search")]}}),
+            )
+            .unwrap()
+            .is_none());
+        assert_eq!(host.state(), McpHostState::Ready);
+        assert_eq!(
+            host.search("calendar", None).unwrap().tools.len(),
+            1,
+            "the first page was dropped"
+        );
+        assert_eq!(host.search("mail", None).unwrap().tools.len(), 1);
+    }
+
+    /// A discovery that fails mid-pagination activates none of its pages.
+    #[test]
+    fn a_failed_paginated_discovery_keeps_no_partial_page() {
+        let mut host = host();
+        first_page(
+            &mut host,
+            json!({"tools": [tool("calendar_lookup")], "nextCursor": "page-2"}),
+        )
+        .unwrap();
+        host.fail_discovery("demo", "the server went away").unwrap();
+        assert_eq!(host.state(), McpHostState::Ready);
+        assert!(host
+            .search("calendar", None)
+            .map(|found| found.tools.is_empty())
+            .unwrap_or(true));
+        assert!(host.available_definitions().is_empty());
     }
 }

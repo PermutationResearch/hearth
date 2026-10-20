@@ -1,0 +1,12 @@
+{
+  "head": "6c2267a72a9c554050fe8e9f23e1cc4f350d79c1",
+  "prior_total_packages": 369,
+  "prior_registry_packages": 357,
+  "all_prior_keys_versions_checksums_preserved": true,
+  "removed_unused_direct_context_dependency": true,
+  "exact_decoder_additions": [
+    "ruzstd 0.8.3",
+    "twox-hash 2.1.2"
+  ],
+  "guest_image_lock_changed_by_this_slice": false
+}

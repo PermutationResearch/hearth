@@ -1,0 +1,325 @@
+{
+  "recorded_at_utc": "2026-10-18T14:21:19.577028+00:00",
+  "private_raw_evidence": "/home/cno.guest/hearth-verification-evidence-20261018",
+  "logs": [
+    {
+      "file": "threads-baseline.log",
+      "sha256": "fcbb784e0a76a2f1a7b5583f180a176fe44a4daf50b67ba021f74425ae0886c1",
+      "cargo_suites": [
+        {
+          "passed": 8,
+          "failed": 2,
+          "ignored": 0,
+          "filtered": 0
+        }
+      ],
+      "vitest_passed": [],
+      "live_data_smoke_passed": false
+    },
+    {
+      "file": "usage-freshness-red.log",
+      "sha256": "dc3feddfbdcaffa95dfd958cfec027260829b7edf91287928b20534e70e00942",
+      "cargo_suites": [
+        {
+          "passed": 0,
+          "failed": 1,
+          "ignored": 0,
+          "filtered": 5
+        }
+      ],
+      "vitest_passed": [],
+      "live_data_smoke_passed": false
+    },
+    {
+      "file": "backend-gates.log",
+      "sha256": "217662a9733eea53b72efa4cf9294a1a9e0671e4aae8cf27395aff01a75d0c1e",
+      "cargo_suites": [
+        {
+          "passed": 4,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 7,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 12,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 6,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 6,
+          "failed": 1,
+          "ignored": 0,
+          "filtered": 0
+        }
+      ],
+      "vitest_passed": [],
+      "live_data_smoke_passed": false
+    },
+    {
+      "file": "backend-remaining.log",
+      "sha256": "6dae90d5e6c6edc3f854d49ad1767f5b54e16c77c1cecf104c47c9c4d89a7edd",
+      "cargo_suites": [
+        {
+          "passed": 7,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 10,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 3,
+          "failed": 5,
+          "ignored": 0,
+          "filtered": 0
+        }
+      ],
+      "vitest_passed": [],
+      "live_data_smoke_passed": false
+    },
+    {
+      "file": "backend-routine-fix.log",
+      "sha256": "5728b1b42dc30f28c946da9e4020f2ebc7f806f2a046cb70d77ae4fd0a5dbdec",
+      "cargo_suites": [
+        {
+          "passed": 8,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 6,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 10,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 18,
+          "failed": 1,
+          "ignored": 0,
+          "filtered": 0
+        }
+      ],
+      "vitest_passed": [],
+      "live_data_smoke_passed": false
+    },
+    {
+      "file": "backend-final.log",
+      "sha256": "7946ed562585cd2653e95315831028266db33283a9f22b88b6cb27e4a55a0f7f",
+      "cargo_suites": [
+        {
+          "passed": 19,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 10,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        }
+      ],
+      "vitest_passed": [],
+      "live_data_smoke_passed": false
+    },
+    {
+      "file": "host-gates.log",
+      "sha256": "b714a556c161e56733513b939d0e4dcb0d2bdf87683fcd14cd8863cab08955be",
+      "cargo_suites": [
+        {
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 17,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 8,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 8,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 12,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 16,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 3,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        },
+        {
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        }
+      ],
+      "vitest_passed": [],
+      "live_data_smoke_passed": false
+    },
+    {
+      "file": "console-unit.log",
+      "sha256": "a07878b98fa23501e88f62524389dd4126af8079e94dd20de3579d66396f3ff7",
+      "cargo_suites": [],
+      "vitest_passed": [
+        150
+      ],
+      "live_data_smoke_passed": false
+    },
+    {
+      "file": "console-focused.log",
+      "sha256": "f7bb82b77f93c1f06a2619f77b4d61ce11eb34ff4c1e8a24e983593cbb115301",
+      "cargo_suites": [],
+      "vitest_passed": [
+        50
+      ],
+      "live_data_smoke_passed": false
+    },
+    {
+      "file": "browser-offline-red.log",
+      "sha256": "36bd310605cf0555da50b2cca940fd4f89fd7f2937ca30b9c85ca2fa65776131",
+      "cargo_suites": [],
+      "vitest_passed": [],
+      "live_data_smoke_passed": false
+    },
+    {
+      "file": "browser-offline-green.log",
+      "sha256": "118c9423b1368f7048cd1b375d7073368cdbc47f0867b32b539b3dffeda5b5aa",
+      "cargo_suites": [],
+      "vitest_passed": [
+        53
+      ],
+      "live_data_smoke_passed": false
+    },
+    {
+      "file": "console-timeline-green.log",
+      "sha256": "627e564c1269b5e2c949b42c28f989b7fae1ebe7b4fb176d3cc9c3bf0fa7ea40",
+      "cargo_suites": [],
+      "vitest_passed": [
+        49
+      ],
+      "live_data_smoke_passed": false
+    },
+    {
+      "file": "console-build-timeline.log",
+      "sha256": "6da17f22ef072a409e101980eefa3a33cc26d3b3af4afe91c25cdc2dd8281468",
+      "cargo_suites": [],
+      "vitest_passed": [],
+      "live_data_smoke_passed": false
+    },
+    {
+      "file": "linux-build-timeline.log",
+      "sha256": "7b67f9cee1db8750525f92b1ab0525d6712a89e0a5b3ed7f599b9b33acbe53f1",
+      "cargo_suites": [],
+      "vitest_passed": [],
+      "live_data_smoke_passed": false
+    },
+    {
+      "file": "console-typecheck-e2e-final-4.log",
+      "sha256": "4bdf57376877bcf14155261a911c37229bc96a732089050b358446c657785ccf",
+      "cargo_suites": [],
+      "vitest_passed": [],
+      "live_data_smoke_passed": false
+    },
+    {
+      "file": "live-data-smoke.log",
+      "sha256": "471fc60ba1103f3978db3318753dbac614e0aebe5ddca8e34734bea513b70b0e",
+      "cargo_suites": [],
+      "vitest_passed": [],
+      "live_data_smoke_passed": false
+    },
+    {
+      "file": "live-data-smoke-final.log",
+      "sha256": "38378e069e24d579b1934334960ae85a11bf4d6f32699d0af75219d7a515d873",
+      "cargo_suites": [],
+      "vitest_passed": [],
+      "live_data_smoke_passed": false
+    },
+    {
+      "file": "live-data-smoke-final-2.log",
+      "sha256": "8bfedb9869fc61a5c5e1469db321d1cc3f6bbf7a3114021e0c5bc4619e06cfad",
+      "cargo_suites": [],
+      "vitest_passed": [],
+      "live_data_smoke_passed": false
+    },
+    {
+      "file": "live-data-smoke-final-3.log",
+      "sha256": "077ef11a5e37ed0bbdf1916f43167fce5682695ac4b89a69e156003ca6c9986d",
+      "cargo_suites": [],
+      "vitest_passed": [],
+      "live_data_smoke_passed": false
+    },
+    {
+      "file": "live-data-smoke-final-4.log",
+      "sha256": "863ea310a4ab86fa856b5e809a429d32739fc64713ddfd9bc5190c0809a1b591",
+      "cargo_suites": [],
+      "vitest_passed": [],
+      "live_data_smoke_passed": true
+    }
+  ],
+  "frozen_binary_sha256": {
+    "hearth": "0cf4c79c0673e17bc80c2d8c7d761e1ba3a85ecb361a8ef23ef863b0b0fbbad1",
+    "hearth-control": "0ebd154b598007a891182f228623c4c7fb33961db87bd8ee8e576e869aa3c7ea",
+    "hearth-host": "457916027848df8fcb9af89d1344a5b982758bebb87c6e7c1a3511a06ba28bd4",
+    "hearth-testmodel": "e0f696ff10534b90a159240bcfac57fa7e09de6b90140a779f882354ac3a9e72"
+  },
+  "finished_test_executables_removed": 20,
+  "finished_test_executables_bytes_removed": 377850400,
+  "final_storage_free": {
+    "mac": "5.9 GiB",
+    "vm": "7.3 GiB"
+  },
+  "cleanup_verified": true,
+  "fcnest_left_running_for_omp": true
+}

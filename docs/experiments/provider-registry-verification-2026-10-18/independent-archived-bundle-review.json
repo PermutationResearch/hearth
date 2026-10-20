@@ -1,0 +1,24 @@
+{
+  "checkedAtUtc": "2026-10-18T22:03:11Z",
+  "manifestSha256": "2e0257c00692f5e5def1c71c633ce0e534e8a8692ec5b6b5d72e064a73918aea",
+  "archiveSha256": "7fe3378d8df5f8dbf10fe2bf62724ec37ae9294ca5a0b13badbffb250403c03a",
+  "entrypointSha256": "98235b2d2d6eb3f0162205028d4a1bb5847fa7e41fc1f647ef24b55e26e56275",
+  "completeInventoryVerified": 8540,
+  "regularFiles": 8536,
+  "symlinks": 4,
+  "regularBytes": 869672479,
+  "fixedPinsVerified": {
+    "bin/node": "0f8949d1028f6d61506b2d5bc57e7e6fe893d7b1997509b7847294fc9c616584",
+    "node_modules/@anthropic-ai/claude-agent-sdk-linux-arm64/claude": "2bd4f4e5ed5cb09955b490098f745321cb5491e7ea8c752ba1e3bb010cdadb10",
+    "node_modules/@anthropic-ai/claude-agent-sdk/package.json": "1f4a8eea732e9678f25f94fc7660888c9b6a58d7323bfc50bc4a84c5cda7e850",
+    "hearth-acp": "98235b2d2d6eb3f0162205028d4a1bb5847fa7e41fc1f647ef24b55e26e56275"
+  },
+  "codexPublisherArchiveIntegrity": "sha512-IH2/R+4OarjGvsAf1ll3fdyLwrPgYLl3uzp6u9CyD9sj2Lw+ViDSe3QBZVHdcHJs0eIiZFg6Wprcuy4CRZaUGw==",
+  "codexPublisherEntrySha256": "8a96f66d059d653e68bfd5f3c79337e6f1d7d170d80bf705eb7d0249b34c0ece",
+  "publisherArchiveMatched": true,
+  "rootOwnedReadonlyGuestAdmission": false,
+  "nativeExecutedByThisReview": false,
+  "archiveContentInventoryVerified": true,
+  "archiveEntries": 9369,
+  "archiveRegularBytes": 871338045
+}

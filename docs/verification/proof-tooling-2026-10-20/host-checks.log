@@ -1,0 +1,49 @@
+# host-side checks, 2026-10-20T05:07:34Z, macOS 26.5.1 arm64, Python 3.15.0, gitleaks 8.30.1, pre-commit 4.6.2
+
+$ python3 -m unittest -v scripts/test_ledger_column_guard.py scripts/test_migration_number_guard.py scripts/test_gitleaks_config.py
+test_a_baselined_finding_passes_and_a_stale_entry_fails (scripts.test_ledger_column_guard.LedgerColumnGuardTests.test_a_baselined_finding_passes_and_a_stale_entry_fails) ... ok
+test_a_declaration_for_another_column_does_not_count (scripts.test_ledger_column_guard.LedgerColumnGuardTests.test_a_declaration_for_another_column_does_not_count) ... ok
+test_a_declaration_without_a_reason_is_refused (scripts.test_ledger_column_guard.LedgerColumnGuardTests.test_a_declaration_without_a_reason_is_refused) ... ok
+test_a_declared_mutable_column_is_accepted (scripts.test_ledger_column_guard.LedgerColumnGuardTests.test_a_declared_mutable_column_is_accepted) ... ok
+test_a_dropped_trigger_no_longer_guards (scripts.test_ledger_column_guard.LedgerColumnGuardTests.test_a_dropped_trigger_no_longer_guards) ... ok
+test_a_whole_row_guard_freezes_new_columns_by_itself (scripts.test_ledger_column_guard.LedgerColumnGuardTests.test_a_whole_row_guard_freezes_new_columns_by_itself) ... ok
+test_adding_a_column_to_a_finish_once_table_is_refused (scripts.test_ledger_column_guard.LedgerColumnGuardTests.test_adding_a_column_to_a_finish_once_table_is_refused) ... ok
+test_an_append_only_guard_is_not_affected (scripts.test_ledger_column_guard.LedgerColumnGuardTests.test_an_append_only_guard_is_not_affected) ... ok
+test_constraints_and_column_options_are_not_column_changes (scripts.test_ledger_column_guard.LedgerColumnGuardTests.test_constraints_and_column_options_are_not_column_changes) ... ok
+test_dropping_a_column_the_guard_does_not_read_is_accepted (scripts.test_ledger_column_guard.LedgerColumnGuardTests.test_dropping_a_column_the_guard_does_not_read_is_accepted) ... ok
+test_dropping_a_column_the_guard_reads_is_refused_even_when_declared (scripts.test_ledger_column_guard.LedgerColumnGuardTests.test_dropping_a_column_the_guard_reads_is_refused_even_when_declared) ... ok
+test_named_files_limit_what_is_reported (scripts.test_ledger_column_guard.LedgerColumnGuardTests.test_named_files_limit_what_is_reported) ... ok
+test_renaming_a_column_the_guard_reads_is_refused (scripts.test_ledger_column_guard.LedgerColumnGuardTests.test_renaming_a_column_the_guard_reads_is_refused) ... ok
+test_replacing_the_guard_in_a_later_file_is_still_refused (scripts.test_ledger_column_guard.LedgerColumnGuardTests.test_replacing_the_guard_in_a_later_file_is_still_refused) ... ok
+test_replacing_the_guard_in_the_same_file_is_accepted (scripts.test_ledger_column_guard.LedgerColumnGuardTests.test_replacing_the_guard_in_the_same_file_is_accepted) ... ok
+test_a_new_model_calls_column_is_refused_against_the_real_history (scripts.test_ledger_column_guard.RealMigrationTests.test_a_new_model_calls_column_is_refused_against_the_real_history) ... ok
+test_it_sees_the_model_calls_finish_once_columns (scripts.test_ledger_column_guard.RealMigrationTests.test_it_sees_the_model_calls_finish_once_columns) ... ok
+test_the_repository_passes_with_its_baseline (scripts.test_ledger_column_guard.RealMigrationTests.test_the_repository_passes_with_its_baseline) ... ok
+test_a_badly_named_file_is_refused (scripts.test_migration_number_guard.MigrationNumberGuardTests.test_a_badly_named_file_is_refused) ... ok
+test_a_consistent_set_passes (scripts.test_migration_number_guard.MigrationNumberGuardTests.test_a_consistent_set_passes) ... ok
+test_a_listed_file_that_does_not_exist_is_refused (scripts.test_migration_number_guard.MigrationNumberGuardTests.test_a_listed_file_that_does_not_exist_is_refused) ... ok
+test_a_version_or_name_mismatch_is_refused (scripts.test_migration_number_guard.MigrationNumberGuardTests.test_a_version_or_name_mismatch_is_refused) ... ok
+test_an_unlisted_file_is_refused (scripts.test_migration_number_guard.MigrationNumberGuardTests.test_an_unlisted_file_is_refused) ... ok
+test_an_unreadable_registry_format_is_refused (scripts.test_migration_number_guard.MigrationNumberGuardTests.test_an_unreadable_registry_format_is_refused) ... ok
+test_the_repository_is_consistent (scripts.test_migration_number_guard.MigrationNumberGuardTests.test_the_repository_is_consistent) ... ok
+test_two_files_with_one_number_are_refused (scripts.test_migration_number_guard.MigrationNumberGuardTests.test_two_files_with_one_number_are_refused) ... ok
+test_real_credentials_in_allowlisted_files_are_still_found (scripts.test_gitleaks_config.GitleaksConfigTests.test_real_credentials_in_allowlisted_files_are_still_found) ... ok
+test_the_reviewed_false_positives_scan_clean (scripts.test_gitleaks_config.GitleaksConfigTests.test_the_reviewed_false_positives_scan_clean) ... ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 1.337s
+
+OK
+exit=0
+
+$ python3 scripts/ledger_column_guard.py
+baselined  0012_teammates.sql: adds routines.teammate_id, which the column-list guard routines_rules does not freeze; replace routines_rules in this file, or declare `-- hearth:mutable-column routines.teammate_id: <reason>`
+baselined  0017_verify_review.sql: adds teammates.requires_verify_review, which the column-list guard teammates_rules does not freeze; replace teammates_rules in this file, or declare `-- hearth:mutable-column teammates.requires_verify_review: <reason>`
+baselined  0017_verify_review.sql: adds routines.requires_verify_review, which the column-list guard routines_rules does not freeze; replace routines_rules in this file, or declare `-- hearth:mutable-column routines.requires_verify_review: <reason>`
+baselined  0018_provider_bindings.sql: adds routines.provider, which the column-list guard routines_rules does not freeze; replace routines_rules in this file, or declare `-- hearth:mutable-column routines.provider: <reason>`
+baselined  0018_provider_bindings.sql: adds teammates.provider, which the column-list guard teammates_rules does not freeze; replace teammates_rules in this file, or declare `-- hearth:mutable-column teammates.provider: <reason>`
+baselined  0023_verified_emails.sql: adds users.email_verified, which the column-list guard users_unix_identity_fixed does not freeze; replace users_unix_identity_fixed in this file, or declare `-- hearth:mutable-column users.email_verified: <reason>`
+exit=0
+
+$ python3 scripts/migration_number_guard.py
+exit=0

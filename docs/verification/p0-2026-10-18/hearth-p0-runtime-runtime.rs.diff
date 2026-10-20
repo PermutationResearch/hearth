@@ -1,0 +1,24 @@
+--- /tmp/hearth-p0-ruzstd-ahp-source-20261018/crates/hearth-control/src/threads/runtime.rs	2026-10-18 19:04:07
++++ /tmp/hearth-p0-runtime-source-20261018/crates/hearth-control/src/threads/runtime.rs	2026-10-18 20:01:20
+@@ -347,6 +347,21 @@
+                         "the synthetic candidate failed Hearth verification".into(),
+                     ));
+                 }
++                Verified::ReconciliationRequired(output) => {
++                    self.runtime_record(
++                        thread,
++                        vec![(
++                            "verify.failed",
++                            json!({
++                                "command": command, "exit": null, "output": output,
++                                "reconciliation_required": true,
++                            }),
++                        )],
++                        None,
++                    )
++                    .await?;
++                    return Ok(Ending::Failed(RECONCILIATION.into()));
++                }
+                 Verified::Cancelled(by) => return Ok(Ending::Cancelled(by)),
+                 Verified::AccessLost(why) => return Ok(Ending::AccessLost(why)),
+             }

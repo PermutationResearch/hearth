@@ -1,0 +1,52 @@
+--- before/crates/hearth-guest-session/src/bundle_verify.rs
++++ after/crates/hearth-guest-session/src/bundle_verify.rs
+@@ -14,6 +14,9 @@
+ const MAX_ENTRIES: usize = 30000;
+ const MAX_DEPTH: usize = 64;
+ const MAX_HOPS: usize = 40;
++// Reuse one bounded buffer per inventory. Small reads are expensive across
++// nested guest boundaries; every byte and file still receives the same hash.
++const HASH_BUFFER_BYTES: usize = 1024 * 1024;
+ 
+ pub(super) fn open(installed: &InstalledArtifact) -> LaunchResult<VerifiedBundle> {
+     rootfs::require_root()?;
+@@ -52,6 +55,7 @@
+         total: 0,
+         entrypoint: None,
+         manifest_metadata,
++        hash_buffer: vec![0; HASH_BUFFER_BYTES],
+     };
+     inventory.walk(&root, "", 0)?;
+     if inventory.matched.len() != manifest.entries.len() {
+@@ -141,12 +145,11 @@
+     trusted_directory(&file.metadata()?)?;
+     Ok(file)
+ }
+-fn hash_file(file: &mut File, expected_bytes: u64) -> LaunchResult<String> {
++fn hash_file(file: &mut File, expected_bytes: u64, buffer: &mut [u8]) -> LaunchResult<String> {
+     let mut hash = Sha256::new();
+-    let mut buffer = [0u8; 8192];
+     let mut total = 0u64;
+     loop {
+-        let count = file.read(&mut buffer)?;
++        let count = file.read(buffer)?;
+         if count == 0 {
+             break;
+         }
+@@ -192,6 +195,7 @@
+     total: u64,
+     entrypoint: Option<File>,
+     manifest_metadata: Metadata,
++    hash_buffer: Vec<u8>,
+ }
+ impl Inventory<'_> {
+     fn walk(&mut self, parent: &File, prefix: &str, depth: usize) -> LaunchResult<()> {
+@@ -244,7 +248,7 @@
+                     let mut file = open_regular(parent, &name)?;
+                     same_inode(&meta, &file.metadata()?)?;
+                     self.account_bytes(meta.len())?;
+-                    if hash_file(&mut file, meta.len())? != *sha256 {
++                    if hash_file(&mut file, meta.len(), &mut self.hash_buffer)? != *sha256 {
+                         return Err(LaunchError::Invalid("bundle file digest mismatch"));
+                     }
+                     if path == "hearth-acp" {

@@ -1,0 +1,27 @@
+[
+  {
+    "path": "/private/tmp/warfare-swift-build",
+    "allocated_kib_before": 147876,
+    "removed": true
+  },
+  {
+    "path": "/private/tmp/warfare-swift-release-build",
+    "allocated_kib_before": 130708,
+    "removed": true
+  },
+  {
+    "path": "/private/tmp/warfare-macos-release-01a150fc/native/warfare/.build",
+    "allocated_kib_before": 277204,
+    "removed": true
+  },
+  {
+    "path": "/private/tmp/warfare-macos-release-01a150fc/module-cache",
+    "allocated_kib_before": 127728,
+    "removed": true
+  },
+  {
+    "path": "/private/tmp/warfare-local-candidate-01a150fc/native/warfare/.build",
+    "allocated_kib_before": 131272,
+    "removed": true
+  }
+]

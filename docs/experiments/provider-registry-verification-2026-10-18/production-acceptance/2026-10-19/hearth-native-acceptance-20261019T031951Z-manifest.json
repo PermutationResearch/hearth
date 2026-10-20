@@ -1,0 +1,1454 @@
+{
+  "createdUtc": "20261019T031951Z",
+  "files": [
+    {
+      "path": "Cargo.toml",
+      "sha256": "a23cb3f539fc6e2ecc71869e547e49f857be3ba2dd05bc0b95ca5a53f3aec915"
+    },
+    {
+      "path": "Cargo.lock",
+      "sha256": "9c9e0054ddd0b011f013e691f2a231e63dabedae032fb9fe38b7ce6595d554bf"
+    },
+    {
+      "path": "crates/agent/LICENSES/company-os/LICENSE",
+      "sha256": "f91cc02ce0ad86d803fa53154c24b977c99614354bd520bc2ef03b33b4a29dc4"
+    },
+    {
+      "path": "crates/agent/LICENSES/nanocodex/LICENSE-APACHE",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+      "path": "crates/agent/LICENSES/nanocodex/LICENSE-MIT",
+      "sha256": "c9e95fd0bbc34918afab8059045c32e0e776ef45ea95b70f632bedf376dd86ab"
+    },
+    {
+      "path": "crates/agent/LICENSES/nanocodex/PROVENANCE.md",
+      "sha256": "20cca92e14db1bf2a0b0eb36f5f60952a3237d00d5aa1b364b59ddbae9b7102c"
+    },
+    {
+      "path": "crates/agent/PROVENANCE.md",
+      "sha256": "5a0a865c70fe283a503ded07e95b0cf6d080e2edf0da58c5a187f70401e5c628"
+    },
+    {
+      "path": "crates/agent/context/Cargo.toml",
+      "sha256": "79da669be87a8d3617280232f10d36ef3c72159e43130efa04bc5cf0b777aabb"
+    },
+    {
+      "path": "crates/agent/context/src/deferred.rs",
+      "sha256": "b3695988d6125231c20574d162516feebefc047fcfef731d181ea12c00a20a19"
+    },
+    {
+      "path": "crates/agent/context/src/estimate.rs",
+      "sha256": "a51c17d00d03064f47b2f3f05e721c62903dc598d8f8ea7d82b9a5232f262e9b"
+    },
+    {
+      "path": "crates/agent/context/src/lib.rs",
+      "sha256": "f7df7c728ade52520e16f1d47bd0bb1a2d26d6f6796bc328bc02b8a638d975be"
+    },
+    {
+      "path": "crates/agent/context/src/manager.rs",
+      "sha256": "3bc8b63025affeb3fa30520cd99c7d8b52aba6e0178e61ec66b6ef20c1743cd8"
+    },
+    {
+      "path": "crates/agent/context/src/projection.rs",
+      "sha256": "29955fce7f532564b704d76fe3f1cd9051da3b49511dabbcc289082f57142592"
+    },
+    {
+      "path": "crates/agent/context/src/semantic_gate.rs",
+      "sha256": "7be9c693635bbf30114cda2fa9aa4010db61f618cbca3a452ee6da4c46d5d091"
+    },
+    {
+      "path": "crates/agent/context/src/semantic_quality.rs",
+      "sha256": "09df901dcb54da556ff9fb9be7cf8664da64291e9a4df3f4ec2e1f76f81a60f3"
+    },
+    {
+      "path": "crates/agent/context/src/token_count.rs",
+      "sha256": "5432cf045d359b0387594b286c6f4b3e7bd16022227b06bb23be8a1995809ec2"
+    },
+    {
+      "path": "crates/agent/context/src/transcript.rs",
+      "sha256": "c0a2ecdc2a8f6cb6d5c6da3abbeb40534caa9185a722b463a8f34ffed9c56b33"
+    },
+    {
+      "path": "crates/agent/context/tests/budgeting.rs",
+      "sha256": "b1e902e3dda51139cd6f9976462941171e2a9e9f700f0f1891d7feb383543fc4"
+    },
+    {
+      "path": "crates/agent/context/tests/compaction_retention.rs",
+      "sha256": "ed0182194a7b227e67873ac10c0289a96e7aae6525ce8c2f0eccbcf7a09ce231"
+    },
+    {
+      "path": "crates/agent/context/tests/microcompaction.rs",
+      "sha256": "551080dde9c3f08d3dff341505335cdb1e2eac9786a8ffa24bb1c53f33c9eec6"
+    },
+    {
+      "path": "crates/agent/context/tests/projection.rs",
+      "sha256": "0fec0620381ecea7211c14f0b81f9ca19fb9ddeeb0755e43ac65e09a2f0b39c7"
+    },
+    {
+      "path": "crates/agent/core/Cargo.toml",
+      "sha256": "b3b15a501c22c5cc8fbad28773a7f93bdeaae500c0e23f38eba7cad9f71bcb63"
+    },
+    {
+      "path": "crates/agent/core/README.md",
+      "sha256": "ecd0ffe88c3ac7075d9602ec09da71fe0f7636bd83eb08a3d5d310631ab555c3"
+    },
+    {
+      "path": "crates/agent/core/src/agent.rs",
+      "sha256": "55f433f255d1b40a459114c9c0a0b20585f389fcb5b2ba30a5da400c0cad605f"
+    },
+    {
+      "path": "crates/agent/core/src/events.rs",
+      "sha256": "dacd38f983c6e13bdff422404ae55667898046e85b203e787bbaac6f0e5bab3c"
+    },
+    {
+      "path": "crates/agent/core/src/lib.rs",
+      "sha256": "5a40bcaa6abfb97a88087b39f48215ecea4aef610a9862d5c53b9bf47a6d2264"
+    },
+    {
+      "path": "crates/agent/core/tests/cancellation.rs",
+      "sha256": "82ed83925d352980b399eb80b89805dd8d722cb6562c544fb0ffed28261a1ad9"
+    },
+    {
+      "path": "crates/agent/provider-http/Cargo.toml",
+      "sha256": "f8cc72aa9ebd80897334b708b6136fd04c96f929b8b65a1877782c11ad358de5"
+    },
+    {
+      "path": "crates/agent/provider-http/README.md",
+      "sha256": "e7d12e763b283678917ae887acf23fbc638213d8cb7692dd3d8d019541fb196a"
+    },
+    {
+      "path": "crates/agent/provider-http/src/anthropic.rs",
+      "sha256": "0a402b1ec957f32d00bd5ec2c22f7afac25a89a4f730c7d57acd8b11098a1376"
+    },
+    {
+      "path": "crates/agent/provider-http/src/generic.rs",
+      "sha256": "3d6f0859480adb12e8eb0693c2dc5493fefe9df4fa2fd1a2dfd8ac847aab18b6"
+    },
+    {
+      "path": "crates/agent/provider-http/src/lib.rs",
+      "sha256": "4acbf6f8296276bbd5451daf1fe14f6ffa975a9403f3398fc314adc9245c1959"
+    },
+    {
+      "path": "crates/agent/provider-http/src/local.rs",
+      "sha256": "5307137eac8384e1d983a97e4722c4052025faf5e0c6865d67398ca3546bd498"
+    },
+    {
+      "path": "crates/agent/provider-http/src/native.rs",
+      "sha256": "0fa9dd55ae0140a4fa13ce2036aebf2ba68ff1b882d95fafd92fd3fff6b69c3c"
+    },
+    {
+      "path": "crates/agent/provider-http/src/openai.rs",
+      "sha256": "7358f1f024cb6e4d04dcc5916bdf998375219eab7116aaf0941267f39d58f440"
+    },
+    {
+      "path": "crates/agent/provider-http/src/responses.rs",
+      "sha256": "b66b31db3d0a7b29dda4da2bd977a76c2f64ac546dff222fb027160ac21ae983"
+    },
+    {
+      "path": "crates/agent/provider-http/src/transport.rs",
+      "sha256": "58a3be2120c5d44d0597b4a7bc663f57a753806245b30f24d22f62a63d2bfa4b"
+    },
+    {
+      "path": "crates/agent/provider-http/tests/adapters.rs",
+      "sha256": "9aa9fd390984593dbdecbae0b57db76425ecd840a692f49fe6d28be510b3f9bc"
+    },
+    {
+      "path": "crates/agent/provider-http/tests/openai.rs",
+      "sha256": "8496d4bc9f195cc6b411ab6f8100c727bc56ce6bf27f6d66add34b0cd1a4bf32"
+    },
+    {
+      "path": "crates/agent/provider-http/tests/transport.rs",
+      "sha256": "b9594625d9af967cb4c9b65407747ce125838d8d5025275a92ece36c626f0bac"
+    },
+    {
+      "path": "crates/agent/runtime/Cargo.toml",
+      "sha256": "99984c976d8077e9f83b5778dd3690335eb0b4f753c96ae647699be7c5f6d2bc"
+    },
+    {
+      "path": "crates/agent/runtime/README.md",
+      "sha256": "9ff9bf561a4986f369d80976385a5d3d0f8d267ca6c0b977f70e475ac8a3678d"
+    },
+    {
+      "path": "crates/agent/runtime/src/diagnostics.rs",
+      "sha256": "be00c79976037e148a52d63afb5e5a495395fe718dc0aa41a1f4d7a283078f12"
+    },
+    {
+      "path": "crates/agent/runtime/src/lib.rs",
+      "sha256": "772bdd95f7f1624d038087e6393988dd16e2bf5b4c6d2581611931c947b11017"
+    },
+    {
+      "path": "crates/agent/runtime/src/resume.rs",
+      "sha256": "6fab6668d6abbd6d1d55b4ce9d6c092fc6a769ad9a172d08a89d3cb5e1fbf2fd"
+    },
+    {
+      "path": "crates/agent/runtime/src/session_kernel/aggregate.rs",
+      "sha256": "3464d06d64a3071eb1ecf387f9a79ba8172c13fd65ea97b6c736c093c1a49497"
+    },
+    {
+      "path": "crates/agent/runtime/src/session_kernel/capability.rs",
+      "sha256": "e8e0a49064f4ff08e3ce118c093593febcd2aa4fb4c9cb0f06d987efd7a24a60"
+    },
+    {
+      "path": "crates/agent/runtime/src/session_kernel/director.rs",
+      "sha256": "9001d193342894110c05c5c3326feee704c2da24ed7fe57f451c46960496dc14"
+    },
+    {
+      "path": "crates/agent/runtime/src/session_kernel/job.rs",
+      "sha256": "1fe70b6899b85760d2bbdfd48fd8403fa5ec138eae3e922c39ae5d57fab72969"
+    },
+    {
+      "path": "crates/agent/runtime/src/session_kernel/mod.rs",
+      "sha256": "f1ba4c79325465ec4305df5384fc906336a06556a66ecd5f3a71000708d6ca73"
+    },
+    {
+      "path": "crates/agent/runtime/src/session_kernel/projection.rs",
+      "sha256": "6919d97ac362c4a196aaef2b46154034204526f2ad2c209b0ea3d1670726c291"
+    },
+    {
+      "path": "crates/agent/runtime/src/session_kernel/tool.rs",
+      "sha256": "7d22241dc14ddccfdf796e54a14c261497e8f84bcfc499c6c7938ccbc2f3dd17"
+    },
+    {
+      "path": "crates/agent/runtime/src/session_kernel/transcript.rs",
+      "sha256": "5a2c08b536712e6831db1a5221d050b69fa31120bf2157f01907b0f25ad81017"
+    },
+    {
+      "path": "crates/agent/runtime/tests/conformance.rs",
+      "sha256": "3ba2f8116ef530088c578aa5b682e20f86ae90544d634714aa325f63d0f5dfe2"
+    },
+    {
+      "path": "crates/agent/runtime/tests/diagnostics_contract.rs",
+      "sha256": "5b810a5dc6b840977817b00aeb301e6b0f5f7887ae34115ce1af2d33e1af1c4b"
+    },
+    {
+      "path": "crates/agent/runtime/tests/resume_contract.rs",
+      "sha256": "864e3a57119919b1a42585700498131d784d65306ff54ae72d0b01a3ba41cac3"
+    },
+    {
+      "path": "crates/agent/tools/Cargo.toml",
+      "sha256": "a05c42b0dba1142136dd79aeae4b58af841e1bdb8de0046f67a969b159e6ae6c"
+    },
+    {
+      "path": "crates/agent/tools/src/execution.rs",
+      "sha256": "91b7eb7c7bd43b52ab6415f285d398dc550fe4ad0b9cb0022d768d75f23726a3"
+    },
+    {
+      "path": "crates/agent/tools/src/lib.rs",
+      "sha256": "c9d5da2d3629e037a613853931140c0919841741d605b33b426d68d338583a8d"
+    },
+    {
+      "path": "crates/agent/tools/src/mcp_config.rs",
+      "sha256": "a705f8ee94b69fa65aca3bb2d395535cf7d89a6d98aec56d5a130214d044d904"
+    },
+    {
+      "path": "crates/agent/tools/src/mcp_host.rs",
+      "sha256": "961f0e2539012e0a9fba571d023f1e37f148e9fadb7788189d4eb6aa9f99f484"
+    },
+    {
+      "path": "crates/agent/tools/src/mcp_protocol.rs",
+      "sha256": "f58d84dba68cd52c48439bd46651d2a7ed9e6322ee39628043fcb755bbf37fea"
+    },
+    {
+      "path": "crates/agent/tools/src/skills.rs",
+      "sha256": "984d54673ad2514b1e47759b53df33f1d9edd78f1b932fbf1449de82747ed476"
+    },
+    {
+      "path": "crates/agent/tools/src/tool_policy.rs",
+      "sha256": "a69b45c687365f7d73298098765cd04563e8a699c7bbb023bfb069d76027be68"
+    },
+    {
+      "path": "crates/agent/tools/src/tool_search.rs",
+      "sha256": "4d2b1fda923e4c53dbfb0fb47aa6032f3ab05ecfbe6db2387fb5cd0476a00c3f"
+    },
+    {
+      "path": "crates/agent/tools/tests/execution_evidence.rs",
+      "sha256": "cfd45b7644665340f8d1d950157ff2639974a423dbb70b8b677571647860515b"
+    },
+    {
+      "path": "crates/agent/tools/tests/macro_tools.rs",
+      "sha256": "21cdf127534bfc411fba14c0474d27bca527244dde4771086fbfb057db86d7a2"
+    },
+    {
+      "path": "crates/agent/tools/tests/tool_policy.rs",
+      "sha256": "43d2f82a7cfd179544b238ebb17742993ad48f4c0c81a325b11df9433fda21b4"
+    },
+    {
+      "path": "crates/agent/tools-macros/Cargo.toml",
+      "sha256": "232e789f6856ede8636bd9e6385956f634178825cf501f0da9fa2da067fd26e0"
+    },
+    {
+      "path": "crates/agent/tools-macros/src/lib.rs",
+      "sha256": "bfb41a4c7002951403e2418e169e147fc4dbd7770cc2173ee5a508b57fe6c8ed"
+    },
+    {
+      "path": "crates/agent/transport/Cargo.toml",
+      "sha256": "d9d1d59617b6b4abb3d19f908c2c7ea017273d6a2a9fe466e8a34d9bbd487b00"
+    },
+    {
+      "path": "crates/agent/transport/src/attempt.rs",
+      "sha256": "3d7d31e76141f3cbfc9b515e06ab9b8d32e8fce69bde1c09495a9bd313951462"
+    },
+    {
+      "path": "crates/agent/transport/src/cache_identity.rs",
+      "sha256": "24d3922135119d3332b055b6449d3a5afe4ab9ff0f51662c05e09401e01d559d"
+    },
+    {
+      "path": "crates/agent/transport/src/detach.rs",
+      "sha256": "16c6125c4eaefa04adc90d0f5c87d74d5abf64f651eae91ff02b4a6397c212fc"
+    },
+    {
+      "path": "crates/agent/transport/src/executor.rs",
+      "sha256": "89b2693c044a27735707a28be2ed08ebd48c0601cd294f3b66505ffe8b3485cf"
+    },
+    {
+      "path": "crates/agent/transport/src/lib.rs",
+      "sha256": "78dbf1dbc44b378e474680a2655aa40f43eaeaa7fe315469c068457c2c048887"
+    },
+    {
+      "path": "crates/agent/transport/src/model.rs",
+      "sha256": "f64912f4232bc5633e895369eedee7049e4b94565fac9fb888d170f7ac1f6603"
+    },
+    {
+      "path": "crates/agent/transport/src/replay.rs",
+      "sha256": "9a3d4690bb91cad3019de4a437fd3b108e0414bd21ca5fc5232213731c2aa962"
+    },
+    {
+      "path": "crates/agent/transport/src/retry.rs",
+      "sha256": "09154d32b6fc2b9c1c7a0c40ffb28707e04a77ac589f604303e7e94c8394ec44"
+    },
+    {
+      "path": "crates/agent/transport/src/route.rs",
+      "sha256": "a6d8e33ceb21308117e2d2080752761ed87d600bc55b60f53c25baea03b6c489"
+    },
+    {
+      "path": "crates/agent/transport/src/spill.rs",
+      "sha256": "5b96c88240a57eb848dce0bbf02788bc832f8cc5ceccc791a4594219ddae360a"
+    },
+    {
+      "path": "crates/agent/transport/src/tool_loop.rs",
+      "sha256": "d611d0acb01f658061fabd7a983f70d0eafb70a7e233c523d1228527ea492c78"
+    },
+    {
+      "path": "crates/agent/transport/tests/stack/cost_aware_compaction.rs",
+      "sha256": "e1a7e457711e05772d875e078bf8bef7ad2739db3e526a3888093fd5047d621b"
+    },
+    {
+      "path": "crates/agent/transport/tests/stack/detach.rs",
+      "sha256": "e975f8a79752eeed49c105dac531b9bdabfc304c1d03e81e131a9bf96680b019"
+    },
+    {
+      "path": "crates/agent/transport/tests/stack/execution_contract.rs",
+      "sha256": "3c6529d04ab92e832eb55b9c6f7c7b0c546505973372be6d79533c780c060d22"
+    },
+    {
+      "path": "crates/agent/transport/tests/stack/microcompaction.rs",
+      "sha256": "6e8756987e52c178bb41c643351fe7b1be5b5ce4647d5ef32976cd78c6b9ebb3"
+    },
+    {
+      "path": "crates/agent/transport/tests/stack/observation_projection.rs",
+      "sha256": "21087b51718028cfd59e88f2afaefa63f2e3486e506065230dd16d64ad9bd407"
+    },
+    {
+      "path": "crates/agent/transport/tests/stack.rs",
+      "sha256": "e49bf9ed16b70907ae720d11b070208c59c7cb32325141292c7438b2f960c86f"
+    },
+    {
+      "path": "crates/hearth-acp-client/Cargo.toml",
+      "sha256": "e514ab7b743e6d394cfbb70aaa6b57009ec73dcac427fa99adb4607ae29c7633"
+    },
+    {
+      "path": "crates/hearth-acp-client/README.md",
+      "sha256": "32e35373c275d5bb40a9f44af64c704b5bf782bfbbcdecc8a0b62b5de3696699"
+    },
+    {
+      "path": "crates/hearth-acp-client/src/client.rs",
+      "sha256": "7519d77336509ceac57ca4eb266aef4122a2b3d5b2b6cf8a8022c440f57b601d"
+    },
+    {
+      "path": "crates/hearth-acp-client/src/lib.rs",
+      "sha256": "95a2efd86970d23a6ea46149b393e49251656bbeb057c2808646efcb240d2dbb"
+    },
+    {
+      "path": "crates/hearth-acp-client/src/types.rs",
+      "sha256": "c572fb4b32673187aa28c18df445b30226001f24dbe0ae79654250c2dfce309d"
+    },
+    {
+      "path": "crates/hearth-acp-client/tests/fixtures/acp-v1-write.json",
+      "sha256": "4b20bfd339aa6bafc58abfb9db4c3b2f1a8ac480a154c912b3a8a1233161ee9a"
+    },
+    {
+      "path": "crates/hearth-acp-client/tests/protocol.rs",
+      "sha256": "ca00b07712b9ce8b05f7678aa0a178898efa7ea14eae37b37f9725a9bf2251dd"
+    },
+    {
+      "path": "crates/hearth-cli/Cargo.toml",
+      "sha256": "37dad5ce757d51161d9f9b5f6ccaefa7e2a4da3f05181efc949d9ba60df8b375"
+    },
+    {
+      "path": "crates/hearth-cli/src/attach.rs",
+      "sha256": "1ff7b04c5b7db3784e074fa6fcb6eb4523103c742e81f69a7aafba9a07f9e878"
+    },
+    {
+      "path": "crates/hearth-cli/src/login.rs",
+      "sha256": "404ce50679a127bbba15dfdb342ded63dcfba390ec55ea34a42bd35c45c05b0a"
+    },
+    {
+      "path": "crates/hearth-cli/src/main.rs",
+      "sha256": "912fb7ba7d5ee76f7fb22654192c437fcf016b35f1f3526e43f6a1d4e900cc3f"
+    },
+    {
+      "path": "crates/hearth-cli/src/providers.rs",
+      "sha256": "78c060740670f8e4cf4a135cbbbbeaf1a396ba02e3c7a5b7ec50a15cc7c590e8"
+    },
+    {
+      "path": "crates/hearth-cli/src/routines.rs",
+      "sha256": "98d1c10d5045ff91250448173181f1ec11441ab2ef09fa71c34550981c30471b"
+    },
+    {
+      "path": "crates/hearth-cli/src/session.rs",
+      "sha256": "5983b55eb62e2330ec12700d9e6de66420c124b6e9b623cd917c8e00fc04b807"
+    },
+    {
+      "path": "crates/hearth-cli/src/sshcmd.rs",
+      "sha256": "e9e588fd4e0e4375b0895ebbdd1a4d01c2916f0293cf60387c2805f00fdac269"
+    },
+    {
+      "path": "crates/hearth-cli/src/teammates.rs",
+      "sha256": "6c3ddcd9c3f705aa187404b1d47e81b7d3ec9bbfba6c43dd973eedcf70b3a606"
+    },
+    {
+      "path": "crates/hearth-cli/src/threads.rs",
+      "sha256": "41122d0b5e4cfd2fa9bdb177e9feb5cd5600a581a8d42d4d7f81957a46cbf153"
+    },
+    {
+      "path": "crates/hearth-cli/src/warfare.rs",
+      "sha256": "0283e1cccc87e6e9b8ce14b4b08d7efc555c01f9a902e8e023ef4d1cc50aa7a6"
+    },
+    {
+      "path": "crates/hearth-cli/tests/providers.rs",
+      "sha256": "43425c09a7b96f9fdc108051274d7c71982ca360249a3e8a815816407afabf2c"
+    },
+    {
+      "path": "crates/hearth-cli/tests/warfare_sync.rs",
+      "sha256": "6b116fc104cbe6c7ee6f5006e114680629d4f349fde1d9a90b1803de634e347d"
+    },
+    {
+      "path": "crates/hearth-control/Cargo.toml",
+      "sha256": "4114a9b16f96431d6b51e20d72eb3980f60ed1a006ef9642220800d2a2c657e0"
+    },
+    {
+      "path": "crates/hearth-control/assets/d3/LICENSE",
+      "sha256": "3e6849627f74ff73c257a3ae1efb574015d94fc1035c05ec3c15805165efcbc4"
+    },
+    {
+      "path": "crates/hearth-control/assets/d3/README.md",
+      "sha256": "8d7130f0d8d96715ab785d95c3de15810a15b7b205251a7d8e523efb7c5b4255"
+    },
+    {
+      "path": "crates/hearth-control/assets/d3/d3.v7.9.0.min.js",
+      "sha256": "f2094bbf6141b359722c4fe454eb6c4b0f0e42cc10cc7af921fc158fceb86539"
+    },
+    {
+      "path": "crates/hearth-control/build.rs",
+      "sha256": "8291d9872f797752cf3bcd8756bfe69e62ef61b0155973e4882ce0184ba52da0"
+    },
+    {
+      "path": "crates/hearth-control/console-missing/index.html",
+      "sha256": "5dcc3d1aae1c3a26eb8cbb79e9e730dcbe458c745e8a6d549766f6396dc49749"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0001_registry.sql",
+      "sha256": "61b2f06770a4f6f3c2ccdb5c224787ad2c890be1b10cf7b62fd98947fce81538"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0002_sessions.sql",
+      "sha256": "3635c2b10d06a67f9622ef89230ebe13854e30d324da208a3047189ab873b80c"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0003_ssh_certificates.sql",
+      "sha256": "177faf5eb77c6505584c4ea98782f855536fed6209992b12b0662bde63c056af"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0004_machine_activity.sql",
+      "sha256": "07780cdd96a461106b9cc7d8aeddcb7a2cf88fa1e7c3655ae82fd2aa83c90c77"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0005_web_sessions.sql",
+      "sha256": "46e94165670205c2c9a9efdf05a40d7f07a39db5b9f68572e6bccfea7d0def5c"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0006_threads.sql",
+      "sha256": "9c82b18b5c7d9dbaa85b48c7038ca23b2e4aaf631f466e9444400beb29eb925d"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0007_thread_tools.sql",
+      "sha256": "1bdcb180380d6dad8ca56d80ab1b96435e3749da1be926a44a8899b91f436196"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0008_machine_event_order.sql",
+      "sha256": "bb9f8e6d74f8d1d86e9600dfdda672aae05baa59e265f0148749d17cbe12e494"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0009_tasks.sql",
+      "sha256": "a37f379a1ba75e42666342c148831a65b1d9d98a3a58245c020de8cb7ba801a4"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0010_worktrees.sql",
+      "sha256": "14b33b1af2da327fe0e7edc502eb676b52595549138a366fc44c1ab04d61636c"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0011_routines.sql",
+      "sha256": "616685aea103b173baa9807e921a405ed1882411e46985864cb2fd16dc78b3be"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0012_teammates.sql",
+      "sha256": "16e0a5d151a558e6f21d28fdb46748d5046fca395f447a7c5cfc8458c6ae2d27"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0013_mentions_notifications.sql",
+      "sha256": "5fa15d1728c58c4d1965576d01ecf310608caaedfe264ab4510d3e99aaf6793b"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0014_renders.sql",
+      "sha256": "aaa6b975578ad6d65d1ca9c1fdbd7f352542802d8d7cdc1b5fcd78fd48aabb49"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0015_people_accounts.sql",
+      "sha256": "bc4ed44d748b88fdbe8eadb734c418ab4b1c967199c6eae8fdfee0ba71ccdcb7"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0016_legacy_root_threads.sql",
+      "sha256": "cc4cb889d95b55e3d1d7573d12ee5bee2bad0c841fe4e9756b14e54b548adc03"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0017_verify_review.sql",
+      "sha256": "c311037b09eb645cd4f2275a535c324e5c77daff9814c8eac65a25be95118c8c"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0018_provider_bindings.sql",
+      "sha256": "7a99258db4b5947b3f746097bb506c4dbcd172968eed227897dcdee73ebd4703"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0019_provider_runtime_sessions.sql",
+      "sha256": "e9998211301c92cbeabbf9195c9d2b866ef1b5c7d93cb6a2994a716e2a28a907"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0020_gateway_accounting.sql",
+      "sha256": "bf7450059b061376f4dadcbb0658454c72a4b4a2b12fc50b0b2a44055abdc4f6"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0021_gateway_grants.sql",
+      "sha256": "9366e76cfe81d315ebe8f6e8ab02b732fbf9ca996c8bee3144625dbd114659a9"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0022_warfare_keys.sql",
+      "sha256": "ba442dede6349da3fd8f8f66047dd4c3909bd2fb72e1dbf852f81670ba2d0597"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0023_verified_emails.sql",
+      "sha256": "511faedeaa173074766896d6d524bdbb8eda8562f31327aaff81ba5c4c7a6935"
+    },
+    {
+      "path": "crates/hearth-control/migrations/0024_provider_native_lifecycle.sql",
+      "sha256": "047f827c0a1610ce696b66c4f20d5b409be7ca25869d911c9b8f134e737c3523"
+    },
+    {
+      "path": "crates/hearth-control/src/ahp_host/mod.rs",
+      "sha256": "57b815d2f8026907d979d8bb0e519d0dc7d34d657ca92f3c6ffc21e68c498672"
+    },
+    {
+      "path": "crates/hearth-control/src/ahp_host/project.rs",
+      "sha256": "057e7b2ff0fd5f757bff0f1da06a2c1663ec6d5ae09ea9e43361c8cdf94c9973"
+    },
+    {
+      "path": "crates/hearth-control/src/audit.rs",
+      "sha256": "062333d650cfc6607c0ea91bdb446748911e6d902dcb113d7135099b9e82392c"
+    },
+    {
+      "path": "crates/hearth-control/src/auth.rs",
+      "sha256": "ca64c14107b13150bf1a04e09e1fb5fdd8b28974775ce1a5b0dc063c1b5782f2"
+    },
+    {
+      "path": "crates/hearth-control/src/authz.rs",
+      "sha256": "3983ff2e488121b3ef0bcd49afa2b171bf2e17a311f55be4360fdb20a38656df"
+    },
+    {
+      "path": "crates/hearth-control/src/config.rs",
+      "sha256": "dc4bea84a36bbb4c23b2d1d41e8a43cd963a8e27919ec0ad133496151057486a"
+    },
+    {
+      "path": "crates/hearth-control/src/console.rs",
+      "sha256": "5df15c0158a10eac8b88cd583f2d0e8cfc424d8996733eb7d550d8979af546db"
+    },
+    {
+      "path": "crates/hearth-control/src/db.rs",
+      "sha256": "d156f550d56a411d56655b7a17c9d898e5a898728d74b548964ecd925fced5ca"
+    },
+    {
+      "path": "crates/hearth-control/src/error.rs",
+      "sha256": "fa3729555d0392b5f20a1cda949081a6f133ccdd91f2ac43c30a3080b8429e7a"
+    },
+    {
+      "path": "crates/hearth-control/src/gateway_accounting/scope.rs",
+      "sha256": "3712115f60719daa45eb9cd2e95ded1643503c06da1b13f648765bb6756702ef"
+    },
+    {
+      "path": "crates/hearth-control/src/gateway_accounting/status.rs",
+      "sha256": "9d43c1f6ab8aff05b7b75bf05dcf077de05c08ae1fb7aa9c4b357aeb63b51816"
+    },
+    {
+      "path": "crates/hearth-control/src/gateway_accounting.rs",
+      "sha256": "5660f36d7005312aeef1923d2ad0abf16abdc72f88b5aa97d1a42898c0d92171"
+    },
+    {
+      "path": "crates/hearth-control/src/gateway_grants.rs",
+      "sha256": "b1f6d3c8879208202a37477efc17d81ff5c5a3533fcb5f4717a9f2edc7005575"
+    },
+    {
+      "path": "crates/hearth-control/src/gateway_meter.rs",
+      "sha256": "7ac2bdf6b499f5059c839e4a491b91c6afa945ae64e63c723ddd629ec248482d"
+    },
+    {
+      "path": "crates/hearth-control/src/gateway_proxy/encoding.rs",
+      "sha256": "cb0b2641223a66dc1956095907b4f0730675474304eff9f77b44bbaf05ce336e"
+    },
+    {
+      "path": "crates/hearth-control/src/gateway_proxy/pricing.rs",
+      "sha256": "44a2cd4922543836ce005453ac411f7af09eed535242188ee45d0aaa151fed5f"
+    },
+    {
+      "path": "crates/hearth-control/src/gateway_proxy/request.rs",
+      "sha256": "f5d61d3ba671ef67296a5ec5e874dc1720c6b22bf6de9275b7c6d227e0d86cd3"
+    },
+    {
+      "path": "crates/hearth-control/src/gateway_proxy/stream.rs",
+      "sha256": "e71ec3afa25233f6e4c1be6f0b870d88159e995eb167382da091cbf86b61675e"
+    },
+    {
+      "path": "crates/hearth-control/src/gateway_proxy.rs",
+      "sha256": "a952970a122aeeb7e59162282ae6c4420dc0edb7a37e9faba9bea1544b9fd052"
+    },
+    {
+      "path": "crates/hearth-control/src/hostrpc.rs",
+      "sha256": "1b8c03f212777a701642e74b3c8cbe66a4f4ba7e8d0a2761ac7a92a0c133256d"
+    },
+    {
+      "path": "crates/hearth-control/src/http.rs",
+      "sha256": "4e4e2306a7c1b97c24234c20ce8064c217d4c9827c3416de5242422af57a314d"
+    },
+    {
+      "path": "crates/hearth-control/src/ledger.rs",
+      "sha256": "26fb047200dc64fcc28399096f017aeaffd9ca31a16471794e586af07f9eab84"
+    },
+    {
+      "path": "crates/hearth-control/src/lib.rs",
+      "sha256": "866aa0b4db1606f326fa4e9fa66d01d80cc5829a30b1d5363f20cc0dc74afe2b"
+    },
+    {
+      "path": "crates/hearth-control/src/main.rs",
+      "sha256": "dffc7e1702c0f2d8bd5a2f012de4800d47f7d9f4837ad59c3a65e9bf14f644a8"
+    },
+    {
+      "path": "crates/hearth-control/src/memory.rs",
+      "sha256": "2925919966c08d99c7c9829b5ff39eb7c3fa2564fb10adb275d7bfd5f6ad47e9"
+    },
+    {
+      "path": "crates/hearth-control/src/models.rs",
+      "sha256": "ecf7f76d010b0e6d81eb4c2451e9eed55d4067b190619c297dc4ab79e2348bb7"
+    },
+    {
+      "path": "crates/hearth-control/src/native_gateway.rs",
+      "sha256": "5e5c534d3d9d471d92b2dbd28cfef1fa284d8672a8cdfd9e5861027644f6371e"
+    },
+    {
+      "path": "crates/hearth-control/src/native_transport.rs",
+      "sha256": "ac5cc445951cbdf1e992fb6ea2e940fdf6dd52d778e5fb8ffedee101371db335"
+    },
+    {
+      "path": "crates/hearth-control/src/notifications.rs",
+      "sha256": "1a02743792e543034a74c3cb43489812af58fc9a80ce0f69d07ed6cda912f92b"
+    },
+    {
+      "path": "crates/hearth-control/src/oidc.rs",
+      "sha256": "967e1cad2c26a70475525470d595cdfd2f380c3e682dac7cc421881634fd38f5"
+    },
+    {
+      "path": "crates/hearth-control/src/papercuts.rs",
+      "sha256": "b789d48d6e4b3eaf1f801d71e36223bd37f1a46da3fc03ddc2051a6e11ca0a32"
+    },
+    {
+      "path": "crates/hearth-control/src/people.rs",
+      "sha256": "9f2319e7d5924e991896e463e10965de8d2e09cb2a521eab5f9d60051b60b07e"
+    },
+    {
+      "path": "crates/hearth-control/src/principal.rs",
+      "sha256": "da1eefe0f309a7510cd813880130978be6697040567fbceb847d54dc49bb5763"
+    },
+    {
+      "path": "crates/hearth-control/src/registry.rs",
+      "sha256": "d232baea0ebab0cda30d8e5f8dc9b259bb9fb4bbce29e4d3e66d91cbbe97c3d8"
+    },
+    {
+      "path": "crates/hearth-control/src/renders.rs",
+      "sha256": "8b617b6c5415194f9317c486931d56cb3f4b4e511b0689e9870c09ec398d1e51"
+    },
+    {
+      "path": "crates/hearth-control/src/schedule.rs",
+      "sha256": "5042ac73ce07a48e715f0d509083d3c01d5c54e90f98884d6908cd7fd7034f4d"
+    },
+    {
+      "path": "crates/hearth-control/src/secret.rs",
+      "sha256": "35bc3de6e41f23b37d6a663b6f4225f8bd23ec5c2bd5af9a302df370a61b56f7"
+    },
+    {
+      "path": "crates/hearth-control/src/service.rs",
+      "sha256": "48b84049ffce90446819b3ceb7f7bb2c8b50807edb509650a387065a13830378"
+    },
+    {
+      "path": "crates/hearth-control/src/sshca.rs",
+      "sha256": "9a04005df98c763c343f7074dc7177ec77a5fa012123bfb0c9a8fa1bc44dca06"
+    },
+    {
+      "path": "crates/hearth-control/src/sshexec/duplex.rs",
+      "sha256": "b400ee0c070fd40204c636811a49346b64279108b2c1823c2f370c42fe98dac8"
+    },
+    {
+      "path": "crates/hearth-control/src/sshexec.rs",
+      "sha256": "96dd26b7a295425caea8da6a74aaec4d26cb2f68ad648271e6d4e4bbdf6a6ff5"
+    },
+    {
+      "path": "crates/hearth-control/src/tasks.rs",
+      "sha256": "4ee68bef719624108ee35d1ebf9564a9566e9f54b4ac9119b66c13e20352990e"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/agents.rs",
+      "sha256": "8c4064ae9000b1304f88335f2c0ac6f13073cd7dc9be05de8d8442f0fee7726d"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/calls.rs",
+      "sha256": "2c373a0ec261dea95b8a1f331136adf0fb01f92713fc4702598d1a288f78e420"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/changes.rs",
+      "sha256": "65cbcd3c6b32b46e2da9f6be8425b30d6aded3886818045ea56878dcfbd2bc84"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/journal.rs",
+      "sha256": "e246a4ec9b60ca83d2fe41dfea86cd4b2dfe13fe72e3eeb615c62c2a7f614763"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/mod.rs",
+      "sha256": "1d81dc1cac54cb24cf6fa3ebb3dc11037120d8701a37736ac5ea5d047a843dcb"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/native_runtime/gateway.rs",
+      "sha256": "2a54bc977fe73a40f7fa3c3d4f7deb01019fc3cb7ba2955c3bf1a7e25784b11f"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/native_runtime/observations.rs",
+      "sha256": "7978d793a378bf977d5dec47ba35c6122351a8205ef49f05e0611dcdf7402187"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/native_runtime/runner.rs",
+      "sha256": "e473c2d0fd30cec9f5c2066c810e5d3343b0fa66af311334e113e0d7ca4ac79f"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/native_runtime/transport.rs",
+      "sha256": "4b82a794b2a9442f42fb4144dbd58b04f800e06f9f948798f71b63176786ce54"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/native_runtime.rs",
+      "sha256": "2b5c0ce92ca911b7cd461760d917d23f74d06b5ad4da122b3cab77a9d3d168a0"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/progress.rs",
+      "sha256": "acf0428a5f16d92e686f34a139b9514ef4b4e787eb8294951efcc5c92d793541"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/providers.rs",
+      "sha256": "c315e3f0201358740aa52daa925697fd56ff24f533e1e946ac87c07999a202c6"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/routines.rs",
+      "sha256": "1022e8d9c736baf7d3b2ee42e7310a6cc4a8c81603dd19b2862a5bf5baf563c2"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/run.rs",
+      "sha256": "acfb842b0074c755663d690fdf210ae9dfe9a4ab933598fbb4b33b5069c6b645"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/runtime.rs",
+      "sha256": "b7edab74487a71f53363ab7056665835703bfa145df2761bca05267ec9ea7f0b"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/sessions/lifecycle.rs",
+      "sha256": "0360d92d998cf32865b036dc8d3c177da21f3d5532c55b08df98bbc5e815d6cb"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/sessions/permissions.rs",
+      "sha256": "9c0944c8bda45ec2aa2cd2907910ca41fc375b9a8b5d3fea53a1eb26efcf916a"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/sessions.rs",
+      "sha256": "9a3f0f66569f0163b5a8f6690226710816821ac9d4b01812706c2bcb74fabfff"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/teammates.rs",
+      "sha256": "5a279a1239c34d093f542272ebdefb3c44b7de047683de8e1c54b9d8e529dbfb"
+    },
+    {
+      "path": "crates/hearth-control/src/threads/telemetry.rs",
+      "sha256": "268d4f4b6db6fcf391d41ebe6b5cc288d76cfc79fe50fb27540cce4456d85f1a"
+    },
+    {
+      "path": "crates/hearth-control/src/tls.rs",
+      "sha256": "df793cc1a197e9808e3cc12642528c3d7287d9c822eeb235b0b8a8a5e18847a9"
+    },
+    {
+      "path": "crates/hearth-control/src/tools.rs",
+      "sha256": "70944dce5da0da1ca0d0a338cf717669d9f93c7b8495b7f73c978687f6dcf433"
+    },
+    {
+      "path": "crates/hearth-control/src/warfare.rs",
+      "sha256": "86591d3a6be2d360f98a25066bc5d3a8362da3c9d2274086e6f66d6a9d08842c"
+    },
+    {
+      "path": "crates/hearth-control/tests/ahp.rs",
+      "sha256": "f67a58834b1e01f2433edf9dcf3ca70fbe8fd8e47fa34ee6fa741484c99de690"
+    },
+    {
+      "path": "crates/hearth-control/tests/authz_table.rs",
+      "sha256": "43e5d5984738cd7ab502fbf3bbcadd2a6ffef0c3cd08c2df3a47cfd458380c69"
+    },
+    {
+      "path": "crates/hearth-control/tests/changes.rs",
+      "sha256": "2d07b5a3298714959159871500128003cc01d219e8e597e987c09a9c2a46761c"
+    },
+    {
+      "path": "crates/hearth-control/tests/common/agent.rs",
+      "sha256": "eee89e35c2adae0a3163f6f90cad7c2d5def303c41ed6efef00b524d8e2a2e0e"
+    },
+    {
+      "path": "crates/hearth-control/tests/common/harness.rs",
+      "sha256": "1f25fb76dc406b0dc5181cec42c1278127457a5621bf28b35ab5e595708447d9"
+    },
+    {
+      "path": "crates/hearth-control/tests/common/idp.rs",
+      "sha256": "a1968725205a9ca509289078d1994283f097839936e47193200ae68c965d5826"
+    },
+    {
+      "path": "crates/hearth-control/tests/common/mod.rs",
+      "sha256": "779ad2a35803706d9f18890f0c743d2ab0a9e4f15e7b02b59f05fcb8af8d7171"
+    },
+    {
+      "path": "crates/hearth-control/tests/common/sshd.rs",
+      "sha256": "11a51455c19d9c65a703d3a70d83887436a50b0ae0d2553ad1b67a1248e61ce1"
+    },
+    {
+      "path": "crates/hearth-control/tests/console_api.rs",
+      "sha256": "d5954f41b9cceb68ad5a5556659dd246e0ee4756b7de6ff18ef211da1cde72db"
+    },
+    {
+      "path": "crates/hearth-control/tests/console_telemetry.rs",
+      "sha256": "85c322c11a9b34fd748dfdd2489fa0cbfc55781e662a61aee5bb1916c1312f1d"
+    },
+    {
+      "path": "crates/hearth-control/tests/fixtures/README.md",
+      "sha256": "0d6a838b81e6bf26b2260f4ffeb6d7f4cbcea3cc44d96b65188fa7f07827c58f"
+    },
+    {
+      "path": "crates/hearth-control/tests/fixtures/attacker.p8.pem",
+      "sha256": "92660099fd3e91b9efe7b33fc36a081a5936a1fb564905974db098df575ef941"
+    },
+    {
+      "path": "crates/hearth-control/tests/gateway_accounting/audit.rs",
+      "sha256": "d028236207f98cc6be037d8021679435a31693949e9d0f756b98266f3a4a72e7"
+    },
+    {
+      "path": "crates/hearth-control/tests/gateway_accounting/evidence.rs",
+      "sha256": "bc43b8dbf619c29313672e98f67a8296950c863b7b9c6148b80a76ab623ca8b8"
+    },
+    {
+      "path": "crates/hearth-control/tests/gateway_accounting/process_owner.rs",
+      "sha256": "cf378815adb6bad86e5fdb614b6e7492f60a37ab22ff63cfca424344dc83dc57"
+    },
+    {
+      "path": "crates/hearth-control/tests/gateway_accounting/timing.rs",
+      "sha256": "911ff220274127b86bc60e4cb290afceb5d80ed1ab1c87f2f53e72fb1e6f5d75"
+    },
+    {
+      "path": "crates/hearth-control/tests/gateway_accounting.rs",
+      "sha256": "3a52e259a2423062358a3e9667bf9d8228e6583b71505c1369b0199be89f7394"
+    },
+    {
+      "path": "crates/hearth-control/tests/gateway_grants.rs",
+      "sha256": "899529de5b0ad82a40868b9e677ad0c3d2f71a2511aec0792de493a058603faf"
+    },
+    {
+      "path": "crates/hearth-control/tests/gateway_meter.rs",
+      "sha256": "fb2cae30213a6e9c6e2fce4b4aba350e797476223bfeacdd2d5192e08cc90809"
+    },
+    {
+      "path": "crates/hearth-control/tests/gateway_proxy/recovery.rs",
+      "sha256": "04c99c83eab791ecba37c78f093e14cc7f05ffa70c45f18c425f7d020dad3264"
+    },
+    {
+      "path": "crates/hearth-control/tests/gateway_proxy/support.rs",
+      "sha256": "5ecf663aa8662c371dfcc595bdf00fbc8aa8661aef81e11ac1deb4f9696d94fb"
+    },
+    {
+      "path": "crates/hearth-control/tests/gateway_proxy.rs",
+      "sha256": "c99620236e704baf3e4bc59907424c612c8de121814eeac98782071855c2a3b3"
+    },
+    {
+      "path": "crates/hearth-control/tests/groups.rs",
+      "sha256": "3d8f4ce72c69a9677afd8a7110faea55c18c71a21ebff7df539e17757d2ec803"
+    },
+    {
+      "path": "crates/hearth-control/tests/http_auth.rs",
+      "sha256": "4f7fcd82fa6a0cd497e86b0e6deaed43811de00bd3f4d013ed77c6228dead74c"
+    },
+    {
+      "path": "crates/hearth-control/tests/migrations.rs",
+      "sha256": "69f46937a91c8f9ae096b3dd373f6eba555068de2fd3caabc4a1d38bc9a3b97d"
+    },
+    {
+      "path": "crates/hearth-control/tests/native_gateway/support.rs",
+      "sha256": "a04009eaf0ab3d69b111f43460838beb07c91971c431ac9deb2590e8f8ecef9f"
+    },
+    {
+      "path": "crates/hearth-control/tests/native_gateway.rs",
+      "sha256": "6b4a852da3a3bc9e82713cd47bbd265f503c326c2ff77f03147c9f93f9d3d52d"
+    },
+    {
+      "path": "crates/hearth-control/tests/native_gateway_receipts.rs",
+      "sha256": "592ae9188840c3ae70ed55f7759acf61ca4d92b0092b4e5d2913e842b8be9819"
+    },
+    {
+      "path": "crates/hearth-control/tests/native_runtime.rs",
+      "sha256": "e3916413d0b40ae5df35fdebcde1ed10edb088a193248d421c69b96e3466c5cc"
+    },
+    {
+      "path": "crates/hearth-control/tests/native_transport.rs",
+      "sha256": "671a7944b7ceca00dc4f024307cbcfd708fb1d4b49cac8c5bd22e5f10e2c32ae"
+    },
+    {
+      "path": "crates/hearth-control/tests/oidc_verify.rs",
+      "sha256": "a95326088ec4cf9bab9bc8d83162d24f3a8f00cc5c101332e8bdf4c0b8f0947c"
+    },
+    {
+      "path": "crates/hearth-control/tests/p0_access.rs",
+      "sha256": "446a4fdfea9208e4e8d6077378f3fd60b044c9d3be04f9f09d06c1c4f174cd3d"
+    },
+    {
+      "path": "crates/hearth-control/tests/p0_auth.rs",
+      "sha256": "cc381c257c016739ba71e862cdc4fd7c3d9886cd1e35f61873eea61bd288d5b4"
+    },
+    {
+      "path": "crates/hearth-control/tests/p0_reconcile.rs",
+      "sha256": "9a67558bd1a6377aed1025d8e75ea176bca6b61d5e81da1892326b99f405d011"
+    },
+    {
+      "path": "crates/hearth-control/tests/p0_ssh_limits.rs",
+      "sha256": "9cff03fbe0b7c57dca57a7ae4d715dd4f118bd27b2206372003fd84e458c317e"
+    },
+    {
+      "path": "crates/hearth-control/tests/p0_tunnel_revoke.rs",
+      "sha256": "8d28695e4d2cee121dae6cdcf013f9b2bc5538c9f5e73ef86c39b17d7b5a72c2"
+    },
+    {
+      "path": "crates/hearth-control/tests/people_accounts.rs",
+      "sha256": "3c51197bf231c092d5b02500653f27666827f19e23a1830766c79cd38476da99"
+    },
+    {
+      "path": "crates/hearth-control/tests/prompt_cache.rs",
+      "sha256": "723f9014f7ca4b34221d0c4a7262956cb665eb25a4e4aaaf1c34ecb3fa195cb9"
+    },
+    {
+      "path": "crates/hearth-control/tests/provider_native/common.rs",
+      "sha256": "7b47c740817be08c5e0a1cb45e89ad3a38a007cef2504405d5b97608c1dd1277"
+    },
+    {
+      "path": "crates/hearth-control/tests/provider_native_lifecycle.rs",
+      "sha256": "5e29aa6da5e946602eb6c158d7d6b410804a997c9716e4265830a4757eb1e0a6"
+    },
+    {
+      "path": "crates/hearth-control/tests/provider_native_permissions.rs",
+      "sha256": "a98d765d6bab1f555c1aed030258b465365f51da067e79e274a422166235be89"
+    },
+    {
+      "path": "crates/hearth-control/tests/provider_runtime.rs",
+      "sha256": "1c6e67c5b30a9720d4b358db6c0e36bf4398aea2a460c48e2c7aef9fbc0c84c6"
+    },
+    {
+      "path": "crates/hearth-control/tests/provider_schedules.rs",
+      "sha256": "663d9f39b38e15594bf4dbe2bdcfabcef6acbdad1e97ab9e0a739643b55cfae6"
+    },
+    {
+      "path": "crates/hearth-control/tests/provider_sessions.rs",
+      "sha256": "f17b09517b6d7c58d9ced250e55d37616bba37d7e54d9da181c0fa2cdb5c7fcd"
+    },
+    {
+      "path": "crates/hearth-control/tests/renders.rs",
+      "sha256": "0a19dc8d4030d93808827e98e4d95c4a9ce60ac6bc3a9bd7ceb936d9ed8de25b"
+    },
+    {
+      "path": "crates/hearth-control/tests/routines.rs",
+      "sha256": "a720e541e55a12bc2dff6fab0f780f5b4e6c00a3466aa017d64a845bf424af63"
+    },
+    {
+      "path": "crates/hearth-control/tests/schedule.rs",
+      "sha256": "a5bc39e808d7a1ea446ac476333d9e139445f151bfcd367de4f7048de9e2904c"
+    },
+    {
+      "path": "crates/hearth-control/tests/service.rs",
+      "sha256": "0afaf3fa8ea6c82698a482ccaca49b2aeab6d2b7353903d764ae18f9b3c0e155"
+    },
+    {
+      "path": "crates/hearth-control/tests/ssh_certs.rs",
+      "sha256": "44a534f0c7807123a0bf7245921b8f1fef95d4b3f00b79d4e7e1ae4c40bc9235"
+    },
+    {
+      "path": "crates/hearth-control/tests/ssh_duplex.rs",
+      "sha256": "852f28db4cf7730e8922f696524578b0d7c1eed3619dd11314b11dedfe16c0d9"
+    },
+    {
+      "path": "crates/hearth-control/tests/subagents.rs",
+      "sha256": "4dab2fd0f574781247c8e7bdce158f3c50e613ffbb2a8c2c2855e6fb85db75a0"
+    },
+    {
+      "path": "crates/hearth-control/tests/tasks.rs",
+      "sha256": "4014bbb94556fa19502213c55ca73fd0645cdffbdf34bb8e6f245c8faeec77c8"
+    },
+    {
+      "path": "crates/hearth-control/tests/teammates.rs",
+      "sha256": "9b9dee041d9127a8b7786223f41cbbe938800a78041ed85ba3e431503e63f6a0"
+    },
+    {
+      "path": "crates/hearth-control/tests/thread_tools.rs",
+      "sha256": "28b1e454083c0702de20d4efc0557dabca1f2f98fb87b4f921ed850b47e89b61"
+    },
+    {
+      "path": "crates/hearth-control/tests/threads.rs",
+      "sha256": "b2c0158e2241cc9c05992ef0d22fb793f774ee155bc8951585a22235318fc2f1"
+    },
+    {
+      "path": "crates/hearth-control/tests/tunnel.rs",
+      "sha256": "ccd2de3c48e894dfc4fa4ee544671a05a950536c747335554ea5344a501360f8"
+    },
+    {
+      "path": "crates/hearth-control/tests/warfare.rs",
+      "sha256": "83303027f0d96f64b9f2d69e897f09cb7f2abf2156e75d75cb4dde95c00e9675"
+    },
+    {
+      "path": "crates/hearth-control/tests/web_auth.rs",
+      "sha256": "69c6ceadedceff1475a5b02b745c0000c666773ddc991f001f6b88d0badeddde"
+    },
+    {
+      "path": "crates/hearth-guest-session/Cargo.toml",
+      "sha256": "ce1b9b1c1b2a1e3949915cb9f6babaac1316a40e5b2c82c7c23a301e9c12fe04"
+    },
+    {
+      "path": "crates/hearth-guest-session/README.md",
+      "sha256": "0f161eb64728abbb960c27c3a47831b0d764af42197dd75d9f38d96ff9ad5821"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/bin/fixture/acp.rs",
+      "sha256": "07a272503b00598b7ac860a38f47248c249aab61342e1bb8dcbc8f28da3243d9"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/bin/fixture/http.rs",
+      "sha256": "c897555dccd735779b885aa3fbe0b54761dd675bfffa36d17796ba7a4fec3207"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/bin/hearth-guest-fixture.rs",
+      "sha256": "1024beb3561247c1f5373f331530f8474692654af7283ddb063ca5fa3169630a"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/bin/hearth-guest-launcher.rs",
+      "sha256": "ac88bb12fa3baefd406d8b6bd83ea625fd380453b1bc942bfe0f9dea3fc49301"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/bin/hearth-managed-native-fixture.rs",
+      "sha256": "9232354990cfd14d17d335a5f3d0f7d0e993c95e91cc9fc0e4e6dac343ee4e88"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/bootstrap.rs",
+      "sha256": "248d503ac2e2dff494e8ff6451801c3982a0e238648e97c38e1a2eeb833fee70"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/bundle.rs",
+      "sha256": "335e698f4880d31fb747d69a97a7851b954b711bb163cb5edec10c8da961c163"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/bundle_verify.rs",
+      "sha256": "b55e839c040879667f33bea9db062b0d1f0b56f0fa91399afaf6ba9e642c8f36"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/http_metadata.rs",
+      "sha256": "8e5eb317125ef0b0ac8512616ac779a1d2c8c57e21ff31adfe0f31306bf2ec42"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/launcher.rs",
+      "sha256": "5af5a4719c711d8d13134bde0c73e3619ebaaef34fe52122c47978f6fb25d2cb"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/launcher_types.rs",
+      "sha256": "d22e08a384db9afde2cafcd568c563d0b73b3372e337595a925171370dea74e1"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/lease.rs",
+      "sha256": "477a9a9f796de69439266de26b97548afe41ae3a61aa83ee43912acd8f67c9a4"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/lib.rs",
+      "sha256": "6cfeae441d78c90e7a72ce4d9be6885b178d7b6e8131eeecd70912f62bf9823e"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/lifecycle_store.rs",
+      "sha256": "f8a44723cc4676cfb3da436f21c3eeb96ca6c10a47da9de9f6908b0734d44568"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/native_gateway.rs",
+      "sha256": "5b03ed0520050de68466d17f125227dfe29e1cadb7d14343eb6f04c0c77f1470"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/native_mount.rs",
+      "sha256": "d16af67a3294783b4bf99d8e0555db3e805428b32384ac8d295192c90efe383c"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/notify.rs",
+      "sha256": "319640900cb7da31a8ee05aa72ffed2967dcc5562a360997135a32c5f42f3b7f"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/receipt.rs",
+      "sha256": "c90103bd3b9bec9d0559311483880b0d88ee956cd60db64b9f25fdfbc177c934"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/relay.rs",
+      "sha256": "5b697f114df88f59931fbef1f1257c211128842bd3469e997b44c4ef3d4e6aee"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/root_receipts.rs",
+      "sha256": "302fb1325e33d11bd21acbc74ca19ee9fc3ac4b5d132544f6026aa9bed0262c5"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/rootfs.rs",
+      "sha256": "cc258677b856e9b291d7fe7858165194240916e8202aaaa7218cfb1d57ec200a"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/service.rs",
+      "sha256": "d6237ff01cfff88e843ed3e9ee437c31a31d982d6ebb909c60a0e3f1adeba233"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/supervisor.rs",
+      "sha256": "84b8c1318b7112f318566f2b534021f0c056dfacbecbbe7a5dd55feefb437803"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/systemd.rs",
+      "sha256": "d62a99a7dfc0bc461c5aab88b16ea6209923cf2d6644d90e7faf928c5b0a35f0"
+    },
+    {
+      "path": "crates/hearth-guest-session/src/types.rs",
+      "sha256": "97ba61c9de5aefda5affc18c36ed180b90ddcd96172b24295a6250e1240403c7"
+    },
+    {
+      "path": "crates/hearth-guest-session/tests/bundle.rs",
+      "sha256": "93622a66e1d8d032c13e7a9d25e90e7bab523059e5788311be5d2affafa2802d"
+    },
+    {
+      "path": "crates/hearth-guest-session/tests/bundle_state.rs",
+      "sha256": "dda6e484bd63c6426c537c3e18b6a5dc362a3235704e6bb6774c1299534176e6"
+    },
+    {
+      "path": "crates/hearth-guest-session/tests/bundle_tree.rs",
+      "sha256": "a2d6bffb92400f5483d7863605534c723b2bcfe8d43c4f274ce5ff360f4eaa6e"
+    },
+    {
+      "path": "crates/hearth-guest-session/tests/fixture_acp.rs",
+      "sha256": "74055e9514b28bfaad6ae2b6275a19640e9ba2bf39da0bbf9a3dd63e754eb8a2"
+    },
+    {
+      "path": "crates/hearth-guest-session/tests/gateway_receipts.rs",
+      "sha256": "8be0ad78d195383e3d85b52daa0c9da172e1864ce6afd497593ec29e16c350d4"
+    },
+    {
+      "path": "crates/hearth-guest-session/tests/http_metadata.rs",
+      "sha256": "06a8379eacf138975c10cd0ee703e72120c3817ec8a2676dae7e40e6e27ba301"
+    },
+    {
+      "path": "crates/hearth-guest-session/tests/layout.rs",
+      "sha256": "70569f558283e8182ed40afa333cc6b766b08d5293e66c3b74df8962bfbed273"
+    },
+    {
+      "path": "crates/hearth-guest-session/tests/lease.rs",
+      "sha256": "9c22488f1d196f8b63637b91835ef3a4b921c397b896f43a71aa9e23ab9d3365"
+    },
+    {
+      "path": "crates/hearth-guest-session/tests/managed/http.rs",
+      "sha256": "133212e7f215bbd0634de3fd63d05cbb1e8ecd2cb8f1d7bb02e407004f794f2c"
+    },
+    {
+      "path": "crates/hearth-guest-session/tests/managed/native.rs",
+      "sha256": "d345a3f23522314693cc2d09757a2bac00a5359ab4c0a3ee606f016c20cf7e7c"
+    },
+    {
+      "path": "crates/hearth-guest-session/tests/managed/receipts.rs",
+      "sha256": "04afc94c846b5e2709666df23a94253ace5294db228c4b80bbdbb73df5460b7b"
+    },
+    {
+      "path": "crates/hearth-guest-session/tests/managed.rs",
+      "sha256": "1a8f936fd248fb738f09a7bc64817d89d64d187ca8341c9fd7c4e5a24fac7c04"
+    },
+    {
+      "path": "crates/hearth-guest-session/tests/receipt_support/mod.rs",
+      "sha256": "d215ee0e61e91f1dac1d4afe2047759c985090b8b36be586ae71ba24408cc341"
+    },
+    {
+      "path": "crates/hearth-guest-session/tests/receipts.rs",
+      "sha256": "7a6f34869788e0922b9f8ecd75e6c30de2753d20446d4407db2533c3b28692b6"
+    },
+    {
+      "path": "crates/hearth-host/Cargo.toml",
+      "sha256": "2f1fbfbcfff5f71c74e5f3fc512640b8419361ea18c23dfec8860769dc25c513"
+    },
+    {
+      "path": "crates/hearth-host/src/bin/hearth-fs-worker.rs",
+      "sha256": "80fbd3de7bf8b29dbd8dfc36720983a21e65697abdec54416e9e637d4474fb84"
+    },
+    {
+      "path": "crates/hearth-host/src/cert.rs",
+      "sha256": "ee06dac76f6f2157eb94b9628099676e7fd1604297c79041f0f3652eeb9d1a5b"
+    },
+    {
+      "path": "crates/hearth-host/src/error.rs",
+      "sha256": "b2501668264bdf1251baaba463074c9e66c913458396556f6dea908a5e78c0b1"
+    },
+    {
+      "path": "crates/hearth-host/src/filesystem/mod.rs",
+      "sha256": "8182afa711cffba2e920c401ac458a4846f9721ec5b02959426104ee6bb660ec"
+    },
+    {
+      "path": "crates/hearth-host/src/filesystem/worker.rs",
+      "sha256": "3661c8868695a30de27a9a06128b80127cee7f08d4186884eb778e895e48368b"
+    },
+    {
+      "path": "crates/hearth-host/src/firecracker.rs",
+      "sha256": "9061fd5dc287376d93073a46f8476dc3a6fc444a7c9f57c829a4a069a67e29ce"
+    },
+    {
+      "path": "crates/hearth-host/src/host/accounts.rs",
+      "sha256": "f9c8018af7691562db2997681c1e411c5c96e64a8d6920381507f1fd47ee41f6"
+    },
+    {
+      "path": "crates/hearth-host/src/host/cleanup.rs",
+      "sha256": "c516aa358ae847d4c9e8ed9157075dbe8f144c657d586a062a6787722be6a4e2"
+    },
+    {
+      "path": "crates/hearth-host/src/host/filesystem.rs",
+      "sha256": "cf8dfda62248a7ce2a99f6041f03dc4a165070824192e4fccdae41e29eeb831e"
+    },
+    {
+      "path": "crates/hearth-host/src/host/jail.rs",
+      "sha256": "bfc8da7a8269f3fc6d7d95711c29a0653d086b86b4ee7bd4d85ef9bfa335af01"
+    },
+    {
+      "path": "crates/hearth-host/src/host/network.rs",
+      "sha256": "d34353c3d5d55d4c55b8a681929ceb7a86147d488b52bd5626fd87f32a443468"
+    },
+    {
+      "path": "crates/hearth-host/src/host/recovery.rs",
+      "sha256": "0c8ee5c8856bec740ea369996df8a38827785f9e7571cfe5e92f3861ad0ce0e3"
+    },
+    {
+      "path": "crates/hearth-host/src/host.rs",
+      "sha256": "a5d87264c93cc94a8fcdaebc01c2c6b8e7a9c2e8ab00a64794f4f5712cc43f91"
+    },
+    {
+      "path": "crates/hearth-host/src/jail.rs",
+      "sha256": "54a2ae233101ea027e23bd18acd28c1545f3bfd0f09464931a9753740a7c556b"
+    },
+    {
+      "path": "crates/hearth-host/src/lib.rs",
+      "sha256": "9c387ef0845ac0d3bae22a7f951dfd31af26877c5c5ef4538b5fbdc6371c9fe8"
+    },
+    {
+      "path": "crates/hearth-host/src/main.rs",
+      "sha256": "3ab4efa8080b612741ed7137627a23924dafd0649d430c0196417530610a29a4"
+    },
+    {
+      "path": "crates/hearth-host/src/model.rs",
+      "sha256": "354b3977ddf1d18cc9c05031c7206afdec2b8f3b011c8c664b84219f3862d879"
+    },
+    {
+      "path": "crates/hearth-host/src/names.rs",
+      "sha256": "ecaac9050b93c05acb7bfe62c62f888cf5fb4e6eb5d699c2b1af9a00495da8ba"
+    },
+    {
+      "path": "crates/hearth-host/src/net.rs",
+      "sha256": "15ec70a088008b4607c1d47053072284cbe9a9199cc8f0dce3fa336c1ba2650b"
+    },
+    {
+      "path": "crates/hearth-host/src/rpc.rs",
+      "sha256": "69d77b9b246af4624ab5e4a2888acf7485f67da89de6cb5016864392d6eb87e2"
+    },
+    {
+      "path": "crates/hearth-host/src/store.rs",
+      "sha256": "5007ba60cba52a8334056af2396b023321fe56d39e2dd38e3261959b8ae522d2"
+    },
+    {
+      "path": "crates/hearth-host/src/sys/fake.rs",
+      "sha256": "fd91808bb54c87b62a6886003d2bb694cf6e43798279b57c50bcba15e6dfa009"
+    },
+    {
+      "path": "crates/hearth-host/src/sys/filesystem.rs",
+      "sha256": "ec4c259a4de36719379002782d3f0c129510f44f4cdd4ff67395780e8eb6ed11"
+    },
+    {
+      "path": "crates/hearth-host/src/sys/jail.rs",
+      "sha256": "a997ed3ce50a8308c3f595ce9edec58ad465d13c92efcb10a3f00930b6cb2594"
+    },
+    {
+      "path": "crates/hearth-host/src/sys/mod.rs",
+      "sha256": "fdfce1d6c3d0da00b7827e086a9f851233516f4b65482e6aa5f91802dee14714"
+    },
+    {
+      "path": "crates/hearth-host/src/sys/real.rs",
+      "sha256": "303077b8453a20f11e24f8f2ae975fa9861831f1455fe36db6c9aade6553c906"
+    },
+    {
+      "path": "crates/hearth-host/tests/accounts.rs",
+      "sha256": "be139701b0f533b8c96784b3d80191f5c1e14d1e92d35c0dc09a408fafa9947f"
+    },
+    {
+      "path": "crates/hearth-host/tests/accounts_recovery.rs",
+      "sha256": "82c8b99c474523460baa6df28b6e4835dc0d2c8e8dc50ffef140da25e60e6918"
+    },
+    {
+      "path": "crates/hearth-host/tests/cert_and_rpc.rs",
+      "sha256": "7608f0f4557b9274ebb839f6c3aac343577abe595797caa0f82c9c879f414eb1"
+    },
+    {
+      "path": "crates/hearth-host/tests/common/mod.rs",
+      "sha256": "935371256eb20b4ef020404d4b9899a5595bf748bfbeebba9a2734e4189df5e2"
+    },
+    {
+      "path": "crates/hearth-host/tests/create_failure.rs",
+      "sha256": "ca760368dd58cadbba062e99325f36e01b42ec1050796863475c4994f3384d0e"
+    },
+    {
+      "path": "crates/hearth-host/tests/filesystem_isolation.rs",
+      "sha256": "3bcaa1c1f62f844e5fb1a817e6982020a749068f68248cd8c4e80c7786c84db0"
+    },
+    {
+      "path": "crates/hearth-host/tests/filesystem_recovery.rs",
+      "sha256": "9dff33072caf069628127da8fa04550deaa8bba601a5b98b69f5a48d184885b8"
+    },
+    {
+      "path": "crates/hearth-host/tests/jailed_launch.rs",
+      "sha256": "78721a7d2ea9c03ce29aca6dafe68a4518c3ea25e9a3b0dad2138236d34de3e0"
+    },
+    {
+      "path": "crates/hearth-host/tests/lifecycle.rs",
+      "sha256": "ecf33767b651bb2ef51ddfb86f4029cc3207366e068764ebb6e28a8171dd63f8"
+    },
+    {
+      "path": "crates/hearth-host/tests/lifecycle_recovery.rs",
+      "sha256": "8221cd367ab465c6123702ffb707035b21ba9fe0b4701a9d12ffa1ba5baa45eb"
+    },
+    {
+      "path": "crates/hearth-host/tests/net_and_config.rs",
+      "sha256": "ea482f64466786122dd25beeb021d12f638a68a9961ef438847da0d9dc0d8b0e"
+    },
+    {
+      "path": "crates/hearth-host/tests/network_isolation.rs",
+      "sha256": "996359706029886aee197ca5c152f2ae2b2ddef40e97385da59c1409b45e159e"
+    },
+    {
+      "path": "crates/hearth-host/tests/stop_deadline.rs",
+      "sha256": "663c3c6316a4248d64ccbe8a103d6d05d5e2f7c2dd3dba7417719a4c08990c9d"
+    },
+    {
+      "path": "crates/hearth-optchat/Cargo.toml",
+      "sha256": "f12ebacce3e3b6e1c2688b4eeb15d7764d9b617143c636c0948b4fd1058aaacf"
+    },
+    {
+      "path": "crates/hearth-optchat/src/lib.rs",
+      "sha256": "ec2f80528377a2d9528939fa286e12832e4c9bc095f73082f4082bcef11a3a34"
+    },
+    {
+      "path": "crates/hearth-optchat/src/prompts.rs",
+      "sha256": "9158185caf61359f786fe24257170896741f27d2ed09a3fa1ecef778f9e504da"
+    },
+    {
+      "path": "crates/hearth-optchat/tests/common/mod.rs",
+      "sha256": "7f1922513c66586dcb27e13814e897690aec0aa4aebd9dd3548eb2f0de87291c"
+    },
+    {
+      "path": "crates/hearth-optchat/tests/conformance.rs",
+      "sha256": "f32fb7b18ab6445ed082c58b6f0b7d87d9e029410bcdae05764f3b2fbee7dd95"
+    },
+    {
+      "path": "crates/hearth-optchat/tests/fixtures/optchat.v1.conformance.json",
+      "sha256": "ad7e45fc8263204288f65bf0a4dd4ea81ddf7f1ca86b60af713bdc3f1006e2e1"
+    },
+    {
+      "path": "crates/hearth-optchat/tests/fixtures/optchat.v1.json",
+      "sha256": "882b5639da1463a23d787564df47917244d9f6af24ec7fe91eb5bcdfcce07841"
+    },
+    {
+      "path": "crates/hearth-optchat/tests/persisted_view.rs",
+      "sha256": "f88ec6006c94bc2785c343368dac5e1ec6dea633b61ae1548e6b12455af1e5af"
+    },
+    {
+      "path": "crates/hearth-optchat/tests/prefix.rs",
+      "sha256": "4b59304d720193fd5134d4d427ec3496995b40acf18a9c19d2ffc8d0f4472667"
+    },
+    {
+      "path": "crates/hearth-optchat/tests/tree.rs",
+      "sha256": "8627058e15c4c1a7d6542af9dc7aa5aa1fa871781e38fd72c23c4d62feb67cba"
+    },
+    {
+      "path": "crates/hearth-provider-registry/Cargo.toml",
+      "sha256": "7b3d56404b69edec0abac093a455d24d99db7ec620fdd770b78287c767cd6390"
+    },
+    {
+      "path": "crates/hearth-provider-registry/src/lib.rs",
+      "sha256": "9f3ae27b54c7dabeb9ee2279766babdb49848c952774cea39944272cf7af8c14"
+    },
+    {
+      "path": "crates/hearth-provider-registry/src/native.rs",
+      "sha256": "565589be9d4d53eacdd60a5feab9899393e28f665e0d3fa245072ea531fa2d43"
+    },
+    {
+      "path": "crates/hearth-provider-registry/tests/native_installations.rs",
+      "sha256": "d49003ac950569a65240828269050b2d03a5dab524ab95f22c1213b79ae63ae4"
+    },
+    {
+      "path": "crates/hearth-provider-registry/tests/selection.rs",
+      "sha256": "5604932841eb3a6ee31c783f0c9b84dfbdc75d19116e409663b6db54439dc649"
+    },
+    {
+      "path": "crates/hearth-testmodel/Cargo.toml",
+      "sha256": "c01bc1098dab4dbde90a4c978ae546b32c6170fc9e1bb540d8161c865bf58eb8"
+    },
+    {
+      "path": "crates/hearth-testmodel/src/lib.rs",
+      "sha256": "64f7396fe7c32088148702e8085aa8b736f208777b1a40c5df93997cc955a803"
+    },
+    {
+      "path": "crates/hearth-testmodel/src/main.rs",
+      "sha256": "8f88369957e29b963c5c4eaa7947535f93f6152579a709bc1eca325dbaa4781a"
+    },
+    {
+      "path": "crates/hearth-testmodel/tests/agent_loop.rs",
+      "sha256": "182a880035eaee0d107ac1ac19bb770f7ca90d83b139ead9b9d66e0ca8e3a670"
+    },
+    {
+      "path": "crates/hearth-testmodel/tests/wire.rs",
+      "sha256": "ce4408d1a3b1c9120f278049c0d9ead360af7c75ca08195ffa81bc4c4416803f"
+    }
+  ],
+  "root": "/Users/cno/hearth"
+}

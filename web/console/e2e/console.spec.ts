@@ -10,7 +10,7 @@ import { ALICE, BOB, BOOT, PASSWORD, check, newContext, openSidebar, signIn } fr
 
 test.skip(!PASSWORD, "run through scripts/smoke-console.sh");
 
-const row = (page: Page, name: string) => page.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) });
+
 
 test("the done-means flow", async ({ browser, playwright }) => {
   const machine = `dev-${test.info().project.name}`;
@@ -37,7 +37,19 @@ test("the done-means flow", async ({ browser, playwright }) => {
   await expect(alice).toHaveURL(machineUrl);
 
   await alice.getByRole("button", { name: "Start", exact: true }).click();
-  await expect(alice.locator(".facts").getByText("Running")).toBeVisible({ timeout: BOOT });
+  await expect(alice.getByRole("status", { name: "Machine state" }).getByText("Running")).toBeVisible({ timeout: BOOT });
+
+  // --- she logs in as herself; sudo is the owner's explicit grant ------------
+  const connect = alice.getByRole("region", { name: "Connect" });
+  await expect(connect.locator("code", { hasText: /^alice$/ }), "the login is hers, not root").toBeVisible();
+  await expect(connect.getByRole("link", { name: "Open in VS Code" })).toHaveAttribute("href", /\/home\/alice$/);
+  const aliceRow = alice.getByRole("region", { name: "Accounts" }).getByRole("row").filter({ hasText: "alice" });
+  await expect(aliceRow).toContainText("active");
+  const sudo = aliceRow.getByRole("checkbox", { name: "Sudo for alice" });
+  await expect(sudo, "no sudo until the owner grants it").not.toBeChecked();
+  // Checked state comes back from the server; the assertion below awaits it.
+  await sudo.click();
+  await expect(sudo).toBeChecked();
   await check(alice, "machine-detail");
 
   // --- alice shares it with bob, then stops it so bob can start it ---------
@@ -51,7 +63,7 @@ test("the done-means flow", async ({ browser, playwright }) => {
   await share.getByRole("button", { name: "Done" }).click();
 
   await alice.getByRole("button", { name: "Stop", exact: true }).click();
-  await expect(alice.locator(".facts").getByText("Stopped")).toBeVisible({ timeout: BOOT });
+  await expect(alice.getByRole("status", { name: "Machine state" }).getByText("Stopped")).toBeVisible({ timeout: BOOT });
 
   // --- bob, in his own browser, sees it and starts it ----------------------
   const bobContext = await newContext(browser);
@@ -61,10 +73,14 @@ test("the done-means flow", async ({ browser, playwright }) => {
   await expect(bob.locator(".facts").getByText("editor")).toBeVisible();
   await expect(bob.getByRole("button", { name: "Share" }), "an editor cannot share").toHaveCount(0);
   await bob.getByRole("button", { name: "Start", exact: true }).click();
-  await expect(bob.locator(".facts").getByText("Running")).toBeVisible({ timeout: BOOT });
+  await expect(bob.getByRole("status", { name: "Machine state" }).getByText("Running")).toBeVisible({ timeout: BOOT });
+  const accounts = bob.getByRole("region", { name: "Accounts" });
+  await expect(accounts.getByRole("row").filter({ hasText: "bob" }), "bob's account was written at his start").toContainText("active");
+  await expect(accounts.getByRole("row").filter({ hasText: "alice" }), "alice's grant applied at that start").toContainText("yes");
+  await expect(accounts.getByRole("checkbox"), "only the owner changes sudo").toHaveCount(0);
   await check(bob, "bob-machine-detail");
   await bob.goto("/machines/acme");
-  await expect(row(bob, machine)).toBeVisible();
+  await expect(bob.getByRole("article", { name: machine, exact: true })).toBeVisible();
 
   // --- alice revokes; bob's open page loses it without a reload -------------
   await alice.reload();
@@ -72,7 +88,7 @@ test("the done-means flow", async ({ browser, playwright }) => {
   await alice.getByRole("dialog", { name: `Share ${machine}` }).getByRole("button", { name: `Revoke ${BOB}` }).click();
   await expect(alice.getByRole("dialog").getByText(BOB)).toHaveCount(0);
   await alice.getByRole("dialog").getByRole("button", { name: "Done" }).click();
-  await expect(row(bob, machine), "the list polls and drops the machine").toHaveCount(0, { timeout: 30_000 });
+  await expect(bob.getByRole("article", { name: machine, exact: true }), "the list polls and drops the machine").toHaveCount(0, { timeout: 30_000 });
   await check(bob, "bob-machines-after-revoke");
   await bobContext.close();
 
@@ -83,6 +99,7 @@ test("the done-means flow", async ({ browser, playwright }) => {
     [ALICE, "machine.create"],
     [ALICE, "machine.start"],
     [ALICE, "machine.share"],
+    [ALICE, "machine.configure"],
     [ALICE, "machine.stop"],
     [BOB, "machine.start"],
   ]) {
@@ -111,7 +128,7 @@ test("the done-means flow", async ({ browser, playwright }) => {
   await expect(remove.getByRole("button", { name: "Delete machine" })).toBeDisabled();
   await remove.getByRole("button", { name: "Cancel" }).click();
   await alice.getByRole("button", { name: "Stop", exact: true }).click();
-  await expect(alice.locator(".facts").getByText("Stopped")).toBeVisible({ timeout: BOOT });
+  await expect(alice.getByRole("status", { name: "Machine state" }).getByText("Stopped")).toBeVisible({ timeout: BOOT });
   await alice.getByRole("button", { name: "Delete…" }).click();
   await remove.getByLabel(`Type ${machine} to confirm`).fill(machine);
   await check(alice, "delete-dialog");
@@ -159,9 +176,9 @@ async function api(page: Page, method: "GET" | "POST" | "PUT", path: string, bod
 
 // The Threads plan's browser step: alice starts a thread from the console;
 // in `ask` mode the agent's command waits; bob, an editor in his own
-// browser, sees it, approves it, and watches it run. The scripted model
+// browser, watches it but cannot steer. Alice approves. The scripted model
 // (scripts/smoke-console.sh) answers each project's run the same way.
-test("a thread from the browser, approved by someone else", async ({ browser }) => {
+test("only the starter approves a thread while other editors watch", async ({ browser }) => {
   const machine = `agent-${test.info().project.name}`;
   const aliceContext = await newContext(browser);
   const alice = await signIn(aliceContext, ALICE);
@@ -186,13 +203,17 @@ test("a thread from the browser, approved by someone else", async ({ browser }) 
   await expect(asks.getByLabel("What it would run")).toHaveText("echo hello-from-the-agent");
   await expect(alice.getByRole("textbox", { name: "Message" })).toHaveCount(0);
 
-  // Bob approves from his own browser.
+  // Bob can watch and cancel, but cannot authorize work as Alice.
   const bobContext = await newContext(browser);
   const bob = await signIn(bobContext, BOB);
   await bob.goto(threadUrl);
   const bobCall = bob.getByRole("listitem").filter({ hasText: "echo hello-from-the-agent" });
   await expect(bobCall.getByText("waits for approval")).toBeVisible();
-  await bob.getByRole("region", { name: "Run bash?" }).getByRole("button", { name: "Approve" }).click();
+  await expect(bob.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+  await expect(bob.getByRole("button", { name: "Deny", exact: true })).toHaveCount(0);
+  await expect(bob.getByRole("textbox", { name: "Message" })).toHaveCount(0);
+  await expect(bob.getByRole("button", { name: "Stop", exact: true })).toBeEnabled();
+  await asks.getByRole("button", { name: "Approve", exact: true }).click();
   // The first call wakes the machine; then the answer and the end of the turn.
   await expect(bob.getByText("said hello from the machine")).toBeVisible({ timeout: BOOT });
   await expect(bob.locator(".chat-meta")).toContainText("Idle");

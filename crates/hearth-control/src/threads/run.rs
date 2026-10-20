@@ -1,6 +1,8 @@
 //! A run: the loop of model calls and tool calls until an answer, and how
 //! it ends (answer, memory and release in one transaction).
 
+use hearth_agent_transport::{FILTERED_RESPONSE_MARKER, OutputStop};
+
 use super::*;
 
 impl Threads {
@@ -10,9 +12,26 @@ impl Threads {
         cancelled: &mut watch::Receiver<Option<Principal>>,
     ) -> Result<Ending> {
         let thread = self.thread(id).await?;
+        self.checked_binding(&thread)?;
+        if matches!(thread.provider.as_str(), "codex" | "claude_agent") {
+            return self.drive_native(&thread, cancelled).await;
+        }
+        if thread.provider != "builtin" {
+            return self.drive_external(&thread, cancelled).await;
+        }
+        if let Some(reason) = thread.execution_block_reason() {
+            return Ok(Ending::ExecutionBlocked(reason));
+        }
         let Some(run) = self.open_run(id).await? else {
             return Ok(Ending::Nothing);
         };
+        if run
+            .events
+            .iter()
+            .any(|event| event.payload["reconciliation_required"] == true)
+        {
+            return Ok(Ending::Failed(RECONCILIATION.into()));
+        }
         let user = thread.started_by;
         let model = self.inner.models.get(&thread.model).ok_or_else(|| {
             Error::Invalid(format!("model {} is no longer configured", thread.model))
@@ -30,6 +49,8 @@ impl Threads {
                 if let Some(ending) = self.summarize(&thread, user, &mut tree, cancelled).await? {
                     return Ok(ending);
                 }
+                // A23: private provider state only matters inside its run.
+                self.clear_provider_state(id).await?;
                 let view = render(&tree)?;
                 self.append(
                     id,
@@ -50,10 +71,18 @@ impl Threads {
         };
         // The memory does not change during a run, so this is the view the
         // run started with, byte for byte.
-        let view = render(&tree)?;
+        let (view, view_blocks) = render_blocks(&tree)?;
         let specs = self.specs();
         let definitions = tools::definitions(&specs);
         loop {
+            let client = self.inner.pool.get().await?;
+            if let Some(by) = requested_cancel(&**client, id)
+                .await?
+                .or_else(|| cancelled.borrow().clone())
+            {
+                return Ok(Ending::Cancelled(Some(by)));
+            }
+            drop(client);
             if let Some(ending) = self
                 .resolve_calls(&thread, started_seq, &specs, cancelled)
                 .await?
@@ -74,6 +103,16 @@ impl Threads {
                 && last.kind == "assistant.message"
                 && reply_calls(&last.payload).is_empty()
             {
+                // Recovered after journaling an empty cut-off or filtered reply.
+                let empty = last.payload["text"]
+                    .as_str()
+                    .is_none_or(|t| t.trim().is_empty());
+                if empty && last.payload["truncated"] == true {
+                    return Ok(Ending::Failed(CUT_OFF_EMPTY.into()));
+                }
+                if empty && last.payload["filtered"] == true {
+                    return Ok(Ending::Failed(FILTERED_EMPTY.into()));
+                }
                 // The model answered; the thread's verify command decides.
                 let Some(command) = thread.verify.clone() else {
                     self.snapshot_after_run(&thread, started_seq, cancelled)
@@ -109,6 +148,19 @@ impl Threads {
                         }
                         continue;
                     }
+                    Verified::ReconciliationRequired(output) => {
+                        self.append(
+                            id,
+                            &Principal::System,
+                            "verify.failed",
+                            json!({
+                                "command": command, "exit": null, "output": output,
+                                "reconciliation_required": true,
+                            }),
+                        )
+                        .await?;
+                        return Ok(Ending::Failed(RECONCILIATION.into()));
+                    }
                     Verified::Cancelled(by) => return Ok(Ending::Cancelled(by)),
                     Verified::AccessLost(why) => return Ok(Ending::AccessLost(why)),
                 }
@@ -128,22 +180,31 @@ impl Threads {
             }
             let mut messages = vec![
                 ChatMessage::text(ChatRole::System, thread.system()),
-                ChatMessage::text(ChatRole::User, format!("{view}\n\n{}", run.text)),
+                ChatMessage::text(ChatRole::User, format!("{view}\n\n{}", run.text))
+                    .with_cache_blocks(view_blocks.clone()),
             ];
-            messages.extend(run_messages(&run.events));
+            let state = self.provider_state(id, started_seq).await?;
+            messages.extend(run_messages(&run.events, &state));
+            if let Some(progress) = self.progress_context(id).await? {
+                messages.push(ChatMessage::text(ChatRole::User, progress));
+            }
             let call = self
                 .ledger_start(&thread, user, "turn", &thread.model)
                 .await?;
             let publisher = self.clone();
+            let delta_owner = self.run_owner();
             let mut on_delta = move |delta: &str| {
                 publisher.publish(
                     id,
                     Live::Delta {
                         text: delta.to_owned(),
+                        owner: delta_owner.clone(),
                     },
                 );
             };
             let key = format!("thread-{id}:{call}");
+            self.record_context(&thread, call, &model, &messages, &definitions, view.len())
+                .await?;
             let reply = tokio::select! {
                 reply = model.converse(messages, definitions.clone(), &key, &mut on_delta) => reply,
                 by = wait_cancelled(cancelled) => {
@@ -170,6 +231,53 @@ impl Threads {
                     return Ok(Ending::Failed(format!("the model call failed: {error}")));
                 }
             };
+            let mut reply = reply;
+            if let Some(OutputStop::Interrupted(reason)) = &reply.stop {
+                // The provider interrupted the call: nothing it returned is a
+                // reply, so nothing is journaled and none of its calls runs.
+                // What it used is still billed.
+                let error = format!("the provider interrupted the model call ({reason})");
+                self.ledger_finish(
+                    call,
+                    ledger::Outcome::Error,
+                    Some(&reply.usage),
+                    Some(&error),
+                )
+                .await?;
+                self.add_tokens(id, reply.usage.total_tokens).await?;
+                self.friction_now(
+                    &thread,
+                    None,
+                    &Friction {
+                        kind: "model_interrupted",
+                        category: "model",
+                        summary: "the provider interrupted a model call".into(),
+                        detail: reason.clone(),
+                    },
+                )
+                .await;
+                return Ok(Ending::Failed(format!(
+                    "{error}; nothing it returned was used"
+                )));
+            }
+            let filtered = reply.stop == Some(OutputStop::Filtered);
+            if filtered && reply.tool_calls.is_empty() {
+                // Like a cut-off answer: shown as partial, never as whole.
+                if reply.text.trim().is_empty() {
+                    self.record_reply(&thread, started_seq, call, reply).await?;
+                    return Ok(Ending::Failed(FILTERED_EMPTY.into()));
+                }
+                reply.text.push_str(FILTERED_RESPONSE_MARKER);
+            }
+            if reply.truncated && reply.tool_calls.is_empty() {
+                // A25: a cut-off answer must not pass as a complete one. The
+                // reply is still journaled, so its usage is billed.
+                if reply.text.trim().is_empty() {
+                    self.record_reply(&thread, started_seq, call, reply).await?;
+                    return Ok(Ending::Failed(CUT_OFF_EMPTY.into()));
+                }
+                reply.text.push_str(TRUNCATED_MARKER);
+            }
             if reply.tool_calls.is_empty() && thread.verify.is_none() {
                 // Done: answer, memory and end in one transaction.
                 self.snapshot_after_run(&thread, started_seq, cancelled)
@@ -205,13 +313,28 @@ impl Threads {
             json!({
                 "text": reply.text,
                 "truncated": reply.truncated,
+                "filtered": reply.stop == Some(OutputStop::Filtered),
                 "tool_calls": reply.tool_calls.iter().map(|c| json!({
                     "id": c.id, "name": c.name, "arguments": c.arguments,
                 })).collect::<Vec<_>>(),
                 "usage": usage_json(&reply.usage),
+                "model_call": call,
             }),
         )
         .await?;
+        // A23: the reasoning items go beside the journal, never into it.
+        if !reply.reasoning.is_empty() {
+            let items = serde_json::to_value(&reply.reasoning)
+                .map_err(|e| Error::Internal(format!("provider state: {e}")))?;
+            // Over the bound, the run continues without replay, as before A23.
+            if items.to_string().len() <= PROVIDER_STATE_BYTES {
+                tx.execute(
+                    "INSERT INTO thread_provider_state (thread_id, seq, items) VALUES ($1, $2, $3)",
+                    &[&thread.id, &event.seq, &items],
+                )
+                .await?;
+            }
+        }
         for (position, c) in reply.tool_calls.iter().enumerate() {
             let class = specs
                 .iter()
@@ -250,10 +373,28 @@ impl Threads {
         reply: Option<(i64, crate::models::Reply)>,
         verified: Option<(String, String)>,
     ) -> Result<Ending> {
+        thread.require_workspace()?;
         let id = thread.id;
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
         lock(&*tx, id).await?;
+        if let Some(by) = requested_cancel(&*tx, id).await? {
+            // The provider may already have returned usage even when the
+            // person's cancellation wins publication of its final answer.
+            if let Some((call, reply)) = &reply {
+                ledger::finish(
+                    &*tx,
+                    *call,
+                    ledger::Outcome::Cancelled,
+                    Some(&reply.usage),
+                    None,
+                )
+                .await?;
+                add_usage(&*tx, id, reply.usage.total_tokens).await?;
+            }
+            tx.commit().await?;
+            return Ok(Ending::Cancelled(Some(by)));
+        }
         let mut published = Vec::new();
         let mut final_text = None;
         if let Some((call, reply)) = &reply {
@@ -268,8 +409,10 @@ impl Threads {
                     json!({
                         "text": reply.text,
                         "truncated": reply.truncated,
+                        "filtered": reply.stop == Some(OutputStop::Filtered),
                         "tool_calls": [],
                         "usage": usage_json(&reply.usage),
+                        "model_call": call,
                     }),
                 )
                 .await?,
@@ -288,14 +431,11 @@ impl Threads {
                 .await?,
             );
         }
+        // From the journal alone, including the answer just written above, so
+        // the log can always be rebuilt from the journal (`rebuild_log`).
         let mut tree = memory::load(&*tx, id, self.inner.limits).await?;
-        let mut entries = memory_entries(&run.text, &run.events);
-        if let Some(text) = &final_text
-            && !text.is_empty()
-        {
-            entries.push(LogEntry::new(MessageKind::Talk, text.clone(), now()));
-        }
-        memory::append(&*tx, id, &mut tree, entries).await?;
+        let turn = events_after(&*tx, id, run.turn_from()).await?;
+        memory::append(&*tx, id, &mut tree, turn_entries(&run.text, run.at, &turn)).await?;
         published
             .push(insert_event(&*tx, id, &Principal::System, "turn.completed", json!({})).await?);
         // A teammate finished what a person asked of it (TM-D10); an agent's
@@ -329,7 +469,7 @@ impl Threads {
                 "UPDATE threads SET state = 'idle', lease_owner = NULL, lease_expires_at = NULL,
                         updated_at = clock_timestamp()
                   WHERE id = $1 AND lease_owner = $2",
-                &[&id, &self.inner.instance],
+                &[&id, &self.run_owner()],
             )
             .await?;
         if released != 1 {
@@ -357,13 +497,16 @@ impl Threads {
         loop {
             let plan = tree.plan(4, &Default::default());
             {
-                let client = self.inner.pool.get().await?;
+                let mut client = self.inner.pool.get().await?;
+                let tx = client.transaction().await?;
+                lock(&*tx, thread.id).await?;
                 for resolved in &plan.verbatim {
-                    memory::save_node(&**client, thread.id, resolved).await?;
+                    memory::save_node(&*tx, thread.id, tree, resolved, None).await?;
                 }
                 if !plan.verbatim.is_empty() {
-                    memory::save_view(&**client, thread.id, tree).await?;
+                    memory::save_view(&*tx, thread.id, tree).await?;
                 }
+                tx.commit().await?;
             }
             let needed = tree.pending() > 0 || tree.view_target().is_some();
             if plan.build.is_empty() || !needed {
@@ -382,6 +525,11 @@ impl Threads {
                 .compressor()
                 .ok_or_else(|| Error::Invalid("no compressor model is configured".into()))?;
             for part in plan.build {
+                // A prior summary in this batch may have spent this thread's
+                // budget (or an ancestor's). Do not admit the next model call.
+                if self.budget_spent(thread.id).await? {
+                    return Ok(Some(Ending::BudgetStopped));
+                }
                 let request = tree
                     .request(part)
                     .ok_or_else(|| Error::Internal(format!("no sources for {part:?}")))?;
@@ -389,14 +537,17 @@ impl Threads {
                     .ledger_start(thread, user, "compress", &compressor.config.name)
                     .await?;
                 let key = format!("thread-{}:{call}", thread.id);
+                self.append_run_event(thread.id, "context.compaction", json!({"state":"started","model_call":call,"scope":"memory_part","source_bytes":request.user.len()})).await?;
                 let mut ignore = |_: &str| {};
                 let reply = tokio::select! {
                     reply = compressor.complete(request.system, &request.user, &key, &mut ignore) => reply,
                     by = wait_cancelled(cancelled) => {
                         self.ledger_finish(call, ledger::Outcome::Cancelled, None, None).await?;
+                        self.append_run_event(thread.id, "context.compaction", json!({"state":"cancelled","model_call":call,"scope":"memory_part"})).await?;
                         return Ok(Some(Ending::Cancelled(by)));
                     }
                 };
+                let fallback = reply.is_err();
                 let resolved = match reply {
                     Ok(reply) => {
                         self.ledger_finish(call, ledger::Outcome::Ok, Some(&reply.usage), None)
@@ -408,6 +559,7 @@ impl Threads {
                     Err(error) => {
                         self.ledger_finish(call, ledger::Outcome::Error, None, Some(&error))
                             .await?;
+                        self.append_run_event(thread.id, "context.compaction", json!({"state":"failed","model_call":call,"scope":"memory_part","error":tools::cut(&error,1500)})).await?;
                         let count = failures.entry(part).or_default();
                         *count += 1;
                         if *count < FALLBACK_AFTER_FAILURES {
@@ -430,9 +582,15 @@ impl Threads {
                         tree.give_up(part)
                     }
                 };
-                let client = self.inner.pool.get().await?;
-                memory::save_node(&**client, thread.id, &resolved).await?;
-                memory::save_view(&**client, thread.id, tree).await?;
+                let mut client = self.inner.pool.get().await?;
+                let tx = client.transaction().await?;
+                lock(&*tx, thread.id).await?;
+                telemetry::require_lease(&*tx, thread.id, &self.run_owner()).await?;
+                memory::save_node(&*tx, thread.id, tree, &resolved, Some(call)).await?;
+                memory::save_view(&*tx, thread.id, tree).await?;
+                let event = insert_event(&*tx, thread.id, &Principal::System, "context.compaction", json!({"state":if fallback {"fallback"} else {"installed"},"model_call":call,"scope":"memory_part","summary_bytes":resolved.node.text.len(),"source_bytes":request.user.len()})).await?;
+                tx.commit().await?;
+                self.publish(thread.id, Live::Event(event));
             }
         }
     }
@@ -441,7 +599,7 @@ impl Threads {
     /// into memory when the run is over, and let go of the thread.
     pub(super) async fn finish(&self, id: Uuid, ending: Ending) -> Result<()> {
         let thread = self.thread(id).await?;
-        let (kind, actor, payload, state) = match &ending {
+        let (kind, actor, mut payload, state) = match &ending {
             Ending::Completed | Ending::WaitingApproval => return Ok(()),
             Ending::CancelledWaiting(by) => (
                 "turn.cancelled",
@@ -455,7 +613,7 @@ impl Threads {
                     .execute(
                         "UPDATE threads SET state = 'idle', lease_owner = NULL, lease_expires_at = NULL
                           WHERE id = $1 AND lease_owner = $2",
-                        &[&id, &self.inner.instance],
+                        &[&id, &self.run_owner()],
                     )
                     .await?;
                 return Ok(());
@@ -500,28 +658,119 @@ impl Threads {
                 json!({"reason": why}),
                 "paused_access",
             ),
+            Ending::ExecutionBlocked(reason) => (
+                "turn.stopped",
+                Principal::System,
+                json!({"reason": reason, "requires_workspace_migration": thread.requires_workspace_migration,
+                    "requires_verify_review": thread.requires_verify_review}),
+                "stopped",
+            ),
         };
+        if thread.execution_block_reason().is_some() {
+            // Such a turn leaves nothing in memory; the journal says so, so
+            // the log stays a function of the journal.
+            payload["memory"] = json!(false);
+        }
         let run = self.open_run(id).await?;
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        let current: String = tx
-            .query_one("SELECT state FROM threads WHERE id = $1 FOR UPDATE", &[&id])
-            .await?
-            .get(0);
+        lock_ancestry(&*tx, id).await?;
+        if matches!(ending, Ending::CancelledWaiting(_))
+            && RUN_OWNER
+                .try_with(|(run_thread, _)| *run_thread != id)
+                .unwrap_or(false)
+        {
+            lock_current_run(&*tx).await?;
+        }
+        let current_row = tx
+            .query_one(
+                "SELECT state, lease_owner FROM threads WHERE id = $1",
+                &[&id],
+            )
+            .await?;
+        let current: String = current_row.get(0);
+        let owner: Option<String> = current_row.get(1);
+        if matches!(ending, Ending::CancelledWaiting(_)) {
+            if let Ok((run_thread, owner)) = RUN_OWNER.try_with(Clone::clone)
+                && run_thread == id
+            {
+                let owns: bool = tx
+                    .query_one(
+                        "SELECT coalesce(lease_owner = $2, false) FROM threads WHERE id = $1",
+                        &[&id, &owner],
+                    )
+                    .await?
+                    .get(0);
+                if !owns {
+                    return Err(Error::Conflict("this paused run lost ownership".into()));
+                }
+            }
+        } else {
+            lock(&*tx, id).await?;
+        }
+        if thread.execution_block_reason().is_some()
+            && !matches!(current.as_str(), "running" | "waiting_approval")
+        {
+            // A concurrent cancellation or recovery already ended this run.
+            return Ok(());
+        }
         if matches!(ending, Ending::CancelledWaiting(_)) && current != "waiting_approval" {
             return Err(Error::Conflict("no turn is running in this thread".into()));
         }
+        // A reply transaction can fail after the provider returned. Close
+        // only this locked generation's open ledger rows before going idle.
+        tx.execute(
+            "UPDATE model_calls SET outcome = 'abandoned', finished_at = clock_timestamp(),
+                    error = 'the turn ended before the model call was settled'
+              WHERE thread_id = $1 AND owner = $2 AND outcome IS NULL",
+            &[&id, &owner],
+        )
+        .await?;
         tx.execute(
             "UPDATE thread_tool_calls SET state = 'cancelled', finished_at = clock_timestamp()
               WHERE thread_id = $1 AND state IN ('proposed', 'pending_approval', 'approved')",
             &[&id],
         )
         .await?;
-        if let Some(run) = &run {
+        let mut uncertain_events = Vec::new();
+        if thread.execution_block_reason().is_some() {
+            let calls = tx
+                .query(
+                    "WITH finished AS (
+                        UPDATE thread_tool_calls SET state = 'uncertain', finished_at = clock_timestamp()
+                         WHERE thread_id = $1 AND state = 'running'
+                         RETURNING call_id, tool, reply_seq, position)
+                     SELECT call_id, tool FROM finished ORDER BY reply_seq, position",
+                    &[&id],
+                )
+                .await?;
+            for call in calls {
+                uncertain_events.push(
+                    insert_event(
+                        &*tx,
+                        id,
+                        &Principal::System,
+                        "tool.result",
+                        json!({
+                            "call_id": call.get::<_, String>(0),
+                            "tool": call.get::<_, String>(1),
+                            "state": "uncertain", "is_error": true, "output": UNCERTAIN,
+                        }),
+                    )
+                    .await?,
+                );
+            }
+        }
+        if let Some(run) = &run
+            && thread.execution_block_reason().is_none()
+        {
             // The person said it, and what the agent did happened: the
             // memory keeps it even without an answer.
+            // From the journal as it stands, uncertain results included: the
+            // agent must know later that their outcome is unknown.
             let mut tree = memory::load(&*tx, id, self.inner.limits).await?;
-            memory::append(&*tx, id, &mut tree, memory_entries(&run.text, &run.events)).await?;
+            let turn = events_after(&*tx, id, run.turn_from()).await?;
+            memory::append(&*tx, id, &mut tree, turn_entries(&run.text, run.at, &turn)).await?;
         }
         let event = insert_event(&*tx, id, &actor, kind, payload).await?;
         // What the starter has to know about (TM-D10).
@@ -560,13 +809,15 @@ impl Threads {
             .await?;
         }
         tx.execute(
-            "UPDATE threads SET state = $3, lease_owner = NULL, lease_expires_at = NULL,
-                    updated_at = clock_timestamp()
-              WHERE id = $1 AND (lease_owner = $2 OR lease_owner IS NULL)",
-            &[&id, &self.inner.instance, &state],
+            "UPDATE threads SET state = $2, lease_owner = NULL, lease_expires_at = NULL,
+                    updated_at = clock_timestamp() WHERE id = $1",
+            &[&id, &state],
         )
         .await?;
         tx.commit().await?;
+        for event in uncertain_events {
+            self.publish(id, Live::Event(event));
+        }
         self.publish(id, Live::Event(event));
         Ok(())
     }
@@ -597,8 +848,12 @@ impl Threads {
     }
 
     pub(super) async fn add_tokens(&self, id: Uuid, tokens: i64) -> Result<()> {
-        let client = self.inner.pool.get().await?;
-        add_usage(&**client, id, tokens).await
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        lock(&*tx, id).await?;
+        add_usage(&*tx, id, tokens).await?;
+        tx.commit().await?;
+        Ok(())
     }
 
     pub(super) async fn ledger_start(
@@ -608,9 +863,11 @@ impl Threads {
         purpose: &str,
         model: &str,
     ) -> Result<i64> {
-        let client = self.inner.pool.get().await?;
-        ledger::start(
-            &**client,
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        lock(&*tx, thread.id).await?;
+        let call = ledger::start(
+            &*tx,
             CallFor {
                 thread: thread.id,
                 team: thread.team_id,
@@ -618,10 +875,47 @@ impl Threads {
                 user,
                 purpose,
                 model,
-                owner: &self.inner.instance,
+                owner: &self.run_owner(),
             },
         )
-        .await
+        .await?;
+        tx.commit().await?;
+        Ok(call)
+    }
+
+    /// The run's private provider state, by the seq of the reply it came with.
+    pub(super) async fn provider_state(
+        &self,
+        id: Uuid,
+        started_seq: i64,
+    ) -> Result<HashMap<i64, Vec<hearth_agent_transport::ReasoningItem>>> {
+        let client = self.inner.pool.get().await?;
+        let rows = client
+            .query(
+                "SELECT seq, items FROM thread_provider_state WHERE thread_id = $1 AND seq > $2",
+                &[&id, &started_seq],
+            )
+            .await?;
+        let mut state = HashMap::new();
+        for row in rows {
+            let items: Value = row.get(1);
+            let items = serde_json::from_value(items)
+                .map_err(|e| Error::Internal(format!("provider state: {e}")))?;
+            state.insert(row.get::<_, i64>(0), items);
+        }
+        Ok(state)
+    }
+
+    /// Drop the thread's private provider state; a new run starts.
+    pub(super) async fn clear_provider_state(&self, id: Uuid) -> Result<()> {
+        let client = self.inner.pool.get().await?;
+        client
+            .execute(
+                "DELETE FROM thread_provider_state WHERE thread_id = $1",
+                &[&id],
+            )
+            .await?;
+        Ok(())
     }
 
     pub(super) async fn ledger_finish(
@@ -631,9 +925,49 @@ impl Threads {
         usage: Option<&crate::models::Usage>,
         error: Option<&str>,
     ) -> Result<()> {
-        let client = self.inner.pool.get().await?;
-        ledger::finish(&**client, call, outcome, usage, error).await
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        lock_current_run(&*tx).await?;
+        ledger::finish(&*tx, call, outcome, usage, error).await?;
+        tx.commit().await?;
+        Ok(())
     }
+}
+
+/// Appended to a final answer the provider cut off at its output-token limit
+/// (the lifted executor's wording, so both runners say the same thing).
+pub(super) const TRUNCATED_MARKER: &str =
+    "\n\n[response truncated: the model reached its output-token limit before finishing]";
+
+/// The most private provider state kept for one reply (matches migration 25).
+const PROVIDER_STATE_BYTES: usize = 1 << 20;
+
+/// Why a turn fails when the provider stopped before producing anything.
+pub(super) const CUT_OFF_EMPTY: &str =
+    "the model hit its output-token limit before producing any content";
+
+/// Why a turn ends when the provider's content filter withheld its whole
+/// reply.
+pub(super) const FILTERED_EMPTY: &str =
+    "the provider's content filter withheld the model's whole reply";
+
+/// What the model is told about a call from a cut-off reply. Nothing ran.
+pub(super) fn cut_off_call(tool: &str) -> String {
+    format!(
+        "tool `{tool}` was not executed: the response that requested it was cut off at the \
+         output-token limit, so its arguments may be incomplete. Re-issue the call in a \
+         shorter response if it is still needed."
+    )
+}
+
+/// View lines per cache block. A provider that caches at content-block
+/// boundaries reuses every whole block the next turn shares (UniiChat uses 4).
+const VIEW_BLOCK_LINES: usize = 4;
+
+/// The view, and where its whole blocks of [`VIEW_BLOCK_LINES`] lines end.
+pub(super) fn render_blocks(tree: &Tree) -> Result<(String, Vec<usize>)> {
+    tree.render_blocks(VIEW_BLOCK_LINES)
+        .map_err(|u| Error::Internal(format!("view still has {} unbuilt lines", u.parts.len())))
 }
 
 pub(super) fn render(tree: &Tree) -> Result<String> {
@@ -660,7 +994,10 @@ pub(super) fn reply_calls(payload: &Value) -> Vec<ProviderToolCall> {
 
 /// The run's steps as model messages, from its journal: replies, tool
 /// results and failed checks, in order.
-pub(super) fn run_messages(events: &[StoredEvent]) -> Vec<ChatMessage> {
+pub(super) fn run_messages(
+    events: &[StoredEvent],
+    state: &HashMap<i64, Vec<hearth_agent_transport::ReasoningItem>>,
+) -> Vec<ChatMessage> {
     let mut messages = Vec::new();
     for event in events {
         match event.kind.as_str() {
@@ -670,6 +1007,9 @@ pub(super) fn run_messages(events: &[StoredEvent]) -> Vec<ChatMessage> {
                     event.payload["text"].as_str().unwrap_or_default(),
                 );
                 message.tool_calls = reply_calls(&event.payload);
+                if let Some(items) = state.get(&event.seq) {
+                    message.reasoning = items.clone();
+                }
                 messages.push(message);
             }
             "tool.result" => {
@@ -700,9 +1040,13 @@ pub(super) fn run_messages(events: &[StoredEvent]) -> Vec<ChatMessage> {
     messages
 }
 
-/// What a run leaves in the thread memory: the message, then each step.
-pub(super) fn memory_entries(text: &str, events: &[StoredEvent]) -> Vec<LogEntry> {
-    let mut entries = vec![LogEntry::new(MessageKind::User, text, now())];
+/// What a turn leaves in memory, from journal events alone: the person's
+/// message at its own time, then what the agent said, each tool's result and
+/// each failed check, at their events' times. The runtime and
+/// [`super::memory_check::rebuild_entries`] both use it, so the log is a
+/// function of the journal.
+pub(super) fn turn_entries(text: &str, at: i64, events: &[StoredEvent]) -> Vec<LogEntry> {
+    let mut entries = vec![LogEntry::new(MessageKind::User, text, at)];
     let mut names: HashMap<String, (String, String)> = HashMap::new();
     for event in events {
         match event.kind.as_str() {

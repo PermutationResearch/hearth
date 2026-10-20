@@ -1,0 +1,18 @@
+{
+  "checkedAtUtc": "2026-10-18T21:45:56Z",
+  "bootId": "64df8bb9-5064-4d55-8342-79c6c68cbf15",
+  "oldEvidenceMismatches": [],
+  "sourceMismatches": [],
+  "nativeExecuted": false,
+  "oldEvidenceChecked": 10,
+  "frozenSourceChecked": 23,
+  "bundleInventoryPassed": false,
+  "bundleManifestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "bundleError": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
+  "ownedQualificationUnits": [],
+  "retainedRootFixtureUidPids": [],
+  "guestAvailableKiB": 1883888,
+  "rootMount": "/dev/vda1 ext4   rw,relatime,discard,errors=remount-ro,commit=30",
+  "postRestartCleanupVerified": true,
+  "hostAvailableKiB": 9704224
+}

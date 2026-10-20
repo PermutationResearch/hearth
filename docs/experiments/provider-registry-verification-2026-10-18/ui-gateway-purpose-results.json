@@ -1,0 +1,31 @@
+{
+  "executor": "browser_live_data worker in this session",
+  "changedFiles": [
+    "web/console/src/pages/UsagePage.tsx",
+    "web/console/tests/pages.test.tsx"
+  ],
+  "regression": "gateway purpose route/render: Turn before fix; Native gateway after fix",
+  "red": {
+    "selected": 1,
+    "failed": 1,
+    "otherCasesSkipped": 46
+  },
+  "greenSelected": {
+    "selected": 1,
+    "passed": 1
+  },
+  "combined": {
+    "command": "npm --prefix web/console test -- tests/pages.test.tsx tests/telemetry.test.ts tests/thread-telemetry.test.tsx --maxWorkers=1",
+    "files": 3,
+    "passed": 55,
+    "failed": 0
+  },
+  "typecheck": {
+    "command": "npm --prefix web/console run typecheck",
+    "app": "passed",
+    "e2e": "passed"
+  },
+  "rootInspection": "reviewed narrow label/public route regression and passed scoped diff whitespace check",
+  "vmOrNativeExecution": false,
+  "actualBrowserAcceptance": false
+}

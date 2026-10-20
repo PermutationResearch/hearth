@@ -1,0 +1,47 @@
+{
+  "format": {
+    "command": [
+      "rustfmt",
+      "--check",
+      "--edition",
+      "2024",
+      "--config",
+      "skip_children=true",
+      "crates/hearth-control/src/models.rs",
+      "crates/hearth-control/src/gateway_proxy/pricing.rs",
+      "crates/hearth-control/tests/usage_accounting.rs"
+    ],
+    "exit": 0,
+    "output": ""
+  },
+  "diff-whitespace": {
+    "command": [
+      "git",
+      "diff",
+      "--check",
+      "--",
+      "crates/hearth-control/src/models.rs",
+      "crates/hearth-control/src/gateway_proxy/pricing.rs"
+    ],
+    "exit": 0,
+    "output": ""
+  },
+  "hsm-context-guard": {
+    "command": "bash scripts/agent-red-squigglies.sh",
+    "exit": 0,
+    "scope": "HSM context guard, not Hearth runtime qualification",
+    "log": "context-drift.log"
+  },
+  "hsm-shared-tree": {
+    "command": "node scripts/shared-tree-doctor.mjs --attribute",
+    "exit": 0,
+    "fatal": 0,
+    "warning": 0,
+    "scope": "HSM shared-checkout state, not Hearth runtime qualification"
+  },
+  "source-and-links": {
+    "passed": true,
+    "sourcePaths": 418,
+    "scope": "final manifest, JSON receipts and plan/readiness relative links"
+  }
+}

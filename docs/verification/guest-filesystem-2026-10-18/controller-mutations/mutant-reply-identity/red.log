@@ -1,0 +1,15 @@
+test_wrong_worker_identity_is_failure_and_handle_is_closed (test_filesystem_helper.ControllerTests.test_wrong_worker_identity_is_failure_and_handle_is_closed) ... FAIL
+
+======================================================================
+FAIL: test_wrong_worker_identity_is_failure_and_handle_is_closed (test_filesystem_helper.ControllerTests.test_wrong_worker_identity_is_failure_and_handle_is_closed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/hearth-fs-backend-evidence/mutant-reply-identity/test_filesystem_helper.py", line 99, in test_wrong_worker_identity_is_failure_and_handle_is_closed
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (failures=1)

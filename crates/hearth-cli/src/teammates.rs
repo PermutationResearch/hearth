@@ -8,13 +8,14 @@ use crate::session::Session;
 use crate::{Result, done, machine_ref, positional, s, seg, take_flag, take_num};
 
 /// Flags shared by `add` and `edit`, and the field each sets.
-const FIELDS: [(&str, &str); 6] = [
+const FIELDS: [(&str, &str); 7] = [
     ("--name", "name"),
     ("--brief", "brief"),
     ("--mode", "mode"),
     ("--workdir", "workdir"),
     ("--verify", "verify"),
     ("--model", "model"),
+    ("--provider", "provider"),
 ];
 
 pub async fn teammate(mut args: Vec<String>) -> Result<()> {
@@ -27,12 +28,15 @@ pub async fn teammate(mut args: Vec<String>) -> Result<()> {
             let mates = session
                 .request(reqwest::Method::GET, &on(&team, ""), None)
                 .await?;
-            println!(
+            outln!(
                 "{:<20} {:<16} {:<8} {:>7}  NOW",
-                "HANDLE", "HOME", "STATUS", "WAITING"
+                "HANDLE",
+                "HOME",
+                "STATUS",
+                "WAITING"
             );
             for m in mates.as_array().into_iter().flatten() {
-                println!(
+                outln!(
                     "{:<20} {:<16} {:<8} {:>7}  {}",
                     format!("@{}", s(m, "handle")),
                     m["machine"].as_str().unwrap_or("(deleted)"),
@@ -56,7 +60,7 @@ pub async fn teammate(mut args: Vec<String>) -> Result<()> {
             let m = session
                 .request(reqwest::Method::POST, &on(&team, ""), Some(body))
                 .await?;
-            println!("@{} lives on {}", s(&m, "handle"), s(&m, "machine"));
+            outln!("@{} lives on {}", s(&m, "handle"), s(&m, "machine"));
             Ok(())
         }
         "show" => {
@@ -77,7 +81,7 @@ pub async fn teammate(mut args: Vec<String>) -> Result<()> {
             session
                 .request(reqwest::Method::PATCH, &on(&team, &handle), Some(body))
                 .await?;
-            println!("saved");
+            outln!("saved");
             Ok(())
         }
         "ask" => {
@@ -100,15 +104,15 @@ pub async fn teammate(mut args: Vec<String>) -> Result<()> {
                 .await?;
             match ask["thread"]["id"].as_str() {
                 Some(thread) if attach => {
-                    eprintln!("thread {thread}");
+                    errln!("thread {thread}");
                     crate::attach::attach(&session, thread, true, false, None).await
                 }
                 Some(thread) => {
-                    println!("{thread}");
+                    outln!("{thread}");
                     Ok(())
                 }
                 None => {
-                    println!(
+                    outln!(
                         "ask {} is {}: @{} is busy and takes it next",
                         ask["id"],
                         s(&ask, "state"),
@@ -130,7 +134,7 @@ pub async fn teammate(mut args: Vec<String>) -> Result<()> {
                     None,
                 )
                 .await?;
-            println!("cancelled");
+            outln!("cancelled");
             Ok(())
         }
         "rm" => {
@@ -140,7 +144,7 @@ pub async fn teammate(mut args: Vec<String>) -> Result<()> {
             session
                 .request(reqwest::Method::DELETE, &on(&team, &handle), None)
                 .await?;
-            println!("removed");
+            outln!("removed");
             Ok(())
         }
         other => Err(format!("unknown teammate command {other:?}")),
@@ -169,13 +173,13 @@ fn on(team: &str, handle: &str) -> String {
 }
 
 fn print_teammate(m: &Value) {
-    println!(
+    outln!(
         "@{} ({}) on {}",
         s(m, "handle"),
         s(m, "name"),
         m["machine"].as_str().unwrap_or("(deleted)")
     );
-    println!(
+    outln!(
         "status:  {}{}",
         s(m, "status"),
         m["current"]["title"]
@@ -183,8 +187,8 @@ fn print_teammate(m: &Value) {
             .map(|t| format!(", on \"{t}\""))
             .unwrap_or_default()
     );
-    println!("brief:   {}", s(m, "brief").lines().next().unwrap_or(""));
-    println!(
+    outln!("brief:   {}", s(m, "brief").lines().next().unwrap_or(""));
+    outln!(
         "threads: mode {}, in {}, budget {}{}",
         s(m, "mode"),
         s(m, "workdir"),
@@ -194,9 +198,9 @@ fn print_teammate(m: &Value) {
             .map(|v| format!(", checked with `{v}`"))
             .unwrap_or_default()
     );
-    println!("asks:");
+    outln!("asks:");
     for a in m["asks"].as_array().into_iter().flatten().take(10) {
-        println!(
+        outln!(
             "  {:>5} {:<10} {}  {}",
             a["id"],
             s(a, "state"),
@@ -204,8 +208,8 @@ fn print_teammate(m: &Value) {
             crate::threads::one_line(s(a, "message"), 60)
         );
     }
-    println!("recent work:");
+    outln!("recent work:");
     for w in m["work"].as_array().into_iter().flatten().take(10) {
-        println!("  {}  {:<16} {}", s(w, "id"), s(w, "state"), s(w, "title"));
+        outln!("  {}  {:<16} {}", s(w, "id"), s(w, "state"), s(w, "title"));
     }
 }

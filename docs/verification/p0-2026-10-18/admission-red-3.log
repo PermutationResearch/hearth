@@ -1,0 +1,18 @@
+
+running 1 test
+hearth-control: thread 5f933ab3-0820-45ba-9cbb-df7bdd50a0fe: could not record the end of a turn: internal: database: db error
+
+thread 'a_persisted_verify_reconciliation_flag_survives_failure_to_finish_the_turn' (212192) panicked at crates/hearth-control/tests/thread_tools.rs:1624:5:
+assertion `left == right` failed: the durable flag must stop recovery before another model call
+  left: 2
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test a_persisted_verify_reconciliation_flag_survives_failure_to_finish_the_turn ... FAILED
+
+failures:
+
+failures:
+    a_persisted_verify_reconciliation_flag_survives_failure_to_finish_the_turn
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 25 filtered out; finished in 1.53s
+

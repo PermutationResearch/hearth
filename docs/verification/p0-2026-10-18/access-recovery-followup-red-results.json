@@ -1,0 +1,21 @@
+[
+  {
+    "target": "p0_auth",
+    "case": null,
+    "exit": 101
+  },
+  {
+    "target": "p0_ssh_limits",
+    "case": "timed_out_mutations_require_reconciliation_even_after_group_cleanup",
+    "exit": 101
+  },
+  {
+    "target": "thread_tools",
+    "case": "a_recovered_running_mutation_stops_for_reconciliation_before_model_continuation",
+    "exit": 101
+  },
+  {
+    "target": "p0_tunnel_revoke",
+    "exit": 101
+  }
+]

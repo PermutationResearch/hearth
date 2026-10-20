@@ -1,0 +1,38 @@
+test_low_capacity_refuses_allocation (smoke_tests.SmokeOwnershipTests.test_low_capacity_refuses_allocation) ... FAIL
+test_unknown_capacity_refuses_allocation (smoke_tests.SmokeOwnershipTests.test_unknown_capacity_refuses_allocation) ... FAIL
+test_malformed_capacity_refuses_allocation (smoke_tests.SmokeOwnershipTests.test_malformed_capacity_refuses_allocation) ... FAIL
+
+======================================================================
+FAIL: test_low_capacity_refuses_allocation (smoke_tests.SmokeOwnershipTests.test_low_capacity_refuses_allocation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/tests.py.txt", line 265, in test_low_capacity_refuses_allocation
+    self.assertEqual(result.returncode, 2, result.stderr)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 23 != 2 : scripted import refusal
+
+
+======================================================================
+FAIL: test_unknown_capacity_refuses_allocation (smoke_tests.SmokeOwnershipTests.test_unknown_capacity_refuses_allocation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/tests.py.txt", line 274, in test_unknown_capacity_refuses_allocation
+    self.assertEqual(result.returncode, 2, result.stderr)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 23 != 2 : scripted import refusal
+
+
+======================================================================
+FAIL: test_malformed_capacity_refuses_allocation (smoke_tests.SmokeOwnershipTests.test_malformed_capacity_refuses_allocation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/tests.py.txt", line 282, in test_malformed_capacity_refuses_allocation
+    self.assertEqual(result.returncode, 2, result.stderr)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 23 != 2 : scripted import refusal
+
+
+----------------------------------------------------------------------
+Ran 3 tests in 4.409s
+
+FAILED (failures=3)

@@ -68,10 +68,14 @@ pub enum Action {
     UpdateTeammate,
     RemoveTeammate,
     AskTeammate,
+    /// Host capacity, cordoning and team quotas: instance-level.
+    ManageCapacity,
+    /// Restore a thread's memory log from its journal: the local admin only.
+    RepairMemory,
 }
 
 impl Action {
-    pub const ALL: [Action; 35] = [
+    pub const ALL: [Action; 37] = [
         Action::CreateTeam,
         Action::EnrollHost,
         Action::ViewTeam,
@@ -107,6 +111,8 @@ impl Action {
         Action::UpdateTeammate,
         Action::RemoveTeammate,
         Action::AskTeammate,
+        Action::ManageCapacity,
+        Action::RepairMemory,
     ];
 
     pub fn name(self) -> &'static str {
@@ -146,6 +152,8 @@ impl Action {
             Action::UpdateTeammate => "teammate.update",
             Action::RemoveTeammate => "teammate.remove",
             Action::AskTeammate => "teammate.ask",
+            Action::ManageCapacity => "instance.capacity",
+            Action::RepairMemory => "thread.memory_repair",
         }
     }
 }
@@ -171,7 +179,11 @@ pub enum Decision {
 
 pub fn authorize(subject: &Subject, action: Action) -> Decision {
     let allowed = match action {
-        Action::CreateTeam | Action::EnrollHost => subject.local_admin || subject.instance_admin,
+        Action::CreateTeam | Action::EnrollHost | Action::ManageCapacity => {
+            subject.local_admin || subject.instance_admin
+        }
+        // A repair the operator runs on the host, against the journal.
+        Action::RepairMemory => subject.local_admin,
         // The local admin may add the first members to a team it created.
         Action::ManageMembers => subject.local_admin || team_admin(subject),
         Action::ViewTeam => subject.team_role.is_some(),

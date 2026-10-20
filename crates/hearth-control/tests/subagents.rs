@@ -141,6 +141,45 @@ async fn subagents_spend_from_the_parents_budget() {
         1,
         "the parent stopped before another model call"
     );
+    let (status, accounting) = w
+        .call(&w.alice, "GET", "/api/v1/usage?team=acme", None)
+        .await;
+    assert_eq!(status, axum::http::StatusCode::OK, "{accounting}");
+    let groups = accounting["groups"].as_array().unwrap();
+    assert_eq!(
+        groups
+            .iter()
+            .map(|g| g["requests"].as_i64().unwrap())
+            .sum::<i64>(),
+        2
+    );
+    assert_eq!(
+        groups
+            .iter()
+            .map(|g| g["input_tokens"].as_i64().unwrap_or(0))
+            .sum::<i64>(),
+        2000
+    );
+    assert_eq!(
+        groups
+            .iter()
+            .map(|g| g["output_tokens"].as_i64().unwrap_or(0))
+            .sum::<i64>(),
+        10
+    );
+    assert_eq!(
+        accounting["calls"].as_array().unwrap().len(),
+        2,
+        "parent counters include child spend, but accounting counts each ledger attempt once"
+    );
+    let budget = accounting["budgets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["thread"] == parent)
+        .unwrap();
+    assert_eq!(budget["limit"], 1000);
+    assert_eq!(budget["used"], 2010);
 }
 
 #[tokio::test]
@@ -401,4 +440,77 @@ async fn a_subagent_can_work_in_its_own_worktree() {
         w.results(&inside).await
     );
     assert!(children(&w, &inside).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_child_waiting_on_its_ancestor_does_not_hold_the_child_row() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "spawn",
+                "spawn_agent",
+                json!({"task":"child work", "wait":true}),
+            ),
+            Reply::text("child answer").slow(100),
+            Reply::text("parent answer"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let parent = w.start("delegate", json!({})).await;
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while w.chat.requests().len() < 2 {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "child model request must begin"
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let child = children(&w, &parent).await[0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let mut blocker = w.h.db.connect().await;
+    let barrier = blocker.transaction().await.unwrap();
+    barrier
+        .query_one(
+            "SELECT 1 FROM threads WHERE id=$1::text::uuid FOR UPDATE",
+            &[&parent],
+        )
+        .await
+        .unwrap();
+    let observer = w.h.db.connect().await;
+    loop {
+        let blocked: i64 = observer.query_one("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query NOT LIKE '%lease_expires_at = clock_timestamp()%'", &[]).await.unwrap().get(0);
+        if blocked > 0 {
+            break;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "child completion must reach the owned ancestor barrier"
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    // A child-to-parent lock inversion holds the child here and can deadlock
+    // a parent steering it. Ancestor-first execution leaves this row available.
+    let child_available = observer
+        .query_one(
+            "SELECT 1 FROM threads WHERE id=$1::text::uuid FOR UPDATE NOWAIT",
+            &[&child],
+        )
+        .await;
+    barrier.commit().await.unwrap();
+    w.h.app.threads.idle_for_tests().await;
+    assert!(
+        child_available.is_ok(),
+        "a child must wait for its ancestor before locking itself: {child_available:?}"
+    );
+    assert_eq!(w.thread(&child).await["state"], "idle");
+    assert_eq!(w.thread(&parent).await["state"], "idle");
+    assert!(
+        !w.kinds(&parent)
+            .await
+            .iter()
+            .any(|kind| kind == "turn.failed")
+    );
 }

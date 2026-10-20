@@ -1,0 +1,454 @@
+TAP version 13
+# Subtest: shared ACP allow observes artifact and bound approval
+ok 1 - shared ACP allow observes artifact and bound approval
+  ---
+  duration_ms: 23.011819
+  type: 'test'
+  ...
+# Subtest: shared ACP deny observes artifact and bound approval
+ok 2 - shared ACP deny observes artifact and bound approval
+  ---
+  duration_ms: 2.498341
+  type: 'test'
+  ...
+# Subtest: shared ACP unknown observes artifact and bound approval
+ok 3 - shared ACP unknown observes artifact and bound approval
+  ---
+  duration_ms: 2.044548
+  type: 'test'
+  ...
+# Subtest: shared ACP late-allow observes artifact and bound approval
+ok 4 - shared ACP late-allow observes artifact and bound approval
+  ---
+  duration_ms: 1.824839
+  type: 'test'
+  ...
+# Subtest: launch rejects inherited authority and credential-bearing or non-local routes
+ok 5 - launch rejects inherited authority and credential-bearing or non-local routes
+  ---
+  duration_ms: 0.648752
+  type: 'test'
+  ...
+# Subtest: native end-turn cannot leave an executable late approval
+ok 6 - native end-turn cannot leave an executable late approval
+  ---
+  duration_ms: 1.801047
+  type: 'test'
+  ...
+# Subtest: reused native tool IDs in later turns cannot overwrite earlier tool history
+ok 7 - reused native tool IDs in later turns cannot overwrite earlier tool history
+  ---
+  duration_ms: 3.386135
+  type: 'test'
+  ...
+# Subtest: disconnect fences a pending decision and drops a late native final
+ok 8 - disconnect fences a pending decision and drops a late native final
+  ---
+  duration_ms: 1.314254
+  type: 'test'
+  ...
+# Subtest: uncertain native effect is not replayed or converted into resumable success
+ok 9 - uncertain native effect is not replayed or converted into resumable success
+  ---
+  duration_ms: 2.053965
+  type: 'test'
+  ...
+# Subtest: Claude launch requires an independent strict runtime admission pin
+ok 10 - Claude launch requires an independent strict runtime admission pin
+  ---
+  duration_ms: 0.666627
+  type: 'test'
+  ...
+# Subtest: Codex early-approval preserves the exact current-turn approval and owned effect
+ok 11 - Codex early-approval preserves the exact current-turn approval and owned effect
+  ---
+  duration_ms: 79.135736
+  type: 'test'
+  ...
+# Subtest: Codex file-approval preserves the exact current-turn approval and owned effect
+ok 12 - Codex file-approval preserves the exact current-turn approval and owned effect
+  ---
+  duration_ms: 51.619946
+  type: 'test'
+  ...
+# Subtest: Codex known-telemetry preserves the exact current-turn approval and owned effect
+ok 13 - Codex known-telemetry preserves the exact current-turn approval and owned effect
+  ---
+  duration_ms: 50.488192
+  type: 'test'
+  ...
+# Subtest: Codex startup-config-warning preserves the exact current-turn approval and owned effect
+ok 14 - Codex startup-config-warning preserves the exact current-turn approval and owned effect
+  ---
+  duration_ms: 50.821651
+  type: 'test'
+  ...
+# Subtest: Codex startup-remote-disabled preserves the exact current-turn approval and owned effect
+ok 15 - Codex startup-remote-disabled preserves the exact current-turn approval and owned effect
+  ---
+  duration_ms: 49.437272
+  type: 'test'
+  ...
+# Subtest: Codex remote-control connecting cannot admit a native session
+ok 16 - Codex remote-control connecting cannot admit a native session
+  ---
+  duration_ms: 47.918018
+  type: 'test'
+  ...
+# Subtest: Codex remote-control connected cannot admit a native session
+ok 17 - Codex remote-control connected cannot admit a native session
+  ---
+  duration_ms: 46.89964
+  type: 'test'
+  ...
+# Subtest: Codex remote-control errored cannot admit a native session
+ok 18 - Codex remote-control errored cannot admit a native session
+  ---
+  duration_ms: 47.22085
+  type: 'test'
+  ...
+# Subtest: Codex stale-approval cannot obtain approval, execute or report successful completion
+ok 19 - Codex stale-approval cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 47.051598
+  type: 'test'
+  ...
+# Subtest: Codex start-error cannot obtain approval, execute or report successful completion
+ok 20 - Codex start-error cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 48.223519
+  type: 'test'
+  ...
+# Subtest: Codex foreign-thread cannot obtain approval, execute or report successful completion
+ok 21 - Codex foreign-thread cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 47.679892
+  type: 'test'
+  ...
+# Subtest: Codex unknown-notification cannot obtain approval, execute or report successful completion
+ok 22 - Codex unknown-notification cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 46.84064
+  type: 'test'
+  ...
+# Subtest: Codex unsupported-item:mcpToolCall cannot obtain approval, execute or report successful completion
+ok 23 - Codex unsupported-item:mcpToolCall cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 47.310349
+  type: 'test'
+  ...
+# Subtest: Codex unsupported-item:dynamicToolCall cannot obtain approval, execute or report successful completion
+ok 24 - Codex unsupported-item:dynamicToolCall cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 47.646684
+  type: 'test'
+  ...
+# Subtest: Codex unsupported-item:collabAgentToolCall cannot obtain approval, execute or report successful completion
+ok 25 - Codex unsupported-item:collabAgentToolCall cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 48.571895
+  type: 'test'
+  ...
+# Subtest: Codex unsupported-item:fixtureUnknownExecution cannot obtain approval, execute or report successful completion
+ok 26 - Codex unsupported-item:fixtureUnknownExecution cannot obtain approval, execute or report successful completion
+  ---
+  duration_ms: 47.082807
+  type: 'test'
+  ...
+# Subtest: a completed prior turn cannot complete a new turn before its start response
+ok 27 - a completed prior turn cannot complete a new turn before its start response
+  ---
+  duration_ms: 54.765747
+  type: 'test'
+  ...
+# Subtest: credential file none is admitted or refused before ACP
+ok 28 - credential file none is admitted or refused before ACP
+  ---
+  duration_ms: 6.33831
+  type: 'test'
+  ...
+# Subtest: credential file writable is admitted or refused before ACP
+ok 29 - credential file writable is admitted or refused before ACP
+  ---
+  duration_ms: 2.067048
+  type: 'test'
+  ...
+# Subtest: credential file world-readable is admitted or refused before ACP
+ok 30 - credential file world-readable is admitted or refused before ACP
+  ---
+  duration_ms: 1.71713
+  type: 'test'
+  ...
+# Subtest: credential file symlink is admitted or refused before ACP
+ok 31 - credential file symlink is admitted or refused before ACP
+  ---
+  duration_ms: 1.629504
+  type: 'test'
+  ...
+# Subtest: credential file oversized is admitted or refused before ACP
+ok 32 - credential file oversized is admitted or refused before ACP
+  ---
+  duration_ms: 1.606588
+  type: 'test'
+  ...
+# Subtest: credential file fifo is admitted or refused before ACP
+ok 33 - credential file fifo is admitted or refused before ACP
+  ---
+  duration_ms: 4.392971
+  type: 'test'
+  ...
+# Subtest: native oversized rejects pending work instead of reporting success
+ok 34 - native oversized rejects pending work instead of reporting success
+  ---
+  duration_ms: 18.739806
+  type: 'test'
+  ...
+# Subtest: native unknown-response rejects pending work instead of reporting success
+ok 35 - native unknown-response rejects pending work instead of reporting success
+  ---
+  duration_ms: 15.649547
+  type: 'test'
+  ...
+# Subtest: native duplicate-request rejects pending work instead of reporting success
+ok 36 - native duplicate-request rejects pending work instead of reporting success
+  ---
+  duration_ms: 15.777005
+  type: 'test'
+  ...
+# Subtest: native exit rejects pending work instead of reporting success
+ok 37 - native exit rejects pending work instead of reporting success
+  ---
+  duration_ms: 13.658582
+  type: 'test'
+  ...
+# Subtest: closing an active native process rejects its pending request and joins it
+ok 38 - closing an active native process rejects its pending request and joins it
+  ---
+  duration_ms: 14.33446
+  type: 'test'
+  ...
+# Subtest: offline verifier refuses changed runtime files
+ok 39 - offline verifier refuses changed runtime files
+  ---
+  duration_ms: 12.145661
+  type: 'test'
+  ...
+# Subtest: offline verifier refuses missing runtime files
+ok 40 - offline verifier refuses missing runtime files
+  ---
+  duration_ms: 3.294926
+  type: 'test'
+  ...
+# Subtest: offline verifier refuses escape runtime files
+ok 41 - offline verifier refuses escape runtime files
+  ---
+  duration_ms: 4.148429
+  type: 'test'
+  ...
+# Subtest: trusted bundle pin refuses mismatch even with internally consistent files
+ok 42 - trusted bundle pin refuses mismatch even with internally consistent files
+  ---
+  duration_ms: 2.578133
+  type: 'test'
+  ...
+# Subtest: trusted bundle pin refuses rewritten-manifest even with internally consistent files
+ok 43 - trusted bundle pin refuses rewritten-manifest even with internally consistent files
+  ---
+  duration_ms: 2.989759
+  type: 'test'
+  ...
+# Subtest: bundle verification refuses link-to-file even when leaf hashes match
+ok 44 - bundle verification refuses link-to-file even when leaf hashes match
+  ---
+  duration_ms: 5.3636
+  type: 'test'
+  ...
+# Subtest: bundle verification refuses file-to-link even when leaf hashes match
+ok 45 - bundle verification refuses file-to-link even when leaf hashes match
+  ---
+  duration_ms: 5.351391
+  type: 'test'
+  ...
+# Subtest: manifest v2 refuses legacy records
+ok 46 - manifest v2 refuses legacy records
+  ---
+  duration_ms: 1.759714
+  type: 'test'
+  ...
+# Subtest: manifest v2 refuses file-target records
+ok 47 - manifest v2 refuses file-target records
+  ---
+  duration_ms: 1.477213
+  type: 'test'
+  ...
+# Subtest: manifest v2 refuses link-target-missing records
+ok 48 - manifest v2 refuses link-target-missing records
+  ---
+  duration_ms: 2.055881
+  type: 'test'
+  ...
+# Subtest: manifest v2 refuses duplicate records
+ok 49 - manifest v2 refuses duplicate records
+  ---
+  duration_ms: 1.515921
+  type: 'test'
+  ...
+# Subtest: manifest v2 refuses noncanonical-path records
+ok 50 - manifest v2 refuses noncanonical-path records
+  ---
+  duration_ms: 6.449728
+  type: 'test'
+  ...
+# Subtest: fixed mandatory module admits its complete provenance record
+ok 51 - fixed mandatory module admits its complete provenance record
+  ---
+  duration_ms: 1.443796
+  type: 'test'
+  ...
+# Subtest: mandatory provenance refuses a changed source
+ok 52 - mandatory provenance refuses a changed source
+  ---
+  duration_ms: 0.16575
+  type: 'test'
+  ...
+# Subtest: mandatory provenance refuses a missing source
+ok 53 - mandatory provenance refuses a missing source
+  ---
+  duration_ms: 0.069917
+  type: 'test'
+  ...
+# Subtest: mandatory provenance refuses extra source metadata
+ok 54 - mandatory provenance refuses extra source metadata
+  ---
+  duration_ms: 0.068791
+  type: 'test'
+  ...
+# Subtest: duplex prompt allow: observe the actual artifact, not just stopReason
+ok 55 - duplex prompt allow: observe the actual artifact, not just stopReason
+  ---
+  duration_ms: 97.091331
+  type: 'test'
+  ...
+# Subtest: duplex prompt deny: observe the actual artifact, not just stopReason
+ok 56 - duplex prompt deny: observe the actual artifact, not just stopReason
+  ---
+  duration_ms: 93.799113
+  type: 'test'
+  ...
+# Subtest: duplex prompt unknown: observe the actual artifact, not just stopReason
+ok 57 - duplex prompt unknown: observe the actual artifact, not just stopReason
+  ---
+  duration_ms: 90.624479
+  type: 'test'
+  ...
+# Subtest: cancellation while permission is pending rejects a late allow
+ok 58 - cancellation while permission is pending rejects a late allow
+  ---
+  duration_ms: 101.588928
+  type: 'test'
+  ...
+# Subtest: SDK framing refuses an oversized peer message before dispatch
+ok 59 - SDK framing refuses an oversized peer message before dispatch
+  ---
+  duration_ms: 0.381959
+  type: 'test'
+  ...
+# Subtest: publisher qualification admits only the fixed artifact and embedded module
+ok 60 - publisher qualification admits only the fixed artifact and embedded module
+  ---
+  duration_ms: 1.801756
+  type: 'test'
+  ...
+# Subtest: Claude initialization refuses missing mandatory security policy
+ok 61 - Claude initialization refuses missing mandatory security policy
+  ---
+  duration_ms: 0.143458
+  type: 'test'
+  ...
+# Subtest: Claude initialization refuses extra mandatory security policy
+ok 62 - Claude initialization refuses extra mandatory security policy
+  ---
+  duration_ms: 0.077416
+  type: 'test'
+  ...
+# Subtest: Claude initialization refuses substituted mandatory security policy
+ok 63 - Claude initialization refuses substituted mandatory security policy
+  ---
+  duration_ms: 0.08075
+  type: 'test'
+  ...
+# Subtest: Claude initialization refuses unknown mandatory security policy
+ok 64 - Claude initialization refuses unknown mandatory security policy
+  ---
+  duration_ms: 0.076292
+  type: 'test'
+  ...
+# Subtest: Claude initialization refuses module-version mandatory security policy
+ok 65 - Claude initialization refuses module-version mandatory security policy
+  ---
+  duration_ms: 0.103083
+  type: 'test'
+  ...
+# Subtest: Claude initialization refuses runtime-version mandatory security policy
+ok 66 - Claude initialization refuses runtime-version mandatory security policy
+  ---
+  duration_ms: 0.113501
+  type: 'test'
+  ...
+# Subtest: Claude initialization refuses permission-mode mandatory security policy
+ok 67 - Claude initialization refuses permission-mode mandatory security policy
+  ---
+  duration_ms: 0.099042
+  type: 'test'
+  ...
+# Subtest: publisher qualification refuses substituted platform
+ok 68 - publisher qualification refuses substituted platform
+  ---
+  duration_ms: 0.080376
+  type: 'test'
+  ...
+# Subtest: publisher qualification refuses substituted architecture
+ok 69 - publisher qualification refuses substituted architecture
+  ---
+  duration_ms: 0.124084
+  type: 'test'
+  ...
+# Subtest: publisher qualification refuses substituted sdkVersion
+ok 70 - publisher qualification refuses substituted sdkVersion
+  ---
+  duration_ms: 0.065625
+  type: 'test'
+  ...
+# Subtest: publisher qualification refuses substituted runtimeVersion
+ok 71 - publisher qualification refuses substituted runtimeVersion
+  ---
+  duration_ms: 0.049542
+  type: 'test'
+  ...
+# Subtest: publisher qualification refuses substituted runtimeSha256
+ok 72 - publisher qualification refuses substituted runtimeSha256
+  ---
+  duration_ms: 0.05125
+  type: 'test'
+  ...
+# Subtest: publisher qualification refuses substituted packageSha256
+ok 73 - publisher qualification refuses substituted packageSha256
+  ---
+  duration_ms: 0.045292
+  type: 'test'
+  ...
+# Subtest: a consistent root-pinned bundle cannot substitute publisher runtime bytes
+ok 74 - a consistent root-pinned bundle cannot substitute publisher runtime bytes
+  ---
+  duration_ms: 16.089423
+  type: 'test'
+  ...
+1..74
+# tests 74
+# suites 0
+# pass 74
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2186.487649

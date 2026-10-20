@@ -1,0 +1,144 @@
+TAP version 13
+# Subtest: native oversized rejects pending work instead of reporting success
+ok 1 - native oversized rejects pending work instead of reporting success
+  ---
+  duration_ms: 19.529059
+  type: 'test'
+  ...
+# Subtest: native unknown-response rejects pending work instead of reporting success
+ok 2 - native unknown-response rejects pending work instead of reporting success
+  ---
+  duration_ms: 15.508255
+  type: 'test'
+  ...
+# Subtest: native duplicate-request rejects pending work instead of reporting success
+ok 3 - native duplicate-request rejects pending work instead of reporting success
+  ---
+  duration_ms: 15.227004
+  type: 'test'
+  ...
+# Subtest: native exit rejects pending work instead of reporting success
+ok 4 - native exit rejects pending work instead of reporting success
+  ---
+  duration_ms: 15.565338
+  type: 'test'
+  ...
+# Subtest: closing an active native process rejects its pending request and joins it
+ok 5 - closing an active native process rejects its pending request and joins it
+  ---
+  duration_ms: 16.901926
+  type: 'test'
+  ...
+# Subtest: native qualification has enforced CPU, memory and task ceilings
+ok 6 - native qualification has enforced CPU, memory and task ceilings
+  ---
+  duration_ms: 10.085405
+  type: 'test'
+  ...
+# Subtest: codex owned ACP allow: actual artifact, gateway grant and terminal outcome
+ok 7 - codex owned ACP allow: actual artifact, gateway grant and terminal outcome
+  ---
+  duration_ms: 2398.42765
+  type: 'test'
+  ...
+# Subtest: codex owned ACP deny: actual artifact, gateway grant and terminal outcome
+ok 8 - codex owned ACP deny: actual artifact, gateway grant and terminal outcome
+  ---
+  duration_ms: 277.471993
+  type: 'test'
+  ...
+# Subtest: codex owned ACP cancel: actual artifact, gateway grant and terminal outcome
+ok 9 - codex owned ACP cancel: actual artifact, gateway grant and terminal outcome
+  ---
+  duration_ms: 267.163796
+  type: 'test'
+  ...
+# Subtest: claude_agent owned ACP allow: actual artifact, gateway grant and terminal outcome
+ok 10 - claude_agent owned ACP allow: actual artifact, gateway grant and terminal outcome
+  ---
+  duration_ms: 8283.316324
+  type: 'test'
+  ...
+# Subtest: claude_agent owned ACP deny: actual artifact, gateway grant and terminal outcome
+ok 11 - claude_agent owned ACP deny: actual artifact, gateway grant and terminal outcome
+  ---
+  duration_ms: 7929.388727
+  type: 'test'
+  ...
+# Subtest: claude_agent owned ACP cancel: actual artifact, gateway grant and terminal outcome
+ok 12 - claude_agent owned ACP cancel: actual artifact, gateway grant and terminal outcome
+  ---
+  duration_ms: 7986.768021
+  type: 'test'
+  ...
+# Subtest: native settings resolver excludes repository allow rules when sources are empty
+ok 13 - native settings resolver excludes repository allow rules when sources are empty
+  ---
+  duration_ms: 13.256372
+  type: 'test'
+  ...
+# Subtest: Claude Agent native Write allow observes the effect
+ok 14 - Claude Agent native Write allow observes the effect
+  ---
+  duration_ms: 200.481553
+  type: 'test'
+  ...
+# Claude Code runtime 2.1.302
+# Subtest: Claude Agent native Write deny observes the effect
+ok 15 - Claude Agent native Write deny observes the effect
+  ---
+  duration_ms: 192.578987
+  type: 'test'
+  ...
+# Subtest: Claude Agent native Bash deny observes the effect
+ok 16 - Claude Agent native Bash deny observes the effect
+  ---
+  duration_ms: 192.717238
+  type: 'test'
+  ...
+# Subtest: Claude Agent native WebFetch deny observes the effect
+ok 17 - Claude Agent native WebFetch deny observes the effect
+  ---
+  duration_ms: 188.901476
+  type: 'test'
+  ...
+# Subtest: Claude Agent native Read deny observes the effect
+ok 18 - Claude Agent native Read deny observes the effect
+  ---
+  duration_ms: 195.229203
+  type: 'test'
+  ...
+# Subtest: Codex App Server native write accept observes the effect
+ok 19 - Codex App Server native write accept observes the effect
+  ---
+  duration_ms: 168.288666
+  type: 'test'
+  ...
+# Codex App Server hearth-qualification/0.163.0 (Ubuntu 24.4.0; aarch64) unknown (hearth-qualification; 0.0.0)
+# Subtest: Codex App Server native write decline observes the effect
+ok 20 - Codex App Server native write decline observes the effect
+  ---
+  duration_ms: 110.513661
+  type: 'test'
+  ...
+# Subtest: Codex App Server native write cancel observes the effect
+ok 21 - Codex App Server native write cancel observes the effect
+  ---
+  duration_ms: 110.710161
+  type: 'test'
+  ...
+# Subtest: Codex App Server native network decline observes the effect
+ok 22 - Codex App Server native network decline observes the effect
+  ---
+  duration_ms: 115.180133
+  type: 'test'
+  ...
+1..22
+# tests 22
+# suites 0
+# pass 22
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 29216.507704

@@ -1,0 +1,279 @@
+//! Background compaction (§6.2): after a turn, while its thread is idle,
+//! build the summaries the next turn would otherwise wait for.
+//!
+//! A pass holds no lease and changes nothing a turn relies on.
+//!
+//! - It plans from one locked version of the thread's memory.
+//! - It stores a summary only if, under the thread lock, the thread is still
+//!   idle and its memory is still that version. Otherwise it records
+//!   `superseded` and stops, and the next turn builds what is left inline
+//!   (from what was stored).
+//! - Each compressor call is in the ledger like any other (owner
+//!   `<instance>:compact:<id>`) and counts against the thread's budget.
+//! - Its summary carries the same provenance (migration 32).
+//! - A pass touches no tool call, grant or approval.
+//!
+//! Turn recovery leaves these calls alone. [`Threads::recover`] settles one
+//! whose process stopped once it is older than the compressor's timeout.
+//! Opt-in: `background_compaction` in the config.
+
+use super::*;
+
+/// Why a background pass ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CompactionEnd {
+    /// Nothing is left that the next turn would wait for.
+    Done,
+    /// A turn started, or memory changed, before a summary could be stored.
+    Superseded,
+    /// The thread is not idle, cannot run, or used its budget.
+    Stopped,
+    /// The compressor failed; the next turn retries inline.
+    Failed,
+}
+
+/// The owner marker of background compaction calls in `model_calls`.
+pub(super) const COMPACT_OWNER: &str = ":compact:";
+
+/// What a thread's memory is at: its log length and its view.
+async fn memory_version(client: &impl GenericClient, id: Uuid) -> Result<(i64, Option<String>)> {
+    let row = client
+        .query_one(
+            "SELECT (SELECT count(*) FROM thread_memory_log WHERE thread_id = $1),
+                    (SELECT parts::text || '/' || coalesce(target::text, '')
+                       FROM thread_memory_view WHERE thread_id = $1)",
+            &[&id],
+        )
+        .await?;
+    Ok((row.get(0), row.get(1)))
+}
+
+/// Idle and leased to no one: no turn runs or waits.
+async fn idle(client: &impl GenericClient, id: Uuid) -> Result<bool> {
+    Ok(client
+        .query_one(
+            "SELECT coalesce(state = 'idle' AND lease_owner IS NULL, false) FROM threads WHERE id = $1",
+            &[&id],
+        )
+        .await?
+        .get(0))
+}
+
+impl Threads {
+    /// Start a background pass for `id`, unless the option is off, there is
+    /// no compressor, or a pass for it is already running here.
+    pub(super) fn after_turn(&self, id: Uuid) {
+        if !self.inner.background_compaction || self.inner.models.compressor().is_none() {
+            return;
+        }
+        let mut passes = self.inner.compactions.lock().unwrap();
+        if passes.contains_key(&id) {
+            return;
+        }
+        let this = self.clone();
+        // Held while spawning, so the task cannot remove its handle before
+        // it is inserted.
+        let task = tokio::spawn(async move {
+            if let Err(err) = this.compact_idle(id).await {
+                eprintln!("hearth-control: thread {id}: background compaction: {err}");
+            }
+            this.inner.compactions.lock().unwrap().remove(&id);
+        });
+        passes.insert(id, task);
+    }
+
+    /// One background pass over `id` (see the module documentation).
+    pub async fn compact_idle(&self, id: Uuid) -> Result<CompactionEnd> {
+        let thread = self.thread(id).await?;
+        if thread.execution_block_reason().is_some() {
+            return Ok(CompactionEnd::Stopped);
+        }
+        let Some(compressor) = self.inner.models.compressor() else {
+            return Ok(CompactionEnd::Stopped);
+        };
+        let owner = format!("{}{COMPACT_OWNER}{}", self.inner.instance, Uuid::new_v4());
+        loop {
+            let (mut tree, mut version, build) = {
+                let mut client = self.inner.pool.get().await?;
+                let tx = client.transaction().await?;
+                lock(&*tx, id).await?;
+                if !idle(&*tx, id).await? {
+                    return Ok(CompactionEnd::Stopped);
+                }
+                let mut tree = memory::load(&*tx, id, self.inner.limits).await?;
+                let plan = tree.plan(4, &Default::default());
+                for resolved in &plan.verbatim {
+                    memory::save_node(&*tx, id, &tree, resolved, None).await?;
+                }
+                if !plan.verbatim.is_empty() {
+                    memory::save_view(&*tx, id, &tree).await?;
+                }
+                let version = memory_version(&*tx, id).await?;
+                tx.commit().await?;
+                let needed = tree.pending() > 0 || tree.view_target().is_some();
+                if plan.build.is_empty() || !needed {
+                    return Ok(CompactionEnd::Done);
+                }
+                (tree, version, plan.build)
+            };
+            for part in build {
+                if self.budget_spent(id).await? {
+                    return Ok(CompactionEnd::Stopped);
+                }
+                let request = tree
+                    .request(part)
+                    .ok_or_else(|| Error::Internal(format!("no sources for {part:?}")))?;
+                // The call starts only on an idle thread, and says so.
+                let call = {
+                    let mut client = self.inner.pool.get().await?;
+                    let tx = client.transaction().await?;
+                    lock(&*tx, id).await?;
+                    if !idle(&*tx, id).await? || memory_version(&*tx, id).await? != version {
+                        return Ok(CompactionEnd::Superseded);
+                    }
+                    let call = ledger::start(
+                        &*tx,
+                        CallFor {
+                            thread: id,
+                            team: thread.team_id,
+                            machine: thread.machine_id,
+                            user: thread.started_by,
+                            purpose: "compress",
+                            model: &compressor.config.name,
+                            owner: &owner,
+                        },
+                    )
+                    .await?;
+                    let event = insert_event(
+                        &*tx,
+                        id,
+                        &Principal::System,
+                        "context.compaction",
+                        json!({"state": "started", "model_call": call, "scope": "memory_part",
+                               "background": true, "source_bytes": request.user.len()}),
+                    )
+                    .await?;
+                    tx.commit().await?;
+                    self.publish(id, Live::Event(event));
+                    call
+                };
+                let key = format!("thread-{id}:{call}");
+                let mut ignore = |_: &str| {};
+                let reply = compressor
+                    .complete(request.system, &request.user, &key, &mut ignore)
+                    .await;
+                let mut client = self.inner.pool.get().await?;
+                let tx = client.transaction().await?;
+                lock(&*tx, id).await?;
+                let reply = match reply {
+                    Ok(reply) => reply,
+                    Err(error) => {
+                        ledger::finish(&*tx, call, ledger::Outcome::Error, None, Some(&error))
+                            .await?;
+                        let event = insert_event(
+                            &*tx,
+                            id,
+                            &Principal::System,
+                            "context.compaction",
+                            json!({"state": "failed", "model_call": call, "scope": "memory_part",
+                                   "background": true, "error": tools::cut(&error, 1500)}),
+                        )
+                        .await?;
+                        tx.commit().await?;
+                        self.publish(id, Live::Event(event));
+                        return Ok(CompactionEnd::Failed);
+                    }
+                };
+                ledger::finish(&*tx, call, ledger::Outcome::Ok, Some(&reply.usage), None).await?;
+                add_usage(&*tx, id, reply.usage.total_tokens).await?;
+                // Stored only on the version it was planned from, while no
+                // turn runs: a turn that started meanwhile builds its own.
+                if !idle(&*tx, id).await? || memory_version(&*tx, id).await? != version {
+                    let event = insert_event(
+                        &*tx,
+                        id,
+                        &Principal::System,
+                        "context.compaction",
+                        json!({"state": "superseded", "model_call": call, "scope": "memory_part",
+                               "background": true}),
+                    )
+                    .await?;
+                    tx.commit().await?;
+                    self.publish(id, Live::Event(event));
+                    return Ok(CompactionEnd::Superseded);
+                }
+                let (line, source) = tree.line_from_reply(part, &reply.text);
+                let resolved = tree.resolve(part, line, source);
+                memory::save_node(&*tx, id, &tree, &resolved, Some(call)).await?;
+                memory::save_view(&*tx, id, &tree).await?;
+                let event = insert_event(
+                    &*tx,
+                    id,
+                    &Principal::System,
+                    "context.compaction",
+                    json!({"state": "installed", "model_call": call, "scope": "memory_part",
+                           "background": true, "summary_bytes": resolved.node.text.len(),
+                           "source_bytes": request.user.len()}),
+                )
+                .await?;
+                version = memory_version(&*tx, id).await?;
+                tx.commit().await?;
+                self.publish(id, Live::Event(event));
+            }
+        }
+    }
+
+    /// Settle background compaction calls whose process stopped. No lease
+    /// covers them, so a call still open past the compressor's timeout and
+    /// one lease is marked `abandoned`, and its thread's journal says so.
+    /// Part of [`Threads::recover`]. Returns how many were settled.
+    pub(super) async fn settle_background_compaction(&self) -> Result<usize> {
+        let Some(compressor) = self.inner.models.compressor() else {
+            return Ok(0);
+        };
+        let stale = compressor.config.timeout_secs as f64 + self.inner.lease.as_secs_f64();
+        let mut client = self.inner.pool.get().await?;
+        let calls = client
+            .query(
+                "SELECT id, thread_id FROM model_calls
+                  WHERE purpose = 'compress' AND outcome IS NULL AND strpos(owner, $1) > 0
+                    AND started_at < clock_timestamp() - make_interval(secs => $2)
+                  ORDER BY id",
+                &[&COMPACT_OWNER, &stale],
+            )
+            .await?;
+        let mut settled = 0;
+        for row in calls {
+            let (call, thread): (i64, Uuid) = (row.get(0), row.get(1));
+            let tx = client.transaction().await?;
+            lock(&*tx, thread).await?;
+            let finished = tx
+                .execute(
+                    "UPDATE model_calls SET outcome = 'abandoned', finished_at = clock_timestamp(),
+                            error = 'the control plane stopped during background compaction'
+                      WHERE id = $1 AND outcome IS NULL",
+                    &[&call],
+                )
+                .await?;
+            if finished == 1 {
+                let event = insert_event(
+                    &*tx,
+                    thread,
+                    &Principal::System,
+                    "context.compaction",
+                    json!({"state": "failed", "model_call": call, "scope": "memory_part",
+                           "background": true, "reason": "control_plane_restart",
+                           "outcome": "abandoned",
+                           "error": "The control plane stopped during background compaction; the model outcome is unknown."}),
+                )
+                .await?;
+                tx.commit().await?;
+                self.publish(thread, Live::Event(event));
+                settled += 1;
+            } else {
+                tx.commit().await?;
+            }
+        }
+        Ok(settled)
+    }
+}

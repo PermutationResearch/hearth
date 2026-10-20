@@ -11,6 +11,8 @@ use crate::sshexec::quote;
 
 const SNAPSHOT_TIMEOUT: Duration = Duration::from_secs(60);
 const REMOVE_TIMEOUT: Duration = Duration::from_secs(60);
+/// How long a removal's reservation lives if its control plane stops mid-way.
+const RESERVATION: Duration = Duration::from_secs(REMOVE_TIMEOUT.as_secs() + 60);
 /// Bytes of diff kept in a snapshot.
 pub(crate) const DIFF_BYTES: usize = 200_000;
 const STATUS_LINES: usize = 500;
@@ -266,20 +268,82 @@ impl Threads {
         let (thread_id, repo, path, branch): (Uuid, String, String, String) =
             (row.get(0), row.get(1), row.get(2), row.get(3));
         let thread = self.thread(thread_id).await?;
-        if matches!(thread.state.as_str(), "running" | "waiting_approval") {
-            return Err(Error::Conflict(format!(
-                "its thread is still working; stop it before removing {branch}"
-            )));
+        // A05: the idle check and the reservation are one transaction under
+        // the lock every run start takes; `claim` refuses while it lives.
+        {
+            let mut client = self.inner.pool.get().await?;
+            let tx = client.transaction().await?;
+            lock(&*tx, thread_id).await?;
+            let state: String = tx
+                .query_one("SELECT state FROM threads WHERE id = $1", &[&thread_id])
+                .await?
+                .get(0);
+            if matches!(
+                state.as_str(),
+                "running" | "waiting_approval" | "waiting_budget"
+            ) {
+                return Err(Error::Conflict(format!(
+                    "its thread is still working; stop it before removing {branch}"
+                )));
+            }
+            let reserved = tx
+                .execute(
+                    "INSERT INTO worktree_removals (thread_id, worktree_id, reserved_by, reserved_until)
+                     VALUES ($1, $2, $3, clock_timestamp() + make_interval(secs => $4))
+                     ON CONFLICT (thread_id) DO UPDATE
+                        SET worktree_id = EXCLUDED.worktree_id, reserved_by = EXCLUDED.reserved_by,
+                            reserved_until = EXCLUDED.reserved_until
+                      WHERE worktree_removals.reserved_until <= clock_timestamp()",
+                    &[&thread_id, &id, &user, &RESERVATION.as_secs_f64()],
+                )
+                .await?;
+            if reserved != 1 {
+                return Err(Error::Conflict(format!(
+                    "{branch} is already being removed"
+                )));
+            }
+            tx.commit().await?;
         }
+        let removed = self
+            .remove_reserved(
+                control, who, &machine, target, &thread, id, user, force, &repo, &path, &branch,
+            )
+            .await;
+        let client = self.inner.pool.get().await?;
+        client
+            .execute(
+                "DELETE FROM worktree_removals WHERE thread_id = $1 AND worktree_id = $2",
+                &[&thread_id, &id],
+            )
+            .await?;
+        removed
+    }
+
+    /// The part of [`remove_worktree`] that runs while the thread is reserved.
+    #[allow(clippy::too_many_arguments)]
+    async fn remove_reserved<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        machine: &crate::registry::Machine,
+        target: crate::service::Target,
+        thread: &Thread,
+        id: i64,
+        user: Uuid,
+        force: bool,
+        repo: &str,
+        path: &str,
+        branch: &str,
+    ) -> Result<()> {
         let script = format!(
             "REPO={}\nDIR={}\nFORCE={}\n{REMOVE}",
-            quote(&repo),
-            quote(&path),
+            quote(repo),
+            quote(path),
             if force { "--force" } else { "''" }
         );
         let (_tx, quiet) = watch::channel(None);
         let call = format!("remove-worktree-{id}");
-        let mut session = match self.reach_as(&thread, who, &call, &quiet).await? {
+        let mut session = match self.reach_as(thread, who, &call, &quiet).await? {
             Reach::Ready(session) => session,
             Reach::Unreachable(outcome) => return Err(Error::Host(outcome.text)),
             Reach::AccessLost(why) => return Err(Error::Denied(why)),

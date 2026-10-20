@@ -1,0 +1,49 @@
+{
+  "atUtc": "2026-10-18T23:27:12.321422+00:00",
+  "fixture": {
+    "owner": "hearth-native-cleanup-20261018",
+    "phase": "ready",
+    "uid": 25000,
+    "login": "hthprovider20261018",
+    "stage": "/var/lib/hearth-native-cleanup-20261018",
+    "home": "/home/hthprovider20261018",
+    "artifacts": {
+      "hearth-guest-launcher": {
+        "path": "/home/cno.guest/hearth-target/release/hearth-guest-launcher",
+        "sha256": "6ffca452a3301fd98452ad2f65abb594a5108e46a951c261b3cf65fba2e7e9a5"
+      },
+      "hearth-managed-native-fixture": {
+        "path": "/home/cno.guest/hearth-target/release/hearth-managed-native-fixture",
+        "sha256": "c1838619b01342befef7fc130d19c92fe06656aaefcfc929d68a473feca1cb6c"
+      },
+      "hearth-guest-fixture": {
+        "path": "/home/cno.guest/hearth-target/release/hearth-guest-fixture",
+        "sha256": "5bb28eb5b409ba822b7d7b87c0e73595f72a243309a7e577b5913b3089403e2a"
+      },
+      "managed": {
+        "path": "/home/cno.guest/hearth-target/release/deps/managed-b91d4d4e8f1814f6",
+        "sha256": "8ce3572d75b667f0d928ef4e7ff436f336ee85cbc0dcc1b62274e3506f615920"
+      }
+    },
+    "authorization": "Explicit human approval fcnest-only disposable locked UID/GID25000, nologin/no password/SSH/sudo, drop vendor code to UID, remove account/state after batch including failure"
+  },
+  "batch": "root-contract",
+  "exit": 101,
+  "error": null,
+  "results": null,
+  "cleanupError": null,
+  "fixtureAccountStageHomeRemoved": true,
+  "vendorCodeNeverRoot": true,
+  "commitReleaseBlocked": true,
+  "nixBlocked": true,
+  "observedCounts": {
+    "selected": 10,
+    "passed": 9,
+    "failed": 1,
+    "ignored": 0,
+    "durationSeconds": 21.37
+  },
+  "behavioralRed": "existing-unit refusal stopped the unit: expected active, observed inactive",
+  "originalThreeRegressionsNowPassed": true,
+  "nativeVendorTestsRun": false
+}

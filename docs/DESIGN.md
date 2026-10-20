@@ -1,6 +1,8 @@
 # Hearth: self-hosted persistent dev machines with a durable agent (design draft)
 
 Status: **design only, nothing built.** Written 2026-10-16.
+
+Current contract: [Hearth architecture, authority and evidence requirements](ARCHITECTURE.md), agreed 2026-10-19. The status above describes this original draft, not the current implementation. The contract governs its storage/identity/protocol boundaries and physical-infrastructure acceptance order; later component evidence must be read with its recorded scope.
 "Hearth" is a working codename; rename freely. Do not ship it as "Overalls", which is an existing commercial product this design is modelled on.
 
 Evidence: three read-only research passes on 2026-10-16 (external docs; Company OS `origin/main` 0ea602b6d). External facts came through a summarizing fetch tool. Anything marked **UNVERIFIED** was not confirmed from a primary source.
@@ -111,6 +113,54 @@ Be honest in the UI: this restores **disk state** (and memory state on the same 
   - Each profile carries worked examples. The kernel checks them before a profile can be activated.
   - Each thread records the digest of the profile it ran under, so a run is reproducible and can be compared against another profile.
 - **Self-modification** by the agent is a proposal. A person activates it, pinned by digest. This is the Pi Durable self-update pattern.
+
+#### Offline harness optimization: binding requirements, integration deferred
+
+Harness² or a similar optimizer does not replace Hearth's machines, identity,
+permissions, execution, history or metering. The built-in system prompt
+(`crates/hearth-control/src/threads/mod.rs`, `SYSTEM`) and tool descriptions
+(`crates/hearth-control/src/tools.rs`) remain compiled Rust constants. No optimizer,
+evaluation runner or promotion path is implemented. Integration requires a
+separately approved plan; this decision adds no dependency or runtime configuration.
+
+**Priority reaffirmed 2026-10-18.** Auto evals and a Braintrust-style CLI may
+join the offline improvement loop later; their integration remains deferred under
+this decision. Firecracker isolation, per-person certificates, the ledger and
+real-stack smoke tests stay first. Evaluation tooling does not replace or relax
+any of these foundations or their acceptance gates.
+
+Any future integration must obey all of the following:
+
+- **Isolation.** Run evaluation offline, outside production, in a separate
+  environment with no production credentials or authority. Do not inherit
+  production keys, tokens, authentication sockets, state mounts, database access
+  or host-control channels. Use synthetic or explicitly sanitized fixtures. Any
+  required model access uses a separate, explicitly authorized evaluation
+  identity, never a production thread's credentials or privileges.
+- **Proposal surface.** Proposals may change only prompt text and descriptive
+  tool guidance. They may not change tool availability, schemas, execution
+  handlers, approval classifications, executable hooks, scripts or plugins.
+  The broader profile fields above are not an optimizer-editable surface.
+- **Protected invariants.** Authorization, person/account attribution, credential
+  handling, grant issuance, ledger and budget rules, auditing, isolation,
+  recovery, and completion/artifact verification remain outside the optimizer's
+  reach. An uncertain tool call is never automatically re-run. Prompt changes
+  cannot confer authority or declare unverified work complete.
+- **Independent evidence.** Freeze the baseline, candidate, evaluator and
+  acceptance criteria before evaluation. Run held-out tasks not exposed to the
+  optimizer, using graders and invariant checks it cannot modify. Promotion
+  requires independently checked evidence of improvement against the baseline
+  and no security regressions. The optimizer's own score, narrative or assessment
+  is not acceptance evidence; worked examples used during tuning are not held-out.
+- **Reviewed promotion.** A person reviews the allowed text changes and the
+  independent evidence before activation. Bind evidence to the exact baseline
+  and candidate digests, evaluator revision and held-out set; changing any of
+  them invalidates the previous promotion decision. The optimizer cannot
+  activate itself or write production configuration.
+- **Honest status.** These are mandatory design constraints, not implemented
+  runtime protections. Keep integration deferred until its separately approved
+  implementation demonstrates both permitted and rejected isolation, proposal
+  and promotion paths.
 
 ### D8. Keyless models and the token ledger
 

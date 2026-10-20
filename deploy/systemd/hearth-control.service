@@ -1,0 +1,42 @@
+# The Hearth control plane (C16). Install the binary at /usr/local/bin and the
+# config at /etc/hearth/control.toml with state_dir = "/var/lib/hearth-control".
+# Each start applies pending migrations first; serve refuses any other schema.
+[Unit]
+Description=Hearth control plane
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=simple
+User=hearth
+Group=hearth
+ExecStartPre=/usr/local/bin/hearth-control --config /etc/hearth/control.toml migrate
+ExecStart=/usr/local/bin/hearth-control --config /etc/hearth/control.toml serve
+Restart=on-failure
+RestartSec=5s
+StateDirectory=hearth-control
+StateDirectoryMode=0700
+UMask=0077
+# It needs its state directory, outbound SSH to hosts, and nothing else.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

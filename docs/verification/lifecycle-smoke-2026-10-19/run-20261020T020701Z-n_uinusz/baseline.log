@@ -1,0 +1,89 @@
+test_preexisting_pool_is_refused_and_preserved (smoke_tests.SmokeOwnershipTests.test_preexisting_pool_is_refused_and_preserved) ... FAIL
+test_preexisting_state_is_refused_before_any_host_operation (smoke_tests.SmokeOwnershipTests.test_preexisting_state_is_refused_before_any_host_operation) ... FAIL
+test_backing_symlink_is_refused_without_touching_target (smoke_tests.SmokeOwnershipTests.test_backing_symlink_is_refused_without_touching_target) ... FAIL
+test_unknown_pool_inventory_is_not_treated_as_absent (smoke_tests.SmokeOwnershipTests.test_unknown_pool_inventory_is_not_treated_as_absent) ... FAIL
+test_pool_created_by_competing_owner_is_preserved (smoke_tests.SmokeOwnershipTests.test_pool_created_by_competing_owner_is_preserved) ... FAIL
+test_owned_pool_is_cleaned_after_import_failure (smoke_tests.SmokeOwnershipTests.test_owned_pool_is_cleaned_after_import_failure) ... ok
+test_missing_pool_identity_preserves_resources_for_reconciliation (smoke_tests.SmokeOwnershipTests.test_missing_pool_identity_preserves_resources_for_reconciliation) ... FAIL
+test_changed_state_ownership_blocks_destructive_cleanup (smoke_tests.SmokeOwnershipTests.test_changed_state_ownership_blocks_destructive_cleanup) ... FAIL
+test_changed_pool_guid_blocks_destructive_cleanup (smoke_tests.SmokeOwnershipTests.test_changed_pool_guid_blocks_destructive_cleanup) ... FAIL
+
+======================================================================
+FAIL: test_preexisting_pool_is_refused_and_preserved (smoke_tests.SmokeOwnershipTests.test_preexisting_pool_is_refused_and_preserved)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/tests.py.txt", line 141, in test_preexisting_pool_is_refused_and_preserved
+    self.assertTrue(self.pool.exists(), "the smoke destroyed a pre-existing pool")
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : the smoke destroyed a pre-existing pool
+
+======================================================================
+FAIL: test_preexisting_state_is_refused_before_any_host_operation (smoke_tests.SmokeOwnershipTests.test_preexisting_state_is_refused_before_any_host_operation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/tests.py.txt", line 150, in test_preexisting_state_is_refused_before_any_host_operation
+    self.assertEqual(result.returncode, 2, result.stderr)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 23 != 2 : scripted import refusal
+
+
+======================================================================
+FAIL: test_backing_symlink_is_refused_without_touching_target (smoke_tests.SmokeOwnershipTests.test_backing_symlink_is_refused_without_touching_target)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/tests.py.txt", line 160, in test_backing_symlink_is_refused_without_touching_target
+    self.assertEqual(result.returncode, 2, result.stderr)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 23 != 2 : scripted import refusal
+
+
+======================================================================
+FAIL: test_unknown_pool_inventory_is_not_treated_as_absent (smoke_tests.SmokeOwnershipTests.test_unknown_pool_inventory_is_not_treated_as_absent)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/tests.py.txt", line 167, in test_unknown_pool_inventory_is_not_treated_as_absent
+    self.assertEqual(result.returncode, 2, result.stderr)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 23 != 2 : scripted import refusal
+
+
+======================================================================
+FAIL: test_pool_created_by_competing_owner_is_preserved (smoke_tests.SmokeOwnershipTests.test_pool_created_by_competing_owner_is_preserved)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/tests.py.txt", line 175, in test_pool_created_by_competing_owner_is_preserved
+    self.assertTrue(self.pool.exists(), "failed creation destroyed another owner's pool")
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : failed creation destroyed another owner's pool
+
+======================================================================
+FAIL: test_missing_pool_identity_preserves_resources_for_reconciliation (smoke_tests.SmokeOwnershipTests.test_missing_pool_identity_preserves_resources_for_reconciliation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/tests.py.txt", line 190, in test_missing_pool_identity_preserves_resources_for_reconciliation
+    self.assertTrue(self.pool.exists(), "pool without recorded GUID was destroyed")
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : pool without recorded GUID was destroyed
+
+======================================================================
+FAIL: test_changed_state_ownership_blocks_destructive_cleanup (smoke_tests.SmokeOwnershipTests.test_changed_state_ownership_blocks_destructive_cleanup)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/tests.py.txt", line 198, in test_changed_state_ownership_blocks_destructive_cleanup
+    self.assertTrue(self.pool.exists(), "foreign state ownership was ignored")
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : foreign state ownership was ignored
+
+======================================================================
+FAIL: test_changed_pool_guid_blocks_destructive_cleanup (smoke_tests.SmokeOwnershipTests.test_changed_pool_guid_blocks_destructive_cleanup)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/tests.py.txt", line 205, in test_changed_pool_guid_blocks_destructive_cleanup
+    self.assertTrue(self.pool.exists(), "changed pool identity was destroyed")
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : changed pool identity was destroyed
+
+----------------------------------------------------------------------
+Ran 9 tests in 10.390s
+
+FAILED (failures=8)

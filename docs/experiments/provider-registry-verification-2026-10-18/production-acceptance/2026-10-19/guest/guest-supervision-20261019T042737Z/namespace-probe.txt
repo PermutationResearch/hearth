@@ -1,0 +1,2 @@
+network-status=0
+mount-status=0

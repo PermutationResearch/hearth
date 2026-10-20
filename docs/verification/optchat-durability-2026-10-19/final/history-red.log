@@ -1,0 +1,19 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-optchat-20261020T021059Z-recovery-green/history-mutant/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 20.52s
+     Running tests/optchat_durability.rs (/home/cno.guest/hearth-target/release/deps/optchat_durability-41379096d6ed19ec)
+
+running 1 test
+
+thread 'summarized_history_is_recoverable_through_zoom_and_survives_reload' (2917) panicked at crates/hearth-control/tests/optchat_durability.rs:220:5:
+zoom lost the original history
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test summarized_history_is_recoverable_through_zoom_and_survives_reload ... FAILED
+
+failures:
+
+failures:
+    summarized_history_is_recoverable_through_zoom_and_survives_reload
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.51s
+
+error: test failed, to rerun pass `-p hearth-control --test optchat_durability`

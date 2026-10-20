@@ -1,0 +1,9 @@
+{
+  "atUtc": "2026-10-19T05:05:15.720043+00:00",
+  "path": "/Users/cno/hearth/target/debug/incremental",
+  "files": 267,
+  "logicalBytes": 484908839,
+  "reason": "inactive disposable Mac Rust incremental cache; source, dependency libraries, binaries, history and Linux shared target preserved",
+  "rebuild": "cargo check/test rebuilds incremental cache",
+  "noCompilerObserved": true
+}

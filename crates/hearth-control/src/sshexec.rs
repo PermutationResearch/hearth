@@ -6,8 +6,8 @@
 //!
 //! A command runs as `setsid -w sh -c` so it leads its own process group,
 //! whose id it reports on its first stderr line. A timeout or a cancel kills
-//! that whole group through a second connection, background children
-//! included.
+//! that group through a second channel authenticated before certificate expiry.
+//! Failed cleanup is reported as uncertain.
 
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -19,6 +19,11 @@ use tokio::process::Command;
 use tokio::sync::watch;
 
 use crate::{Error, Result};
+
+mod duplex;
+pub use duplex::{
+    GUEST_RELAY_COMMAND, RELAY_STDERR_BYTES, RelayCompletion, RelayDuplex, RelayExit,
+};
 
 /// Bytes kept from each of stdout and stderr; the rest is read and dropped.
 const KEEP_BYTES: usize = 4 * 1024 * 1024;
@@ -47,9 +52,18 @@ pub struct Output {
     pub dropped: usize,
     /// The process-group wrapper reported in: the command itself started.
     pub group_started: bool,
+    /// The separately authenticated cleanup channel observed the group gone.
+    /// This is process-group evidence, not an attestation for escaped descendants.
+    pub cleanup_confirmed: bool,
 }
 
 impl Output {
+    /// A mutating command has no reliable completion receipt. Absence of a
+    /// numeric exit status includes a local SSH child terminated by signal.
+    pub fn completion_uncertain(&self) -> bool {
+        self.timed_out || self.cancelled || matches!(self.status, None | Some(255))
+    }
+
     /// SSH itself failed (connection, authentication, host key), as opposed
     /// to the command failing.
     pub fn ssh_failed(&self) -> bool {
@@ -108,7 +122,24 @@ impl AgentKey {
         timeout: Duration,
         cancel: &mut watch::Receiver<bool>,
     ) -> Result<Output> {
+        if *cancel.borrow() {
+            return Ok(Output {
+                cancelled: true,
+                ..Output::default()
+            });
+        }
         let scratch = Scratch::new(target)?;
+        // Authenticate cleanup while the certificate is valid. OpenSSH checks
+        // expiry at login; this bounded, owned channel remains usable later.
+        let mut cleanup = self
+            .command(target, &scratch)
+            .arg(CLEANUP_SCRIPT)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .spawn()
+            .ok();
         let mut child = self
             .command(target, &scratch)
             .arg(script)
@@ -138,37 +169,27 @@ impl AgentKey {
             _ = wait_true(cancel) => { output.cancelled = true; None }
         };
         if waited.is_none() {
-            // Kill the whole group in the machine, then our end of the session.
             let pgid = *pgid_rx.borrow_and_update();
-            if let Some(pgid) = pgid {
-                let _ = self.kill_group(target, pgid).await;
+            if let Some(channel) = cleanup.take() {
+                output.cleanup_confirmed = finish_cleanup(channel, pgid).await;
             }
             let _ = child.kill().await;
         }
+        if let Some(channel) = cleanup.take() {
+            let _ = finish_cleanup(channel, None).await;
+        }
         output.status = waited.and_then(|s| s.code());
-        output.group_started = pgid_rx.borrow().is_some();
         writer.abort();
+        let _ = writer.await;
         let (out, out_dropped) = stdout.await.unwrap_or_default();
         let (err, err_dropped) = stderr.await.unwrap_or_default();
+        // Fast commands may finish before the marker reader is scheduled.
+        output.group_started = pgid_rx.borrow().is_some();
         output.stdout = out;
         output.stderr = err;
         output.dropped = out_dropped + err_dropped;
         drop(scratch);
         Ok(output)
-    }
-
-    async fn kill_group(&self, target: &SshTarget, pgid: i64) -> Result<()> {
-        let scratch = Scratch::new(target)?;
-        let mut child = self
-            .command(target, &scratch)
-            .arg(format!("kill -KILL -- -{pgid} 2>/dev/null; true"))
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .kill_on_drop(true)
-            .spawn()?;
-        let _ = tokio::time::timeout(Duration::from_secs(15), child.wait()).await;
-        Ok(())
     }
 
     fn command(&self, target: &SshTarget, scratch: &Scratch) -> Command {
@@ -290,23 +311,92 @@ async fn read_stderr(
     pgid: watch::Sender<Option<i64>>,
 ) -> (Vec<u8>, usize) {
     let mut reader = BufReader::new(pipe);
-    let mut first = String::new();
-    let mut kept = Vec::new();
-    if reader.read_line(&mut first).await.unwrap_or(0) > 0 {
-        match first
-            .trim_end()
-            .strip_prefix(PGID_PREFIX)
-            .and_then(|n| n.parse().ok())
-        {
-            Some(id) => {
-                let _ = pgid.send(Some(id));
-            }
-            None => kept.extend_from_slice(first.as_bytes()),
+    // Probe a fixed-size marker, never an unbounded guest-controlled line.
+    let mut first = Vec::with_capacity(128);
+    while first.len() < 128 {
+        let available = match reader.fill_buf().await {
+            Ok(bytes) => bytes,
+            Err(_) => break,
+        };
+        if available.is_empty() {
+            break;
+        }
+        let n = available
+            .iter()
+            .position(|b| *b == b'\n')
+            .map_or(available.len(), |n| n + 1)
+            .min(128 - first.len());
+        let ended = available[n - 1] == b'\n';
+        first.extend_from_slice(&available[..n]);
+        reader.consume(n);
+        if ended {
+            break;
         }
     }
-    let (rest, dropped) = read_capped(reader).await;
-    kept.extend_from_slice(&rest);
-    (kept, dropped)
+    let id = std::str::from_utf8(&first)
+        .ok()
+        .and_then(|line| line.strip_suffix('\n'))
+        .and_then(|line| line.strip_prefix(PGID_PREFIX))
+        .and_then(|n| n.parse::<i64>().ok())
+        .filter(|id| *id > 1);
+    if let Some(id) = id {
+        let _ = pgid.send(Some(id));
+        read_capped(reader).await
+    } else {
+        // Prefix and remainder share one total byte budget.
+        let room = KEEP_BYTES.saturating_sub(first.len());
+        let mut kept = first;
+        let mut dropped = 0_usize;
+        let mut buffer = [0_u8; 16 * 1024];
+        let mut remaining = room;
+        loop {
+            match reader.read(&mut buffer).await {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    let take = n.min(remaining);
+                    kept.extend_from_slice(&buffer[..take]);
+                    remaining -= take;
+                    dropped = dropped.saturating_add(n - take);
+                }
+            }
+        }
+        (kept, dropped)
+    }
+}
+
+// This helper has no authority except this person's existing SSH login. It
+// receives only a validated group ID and exits on EOF when no cleanup is needed.
+const CLEANUP_SCRIPT: &str = r#"IFS= read -r group || exit 0
+case "$group" in ''|*[!0-9]*) exit 64;; esac
+[ "$group" -gt 1 ] || exit 64
+kill -KILL -- -"$group" 2>/dev/null || true
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+  kill -0 -- -"$group" 2>/dev/null || exit 0
+  sleep 0.05
+done
+exit 1"#;
+
+async fn finish_cleanup(mut child: tokio::process::Child, pgid: Option<i64>) -> bool {
+    let requested = pgid.is_some();
+    let result = tokio::time::timeout(Duration::from_secs(3), async {
+        if let Some(mut input) = child.stdin.take() {
+            if let Some(id) = pgid {
+                input.write_all(format!("{id}\n").as_bytes()).await?;
+            }
+            input.shutdown().await?;
+            drop(input);
+        }
+        child.wait().await
+    })
+    .await;
+    match result {
+        Ok(Ok(status)) => requested && status.success(),
+        _ => {
+            let _ = child.kill().await;
+            let _ = child.wait().await;
+            false
+        }
+    }
 }
 
 async fn wait_true(flag: &mut watch::Receiver<bool>) {
@@ -317,5 +407,42 @@ async fn wait_true(flag: &mut watch::Receiver<bool>) {
         if flag.changed().await.is_err() {
             std::future::pending::<()>().await;
         }
+    }
+}
+
+#[cfg(test)]
+mod completion_tests {
+    use super::Output;
+
+    #[test]
+    fn a_missing_exit_status_requires_reconciliation_after_remote_work_started() {
+        let output = Output {
+            group_started: true,
+            ..Output::default()
+        };
+        assert!(
+            output.completion_uncertain(),
+            "a signaled SSH client cannot certify remote completion"
+        );
+    }
+
+    #[test]
+    fn ordinary_exit_codes_preserve_completed_command_results() {
+        for status in [0, 1, 126, 127] {
+            assert!(
+                !Output {
+                    status: Some(status),
+                    ..Output::default()
+                }
+                .completion_uncertain()
+            );
+        }
+        assert!(
+            Output {
+                status: Some(255),
+                ..Output::default()
+            }
+            .completion_uncertain()
+        );
     }
 }

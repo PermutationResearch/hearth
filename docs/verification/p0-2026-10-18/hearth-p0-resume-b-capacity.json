@@ -1,0 +1,286 @@
+[
+  {
+    "elapsed": 0.0,
+    "host_data_free": 5747339264
+  },
+  {
+    "elapsed": 3.0,
+    "host_data_free": 5746900992
+  },
+  {
+    "elapsed": 6.0,
+    "host_data_free": 5729648640
+  },
+  {
+    "elapsed": 9.01,
+    "host_data_free": 5729599488
+  },
+  {
+    "elapsed": 12.01,
+    "host_data_free": 5729415168
+  },
+  {
+    "elapsed": 15.02,
+    "host_data_free": 5725081600
+  },
+  {
+    "elapsed": 18.02,
+    "host_data_free": 5723516928
+  },
+  {
+    "elapsed": 21.03,
+    "host_data_free": 5709676544
+  },
+  {
+    "elapsed": 24.03,
+    "host_data_free": 5697974272
+  },
+  {
+    "elapsed": 27.03,
+    "host_data_free": 5637713920
+  },
+  {
+    "elapsed": 30.05,
+    "host_data_free": 5446324224
+  },
+  {
+    "elapsed": 33.06,
+    "host_data_free": 5359185920
+  },
+  {
+    "elapsed": 36.06,
+    "host_data_free": 5112881152
+  },
+  {
+    "elapsed": 39.07,
+    "host_data_free": 4981727232
+  },
+  {
+    "elapsed": 42.08,
+    "host_data_free": 4836769792
+  },
+  {
+    "elapsed": 45.08,
+    "host_data_free": 4767272960
+  },
+  {
+    "elapsed": 48.08,
+    "host_data_free": 5388963840
+  },
+  {
+    "elapsed": 51.08,
+    "host_data_free": 5388886016
+  },
+  {
+    "elapsed": 54.09,
+    "host_data_free": 5385723904
+  },
+  {
+    "elapsed": 57.09,
+    "host_data_free": 5385392128
+  },
+  {
+    "elapsed": 60.09,
+    "host_data_free": 5385023488
+  },
+  {
+    "elapsed": 63.1,
+    "host_data_free": 5384962048
+  },
+  {
+    "elapsed": 66.1,
+    "host_data_free": 5382983680
+  },
+  {
+    "elapsed": 69.1,
+    "host_data_free": 5380308992
+  },
+  {
+    "elapsed": 72.11,
+    "host_data_free": 5379964928
+  },
+  {
+    "elapsed": 75.11,
+    "host_data_free": 5379969024
+  },
+  {
+    "elapsed": 78.11,
+    "host_data_free": 5379780608
+  },
+  {
+    "elapsed": 81.12,
+    "host_data_free": 5370785792
+  },
+  {
+    "elapsed": 84.12,
+    "host_data_free": 5370433536
+  },
+  {
+    "elapsed": 87.12,
+    "host_data_free": 5370331136
+  },
+  {
+    "elapsed": 90.13,
+    "host_data_free": 5366378496
+  },
+  {
+    "elapsed": 93.13,
+    "host_data_free": 5360414720
+  },
+  {
+    "elapsed": 96.13,
+    "host_data_free": 5360177152
+  },
+  {
+    "elapsed": 99.13,
+    "host_data_free": 5359726592
+  },
+  {
+    "elapsed": 102.13,
+    "host_data_free": 5359669248
+  },
+  {
+    "elapsed": 105.14,
+    "host_data_free": 5355323392
+  },
+  {
+    "elapsed": 108.14,
+    "host_data_free": 5368578048
+  },
+  {
+    "elapsed": 111.15,
+    "host_data_free": 5368516608
+  },
+  {
+    "elapsed": 114.15,
+    "host_data_free": 5368324096
+  },
+  {
+    "elapsed": 117.15,
+    "host_data_free": 5361930240
+  },
+  {
+    "elapsed": 120.16,
+    "host_data_free": 5356249088
+  },
+  {
+    "elapsed": 123.16,
+    "host_data_free": 5355966464
+  },
+  {
+    "elapsed": 126.16,
+    "host_data_free": 5355819008
+  },
+  {
+    "elapsed": 129.17,
+    "host_data_free": 5355745280
+  },
+  {
+    "elapsed": 132.17,
+    "host_data_free": 5317439488
+  },
+  {
+    "elapsed": 135.18,
+    "host_data_free": 5313622016
+  },
+  {
+    "elapsed": 138.18,
+    "host_data_free": 5313617920
+  },
+  {
+    "elapsed": 141.18,
+    "host_data_free": 5288243200
+  },
+  {
+    "elapsed": 144.18,
+    "host_data_free": 5270040576
+  },
+  {
+    "elapsed": 147.19,
+    "host_data_free": 5266583552
+  },
+  {
+    "elapsed": 150.19,
+    "host_data_free": 5266411520
+  },
+  {
+    "elapsed": 153.2,
+    "host_data_free": 5212024832
+  },
+  {
+    "elapsed": 156.2,
+    "host_data_free": 5211901952
+  },
+  {
+    "elapsed": 159.2,
+    "host_data_free": 5114048512
+  },
+  {
+    "elapsed": 162.21,
+    "host_data_free": 5113544704
+  },
+  {
+    "elapsed": 165.21,
+    "host_data_free": 5113262080
+  },
+  {
+    "elapsed": 168.21,
+    "host_data_free": 5112852480
+  },
+  {
+    "elapsed": 171.21,
+    "host_data_free": 5112107008
+  },
+  {
+    "elapsed": 174.21,
+    "host_data_free": 5108699136
+  },
+  {
+    "elapsed": 177.22,
+    "host_data_free": 5129510912
+  },
+  {
+    "elapsed": 180.22,
+    "host_data_free": 5130412032
+  },
+  {
+    "elapsed": 183.22,
+    "host_data_free": 5129740288
+  },
+  {
+    "elapsed": 186.22,
+    "host_data_free": 5120401408
+  },
+  {
+    "elapsed": 189.23,
+    "host_data_free": 5091524608
+  },
+  {
+    "elapsed": 192.23,
+    "host_data_free": 5092352000
+  },
+  {
+    "elapsed": 195.23,
+    "host_data_free": 5093175296
+  },
+  {
+    "elapsed": 198.23,
+    "host_data_free": 5091684352
+  },
+  {
+    "elapsed": 201.24,
+    "host_data_free": 5090787328
+  },
+  {
+    "elapsed": 204.24,
+    "host_data_free": 5088722944
+  },
+  {
+    "elapsed": 207.25,
+    "host_data_free": 5087850496
+  },
+  {
+    "elapsed": 210.25,
+    "host_data_free": 5087158272
+  }
+]

@@ -2,6 +2,7 @@ use std::fs::OpenOptions;
 use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -41,22 +42,33 @@ pub fn private_dir(dir: &std::path::Path) -> Result<()> {
 
 /// Replace `path` with `contents`, written 0600 through a temp file.
 pub fn write_private(path: &std::path::Path, contents: &str) -> Result<()> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
     let dir = path.parent().expect("path has a parent");
     private_dir(dir)?;
     let tmp = dir.join(format!(
-        ".{}.tmp",
-        path.file_name().unwrap_or_default().to_string_lossy()
+        ".{}.{}.{}.{}.tmp",
+        path.file_name().unwrap_or_default().to_string_lossy(),
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|e| e.to_string())?
+            .as_nanos(),
+        NEXT.fetch_add(1, Ordering::Relaxed),
     ));
-    let _ = std::fs::remove_file(&tmp);
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(0o600)
         .open(&tmp)
         .map_err(|e| format!("{}: {e}", tmp.display()))?;
-    file.write_all(contents.as_bytes())
-        .map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+    let result = file
+        .write_all(contents.as_bytes())
+        .map_err(|e| e.to_string())
+        .and_then(|()| std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display())));
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result
 }
 
 pub fn client() -> Result<reqwest::Client> {
@@ -122,5 +134,43 @@ impl Session {
             .map(str::to_string)
             .unwrap_or_else(|| value.to_string());
         Err(format!("{status}: {message}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{Arc, Barrier};
+
+    #[test]
+    fn concurrent_private_writes_each_complete_without_partial_content() {
+        let dir = std::env::temp_dir().join(format!("hearth-private-write-{}", std::process::id()));
+        let target = dir.join("device.pub");
+        let barrier = Arc::new(Barrier::new(16));
+        let workers: Vec<_> = (0..16)
+            .map(|n| {
+                let target = target.clone();
+                let barrier = barrier.clone();
+                std::thread::spawn(move || {
+                    let text = format!("writer-{n}\n").repeat(1024);
+                    barrier.wait();
+                    for _ in 0..10 {
+                        write_private(&target, &text)?;
+                    }
+                    Ok::<_, String>(())
+                })
+            })
+            .collect();
+        let results: Vec<_> = workers.into_iter().map(|w| w.join().unwrap()).collect();
+        let content = std::fs::read_to_string(&target).unwrap_or_default();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(
+            results.iter().all(Result::is_ok),
+            "each writer must complete: {results:?}"
+        );
+        assert!(
+            (0..16).any(|n| content == format!("writer-{n}\n").repeat(1024)),
+            "readers must see one complete version"
+        );
     }
 }

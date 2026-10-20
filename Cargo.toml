@@ -5,6 +5,9 @@ members = [
   "crates/hearth-cli",
   "crates/hearth-testmodel",
   "crates/hearth-optchat",
+  "crates/hearth-provider-registry",
+  "crates/hearth-acp-client",
+  "crates/hearth-guest-session",
   # The agent chain, lifted from Company OS; see crates/agent/PROVENANCE.md.
   "crates/agent/core",
   "crates/agent/tools",

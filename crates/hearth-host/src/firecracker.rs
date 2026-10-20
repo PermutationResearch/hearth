@@ -7,8 +7,9 @@ use crate::model::Machine;
 pub const BOOT_ARGS: &str = "console=ttyS0 reboot=k panic=1";
 
 /// The `--config-file` document for one boot. Firecracker appends
-/// `root=/dev/vda rw` itself because the drive is the root device.
-pub fn vm_config(machine: &Machine, kernel: &Path, disk: &Path) -> Value {
+/// `root=/dev/vda rw` itself because the drive is the root device. `vsock` is
+/// the Unix socket backing the guest's vsock device ([`crate::vsock`]).
+pub fn vm_config(machine: &Machine, kernel: &Path, disk: &Path, vsock: &Path) -> Value {
     json!({
         "boot-source": {
             "kernel_image_path": kernel,
@@ -28,6 +29,10 @@ pub fn vm_config(machine: &Machine, kernel: &Path, disk: &Path) -> Value {
         "machine-config": {
             "vcpu_count": machine.vcpus,
             "mem_size_mib": machine.mem_mib,
+        },
+        "vsock": {
+            "guest_cid": crate::vsock::GUEST_CID,
+            "uds_path": vsock,
         },
     })
 }

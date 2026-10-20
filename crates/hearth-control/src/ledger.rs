@@ -59,6 +59,26 @@ pub async fn start(client: &impl GenericClient, call: CallFor<'_>) -> Result<i64
     Ok(row.get(0))
 }
 
+/// Start a call at an admission instant already obtained from PostgreSQL.
+/// Gateway budgets and their reservations use this same instant and UTC month.
+pub async fn start_at(
+    client: &impl GenericClient,
+    call: CallFor<'_>,
+    admitted_at: std::time::SystemTime,
+) -> Result<i64> {
+    let row = client
+        .query_one(
+            "INSERT INTO model_calls (thread_id, team_id, machine_id, user_id, purpose, model, owner, started_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
+            &[
+                &call.thread, &call.team, &call.machine, &call.user, &call.purpose,
+                &call.model, &call.owner, &admitted_at,
+            ],
+        )
+        .await?;
+    Ok(row.get(0))
+}
+
 pub async fn finish(
     client: &impl GenericClient,
     id: i64,
@@ -79,7 +99,7 @@ pub async fn finish(
                 &usage.and_then(|u| u.output_tokens),
                 &usage.and_then(|u| u.cache_read_tokens),
                 &usage.and_then(|u| u.cache_write_tokens),
-                &usage.map(|u| u.cost_micros),
+                &usage.and_then(|u| u.cost_micros),
                 &error,
             ],
         )
@@ -94,7 +114,7 @@ pub async fn abandon_others(client: &impl GenericClient, owner: &str) -> Result<
         .execute(
             "UPDATE model_calls SET outcome = 'abandoned', finished_at = clock_timestamp(),
                     error = 'the control plane stopped during the call'
-              WHERE outcome IS NULL AND owner <> $1",
+              WHERE outcome IS NULL AND owner <> $1 AND purpose <> 'gateway'",
             &[&owner],
         )
         .await?)

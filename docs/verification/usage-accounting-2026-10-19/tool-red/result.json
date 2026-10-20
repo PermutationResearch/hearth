@@ -1,0 +1,25 @@
+{
+  "command": [
+    "/home/cno.guest/.cargo/bin/cargo",
+    "test",
+    "--release",
+    "--locked",
+    "--offline",
+    "-j1",
+    "--config",
+    "profile.release.package.hearth-control.opt-level=0",
+    "-p",
+    "hearth-control",
+    "--test",
+    "usage_accounting",
+    "--",
+    "--exact",
+    "malformed_usage_cannot_admit_a_tool_or_fabricate_a_ledger_charge",
+    "--nocapture"
+  ],
+  "exit": 101,
+  "stop": null,
+  "seconds": 39.02510089700036,
+  "minimumVmAvailableBytes": 4434186240,
+  "sourceUnchanged": true
+}

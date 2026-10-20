@@ -34,7 +34,7 @@ pub async fn login(server: &str, no_browser: bool) -> Result<Session> {
         .append_pair("state", &state)
         .append_pair("code_challenge", &challenge)
         .append_pair("code_challenge_method", "S256");
-    eprintln!("Open this link to sign in:\n\n  {url}\n");
+    errln!("Open this link to sign in:\n\n  {url}\n");
     if !no_browser {
         open_browser(url.as_str());
     }

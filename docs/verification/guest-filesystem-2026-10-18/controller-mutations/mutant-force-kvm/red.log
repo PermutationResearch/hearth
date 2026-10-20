@@ -1,0 +1,15 @@
+test_grow_uses_kvm_raw_drive_no_network_and_appliance_fsck (test_filesystem_helper.ControllerTests.test_grow_uses_kvm_raw_drive_no_network_and_appliance_fsck) ... FAIL
+
+======================================================================
+FAIL: test_grow_uses_kvm_raw_drive_no_network_and_appliance_fsck (test_filesystem_helper.ControllerTests.test_grow_uses_kvm_raw_drive_no_network_and_appliance_fsck)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/hearth-fs-backend-evidence/mutant-force-kvm/test_filesystem_helper.py", line 56, in test_grow_uses_kvm_raw_drive_no_network_and_appliance_fsck
+    self.assertIn(entry, guest.calls)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('set_backend_settings', (['force_kvm'],), {}) not found in [('set_backend', ('direct',), {}), ('set_backend_settings', (['force_tcg'],), {}), ('set_path', ('/appliance',), {}), ('set_network', (False,), {}), ('set_memsize', (512,), {}), ('set_verbose', (False,), {}), ('set_trace', (False,), {}), ('add_drive_opts', ('/dev/hearth-disk',), {'format': 'raw', 'readonly': False, 'protocol': 'file'}), ('launch', (), {}), ('e2fsck', ('/dev/sda',), {'correct': True}), ('resize2fs', ('/dev/sda',), {}), ('sync', (), {}), ('umount_all', (), {}), ('shutdown', (), {}), ('close', (), {})]
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (failures=1)

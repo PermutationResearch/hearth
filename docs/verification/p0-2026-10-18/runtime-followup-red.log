@@ -1,0 +1,172 @@
+
+COMMAND ['cargo', 'test', '--release', '--locked', '--offline', '-j1', '--config', 'profile.release.package.hearth-control.opt-level=0', '-p', 'hearth-control', '--test', 'threads', 'a_failed_reply_transaction_settles_only_its_current_generation_calls', '--', '--test-threads=1', '--exact']
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /tmp/hearth-p0-20261018/late-red/crates/hearth-host/Cargo.toml
+workspace: /tmp/hearth-p0-20261018/late-red/Cargo.toml
+   Compiling hearth-control v0.1.0 (/tmp/hearth-p0-20261018/late-red/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 33.31s
+     Running tests/threads.rs (/home/cno.guest/hearth-target/release/deps/threads-efd0c70e9023d2cc)
+
+running 1 test
+test a_failed_reply_transaction_settles_only_its_current_generation_calls ... FAILED
+
+failures:
+
+---- a_failed_reply_transaction_settles_only_its_current_generation_calls stdout ----
+
+thread 'a_failed_reply_transaction_settles_only_its_current_generation_calls' (55869) panicked at crates/hearth-control/tests/threads.rs:1095:5:
+assertion `left == right` failed: a rolled-back reply must not leave its unfinished ledger row on an idle thread: [Object {"cache_read_tokens": Null, "cache_write_tokens": Null, "cost_micros": Null, "error": Null, "id": Number(1), "input_tokens": Null, "model": String("small"), "outcome": Null, "output_tokens": Null, "purpose": String("compress"), "started_at_unix": Number(1792363761)}, Object {"cache_read_tokens": Null, "cache_write_tokens": Null, "cost_micros": Null, "error": Null, "id": Number(2), "input_tokens": Null, "model": String("chat"), "outcome": Null, "output_tokens": Null, "purpose": String("turn"), "started_at_unix": Number(1792363761)}]
+  left: Null
+ right: "abandoned"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_failed_reply_transaction_settles_only_its_current_generation_calls
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 17 filtered out; finished in 1.54s
+
+error: test failed, to rerun pass `-p hearth-control --test threads`
+
+COMMAND ['cargo', 'test', '--release', '--locked', '--offline', '-j1', '--config', 'profile.release.package.hearth-control.opt-level=0', '-p', 'hearth-control', '--test', 'subagents', 'a_child_waiting_on_its_ancestor_does_not_hold_the_child_row', '--', '--test-threads=1', '--exact']
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /tmp/hearth-p0-20261018/late-red/crates/hearth-host/Cargo.toml
+workspace: /tmp/hearth-p0-20261018/late-red/Cargo.toml
+   Compiling hearth-control v0.1.0 (/tmp/hearth-p0-20261018/late-red/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 35.78s
+     Running tests/subagents.rs (/home/cno.guest/hearth-target/release/deps/subagents-f16e8f7e873e2a96)
+
+running 1 test
+test a_child_waiting_on_its_ancestor_does_not_hold_the_child_row ... FAILED
+
+failures:
+
+---- a_child_waiting_on_its_ancestor_does_not_hold_the_child_row stdout ----
+
+thread 'a_child_waiting_on_its_ancestor_does_not_hold_the_child_row' (57722) panicked at crates/hearth-control/tests/subagents.rs:470:5:
+a child must wait for its ancestor before locking itself: Err(Error { kind: Db, cause: Some(DbError { severity: "ERROR", parsed_severity: Some(Error), code: SqlState(E55P03), message: "could not obtain lock on row in relation \"threads\"", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some("heapam.c"), line: Some(4832), routine: Some("heap_lock_tuple") }) })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_child_waiting_on_its_ancestor_does_not_hold_the_child_row
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 1.35s
+
+error: test failed, to rerun pass `-p hearth-control --test subagents`
+
+COMMAND ['cargo', 'test', '--release', '--locked', '--offline', '-j1', '--config', 'profile.release.package.hearth-control.opt-level=0', '-p', 'hearth-control', '--test', 'teammates', 'a_historical_bare_ask_thread_requires_reconciliation_without_replay', '--', '--test-threads=1', '--exact']
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /tmp/hearth-p0-20261018/late-red/crates/hearth-host/Cargo.toml
+workspace: /tmp/hearth-p0-20261018/late-red/Cargo.toml
+   Compiling hearth-control v0.1.0 (/tmp/hearth-p0-20261018/late-red/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 37.58s
+     Running tests/teammates.rs (/home/cno.guest/hearth-target/release/deps/teammates-1fe147daf9380aa5)
+
+running 1 test
+test a_historical_bare_ask_thread_requires_reconciliation_without_replay ... FAILED
+
+failures:
+
+---- a_historical_bare_ask_thread_requires_reconciliation_without_replay stdout ----
+
+thread 'a_historical_bare_ask_thread_requires_reconciliation_without_replay' (59668) panicked at crates/hearth-control/tests/teammates.rs:750:5:
+assertion `left == right` failed: a bare thread is not evidence that accepted work started: {"asked_by":"alice@example.test","created_at_unix":1792363837,"detail":null,"id":1,"message":"original accepted ask","started_at_unix":1792363237,"state":"started","thread":{"id":"263fcc15-8202-4d45-8fa2-2b9794003482","state":"idle","title":"historical bare thread"},"title":"Original title"}
+  left: String("started")
+ right: "failed"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_historical_bare_ask_thread_requires_reconciliation_without_replay
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.75s
+
+error: test failed, to rerun pass `-p hearth-control --test teammates`
+
+COMMAND ['cargo', 'test', '--release', '--locked', '--offline', '-j1', '--config', 'profile.release.package.hearth-control.opt-level=0', '-p', 'hearth-control', '--test', 'routines', 'a_historical_bare_firing_thread_requires_reconciliation_without_replay', '--', '--test-threads=1', '--exact']
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /tmp/hearth-p0-20261018/late-red/crates/hearth-host/Cargo.toml
+workspace: /tmp/hearth-p0-20261018/late-red/Cargo.toml
+   Compiling hearth-control v0.1.0 (/tmp/hearth-p0-20261018/late-red/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 38.62s
+     Running tests/routines.rs (/home/cno.guest/hearth-target/release/deps/routines-2076d3c6f2f2c5ad)
+
+running 1 test
+test a_historical_bare_firing_thread_requires_reconciliation_without_replay ... FAILED
+
+failures:
+
+---- a_historical_bare_firing_thread_requires_reconciliation_without_replay stdout ----
+
+thread 'a_historical_bare_firing_thread_requires_reconciliation_without_replay' (61629) panicked at crates/hearth-control/tests/routines.rs:570:5:
+assertion `left == right` failed: a bare thread is not a successfully started firing: {"detail":null,"due_at_unix":1792277477,"fired_at_unix":1792363277,"id":1,"manual_by":null,"outcome":"started","thread":{"id":"07d46339-ee88-4a50-bc54-57d92b771ed2","state":"idle","title":"historical bare thread"}}
+  left: String("started")
+ right: "failed"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_historical_bare_firing_thread_requires_reconciliation_without_replay
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.65s
+
+error: test failed, to rerun pass `-p hearth-control --test routines`
+
+COMMAND ['cargo', 'test', '--release', '--locked', '--offline', '-j1', '--config', 'profile.release.package.hearth-control.opt-level=0', '-p', 'hearth-control', '--test', 'thread_tools', 'unconfirmed_remote_cleanup_stops_the_batch_before_later_effects', '--', '--test-threads=1', '--exact']
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /tmp/hearth-p0-20261018/late-red/crates/hearth-host/Cargo.toml
+workspace: /tmp/hearth-p0-20261018/late-red/Cargo.toml
+   Compiling hearth-control v0.1.0 (/tmp/hearth-p0-20261018/late-red/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 40.87s
+     Running tests/thread_tools.rs (/home/cno.guest/hearth-target/release/deps/thread_tools-8f6b07e19930289e)
+
+running 1 test
+test unconfirmed_remote_cleanup_stops_the_batch_before_later_effects ... FAILED
+
+failures:
+
+---- unconfirmed_remote_cleanup_stops_the_batch_before_later_effects stdout ----
+
+thread 'unconfirmed_remote_cleanup_stops_the_batch_before_later_effects' (63700) panicked at crates/hearth-control/tests/thread_tools.rs:1126:5:
+assertion `left == right` failed: cleanup uncertainty must stop execution for reconciliation
+  left: "turn.completed"
+ right: "turn.failed"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    unconfirmed_remote_cleanup_stops_the_batch_before_later_effects
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 23 filtered out; finished in 5.17s
+
+error: test failed, to rerun pass `-p hearth-control --test thread_tools`
+
+COMMAND ['cargo', 'test', '--release', '--locked', '--offline', '-j1', '--config', 'profile.release.package.hearth-control.opt-level=0', '-p', 'hearth-control', '--test', 'thread_tools', 'uncertain_verification_completion_stops_without_another_model_call', '--', '--test-threads=1', '--exact']
+warning: profiles for the non root package will be ignored, specify profiles at the workspace root:
+package:   /tmp/hearth-p0-20261018/late-red/crates/hearth-host/Cargo.toml
+workspace: /tmp/hearth-p0-20261018/late-red/Cargo.toml
+   Compiling hearth-control v0.1.0 (/tmp/hearth-p0-20261018/late-red/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 1m 15s
+     Running tests/thread_tools.rs (/home/cno.guest/hearth-target/release/deps/thread_tools-8f6b07e19930289e)
+
+running 1 test
+test uncertain_verification_completion_stops_without_another_model_call ... FAILED
+
+failures:
+
+---- uncertain_verification_completion_stops_without_another_model_call stdout ----
+
+thread 'uncertain_verification_completion_stops_without_another_model_call' (67414) panicked at crates/hearth-control/tests/thread_tools.rs:1142:5:
+assertion `left == right` failed: the runner must not automatically retry after uncertain remote completion
+  left: 3
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    uncertain_verification_completion_stops_without_another_model_call
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 23 filtered out; finished in 1.70s
+
+error: test failed, to rerun pass `-p hearth-control --test thread_tools`

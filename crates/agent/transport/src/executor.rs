@@ -37,8 +37,8 @@ use tower::{retry::Retry, Service, ServiceExt};
 
 use crate::{
     attempt::{
-        BoundaryOutcome, ChatMessage, ChatResponse, ChatRole, ProviderAttempt, ProviderToolCall,
-        TraceContext, TransportError,
+        BoundaryOutcome, ChatMessage, ChatResponse, ChatRole, OutputStop, ProviderAttempt,
+        ProviderToolCall, TraceContext, TransportError,
     },
     detach::{detached_stub, DetachedWork, DetachedWorkHost, LandedResult},
     retry::{ProviderRetryPolicy, RecoveryCapability},
@@ -793,6 +793,7 @@ fn append_transcript_messages(messages: &mut Vec<ChatMessage>, items: &[Transcri
                 } else {
                     Vec::new()
                 },
+                cache_blocks: Vec::new(),
             }),
             TranscriptItem::Compaction { summary } => messages.push(ChatMessage::text(
                 ChatRole::Assistant,
@@ -1008,10 +1009,20 @@ where
             }));
             self.context.update_reported_tokens(response.total_tokens);
 
+            if let Some(OutputStop::Interrupted(reason)) = &response.output_stop {
+                // An interrupted reply is not a reply: none of its text is an
+                // answer and none of its calls may run.
+                return Err(AgentError::Turn(format!(
+                    "provider interrupted the reply ({reason}); nothing it returned was used"
+                )));
+            }
+            let response_filtered = response.output_stop == Some(OutputStop::Filtered);
             if response.tool_calls.is_empty() {
                 if response.message.is_empty() {
                     return Err(AgentError::Turn(
-                        if response.output_truncated {
+                        if response_filtered {
+                            "provider's content filter withheld the whole reply"
+                        } else if response.output_truncated {
                             "provider hit its output-token limit before producing any content"
                         } else {
                             "provider returned neither assistant content nor tool calls"
@@ -1023,6 +1034,9 @@ where
                 if response.output_truncated {
                     // A cut-off answer must not pass as a complete one.
                     response.message.push_str(TRUNCATED_RESPONSE_MARKER);
+                } else if response_filtered {
+                    // Nor may one the provider's filter cut into.
+                    response.message.push_str(FILTERED_RESPONSE_MARKER);
                 }
                 pending_transcript.push(TranscriptItem::assistant_with_reasoning(
                     response.message.clone(),
@@ -1116,6 +1130,9 @@ where
                          Re-issue the call in a shorter response if it is still needed.",
                         call.name
                     ))
+                } else if response_filtered {
+                    // The provider's filter cut into the response: the same.
+                    hearth_agent_tools::ToolExecution::not_started(filtered_call(&call.name))
                 } else if self.deferred_tool_discovery
                     && call.name == hearth_agent_tools::tool_search::TOOL_SEARCH_NAME
                 {
@@ -1435,6 +1452,26 @@ async fn deliver_landed_results(
                     ))
                 })?;
         }
+        // The same stop gate as a foreground result (L03): an unresolved
+        // effect is journaled above, never shown to the model as ordinary
+        // output, and stays unacknowledged for reconciliation.
+        if result.result.requires_reconciliation() {
+            drop(events.emit_lazy(AgentEventKind::ToolResult, || {
+                serde_json::json!({
+                    "call_id": result.call_id,
+                    "name": result.tool_name,
+                    "status": "reconciliation_required",
+                    "reason_code": "tool_execution_unresolved",
+                    "detached": true,
+                    "outcome": result.result.outcome,
+                    "cleanup": result.result.cleanup,
+                })
+            }));
+            return Err(AgentError::ReconciliationRequired(format!(
+                "detached tool `{}` call `{}` has unresolved execution or cleanup evidence",
+                result.tool_name, result.call_id
+            )));
+        }
         drop(events.emit_lazy(AgentEventKind::ToolResult, || {
             let mut tool_result = serde_json::json!({
                 "call_id": result.call_id,
@@ -1553,6 +1590,19 @@ impl Drop for AbortOnDrop {
 /// Appended to a final answer the provider cut off at its output-token limit.
 const TRUNCATED_RESPONSE_MARKER: &str =
     "\n\n[response truncated: the model reached its output-token limit before finishing]";
+
+/// Appended to a final answer the provider's content filter cut into.
+pub const FILTERED_RESPONSE_MARKER: &str =
+    "\n\n[response filtered: the provider's content filter withheld some of this answer]";
+
+/// What the model is told about a call from a filtered reply. Nothing ran.
+#[must_use]
+pub fn filtered_call(tool: &str) -> String {
+    format!(
+        "tool `{tool}` was not executed: the provider's content filter withheld part of the \
+         response that requested it, so its arguments may be incomplete."
+    )
+}
 
 /// Model-visible text for a call the typed policy refused before admission.
 /// It states that nothing ran, so the model cannot mistake it for a partial

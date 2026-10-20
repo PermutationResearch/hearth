@@ -27,12 +27,28 @@ COMMANDS
   migrate                     create or upgrade the database schema
   serve                       run the HTTP API (needs public_url and [oidc] in the config)
   key                         print the control plane's SSH public key (created on first use)
+  audit verify [--anchor SEQ:HEX]
+                              recompute the audit and journal hash chains; with an anchor
+                              from a backup manifest, also prove nothing before it changed
+  audit head                  print the audit chain head (SEQ:HEX) to keep outside the database
+  audit checkpoint            record every thread's journal head in the audit chain
   host enroll <name> --ssh <user@address[:port]> --host-key-file <file>
               [--region local] [--arch aarch64|x86_64]
                               register a host and print the authorized_keys line to
                               install for its root user
   host list
-  host check <name>           call the host over SSH and list its images
+  host check <name>           call the host over SSH, list its images, record its capacity
+  host capacity [<name> [--vcpus N] [--mem-mib N] [--disk-gib N]]
+                              show every host's capacity and allocation, or set one by hand
+  host cordon <name>          place no new machines there (its machines keep running)
+  host uncordon <name>
+  team quota <slug> [--machines N|none] [--vcpus N|none] [--mem-mib N|none] [--disk-gib N|none]
+                              show a team's quota and usage, or change the given limits
+  team bill <slug> [--month YYYY-MM]
+                              a team's usage and charges for a month (a statement, not an invoice)
+  thread memory check <id>    compare a thread's memory with what its journal implies, and
+                              each summary with its recorded digest (reads only)
+  thread memory restore <id>  put back memory messages the journal implies and the log lost
 
 OPTIONS
   --config <file>             default /etc/hearth/control.toml (or $HEARTH_CONTROL_CONFIG)
@@ -93,8 +109,12 @@ async fn run(mut args: Vec<String>) -> Result<()> {
     match words.as_slice() {
         ["migrate"] => {
             no_more(&args)?;
+            let url = config
+                .owner_database_url
+                .as_deref()
+                .unwrap_or(&config.database_url);
             let (mut client, connection) =
-                tokio_postgres::connect(&config.database_url, tokio_postgres::NoTls).await?;
+                tokio_postgres::connect(url, tokio_postgres::NoTls).await?;
             tokio::spawn(connection);
             let ran = db::migrate(&mut client).await?;
             if ran.is_empty() {
@@ -112,6 +132,9 @@ async fn run(mut args: Vec<String>) -> Result<()> {
             println!("{}", control_public_key(&config)?);
         }
         ["host", rest @ ..] => host_command(&config, rest, args).await?,
+        ["team", rest @ ..] => team_command(&config, rest, args).await?,
+        ["audit", rest @ ..] => audit_command(&config, rest, args).await?,
+        ["thread", rest @ ..] => thread_command(&config, rest, args).await?,
         _ => {
             return Err(Error::Invalid(format!(
                 "unknown command {:?} (see --help)",
@@ -122,15 +145,221 @@ async fn run(mut args: Vec<String>) -> Result<()> {
     Ok(())
 }
 
-async fn host_command(config: &Config, words: &[&str], mut args: Vec<String>) -> Result<()> {
-    let control = Control::new(
+/// `audit verify [--anchor SEQ:HEX]`, `audit head`, `audit checkpoint`: the
+/// tamper evidence of migration 27 (see `hearth_control::integrity`).
+async fn audit_command(config: &Config, words: &[&str], mut args: Vec<String>) -> Result<()> {
+    let pool = db::pool_as(&config.database_url, 1, config.database_role.as_deref())?;
+    let client = pool.get().await?;
+    match words {
+        ["verify"] => {
+            let anchor = flag(&mut args, "--anchor")?
+                .map(|a| a.parse::<hearth_control::integrity::Anchor>())
+                .transpose()?;
+            no_more(&args)?;
+            let report = hearth_control::integrity::verify(&**client, anchor).await?;
+            println!(
+                "audit rows {}, head {}; threads {}, events {}; checkpoints {}",
+                report.audit_rows,
+                report
+                    .audit_head
+                    .map(|(seq, hash)| format!("{seq}:{}", hearth_control::integrity::hex(&hash)))
+                    .unwrap_or_else(|| "empty".into()),
+                report.threads,
+                report.thread_events,
+                report.checkpoints,
+            );
+            for problem in &report.problems {
+                eprintln!("BROKEN: {problem}");
+            }
+            if !report.ok() {
+                return Err(Error::Invalid(format!(
+                    "{} integrity problems",
+                    report.problems.len()
+                )));
+            }
+            println!("both chains verified");
+        }
+        ["head"] => {
+            no_more(&args)?;
+            println!("{}", hearth_control::integrity::head(&**client).await?);
+        }
+        ["checkpoint"] => {
+            no_more(&args)?;
+            println!(
+                "{}",
+                hearth_control::integrity::checkpoint(&**client).await?
+            );
+        }
+        _ => {
+            return Err(Error::Invalid(
+                "audit takes verify [--anchor SEQ:HEX], head or checkpoint".into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// `thread memory check|restore <id>`: a thread's memory against its journal
+/// (docs/operations/thread-memory.md).
+async fn thread_command(config: &Config, words: &[&str], mut args: Vec<String>) -> Result<()> {
+    let ["memory"] = words else {
+        return Err(Error::Invalid("unknown thread command (see --help)".into()));
+    };
+    let mut next = |what: &str| {
+        (!args.is_empty())
+            .then(|| args.remove(0))
+            .ok_or_else(|| Error::Invalid(format!("missing {what}")))
+    };
+    let verb = next("check or restore")?;
+    let id: uuid::Uuid = next("thread id")?
+        .parse()
+        .map_err(|_| Error::Invalid("the thread id is not a UUID".into()))?;
+    no_more(&args)?;
+    let control = admin_control(config)?;
+    // Neither command calls a model or holds a run.
+    let threads = hearth_control::threads::Threads::new(
+        db::pool_as(&config.database_url, 2, config.database_role.as_deref())?,
+        hearth_control::models::Models::default(),
+        std::time::Duration::from_secs(config.thread_lease_secs.max(3)),
+    );
+    match verb.as_str() {
+        "check" => {
+            let check = threads.check_memory(id).await?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&check).unwrap_or_default()
+            );
+            if let Some(reason) = &check.skipped {
+                return Err(Error::Conflict(format!(
+                    "thread {id} was not checked: {reason}"
+                )));
+            }
+            if !check.ok() {
+                return Err(Error::Conflict(format!(
+                    "thread {id}'s memory does not match its journal"
+                )));
+            }
+        }
+        "restore" => {
+            let restored = threads
+                .restore_memory(&control, &Principal::LocalAdmin, id)
+                .await?;
+            println!("restored {restored} memory messages of thread {id}");
+        }
+        _ => {
+            return Err(Error::Invalid(
+                "thread memory takes check or restore".into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn admin_control(config: &Config) -> Result<Control<SshHostRpc>> {
+    Ok(Control::new(
         db::pool(&config.database_url, 4)?,
         SshHostRpc {
             key: config.control_key(),
             known_hosts_dir: config.known_hosts_dir(),
             timeout: config.rpc_timeout(),
         },
-    );
+    )
+    .with_placement(config.placement.clone())
+    .with_billing(config.billing.clone()))
+}
+
+/// `--flag N` or `--flag none`; absent leaves the current value.
+fn limit_flag(args: &mut Vec<String>, name: &str) -> Result<Option<Option<i64>>> {
+    match flag(args, name)? {
+        None => Ok(None),
+        Some(v) if v == "none" => Ok(Some(None)),
+        Some(v) => v
+            .parse::<i64>()
+            .map(|n| Some(Some(n)))
+            .map_err(|_| Error::Invalid(format!("{name} takes a number or none"))),
+    }
+}
+
+fn positive_flag(args: &mut Vec<String>, name: &str) -> Result<Option<i32>> {
+    flag(args, name)?
+        .map(|v| {
+            v.parse::<i32>()
+                .ok()
+                .filter(|n| *n > 0)
+                .ok_or_else(|| Error::Invalid(format!("{name} takes a positive number")))
+        })
+        .transpose()
+}
+
+/// `team quota <slug> [--machines N|none] [--vcpus N|none] [--mem-mib N|none]
+/// [--disk-gib N|none]`: show, or change the given limits.
+async fn team_command(config: &Config, words: &[&str], mut args: Vec<String>) -> Result<()> {
+    let control = admin_control(config)?;
+    let admin = Principal::LocalAdmin;
+    match words {
+        ["quota"] => {
+            let slug = (!args.is_empty())
+                .then(|| args.remove(0))
+                .ok_or_else(|| Error::Invalid("missing team".into()))?;
+            let changes = [
+                limit_flag(&mut args, "--machines")?,
+                limit_flag(&mut args, "--vcpus")?,
+                limit_flag(&mut args, "--mem-mib")?,
+                limit_flag(&mut args, "--disk-gib")?,
+            ];
+            no_more(&args)?;
+            let current = control.team_quota(&admin, &slug).await?;
+            let report = if changes.iter().all(Option::is_none) {
+                current
+            } else {
+                let mut quota: hearth_control::placement::Quota =
+                    serde_json::from_value(current["quota"].clone())
+                        .map_err(|e| Error::Internal(format!("quota: {e}")))?;
+                let [machines, vcpus, mem, disk] = changes;
+                if let Some(v) = machines {
+                    quota.max_machines = v;
+                }
+                if let Some(v) = vcpus {
+                    quota.max_vcpus = v;
+                }
+                if let Some(v) = mem {
+                    quota.max_mem_mib = v;
+                }
+                if let Some(v) = disk {
+                    quota.max_disk_gib = v;
+                }
+                control.set_team_quota(&admin, &slug, quota).await?
+            };
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&report).unwrap_or_default()
+            );
+        }
+        ["bill"] => {
+            let slug = (!args.is_empty())
+                .then(|| args.remove(0))
+                .ok_or_else(|| Error::Invalid("missing team".into()))?;
+            let month = match flag(&mut args, "--month")? {
+                Some(m) => m.parse()?,
+                None => jiff::Timestamp::now()
+                    .strftime("%Y-%m")
+                    .to_string()
+                    .parse()?,
+            };
+            no_more(&args)?;
+            let statement = control.team_statement(&admin, &slug, month).await?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&statement).unwrap_or_default()
+            );
+        }
+        _ => return Err(Error::Invalid("unknown team command (see --help)".into())),
+    }
+    Ok(())
+}
+
+async fn host_command(config: &Config, words: &[&str], mut args: Vec<String>) -> Result<()> {
+    let control = admin_control(config)?;
     let admin = Principal::LocalAdmin;
     match words {
         ["enroll"] => {
@@ -197,8 +426,43 @@ async fn host_command(config: &Config, words: &[&str], mut args: Vec<String>) ->
             }
             .ok_or_else(|| Error::Invalid("missing host name".into()))?;
             no_more(&args)?;
-            let images = control.check_host(&admin, &name).await?;
-            println!("host {name} answered; images: {images}");
+            let report = control.check_host(&admin, &name).await?;
+            println!("host {name} answered; images: {}", report["images"]);
+            println!("capacity: {}", report["capacity"]);
+        }
+        ["capacity"] => {
+            if args.is_empty() {
+                for host in control.host_capacities(&admin).await? {
+                    println!("{host}");
+                }
+            } else {
+                let name = args.remove(0);
+                let vcpus = positive_flag(&mut args, "--vcpus")?;
+                let mem = positive_flag(&mut args, "--mem-mib")?;
+                let disk = positive_flag(&mut args, "--disk-gib")?;
+                no_more(&args)?;
+                if vcpus.is_none() && mem.is_none() && disk.is_none() {
+                    return Err(Error::Invalid(
+                        "host capacity <name> takes --vcpus, --mem-mib or --disk-gib".into(),
+                    ));
+                }
+                println!(
+                    "{}",
+                    control
+                        .set_host_capacity(&admin, &name, vcpus, mem, disk)
+                        .await?
+                );
+            }
+        }
+        [verb @ ("cordon" | "uncordon")] => {
+            let name = (!args.is_empty())
+                .then(|| args.remove(0))
+                .ok_or_else(|| Error::Invalid("missing host name".into()))?;
+            no_more(&args)?;
+            let capacity = control
+                .set_host_schedulable(&admin, &name, *verb == "uncordon")
+                .await?;
+            println!("{capacity}");
         }
         _ => return Err(Error::Invalid("unknown host command (see --help)".into())),
     }
@@ -223,9 +487,11 @@ async fn serve(config: &Config) -> Result<()> {
     // Fail at startup, not at the first sign-in, if the provider is unreachable.
     oidc.discovery().await?;
 
-    let pool = db::pool(&config.database_url, 16)?;
+    let pool = db::pool_as(&config.database_url, 16, config.database_role.as_deref())?;
     db::check_current(&**pool.get().await?).await?;
     let ca = SshCa::ensure(&config.user_ca_key())?;
+    // Every instance must sign with the installation's CA.
+    hearth_control::instances::check_identity(&**pool.get().await?, ca.public_key()).await?;
     let control = Control::new(
         pool.clone(),
         SshHostRpc {
@@ -234,7 +500,10 @@ async fn serve(config: &Config) -> Result<()> {
             timeout: config.rpc_timeout(),
         },
     )
-    .with_ssh_ca(ca);
+    .with_ssh_ca(ca)
+    .with_placement(config.placement.clone())
+    .with_guest_route(config.guest_route)
+    .with_billing(config.billing.clone());
     let models = hearth_control::models::Models::from_config(
         &config.models,
         config.default_model.as_deref(),
@@ -249,9 +518,10 @@ async fn serve(config: &Config) -> Result<()> {
         .with_agent_key(agent_key)
         .with_routine_min_interval(std::time::Duration::from_secs(
             config.routine_min_interval_secs,
-        ));
+        ))
+        .with_background_compaction(config.background_compaction);
     let auth = Auth::new(
-        pool,
+        pool.clone(),
         oidc,
         &oidc_config.issuer,
         config.instance_admins.clone(),
@@ -261,7 +531,20 @@ async fn serve(config: &Config) -> Result<()> {
         Some(dir) => Console::Dir(dir.clone()),
         None => Console::Embedded,
     };
-    let web = Web::from_public_url(public_url, console)?;
+    let mut web = Web::from_public_url(public_url, console)?;
+    if let Some(path) = &config.metrics_token_file {
+        let token = std::fs::read_to_string(path)
+            .map_err(|e| Error::Invalid(format!("metrics_token_file {}: {e}", path.display())))?
+            .trim()
+            .to_owned();
+        if token.len() < 32 {
+            return Err(Error::Invalid(format!(
+                "metrics_token_file {}: use at least 32 characters",
+                path.display()
+            )));
+        }
+        web.metrics_token = Some(token);
+    }
     let app = Arc::new(App {
         control,
         auth,
@@ -270,9 +553,35 @@ async fn serve(config: &Config) -> Result<()> {
     });
     let access: Arc<dyn hearth_control::threads::MachineAccess> = app.clone();
     app.threads.attach(Arc::downgrade(&access));
+    let mut loops = Vec::new();
+    // Viewers here see runs on other instances (migration 29).
+    let mut relay =
+        hearth_control::threads::bus::spawn(app.threads.clone(), config.database_url.clone());
+    if tokio::time::timeout(std::time::Duration::from_secs(10), relay.ready())
+        .await
+        .is_err()
+    {
+        eprintln!("hearth-control: thread event relay is not listening yet; retrying");
+    }
+    let instance = app.threads.instance().to_string();
+    let beats = pool.clone();
+    loops.push(tokio::spawn(async move {
+        let host = std::fs::read_to_string("/etc/hostname")
+            .map(|h| h.trim().to_string())
+            .unwrap_or_default();
+        loop {
+            if let Ok(client) = beats.get().await
+                && let Err(e) =
+                    hearth_control::instances::heartbeat(&**client, &instance, &host).await
+            {
+                eprintln!("hearth-control: instance heartbeat: {e}");
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(15)).await;
+        }
+    }));
     // Runs whose control plane stopped resume once their lease expires.
     let recovery = app.threads.clone();
-    tokio::spawn(async move {
+    loops.push(tokio::spawn(async move {
         loop {
             match recovery.recover().await {
                 Ok(n) if n > 0 => println!("resumed {n} thread run(s)"),
@@ -281,10 +590,21 @@ async fn serve(config: &Config) -> Result<()> {
             }
             tokio::time::sleep(lease / 2).await;
         }
-    });
+    }));
+    // Billing: what every machine holds, once a minute (a minute counts once
+    // whichever instances sample it).
+    let meter = app.clone();
+    loops.push(tokio::spawn(async move {
+        loop {
+            if let Err(e) = meter.control.meter_usage().await {
+                eprintln!("hearth-control: usage metering: {e}");
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        }
+    }));
     let sweeper = app.clone();
     let every = std::time::Duration::from_secs(config.idle_sweep_secs.max(1));
-    tokio::spawn(async move {
+    loops.push(tokio::spawn(async move {
         loop {
             tokio::time::sleep(every).await;
             match sweeper.control.idle_sweep().await {
@@ -295,12 +615,12 @@ async fn serve(config: &Config) -> Result<()> {
                 Err(e) => eprintln!("hearth-control: idle sweep: {e}"),
             }
         }
-    });
+    }));
     // Routines (T-D16): each due one starts a thread as the person it runs as;
     // then each free teammate takes its next ask.
     let routines = app.clone();
     let tick = std::time::Duration::from_secs(config.routine_tick_secs.max(1));
-    tokio::spawn(async move {
+    loops.push(tokio::spawn(async move {
         loop {
             tokio::time::sleep(tick).await;
             match routines
@@ -319,15 +639,60 @@ async fn serve(config: &Config) -> Result<()> {
                 Err(e) => eprintln!("hearth-control: teammates: {e}"),
             }
         }
-    });
+    }));
     let listener = tokio::net::TcpListener::bind(config.listen).await?;
     println!(
-        "hearth-control listening on {} as {public_url}",
-        config.listen
+        "hearth-control listening on {} as {public_url} (instance {})",
+        config.listen,
+        app.threads.instance()
     );
-    axum::serve(listener, http::router(app))
-        .await
-        .map_err(|e| Error::Internal(format!("server: {e}")))
+    // On SIGTERM or Ctrl-C: start nothing new, hand this instance's runs to
+    // the others, then let open requests finish for up to DRAIN.
+    const DRAIN: std::time::Duration = std::time::Duration::from_secs(10);
+    let (stopping_tx, mut stopping) = tokio::sync::watch::channel(false);
+    let threads = app.threads.clone();
+    let shutdown = async move {
+        shutdown_signal().await;
+        for task in &loops {
+            task.abort();
+        }
+        match threads.release_leases().await {
+            Ok(n) if n > 0 => println!("handed {n} running thread(s) to other instances"),
+            Ok(_) => {}
+            Err(e) => eprintln!("hearth-control: releasing thread leases: {e}"),
+        }
+        let _ = stopping_tx.send(true);
+    };
+    let server = axum::serve(listener, http::router(app)).with_graceful_shutdown(shutdown);
+    let result = tokio::select! {
+        result = std::future::IntoFuture::into_future(server) => {
+            result.map_err(|e| Error::Internal(format!("server: {e}")))
+        }
+        _ = async {
+            let _ = stopping.wait_for(|s| *s).await;
+            tokio::time::sleep(DRAIN).await;
+        } => {
+            println!("connections still open after {} s; stopping", DRAIN.as_secs());
+            Ok(())
+        }
+    };
+    relay.stop().await;
+    result
+}
+
+async fn shutdown_signal() {
+    let terminate = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut term) => {
+                term.recv().await;
+            }
+            Err(_) => std::future::pending::<()>().await,
+        }
+    };
+    tokio::select! {
+        _ = terminate => {}
+        _ = tokio::signal::ctrl_c() => {}
+    }
 }
 
 /// `user@address[:port]`.

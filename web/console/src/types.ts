@@ -5,6 +5,8 @@ export type MachineState = "creating" | "running" | "stopped";
 export interface Me {
   user: { id: string; email: string | null; display_name: string | null; instance_admin: boolean; issuer: string };
   teams: { slug: string; name: string; role: TeamRole }[];
+  /** Your account name on every machine. */
+  login: string | null;
 }
 
 export interface Machine {
@@ -33,6 +35,16 @@ export interface Image {
   os: string;
   size_gib: number;
   host: string;
+}
+
+/** One person's account on a machine (people log in as themselves; root only through sudo). */
+export interface MachineAccount {
+  email: string | null;
+  display_name: string | null;
+  login: string | null;
+  uid: number | null;
+  sudo: boolean;
+  status: "active" | "next_start" | "locks_at_next_start" | "locked";
 }
 
 export interface Grant {
@@ -103,6 +115,12 @@ export type ThreadState =
   | "stopped";
 export type ThreadMode = "auto" | "ask";
 
+export interface ProviderInfo {
+  id: string;
+  display_name: string;
+  availability: { state: "available" | "disabled" | "unavailable"; reason?: string };
+}
+
 export interface Thread {
   id: string;
   team_id: string;
@@ -110,6 +128,9 @@ export interface Thread {
   started_by: string;
   title: string;
   model: string;
+  /** Absent in legacy responses; Hearth uses builtin in that case. */
+  provider?: string;
+  provider_binding?: { snapshot: Record<string, unknown>; digest: string };
   mode: ThreadMode;
   state: ThreadState;
   token_budget: number | null;
@@ -117,6 +138,8 @@ export interface Thread {
   created_at_unix: number;
   updated_at_unix: number;
   workdir: string;
+  requires_workspace_migration: boolean;
+  requires_verify_review: boolean;
   verify: string | null;
   last_seq: number;
   team: string;
@@ -243,6 +266,8 @@ export interface RoutineFiring {
 
 /** A scheduled prompt: a thread's definition plus a schedule. */
 export interface Routine {
+  provider?: string;
+  requires_verify_review: boolean;
   id: string;
   name: string;
   /** Five-field cron or @daily and the like, in `time_zone`. */
@@ -268,6 +293,7 @@ export interface Routine {
 }
 
 export interface RoutineFields {
+  provider?: string;
   name: string;
   schedule: string;
   time_zone: string;
@@ -311,6 +337,8 @@ export interface TeammateAsk {
 }
 
 export interface TeammateDetail extends Teammate {
+  provider?: string;
+  requires_verify_review: boolean;
   model: string | null;
   mode: ThreadMode;
   workdir: string;
@@ -324,6 +352,7 @@ export interface TeammateDetail extends Teammate {
 }
 
 export interface TeammateFields {
+  provider?: string;
   handle: string;
   name: string;
   machine: string;
@@ -356,4 +385,61 @@ export interface HearthNotification {
 export interface Inbox {
   unread: number;
   items: HearthNotification[];
+}
+
+/** A native provider's permission request as Hearth recorded it, with the
+ * person's decision and whether delivery to the provider was intended. Never
+ * a statement that the provider applied it. */
+export interface NativePermission {
+  permission_id: string;
+  session: string;
+  run: string;
+  epoch: number;
+  request: {
+    request_id: string | number;
+    call_id: string;
+    title: string;
+    tool_kind: string;
+    tool_input: unknown;
+    options: { option_id: string; name: string; kind: string }[];
+    deadline_unix: number;
+  };
+  decision: "allow" | "deny" | null;
+  option_id: string | null;
+  decided_by: string | null;
+  delivery_intended: boolean;
+  invalidated_reason: string | null;
+  actionable: boolean;
+}
+
+/** A pi-durable reference: where durable state lives on a machine; never its contents. */
+export interface DurableRef {
+  id: string;
+  kind: "file" | "directory" | "agent_data" | "artifact";
+  path: string;
+  label: string | null;
+  owner: string;
+  thread: string | null;
+  /** What the owner's login saw at the last check. */
+  observed: "file" | "directory" | "other" | "missing" | null;
+  size_bytes: number | null;
+  sha256: string | null;
+  checked_at_unix: number | null;
+  created_at_unix: number;
+}
+
+export interface DurableWorktree {
+  kind: "worktree";
+  worktree: number;
+  path: string;
+  repo: string;
+  branch: string;
+  thread: string;
+  owner: string;
+  created_at_unix: number;
+}
+
+export interface DurableState {
+  references: DurableRef[];
+  worktrees: DurableWorktree[];
 }

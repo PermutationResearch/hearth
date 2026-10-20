@@ -1,0 +1,154 @@
+[
+  {
+    "elapsed": 0.0,
+    "host_free": 4450717696
+  },
+  {
+    "elapsed": 1.01,
+    "host_free": 4449984512
+  },
+  {
+    "elapsed": 2.01,
+    "host_free": 4448194560
+  },
+  {
+    "elapsed": 3.01,
+    "host_free": 4445577216
+  },
+  {
+    "elapsed": 4.02,
+    "host_free": 4445212672
+  },
+  {
+    "elapsed": 5.03,
+    "host_free": 4445208576
+  },
+  {
+    "elapsed": 6.03,
+    "host_free": 4438585344
+  },
+  {
+    "elapsed": 7.03,
+    "host_free": 4438650880
+  },
+  {
+    "elapsed": 8.04,
+    "host_free": 4438646784
+  },
+  {
+    "elapsed": 9.04,
+    "host_free": 4438339584
+  },
+  {
+    "elapsed": 10.05,
+    "host_free": 4438134784
+  },
+  {
+    "elapsed": 11.05,
+    "host_free": 4438163456
+  },
+  {
+    "elapsed": 12.05,
+    "host_free": 4438085632
+  },
+  {
+    "elapsed": 13.05,
+    "host_free": 4438134784
+  },
+  {
+    "elapsed": 14.06,
+    "host_free": 4437880832
+  },
+  {
+    "elapsed": 15.06,
+    "host_free": 4435632128
+  },
+  {
+    "elapsed": 16.07,
+    "host_free": 4433571840
+  },
+  {
+    "elapsed": 17.07,
+    "host_free": 4433481728
+  },
+  {
+    "elapsed": 18.08,
+    "host_free": 4433436672
+  },
+  {
+    "elapsed": 19.08,
+    "host_free": 4433481728
+  },
+  {
+    "elapsed": 20.08,
+    "host_free": 4433461248
+  },
+  {
+    "elapsed": 21.09,
+    "host_free": 4437889024
+  },
+  {
+    "elapsed": 22.1,
+    "host_free": 4437864448
+  },
+  {
+    "elapsed": 23.1,
+    "host_free": 4437893120
+  },
+  {
+    "elapsed": 24.1,
+    "host_free": 4437630976
+  },
+  {
+    "elapsed": 25.11,
+    "host_free": 4437532672
+  },
+  {
+    "elapsed": 26.11,
+    "host_free": 4437471232
+  },
+  {
+    "elapsed": 27.11,
+    "host_free": 4437401600
+  },
+  {
+    "elapsed": 28.12,
+    "host_free": 4438364160
+  },
+  {
+    "elapsed": 29.13,
+    "host_free": 4453130240
+  },
+  {
+    "elapsed": 30.13,
+    "host_free": 4452028416
+  },
+  {
+    "elapsed": 31.14,
+    "host_free": 4452122624
+  },
+  {
+    "elapsed": 32.14,
+    "host_free": 4452102144
+  },
+  {
+    "elapsed": 33.15,
+    "host_free": 4452122624
+  },
+  {
+    "elapsed": 34.15,
+    "host_free": 4452106240
+  },
+  {
+    "elapsed": 35.15,
+    "host_free": 4452122624
+  },
+  {
+    "elapsed": 36.16,
+    "host_free": 4452048896
+  },
+  {
+    "elapsed": 37.17,
+    "host_free": 4452818944
+  }
+]

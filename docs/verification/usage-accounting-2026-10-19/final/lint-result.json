@@ -1,0 +1,25 @@
+{
+  "command": [
+    "/home/cno.guest/.cargo/bin/cargo",
+    "clippy",
+    "--release",
+    "--locked",
+    "--offline",
+    "-j1",
+    "--config",
+    "profile.release.package.hearth-control.opt-level=0",
+    "--no-deps",
+    "-p",
+    "hearth-control",
+    "--test",
+    "usage_accounting",
+    "--",
+    "-D",
+    "warnings"
+  ],
+  "exit": 101,
+  "stop": null,
+  "seconds": 7.011563955999918,
+  "minimumVmAvailableBytes": 4236038144,
+  "sourceUnchanged": true
+}

@@ -97,9 +97,19 @@ export function sshHost(team: string, name: string): string {
   return `${name}.${team}.hearth`;
 }
 
-export function vscodeUrl(team: string, name: string): string {
-  return `vscode://vscode-remote/ssh-remote+${sshHost(team, name)}/root`;
+/** VS Code Remote-SSH, opened in your home on the machine. */
+export function vscodeUrl(team: string, name: string, login: string | null | undefined): string {
+  const base = `vscode://vscode-remote/ssh-remote+${sshHost(team, name)}`;
+  return login ? `${base}/home/${login}` : base;
 }
+
+/** A thread's working directory: absolute, or `~` / `~/path` for the home of
+ * the person the thread acts for. */
+export function isWorkdir(dir: string): boolean {
+  return dir.startsWith("/") || dir === "~" || dir.startsWith("~/");
+}
+
+export const WORKDIR_HINT = "Use an absolute path, or ~ for your home.";
 
 export interface CreateForm {
   name: string;

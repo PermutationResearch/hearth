@@ -1,0 +1,46 @@
+{
+  "bash-syntax": {
+    "command": [
+      "bash",
+      "-n",
+      "scripts/smoke-slice1.sh"
+    ],
+    "exit": 0
+  },
+  "shellcheck-full": {
+    "command": [
+      "shellcheck",
+      "scripts/smoke-slice1.sh"
+    ],
+    "exit": 1
+  },
+  "shellcheck-warning-and-error": {
+    "command": [
+      "shellcheck",
+      "--severity=warning",
+      "scripts/smoke-slice1.sh"
+    ],
+    "exit": 0
+  },
+  "diff-whitespace": {
+    "command": [
+      "git",
+      "diff",
+      "--check",
+      "--",
+      "scripts/smoke-slice1.sh"
+    ],
+    "exit": 0
+  },
+  "baseline-shellcheck-full": {
+    "command": [
+      "shellcheck",
+      "/Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/baseline.sh.txt"
+    ],
+    "exit": 1
+  },
+  "python-syntax": {
+    "exit": 0,
+    "method": "ast.parse on scripts/test_smoke_resources.py"
+  }
+}

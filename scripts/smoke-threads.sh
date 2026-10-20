@@ -24,7 +24,20 @@ done
 
 WORK=$(mktemp -d)
 source "$(dirname "$0")/lib/e2e.sh"
-trap 'e2e_cleanup; sudo rm -rf "$WORK"' EXIT
+FAULT_TAP=""
+cleanup() {
+  local status=$?
+  if [ -n "$FAULT_TAP" ]; then
+    sudo ip link set dev "$FAULT_TAP" up || status=1
+  fi
+  e2e_cleanup
+  sudo rm -rf "$WORK"
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 TESTMODEL="$TARGET/release/hearth-testmodel"
 fails=0
 pass() { echo "PASS  $*"; }
@@ -34,6 +47,12 @@ check() { # check <description> <command...>
   if "$@"; then pass "$what"; else fail "$what"; fi
 }
 sql() { psql -h /var/run/postgresql -d "$E2E_DB" -tAc "$1"; }
+call_waits() { [ "$(sql "SELECT state FROM thread_tool_calls WHERE thread_id = '$1' AND call_id = '$2'")" = pending_approval ]; }
+answer_is() { [ "$(sql "SELECT payload->>'text' FROM thread_events WHERE thread_id = '$1' AND kind = 'assistant.message' ORDER BY seq DESC LIMIT 1")" = "$2" ]; }
+fault_is_active() {
+  sudo ip -j link show dev "$FAULT_TAP" | jq -e --argjson ifindex "$FAULT_IFINDEX" \
+    '.[0].ifindex == $ifindex and (.[0].flags | index("UP") | not)' > /dev/null
+}
 until_true() { # until_true <seconds> <command...>
   local deadline=$((SECONDS + $1)); shift
   until "$@"; do
@@ -56,16 +75,16 @@ reply() { # reply <text> [expect] [tool json ...]
 }
 {
   # 1. auto: wake the machine, run, edit, read
-  reply "" "" "$(tool c1 bash '{"command":"uname -s; mkdir -p /root/proj && printf '"'"'version = 1\n'"'"' > /root/proj/app.cfg"}')"
-  reply "" "Linux" "$(tool c2 edit_file '{"path":"/root/proj/app.cfg","old":"version = 1","new":"version = 2"}')"
-  reply "" "" "$(tool c3 read_file '{"path":"/root/proj/app.cfg"}')"
+  reply "" "" "$(tool c1 bash '{"command":"uname -s; mkdir -p /home/alice/proj && printf '"'"'version = 1\n'"'"' > /home/alice/proj/app.cfg"}')"
+  reply "" "Linux" "$(tool c2 edit_file '{"path":"/home/alice/proj/app.cfg","old":"version = 1","new":"version = 2"}')"
+  reply "" "" "$(tool c3 read_file '{"path":"/home/alice/proj/app.cfg"}')"
   reply "app.cfg says version 2" "version = 2"
   # 2. ask: an edit waits; approved after the machine idled; a write denied
-  reply "" "" "$(tool c4 edit_file '{"path":"/root/proj/app.cfg","old":"version = 2","new":"version = 3"}')"
-  reply "" "edited" "$(tool c5 write_file '{"path":"/root/proj/notes.txt","content":"notes\n"}')"
-  reply "edited; the notes were not written" "Denied by bob@example.test"
+  reply "" "" "$(tool c4 edit_file '{"path":"/home/alice/proj/app.cfg","old":"version = 2","new":"version = 3"}')"
+  reply "" "edited" "$(tool c5 write_file '{"path":"/home/alice/proj/notes.txt","content":"notes\n"}')"
+  reply "edited; the notes were not written" "Denied by alice@example.test"
   # 3. the control plane dies during a call
-  reply "" "" "$(tool c6 bash '{"command":"echo ran >> /root/runs.log; sleep 20","timeout_secs":120}')"
+  reply "" "" "$(tool c6 bash '{"command":"echo ran >> /home/alice/runs.log; sleep 20","timeout_secs":120}')"
   reply "I will check the machine first" "result is unknown"
   # 4-5. the task graph, across two threads
   reply "" "" "$(tool c7 task_add '{"title":"build"}')" "$(tool c8 task_add '{"title":"release","blocked_by":[1]}')"
@@ -74,10 +93,8 @@ reply() { # reply <text> [expect] [tool json ...]
   reply "" "You hold task #1." "$(tool c11 task_close '{"id":1,"outcome":"done","note":"built and checked"}')" "$(tool c12 task_ready '{}')"
   reply "release is next" "#2 release"
   # 6. friction the agent does not report itself
-  reply "" "" "$(tool c13 bash '{"command":"printf '"'"'a\na\n'"'"' > /root/dup.txt"}')" "$(tool c14 edit_file '{"path":"/root/dup.txt","old":"a","new":"b"}')"
-  reply "" "" "$(tool c15 bash '{"command":"nohup sh -c '"'"'sleep 1; systemctl stop ssh.socket ssh.service; pkill -x sshd'"'"' >/dev/null 2>&1 & echo scheduled"}')"
-  reply "" "" "$(tool c16 bash '{"command":"sleep 5"}')"
-  reply "" "" "$(tool c17 bash '{"command":"true"}')"
+  reply "" "" "$(tool c13 bash '{"command":"printf '"'"'a\na\n'"'"' > /home/alice/dup.txt"}')" "$(tool c14 edit_file '{"path":"/home/alice/dup.txt","old":"a","new":"b"}')"
+  reply "" "" "$(tool c15 bash '{"command":"true"}')"
   reply "the machine stopped answering" "could not reach the machine"
   # 7. a token budget
   reply "a long answer" "" | jq -c '. + {usage: {input_tokens: 900, output_tokens: 100}}'
@@ -145,12 +162,12 @@ T1=$(sed -n 's/^thread //p' "$WORK/t1.err")
 check "thread 1 answered (CLI attach printed the turn)" grep -q "app.cfg says version 2" "$WORK/t1.out"
 check "the first tool call woke the machine" test "$(machine_state)" = running
 check "commands and edits ran without pausing in auto" test "$(sql "SELECT count(*) FROM thread_tool_calls WHERE thread_id = '$T1' AND state = 'done'")" = 3
-got=$(as "$ALICE" ssh acme/dev -- cat /root/proj/app.cfg)
+got=$(as "$ALICE" ssh acme/dev -- cat /home/alice/proj/app.cfg)
 check "the edit is on the machine's disk ($got)" test "$got" = "version = 2"
 check "each machine call had its own certificate naming it (3 calls and the run's changes snapshot)" \
   test "$(sql "SELECT count(*) FROM ssh_certificates WHERE key_id LIKE '%thread=$T1 call=%'")" = 4
 
-# --- 2. ask: the edit waits; the machine idles; bob approves; a write is denied ------------
+# --- 2. ask: other editors can watch; only the starter decides ---------------------------
 T2=$(as "$ALICE" thread new acme/dev "bump the version" --mode ask)
 wait_state "$T2" waiting_approval 30 || true
 check "in ask mode the edit waits for a person" test "$(state_of "$T2")" = waiting_approval
@@ -160,17 +177,19 @@ wait_machine stopped 30 || true
 check "while the thread waits, the machine idle-stops" test "$(machine_state)" = stopped
 as "$BOB" thread calls "$T2" > "$WORK/t2.calls"
 check "bob sees the pending call" grep -q "c4 .*pending_approval" "$WORK/t2.calls"
-as "$BOB" thread approve "$T2" c4 --attach > "$WORK/t2.approve.out"
+check "another editor cannot approve as the starter" bash -c "! XDG_CONFIG_HOME='$BOB' '$HEARTH' thread approve '$T2' c4 2>/dev/null"
+as "$ALICE" thread approve "$T2" c4 --attach > "$WORK/t2.approve.out"
 check "the approved edit ran and the next call waits" grep -q "waiting for a decision: hearth thread approve $T2 c5" "$WORK/t2.approve.out"
 check "the approved call woke the machine" test "$(machine_state)" = running
-as "$BOB" thread deny "$T2" c5 --attach > "$WORK/t2.deny.out"
+check "another editor cannot deny as the starter" bash -c "! XDG_CONFIG_HOME='$BOB' '$HEARTH' thread deny '$T2' c5 2>/dev/null"
+as "$ALICE" thread deny "$T2" c5 --attach > "$WORK/t2.deny.out"
 check "a denied call is reported to the model" grep -q "the notes were not written" "$WORK/t2.deny.out"
-check "the denied write did not run" bash -c "! XDG_CONFIG_HOME='$ALICE' '$HEARTH' ssh acme/dev -- test -e /root/proj/notes.txt"
-check "the approved edit is on disk" test "$(as "$ALICE" ssh acme/dev -- cat /root/proj/app.cfg)" = "version = 3"
+check "the denied write did not run" bash -c "! XDG_CONFIG_HOME='$ALICE' '$HEARTH' ssh acme/dev -- test -e /home/alice/proj/notes.txt"
+check "the approved edit is on disk" test "$(as "$ALICE" ssh acme/dev -- cat /home/alice/proj/app.cfg)" = "version = 3"
 
 # --- 3. hearth-control dies during a tool call ------------------------------------------------
 T3=$(as "$ALICE" thread new acme/dev "log a run")
-until_true 60 bash -c "XDG_CONFIG_HOME='$ALICE' '$HEARTH' ssh acme/dev -- test -e /root/runs.log 2>/dev/null" || { echo "runs.log never appeared"; dump "$T3"; }
+until_true 60 bash -c "XDG_CONFIG_HOME='$ALICE' '$HEARTH' ssh acme/dev -- test -e /home/alice/runs.log 2>/dev/null" || { echo "runs.log never appeared"; dump "$T3"; }
 kill -9 "$CONTROL_PID"
 "$HC" --config "$WORK/control.toml" serve >> "$WORK/control.log" 2>&1 &
 CONTROL_PID=$!
@@ -179,7 +198,7 @@ e2e_wait_http "$E2E_SERVER/api/v1/me" 401
 wait_state "$T3" idle 60 || true
 check "after a restart the run carried on to its answer" test "$(sql "SELECT kind FROM thread_events WHERE thread_id = '$T3' ORDER BY seq DESC LIMIT 1")" = turn.completed
 check "the call cut short is uncertain" test "$(sql "SELECT state FROM thread_tool_calls WHERE thread_id = '$T3' AND call_id = 'c6'")" = uncertain
-check "and was not run again" test "$(as "$ALICE" ssh acme/dev -- cat /root/runs.log | wc -l)" = 1
+check "and was not run again" test "$(as "$ALICE" ssh acme/dev -- cat /home/alice/runs.log | wc -l)" = 1
 check "the model was told the result is unknown" grep -q "result is unknown" "$WORK/requests.jsonl"
 
 # --- reconnect: a client from seq K gets exactly the rest -------------------------------------
@@ -202,8 +221,33 @@ check "the second thread closed #1 and #2 became ready" \
   test "$(jq -c '[.[] | {id, status, ready}]' <<<"$tasks")" = '[{"id":1,"status":"done","ready":false},{"id":2,"status":"open","ready":true}]'
 
 # --- 6. friction becomes papercuts without the agent reporting it -------------------------------
-T6=$(as "$ALICE" thread new acme/dev "tidy up")
-wait_state "$T6" idle 90 || true
+idle_before_fault=$(as "$ALICE" machine show acme/dev | jq -r .idle_stop_minutes)
+# Keep the 2-second sweeper running, but give this fixture's bounded fault
+# window an ordinary owner-configured idle limit long enough for approvals.
+curl -fsS -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  --data '{"idle_stop_minutes":60}' "$E2E_SERVER/api/v1/teams/acme/machines/dev" > /dev/null
+if [ "$(machine_state)" = stopped ]; then as "$ALICE" machine start acme/dev > /dev/null; fi
+T6=$(as "$ALICE" thread new acme/dev "tidy up" --mode ask)
+# Ordinary approvals are a barrier: disconnect this fixture's own TAP before
+# c15 attempts SSH. The guest person keeps exactly their existing permissions.
+for call in c13 c14; do
+  until_true 60 call_waits "$T6" "$call" || { dump "$T6"; exit 1; }
+  as "$ALICE" thread approve "$T6" "$call" > /dev/null
+done
+until_true 60 call_waits "$T6" c15 || { dump "$T6"; exit 1; }
+host_name=$(as "$ALICE" machine show acme/dev | jq -r .host_machine_name)
+FAULT_TAP=$(sudo $E2E_HH machine show "$host_name" | jq -er .tap)
+FAULT_IFINDEX=$(sudo ip -j link show dev "$FAULT_TAP" | jq -er '.[0].ifindex')
+sudo ip link set dev "$FAULT_TAP" down
+fault_is_active || { fail "the selected TAP fault was lost before SSH"; exit 1; }
+as "$ALICE" thread approve "$T6" c15 > /dev/null
+wait_state "$T6" idle 90 || fail "the disconnected thread did not finish"
+check "the selected TAP stayed down with the same interface through the SSH attempt" fault_is_active
+sudo ip link set dev "$FAULT_TAP" up
+FAULT_TAP=""
+curl -fsS -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  --data "{\"idle_stop_minutes\":$idle_before_fault}" "$E2E_SERVER/api/v1/teams/acme/machines/dev" > /dev/null
+check "the true probe failed before it could run over SSH" test "$(sql "SELECT state FROM thread_tool_calls WHERE thread_id = '$T6' AND call_id = 'c15'")" = failed
 cuts=$(curl -s -H "Authorization: Bearer $TOKEN" "$E2E_SERVER/api/v1/teams/acme/papercuts")
 check "an edit that matched twice is a papercut" test "$(jq '[.[] | select(.kind == "edit_many_matches")] | length' <<<"$cuts")" = 1
 check "the lost SSH connection is a papercut ($(jq -r '[.[] | select(.kind == "ssh")][0].occurrences' <<<"$cuts") seen)" \
@@ -231,6 +275,22 @@ calls=$(sql "SELECT count(*) FROM model_calls")
 requests=$(wc -l < "$WORK/requests.jsonl")
 check "every model call has a ledger row ($calls rows, $requests requests)" test "$calls" = "$requests"
 check "the scripted model was used up exactly" test "$(jq length "$WORK/script.json")" = "$requests"
+reply_indices=$(jq -sc 'map(.reply)' "$WORK/requests.jsonl")
+expected_indices=$(jq -c '[range(0; length)]' "$WORK/script.json")
+check "scripted replies are non-null and in exact order ($reply_indices)" test "$reply_indices" = "$expected_indices"
+check "every model call settled successfully" test "$(sql "SELECT count(*) FROM model_calls WHERE outcome IS DISTINCT FROM 'ok' OR finished_at IS NULL")" = 0
+while IFS=$'\t' read -r thread expected; do
+  check "thread $thread delivered its expected final answer" answer_is "$thread" "$expected"
+done <<EOF
+$T1	app.cfg says version 2
+$T2	edited; the notes were not written
+$T3	I will check the machine first
+$T4	planned
+$T5	release is next
+$T6	the machine stopped answering
+$T7	a long answer
+$T8	the subagent reported the kernel
+EOF
 found=0 scanned=0
 for dev in $(sudo find /dev/zvol/$E2E_HPOOL -type l 2>/dev/null); do
   scanned=$((scanned + 1))

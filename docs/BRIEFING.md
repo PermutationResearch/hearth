@@ -63,7 +63,11 @@ This file explains Hearth from scratch: what it is, what is built and proven, ho
 - The control plane listens on `127.0.0.1:8080` by default and dials guests on port 22.
 - **Model calls are made from the control plane, never from the guest.**
 
-**Guest users, as built:** everyone who connects lands in **root**. All certificates for one machine carry the same principal, `m-<id>`. The person appears only in the certificate's key id (`hearth user=<email> machine=… serial=…`). This matters for slice 3 (§8.2).
+**Guest users, as built** (slice 3 piece 1, 2026-10-18; it was everyone in **root** before):
+- **Accounts.** Each person who can connect logs in to their own account, with one login and uid, the same on every machine and never reused.
+- **Certificates.** A certificate names one person on one machine (`<machine>.<login>`). Root has no certificate principal: it is reached only through `sudo`, which the machine's owner grants per person (audited, applied at the next start).
+- **Writing.** `hearth-host` writes the accounts into the disk at every start. Someone who lost access is locked and keeps their home.
+- **Threads.** Threads, routines and teammates run as their person, in that person's home.
 
 ## 4. What is built and proven
 
@@ -249,7 +253,7 @@ Journals, the audit log and ledgers are append-only, enforced by triggers. **Not
 - **Later slices:** repos and forges, Orbs and time travel, Windows, regions and egress settings.
 - **Platform gaps:**
   - x86_64 has never been built or booted;
-  - there is no jailer and no memory snapshots;
+  - the jailer and the filesystem appliance exist and are now required to start a machine, but neither has run on a real host, and the recorded real boots predate them (see `docs/reviews/architecture-conformance-2026-10-20.md`); there are no memory snapshots;
   - guests have no outbound network. T-D4's caveat that `bash` can reach the network describes the future, once egress settings exist.
 - **Gaps inside built slices:**
   - web sessions never expire after idling;
@@ -279,7 +283,7 @@ Journals, the audit log and ledgers are append-only, enforced by triggers. **Not
   - **migration 0015** in that plan, which slice 3 renumbers.
 - **Build order (decided):** together with slice 3, so the ledger records session and request ids from its first migration.
 
-### 8.2 Slice 3: keyless models and the ledger (plan proposed: [plans/slice-3-keyless-models.md](plans/slice-3-keyless-models.md); every decision settled 2026-10-17; not built)
+### 8.2 Slice 3: keyless models and the ledger (plan proposed: [plans/slice-3-keyless-models.md](plans/slice-3-keyless-models.md); every decision settled 2026-10-17; piece 0 done, piece 1 built 2026-10-18)
 
 **DESIGN.md's scope** (§6 item 3 and D8):
 - a gateway in the control plane that is the only holder of provider keys, speaking the Anthropic Messages, OpenAI Responses and OpenAI Chat APIs, plus self-hosted models (vLLM, llama.cpp, Ollama);
@@ -293,7 +297,7 @@ Journals, the audit log and ledgers are append-only, enforced by triggers. **Not
 
 *Hearth gaps slice 3 must close first:*
 1. **A path from guest to control plane.** None exists: guests reach only `172.30.x.1`, the control plane is on loopback, and no vsock device is configured. The options are a listener on each machine's TAP address, a host-side forwarder, or vsock.
-2. **Who is the person?** Everyone is root behind one shared principal, so a terminal session can't be tied to a person. Per-person ledger rows and budgets, and agent-session attribution, need a mechanism, for example a Unix account per person, mapped from a per-person certificate principal. *This is the biggest open design question.*
+2. **Who is the person?** *Closed by piece 1 (K-D1 B, 2026-10-18):* a Unix account per person, from a per-person certificate principal. Before it, everyone was root behind one shared principal.
 3. **Signed grants were never lifted.** Company OS's `company-os-run-capability` is listed as "not lifted"; write the grants (Ed25519) from scratch, or lift them now.
 4. **The ledger's shape.**
    - `model_calls.thread_id` is NOT NULL and `purpose` is a closed set, and the finish-once trigger lists the frozen columns. A migration must change all three.

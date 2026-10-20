@@ -1,0 +1,55 @@
+{
+  "time": "2026-10-18T23:07:41.672111+00:00",
+  "fixture": {
+    "owner": "hearth-native-cleanup-20261018",
+    "phase": "ready",
+    "uid": 25000,
+    "login": "hthprovider20261018",
+    "home": "/home/hthprovider20261018",
+    "stage": "/var/lib/hearth-native-cleanup-20261018",
+    "artifacts_red": {
+      "hearth-guest-launcher": {
+        "path": "/home/cno.guest/hearth-target/release/hearth-guest-launcher",
+        "sha256": "9cf883eda7ce25ac29ff3010be88d6b7ea4841b8e78cdcf123bc4b09ecd1764f"
+      },
+      "hearth-guest-fixture": {
+        "path": "/home/cno.guest/hearth-target/release/hearth-guest-fixture",
+        "sha256": "2628918093e0f5668642f1f42dbae290df519e8b8e63d1195fc617aca55a5824"
+      },
+      "managed": {
+        "path": "/home/cno.guest/hearth-target/release/deps/managed-5cd574767342b52d",
+        "sha256": "b60bbd92580d34b089ce12c8698fd17c3cd6bd66d8d3e74f156aeec62b57da95"
+      }
+    },
+    "bundle": "/var/lib/hearth-native-cleanup-20261018/bundle",
+    "runtime_test_only": true,
+    "no_external_keys_or_sudo_grant": true,
+    "setup_repair": "Removed unsupported useradd CREATE_MAIL_SPOOL override; empty home; no mail spool"
+  },
+  "authorization": "Explicit human approval for locked disposable UID/GID25000, no login/SSH/sudo, UID-only vendor execution, mandatory cleanup after any result.",
+  "setupFailure": "Unsupported useradd CREATE_MAIL_SPOOL option; no user created at failure; repaired with empty locked home/nologin.",
+  "cleanupNote": "userdel removed unused private group automatically; explicit groupdel then returned absent; cleanup resumed only after proving account/GID absent.",
+  "tests": {
+    "selected": 3,
+    "passed": 0,
+    "failed": 3,
+    "exit": 101,
+    "syntheticOnly": true,
+    "failures": [
+      "manifest-vs-wrapper digest mismatch (two)",
+      "missing authenticated StopAndWait receipt (one)"
+    ]
+  },
+  "cleanup": {
+    "accountRemoved": true,
+    "groupRemoved": true,
+    "homeRemoved": true,
+    "stageRemoved": true,
+    "uidProcesses": 0,
+    "providerUnits": 0,
+    "stateRoots": 0,
+    "runtimeRoots": 0
+  },
+  "retainedArchive": "/home/cno.guest/hearth-acp-manifest-v2.KNgbneu0/bundle-source-provenance-v2.tar.gz",
+  "retainedArchiveSha256": "c63dbce4087adec4c241f605551d27baf994aad78af95beb1b45ae904ce811fb"
+}

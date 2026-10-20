@@ -1,0 +1,16 @@
+{
+  "exit": 1,
+  "database": {
+    "advisory-count": 1338,
+    "last-commit": null,
+    "last-updated": null
+  },
+  "remaining": [
+    {
+      "name": "rsa",
+      "version": "0.9.10",
+      "advisory": "RUSTSEC-2023-0071"
+    }
+  ],
+  "cargo_lock_sha256": "e4c78c94ca436dd3b543b7da89ff15b51a34a3efd28ae3db7fa7af549ded1ad4"
+}

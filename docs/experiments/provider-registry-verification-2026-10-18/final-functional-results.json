@@ -1,0 +1,22 @@
+{
+  "functionalSuitePassedCounts": [
+    7,
+    33,
+    9,
+    9,
+    15,
+    7,
+    9,
+    9
+  ],
+  "functionalPassed": 98,
+  "functionalFailed": 0,
+  "functionalIgnored": 0,
+  "registryLeafPassed": 7,
+  "registryLeafFailed": 0,
+  "registryLeafIgnored": 0,
+  "profile": "release package hearth-control opt-level=0; functional qualification only",
+  "nativeAdmissionEnabled": false,
+  "commitReleaseBlocked": true,
+  "nixBlocked": "dedicated remote-builder access required"
+}

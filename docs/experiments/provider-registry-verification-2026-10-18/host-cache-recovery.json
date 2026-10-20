@@ -1,0 +1,34 @@
+{
+  "atUtc": "2026-10-18T21:38:04.725369+00:00",
+  "authorizedBy": "User: make space and/or provide terminal command",
+  "removedRegenerableCachesKiBBefore": {
+    "/Users/cno/.npm/_cacache-local/_cacache": 269284,
+    "/Users/cno/Library/Caches/Mozilla.sccache": 95776,
+    "/Users/cno/.cargo/registry/cache": 131164,
+    "/Users/cno/.cargo/registry/src": 1186948,
+    "/Users/cno/hyper-stigmergic-morphogenesisII/target/company-os-commands/debug": 548192,
+    "/Users/cno/tern-video-block/remotion/node_modules/.cache/webpack": 184716,
+    "/Users/cno/Library/Caches/Google/Chrome/Default/Cache": 433076,
+    "/Users/cno/Library/Caches/Google/Chrome/Default/Code Cache": 84640,
+    "/Users/cno/Library/Caches/com.apple.python": 56656,
+    "/Users/cno/.cargo/registry/index": 115136
+  },
+  "currentHostAvailableKiB": 3179896,
+  "activityChecks": "No cargo/rustc/sccache commands observed; scoped lsof found no open files under selected Rust target/webpack cache; Cargo cache marker verified.",
+  "preserved": [
+    "source projects",
+    "VM disks",
+    "verification evidence",
+    "session history",
+    "credentials",
+    "installed runtimes",
+    "browser history/cookies/profile",
+    "pre-commit hook cache"
+  ],
+  "functionalEvidenceRehashed": 9,
+  "guestReadabilityAfterCleanup": "limactl shell fcnest -- /usr/bin/true failed: /bin/bash: Input/output error",
+  "vmRestarted": false,
+  "nativeChecksRerun": false,
+  "commitReleaseBlocked": true,
+  "nixBlocked": "dedicated remote-builder access required"
+}

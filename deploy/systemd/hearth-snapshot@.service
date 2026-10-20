@@ -1,0 +1,16 @@
+# Scheduled local ZFS snapshots of every machine disk (one class per
+# instance: hearth-snapshot@hourly, hearth-snapshot@daily, ...).
+# /etc/hearth/snapshot-<class>.env sets HEARTH_POOL and HEARTH_KEEP.
+[Unit]
+Description=Hearth %i snapshots of machine disks
+After=zfs.target
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/hearth/snapshot-%i.env
+ExecStart=/usr/local/lib/hearth/hearth-snapshots.sh --pool ${HEARTH_POOL} --class %i --keep ${HEARTH_KEEP}
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+UMask=0077

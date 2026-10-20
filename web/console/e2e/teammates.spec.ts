@@ -15,7 +15,7 @@ test("a teammate, its inbox and its work", async ({ browser }) => {
   await expect(alice.getByRole("heading", { name: "Teammates" })).toBeVisible();
   const card = alice.getByRole("listitem").filter({ has: alice.getByRole("link", { name: "@scribe" }) });
   await expect(card.getByText("Idle")).toBeVisible();
-  await expect(card.getByText(/^You keep \/root\/notes.txt/)).toBeVisible();
+  await expect(card.getByText(/^You keep ~\/notes.txt/)).toBeVisible();
   await check(alice, "teammates");
   await card.getByRole("link", { name: "@scribe" }).click();
   await expect(alice.getByRole("heading", { name: "@scribe" })).toBeVisible();

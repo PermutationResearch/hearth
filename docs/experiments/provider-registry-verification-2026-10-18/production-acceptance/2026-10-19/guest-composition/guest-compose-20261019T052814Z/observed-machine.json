@@ -1,0 +1,33 @@
+{
+  "accounts": {
+    "active": [
+      "hthprovider20261018"
+    ],
+    "homes_created": [
+      "hthprovider20261018"
+    ],
+    "locked": []
+  },
+  "cert_access": {
+    "principals": [],
+    "user_ca": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKZipDNGJRwrxkRbwFYqmwz7c90TFitvT4/g/cxZDkr+ one-guest-fixture-ca"
+  },
+  "cloned_from": null,
+  "created_at_unix": 1792387702,
+  "dataset": "hearthnativecompose20261019/machines/m-native-proof",
+  "disk_gib": 2,
+  "guest_ip": "172.30.0.6",
+  "host_ip": "172.30.0.5",
+  "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJzrZHp5DuZ/eUfzE1NeJzHTc7niXT0V6Ssa3vXxOpYl",
+  "image": "ubuntu",
+  "mac": "06:00:ac:1e:00:06",
+  "mem_mib": 1100,
+  "name": "m-native-proof",
+  "power": {
+    "pid": 1159521,
+    "state": "running"
+  },
+  "slot": 1,
+  "tap": "hth1",
+  "vcpus": 2
+}

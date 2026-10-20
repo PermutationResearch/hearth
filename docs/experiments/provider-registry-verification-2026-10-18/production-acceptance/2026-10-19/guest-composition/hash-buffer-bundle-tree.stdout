@@ -1,0 +1,11 @@
+
+running 6 tests
+test verified_bundle_detects_vendor_mutation_with_unchanged_wrapper ... ok
+test verified_bundle_enforces_file_and_tree_depth_bounds_before_reading_payloads ... ok
+test verified_bundle_holds_tree_and_separate_entrypoint_without_enabling_native ... ok
+test verified_bundle_refuses_unlisted_hardlinked_and_escaping_or_unresolved_links ... ok
+test verified_bundle_rejects_file_symlink_substitution_with_identical_v1_digest ... ok
+test verified_bundle_requires_root_owned_readonly_files_and_directories ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+

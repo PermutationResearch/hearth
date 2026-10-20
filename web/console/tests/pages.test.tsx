@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation, useRoutes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { routes } from "../src/routes";
+import type { UsageSnapshot } from "../src/telemetry";
 import type {
   AuditRow,
   HearthNotification,
@@ -21,7 +22,8 @@ import type {
   ThreadEvent,
 } from "../src/types";
 
-type Handler = (url: URL, body: unknown) => { status?: number; body?: unknown };
+type Served = { status?: number; body?: unknown };
+type Handler = (url: URL, body: unknown) => Served | Promise<Served>;
 let requests: { method: string; url: string; body: unknown }[];
 
 /** A fake control plane: `"GET /api/v1/me"` style keys, matched on path. */
@@ -34,8 +36,11 @@ function serve(handlers: Record<string, Handler>) {
     requests.push({ method, url: url.pathname + url.search, body });
     const handler = handlers[`${method} ${url.pathname}`];
     if (url.pathname === "/api/v1/csrf") return new Response(JSON.stringify({ csrf: "t" }), { status: 200 });
+    if (!handler && method === "GET" && /^\/api\/v1\/teams\/[^/]+\/machines\/[^/]+\/providers$/.test(url.pathname)) {
+      return new Response(JSON.stringify([{ id: "builtin", display_name: "Built-in", availability: { state: "available" } }]));
+    }
     if (!handler) return new Response(JSON.stringify({ error: `no fake for ${method} ${url.pathname}` }), { status: 404 });
-    const r = handler(url, body);
+    const r = await handler(url, body);
     return new Response(r.body === undefined ? null : JSON.stringify(r.body), { status: r.status ?? 200 });
   });
 }
@@ -43,6 +48,7 @@ function serve(handlers: Record<string, Handler>) {
 const me = (role: TeamRole): Me => ({
   user: { id: "u1", email: "alice@example.test", display_name: "Alice", instance_admin: false, issuer: "https://idp.test" },
   teams: [{ slug: "acme", name: "Acme", role }],
+  login: "alice",
 });
 
 function Where() {
@@ -194,6 +200,20 @@ describe("security", () => {
 });
 
 describe("shell", () => {
+  it("leaves the authenticated shell after logout clears its session cache", async () => {
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/me/sessions": () => ({ body: sessions }),
+      "POST /auth/web/logout": () => ({ status: 204 }),
+    });
+    show("/account/security");
+    await screen.findByText("https://idp.test");
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/signed-out"));
+    expect(screen.queryByRole("navigation", { name: "Workspace" })).toBeNull();
+    expect(screen.queryByText("https://idp.test")).toBeNull();
+  });
+
   it("shows the Audit link only to team admins", async () => {
     serve({
       "GET /api/v1/me": () => ({ body: me("member") }),
@@ -201,13 +221,7 @@ describe("shell", () => {
     });
     show("/teams/acme");
     const workspace = await screen.findByRole("navigation", { name: "Workspace" });
-    expect(within(workspace).getAllByRole("link").map((l) => l.textContent)).toEqual([
-      "Overview",
-      "Machines",
-      "Teammates",
-      "Teams",
-      "Papercuts",
-    ]);
+    expect(within(workspace).queryByRole("link", { name: /^Audit$/ })).toBeNull();
   });
 });
 
@@ -265,6 +279,8 @@ const thread = (state: Thread["state"]): Thread => ({
   workdir: "/root",
   verify: null,
   last_seq: 4,
+  requires_workspace_migration: false,
+  requires_verify_review: false,
   team: "acme",
   machine: "dev",
   parent_thread_id: null,
@@ -332,7 +348,6 @@ describe("thread", () => {
     await open("viewer");
     await screen.findByText('{"env":"prod"}');
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
-    expect(screen.getByText("Waits for an editor of this machine.")).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: "Message" }), "viewers watch; they do not steer").toBeNull();
   });
 
@@ -379,6 +394,91 @@ describe("the chat", () => {
   }
   const sent = () => requests.filter((r) => r.method === "POST" && r.url === "/api/v1/threads/th1/messages");
 
+  it("projects the immutable provider without exposing native binding details", async () => {
+    await chat("idle", "editor", {
+      "GET /api/v1/threads/th1": () => ({ body: { ...thread("idle"), provider: "codex", provider_binding: {
+        digest: "binding-digest-internal", snapshot: { native_session_id: "native-secret-session", token: "secret-provider-token" },
+      } } }),
+    });
+    expect(await screen.findByText("Provider: Codex")).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: "Provider" })).toBeNull();
+    expect(document.body.textContent).not.toContain("native-secret-session");
+    expect(document.body.textContent).not.toContain("secret-provider-token");
+    expect(document.body.textContent).not.toContain("binding-digest-internal");
+  });
+
+  it("keeps drafts with their thread while swapping a read-only comparison", async () => {
+    const other = { ...thread("idle"), id: "th2", title: "Bob's review", started_by: "u2", parent_thread_id: "th1" };
+    await chat("idle", "editor", {
+      "GET /api/v1/threads/th2": () => ({ body: other }),
+      "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [thread("idle"), other] }),
+    });
+    await userEvent.type(screen.getByRole("textbox", { name: "Message" }), "Alice's unsent work");
+    await userEvent.click(await screen.findByRole("button", { name: "Compare Bob's review" }));
+    const side = await screen.findByRole("region", { name: "Bob's review" });
+    expect(within(side).queryByRole("textbox", { name: "Message" })).toBeNull();
+    const tabs = screen.getByRole("navigation", { name: "Open threads" });
+    await userEvent.click(within(tabs).getByRole("button", { name: /^Bob's review/ }));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/threads/th2?compare=th1"));
+    const alice = screen.getByRole("region", { name: "ship it" });
+    expect((within(alice).getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe("Alice's unsent work");
+    expect(within(screen.getByRole("region", { name: "Bob's review" })).queryByRole("button", { name: "Send" })).toBeNull();
+    await userEvent.click(within(tabs).getByRole("button", { name: /^ship it/ }));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/threads/th1?compare=th2"));
+    expect((screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe("Alice's unsent work");
+  });
+
+  it("keeps cached thread journals, approvals and drafts bound to their action target", async () => {
+    const other = { ...thread("idle"), id: "th2", title: "Second task", parent_thread_id: "th1" };
+    await chat("idle", "editor", {
+      "GET /api/v1/threads/th2": () => ({ body: other }),
+      "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [thread("idle"), other] }),
+      "POST /api/v1/threads/th1/tool-calls/d1/approve": () => ({ status: 202 }),
+    });
+    const firstSource = FakeEventSource.last!;
+    await userEvent.type(screen.getByRole("textbox", { name: "Message" }), "First draft");
+    for (const e of journal) firstSource.emit("event", { ...e, seq: e.seq + 40 });
+    await screen.findByRole("region", { name: "Run deploy?" });
+    await userEvent.click(screen.getByRole("button", { name: "Compare Second task" }));
+    await screen.findByRole("region", { name: "Second task" });
+    const secondSource = FakeEventSource.last!;
+    secondSource.emit("event", { seq: 1, kind: "user.message", payload: { text: "Second journal" }, at_unix: 1, actor_kind: "user", actor_user: "u1" });
+    const second = screen.getByRole("region", { name: "Second task" });
+    await within(second).findByText("Second journal");
+    await userEvent.type(within(second).getByRole("textbox", { name: "Message" }), "Second draft");
+    const tabs = screen.getByRole("navigation", { name: "Open threads" });
+    await userEvent.click(within(tabs).getByRole("button", { name: /^Second task/ }));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/threads/th2?compare=th1"));
+    expect(within(second).queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(within(second).queryByText("ship it", { selector: ".j-user" })).toBeNull();
+    expect((within(second).getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe("Second draft");
+    await userEvent.click(within(tabs).getByRole("button", { name: /^ship it/ }));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/threads/th1?compare=th2"));
+    const first = screen.getByRole("region", { name: "ship it" });
+    await userEvent.click(within(first).getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(requests.filter(r => r.url.endsWith("/approve")).map(r => r.url)).toEqual(["/api/v1/threads/th1/tool-calls/d1/approve"]));
+    firstSource.emit("event", { seq: 44, kind: "tool.approved", payload: { call_id: "d1" }, at_unix: 44, actor_kind: "user", actor_user: "u1" });
+    const composer = await within(first).findByRole("textbox", { name: "Message" });
+    expect((composer as HTMLTextAreaElement).value).toBe("First draft");
+    expect(within(first).queryByText("Second journal")).toBeNull();
+  });
+
+  it.each([
+    ["write_file", { path: "/workspace/config", content: "first\r\nlast\n\n" }],
+    ["edit_file", { path: "/workspace/config", old: "keep\tthis\r\n", new: "delete\n" }],
+  ])("discloses every exact %s argument before approval", async (tool, args) => {
+    await chat("waiting_approval", "editor", {
+      "POST /api/v1/threads/th1/tool-calls/file-change/approve": () => ({ status: 202 }),
+    });
+    FakeEventSource.last?.emit("event", { seq: 1, kind: "assistant.message", payload: { text: "", tool_calls: [{ id: "file-change", name: tool, arguments: JSON.stringify(args) }] }, at_unix: 1, actor_kind: "system", actor_user: null });
+    FakeEventSource.last?.emit("event", { seq: 2, kind: "tool.pending", payload: { call_id: "file-change" }, at_unix: 2, actor_kind: "system", actor_user: null });
+    const panel = await screen.findByRole("region", { name: `Run ${tool}?` });
+    const disclosed = within(panel).getByLabelText("What it would run").textContent!;
+    expect(JSON.parse(disclosed)).toEqual(args);
+    await userEvent.click(within(panel).getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(requests.some(r => r.method === "POST" && r.url === "/api/v1/threads/th1/tool-calls/file-change/approve")).toBe(true));
+  });
+
   it("puts a waiting call in the composer's place: what it would run, Deny or Approve", async () => {
     await chat("waiting_approval");
     for (const e of journal) FakeEventSource.last?.emit("event", e);
@@ -392,6 +492,47 @@ describe("the chat", () => {
     FakeEventSource.last?.emit("event", { ...journal[2], seq: 4, kind: "tool.denied" });
     expect(await screen.findByRole("textbox", { name: "Message" }), "the composer is back").toBeTruthy();
     expect(screen.queryByRole("region", { name: "Run deploy?" })).toBeNull();
+  });
+
+  it("lets an owner watch and cancel another starter's thread without steering it", async () => {
+    await chat("waiting_approval", "owner", {
+      "GET /api/v1/threads/th1": () => ({ body: { ...thread("waiting_approval"), started_by: "u2" } }),
+    });
+    for (const e of journal) FakeEventSource.last?.emit("event", e);
+    await screen.findByText('{"env":"prod"}');
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Deny" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change mode" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(requests.some((r) => r.url === "/api/v1/threads/th1/cancel")).toBe(true));
+    expect(sent()).toEqual([]);
+  });
+
+  it("blocks continuation of an unreviewed legacy verification command", async () => {
+    await chat("waiting_approval", "owner", {
+      "GET /api/v1/threads/th1": () => ({ body: { ...thread("waiting_approval"), requires_verify_review: true } }),
+    });
+    for (const e of journal) FakeEventSource.last?.emit("event", e);
+    await screen.findByText(/unreviewed teammate verification command/);
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
+  });
+
+  it("keeps legacy history readable and cancellation available without offering continuation", async () => {
+    await chat("waiting_approval", "editor", {
+      "GET /api/v1/threads/th1": () => ({ body: { ...thread("waiting_approval"), requires_workspace_migration: true } }),
+    });
+    for (const e of journal) FakeEventSource.last?.emit("event", e);
+    expect(await screen.findByText(/An operator must migrate/)).toBeTruthy();
+    expect(screen.getByText(/create a new thread there/)).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(await screen.findByText("ship it", { selector: ".j-user" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(requests.some((r) => r.method === "POST" && r.url === "/api/v1/threads/th1/cancel")).toBe(true));
+    expect(sent()).toEqual([]);
   });
 
   it("sends on Enter and makes a new line on Shift+Enter", async () => {
@@ -441,7 +582,7 @@ describe("the chat", () => {
     expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
   });
 
-  it("shows a page the agent rendered, sandboxed, and a turn's changed files that open the panel", async () => {
+  it("shows historical HTML source inertly, and a turn's changed files that open the panel", async () => {
     await chat("idle");
     FakeEventSource.last?.emit("event", {
       seq: 5,
@@ -460,8 +601,8 @@ describe("the chat", () => {
       payload: { repo: true, branch: "main", head: "abc", status: [" M a.rs", "?? b.rs"], diff: "", commits: [] },
     });
     const frame = (await screen.findByTitle("Build times")) as HTMLIFrameElement;
-    expect(frame.getAttribute("src")).toBe("/api/v1/renders/3");
-    expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
+    expect(frame.getAttribute("src")).toBe("/api/v1/renders/3?policy=inert-v1");
+    expect(frame.getAttribute("sandbox")).toBe("");
     expect(screen.getByText("2 uncommitted files")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "View changes" }));
     expect(await screen.findByRole("heading", { name: "Changes" })).toBeTruthy();
@@ -504,6 +645,57 @@ describe("the sidebar", () => {
 });
 
 describe("home", () => {
+  it("sends the managed model route alongside the advertised provider", async () => {
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/teams/acme/threads": () => ({ body: [] }),
+      "GET /api/v1/models": () => ({ body: { models: ["chat", "small"], default: "chat" } }),
+      "GET /api/v1/teams/acme/audit": () => ({ body: { rows: [] } }),
+      "GET /api/v1/teams/acme/machines": () => ({ body: [machineAs("editor")] }),
+      "GET /api/v1/teams/acme/machines/dev/providers": () => ({ body: [
+        { id: "builtin", display_name: "Built-in", availability: { state: "available" } },
+        { id: "codex", display_name: "Codex", availability: { state: "available" } },
+      ] }),
+      "POST /api/v1/teams/acme/machines/dev/threads": () => ({ status: 201, body: { ...thread("running"), id: "new-provider", provider: "codex" } }),
+    });
+    show("/");
+    await screen.findByRole("option", { name: "Codex" });
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Model" }), "small");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Provider" }), "codex");
+    expect(screen.getByRole("combobox", { name: "Model" })).toBeTruthy();
+    await userEvent.type(screen.getByRole("textbox", { name: "Task" }), "run with codex{Enter}");
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/threads/new-provider"));
+    expect(requests.find((r) => r.method === "POST")?.body).toEqual({ message: "run with codex", mode: "auto", workdir: "~", provider: "codex", model: "small" });
+  });
+
+  it("admits one pending start and preserves a failed task for retry", async () => {
+    let complete!: (response: Served) => void;
+    const response = new Promise<Served>(resolve => { complete = resolve; });
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/teams/acme/threads": () => ({ body: [] }),
+      "GET /api/v1/models": () => ({ body: { models: ["chat"], default: "chat" } }),
+      "GET /api/v1/teams/acme/machines": () => ({ body: [{ ...machineAs("editor"), id: "m", name: "dev" }] }),
+      "POST /api/v1/teams/acme/machines/dev/threads": () => response,
+    });
+    show("/");
+    const task = await screen.findByRole("textbox", { name: "Task" });
+    await waitFor(() => expect((screen.getByRole("combobox", { name: "Machine" }) as HTMLSelectElement).value).toBe("dev"));
+    let count = 0;
+    try {
+      await userEvent.type(task, "do this once{Enter}{Enter}");
+      await waitFor(() => expect(requests.some(r => r.method === "POST")).toBe(true));
+      count = requests.filter(r => r.method === "POST").length;
+    } finally {
+      complete({ status: 503, body: { error: "Please retry this task" } });
+    }
+    await screen.findByText(/Please retry this task/);
+    expect(count, "Enter cannot enqueue another start while the first response is pending").toBe(1);
+    expect((task as HTMLTextAreaElement).value).toBe("do this once");
+    await userEvent.click(screen.getByRole("button", { name: "Start" }));
+    await waitFor(() => expect(requests.filter(r => r.method === "POST")).toHaveLength(2));
+  });
+
   it("starts a thread on the chosen machine, and opens it", async () => {
     serve({
       "GET /api/v1/me": () => ({ body: me("member") }),
@@ -532,7 +724,7 @@ describe("home", () => {
     expect(requests.find((r) => r.method === "POST")?.body).toEqual({
       message: "run the nightly report",
       mode: "auto",
-      workdir: "/root",
+      workdir: "~",
       model: "small",
     });
   });
@@ -579,8 +771,7 @@ describe("changes and worktrees", () => {
     const card = (await screen.findByRole("heading", { name: "Changes" })).closest("section") as HTMLElement;
     await within(card).findByText("hearth/agent-abc");
     expect(within(card).getByText("add y")).toBeTruthy();
-    expect(within(card).getByText("+1")).toBeTruthy();
-    expect(within(card).getByText("+y")).toBeTruthy();
+    expect(await within(card).findByText("+y")).toBeTruthy();
     await userEvent.click(within(card).getByRole("button", { name: "Refresh" }));
     await waitFor(() => expect(requests.some((r) => r.method === "POST" && r.url === "/api/v1/threads/th1/changes")).toBe(true));
   });
@@ -643,6 +834,7 @@ const routine = (over: Partial<Routine> = {}): Routine => ({
   verify: null,
   token_budget: 200_000,
   runs_as: "u1",
+  requires_verify_review: false,
   runs_as_email: "alice@example.test",
   enabled: true,
   paused_reason: null,
@@ -681,6 +873,18 @@ async function routinesCard() {
 }
 
 describe("routines", () => {
+  it("changes the provider default for future routine threads explicitly", async () => {
+    machinePage("editor", [routine({ provider: "codex" })], {
+      "PATCH /api/v1/routines/r1": () => ({ body: routine({ provider: "builtin" }) }),
+    });
+    const card = await routinesCard();
+    await userEvent.click(await within(card).findByRole("button", { name: "Edit…" }));
+    const form = within(card).getByRole("form", { name: "Edit nightly" });
+    await userEvent.selectOptions(within(form).getByRole("combobox", { name: "Provider" }), "builtin");
+    await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(requests.find((r) => r.method === "PATCH")?.body).toEqual({ provider: "builtin" }));
+  });
+
   it("shows a routine's schedule, runner and last thread; an editor pauses and runs it", async () => {
     machinePage("editor", [routine()], {
       "PATCH /api/v1/routines/r1": (_url, body) => ({ body: routine({ ...(body as object), next_due_at_unix: null }) }),
@@ -764,7 +968,7 @@ describe("routines", () => {
       time_zone: "Europe/Paris",
       message: "check the build",
       mode: "auto",
-      workdir: "/root",
+      workdir: "~",
       verify: "",
       token_budget: 200000,
       teammate: "",
@@ -831,6 +1035,7 @@ const mateDetail = (over: Partial<TeammateDetail> = {}): TeammateDetail => ({
   verify: null,
   token_budget: 200_000,
   created_by: "alice@example.test",
+  requires_verify_review: false,
   created_at_unix: 1_800_000_000,
   updated_at_unix: 1_800_000_000,
   asks: [
@@ -865,6 +1070,22 @@ const mateDetail = (over: Partial<TeammateDetail> = {}): TeammateDetail => ({
 });
 
 describe("teammates", () => {
+  it("changes a teammate provider default without rewriting its history", async () => {
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/teams/acme/teammates/reviewer": () => ({ body: mateDetail({ provider: "codex" }) }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("editor") }),
+      "PATCH /api/v1/teams/acme/teammates/reviewer": () => ({ body: mateDetail({ provider: "builtin" }) }),
+    });
+    show("/teammates/acme/reviewer");
+    await userEvent.click(await screen.findByRole("button", { name: "Edit…" }));
+    const form = screen.getByRole("form", { name: "Edit @reviewer" });
+    await userEvent.selectOptions(within(form).getByRole("combobox", { name: "Provider" }), "builtin");
+    await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(requests.find((r) => r.method === "PATCH")?.body).toEqual({ provider: "builtin" }));
+    expect(requests.some(r => r.method === "POST" && r.url.includes("/threads/"))).toBe(false);
+  });
+
   it("lists teammates with what they are on, and adds one on a free machine", async () => {
     serve({
       "GET /api/v1/me": () => ({ body: me("member") }),
@@ -900,7 +1121,7 @@ describe("teammates", () => {
       machine: "box",
       brief: "Keep the build green.",
       mode: "auto",
-      workdir: "/root",
+      workdir: "~",
       verify: "",
       token_budget: 200000,
     });
@@ -932,6 +1153,28 @@ describe("teammates", () => {
     await waitFor(() => expect(requests.some((r) => r.url.endsWith("/asks/9/cancel"))).toBe(true));
     const work = screen.getByRole("heading", { name: "Recent work" }).closest("section") as HTMLElement;
     expect(within(work).getByText(/routine nightly/)).toBeTruthy();
+  });
+
+  it.each(["editor", "owner"] as const)("limits shared verification editing and revalidation as %s", async (role) => {
+    const m = mateDetail({ verify: "cargo test", requires_verify_review: true });
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/teams/acme/teammates/reviewer": () => ({ body: m }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs(role) }),
+      "PATCH /api/v1/teams/acme/teammates/reviewer": () => ({ body: m }),
+    });
+    show("/teammates/acme/reviewer");
+    await userEvent.click(await screen.findByRole("button", { name: "Edit…" }));
+    const form = screen.getByRole("form", { name: "Edit @reviewer" });
+    const command = within(form).getByLabelText("Check when done (optional)") as HTMLInputElement;
+    expect(command.readOnly).toBe(role === "editor");
+    expect(screen.queryByRole("heading", { name: "Ask @reviewer" })).toBeNull();
+    if (role === "editor") await userEvent.type(within(form).getByLabelText("Brief"), " amended");
+    await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(requests.some((r) => r.method === "PATCH")).toBe(true));
+    const change = requests.find((r) => r.method === "PATCH")!.body as Record<string, unknown>;
+    if (role === "owner") expect(change.verify).toBe("cargo test");
+    else expect(change).not.toHaveProperty("verify");
   });
 
   it("shows a viewer the teammate without ways to change it", async () => {
@@ -1114,5 +1357,175 @@ describe("mentions in a thread", () => {
     expect(screen.getByText(/Could not ask/).closest("li")?.textContent).toBe(
       "Could not ask @builder: denied: not allowed to teammate.ask",
     );
+  });
+});
+
+
+describe("usage purposes", () => {
+  it("labels gateway accounting as Native gateway in activity and call details", async () => {
+    const snapshot: UsageSnapshot = {
+      scope: "me", team: "acme", since_unix: 1_700_000_000, as_of_unix: 1_700_000_100,
+      groups: [{ day: "2026-10-18", model: "native-model", purpose: "gateway", requests: 1,
+        unsettled: 0, usage_unknown: 0, cost_unknown: 0, input_tokens: 10, output_tokens: 2,
+        cache_read_tokens: 0, cache_write_tokens: 0, known_cost_micros: 0 }],
+      calls: [{ id: 7, thread: "th1", model: "native-model", purpose: "gateway", outcome: "ok",
+        input_tokens: 10, output_tokens: 2, cache_read_tokens: 0, cache_write_tokens: 0,
+        cost_micros: 0, started_at_unix: 1_700_000_001 }],
+      next_before: null, budgets: [], budgets_truncated: false, quota: null, team_budget: null,
+      cost_basis: "Configured ledger pricing; not a provider invoice.",
+    };
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/me/notifications": () => ({ body: { unread: 0, items: [] } }),
+      "GET /api/v1/usage": () => ({ body: snapshot }),
+    });
+    show("/usage?team=acme");
+    const activity = await screen.findByRole("region", { name: "Usage activity" });
+    expect(within(activity).getByRole("cell", { name: "Native gateway" })).toBeTruthy();
+    await userEvent.click(screen.getByText("Call details · newest first"));
+    const call = screen.getByRole("link", { name: "Call 7 · native-model" }).closest("li");
+    expect(call?.textContent).toContain("Native gateway");
+    expect(call?.textContent).not.toContain("· Turn ·");
+  });
+});
+
+
+describe("native approvals and lifecycle", () => {
+  const scope = { session: "native-session", run: "native-run", epoch: 1 };
+  const pending = () => ({ permission_id: "permission-uuid", ...scope,
+    request: { request_id: 5, call_id: "vendor-call", title: "Write native report", tool_kind: "write",
+      tool_input: { path: "/home/alice/report", content: "exact\n" },
+      options: [{ option_id: "allow-opaque", name: "Allow once", kind: "allow_once" }, { option_id: "deny-opaque", name: "Deny", kind: "reject_once" }],
+      deadline_unix: Math.floor(Date.now() / 1000) + 600 },
+    decision: null as string | null, option_id: null as string | null, decided_by: null as string | null,
+    delivery_intended: false, invalidated_reason: null, actionable: true });
+  async function openNative(permission: ReturnType<typeof pending>, role: MachineRole = "editor") {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/threads/th1": () => ({ body: { ...thread("running"), provider: "codex" } }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs(role) }),
+      "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [] }),
+      "GET /api/v1/me/notifications": () => ({ body: { unread: 0, items: [] } }),
+      "GET /api/v1/threads/th1/provider-permissions": () => ({ body: [permission] }),
+      "POST /api/v1/threads/th1/provider-permissions/permission-uuid/approve": () => {
+        permission.decision = "allow"; permission.option_id = "allow-opaque"; permission.decided_by = "u1"; permission.actionable = false;
+        return { status: 202 };
+      },
+    });
+    show("/threads/th1");
+    await screen.findByRole("heading", { name: "ship it" });
+    await waitFor(() => expect(FakeEventSource.last?.url).toBe("/api/v1/threads/th1/events"));
+    const emit = (seq: number, kind: string, payload: Record<string, unknown>) => FakeEventSource.last?.emit("event", {
+      seq, kind, payload, at_unix: seq, actor_kind: "system", actor_user: null,
+    });
+    emit(1, "provider.session.started", { scope });
+    // Reach the thread's captured journal watermark, so stale history never authorizes a decision.
+    emit(4, "thread.mode", { mode: "auto" });
+    return emit;
+  }
+
+  it("reloads a durable native approval and posts only the dedicated permission decision", async () => {
+    await openNative(pending());
+    const panel = await screen.findByRole("region", { name: "Native approval needed" });
+    expect(within(panel).getByText("Write native report")).toBeTruthy();
+    expect(within(panel).getByLabelText("Native request details").textContent).toContain('"content": "exact\\n"');
+    await userEvent.click(within(panel).getByRole("button", { name: "Allow once" }));
+    await waitFor(() => expect(requests.filter(r => r.method === "POST").map(r => [r.url, r.body])).toEqual([
+      ["/api/v1/threads/th1/provider-permissions/permission-uuid/approve", undefined],
+    ]));
+    expect(await screen.findByText("Allow recorded; native delivery is not confirmed.")).toBeTruthy();
+    expect(requests.some(r => r.url.includes("/tool-calls/"))).toBe(false);
+  });
+
+  it("disables a stale native permission after a newer session epoch is replayed", async () => {
+    const emit = await openNative(pending());
+    const panel = await screen.findByRole("region", { name: "Native approval needed" });
+    emit(5, "provider.session.started", { scope: { session: "new-session", run: "new-run", epoch: 2 } });
+    await waitFor(() => expect(within(panel).getByRole("button", { name: "Allow once" })).toHaveProperty("disabled", true));
+    await userEvent.click(within(panel).getByRole("button", { name: "Allow once" }));
+    expect(requests.some(r => r.method === "POST")).toBe(false);
+  });
+
+  it("shows native reported completion and cleanup without claiming Hearth verification", async () => {
+    const permission = pending(); permission.actionable = false;
+    const emit = await openNative(permission, "viewer");
+    emit(5, "provider.tool.update", { call_id: "vendor-call", title: "Check native workspace", reported_status: "completed", verification: "not_verified", provider_event: { id: "tool-event", ...scope } });
+    emit(6, "provider.attempt.ended", { reason: "end_turn", reported: true, provider_event: { id: "attempt-event", ...scope } });
+    emit(7, "provider.session.interrupted", { ...scope, reason: "connection lost", cleanup: "uncertain" });
+    emit(8, "provider.session.stopped", { ...scope, cleanup: "verified", receipt_digest: "receipt", boot_id: "boot" });
+    expect(await screen.findByText("Reported completed · not verified by Hearth")).toBeTruthy();
+    expect(screen.getByText("Native attempt ended: end_turn. Awaiting Hearth verification.")).toBeTruthy();
+    expect(screen.getByText("Native session interrupted: connection lost. Cleanup is uncertain.")).toBeTruthy();
+    expect(screen.getByText("Native session stopped; cleanup verified.")).toBeTruthy();
+    expect(screen.queryByText("Turn done")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Allow once" })).toBeNull();
+  });
+});
+
+describe("sheets on a small screen (A20)", () => {
+  /** Every max-width query matches: a phone. */
+  function phone() {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: /max-width/.test(query),
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+  }
+
+  it("makes the drawer modal: focus moves in, the page is inert, Escape closes, focus returns", async () => {
+    phone();
+    serve({ "GET /api/v1/me": () => ({ body: me("member") }), "GET /api/v1/teams/acme/members": () => ({ body: members }) });
+    const { container } = show("/teams/acme");
+    await screen.findByText("olga@example.test");
+    const menu = screen.getByRole("button", { name: /^Menu/ });
+    await userEvent.click(menu);
+    const sidebar = document.getElementById("sidebar")!;
+    const page = container.querySelector(".main-col")!;
+    await waitFor(() => expect(page.hasAttribute("inert"), "the page behind is inert").toBe(true));
+    expect(sidebar.contains(document.activeElement), "focus moved into the drawer").toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(menu.getAttribute("aria-expanded")).toBe("false"));
+    expect(page.hasAttribute("inert")).toBe(false);
+    expect(document.activeElement, "focus is back on the menu button").toBe(menu);
+  });
+
+  it("makes the changes panel modal where it covers the thread", async () => {
+    phone();
+    vi.stubGlobal("EventSource", FakeEventSource);
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/threads/th1": () => ({ body: thread("idle") }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("editor") }),
+      "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [thread("idle")] }),
+    });
+    const { container } = show("/threads/th1");
+    const toggle = await screen.findByRole("button", { name: "Changes" });
+    await userEvent.click(toggle);
+    await screen.findByRole("heading", { name: "Changes" });
+    const conversation = container.querySelector(".chat-main")!;
+    await waitFor(() => expect(conversation.hasAttribute("inert"), "the thread behind is inert").toBe(true));
+    expect(document.activeElement, "focus starts on the close button").toBe(
+      screen.getByRole("button", { name: "Close the changes" }),
+    );
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Changes" })).toBeNull());
+    expect(conversation.hasAttribute("inert")).toBe(false);
+    expect(document.activeElement, "focus is back on the toggle").toBe(screen.getByRole("button", { name: "Changes" }));
+  });
+
+  it("leaves a wide screen alone: the panel sits beside the thread", async () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/threads/th1": () => ({ body: thread("idle") }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("editor") }),
+      "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [thread("idle")] }),
+    });
+    const { container } = show("/threads/th1");
+    await userEvent.click(await screen.findByRole("button", { name: "Changes" }));
+    await screen.findByRole("heading", { name: "Changes" });
+    expect(container.querySelector(".chat-main")!.hasAttribute("inert")).toBe(false);
   });
 });

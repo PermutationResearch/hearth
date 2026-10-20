@@ -1,0 +1,7 @@
+CAUGHT    authz-owner-actions-need-owner
+CAUGHT    uncertain-call-never-rerun
+CAUGHT    model-calls-finish-once
+CAUGHT    identity-writes-never-follow-symlinks
+CAUGHT    thread-budget-stops
+regression-mutation-check: all 5 defects caught
+exit=0

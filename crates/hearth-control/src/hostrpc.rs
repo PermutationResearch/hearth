@@ -20,6 +20,70 @@ pub trait HostRpc: Send + Sync {
     /// Send one request; `Ok` carries the `result` of an `{"ok":true}` reply,
     /// and a host-side refusal becomes [`Error::Host`].
     fn call(&self, host: &Host, request: &Value) -> impl Future<Output = Result<Value>> + Send;
+
+    /// A byte stream to `port` in the running guest `machine` (its name on
+    /// the host), through the host's vsock relay (`hearth-host machine
+    /// connect`). Transports that cannot relay say so.
+    fn connect(
+        &self,
+        host: &Host,
+        machine: &str,
+        port: u16,
+    ) -> impl Future<Output = Result<GuestStream>> + Send {
+        let _ = (host, machine, port);
+        async {
+            Err(Error::Host(
+                "this host transport cannot relay to guests".into(),
+            ))
+        }
+    }
+}
+
+/// A connection into a guest: anything readable and writable.
+pub trait GuestIo: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send {}
+impl<T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send> GuestIo for T {}
+pub type GuestStream = Box<dyn GuestIo>;
+
+/// `ssh host connect <machine> <port>`'s pipes as one stream; the process
+/// ends with it.
+struct SshStream {
+    _child: tokio::process::Child,
+    stdout: tokio::process::ChildStdout,
+    stdin: tokio::process::ChildStdin,
+}
+
+impl tokio::io::AsyncRead for SshStream {
+    fn poll_read(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.stdout).poll_read(cx, buf)
+    }
+}
+
+impl tokio::io::AsyncWrite for SshStream {
+    fn poll_write(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        data: &[u8],
+    ) -> std::task::Poll<std::io::Result<usize>> {
+        std::pin::Pin::new(&mut self.stdin).poll_write(cx, data)
+    }
+
+    fn poll_flush(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.stdin).poll_flush(cx)
+    }
+
+    fn poll_shutdown(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.stdin).poll_shutdown(cx)
+    }
 }
 
 /// Turn a raw `hearth-host rpc` reply into a result.
@@ -40,6 +104,12 @@ pub fn parse_reply(reply: &str) -> Result<Value> {
 }
 
 /// The `authorized_keys` line to install for root on an enrolled host.
+/// What the control plane asks a host's forced `rpc` for, to relay into a
+/// guest (`hearth-host` reads it from `SSH_ORIGINAL_COMMAND`).
+pub fn connect_command(machine: &str, port: u16) -> [String; 3] {
+    ["connect".into(), machine.to_string(), port.to_string()]
+}
+
 pub fn authorized_keys_line(control_public_key: &str, hearth_host_bin: &str) -> String {
     format!(
         "restrict,command=\"{hearth_host_bin} rpc\" {}",
@@ -67,9 +137,23 @@ impl SshHostRpc {
         } else {
             format!("[{}]:{}", host.ssh_address, host.ssh_port)
         };
-        // Rewritten from the database on every call, so the pinned key is
-        // always the one the registry holds.
-        std::fs::write(&path, format!("{pattern} {}\n", host.ssh_host_key.trim()))?;
+        // Kept equal to the database on every call, so the pinned key is
+        // always the one the registry holds. Replaced by rename, never
+        // truncated in place: a concurrent `ssh` reads the old or the new
+        // file, never an empty one.
+        let line = format!("{pattern} {}\n", host.ssh_host_key.trim());
+        if std::fs::read_to_string(&path).ok().as_deref() != Some(line.as_str()) {
+            let tmp = self.known_hosts_dir.join(format!(
+                ".{}.{}.tmp",
+                host.id,
+                uuid::Uuid::new_v4().simple()
+            ));
+            std::fs::write(&tmp, &line)?;
+            if let Err(err) = std::fs::rename(&tmp, &path) {
+                let _ = std::fs::remove_file(&tmp);
+                return Err(err.into());
+            }
+        }
         Ok(path)
     }
 
@@ -97,6 +181,26 @@ impl SshHostRpc {
 }
 
 impl HostRpc for SshHostRpc {
+    async fn connect(&self, host: &Host, machine: &str, port: u16) -> Result<GuestStream> {
+        let known_hosts = self.known_hosts(host)?;
+        let mut child = Command::new("ssh")
+            .args(self.ssh_args(host, &known_hosts))
+            .args(connect_command(machine, port))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .spawn()
+            .map_err(|e| Error::Host(format!("could not run ssh: {e}")))?;
+        let stdout = child.stdout.take().expect("stdout is piped");
+        let stdin = child.stdin.take().expect("stdin is piped");
+        Ok(Box::new(SshStream {
+            _child: child,
+            stdout,
+            stdin,
+        }))
+    }
+
     async fn call(&self, host: &Host, request: &Value) -> Result<Value> {
         let known_hosts = self.known_hosts(host)?;
         let mut child = Command::new("ssh")
@@ -144,5 +248,75 @@ impl HostRpc for SshHostRpc {
             )));
         }
         parse_reply(&out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use uuid::Uuid;
+
+    fn host(key: &str) -> Host {
+        Host {
+            id: Uuid::nil(),
+            name: "h1".into(),
+            ssh_user: "root".into(),
+            ssh_address: "10.0.0.5".into(),
+            ssh_port: 22,
+            ssh_host_key: key.into(),
+            region: "local".into(),
+            arch: "aarch64".into(),
+        }
+    }
+
+    /// Calls run concurrently (several instances' worth of RPCs on one
+    /// host), so the pinned key file is never seen empty or half written.
+    #[test]
+    fn the_pinned_key_file_is_replaced_whole_while_others_read_it() {
+        let dir = std::env::temp_dir().join(format!("hearth-kh-{}", Uuid::new_v4().simple()));
+        let rpc = SshHostRpc {
+            key: dir.join("control_ed25519"),
+            known_hosts_dir: dir.clone(),
+            timeout: Duration::from_secs(1),
+        };
+        let path = rpc.known_hosts(&host("ssh-ed25519 AAAAone")).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "10.0.0.5 ssh-ed25519 AAAAone\n"
+        );
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let reader = {
+            let path = path.clone();
+            let stop = stop.clone();
+            std::thread::spawn(move || {
+                let mut reads = 0u32;
+                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    assert!(
+                        text.ends_with('\n') && text.starts_with("10.0.0.5 "),
+                        "read {text:?}"
+                    );
+                    reads += 1;
+                }
+                reads
+            })
+        };
+        for i in 0..3_000 {
+            let key = if i % 2 == 0 {
+                "ssh-ed25519 AAAAtwo"
+            } else {
+                "ssh-ed25519 AAAAone"
+            };
+            rpc.known_hosts(&host(key)).unwrap();
+        }
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        assert!(reader.join().unwrap() > 0);
+        let leftovers: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
+            .collect();
+        assert!(leftovers.is_empty(), "temporary files left: {leftovers:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

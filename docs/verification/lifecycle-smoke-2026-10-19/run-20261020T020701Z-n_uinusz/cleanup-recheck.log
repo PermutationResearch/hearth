@@ -1,0 +1,15 @@
+test_ownership_change_during_stop_preserves_pool (smoke_tests.SmokeOwnershipTests.test_ownership_change_during_stop_preserves_pool) ... FAIL
+
+======================================================================
+FAIL: test_ownership_change_during_stop_preserves_pool (smoke_tests.SmokeOwnershipTests.test_ownership_change_during_stop_preserves_pool)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/cno/hearth/docs/verification/lifecycle-smoke-2026-10-19/tests.py.txt", line 236, in test_ownership_change_during_stop_preserves_pool
+    self.assertTrue(self.pool.exists(), "ownership changed during stop but pool was destroyed")
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : ownership changed during stop but pool was destroyed
+
+----------------------------------------------------------------------
+Ran 1 test in 1.575s
+
+FAILED (failures=1)

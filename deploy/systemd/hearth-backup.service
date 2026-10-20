@@ -1,0 +1,21 @@
+# One backup run (C14): scripts/hearth-backup.sh installed at
+# /usr/local/lib/hearth/hearth-backup.sh. /etc/hearth/backup.env sets
+# HEARTH_DATABASE_URL, HEARTH_POOL and HEARTH_BACKUP_DIR; the passphrase is
+# /etc/hearth/backup.pass (root, 0600). Copying the result off the host is
+# yours: add an ExecStartPost for your rsync or object-store upload.
+# First, as the control plane's user, every thread's journal head is written
+# into the audit chain, so the anchor the manifest keeps covers the journal.
+# Keep each manifest's audit_anchor where the database owner cannot write.
+[Unit]
+Description=Hearth backup (database, ZFS volumes, state and keys)
+After=postgresql.service hearth-control.service
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/hearth/backup.env
+ExecStartPre=/usr/sbin/runuser -u hearth -- /usr/local/bin/hearth-control --config /etc/hearth/control.toml audit checkpoint
+ExecStart=/usr/local/lib/hearth/hearth-backup.sh --database-url ${HEARTH_DATABASE_URL} --pool ${HEARTH_POOL} --out ${HEARTH_BACKUP_DIR} --passphrase-file /etc/hearth/backup.pass --control-state /var/lib/hearth-control --host-root /var/lib/hearth --config /etc/hearth/control.toml
+Nice=10
+IOSchedulingClass=idle
+UMask=0077

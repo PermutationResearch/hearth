@@ -1,0 +1,20 @@
+{
+  "atUtc": "2026-10-18T22:30:04.730201+00:00",
+  "account": "hthprovider20261018",
+  "uid": 25000,
+  "stage": "/var/lib/hearth-provider-test-stage-f55ast3y",
+  "home": "/home/hthprovider20261018",
+  "markerSurvivedRestart": false,
+  "artifactHashesMatched": true,
+  "ownedUnitsBefore": 0,
+  "fixtureProcessesBefore": 0,
+  "retainedSourceAndEvidence": "/home/cno.guest/hearth-provider-20261018",
+  "action": "remove-only-owned-disposable-test-fixture",
+  "dryRun": false,
+  "accountStageHomeRemoved": true,
+  "postCleanupScopedUnits": 0,
+  "postCleanupGuestAvailableKiB": 2201288,
+  "postCleanupHostAvailableKiB": 7053296,
+  "vmWindowReleasedTo": "Compare Overalls to Heart",
+  "fcnestLeftRunning": true
+}

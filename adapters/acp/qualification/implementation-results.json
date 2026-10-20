@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "recordedDate": "2026-10-18",
+  "windowReleasedAtUtc": "2026-10-18T16:39:50.007606+00:00",
+  "windowOwner": "parent serialized Rust/root verification",
+  "sourceStatus": "Frozen except evidence/docs; no more VM probes/builds queued",
+  "productionProvidersAvailable": false,
+  "typecheck": "passed on final Linux source",
+  "checks": {
+    "linuxPackage": {"passed": 26, "failed": 0, "skipped": 0},
+    "linuxNativeSource": {"passed": 19, "failed": 3, "skipped": 0},
+    "installedOfflineLauncher": {"passed": 19, "failed": 3, "skipped": 0}
+  },
+  "failedCases": ["claude_agent owned ACP allow", "claude_agent owned ACP deny", "claude_agent owned ACP cancel"],
+  "claudeDecision": "Supported enabledPlugins settings removed optional agents-md and plugin-authoring. cc-plugin-sec-default remains. User/coordinator selected keep zero-plugin rule and vendor security intact; guard unchanged, Claude unavailable, failures preserved.",
+  "candidate": "/home/cno.guest/hearth-acp-implementation.yE8FivSa",
+  "bundle": {
+    "directory": "/home/cno.guest/hearth-acp-implementation.yE8FivSa/offline-bundle-v2",
+    "archive": "/home/cno.guest/hearth-acp-implementation.yE8FivSa/offline-bundle-v2.tar.gz",
+    "archiveSha256": "acd8da8cf1e075d2e643ef9537d8ab1478b22e0e3d05bb2190eff678bdf67ff0",
+    "manifestSha256": "94c9aa4fd7b00743d7b1cb620e78bf122c8485f7de1022bb366018247c94df5f",
+    "nodeSha256": "0f8949d1028f6d61506b2d5bc57e7e6fe893d7b1997509b7847294fc9c616584",
+    "nodeVersion": "24.21.0",
+    "platform": "linux-arm64-glibc",
+    "manifestEntries": 8538,
+    "rootRuntimeInputsCompared": 10,
+    "rootRuntimeInputMismatches": [],
+    "verifiedAfterInstalledProof": true,
+    "detachedSignatureVerified": false
+  },
+  "bounds": {"uid": "regular non-root", "network": "loopback only", "memoryMaxMiB": 1200, "cpuQuotaPercent": 150, "tasksMax": 128, "unitRuntimeMaxSeconds": 190, "cleanup": "KillMode=control-group; no owned units or runtime processes remained"},
+  "privateLogSha256": {
+    "qualification-supported-optional-plugin-config.log": "387790ff25b20f7a76a651dbb188d3fafa04eb294587d4953adf07df7244dc51",
+    "qualification-final-typecheck.log": "7da07ce75ac8b5c3798f35382d37bf6904fcf2b5473c1a6daedf94f0af131b4d",
+    "qualification-final-package.log": "7b9d6c7cb75ed756695513c34711152448ce8c9f3e1cb139a8450ce05756125d",
+    "qualification-final-installed-offline.log": "10bbebba0307b4efa25fa7108073e6040ab9a40c252f8c46746ecdfd91a7910e"
+  },
+  "handoffStorageKiB": {"candidateTotal": 1331448, "bundle": 877924, "archive": 331728, "macDataFree": 3306448, "vmFree": 5195548},
+  "ownedCleanup": ["superseded first bundle, with first manifest retained", "isolated candidate node_modules installation", "Mac adapter node_modules installation", "temporary downloaded Node archive"],
+  "preserved": ["final bundle and archive", "source and lockfiles", "all red/private logs", "other chats' artifacts and global caches"],
+  "unqualified": ["exact native checkpoint/export/load/crash resume", "already-running effect cancellation", "escaped/background descendants under actual guest supervisor", "complete tool/config/plugin/MCP/subagent policy coverage", "real machine-bound vsock gateway grants, expiry/revocation and reserve-settle budgets", "installed guest image and OS/architecture matrix"],
+  "prohibitedActions": "No paid/provider-account requests, Firecracker guest smokes, Nix work, commit/push/release or VM lifecycle changes performed",
+  "coordinationNote": "/home/cno.guest/hearth-verification-coordination-20261018.txt"
+}

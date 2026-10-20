@@ -1,0 +1,2 @@
+- 2026-10-20T02:51:51Z [manual] Lima observation pitfall: sandbox-denied access to fcnest ha.sock made an unprivileged limactl list label the VM Broken. Rechecking through already-authorized socket access proved it Running, with PostgreSQL ready and no conflicting jobs. Treat socket observation errors as unknown; do not restart or replace the VM on that evidence.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII

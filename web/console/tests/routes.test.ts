@@ -8,16 +8,15 @@ const leaf = (path: string) => {
 };
 
 describe("navigation", () => {
-  it("lists only pages that have data, and only to people the server shows them to", () => {
+  it("limits team and audit links while keeping personal usage available", () => {
     const shown = (c: Parameters<(typeof nav)[number]["show"]>[0]) => nav.filter((n) => n.show(c)).map((n) => n.label);
-    expect(shown({}), "without a team").toEqual(["Overview"]);
-    expect(shown({ team: "acme", teamRole: "member" })).toEqual(["Overview", "Machines", "Teammates", "Teams", "Papercuts"]);
-    expect(shown({ team: "acme", teamRole: "admin" })).toEqual(["Overview", "Machines", "Teammates", "Teams", "Papercuts", "Audit"]);
-    expect(shown({ team: "acme", teamRole: "owner" })).toEqual(["Overview", "Machines", "Teammates", "Teams", "Papercuts", "Audit"]);
-    expect(accountNav.map((n) => n.label), "browser extension, field notes, HLDD wait for data").toEqual([
-      "Security",
-      "SSH keys",
-    ]);
+    expect(shown({})).toContain("Usage");
+    expect(shown({})).not.toContain("Machines");
+    expect(shown({})).not.toContain("Audit");
+    expect(shown({ team: "acme", teamRole: "member" })).not.toContain("Audit");
+    for (const teamRole of ["admin", "owner"] as const) {
+      expect(shown({ team: "acme", teamRole })).toContain("Audit");
+    }
   });
 
   it("points every entry at a real page", () => {

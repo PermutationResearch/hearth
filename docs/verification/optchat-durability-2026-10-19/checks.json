@@ -1,0 +1,47 @@
+{
+  "rustfmt": {
+    "command": [
+      "rustfmt",
+      "--check",
+      "--edition",
+      "2024",
+      "--config",
+      "skip_children=true",
+      "crates/hearth-control/src/memory.rs",
+      "crates/hearth-control/src/threads/mod.rs",
+      "crates/hearth-control/src/threads/recovery.rs",
+      "crates/hearth-control/src/threads/run.rs",
+      "crates/hearth-control/tests/optchat_durability.rs"
+    ],
+    "exit": 0,
+    "output": ""
+  },
+  "diff-whitespace": {
+    "command": [
+      "git",
+      "diff",
+      "--check",
+      "--",
+      "crates/hearth-control/src/memory.rs",
+      "crates/hearth-control/src/threads/mod.rs",
+      "crates/hearth-control/src/threads/run.rs"
+    ],
+    "exit": 0,
+    "output": ""
+  },
+  "hsm-context-drift": {
+    "command": "bash scripts/agent-red-squigglies.sh",
+    "cwd": "/Users/cno/hyper-stigmergic-morphogenesisII",
+    "exit": 0,
+    "scope": "HSM context guard, not a Hearth compile/runtime qualification",
+    "log": "hsm-context-drift.log"
+  },
+  "hsm-shared-tree-doctor": {
+    "command": "node scripts/shared-tree-doctor.mjs --attribute",
+    "cwd": "/Users/cno/hyper-stigmergic-morphogenesisII",
+    "exit": 0,
+    "fatal": 0,
+    "warning": 0,
+    "scope": "HSM shared-checkout metadata, not Hearth qualification"
+  }
+}

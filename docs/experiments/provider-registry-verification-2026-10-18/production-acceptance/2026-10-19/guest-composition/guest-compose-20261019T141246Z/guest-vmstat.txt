@@ -1,0 +1,26 @@
+workingset_nodes 0
+workingset_refault_anon 0
+workingset_refault_file 0
+workingset_activate_anon 0
+workingset_activate_file 0
+workingset_restore_anon 0
+workingset_restore_file 0
+workingset_nodereclaim 0
+pgmajfault 469
+pgsteal_kswapd 0
+pgsteal_direct 0
+pgscan_kswapd 0
+pgscan_direct 0
+pgscan_direct_throttle 0
+pgscan_anon 0
+pgscan_file 0
+pgsteal_anon 0
+pgsteal_file 0
+MemTotal:        1082692 kB
+MemFree:           42504 kB
+MemAvailable:     950804 kB
+Buffers:            8976 kB
+Cached:           942404 kB
+SwapCached:            0 kB
+Active:           160432 kB
+Inactive:         800800 kB

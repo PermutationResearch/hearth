@@ -1,0 +1,7 @@
+Running as unit: hearth-native-cleanup-20261018-root.service
+Finished with result: exit-code
+Main processes terminated with: code=exited/status=1
+Service runtime: 793ms
+CPU time consumed: 636ms
+Memory peak: 1.5M
+Memory swap peak: 0B

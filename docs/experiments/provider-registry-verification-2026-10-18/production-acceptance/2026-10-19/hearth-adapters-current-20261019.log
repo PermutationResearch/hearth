@@ -1,0 +1,81 @@
+
+> @hearth/acp-adapters@1.0.0 test
+> node --test adapter.test.ts codex.test.ts launch.test.ts native-process.test.ts package-runtime.test.ts runtime-admission.test.ts qualification/protocol.test.ts qualification/mandatory-source.test.ts
+
+✔ shared ACP allow observes artifact and bound approval (20.535417ms)
+✔ shared ACP deny observes artifact and bound approval (2.082333ms)
+✔ shared ACP unknown observes artifact and bound approval (1.956583ms)
+✔ shared ACP late-allow observes artifact and bound approval (4.273833ms)
+✔ launch rejects inherited authority and credential-bearing or non-local routes (0.9285ms)
+✔ native end-turn cannot leave an executable late approval (1.900542ms)
+✔ reused native tool IDs in later turns cannot overwrite earlier tool history (4.463333ms)
+✔ disconnect fences a pending decision and drops a late native final (1.274917ms)
+✔ uncertain native effect is not replayed or converted into resumable success (2.607167ms)
+✔ Claude launch requires an independent strict runtime admission pin (1.30825ms)
+✔ Codex early-approval preserves the exact current-turn approval and owned effect (83.652083ms)
+✔ Codex file-approval preserves the exact current-turn approval and owned effect (64.9505ms)
+✔ Codex known-telemetry preserves the exact current-turn approval and owned effect (61.564292ms)
+✔ Codex stale-approval cannot obtain approval, execute or report successful completion (57.488333ms)
+✔ Codex start-error cannot obtain approval, execute or report successful completion (61.688125ms)
+✔ Codex foreign-thread cannot obtain approval, execute or report successful completion (193.516625ms)
+✔ Codex unknown-notification cannot obtain approval, execute or report successful completion (201.881667ms)
+✔ Codex unsupported-item:mcpToolCall cannot obtain approval, execute or report successful completion (59.607041ms)
+✔ Codex unsupported-item:dynamicToolCall cannot obtain approval, execute or report successful completion (56.277ms)
+✔ Codex unsupported-item:collabAgentToolCall cannot obtain approval, execute or report successful completion (56.464666ms)
+✔ Codex unsupported-item:fixtureUnknownExecution cannot obtain approval, execute or report successful completion (57.210792ms)
+✔ a completed prior turn cannot complete a new turn before its start response (59.932708ms)
+✔ credential file none is admitted or refused before ACP (10.396625ms)
+✔ credential file writable is admitted or refused before ACP (3.420875ms)
+✔ credential file world-readable is admitted or refused before ACP (1.953541ms)
+✔ credential file symlink is admitted or refused before ACP (2.886875ms)
+✔ credential file oversized is admitted or refused before ACP (1.755ms)
+✔ credential file fifo is admitted or refused before ACP (10.720625ms)
+﹣ native oversized rejects pending work instead of reporting success (1.059333ms) # Linux process-group contract
+﹣ native unknown-response rejects pending work instead of reporting success (0.2615ms) # Linux process-group contract
+﹣ native duplicate-request rejects pending work instead of reporting success (0.159667ms) # Linux process-group contract
+﹣ native exit rejects pending work instead of reporting success (0.1025ms) # Linux process-group contract
+﹣ closing an active native process rejects its pending request and joins it (0.11475ms) # Linux process-group contract
+✔ offline verifier refuses changed runtime files (20.557417ms)
+✔ offline verifier refuses missing runtime files (4.668ms)
+✔ offline verifier refuses escape runtime files (4.099333ms)
+✔ trusted bundle pin refuses mismatch even with internally consistent files (2.63725ms)
+✔ trusted bundle pin refuses rewritten-manifest even with internally consistent files (5.893208ms)
+✔ bundle verification refuses link-to-file even when leaf hashes match (19.737417ms)
+✔ bundle verification refuses file-to-link even when leaf hashes match (12.982333ms)
+✔ manifest v2 refuses legacy records (4.690375ms)
+✔ manifest v2 refuses file-target records (3.209625ms)
+✔ manifest v2 refuses link-target-missing records (4.018375ms)
+✔ manifest v2 refuses duplicate records (6.130125ms)
+✔ manifest v2 refuses noncanonical-path records (16.637542ms)
+✔ fixed mandatory module admits its complete provenance record (3.558791ms)
+✔ mandatory provenance refuses a changed source (0.209042ms)
+✔ mandatory provenance refuses a missing source (0.077375ms)
+✔ mandatory provenance refuses extra source metadata (0.0705ms)
+✔ duplex prompt allow: observe the actual artifact, not just stopReason (132.211166ms)
+✔ duplex prompt deny: observe the actual artifact, not just stopReason (108.299417ms)
+✔ duplex prompt unknown: observe the actual artifact, not just stopReason (286.830792ms)
+✔ cancellation while permission is pending rejects a late allow (207.607292ms)
+✔ SDK framing refuses an oversized peer message before dispatch (0.339375ms)
+✔ publisher qualification admits only the fixed artifact and embedded module (3.507833ms)
+✔ Claude initialization refuses missing mandatory security policy (0.449167ms)
+✔ Claude initialization refuses extra mandatory security policy (0.070417ms)
+✔ Claude initialization refuses substituted mandatory security policy (0.071208ms)
+✔ Claude initialization refuses unknown mandatory security policy (0.060708ms)
+✔ Claude initialization refuses module-version mandatory security policy (0.06175ms)
+✔ Claude initialization refuses runtime-version mandatory security policy (0.061167ms)
+✔ Claude initialization refuses permission-mode mandatory security policy (0.206208ms)
+✔ publisher qualification refuses substituted platform (0.086166ms)
+✔ publisher qualification refuses substituted architecture (0.087458ms)
+✔ publisher qualification refuses substituted sdkVersion (0.052333ms)
+✔ publisher qualification refuses substituted runtimeVersion (0.03975ms)
+✔ publisher qualification refuses substituted runtimeSha256 (0.120709ms)
+✔ publisher qualification refuses substituted packageSha256 (0.105ms)
+✔ a consistent root-pinned bundle cannot substitute publisher runtime bytes (25.842083ms)
+ℹ tests 69
+ℹ suites 0
+ℹ pass 64
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 5
+ℹ todo 0
+ℹ duration_ms 1478.683792

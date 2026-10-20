@@ -18,6 +18,7 @@ fn config(name: &str, model: &str, server: &ScriptedModel, cache: Option<bool>) 
         output_usd_per_mtok: 15.0,
         cache_read_usd_per_mtok: 0.3,
         cache_write_usd_per_mtok: 3.75,
+        context_window_tokens: None,
         max_output_tokens: 1024,
         timeout_secs: 10,
         prompt_cache: cache,
@@ -112,5 +113,5 @@ async fn cache_writes_are_counted_and_priced() {
     );
     // 100 uncached × $3 + 20 × $15 + 1000 read × $0.30 + 400 written × $3.75,
     // per million tokens.
-    assert_eq!(usage.cost_micros, 2400);
+    assert_eq!(usage.cost_micros, Some(2400));
 }

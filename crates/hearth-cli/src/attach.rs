@@ -12,7 +12,7 @@ use tokio_tungstenite::tungstenite::Message;
 
 use crate::Result;
 use crate::session::Session;
-use crate::threads::one_line;
+use crate::threads::{escape_controls, one_line};
 
 /// Something to do once subscribed, so everything it causes is seen live.
 pub type Then<'a> = Pin<Box<dyn Future<Output = Result<()>> + 'a>>;
@@ -85,10 +85,10 @@ pub async fn attach(
     }
     if history {
         for turn in state["turns"].as_array().into_iter().flatten() {
-            print!("{}", render_turn(turn, id, true));
+            out!("{}", render_turn(turn, id, true));
         }
         if let Some(active) = state.get("activeTurn") {
-            print!("{}", render_turn(active, id, false));
+            out!("{}", render_turn(active, id, false));
         }
     }
     // Nothing running, or it waits for a person: nothing more will come.
@@ -104,7 +104,7 @@ pub async fn attach(
         }
         let action = &frame["params"]["action"];
         if let Some(text) = render_action(action, id) {
-            print!("{text}");
+            out!("{text}");
         }
         let kind = action["type"].as_str().unwrap_or("");
         let ended = matches!(
@@ -147,18 +147,25 @@ fn paused(turn: &Value) -> bool {
 
 /// A turn from a snapshot.
 pub fn render_turn(turn: &Value, thread: &str, ended: bool) -> String {
-    let mut out = format!("> {}\n", turn["message"]["text"].as_str().unwrap_or(""));
+    let mut out = format!(
+        "> {}\n",
+        escape_controls(turn["message"]["text"].as_str().unwrap_or(""))
+    );
     for part in turn["responseParts"].as_array().into_iter().flatten() {
         match part["kind"].as_str() {
-            Some("markdown") => out.push_str(&with_newline(part["content"].as_str().unwrap_or(""))),
+            Some("markdown") => out.push_str(&with_newline(&escape_controls(
+                part["content"].as_str().unwrap_or(""),
+            ))),
             Some("toolCall") => {
                 let call = &part["toolCall"];
-                let what = call["invocationMessage"]
-                    .as_str()
-                    .or(call["toolName"].as_str())
-                    .unwrap_or("");
+                let what = escape_controls(
+                    call["invocationMessage"]
+                        .as_str()
+                        .or(call["toolName"].as_str())
+                        .unwrap_or(""),
+                );
                 match call["status"].as_str().unwrap_or("") {
-                    "pending-confirmation" => out.push_str(&waiting(what, thread, call)),
+                    "pending-confirmation" => out.push_str(&waiting(&what, thread, call)),
                     "completed" => {
                         out.push_str(&format!("→ {what}\n"));
                         out.push_str(&result(call));
@@ -169,7 +176,7 @@ pub fn render_turn(turn: &Value, thread: &str, ended: bool) -> String {
             }
             Some("error") => out.push_str(&format!(
                 "(stopped: {})\n",
-                part["error"]["message"].as_str().unwrap_or("")
+                escape_controls(part["error"]["message"].as_str().unwrap_or(""))
             )),
             _ => {}
         }
@@ -190,17 +197,17 @@ pub fn render_action(action: &Value, thread: &str) -> Option<String> {
     match text("type") {
         "chat/turnStarted" => Some(format!(
             "> {}\n",
-            action["message"]["text"].as_str().unwrap_or("")
+            escape_controls(action["message"]["text"].as_str().unwrap_or(""))
         )),
         "chat/responsePart" if action["part"]["kind"] == "markdown" => Some(with_newline(
-            action["part"]["content"].as_str().unwrap_or(""),
+            &escape_controls(action["part"]["content"].as_str().unwrap_or("")),
         )),
         "chat/toolCallReady" => {
-            let what = text("invocationMessage");
+            let what = escape_controls(text("invocationMessage"));
             Some(if action.get("confirmed").is_some() {
                 format!("→ {what}\n")
             } else {
-                waiting(what, thread, action)
+                waiting(&what, thread, action)
             })
         }
         "chat/toolCallConfirmed" => Some(if action["approved"] == true {
@@ -213,7 +220,7 @@ pub fn render_action(action: &Value, thread: &str) -> Option<String> {
         "chat/turnCancelled" => Some("(cancelled)\n".into()),
         "chat/error" => Some(format!(
             "(stopped: {})\n",
-            action["part"]["error"]["message"].as_str().unwrap_or("")
+            escape_controls(action["part"]["error"]["message"].as_str().unwrap_or(""))
         )),
         _ => None,
     }
@@ -227,7 +234,10 @@ fn waiting(what: &str, thread: &str, call: &Value) -> String {
 /// A call's result: its summary and the head of its output.
 fn result(holder: &Value) -> String {
     let result = holder.get("result").unwrap_or(holder);
-    let mut out = format!("← {}\n", result["pastTenseMessage"].as_str().unwrap_or(""));
+    let mut out = format!(
+        "← {}\n",
+        escape_controls(result["pastTenseMessage"].as_str().unwrap_or(""))
+    );
     let output: String = result["content"]
         .as_array()
         .into_iter()
@@ -305,5 +315,23 @@ mod tests {
             "> list files\nLooking.\n→ bash: ls\n← bash finished\n    exit 0\n    README.md\nOne file.\n(done)\n"
         );
         assert!(!paused(&turn));
+    }
+
+    #[test]
+    fn terminal_control_characters_are_escaped() {
+        let action = json!({
+            "type": "chat/turnStarted",
+            "turnId": "t",
+            "message": {"text": "ok \u{1b}]0;pwned\u{07} tail"}
+        });
+        let line = render_action(&action, "th").unwrap();
+        assert!(!line.contains('\u{1b}'), "{line:?}");
+        assert!(!line.contains('\u{07}'), "{line:?}");
+        assert!(line.contains("\\u{1b}"), "{line:?}");
+        assert!(line.contains("\\u{7}"), "{line:?}");
+        assert!(line.starts_with("> ok "), "{line:?}");
+
+        assert_eq!(one_line("a\u{1b}b", 10), "a\\u{1b}b");
+        assert_eq!(escape_controls("a\tb\nc\u{00}"), "a\tb\nc\\u{0}");
     }
 }

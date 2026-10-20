@@ -28,7 +28,8 @@ HEARTH="$TARGET/release/hearth"
 E2E_HROOT=/var/lib/hearth-e2e
 E2E_HPOOL=hearthe2e
 E2E_HPOOL_FILE=/var/lib/hearthe2e.img
-E2E_HH="/usr/local/bin/hearth-host --root $E2E_HROOT --pool $E2E_HPOOL"
+# An isolated proof can use its own built binary without replacing the host install.
+E2E_HH="${HEARTH_E2E_HOST_BIN:-/usr/local/bin/hearth-host} --root $E2E_HROOT --pool $E2E_HPOOL"
 E2E_AK=/root/.ssh/authorized_keys
 E2E_HOST_READY=0
 

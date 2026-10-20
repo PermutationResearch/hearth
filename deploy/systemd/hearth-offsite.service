@@ -1,0 +1,18 @@
+# Append-only off-host copy of backup sets, base backups and the WAL archive
+# (scripts/hearth-offsite.sh). /etc/hearth/offsite.env sets HEARTH_OFFSITE_DEST,
+# HEARTH_OFFSITE_SSH (user@host, or empty for a mounted path),
+# HEARTH_BACKUP_DIR, HEARTH_PG_BASE_DIR and HEARTH_WAL_ARCHIVE.
+[Unit]
+Description=Hearth off-host copy of recovery artifacts
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/hearth/offsite.env
+ExecStart=/usr/local/lib/hearth/hearth-offsite.sh --dest ${HEARTH_OFFSITE_DEST} --ssh ${HEARTH_OFFSITE_SSH} --backups ${HEARTH_BACKUP_DIR} --pg-base ${HEARTH_PG_BASE_DIR} --wal ${HEARTH_WAL_ARCHIVE} --status /var/lib/hearth/offsite-status.json
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077
+Nice=10

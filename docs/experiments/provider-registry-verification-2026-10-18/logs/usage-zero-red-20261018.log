@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-provider-20261018/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 30.38s
+     Running tests/console_telemetry.rs (/home/cno.guest/hearth-target/release/deps/console_telemetry-487822a553486090)
+
+running 1 test
+test usage_proves_paired_gateway_zero_without_calling_legacy_zero_or_partial_cost_known ... FAILED
+
+failures:
+
+---- usage_proves_paired_gateway_zero_without_calling_legacy_zero_or_partial_cost_known stdout ----
+
+thread 'usage_proves_paired_gateway_zero_without_calling_legacy_zero_or_partial_cost_known' (62407) panicked at crates/hearth-control/tests/console_telemetry.rs:704:5:
+assertion `left == right` failed: durably proven zero is a known amount, not absent pricing
+  left: Null
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    usage_proves_paired_gateway_zero_without_calling_legacy_zero_or_partial_cost_known
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 1.51s
+
+error: test failed, to rerun pass `-p hearth-control --test console_telemetry`

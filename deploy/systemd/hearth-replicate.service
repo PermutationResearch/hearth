@@ -1,0 +1,21 @@
+# Off-host ZFS replication (scripts/hearth-replicate.sh). /etc/hearth/replicate.env
+# sets HEARTH_POOL, HEARTH_REPLICA_TARGET (dataset on the other host),
+# HEARTH_REPLICA_SSH (user@host, or empty for a local pool) and
+# HEARTH_REPLICA_KEEP (restore points kept there). The SSH key and
+# known_hosts entry belong to root here; the account there needs only
+# `zfs allow` rights on the target dataset (docs/operations/recovery.md).
+[Unit]
+Description=Hearth off-host replication of machine disks
+After=zfs.target network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/hearth/replicate.env
+ExecStart=/usr/local/lib/hearth/hearth-replicate.sh --pool ${HEARTH_POOL} --target ${HEARTH_REPLICA_TARGET} --ssh ${HEARTH_REPLICA_SSH} --keep-target ${HEARTH_REPLICA_KEEP} --status /var/lib/hearth/replication-status.json
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077
+Nice=10
+IOSchedulingClass=idle

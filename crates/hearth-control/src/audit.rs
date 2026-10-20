@@ -35,8 +35,11 @@ pub struct Event<'a> {
     pub detail: Value,
 }
 
-/// Write the row outside any caller transaction, so a denial or a failure is
-/// recorded even though the operation it describes rolls back.
+/// Record successful database changes in their transaction. Record denials
+/// and failures separately, so rolling back the operation preserves them.
+/// Inside a transaction, make this the last statement before commit: the row
+/// takes the audit chain head's lock (migration 27), which every other audit
+/// writer waits on until this transaction ends.
 pub async fn record(client: &impl GenericClient, event: Event<'_>) -> Result<()> {
     let (kind, user) = match event.actor {
         Principal::User { id, .. } => ("user", Some(*id)),

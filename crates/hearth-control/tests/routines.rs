@@ -161,6 +161,62 @@ async fn a_scheduled_firing_starts_a_fresh_thread_once() {
 }
 
 #[tokio::test]
+async fn leap_second_clock_still_records_a_started_firing_with_its_thread() {
+    let w = world(
+        vec![Reply::text("scheduled work processed")],
+        Duration::from_secs(30),
+    )
+    .await;
+    let r = created(
+        &w,
+        &w.alice,
+        json!({
+            "name": "leap-boundary",
+            "schedule": "59 23 31 12 *",
+            "message": "process the scheduled payload"
+        }),
+    )
+    .await;
+    let routine: uuid::Uuid = r["id"].as_str().unwrap().parse().unwrap();
+    let due = 1_483_228_740_i64; // 2016-12-31 23:59:00 UTC.
+    w.h.db
+        .connect()
+        .await
+        .execute(
+            "UPDATE routines SET next_due_at = to_timestamp($2::bigint) WHERE id = $1",
+            &[&routine, &due],
+        )
+        .await
+        .unwrap();
+    let leap_second: Timestamp = "2016-12-31T23:59:60Z".parse().unwrap();
+    assert_eq!(leap_second.as_second(), due + 59);
+
+    assert_eq!(
+        w.h.app
+            .threads
+            .fire_due_routines(&w.h.app.control, leap_second)
+            .await
+            .unwrap(),
+        1
+    );
+    w.h.app.threads.idle_for_tests().await;
+
+    let firing = firings(&w, &w.alice, &r["id"]).await.1[0].clone();
+    assert_eq!(firing["outcome"], "started");
+    let thread = w.thread(firing["thread"]["id"].as_str().unwrap()).await;
+    assert_eq!(thread["routine_id"], r["id"]);
+    assert_eq!(thread["state"], "idle");
+    assert_eq!(thread["state"], "idle");
+    assert!(
+        w.events(thread["id"].as_str().unwrap())
+            .await
+            .iter()
+            .any(|(kind, _)| kind == "assistant.message"),
+        "a firing must not be marked started without producing its thread output"
+    );
+}
+
+#[tokio::test]
 async fn a_routine_whose_last_thread_still_works_skips() {
     let w = world(
         vec![
@@ -492,4 +548,80 @@ async fn a_firing_cut_off_by_a_restart_is_settled() {
         last["detail"],
         "the control plane stopped while starting it"
     );
+}
+
+#[tokio::test]
+async fn a_historical_bare_firing_thread_requires_reconciliation_without_replay() {
+    let w = world(vec![], Duration::from_secs(30)).await;
+    let r = created(
+        &w,
+        &w.alice,
+        json!({"name":"historical", "schedule":"@daily", "message":"original routine prompt"}),
+    )
+    .await;
+    assert_eq!(
+        change(&w, &w.alice, &r["id"], json!({"enabled":false}))
+            .await
+            .0,
+        StatusCode::OK
+    );
+    let db = w.h.db.connect().await;
+    let firing: i64 = db.query_one("INSERT INTO routine_firings(routine_id, due_at, fired_at) VALUES($1::text::uuid, now() - interval '1 day', now() - interval '10 minutes') RETURNING id", &[&r["id"].as_str().unwrap()]).await.unwrap().get(0);
+    let original_firing: Value = db
+        .query_one(
+            "SELECT to_jsonb(f) - 'outcome' - 'detail' FROM routine_firings f WHERE id=$1",
+            &[&firing],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    let id = uuid::Uuid::new_v4();
+    db.execute("INSERT INTO threads(id, team_id, machine_id, started_by, title, model, profile_digest, workdir, routine_firing_id) SELECT $1, team_id, machine_id, runs_as, 'historical bare thread', 'chat', 'historical', '/home/fixture', $2 FROM routines WHERE id = $3::text::uuid", &[&id, &firing, &r["id"].as_str().unwrap()]).await.unwrap();
+    let counter = db.query_one("INSERT INTO machine_event_counters(machine_id, seq) SELECT machine_id, 1 FROM threads WHERE id = $1 ON CONFLICT(machine_id) DO UPDATE SET seq = machine_event_counters.seq + 1 RETURNING seq", &[&id]).await.unwrap().get::<_, i64>(0);
+    db.execute("INSERT INTO thread_events(thread_id, seq, machine_id, machine_seq, actor_kind, kind, payload) SELECT id, 1, machine_id, $2, 'system', 'thread.created', '{\"historical\":true}'::jsonb FROM threads WHERE id = $1", &[&id, &counter]).await.unwrap();
+    let raw: Value = db.query_one("SELECT jsonb_build_object('thread',to_jsonb(t),'events',(SELECT jsonb_agg(to_jsonb(e) ORDER BY seq) FROM thread_events e WHERE e.thread_id=t.id)) FROM threads t WHERE id=$1", &[&id]).await.unwrap().get(0);
+    assert_eq!(fire(&w, Timestamp::now().as_second()).await, 0);
+    let (status, rows) = firings(&w, &w.alice, &r["id"]).await;
+    assert_eq!(status, StatusCode::OK);
+    let recovered = rows
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == firing)
+        .unwrap();
+    assert_eq!(
+        recovered["outcome"], "failed",
+        "a bare thread is not a successfully started firing: {recovered}"
+    );
+    assert!(
+        recovered["detail"]
+            .as_str()
+            .unwrap()
+            .contains("reconciliation required"),
+        "{recovered}"
+    );
+    assert_eq!(recovered["thread"]["id"], id.to_string());
+    let after: Value = db.query_one("SELECT jsonb_build_object('thread',to_jsonb(t),'events',(SELECT jsonb_agg(to_jsonb(e) ORDER BY seq) FROM thread_events e WHERE e.thread_id=t.id)) FROM threads t WHERE id=$1", &[&id]).await.unwrap().get(0);
+    assert_eq!(
+        after, raw,
+        "recovery must retain raw thread/history without reconstructing or replaying work"
+    );
+    let after_firing: Value = db
+        .query_one(
+            "SELECT to_jsonb(f) - 'outcome' - 'detail' FROM routine_firings f WHERE id=$1",
+            &[&firing],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(
+        after_firing, original_firing,
+        "preserve the original firing identity and timestamps"
+    );
+    assert_eq!(
+        show(&w, &r["id"]).await["message"],
+        "original routine prompt"
+    );
+    assert_eq!(fire(&w, Timestamp::now().as_second()).await, 0);
+    assert!(w.chat.requests().is_empty());
 }

@@ -1,0 +1,14 @@
+{
+  "atUtc": "2026-10-19T14:17:51.310350+00:00",
+  "error": "AssertionError: Mac capacity monitor requested teardown",
+  "cleanupErrors": [],
+  "ownedStageRemoved": true,
+  "ownedPoolAbsent": true,
+  "remainingVmm": "",
+  "remainingTaps": [],
+  "outerFixtureIdentityNeverCreated": true,
+  "ownedTestDatabaseAbsent": null,
+  "certificateScope": null,
+  "commitReleaseNativeEnablementBlocked": true,
+  "nixBlocked": true
+}

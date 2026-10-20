@@ -1,0 +1,7 @@
+{
+  "run": "optchat-20261020T021059Z",
+  "sourceManifestSha256": "c4c5b450e7f93c3988a0053eaa3586f1109eb6aa514bf152fb9aa04af361c179",
+  "archiveSha256": "c920f1774da2fbb8c49eb9eee3dad981b23d6468e9ab2d0e41fd94bc30d4e182",
+  "paths": 416,
+  "console": "pre-existing built artifact; no UI qualification intended"
+}

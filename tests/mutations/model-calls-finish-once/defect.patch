@@ -1,0 +1,14 @@
+diff --git a/crates/hearth-control/migrations/0006_threads.sql b/crates/hearth-control/migrations/0006_threads.sql
+index 9cb7713..334c11c 100644
+--- a/crates/hearth-control/migrations/0006_threads.sql
++++ b/crates/hearth-control/migrations/0006_threads.sql
+@@ -155,9 +155,6 @@ CREATE TRIGGER model_calls_no_delete BEFORE DELETE ON model_calls
+ CREATE FUNCTION model_calls_finish_once() RETURNS trigger
+ LANGUAGE plpgsql AS $$
+ BEGIN
+-    IF OLD.outcome IS NOT NULL THEN
+-        RAISE EXCEPTION 'model_calls row % is already finished', OLD.id;
+-    END IF;
+     IF (NEW.id, NEW.started_at, NEW.thread_id, NEW.team_id, NEW.machine_id, NEW.user_id,
+         NEW.purpose, NEW.model, NEW.owner)
+        IS DISTINCT FROM

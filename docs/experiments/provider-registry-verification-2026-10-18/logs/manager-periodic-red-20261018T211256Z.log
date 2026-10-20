@@ -1,0 +1,22 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-provider-20261018/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 27.18s
+     Running tests/gateway_proxy.rs (/home/cno.guest/hearth-target/release/deps/gateway_proxy-6b7400c99a4156bb)
+
+running 1 test
+test recovery::manager_periodic_recovery_classifies_an_orphan_without_any_http_model_stream ... FAILED
+
+failures:
+
+---- recovery::manager_periodic_recovery_classifies_an_orphan_without_any_http_model_stream stdout ----
+
+thread 'recovery::manager_periodic_recovery_classifies_an_orphan_without_any_http_model_stream' (62063) panicked at crates/hearth-control/tests/gateway_proxy/recovery.rs:188:18:
+the manager did not recover its idle orphan without a stream finalizer
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    recovery::manager_periodic_recovery_classifies_an_orphan_without_any_http_model_stream
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 14 filtered out; finished in 5.52s
+
+error: test failed, to rerun pass `-p hearth-control --test gateway_proxy`

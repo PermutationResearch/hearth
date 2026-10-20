@@ -1,0 +1,11 @@
+{
+  "capacity_hold": true,
+  "host_free_bytes": 4020244480,
+  "optional_ownership_mutation": "prepared; not run",
+  "appliance_acceptance": "blocked: runtime and image headroom unavailable",
+  "x86_64_gate": "blocked: exact approved SSH destination and scoped certificate issuance path not supplied",
+  "commits": "not attempted; hooks skipped",
+  "pushes": "not attempted; checks skipped",
+  "shared_targets_deleted_by_this_pass": false,
+  "source_archive_sha256": "7a1425ee94a88412d0b431c4780a4af89a46a57729b8a1801b7e42fb5c32e1be"
+}

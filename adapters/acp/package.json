@@ -1,0 +1,25 @@
+{
+  "name": "@hearth/acp-adapters",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.0.0" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test adapter.test.ts codex.test.ts launch.test.ts native-process.test.ts package-runtime.test.ts runtime-admission.test.ts qualification/protocol.test.ts qualification/mandatory-source.test.ts",
+    "package:offline": "node package-runtime.ts build",
+    "verify:offline": "node package-runtime.ts verify",
+    "qualify:native": "sh qualification/run-native.sh",
+    "qualify:remaining": "sh qualification/run-native.sh --remaining"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "1.9.0",
+    "zod": "4.6.7",
+    "@anthropic-ai/claude-agent-sdk": "0.3.302",
+    "@openai/codex": "0.163.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.1",
+    "typescript": "7.0.2"
+  }
+}

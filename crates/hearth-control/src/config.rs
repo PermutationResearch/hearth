@@ -20,6 +20,7 @@ use crate::{Error, Result};
 /// idle_sweep_secs = 60                             # machines stop after idle_stop_minutes
 /// routine_tick_secs = 15                           # how often due routines fire and teammates take their next ask
 /// routine_min_interval_secs = 300                  # routines fire at most this often
+/// background_compaction = false                    # summarize idle threads between turns
 ///
 /// [oidc]
 /// issuer = "https://idp.example.org"
@@ -34,6 +35,18 @@ use crate::{Error, Result};
 pub struct Config {
     pub state_dir: PathBuf,
     pub database_url: String,
+    /// Where `migrate` connects, as the login that owns the schema. Set it
+    /// when `database_url` names a serving login that is only a member of
+    /// `hearth_app` (see `docs/operations/database-roles.md`); otherwise
+    /// `migrate` uses `database_url`.
+    #[serde(default)]
+    pub owner_database_url: Option<String>,
+    /// Act as this role on every serving connection (`hearth_app`, created by
+    /// the operator). Its rights exclude rewriting append-only history, even
+    /// through DDL. A session can leave a role it set, so against injected
+    /// SQL only a serving login that does not own the schema holds.
+    #[serde(default)]
+    pub database_role: Option<String>,
     #[serde(default = "default_hearth_host_bin")]
     pub hearth_host_bin: String,
     #[serde(default = "default_rpc_timeout")]
@@ -60,6 +73,10 @@ pub struct Config {
     /// into the binary (development, or a customised console).
     #[serde(default)]
     pub console_dir: Option<PathBuf>,
+    /// A file holding the bearer token `/metrics` requires (C14). Without
+    /// one, `/metrics` is not served.
+    #[serde(default)]
+    pub metrics_token_file: Option<PathBuf>,
     /// Models the built-in agent may use (see `models.rs`).
     #[serde(default)]
     pub models: Vec<crate::models::ModelConfig>,
@@ -68,6 +85,18 @@ pub struct Config {
     /// The model that writes thread memory summaries.
     #[serde(default)]
     pub compressor_model: Option<String>,
+    /// Prices for billing statements; usage is metered either way.
+    #[serde(default)]
+    pub billing: crate::billing::Prices,
+    /// How the control plane reaches a machine's sshd: over the network to
+    /// its guest address (`direct`), or through its host's vsock relay
+    /// (`host`), which needs no route to the host's guest network.
+    #[serde(default)]
+    pub guest_route: GuestRoute,
+    /// Where new machines go and how host capacity is counted (see
+    /// `docs/operations/placement-and-quotas.md`).
+    #[serde(default)]
+    pub placement: crate::placement::Policy,
     /// How long a thread's run is leased to this control plane before
     /// another may take it over (renewed while it runs).
     #[serde(default = "default_thread_lease")]
@@ -78,6 +107,18 @@ pub struct Config {
     /// The shortest time a routine's schedule may leave between firings.
     #[serde(default = "default_routine_min_interval")]
     pub routine_min_interval_secs: u64,
+    /// Build an idle thread's pending summaries after each turn, so the
+    /// next turn does not wait for them (docs/operations/thread-memory.md).
+    #[serde(default)]
+    pub background_compaction: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum GuestRoute {
+    #[default]
+    Direct,
+    Host,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -133,7 +174,10 @@ impl Config {
     pub fn load(path: &Path) -> Result<Config> {
         let text = std::fs::read_to_string(path)
             .map_err(|e| Error::Invalid(format!("cannot read {}: {e}", path.display())))?;
-        toml::from_str(&text).map_err(|e| Error::Invalid(format!("{}: {e}", path.display())))
+        let config: Config = toml::from_str(&text)
+            .map_err(|e| Error::Invalid(format!("{}: {e}", path.display())))?;
+        config.placement.validate()?;
+        Ok(config)
     }
 
     /// The control plane's SSH key for host RPC. Kept outside the database.

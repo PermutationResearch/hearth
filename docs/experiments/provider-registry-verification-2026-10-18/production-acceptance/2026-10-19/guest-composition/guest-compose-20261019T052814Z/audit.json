@@ -1,0 +1,13 @@
+{
+  "atUtc": "2026-10-19T05:30:01.452712+00:00",
+  "error": "BrokenPipeError: [Errno 32] Broken pipe",
+  "cleanupErrors": [],
+  "ownedStageRemoved": true,
+  "ownedPoolAbsent": true,
+  "remainingVmm": "",
+  "remainingTaps": [],
+  "outerFixtureIdentityNeverCreated": true,
+  "certificateScope": null,
+  "commitReleaseNativeEnablementBlocked": true,
+  "nixBlocked": true
+}

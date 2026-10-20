@@ -1,0 +1,100 @@
+Stopped hearth-provider-test-c01f091b47244a71bc6eacdf81a61953-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap.
+hearth-provider-test-c01f091b47244a71bc6eacdf81a61953-e1.service: Failed with result 'signal'.
+hearth-provider-test-c01f091b47244a71bc6eacdf81a61953-e1.service: Main process exited, code=killed, status=9/KILL
+Stopping hearth-provider-test-c01f091b47244a71bc6eacdf81a61953-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap...
+hearth-provider-test-c01f091b47244a71bc6eacdf81a61953-e1.service: Failed to send signal SIGKILL to auxiliary processes on client request: Invalid argument
+hearth-provider-test-c01f091b47244a71bc6eacdf81a61953-e1.service: Sending signal SIGKILL to process 1068 (sleep) on client request.
+hearth-provider-test-c01f091b47244a71bc6eacdf81a61953-e1.service: Sending signal SIGKILL to process 1064 (hearth-guest-fi) on client request.
+hearth-provider-test-c01f091b47244a71bc6eacdf81a61953-e1.service: Sent signal SIGKILL to main process 1061 (hearth-guest-la) on client request.
+Started hearth-provider-test-c01f091b47244a71bc6eacdf81a61953-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap.
+Starting hearth-provider-test-c01f091b47244a71bc6eacdf81a61953-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap...
+Stopped hearth-provider-test-483a143623bc439286efaa105e8a300c-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap.
+hearth-provider-test-483a143623bc439286efaa105e8a300c-e1.service: Failed with result 'signal'.
+hearth-provider-test-483a143623bc439286efaa105e8a300c-e1.service: Main process exited, code=killed, status=9/KILL
+Stopping hearth-provider-test-483a143623bc439286efaa105e8a300c-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap...
+hearth-provider-test-483a143623bc439286efaa105e8a300c-e1.service: Sent signal SIGKILL to main process 1033 (hearth-guest-la) on client request.
+hearth-provider-test-483a143623bc439286efaa105e8a300c-e1.service: Failed to send signal SIGKILL to auxiliary processes on client request: Invalid argument
+hearth-provider-test-483a143623bc439286efaa105e8a300c-e1.service: Sending signal SIGKILL to process 1040 (sleep) on client request.
+hearth-provider-test-483a143623bc439286efaa105e8a300c-e1.service: Sending signal SIGKILL to process 1036 (hearth-guest-fi) on client request.
+hearth-provider-test-483a143623bc439286efaa105e8a300c-e1.service: Sent signal SIGKILL to main process 1033 (hearth-guest-la) on client request.
+Started hearth-provider-test-483a143623bc439286efaa105e8a300c-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap.
+Starting hearth-provider-test-483a143623bc439286efaa105e8a300c-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap...
+Stopped hearth-provider-test-962909242eff42c1873a5fae8294bb27-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap.
+hearth-provider-test-962909242eff42c1873a5fae8294bb27-e1.service: Failed with result 'signal'.
+hearth-provider-test-962909242eff42c1873a5fae8294bb27-e1.service: Main process exited, code=killed, status=9/KILL
+hearth-provider-test-962909242eff42c1873a5fae8294bb27-e1.service: Sending signal SIGKILL to process 1009 (sleep) on client request.
+hearth-provider-test-962909242eff42c1873a5fae8294bb27-e1.service: Sending signal SIGKILL to process 1005 (hearth-guest-fi) on client request.
+hearth-provider-test-962909242eff42c1873a5fae8294bb27-e1.service: Sent signal SIGKILL to main process 1001 (hearth-guest-la) on client request.
+Started hearth-provider-test-962909242eff42c1873a5fae8294bb27-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap.
+Starting hearth-provider-test-962909242eff42c1873a5fae8294bb27-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap...
+hearth-provider-test-a2f8b417e4404a09bd2a55ef234d42e0-e1.service: Failed with result 'signal'.
+hearth-provider-test-a2f8b417e4404a09bd2a55ef234d42e0-e1.service: Main process exited, code=killed, status=9/KILL
+hearth-provider-test-a2f8b417e4404a09bd2a55ef234d42e0-e1.service: Sending signal SIGKILL to process 970 (sleep) on client request.
+hearth-provider-test-a2f8b417e4404a09bd2a55ef234d42e0-e1.service: Sending signal SIGKILL to process 966 (hearth-guest-fi) on client request.
+hearth-provider-test-a2f8b417e4404a09bd2a55ef234d42e0-e1.service: Sent signal SIGKILL to main process 963 (hearth-guest-la) on client request.
+Started hearth-provider-test-a2f8b417e4404a09bd2a55ef234d42e0-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap.
+Starting hearth-provider-test-a2f8b417e4404a09bd2a55ef234d42e0-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap...
+Stopped hearth-provider-test-a69cfbdfa8c34203bfb713206cc27b03-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap.
+hearth-provider-test-a69cfbdfa8c34203bfb713206cc27b03-e1.service: Failed with result 'signal'.
+hearth-provider-test-a69cfbdfa8c34203bfb713206cc27b03-e1.service: Main process exited, code=killed, status=9/KILL
+Stopping hearth-provider-test-a69cfbdfa8c34203bfb713206cc27b03-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap...
+hearth-provider-test-a69cfbdfa8c34203bfb713206cc27b03-e1.service: Failed to kill control group /system.slice/hearth-provider-test-a69cfbdfa8c34203bfb713206cc27b03-e1.service, ignoring: Invalid argument
+hearth-provider-test-a69cfbdfa8c34203bfb713206cc27b03-e1.service: Failed to send signal SIGKILL to auxiliary processes on client request: Invalid argument
+hearth-provider-test-a69cfbdfa8c34203bfb713206cc27b03-e1.service: Sending signal SIGKILL to process 930 (sleep) on client request.
+hearth-provider-test-a69cfbdfa8c34203bfb713206cc27b03-e1.service: Sending signal SIGKILL to process 927 (hearth-guest-fi) on client request.
+hearth-provider-test-a69cfbdfa8c34203bfb713206cc27b03-e1.service: Sent signal SIGKILL to main process 924 (hearth-guest-la) on client request.
+Started hearth-provider-test-a69cfbdfa8c34203bfb713206cc27b03-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap.
+Starting hearth-provider-test-a69cfbdfa8c34203bfb713206cc27b03-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap...
+hearth-provider-test-4bca44b9fdcf4bf29ba0a655ccdc4b5d-e1.service: Failed with result 'timeout'.
+hearth-provider-test-4bca44b9fdcf4bf29ba0a655ccdc4b5d-e1.service: Main process exited, code=killed, status=9/KILL
+hearth-provider-test-4bca44b9fdcf4bf29ba0a655ccdc4b5d-e1.service: Failed to kill control group /system.slice/hearth-provider-test-4bca44b9fdcf4bf29ba0a655ccdc4b5d-e1.service, ignoring: Invalid argument
+hearth-provider-test-4bca44b9fdcf4bf29ba0a655ccdc4b5d-e1.service: Service reached runtime time limit. Stopping.
+hearth-provider-test-4bca44b9fdcf4bf29ba0a655ccdc4b5d-e1.service: Sent signal SIGSTOP to main process 892 (hearth-guest-la) on client request.
+Started hearth-provider-test-4bca44b9fdcf4bf29ba0a655ccdc4b5d-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap.
+Starting hearth-provider-test-4bca44b9fdcf4bf29ba0a655ccdc4b5d-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap...
+Stopped hearth-provider-test-996622ff842c495795ae92b2b8b6d378-e1.service - /usr/bin/sleep 20.
+hearth-provider-test-996622ff842c495795ae92b2b8b6d378-e1.service: Deactivated successfully.
+Stopping hearth-provider-test-996622ff842c495795ae92b2b8b6d378-e1.service - /usr/bin/sleep 20...
+Started hearth-provider-test-996622ff842c495795ae92b2b8b6d378-e1.service - /usr/bin/sleep 20.
+Starting hearth-provider-test-996622ff842c495795ae92b2b8b6d378-e1.service - /usr/bin/sleep 20...
+Stopped hearth-provider-test-1f8c763bb4164fdfa5b8896390f118a3-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap.
+hearth-provider-test-1f8c763bb4164fdfa5b8896390f118a3-e1.service: Failed with result 'signal'.
+hearth-provider-test-1f8c763bb4164fdfa5b8896390f118a3-e1.service: Main process exited, code=killed, status=9/KILL
+hearth-provider-test-1f8c763bb4164fdfa5b8896390f118a3-e1.service: Sending signal SIGKILL to process 850 (sleep) on client request.
+hearth-provider-test-1f8c763bb4164fdfa5b8896390f118a3-e1.service: Sending signal SIGKILL to process 846 (hearth-guest-fi) on client request.
+hearth-provider-test-1f8c763bb4164fdfa5b8896390f118a3-e1.service: Sent signal SIGKILL to main process 843 (hearth-guest-la) on client request.
+Started hearth-provider-test-1f8c763bb4164fdfa5b8896390f118a3-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap.
+Starting hearth-provider-test-1f8c763bb4164fdfa5b8896390f118a3-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap...
+hearth-provider-test-ed675a0ba7644b769fa2f436137120ca-e1.service: Failed with result 'signal'.
+hearth-provider-test-ed675a0ba7644b769fa2f436137120ca-e1.service: Sending signal SIGKILL to process 818 (sleep) on client request.
+hearth-provider-test-ed675a0ba7644b769fa2f436137120ca-e1.service: Main process exited, code=killed, status=9/KILL
+hearth-provider-test-ed675a0ba7644b769fa2f436137120ca-e1.service: Failed to send signal SIGKILL to auxiliary processes on client request: Invalid argument
+hearth-provider-test-ed675a0ba7644b769fa2f436137120ca-e1.service: Sending signal SIGKILL to process 818 (sleep) on client request.
+hearth-provider-test-ed675a0ba7644b769fa2f436137120ca-e1.service: Sending signal SIGKILL to process 812 (node) on client request.
+hearth-provider-test-ed675a0ba7644b769fa2f436137120ca-e1.service: Sent signal SIGKILL to main process 809 (hearth-guest-la) on client request.
+Started hearth-provider-test-ed675a0ba7644b769fa2f436137120ca-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap.
+Starting hearth-provider-test-ed675a0ba7644b769fa2f436137120ca-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap...
+Stopped hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap.
+hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service: Unit process 790 (hearth-guest-la) remains running after unit stopped.
+hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service: Unit process 788 (hearth-guest-fi) remains running after unit stopped.
+hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service: Failed with result 'signal'.
+hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service: Failed to kill control group /system.slice/hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service, ignoring: Invalid argument
+hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service: Killing process 790 (hearth-guest-la) with signal SIGKILL.
+hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service: Killing process 788 (hearth-guest-fi) with signal SIGKILL.
+hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service: Failed to kill control group /system.slice/hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service, ignoring: Invalid argument
+hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service: Failed to kill control group /system.slice/hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service, ignoring: Invalid argument
+hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service: Killing process 790 (hearth-guest-la) with signal SIGKILL.
+hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service: Killing process 788 (hearth-guest-fi) with signal SIGKILL.
+hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service: Failed to kill control group /system.slice/hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service, ignoring: Invalid argument
+hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service: Main process exited, code=killed, status=9/KILL
+hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service: Failed to send signal SIGKILL to auxiliary processes on client request: Invalid argument
+hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service: Sending signal SIGKILL to process 790 (hearth-guest-la) on client request.
+hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service: Sending signal SIGKILL to process 788 (hearth-guest-fi) on client request.
+hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service: Sent signal SIGKILL to main process 785 (hearth-guest-la) on client request.
+Started hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap.
+Starting hearth-provider-test-1f4e950bd31e44eead8962263760c547-e1.service - /var/lib/hearth-provider-qualification/bin/hearth-guest-launcher bootstrap...
+hearth-provider-test-e7f5a75559024b9a8386e849c721200a-e1.service: Failed with result 'signal'.
+hearth-provider-test-e7f5a75559024b9a8386e849c721200a-e1.service: Main process exited, code=killed, status=9/KILL
+hearth-provider-test-e7f5a75559024b9a8386e849c721200a-e1.service: Failed to send signal SIGKILL to auxiliary processes on client request: Invalid argument
+hearth-provider-test-e7f5a75559024b9a8386e849c721200a-e1.service: Sending signal SIGKILL to process 764 (hearth-guest-fi) on client request.
+hearth-provider-test-e7f5a75559024b9a8386e849c721200a-e1.service: Sent signal SIGKILL to main process 761 (hearth-guest-la) on client request.

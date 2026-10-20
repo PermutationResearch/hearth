@@ -1,0 +1,35 @@
+   Compiling hearth-agent-context v0.1.0 (/home/cno.guest/hearth-optchat-20261020T021059Z-snapshot-green/source/crates/agent/context)
+   Compiling hearth-agent-core v0.1.0 (/home/cno.guest/hearth-optchat-20261020T021059Z-snapshot-green/source/crates/agent/core)
+   Compiling hearth-agent-tools v0.1.0 (/home/cno.guest/hearth-optchat-20261020T021059Z-snapshot-green/source/crates/agent/tools)
+   Compiling hearth-agent-transport v0.1.0 (/home/cno.guest/hearth-optchat-20261020T021059Z-snapshot-green/source/crates/agent/transport)
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-optchat-20261020T021059Z-snapshot-green/source/crates/hearth-control)
+   Compiling hearth-agent-provider-http v0.1.0 (/home/cno.guest/hearth-optchat-20261020T021059Z-snapshot-green/source/crates/agent/provider-http)
+   Compiling hearth-guest-session v0.1.0 (/home/cno.guest/hearth-optchat-20261020T021059Z-snapshot-green/source/crates/hearth-guest-session)
+   Compiling hearth-provider-registry v0.1.0 (/home/cno.guest/hearth-optchat-20261020T021059Z-snapshot-green/source/crates/hearth-provider-registry)
+   Compiling hearth-acp-client v0.1.0 (/home/cno.guest/hearth-optchat-20261020T021059Z-snapshot-green/source/crates/hearth-acp-client)
+   Compiling hearth-optchat v0.1.0 (/home/cno.guest/hearth-optchat-20261020T021059Z-snapshot-green/source/crates/hearth-optchat)
+   Compiling hearth-testmodel v0.1.0 (/home/cno.guest/hearth-optchat-20261020T021059Z-snapshot-green/source/crates/hearth-testmodel)
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth-optchat-20261020T021059Z-snapshot-green/source/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 51.12s
+     Running tests/optchat_durability.rs (/home/cno.guest/hearth-target/release/deps/optchat_durability-41379096d6ed19ec)
+
+running 4 tests
+test a_memory_read_during_a_concurrent_commit_observes_one_committed_version ... ok
+test concurrent_people_messages_are_admitted_once_or_explicitly_refused ... ok
+test interrupted_summarization_recovers_history_and_reports_the_abandoned_attempt ... 
+thread 'interrupted_summarization_recovers_history_and_reports_the_abandoned_attempt' (2279) panicked at crates/hearth-control/tests/optchat_durability.rs:418:5:
+assertion `left == right` failed: an abandoned compaction needs one durable interrupted lifecycle outcome
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test summarized_history_is_recoverable_through_zoom_and_survives_reload ... ok
+
+failures:
+
+failures:
+    interrupted_summarization_recovers_history_and_reports_the_abandoned_attempt
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.91s
+
+error: test failed, to rerun pass `-p hearth-control --test optchat_durability`
