@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use hearth_agent_tools::ToolDefinition;
+use serde::Serialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::sync::watch;
@@ -80,6 +81,24 @@ pub struct Outcome {
     /// Remote effects may have completed; stop automatic continuation/retry.
     pub reconciliation_required: bool,
     pub friction: Vec<Friction>,
+    /// The file a write or edit changed, with its hashes (journaled with the
+    /// result, so a later step can check the tree it works on).
+    pub change: Option<Box<FileChange>>,
+}
+
+/// One file a call wrote: its SHA-256 before the write (`None` when it did
+/// not exist) and after it. Both are read on the machine, under the
+/// directory's write lock, so they are the file's, not what was meant.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct FileChange {
+    pub path: String,
+    pub before_sha256: Option<String>,
+    pub after_sha256: String,
+}
+
+/// The SHA-256 of `bytes`, as the change records it.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
 }
 
 impl Outcome {
@@ -90,6 +109,7 @@ impl Outcome {
             cancelled: false,
             reconciliation_required: false,
             friction: Vec::new(),
+            change: None,
         }
     }
 
@@ -100,6 +120,7 @@ impl Outcome {
             cancelled: false,
             reconciliation_required: false,
             friction: Vec::new(),
+            change: None,
         }
     }
 
@@ -537,6 +558,7 @@ async fn bash(
         cancelled: output.cancelled,
         reconciliation_required: uncertain,
         friction: Vec::new(),
+        change: None,
     };
     if uncertain {
         outcome.text.insert_str(0, "reconciliation required: remote completion may be partial; inspect effects before retry.\n");
@@ -661,15 +683,18 @@ async fn write_raw(
     content: Vec<u8>,
     expected: Option<&str>,
     cancel: &mut watch::Receiver<bool>,
-) -> Result<(), Outcome> {
+) -> Result<FileChange, Outcome> {
     let p = quote(path);
+    let written = sha256_hex(&content);
+    // Under the lock: the file's hash before the write ("-" when absent),
+    // then, after the rename, its hash again. Both are reported on stdout.
+    let hashes = "h() { if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi | cut -d' ' -f1; } && ";
     // A read-modify-write caller (edit_file) passes the SHA-256 of the
     // content it read; refuse the write if the file changed since, so
     // concurrent edits refuse instead of silently overwriting each other.
     let stale = match expected {
         Some(hash) => format!(
-            "if command -v sha256sum >/dev/null 2>&1; then a=$(sha256sum {p} | cut -d' ' -f1); else a=$(shasum -a 256 {p} | cut -d' ' -f1); fi && if [ \"$a\" != {h} ]; then echo \"hearth: file changed since it was read; re-read it and retry\" >&2; exit 3; fi && ",
-            p = p,
+            "if [ \"$b\" != {h} ]; then echo \"hearth: file changed since it was read; re-read it and retry\" >&2; exit 3; fi && ",
             h = quote(hash),
         ),
         None => String::new(),
@@ -684,10 +709,11 @@ async fn write_raw(
         required = if expected.is_some() { "true" } else { "false" },
     );
     let script = format!(
-        "cd -- {w} && d=$(dirname -- {p}) && mkdir -p -- \"$d\" && {lock}if [ -L {p} ]; then echo \"hearth: refusing to write through a symlink\" >&2; exit 3; fi && {stale}t=$(mktemp \"$d/.hearth-XXXXXX\") && if [ -f {p} ]; then cp -p -- {p} \"$t\"; fi && cat > \"$t\" && mv -f -- \"$t\" {p}",
+        "cd -- {w} && d=$(dirname -- {p}) && mkdir -p -- \"$d\" && {lock}if [ -L {p} ]; then echo \"hearth: refusing to write through a symlink\" >&2; exit 3; fi && {hashes}if [ -f {p} ]; then b=$(h < {p}); else b=-; fi && {stale}t=$(mktemp \"$d/.hearth-XXXXXX\") && if [ -f {p} ]; then cp -p -- {p} \"$t\"; fi && cat > \"$t\" && mv -f -- \"$t\" {p} && printf 'hearth-change %s %s\\n' \"$b\" \"$(h < {p})\"",
         w = quote(workdir),
         p = p,
         lock = lock,
+        hashes = hashes,
         stale = stale,
     );
     let output = key
@@ -720,7 +746,39 @@ async fn write_raw(
             stderr.trim()
         )));
     }
-    Ok(())
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let Some(line) = stdout
+        .lines()
+        .rev()
+        .find_map(|l| l.strip_prefix("hearth-change "))
+    else {
+        return Err(Outcome::error(format!(
+            "{path} was written, but the machine did not report its hashes; re-read it"
+        )));
+    };
+    let mut words = line.split_whitespace();
+    let (Some(before), Some(after)) = (words.next(), words.next()) else {
+        return Err(Outcome::error(format!(
+            "{path} was written, but its hashes came back malformed; re-read it"
+        )));
+    };
+    let change = FileChange {
+        path: path.to_owned(),
+        before_sha256: (before != "-").then(|| before.to_owned()),
+        after_sha256: after.to_owned(),
+    };
+    // What landed must be what was sent: a different hash means something
+    // else wrote the file right after (outside the lock), so say so.
+    if change.after_sha256 != written {
+        return Err(Outcome {
+            change: Some(Box::new(change.clone())),
+            ..Outcome::error(format!(
+                "{path} was written, but now hashes to {}, not {written}: something else changed it; re-read it",
+                change.after_sha256
+            ))
+        });
+    }
+    Ok(change)
 }
 
 async fn write_file(
@@ -745,7 +803,10 @@ async fn write_file(
     )
     .await
     {
-        Ok(()) => Outcome::ok(format!("wrote {} bytes to {path}", content.len())),
+        Ok(change) => Outcome {
+            change: Some(Box::new(change)),
+            ..Outcome::ok(format!("wrote {} bytes to {path}", content.len()))
+        },
         Err(e) => e,
     }
 }
@@ -772,7 +833,7 @@ async fn edit_file(
         Ok(b) => b,
         Err(e) => return e,
     };
-    let expected = format!("{:x}", Sha256::digest(&bytes));
+    let expected = sha256_hex(&bytes);
     let Ok(text) = String::from_utf8(bytes) else {
         return Outcome::error(format!("{path} is not UTF-8 text"));
     };
@@ -814,7 +875,10 @@ async fn edit_file(
     )
     .await
     {
-        Ok(()) => Outcome::ok(format!("edited {path}")),
+        Ok(change) => Outcome {
+            change: Some(Box::new(change)),
+            ..Outcome::ok(format!("edited {path}"))
+        },
         Err(e) => e,
     }
 }

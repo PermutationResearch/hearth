@@ -7,6 +7,7 @@ use common::{TempDir, sshd::TestSshd};
 use hearth_control::{
     sshca::SshCa,
     sshexec::{AgentKey, SshTarget},
+    tools::{self, FileChange, sha256_hex},
 };
 use serde_json::json;
 use tokio::sync::watch;
@@ -75,4 +76,85 @@ async fn concurrent_edits_never_silently_overwrite_each_other() {
         format!("value: editor-{}\n", won[0]),
         "the file holds the one edit that reported success"
     );
+}
+
+/// Every write and edit says what it did to the file: its SHA-256 before
+/// (none when it did not exist) and after, read on the machine.
+#[tokio::test]
+async fn writes_and_edits_record_the_file_before_and_after() {
+    let dir = TempDir::new();
+    let ca = SshCa::ensure(&dir.0.join("ca")).unwrap();
+    let key = AgentKey::ensure(&dir.0.join("agent")).unwrap();
+    let sshd = TestSshd::start(&dir.0.join("ca.pub"));
+    sshd.allow("machine");
+    let certificate = ca
+        .sign(&key.public_key().unwrap(), "edit-test", "machine.alice", 1)
+        .await
+        .unwrap()
+        .certificate;
+    let target = SshTarget {
+        addr: sshd.addr,
+        user: sshd.user.clone(),
+        host_key: sshd.host_key.clone(),
+        certificate,
+    };
+    let work = sshd.work();
+    let workdir = work.to_str().unwrap().to_owned();
+    let run = |tool: &'static str, args: serde_json::Value| {
+        let (key, target, workdir) = (key.clone(), target.clone(), workdir.clone());
+        async move {
+            let (_keep, mut cancel) = watch::channel(false);
+            tools::run_machine_tool(&key, &target, &workdir, tool, &args, &mut cancel).await
+        }
+    };
+    let on_disk = |name: &str| sha256_hex(&std::fs::read(work.join(name)).unwrap());
+
+    std::fs::write(work.join("notes.txt"), "status: draft\n").unwrap();
+    let edited = run(
+        "edit_file",
+        json!({"path": "notes.txt", "old": "draft", "new": "final"}),
+    )
+    .await;
+    assert!(!edited.is_error, "{edited:?}");
+    assert_eq!(
+        edited.change.as_deref(),
+        Some(&FileChange {
+            path: "notes.txt".into(),
+            before_sha256: Some(sha256_hex(b"status: draft\n")),
+            after_sha256: sha256_hex(b"status: final\n"),
+        })
+    );
+    assert_eq!(on_disk("notes.txt"), sha256_hex(b"status: final\n"));
+
+    let created = run("write_file", json!({"path": "fresh.txt", "content": "new"})).await;
+    assert!(!created.is_error, "{created:?}");
+    assert_eq!(
+        created.change.as_deref(),
+        Some(&FileChange {
+            path: "fresh.txt".into(),
+            before_sha256: None,
+            after_sha256: sha256_hex(b"new"),
+        }),
+        "a file that did not exist has no before"
+    );
+
+    let replaced = run(
+        "write_file",
+        json!({"path": "notes.txt", "content": "gone"}),
+    )
+    .await;
+    assert_eq!(
+        replaced.change.as_ref().map(|c| c.before_sha256.clone()),
+        Some(Some(sha256_hex(b"status: final\n"))),
+        "an overwrite records what it replaced: {replaced:?}"
+    );
+    assert_eq!(on_disk("notes.txt"), sha256_hex(b"gone"));
+
+    let refused = run(
+        "edit_file",
+        json!({"path": "notes.txt", "old": "missing", "new": "x"}),
+    )
+    .await;
+    assert!(refused.is_error);
+    assert!(refused.change.is_none(), "a refused edit changed nothing");
 }

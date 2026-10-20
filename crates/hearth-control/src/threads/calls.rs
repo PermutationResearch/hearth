@@ -825,18 +825,18 @@ impl Threads {
             &[&thread.id, &call_id, &state],
         )
         .await?;
-        let event = insert_event(
-            &*tx,
-            thread.id,
-            &Principal::System,
-            "tool.result",
-            json!({
-                "call_id": call_id, "tool": tool, "state": state,
-                "is_error": outcome.is_error, "output": outcome.text,
-                "reconciliation_required": outcome.reconciliation_required,
-            }),
-        )
-        .await?;
+        let mut payload = json!({
+            "call_id": call_id, "tool": tool, "state": state,
+            "is_error": outcome.is_error, "output": outcome.text,
+            "reconciliation_required": outcome.reconciliation_required,
+        });
+        // The file it wrote, with its hashes before and after, as the
+        // machine read them: the journal's proof of what the edit did.
+        if let Some(change) = &outcome.change {
+            payload["change"] = json!(change);
+        }
+        let event =
+            insert_event(&*tx, thread.id, &Principal::System, "tool.result", payload).await?;
         tx.commit().await?;
         let seq = event.seq;
         self.publish(thread.id, Live::Event(event));
