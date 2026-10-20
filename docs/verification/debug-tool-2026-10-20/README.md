@@ -106,7 +106,9 @@ the `attach-terminates` mutant cover it.
   attached. The kernel detaches the process, but breakpoints the adapter
   inserted may still be in its memory. A launched program is killed with
   its group, so this applies only to an attach.
-- **No thread-level test.** The thread path calls the same
-  `run_machine_tool_with`, with the configured setup.
+- **No thread-level test** at the time. Added later the same day:
+  `tests/thread_code_tools.rs` runs a debug session through the thread
+  runner, held for approval in `ask` mode
+  ([command-writes](../command-writes-2026-10-20/README.md)).
 - **Locals only.** Arguments, registers and expensive scopes are not read.
   Nothing is evaluated, and nothing changes the program's memory.

@@ -169,6 +169,12 @@ and fixture evidence, not physical-host qualification.
 | Provider stops | `insufficient_system_resource`, `aborted` and `content_filter` no longer pass as complete replies | 8 mutants RED; [evidence](../verification/finish-reasons-2026-10-20/README.md) |
 | Real-engine cache (M3) and tool schemas | Real llama.cpp: about 96% of each turn's prompt (turns 2–6) served from cache. Schema bounds move into descriptions, so grammar engines accept Hearth's tools (every turn failed before) | 1 mutant RED; [M3](../verification/optchat-journal-2026-10-20/README.md), [schemas](../verification/tool-schemas-2026-10-20/README.md) |
 | Real-stack gate prep | Host spec, read-only preflight, connection plan; fcnest cannot run it (systemd 255 lacks `PrivatePIDs`) | [evidence](../verification/real-stack-gate-2026-10-20/README.md), [host](../operations/real-stack-host.md) |
+| Edit hashes | Every `edit_file`/`write_file` result journals the file's SHA-256 before and after, read on the machine under the write lock | 3 mutants RED; [evidence](../verification/edit-hashes-2026-10-20/README.md) |
+| Drift check | Verify runs only on the tree the turn wrote: `verify.tree` proves it, `verify.drifted` fails the turn closed | 3 mutants RED; [evidence](../verification/drift-check-2026-10-20/README.md) |
+| Language-server tools | `lsp_find` and an all-or-nothing `lsp_rename` (hash precheck, rollback), one configured server per call | 3 mutants RED; [evidence](../verification/lsp-tools-2026-10-20/README.md) |
+| Debug tool | `debug`: one DAP session per call over stdio, no port, its process group ended with the call; an attach detaches | 4 mutants RED; [evidence](../verification/debug-tool-2026-10-20/README.md) |
+| Model switch | A successor thread (migration 33) continues on another model with a journaled copy of the memory; the original keeps its pinned binding; one shared budget | 7 mutants RED; [evidence](../verification/thread-successors-2026-10-20/README.md) |
+| Command writes, code tools in threads, guest sshd | `bash` records the files it wrote (hashes, git-ignored left out, at most 200) and the drift check covers them; `lsp_rename` and `debug` tested through the thread runner; guest `MaxStartups 64:30:128` | 8 mutants RED; [evidence](../verification/command-writes-2026-10-20/README.md) |
 
 Still open and why:
 
@@ -188,6 +194,7 @@ Still open and why:
     self-hosted engine was measured instead (M3).
 - **Needs an owner decision:** C16 license; C08 bundle verification strategy if the physical host still misses the admission bounds ([assessment](../experiments/provider-registry-verification-2026-10-18/production-acceptance/2026-10-19/guest-composition/README.md#assessment-2026-10-20-no-new-attempt)); hosted pricing (C17).
 - **Needs real providers:** C08/C09 end-to-end runs (provider credentials, a guest that admits within bounds).
+- **Needs a download approval:** a real language server (rust-analyzer) and debugger (gdb 14+ or lldb-dap) for the LSP and debug tools, which were tested only against scripted servers.
 - **Not started:** C12 repository launch and prebuilds (forge broker, prebuild jobs); C18 optional expansion.
 - **Remaining in C14/C15:** monitoring and alerting, upgrade/rollback runbooks (rolling upgrades across schema versions are not supported); final frozen-candidate qualification and real-browser checks.
 - **Not built:** a native mobile app (no Xcode or Android SDK here), invoices and payments, a desired-state reconciler. (Background compaction and summary provenance were built on 2026-10-20; see above.)

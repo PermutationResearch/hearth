@@ -2,6 +2,7 @@
 //! with a scripted model and an outside `deploy` tool: the world the agent
 //! tests share (thread_tools.rs, ahp.rs).
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -10,7 +11,7 @@ use axum::http::StatusCode;
 use hearth_control::models::{ModelConfig, ModelKind, Models};
 use hearth_control::sshexec::AgentKey;
 use hearth_control::threads::{SshOverride, Threads};
-use hearth_control::tools::{Class, Extra, Spec};
+use hearth_control::tools::{Class, Extra, Spec, ToolSetup};
 use hearth_testmodel::{Reply, ScriptedModel};
 use serde_json::{Value, json};
 
@@ -117,6 +118,28 @@ pub async fn world_with(
     lease: Duration,
     kind: ModelKind,
 ) -> World {
+    build(chat, small, lease, kind, false).await
+}
+
+/// [`world`] whose code tools are configured with the scripted servers:
+/// `fixtures/fake_lsp.py` for `.txt` files and `fixtures/fake_dap.py` as the
+/// debug adapter. Both live outside the working directory, under
+/// [`FIXTURES`] in the sshd's directory.
+pub async fn world_tooled(chat: Vec<Reply>, lease: Duration) -> World {
+    build(chat, vec![], lease, ModelKind::OpenaiCompatible, true).await
+}
+
+/// Where [`world_tooled`] puts the scripted servers, under the sshd's
+/// directory.
+pub const FIXTURES: &str = "fixtures";
+
+async fn build(
+    chat: Vec<Reply>,
+    small: Vec<Reply>,
+    lease: Duration,
+    kind: ModelKind,
+    tooled: bool,
+) -> World {
     let chat = ScriptedModel::start(chat).await.unwrap();
     let compressor = ScriptedModel::start(small).await.unwrap();
     let configs = vec![model_of("chat", &chat, kind), model("small", &compressor)];
@@ -128,7 +151,28 @@ pub async fn world_with(
         Harness::with_threads_and_keys(move |pool, keys| {
             let sshd = TestSshd::start(&keys.join("user_ca.pub"));
             let key = AgentKey::ensure(&sshd.dir.0.join("agent_ed25519")).unwrap();
-            let threads = service(pool, &configs, lease, &key, &sshd, &deploys);
+            let mut threads = service(pool, &configs, lease, &key, &sshd, &deploys);
+            if tooled {
+                let fixtures = sshd.dir.0.join(FIXTURES);
+                std::fs::create_dir_all(&fixtures).unwrap();
+                std::fs::write(
+                    fixtures.join("fake_lsp.py"),
+                    include_str!("../fixtures/fake_lsp.py"),
+                )
+                .unwrap();
+                std::fs::write(
+                    fixtures.join("fake_dap.py"),
+                    include_str!("../fixtures/fake_dap.py"),
+                )
+                .unwrap();
+                threads = threads.with_tool_setup(ToolSetup {
+                    lsp: BTreeMap::from([(
+                        "txt".to_owned(),
+                        format!("python3 {}/fake_lsp.py", fixtures.display()),
+                    )]),
+                    debug_adapter: Some(format!("python3 {}/fake_dap.py", fixtures.display())),
+                });
+            }
             *parts = Some((sshd, key));
             threads
         })

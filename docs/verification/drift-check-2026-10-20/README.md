@@ -51,8 +51,10 @@ The thread suites that touch verification also pass: `threads` 5,
 
 ## Not covered
 
-- **Files changed by `bash`.** They carry no hashes, so they are not
-  checked. Only `edit_file` and `write_file` writes are.
+- **Files changed by `bash`.** They carried no hashes, so they were not
+  checked. Closed later the same day: a bash call now records the files it
+  wrote under the working directory, and the check covers them
+  ([command-writes](../command-writes-2026-10-20/README.md)).
 - **Changes by the check itself.** A verify command that rewrites files
   (a formatter, say) is not detected: the tree is checked before the
   command, not after.

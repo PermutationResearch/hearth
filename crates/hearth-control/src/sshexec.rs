@@ -238,6 +238,20 @@ pub fn group_script(workdir: &str, command: &str) -> String {
     )
 }
 
+/// [`group_script`] that first creates `${TMPDIR:-/tmp}/<marker>`, inside
+/// the group, so what the command writes afterwards can be told apart by
+/// its modification time (`bash`'s file records). File times come from a
+/// coarse clock (a few milliseconds per tick), so the command starts 20 ms
+/// later: a file it writes at once is still strictly newer than the marker.
+pub fn marked_group_script(workdir: &str, command: &str, marker: &str) -> String {
+    format!(
+        "cd -- {} && exec setsid -w sh -c 'printf \"{PGID_PREFIX}%s\\n\" $$ >&2; : > \"${{TMPDIR:-/tmp}}/$2\" 2>/dev/null; sleep 0.02 2>/dev/null || sleep 1; exec sh -c \"$1\"' sh {} {}",
+        quote(workdir),
+        quote(command),
+        quote(marker)
+    )
+}
+
 /// Single-quote for a POSIX shell.
 pub fn quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))

@@ -82,6 +82,9 @@
       # `AuthorizedPrincipalsFile none` by default, and sshd keeps the first value.
       TrustedUserCAKeys = "/etc/ssh/hearth_user_ca.pub";
       AuthorizedPrincipalsFile = "/etc/ssh/hearth_principals/%u";
+      # Hearth opens one connection per tool call: allow many to authenticate
+      # at once (hearth-host's SSHD_DROPIN has the same line and the reason).
+      MaxStartups = "64:30:128";
     };
     # Key logins read root's file only (the operator key hearth-host writes),
     # never a home's ~/.ssh/authorized_keys: people sign in with certificates.

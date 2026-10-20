@@ -122,6 +122,7 @@ async fn writes_and_edits_record_the_file_before_and_after() {
             path: "notes.txt".into(),
             before_sha256: Some(sha256_hex(b"status: draft\n")),
             after_sha256: sha256_hex(b"status: final\n"),
+            by_command: false,
         })
     );
     assert_eq!(on_disk("notes.txt"), sha256_hex(b"status: final\n"));
@@ -134,6 +135,7 @@ async fn writes_and_edits_record_the_file_before_and_after() {
             path: "fresh.txt".into(),
             before_sha256: None,
             after_sha256: sha256_hex(b"new"),
+            by_command: false,
         }),
         "a file that did not exist has no before"
     );

@@ -47,7 +47,8 @@ impl TestSshd {
             .port();
         // MaxStartups: tests open many connections at once. OpenSSH's
         // default (10:30:100) drops some once ten are still authenticating,
-        // which made the concurrent-edit test fail at random.
+        // which made the concurrent-edit test fail at random. Guests use the
+        // same value (hearth-host's SSHD_DROPIN, images/nixos/guest.nix).
         let config = dir.0.join("sshd_config");
         std::fs::write(
             &config,

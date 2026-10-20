@@ -804,20 +804,20 @@ impl Threads {
 
     /// Before a verify command runs, every file this turn wrote must still be
     /// what it wrote: its SHA-256 on the machine must equal the hash its last
-    /// write recorded (`tool.result` `change`). A match is journaled as
-    /// `verify.tree`, the proof of the tree the check ran on. A mismatch, or
-    /// files that could not be hashed, is journaled as `verify.drifted`, and
-    /// the turn fails closed with nothing verified. Returns that reason.
+    /// write recorded (`tool.result` `changes`, from the edit tools and from
+    /// the files a command wrote). Paths that name the same file are one
+    /// file. A match is journaled as `verify.tree`, the proof of the tree the
+    /// check ran on, with why any command's record was incomplete
+    /// (`unlisted`). A mismatch, or files that could not be hashed, is
+    /// journaled as `verify.drifted`, and the turn fails closed with nothing
+    /// verified. Returns that reason.
     async fn tree_before_check(
         &self,
         thread: &Thread,
         session: &mut Session,
     ) -> Result<Option<String>> {
-        let rows = self
-            .inner
-            .pool
-            .get()
-            .await?
+        let client = self.inner.pool.get().await?;
+        let rows = client
             .query(
                 "SELECT c->>'path', c->>'after_sha256'
                    FROM thread_events e, jsonb_array_elements(e.payload->'changes') AS c
@@ -828,15 +828,42 @@ impl Threads {
                 &[&thread.id],
             )
             .await?;
-        // The last write of each path is what the tree should hold.
+        let unlisted: Vec<String> = client
+            .query(
+                "SELECT e.payload->>'changes_unlisted' FROM thread_events e
+                  WHERE e.thread_id = $1 AND e.kind = 'tool.result' AND e.payload ? 'changes_unlisted'
+                    AND e.seq > coalesce((SELECT max(seq) FROM thread_events
+                                           WHERE thread_id = $1 AND kind = 'user.message'), 0)
+                  ORDER BY e.seq",
+                &[&thread.id],
+            )
+            .await?
+            .iter()
+            .map(|row| row.get(0))
+            .collect();
+        drop(client);
+        // The last write of each file is what the tree should hold.
         let mut wrote = std::collections::BTreeMap::new();
         for row in rows {
-            wrote.insert(row.get::<_, String>(0), row.get::<_, String>(1));
+            let path: String = row.get(0);
+            wrote.insert(
+                tree_key(&thread.workdir, &path),
+                (path, row.get::<_, String>(1)),
+            );
         }
         if wrote.is_empty() {
+            if !unlisted.is_empty() {
+                self.append(
+                    thread.id,
+                    &Principal::System,
+                    "verify.tree",
+                    json!({"files": [], "unlisted": unlisted}),
+                )
+                .await?;
+            }
             return Ok(None);
         }
-        let files: Vec<(String, String)> = wrote.into_iter().collect();
+        let files: Vec<(String, String)> = wrote.into_values().collect();
         let mut script = String::from(
             "h() { if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi | cut -d' ' -f1; }; ",
         );
@@ -895,13 +922,12 @@ impl Threads {
             }
         }
         if drifted.is_empty() {
-            self.append(
-                thread.id,
-                &Principal::System,
-                "verify.tree",
-                json!({"files": checked}),
-            )
-            .await?;
+            let mut proof = json!({"files": checked});
+            if !unlisted.is_empty() {
+                proof["unlisted"] = json!(unlisted);
+            }
+            self.append(thread.id, &Principal::System, "verify.tree", proof)
+                .await?;
             return Ok(None);
         }
         let named: Vec<String> = drifted
@@ -966,6 +992,10 @@ impl Threads {
         // machine read them: the journal's proof of what the call did.
         if !outcome.changes.is_empty() {
             payload["changes"] = json!(outcome.changes);
+        }
+        // Why a command's record may be missing files it wrote.
+        if let Some(why) = &outcome.changes_unlisted {
+            payload["changes_unlisted"] = json!(why);
         }
         let event =
             insert_event(&*tx, thread.id, &Principal::System, "tool.result", payload).await?;
@@ -1079,4 +1109,26 @@ pub(super) fn utc(unix: i64) -> String {
         secs % 3600 / 60,
         secs % 60
     )
+}
+
+/// The file a recorded path names, so two records of one file compare
+/// equal: a relative path is under the thread's working directory, and `.`
+/// and `..` are resolved by name (symlinks are not followed).
+fn tree_key(workdir: &str, path: &str) -> String {
+    let joined = if path.starts_with('/') {
+        path.to_owned()
+    } else {
+        format!("{workdir}/{path}")
+    };
+    let mut parts: Vec<&str> = Vec::new();
+    for part in joined.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            name => parts.push(name),
+        }
+    }
+    format!("/{}", parts.join("/"))
 }

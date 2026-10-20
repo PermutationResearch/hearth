@@ -18,7 +18,11 @@ drops some of those at random.
 `MaxStartups 64:30:128`, with a comment saying why. Afterwards: 10 of 10
 runs passed.
 
-**Open, production.** Hearth guests keep OpenSSH's default. A machine that
+**Production, set later the same day.** Guests now use `MaxStartups
+64:30:128` (hearth-host's `SSHD_DROPIN` and `images/nixos/guest.nix`),
+checked with a real `sshd -T`
+([command-writes](command-writes-2026-10-20/README.md)). The rest of this
+section is the finding as it stood: Hearth guests kept OpenSSH's default. A machine that
 gets more than ten concurrent connections while they are still
 authenticating can refuse some. That could happen with several agent
 threads, subagents and terminals on one machine. The tool call then fails

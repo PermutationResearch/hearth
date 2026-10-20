@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 
-use crate::sshexec::{AgentKey, Output, SshTarget, group_script, quote};
+use crate::sshexec::{AgentKey, Output, SshTarget, group_script, marked_group_script, quote};
 
 mod dap;
 mod lsp;
@@ -190,16 +190,24 @@ pub struct Outcome {
     /// The files a call changed, with their hashes (journaled with the
     /// result, so a later step can check the tree it works on).
     pub changes: Vec<FileChange>,
+    /// Why `changes` may be missing files a command wrote (journaled as
+    /// `changes_unlisted`).
+    pub changes_unlisted: Option<String>,
 }
 
 /// One file a call wrote: its SHA-256 before the write (`None` when it did
 /// not exist) and after it. Both are read on the machine, under the
 /// directory's write lock, so they are the file's, not what was meant.
+///
+/// A file a command wrote (`bash`) has `by_command` set: its hash is read
+/// after the command ended, and its hash before is not known.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct FileChange {
     pub path: String,
     pub before_sha256: Option<String>,
     pub after_sha256: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub by_command: bool,
 }
 
 /// The SHA-256 of `bytes`, as the change records it.
@@ -216,6 +224,7 @@ impl Outcome {
             reconciliation_required: false,
             friction: Vec::new(),
             changes: Vec::new(),
+            changes_unlisted: None,
         }
     }
 
@@ -227,6 +236,7 @@ impl Outcome {
             reconciliation_required: false,
             friction: Vec::new(),
             changes: Vec::new(),
+            changes_unlisted: None,
         }
     }
 
@@ -733,10 +743,11 @@ async fn bash(
         .and_then(Value::as_u64)
         .unwrap_or(DEFAULT_TIMEOUT_SECS)
         .clamp(1, MAX_TIMEOUT_SECS);
+    let marker = format!("hearth-bash-{}", uuid::Uuid::new_v4().simple());
     let output = match key
         .run(
             target,
-            &group_script(workdir, command),
+            &marked_group_script(workdir, command, &marker),
             None,
             Duration::from_secs(timeout),
             cancel,
@@ -747,13 +758,21 @@ async fn bash(
         Err(e) => return runner_failed(&e.to_string()),
     };
     let uncertain = output.completion_uncertain();
+    // What it wrote, for the journal and the drift check. A cancel ends the
+    // call at once, so its files are not listed.
+    let (changes, changes_unlisted) = if output.cancelled {
+        (Vec::new(), Some("the command was cancelled".to_owned()))
+    } else {
+        command_changes(key, target, workdir, &marker).await
+    };
     let mut outcome = Outcome {
         text: describe(&output, timeout),
         is_error: output.status != Some(0),
         cancelled: output.cancelled,
         reconciliation_required: uncertain,
         friction: Vec::new(),
-        changes: Vec::new(),
+        changes,
+        changes_unlisted,
     };
     if uncertain {
         outcome.text.insert_str(0, "reconciliation required: remote completion may be partial; inspect effects before retry.\n");
@@ -780,6 +799,100 @@ async fn bash(
     }
     outcome.text = hearth_optchat::cap_text(&outcome.text, RESULT_CHARS);
     outcome
+}
+
+/// Files a command's record holds at most; more are counted as unlisted.
+pub const MAX_COMMAND_CHANGES: usize = 200;
+const LISTING_TIMEOUT_SECS: u64 = 30;
+
+/// The files a command wrote under the working directory, read once it has
+/// ended: each regular file modified after the call's marker, leaving out
+/// what git ignores when the directory is in a repository, with its SHA-256.
+/// At most [`MAX_COMMAND_CHANGES`]; the second value says why the list may
+/// be incomplete. Not seen: files outside the working directory, files whose
+/// times were set back (`cp -p`, `tar x`), deletions, and writes by processes
+/// still running after the call.
+async fn command_changes(
+    key: &AgentKey,
+    target: &SshTarget,
+    workdir: &str,
+    marker: &str,
+) -> (Vec<FileChange>, Option<String>) {
+    let script = format!(
+        r#"m="${{TMPDIR:-/tmp}}"/{marker}
+[ -f "$m" ] || {{ echo 'hearth-unlisted the command left no marker'; exit 0; }}
+h() {{ if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi | cut -d' ' -f1; }}
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  {{ git -c core.quotePath=false diff --name-only --relative HEAD -- . 2>/dev/null \
+      || git -c core.quotePath=false diff --name-only --relative -- .
+    git -c core.quotePath=false ls-files --others --exclude-standard -- .; }}
+else
+  find . -name .git -prune -o -type f -newer "$m" -print | sed 's|^\./||'
+fi | sort -u | while IFS= read -r p; do
+  case $p in \"*) echo 'hearth-unlisted a path with control characters'; continue;; esac
+  if [ -f "$p" ] && [ "$p" -nt "$m" ]; then printf 'hearth-wrote %s %s\n' "$(h < "$p")" "$p"; fi
+done | head -n {limit}
+rm -f "$m"
+"#,
+        marker = quote(marker),
+        limit = MAX_COMMAND_CHANGES + 1
+    );
+    // Listed even when the call was cut short, from a receiver of its own.
+    let (_keep, mut quiet) = watch::channel(false);
+    let output = match key
+        .run(
+            target,
+            &group_script(workdir, &script),
+            None,
+            Duration::from_secs(LISTING_TIMEOUT_SECS),
+            &mut quiet,
+        )
+        .await
+    {
+        Ok(output) => output,
+        Err(e) => {
+            return (
+                Vec::new(),
+                Some(format!("the files it wrote could not be listed: {e}")),
+            );
+        }
+    };
+    let mut changes = Vec::new();
+    let mut unlisted = None;
+    for line in String::from_utf8_lossy(&output.stdout).lines() {
+        if let Some(why) = line.strip_prefix("hearth-unlisted ") {
+            unlisted = Some(why.to_owned());
+        } else if let Some((hash, path)) = line
+            .strip_prefix("hearth-wrote ")
+            .and_then(|rest| rest.split_once(' '))
+        {
+            if hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+                changes.push(FileChange {
+                    path: path.to_owned(),
+                    before_sha256: None,
+                    after_sha256: hash.to_owned(),
+                    by_command: true,
+                });
+            } else {
+                unlisted = Some(format!("{path} could not be hashed"));
+            }
+        }
+    }
+    if changes.len() > MAX_COMMAND_CHANGES {
+        changes.truncate(MAX_COMMAND_CHANGES);
+        unlisted = Some(format!(
+            "it wrote more than {MAX_COMMAND_CHANGES} files; the first {MAX_COMMAND_CHANGES} are recorded"
+        ));
+    }
+    if output.timed_out {
+        unlisted = Some("listing the files it wrote timed out".into());
+    } else if output.status != Some(0) {
+        unlisted = Some(format!(
+            "listing the files it wrote failed: {}",
+            cut(String::from_utf8_lossy(&output.stderr).trim(), 300)
+        ));
+    }
+    (changes, unlisted)
 }
 
 fn describe(output: &Output, _timeout: u64) -> String {
@@ -961,6 +1074,7 @@ async fn write_raw(
         path: path.to_owned(),
         before_sha256: (before != "-").then(|| before.to_owned()),
         after_sha256: after.to_owned(),
+        by_command: false,
     };
     // What landed must be what was sent: a different hash means something
     // else wrote the file right after (outside the lock), so say so.

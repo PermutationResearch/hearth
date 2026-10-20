@@ -78,5 +78,7 @@ Clippy (`-D warnings`) and fmt are clean.
   so when it is missing.
 - **Server file operations.** A rename that needs file create, rename or
   delete operations is refused, not applied.
-- **No thread-level test.** The thread path calls the same
-  `run_machine_tool_with`, with the configured setup.
+- **No thread-level test** at the time. Added later the same day:
+  `tests/thread_code_tools.rs` runs a rename through the thread runner,
+  with approval in `ask` mode and the drift check before verify
+  ([command-writes](../command-writes-2026-10-20/README.md)).

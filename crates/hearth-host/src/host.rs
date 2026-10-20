@@ -961,13 +961,22 @@ pub(super) fn replace_file_before_commit(
     result
 }
 
-/// sshd settings for certificate login. NixOS guests set the same two lines in
+/// sshd settings for certificate login. NixOS guests set the same lines in
 /// `guest.nix`, since NixOS does not read `sshd_config.d`.
+///
+/// `MaxStartups`: every tool call is its own SSH connection, so several
+/// threads, subagents and terminals on one machine can have more than ten
+/// connections authenticating at once. OpenSSH's default (`10:30:100`) then
+/// drops some at random, and the call fails as "could not reach the machine"
+/// with no reason (docs/verification/test-sshd-maxstartups-2026-10-20.md).
+/// Drops start at 64 unauthenticated connections and are total at 128.
 pub const SSHD_DROPIN: &str = "\
 # Written by hearth-host. Certificates signed by the Hearth user CA log in as
 # the users whose principals file lists one of the certificate's principals.
 TrustedUserCAKeys /etc/ssh/hearth_user_ca.pub
 AuthorizedPrincipalsFile /etc/ssh/hearth_principals/%u
+# Hearth opens one connection per tool call; allow many to authenticate at once.
+MaxStartups 64:30:128
 ";
 
 /// The drop-in [`SSHD_KEYS_DROPIN`] is written as, named to sort first: sshd
