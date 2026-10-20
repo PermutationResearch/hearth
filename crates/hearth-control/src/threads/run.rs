@@ -829,17 +829,19 @@ impl Threads {
             .await
     }
 
-    /// Whether this thread, or a thread it is a subagent of, has used its
-    /// token budget.
+    /// Whether this thread, or a thread it is a subagent or a successor of,
+    /// has used its token budget.
     pub(super) async fn budget_spent(&self, id: Uuid) -> Result<bool> {
         let client = self.inner.pool.get().await?;
         Ok(client
             .query_one(
                 "WITH RECURSIVE chain AS (
-                     SELECT id, parent_thread_id, token_budget, tokens_used FROM threads WHERE id = $1
+                     SELECT id, coalesce(parent_thread_id, predecessor_thread_id) AS up,
+                            token_budget, tokens_used FROM threads WHERE id = $1
                      UNION ALL
-                     SELECT t.id, t.parent_thread_id, t.token_budget, t.tokens_used
-                       FROM threads t JOIN chain c ON t.id = c.parent_thread_id)
+                     SELECT t.id, coalesce(t.parent_thread_id, t.predecessor_thread_id),
+                            t.token_budget, t.tokens_used
+                       FROM threads t JOIN chain c ON t.id = c.up)
                  SELECT coalesce(bool_or(token_budget IS NOT NULL AND tokens_used >= token_budget), false)
                    FROM chain",
                 &[&id],

@@ -12,15 +12,17 @@ impl Drop for AbortOnDrop {
 
 /// Lock complete ancestor chains before any target row, root first. Token
 /// accounting and parent tools share these rows, so child-first locks invert
-/// with a parent steering its child.
+/// with a parent steering its child. A thread's one link up is its parent or
+/// its predecessor (migration 33), whose budget it shares.
 async fn lock_ancestries(tx: &impl GenericClient, ids: &[Uuid]) -> Result<()> {
     let rows = tx
         .query(
             "WITH RECURSIVE lineage AS (
-             SELECT id, parent_thread_id, ARRAY[id] AS path FROM threads WHERE id = ANY($1)
+             SELECT id, coalesce(parent_thread_id, predecessor_thread_id) AS up, ARRAY[id] AS path
+               FROM threads WHERE id = ANY($1)
              UNION ALL
-             SELECT t.id, t.parent_thread_id, l.path || t.id
-               FROM threads t JOIN lineage l ON t.id = l.parent_thread_id
+             SELECT t.id, coalesce(t.parent_thread_id, t.predecessor_thread_id), l.path || t.id
+               FROM threads t JOIN lineage l ON t.id = l.up
               WHERE NOT t.id = ANY(l.path)
          ), ordered AS (SELECT id, max(cardinality(path)) AS distance FROM lineage GROUP BY id)
          SELECT t.id FROM threads t JOIN ordered o ON o.id = t.id
@@ -64,8 +66,9 @@ pub(super) async fn lock_current_run(tx: &impl GenericClient) -> Result<()> {
 /// Append one journal event. Call it holding the thread's row lock
 /// ([`lock`]), inside a transaction: the event takes the thread's next seq and
 /// its machine's next number, whose counter row stays locked until commit
-/// (migration 0008). One transaction appends to one thread only, so two
-/// transactions never wait on each other's counters in opposite orders.
+/// (migration 0008). One transaction appends to one thread only, or to a
+/// thread and the successor it starts on the same machine (one counter), so
+/// two transactions never wait on each other's counters in opposite orders.
 pub(super) async fn insert_event(
     client: &impl GenericClient,
     thread: Uuid,
@@ -104,16 +107,18 @@ pub(super) async fn insert_event(
 }
 
 /// Count tokens against the thread and every thread it is a subagent of
-/// (T-D7: a subagent spends from its parent's budget). Call with the ancestor
-/// chain already locked root first, before any journal append acquires the
+/// (T-D7: a subagent spends from its parent's budget) or a successor of (a
+/// successor spends from its predecessor's). Call with the ancestor chain
+/// already locked root first, before any journal append acquires the
 /// machine's event counter.
 pub(super) async fn add_usage(client: &impl GenericClient, id: Uuid, tokens: i64) -> Result<()> {
     client
         .execute(
             "WITH RECURSIVE chain AS (
-                 SELECT id, parent_thread_id FROM threads WHERE id = $1
+                 SELECT id, coalesce(parent_thread_id, predecessor_thread_id) AS up FROM threads WHERE id = $1
                  UNION ALL
-                 SELECT t.id, t.parent_thread_id FROM threads t JOIN chain c ON t.id = c.parent_thread_id)
+                 SELECT t.id, coalesce(t.parent_thread_id, t.predecessor_thread_id)
+                   FROM threads t JOIN chain c ON t.id = c.up)
              UPDATE threads SET tokens_used = tokens_used + $2 WHERE id IN (SELECT id FROM chain)",
             &[&id, &tokens],
         )

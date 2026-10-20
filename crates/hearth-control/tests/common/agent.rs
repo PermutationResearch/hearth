@@ -106,8 +106,19 @@ pub async fn world(chat: Vec<Reply>, lease: Duration) -> World {
 
 /// [`world`] with the thread model speaking `kind`'s wire format.
 pub async fn world_of(chat: Vec<Reply>, lease: Duration, kind: ModelKind) -> World {
+    world_with(chat, vec![], lease, kind).await
+}
+
+/// [`world_of`] whose second configured model (`small`, also the
+/// compressor) answers with `small`.
+pub async fn world_with(
+    chat: Vec<Reply>,
+    small: Vec<Reply>,
+    lease: Duration,
+    kind: ModelKind,
+) -> World {
     let chat = ScriptedModel::start(chat).await.unwrap();
-    let compressor = ScriptedModel::start(vec![]).await.unwrap();
+    let compressor = ScriptedModel::start(small).await.unwrap();
     let configs = vec![model_of("chat", &chat, kind), model("small", &compressor)];
     let deploys = Arc::new(AtomicUsize::new(0));
     let mut parts = None;

@@ -181,6 +181,21 @@ pub fn compressor_prompt_digest() -> String {
     hex(&hash.finalize())
 }
 
+/// The digest of a memory log, as a successor records what it copied: each
+/// message's kind, text and time, in order, length-prefixed.
+pub fn log_digest<'a>(entries: impl Iterator<Item = (&'a str, &'a str, i64)>) -> String {
+    let mut hash = Sha256::new();
+    hash.update(b"hearth-memory-log/1");
+    for (kind, text, at) in entries {
+        for part in [kind, text] {
+            hash.update((part.len() as u64).to_be_bytes());
+            hash.update(part.as_bytes());
+        }
+        hash.update(at.to_be_bytes());
+    }
+    hex(&hash.finalize())
+}
+
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }

@@ -1,0 +1,44 @@
+[
+ {
+  "mutant": "no-memory-copy",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.66s"
+ },
+ {
+  "mutant": "usage-not-shared",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.70s"
+ },
+ {
+  "mutant": "budget-not-checked-up",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.63s"
+ },
+ {
+  "mutant": "switch-mid-turn",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.66s"
+ },
+ {
+  "mutant": "switch-authorized-as-view",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.74s"
+ },
+ {
+  "mutant": "no-memory-precheck",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.77s"
+ },
+ {
+  "mutant": "check-ignores-predecessor",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.66s"
+ }
+]

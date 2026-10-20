@@ -377,6 +377,25 @@ export function timeline(events: ThreadEvent[]): Item[] {
       case "thread.mode":
         items.push({ kind: "note", seq: e.seq, text: `Mode set to ${str(p.mode)}.` });
         break;
+      case "thread.created": {
+        // A successor: say what it took over (a plain thread needs no note).
+        const from = p.predecessor as Record<string, unknown> | undefined;
+        if (from && typeof from === "object") {
+          items.push({
+            kind: "note",
+            seq: e.seq,
+            text: `Continued on ${str(p.model)} from a thread on ${str(from.model)}, with its memory (${String(from.memory_messages)} messages).`,
+          });
+        }
+        break;
+      }
+      case "thread.succeeded":
+        items.push({
+          kind: "note",
+          seq: e.seq,
+          text: `Continued on ${str(p.model)} in a new thread. This thread keeps its model; a message here carries on with it.`,
+        });
+        break;
       case "thread.budget":
         items.push({
           kind: "note",

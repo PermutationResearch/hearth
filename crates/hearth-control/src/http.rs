@@ -32,8 +32,8 @@ use crate::secret::constant_time_eq;
 use crate::service::{AuditFilter, Control, EmailScope, MachineResize, NewMachine};
 use crate::service::{IssuedCertificate, TunnelTicket};
 use crate::threads::{
-    Live, MachineAccess, NewAsk, NewRoutine, NewTeammate, NewThread, RoutineChange, TeammateChange,
-    Threads,
+    Live, MachineAccess, NewAsk, NewRoutine, NewTeammate, NewThread, RoutineChange, Successor,
+    TeammateChange, Threads,
 };
 
 pub struct App<R: HostRpc, P: IdentityProvider> {
@@ -248,6 +248,10 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         )
         .route("/api/v1/threads/{id}/messages", post(post_message::<R, P>))
         .route("/api/v1/threads/{id}/cancel", post(cancel_thread::<R, P>))
+        .route(
+            "/api/v1/threads/{id}/successor",
+            post(create_successor::<R, P>),
+        )
         .route("/api/v1/threads/{id}/events", get(thread_events::<R, P>))
         .route(
             "/api/v1/threads/{id}/model-calls",
@@ -1703,6 +1707,39 @@ async fn post_message<R: HostRpc, P: IdentityProvider>(
         .message(&app.control, &who, id, &req.text)
         .await?;
     Ok(StatusCode::ACCEPTED)
+}
+
+#[derive(Deserialize)]
+struct SuccessorBody {
+    /// A configured model to continue on.
+    model: String,
+    /// The successor's first message.
+    message: String,
+}
+
+/// Continue a thread on another model, in a new thread that starts with its
+/// memory (`Threads::succeed`).
+async fn create_successor<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+    Json(req): Json<SuccessorBody>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let thread = app
+        .threads
+        .succeed(
+            &app.control,
+            &who,
+            id,
+            Successor {
+                model: req.model,
+                message: req.message,
+                turn_id: None,
+            },
+        )
+        .await?;
+    Ok((StatusCode::CREATED, Json(json!(thread))))
 }
 
 async fn cancel_thread<R: HostRpc, P: IdentityProvider>(

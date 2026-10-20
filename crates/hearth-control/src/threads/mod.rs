@@ -67,6 +67,7 @@ mod routines;
 mod run;
 mod runtime;
 mod sessions;
+mod successors;
 mod teammates;
 mod telemetry;
 
@@ -86,6 +87,7 @@ pub use sessions::{
 pub use compaction::CompactionEnd;
 pub use memory_check::MemoryCheck;
 pub use routines::{NewRoutine, RoutineChange};
+pub use successors::Successor;
 pub use teammates::{NewAsk, NewTeammate, TeammateChange};
 
 use calls::*;
@@ -175,6 +177,8 @@ pub struct Thread {
     pub machine: Option<String>,
     /// The thread that started this one as a subagent (T-D7).
     pub parent_thread_id: Option<Uuid>,
+    /// The thread this one continues on another model (migration 33).
+    pub predecessor_thread_id: Option<Uuid>,
     pub depth: i32,
     /// The routine whose firing started it (T-D16).
     pub routine_id: Option<Uuid>,
@@ -196,7 +200,8 @@ const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model,
     (SELECT r.name FROM routine_firings f JOIN routines r ON r.id = f.routine_id
       WHERE f.id = threads.routine_firing_id),
     teammate_id, (SELECT handle FROM teammates WHERE teammates.id = threads.teammate_id), preamble,
-    requires_workspace_migration, requires_verify_review, provider, provider_binding";
+    requires_workspace_migration, requires_verify_review, provider, provider_binding, \
+    predecessor_thread_id";
 
 impl Thread {
     fn from_row(row: &tokio_postgres::Row) -> Thread {
@@ -229,6 +234,7 @@ impl Thread {
             requires_verify_review: row.get(25),
             provider: row.get(26),
             provider_binding: row.get(27),
+            predecessor_thread_id: row.get(28),
         }
     }
 
@@ -324,6 +330,9 @@ pub(super) struct Origin {
     pub teammate: Option<Uuid>,
     pub teammate_ask: Option<i64>,
     pub preamble: Option<String>,
+    /// The thread it continues on another model, whose memory it starts
+    /// with ([`successors`]).
+    pub predecessor: Option<Uuid>,
 }
 
 /// Terminal journal kinds: a run ends with exactly one.
@@ -753,6 +762,9 @@ impl Threads {
         if let Some(ask) = origin.teammate_ask {
             detail["teammate_ask"] = json!(ask);
         }
+        if let Some(predecessor) = origin.predecessor {
+            detail["predecessor"] = json!(predecessor);
+        }
         control
             .record_ok(
                 who,
@@ -790,6 +802,10 @@ impl Threads {
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
         lock_current_run(&*tx).await?;
+        let handover = match row.origin.predecessor {
+            Some(from) => Some(successors::prepare(&*tx, from).await?),
+            None => None,
+        };
         if tx
             .query_opt("SELECT 1 FROM threads WHERE id = $1", &[&row.id])
             .await?
@@ -800,8 +816,9 @@ impl Threads {
         tx.execute(
             "INSERT INTO threads (id, team_id, machine_id, started_by, title, model, token_budget,
                                   profile_digest, mode, workdir, verify, parent_thread_id, depth,
-                                  routine_firing_id, teammate_id, teammate_ask_id, preamble, provider, provider_binding)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)",
+                                  routine_firing_id, teammate_id, teammate_ask_id, preamble, provider, provider_binding,
+                                  predecessor_thread_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)",
             &[
                 &row.id,
                 &row.team,
@@ -822,9 +839,13 @@ impl Threads {
                 &row.origin.preamble,
                 &provider,
                 &binding_json,
+                &row.origin.predecessor,
             ],
         )
         .await?;
+        if let Some(handover) = &handover {
+            successors::copy_memory(&*tx, handover.from, row.id).await?;
+        }
         let mut payload = json!({
             "title": row.title, "model": row.model, "provider": provider, "provider_binding": binding_json, "mode": row.mode, "token_budget": row.token_budget,
             "workdir": row.workdir, "verify": row.verify,
@@ -842,6 +863,9 @@ impl Threads {
         if let Some(ask) = row.origin.teammate_ask {
             payload["teammate_ask"] = json!(ask);
         }
+        if let Some(handover) = &handover {
+            payload["predecessor"] = handover.record();
+        }
         let created = insert_event(&*tx, row.id, actor, "thread.created", payload).await?;
         let owner = self.claim(&*tx, row.id).await?;
         let mut message = json!({"text": text});
@@ -849,9 +873,25 @@ impl Threads {
             message["turn_id"] = json!(turn);
         }
         let initial = insert_event(&*tx, row.id, actor, "user.message", message).await?;
+        let succeeded = match &handover {
+            Some(handover) => Some(
+                insert_event(
+                    &*tx,
+                    handover.from,
+                    actor,
+                    "thread.succeeded",
+                    json!({"thread": row.id, "model": row.model, "through_seq": handover.through_seq}),
+                )
+                .await?,
+            ),
+            None => None,
+        };
         tx.commit().await?;
         self.publish(row.id, Live::Event(created));
         self.publish(row.id, Live::Event(initial));
+        if let (Some(handover), Some(event)) = (&handover, succeeded) {
+            self.publish(handover.from, Live::Event(event));
+        }
         Ok(owner)
     }
 

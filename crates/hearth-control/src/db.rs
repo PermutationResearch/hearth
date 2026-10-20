@@ -182,6 +182,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "memory_provenance",
         sql: include_str!("../migrations/0032_memory_provenance.sql"),
     },
+    Migration {
+        version: 33,
+        name: "thread_successors",
+        sql: include_str!("../migrations/0033_thread_successors.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the

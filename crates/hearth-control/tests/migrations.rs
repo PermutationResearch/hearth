@@ -328,9 +328,10 @@ async fn legacy_root_threads_are_classified_without_rewriting_their_workspace_or
     );
     for (id, workdir, snapshot) in before {
         let row = client.query_one(
-            "SELECT to_jsonb(t) - ARRAY['requires_workspace_migration', 'requires_verify_review', 'provider', 'provider_binding'], requires_workspace_migration,
+            "SELECT to_jsonb(t) - ARRAY['requires_workspace_migration', 'requires_verify_review', 'provider', 'provider_binding', 'predecessor_thread_id'], requires_workspace_migration,
                 (SELECT text FROM thread_memory_log WHERE thread_id = t.id),
-                (SELECT payload->>'workdir' FROM thread_events WHERE thread_id = t.id), provider, provider_binding
+                (SELECT payload->>'workdir' FROM thread_events WHERE thread_id = t.id), provider, provider_binding,
+                predecessor_thread_id
              FROM threads t WHERE id = $1", &[&id],
         ).await.unwrap();
         assert_eq!(row.get::<_, serde_json::Value>(0), snapshot);
@@ -345,6 +346,11 @@ async fn legacy_root_threads_are_classified_without_rewriting_their_workspace_or
             row.get::<_, serde_json::Value>(5),
             serde_json::json!({"version":0,"provider":"builtin","legacy":true}),
             "old history is explicitly labeled, without invented descriptor evidence"
+        );
+        assert_eq!(
+            row.get::<_, Option<Uuid>>(6),
+            None,
+            "no old thread became a successor"
         );
     }
     // An explicit root directory chosen after cutover is not a legacy thread.
@@ -500,7 +506,7 @@ async fn verified_email_upgrade_preserves_identity_grants_and_sessions() {
 
     assert_eq!(
         migrate(&mut client).await.unwrap(),
-        vec![23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
+        vec![23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33]
     );
     let auth = Auth::new(db.pool.clone(), FakeIdp::new(), ISSUER, vec![], 12);
     let control = Control::new(db.pool.clone(), common::FakeRpc::new());

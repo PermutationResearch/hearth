@@ -82,15 +82,58 @@ impl MemoryCheck {
     }
 }
 
-/// A log row as stored.
-struct Stored {
-    seq: u64,
-    kind: String,
-    text: String,
-    at: i64,
+/// The memory log a thread's journal implies, starting with what it took
+/// over from its predecessors: each predecessor's log as of the journal seq
+/// it was copied through (its `thread.created` `predecessor`), then its own
+/// turns.
+pub(super) async fn implied_entries(
+    client: &impl GenericClient,
+    id: Uuid,
+) -> Result<Vec<LogEntry>> {
+    // Walk up to the first thread, then rebuild from there down.
+    let mut chain = vec![(id, events_after(client, id, 0).await?)];
+    loop {
+        let events = &chain[chain.len() - 1].1;
+        let Some(link) = events
+            .first()
+            .filter(|e| e.kind == "thread.created")
+            .and_then(|e| e.payload.get("predecessor"))
+        else {
+            break;
+        };
+        let (Some(from), Some(through)) = (
+            link["thread"].as_str().and_then(|t| t.parse::<Uuid>().ok()),
+            link["through_seq"].as_i64(),
+        ) else {
+            return Err(Error::Internal(format!(
+                "thread {id}: a malformed predecessor record"
+            )));
+        };
+        if chain.iter().any(|(seen, _)| *seen == from) || chain.len() > 64 {
+            return Err(Error::Internal(format!(
+                "thread {id}: its predecessors loop"
+            )));
+        }
+        let mut before = events_after(client, from, 0).await?;
+        before.retain(|e| e.seq <= through);
+        chain.push((from, before));
+    }
+    Ok(chain
+        .iter()
+        .rev()
+        .flat_map(|(_, events)| rebuild_entries(events))
+        .collect())
 }
 
-async fn stored_log(client: &impl GenericClient, id: Uuid) -> Result<Vec<Stored>> {
+/// A log row as stored.
+pub(super) struct Stored {
+    pub seq: u64,
+    pub kind: String,
+    pub text: String,
+    pub at: i64,
+}
+
+pub(super) async fn stored_log(client: &impl GenericClient, id: Uuid) -> Result<Vec<Stored>> {
     Ok(client
         .query(
             "SELECT seq, kind, text, at FROM thread_memory_log WHERE thread_id = $1 ORDER BY seq",
@@ -107,7 +150,7 @@ async fn stored_log(client: &impl GenericClient, id: Uuid) -> Result<Vec<Stored>
         .collect())
 }
 
-fn same(row: &Stored, want: &LogEntry) -> bool {
+pub(super) fn same(row: &Stored, want: &LogEntry) -> bool {
     row.kind == want.kind.tag() && row.text == want.text.as_deref().unwrap_or_default()
 }
 
@@ -133,7 +176,7 @@ impl Threads {
             .read_only(true)
             .start()
             .await?;
-        let expected = rebuild_entries(&events_after(&*tx, id, 0).await?);
+        let expected = implied_entries(&*tx, id).await?;
         let log = stored_log(&*tx, id).await?;
         check.expected = expected.len();
         check.stored = log.len();
@@ -228,7 +271,7 @@ impl Threads {
         let tx = client.transaction().await?;
         // Under the thread lock no turn appends meanwhile.
         lock(&*tx, id).await?;
-        let expected = rebuild_entries(&events_after(&*tx, id, 0).await?);
+        let expected = implied_entries(&*tx, id).await?;
         let log = stored_log(&*tx, id).await?;
         if log.len() > expected.len()
             || log

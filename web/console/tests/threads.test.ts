@@ -28,6 +28,26 @@ const ev = (kind: string, payload: Record<string, unknown> = {}): ThreadEvent =>
 });
 
 describe("timeline", () => {
+  it("notes a switch of models in both threads", () => {
+    seq = 0;
+    const successor = timeline([
+      ev("thread.created", { model: "careful", predecessor: { model: "fast", memory_messages: 4 } }),
+    ]);
+    expect(successor).toEqual([
+      { kind: "note", seq: 1, text: "Continued on careful from a thread on fast, with its memory (4 messages)." },
+    ]);
+    seq = 0;
+    expect(timeline([ev("thread.created", { model: "fast" })])).toEqual([]);
+    const predecessor = timeline([ev("thread.succeeded", { model: "careful" })]);
+    expect(predecessor).toEqual([
+      {
+        kind: "note",
+        seq: 2,
+        text: "Continued on careful in a new thread. This thread keeps its model; a message here carries on with it.",
+      },
+    ]);
+  });
+
   it("follows each call from the model's request to its result", () => {
     seq = 0;
     const items = timeline([

@@ -747,6 +747,7 @@ impl Threads {
                 teammate: Some(m.id),
                 teammate_ask: ask,
                 preamble: Some(preamble),
+                predecessor: None,
             },
             Some(provider),
         )

@@ -62,6 +62,40 @@ the summaries the next turn would otherwise wait for.
 Measured and red-proven in
 [background-compaction-2026-10-20](../verification/background-compaction-2026-10-20/README.md).
 
+## Switching models: successor threads
+
+A thread's model is pinned with its provider binding and never changes. To
+continue on another model, the person who started the thread asks for a
+successor, between turns:
+
+```text
+POST /api/v1/threads/{id}/successor
+{"model": "careful", "message": "go on"}
+```
+
+It answers `201` with the new thread, whose first turn is starting.
+
+- **The memory moves with it.** The successor starts with a copy of the
+  log, the summaries and the view, so the new model sees what the old one
+  would have seen. The copy is refused if the log does not match the
+  journal.
+- **Both journals record it.** The successor's `thread.created` carries
+  `predecessor`: the thread, its model, the journal seq the memory was copied
+  through, the message count and the log's digest. The predecessor gets
+  `thread.succeeded`. The audit record (`thread.create`) names both.
+- **Same bounds.** The successor gets the same person, machine, working
+  directory, mode and verify check. Its usage counts against the
+  predecessor's budget, as a subagent's counts against its parent's.
+- **Reversible.** The predecessor keeps its model. A message there carries
+  on with it. A successor of the successor carries everything forward.
+- **Who can't.** The agent has no tool for it, and nobody can switch a
+  subagent, a teammate's thread or a native-provider thread.
+
+`check` follows the chain: a successor's expected log is each predecessor's
+log as of its `through_seq`, then the successor's own turns. Measured and
+red-proven in
+[thread-successors-2026-10-20](../verification/thread-successors-2026-10-20/README.md).
+
 ## Checking a thread
 
 ```bash

@@ -442,7 +442,7 @@ impl Projector {
                 }
             }
             // thread.created, turn.started, turn.resumed, thread.mode,
-            // thread.budget: nothing a client's state holds.
+            // thread.budget, thread.succeeded: nothing a client's state holds.
             _ => {}
         }
 
