@@ -118,7 +118,7 @@ pub async fn world_with(
     lease: Duration,
     kind: ModelKind,
 ) -> World {
-    build(chat, small, lease, kind, false).await
+    build(chat, small, lease, kind, false, None).await
 }
 
 /// [`world`] whose code tools are configured with the scripted servers:
@@ -126,7 +126,47 @@ pub async fn world_with(
 /// debug adapter. Both live outside the working directory, under
 /// [`FIXTURES`] in the sshd's directory.
 pub async fn world_tooled(chat: Vec<Reply>, lease: Duration) -> World {
-    build(chat, vec![], lease, ModelKind::OpenaiCompatible, true).await
+    build(chat, vec![], lease, ModelKind::OpenaiCompatible, true, None).await
+}
+
+/// A real OpenAI-compatible server for [`world_real`]: its base URL (with
+/// `/v1`) and the provider model names behind `chat` and `small`.
+pub struct RealModels<'a> {
+    pub base_url: &'a str,
+    pub chat: &'a str,
+    pub small: &'a str,
+}
+
+/// [`world_tooled`] whose `chat` and `small` models are a real server, for
+/// opt-in probes; the scripted servers stay unused.
+pub async fn world_real(real: RealModels<'_>, lease: Duration) -> World {
+    build(
+        vec![],
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        true,
+        Some(real),
+    )
+    .await
+}
+
+fn real_model(name: &str, base_url: &str, model: &str) -> ModelConfig {
+    ModelConfig {
+        name: name.into(),
+        kind: ModelKind::OpenaiCompatible,
+        base_url: base_url.into(),
+        model: model.into(),
+        key_file: None,
+        input_usd_per_mtok: 0.0,
+        output_usd_per_mtok: 0.0,
+        cache_read_usd_per_mtok: 0.0,
+        cache_write_usd_per_mtok: 0.0,
+        context_window_tokens: Some(32_000),
+        max_output_tokens: 1024,
+        timeout_secs: 600,
+        prompt_cache: None,
+    }
 }
 
 /// Where [`world_tooled`] puts the scripted servers, under the sshd's
@@ -139,10 +179,17 @@ async fn build(
     lease: Duration,
     kind: ModelKind,
     tooled: bool,
+    real: Option<RealModels<'_>>,
 ) -> World {
     let chat = ScriptedModel::start(chat).await.unwrap();
     let compressor = ScriptedModel::start(small).await.unwrap();
-    let configs = vec![model_of("chat", &chat, kind), model("small", &compressor)];
+    let configs = match &real {
+        Some(r) => vec![
+            real_model("chat", r.base_url, r.chat),
+            real_model("small", r.base_url, r.small),
+        ],
+        None => vec![model_of("chat", &chat, kind), model("small", &compressor)],
+    };
     let deploys = Arc::new(AtomicUsize::new(0));
     let mut parts = None;
     let h = {
