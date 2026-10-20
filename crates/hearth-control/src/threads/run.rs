@@ -148,6 +148,7 @@ impl Threads {
                         }
                         continue;
                     }
+                    Verified::Drifted(why) => return Ok(Ending::Failed(why)),
                     Verified::ReconciliationRequired(output) => {
                         self.append(
                             id,

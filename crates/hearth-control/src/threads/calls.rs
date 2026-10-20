@@ -622,6 +622,18 @@ impl Threads {
             Reach::Unreachable(outcome) => return self.verify_unreachable(thread, outcome).await,
             Reach::AccessLost(why) => return Ok(Verified::AccessLost(why)),
         };
+        // Hash-pinned: the check runs only on the tree this turn wrote.
+        match self.tree_before_check(thread, &mut session).await {
+            Ok(None) => {}
+            Ok(Some(drift)) => {
+                session.close().await;
+                return Ok(Verified::Drifted(drift));
+            }
+            Err(error) => {
+                session.close().await;
+                return Err(error);
+            }
+        }
         let timeout = if native {
             let access = match self.inner.access.get().and_then(Weak::upgrade) {
                 Some(access) => access,
@@ -789,6 +801,125 @@ impl Threads {
         })
     }
 
+    /// Before a verify command runs, every file this turn wrote must still be
+    /// what it wrote: its SHA-256 on the machine must equal the hash its last
+    /// write recorded (`tool.result` `change`). A match is journaled as
+    /// `verify.tree`, the proof of the tree the check ran on. A mismatch, or
+    /// files that could not be hashed, is journaled as `verify.drifted`, and
+    /// the turn fails closed with nothing verified. Returns that reason.
+    async fn tree_before_check(
+        &self,
+        thread: &Thread,
+        session: &mut Session,
+    ) -> Result<Option<String>> {
+        let rows = self
+            .inner
+            .pool
+            .get()
+            .await?
+            .query(
+                "SELECT payload->'change'->>'path', payload->'change'->>'after_sha256'
+                   FROM thread_events
+                  WHERE thread_id = $1 AND kind = 'tool.result' AND payload ? 'change'
+                    AND seq > coalesce((SELECT max(seq) FROM thread_events
+                                         WHERE thread_id = $1 AND kind = 'user.message'), 0)
+                  ORDER BY seq",
+                &[&thread.id],
+            )
+            .await?;
+        // The last write of each path is what the tree should hold.
+        let mut wrote = std::collections::BTreeMap::new();
+        for row in rows {
+            wrote.insert(row.get::<_, String>(0), row.get::<_, String>(1));
+        }
+        if wrote.is_empty() {
+            return Ok(None);
+        }
+        let files: Vec<(String, String)> = wrote.into_iter().collect();
+        let mut script = String::from(
+            "h() { if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi | cut -d' ' -f1; }; ",
+        );
+        for (i, (path, _)) in files.iter().enumerate() {
+            let p = crate::sshexec::quote(path);
+            script.push_str(&format!(
+                "if [ -f {p} ]; then printf 'hearth-tree {i} %s\\n' \"$(h < {p})\"; else printf 'hearth-tree {i} -\\n'; fi; "
+            ));
+        }
+        let ran = session
+            .key
+            .run(
+                &session.target,
+                &group_script(&thread.workdir, &script),
+                None,
+                Duration::from_secs(60),
+                &mut session.flag,
+            )
+            .await;
+        let now: std::collections::HashMap<usize, String> = match &ran {
+            Ok(output) if output.status == Some(0) && !output.completion_uncertain() => {
+                String::from_utf8_lossy(&output.stdout)
+                    .lines()
+                    .filter_map(|line| {
+                        let mut words = line.strip_prefix("hearth-tree ")?.split_whitespace();
+                        Some((words.next()?.parse().ok()?, words.next()?.to_owned()))
+                    })
+                    .collect()
+            }
+            _ => {
+                let why = match ran {
+                    Ok(output) => String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+                    Err(error) => error.to_string(),
+                };
+                self.append(
+                    thread.id,
+                    &Principal::System,
+                    "verify.drifted",
+                    json!({"unconfirmed": true, "error": tools::cut(&why, 1500)}),
+                )
+                .await?;
+                return Ok(Some(format!(
+                    "the files this turn wrote could not be checked before verification ({}); nothing was verified",
+                    tools::cut(&why, 300)
+                )));
+            }
+        };
+        let mut checked = Vec::new();
+        let mut drifted = Vec::new();
+        for (i, (path, expected)) in files.iter().enumerate() {
+            let actual = now.get(&i).cloned().unwrap_or_else(|| "-".into());
+            if &actual == expected {
+                checked.push(json!({"path": path, "sha256": actual}));
+            } else {
+                drifted.push(json!({"path": path, "expected": expected, "actual": actual}));
+            }
+        }
+        if drifted.is_empty() {
+            self.append(
+                thread.id,
+                &Principal::System,
+                "verify.tree",
+                json!({"files": checked}),
+            )
+            .await?;
+            return Ok(None);
+        }
+        let named: Vec<String> = drifted
+            .iter()
+            .map(|f| f["path"].as_str().unwrap_or_default().to_owned())
+            .collect();
+        self.append(
+            thread.id,
+            &Principal::System,
+            "verify.drifted",
+            json!({"files": drifted}),
+        )
+        .await?;
+        Ok(Some(format!(
+            "the files this turn wrote changed before the check ({}); nothing was verified",
+            named.join(", ")
+        )))
+    }
+
     /// The check could not run: record why; the model gets it as a failure.
     pub(super) async fn verify_unreachable(
         &self,
@@ -914,6 +1045,9 @@ pub(super) enum Reach {
 pub(super) enum Verified {
     Passed(String),
     Failed(Option<i32>, String),
+    /// The files the turn wrote changed before the check ran: it did not
+    /// run, and the turn ends.
+    Drifted(String),
     ReconciliationRequired(String),
     Cancelled(Option<Principal>),
     AccessLost(String),

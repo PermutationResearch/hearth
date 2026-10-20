@@ -1,0 +1,20 @@
+[
+ {
+  "mutant": "check-skipped",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 3.57s"
+ },
+ {
+  "mutant": "drift-seen-as-match",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 3.86s"
+ },
+ {
+  "mutant": "tree-not-journaled",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 3.79s"
+ }
+]

@@ -521,6 +521,7 @@ impl Threads {
                         "native candidate failed Hearth verification".into(),
                     ));
                 }
+                Verified::Drifted(why) => return Ok(Ending::Failed(why)),
                 Verified::ReconciliationRequired(output) => {
                     self.append(thread.id,&Principal::System,"verify.failed",json!({"command":command,"exit":null,"output":output,"reconciliation_required":true})).await?;
                     return Ok(Ending::Failed(RECONCILIATION.into()));

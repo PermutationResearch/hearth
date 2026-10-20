@@ -347,6 +347,7 @@ impl Threads {
                         "the synthetic candidate failed Hearth verification".into(),
                     ));
                 }
+                Verified::Drifted(why) => return Ok(Ending::Failed(why)),
                 Verified::ReconciliationRequired(output) => {
                     self.runtime_record(
                         thread,
