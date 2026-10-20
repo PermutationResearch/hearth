@@ -121,6 +121,10 @@ Measured by `tests/optchat_journal.rs`, M1, with scripted models.
   - Not cached: the last partial block and the new message.
 - **After a fold.** The view changes and reuse starts over.
 - **OpenAI.** It caches token prefixes, so the blocks change nothing there.
+- **Measured on a real engine.** llama.cpp caches token prefixes too. Over
+  6 turns of a real thread, after the first turn, about 96% of each turn's
+  prompt was served from its cache (M3,
+  [optchat-journal](../verification/optchat-journal-2026-10-20/README.md)).
 - **Not measured.** Within a turn, tool steps append blocks after the tail
-  marker, which holds by construction only. No real provider's savings have
-  been measured; M1 counts bytes, not tokens, money or cache reads.
+  marker, which holds by construction only. No hosted provider (Anthropic,
+  OpenAI) has been measured: that needs a key.

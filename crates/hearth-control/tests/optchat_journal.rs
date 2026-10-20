@@ -69,6 +69,9 @@ struct Options {
     limits: Limits,
     background: bool,
     compressor_timeout_secs: u64,
+    /// A real OpenAI-compatible model for both chat and compressor, in place
+    /// of the scripted ones (the real-engine measurement only).
+    real_model: Option<&'static str>,
 }
 
 impl Default for Options {
@@ -77,6 +80,7 @@ impl Default for Options {
             limits: Limits::default(),
             background: false,
             compressor_timeout_secs: 30,
+            real_model: None,
         }
     }
 }
@@ -87,6 +91,7 @@ fn threads_with(
     small: &str,
     options: Options,
 ) -> Threads {
+    let (chat, small) = options.real_model.map_or((chat, small), |url| (url, url));
     let configs = vec![
         model("chat", chat),
         model_timing("small", small, options.compressor_timeout_secs),
@@ -1352,6 +1357,107 @@ async fn measure_background_compaction_against_inline() {
     assert_eq!(
         report[1]["summaries_waited_for"], 0,
         "with background compaction no turn waits for a summary: {report:?}"
+    );
+}
+
+/// M3: a real engine's prefix cache, through the whole stack. Hearth's
+/// ledger records the cached prompt tokens the engine reports. Opt-in and
+/// not a pass/fail gate (real models vary):
+///
+/// ```text
+/// HEARTH_REAL_MODEL_URL=http://host.lima.internal:8091/v1 cargo test ... -- --ignored measure_real_engine
+/// ```
+///
+/// `HEARTH_REAL_BACKGROUND=1` turns background compaction on;
+/// `HEARTH_OPTCHAT_MEASURE_REAL` names a file for the numbers.
+#[tokio::test]
+#[ignore = "needs a real OpenAI-compatible model (HEARTH_REAL_MODEL_URL)"]
+async fn measure_real_engine_prefix_cache() {
+    let url = std::env::var("HEARTH_REAL_MODEL_URL").expect("set HEARTH_REAL_MODEL_URL");
+    let background = std::env::var("HEARTH_REAL_BACKGROUND").is_ok_and(|v| v == "1");
+    let w = World::with_options(
+        vec![],
+        vec![],
+        Options {
+            background,
+            compressor_timeout_secs: 300,
+            real_model: Some(Box::leak(url.into_boxed_str())),
+            ..Options::default()
+        },
+    )
+    .await;
+    let ask = |i: usize, long: bool| {
+        let detail = if long {
+            format!(
+                " Background for the record: {}",
+                "the build cache lives on the external disk and is shared by the worktrees. "
+                    .repeat(12)
+            )
+        } else {
+            String::new()
+        };
+        format!(
+            "Question {i}: answer in one short sentence, without using any tool, what the number {i} times three is.{detail}"
+        )
+    };
+    const TURNS: usize = 6;
+    let id = w.start(&ask(0, true)).await;
+    for i in 1..TURNS {
+        w.turn(id, &ask(i, i % 2 == 0)).await;
+    }
+    let rows: Vec<Value> =
+        w.h.db
+            .connect()
+            .await
+            .query(
+                "SELECT purpose, outcome, input_tokens, cache_read_tokens, output_tokens
+               FROM model_calls WHERE thread_id = $1 ORDER BY id",
+                &[&id],
+            )
+            .await
+            .unwrap()
+            .iter()
+            .map(|row| {
+                json!({
+                    "purpose": row.get::<_, String>(0),
+                    "outcome": row.get::<_, Option<String>>(1),
+                    "input_tokens": row.get::<_, Option<i64>>(2),
+                    "cache_read_tokens": row.get::<_, Option<i64>>(3),
+                    "output_tokens": row.get::<_, Option<i64>>(4),
+                })
+            })
+            .collect();
+    let sum = |purpose: &str, key: &str| -> i64 {
+        rows.iter()
+            .filter(|r| r["purpose"] == purpose)
+            .map(|r| r[key].as_i64().unwrap_or(0))
+            .sum()
+    };
+    let count = |purpose: &str| rows.iter().filter(|r| r["purpose"] == purpose).count();
+    let summary = json!({
+        "background": background, "turns": TURNS,
+        "turn_calls": count("turn"),
+        "turn_input_tokens": sum("turn", "input_tokens"),
+        "turn_cached_tokens": sum("turn", "cache_read_tokens"),
+        "compress_calls": count("compress"),
+        "compress_input_tokens": sum("compress", "input_tokens"),
+        "compress_cached_tokens": sum("compress", "cache_read_tokens"),
+    });
+    eprintln!("optchat real engine: {summary}");
+    for row in &rows {
+        eprintln!("  {row}");
+    }
+    if let Ok(path) = std::env::var("HEARTH_OPTCHAT_MEASURE_REAL") {
+        std::fs::write(
+            path,
+            serde_json::to_string_pretty(&json!({"summary": summary, "calls": rows})).unwrap(),
+        )
+        .unwrap();
+    }
+    assert_journal_authority(&w.check(id).await);
+    assert!(
+        summary["turn_cached_tokens"].as_i64().unwrap() > 0,
+        "the engine reported no cached prompt tokens at all: {summary}"
     );
 }
 

@@ -167,6 +167,7 @@ and fixture evidence, not physical-host qualification.
 | C06 OptChat on the journal | Memory log rebuilt from the journal; summary provenance (migration 32); audited check/restore CLI; restart (SIGKILL), interrupted call, stop/start cases; view sent as 4-line cache blocks | 7 mutants RED; [evidence](../verification/optchat-journal-2026-10-20/README.md) |
 | C06 background compaction | Opt-in, lease-free, superseded by any turn, settled on restart; M2: no waits, one extra call | 5 mutants RED; [evidence](../verification/background-compaction-2026-10-20/README.md) |
 | Provider stops | `insufficient_system_resource`, `aborted` and `content_filter` no longer pass as complete replies | 8 mutants RED; [evidence](../verification/finish-reasons-2026-10-20/README.md) |
+| Real-engine cache (M3) and tool schemas | Real llama.cpp: about 96% of each turn's prompt (turns 2–6) served from cache. Schema bounds move into descriptions, so grammar engines accept Hearth's tools (every turn failed before) | 1 mutant RED; [M3](../verification/optchat-journal-2026-10-20/README.md), [schemas](../verification/tool-schemas-2026-10-20/README.md) |
 | Real-stack gate prep | Host spec, read-only preflight, connection plan; fcnest cannot run it (systemd 255 lacks `PrivatePIDs`) | [evidence](../verification/real-stack-gate-2026-10-20/README.md), [host](../operations/real-stack-host.md) |
 
 Still open and why:
@@ -182,8 +183,9 @@ Still open and why:
   - **Why not in fcnest.** The owner chose an x86_64 host and will supply
     it. fcnest cannot run the gate however it is provisioned: systemd 255
     has no `PrivatePIDs=`, and it has 1.5 GiB free and 2.5 GiB RAM.
-  - **A real provider's prompt-cache reads.** These need a provider key;
-    none is in a documented location.
+  - **A hosted provider's prompt-cache reads** (Anthropic block caching).
+    These need a key, and none is in a documented location. A real
+    self-hosted engine was measured instead (M3).
 - **Needs an owner decision:** C16 license; C08 bundle verification strategy if the physical host still misses the admission bounds ([assessment](../experiments/provider-registry-verification-2026-10-18/production-acceptance/2026-10-19/guest-composition/README.md#assessment-2026-10-20-no-new-attempt)); hosted pricing (C17).
 - **Needs real providers:** C08/C09 end-to-end runs (provider credentials, a guest that admits within bounds).
 - **Not started:** C12 repository launch and prebuilds (forge broker, prebuild jobs); C18 optional expansion.

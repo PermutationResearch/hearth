@@ -156,6 +156,42 @@ content stays one string, as before. The tree-level property is
 `hearth-optchat` `prefix::between_batches_the_next_view_keeps_every_whole_block_of_the_last`:
 over 300 messages, every whole block survives each append.
 
+### M3: a real engine's prefix cache
+
+`measure_real_engine_prefix_cache` is opt-in (ignored by default). It runs
+a thread through Hearth's whole stack, with real PostgreSQL and the real
+thread runner. The model is real: llama.cpp `llama-server` 9910 serving
+`qwen2.5:1.5b`, the GGUF already in Ollama's store (no download), with one
+slot and `-c 16384`. It is both the chat model and the compressor.
+
+The cached counts are what llama.cpp reported in
+`usage.prompt_tokens_details.cached_tokens`, recorded by Hearth's ledger.
+Numbers are in `real-engine-inline.json` and `real-engine-background.json`.
+
+| Over 6 turns | Inline compaction | Background compaction |
+|---|---|---|
+| Turn calls | 6 | 6 |
+| Turn prompt tokens served from cache | 18,667 of 23,297 (80%) | 22,296 of 23,261 (96%) |
+| Turns 2–6 only | 18,663 of 19,410 (96%) | 18,639 of 19,374 (96%) |
+| First turn | 4 of 3,887 (cold engine) | 3,657 of 3,887 (warm from the previous run) |
+| Compressor calls, prompt tokens from cache | 3, 2,462 of 3,423 | 3, 2,457 of 3,411 |
+
+**What this shows.**
+
+- **The prefix holds on a real engine.** On a token-prefix cache, the
+  view's stable prefix works through the real stack: after the first turn,
+  about 96% of each turn's prompt came from cache. The uncached rest was 59
+  to 275 tokens per turn: the new message and the view's new lines.
+- **Background compaction changed nothing here.** The engine kept both the
+  chat and the compressor prefixes. The overall difference is the warm
+  engine on the second run's first turn.
+- **What it does not show.** These are a small local model's token counts,
+  not money. Anthropic's block-boundary cache (the 4-line blocks) still has
+  no real reading: that needs a key.
+- **Found on the way.** llama.cpp refused every turn until Hearth stopped
+  sending schema bounds as grammar constraints
+  ([tool-schemas](../tool-schemas-2026-10-20/README.md)).
+
 ## Checks run
 
 On aarch64 `fcnest`, with `--release --locked --offline` and

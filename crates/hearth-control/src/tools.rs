@@ -432,8 +432,44 @@ pub fn builtin() -> Vec<Spec> {
 pub fn definitions(specs: &[Spec]) -> Vec<ToolDefinition> {
     specs
         .iter()
-        .map(|s| ToolDefinition::function(s.name, s.description, s.parameters.clone()))
+        .map(|s| ToolDefinition::function(s.name, s.description, portable_schema(&s.parameters)))
         .collect()
+}
+
+/// `schema` as sent to a model, with every `maxLength` and `maxItems` moved
+/// into its property's description. Engines that compile a tool schema into
+/// a grammar (llama.cpp with `--jinja`) refuse large bounded repetitions,
+/// and nested bounds multiply: Hearth's plan tool (12 phases of 100 tasks of
+/// 500-character texts) failed there, and with it every turn. The bounds
+/// are only hints to the model; Hearth enforces its limits in code (for
+/// example `renders::MAX_HTML_BYTES`).
+pub fn portable_schema(schema: &Value) -> Value {
+    match schema {
+        Value::Object(map) => {
+            let mut out = serde_json::Map::new();
+            let mut notes = Vec::new();
+            for (key, value) in map {
+                match (key.as_str(), value.as_u64()) {
+                    ("maxLength", Some(n)) => notes.push(format!("at most {n} characters")),
+                    ("maxItems", Some(n)) => notes.push(format!("at most {n} items")),
+                    _ => {
+                        out.insert(key.clone(), portable_schema(value));
+                    }
+                }
+            }
+            if !notes.is_empty() {
+                let note = notes.join(", ");
+                let description = match out.get("description").and_then(Value::as_str) {
+                    Some(described) => format!("{described} ({note})"),
+                    None => format!("A{}.", &note[1..]),
+                };
+                out.insert("description".into(), Value::String(description));
+            }
+            Value::Object(out)
+        }
+        Value::Array(items) => Value::Array(items.iter().map(portable_schema).collect()),
+        other => other.clone(),
+    }
 }
 
 /// Does this call wait for a person, in this mode?
