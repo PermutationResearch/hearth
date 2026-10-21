@@ -1,0 +1,44 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.5 [39m[90m/home/cno.guest/hearth/web/console[39m
+
+ [32m✓[39m tests/format.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [31m❯[39m tests/create-machine.test.tsx [2m([22m[2m2 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 171[2mms[22m[39m
+[31m   [31m×[31m offers the team's ready templates beside the images and creates from one by name[39m[32m 115[2mms[22m[39m
+   [32m✓[39m still creates from an image when the team's templates cannot be listed[32m 55[2mms[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m13 passed[39m[22m[90m (14)[39m
+[2m   Start at [22m 14:18:58
+[2m   Duration [22m 553ms[2m (environment 42%, tests 34%, import 17%, transform 7%, worker 1%)[22m
+
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m tests/create-machine.test.tsx[2m > [22moffers the team's ready templates beside the images and creates from one by name
+[31m[1mAssertionError[22m: expected <option value="template:gone"></option> to be null[39m
+
+[32m- Expected:[39m
+null
+
+[31m+ Received:[39m
+<option
+  value="template:gone"
+>
+  gone
+   (
+  nixos
+  , 
+  4
+   GiB)
+</option>
+
+[36m [2m❯[22m tests/create-machine.test.tsx:[2m64:66[22m[39m
+    [90m 62|[39m   const select = await screen.findByLabelText("Image");
+    [90m 63|[39m   await waitFor(() => expect(within(select).getByRole("option", { name…
+    [90m 64|[39m   expect(within(select).queryByRole("option", { name: /gone/ })).toBeN…
+    [90m   |[39m                                                                  [31m^[39m
+    [90m 65|[39m   await user.type(screen.getByLabelText("Name"), "dev");
+    [90m 66|[39m   await user.selectOptions(select, "template:base");
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+

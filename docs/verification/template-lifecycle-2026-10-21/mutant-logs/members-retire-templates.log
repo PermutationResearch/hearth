@@ -1,0 +1,24 @@
+
+running 1 test
+test a_retired_template_makes_no_new_machines_and_leaves_the_old_ones ... FAILED
+
+failures:
+
+---- a_retired_template_makes_no_new_machines_and_leaves_the_old_ones stdout ----
+
+thread 'a_retired_template_makes_no_new_machines_and_leaves_the_old_ones' (830044) panicked at crates/hearth-control/tests/image_templates.rs:438:5:
+assertion `left == right` failed: a member does not retire one
+  left: 204
+ right: 403
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_retired_template_makes_no_new_machines_and_leaves_the_old_ones
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 1.16s
+
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 15.23s
+     Running tests/image_templates.rs (/home/cno.guest/hearth-target/release/deps/image_templates-7620b4fce48c81b5)
+error: test failed, to rerun pass `-p hearth-control --test image_templates`

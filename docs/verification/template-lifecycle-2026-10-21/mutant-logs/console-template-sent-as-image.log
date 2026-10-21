@@ -1,0 +1,82 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.5 [39m[90m/home/cno.guest/hearth/web/console[39m
+
+ [31m❯[39m tests/format.test.ts [2m([22m[2m12 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 9[2mms[22m[39m
+   [32m✓[39m sshFingerprint [2m(2)[22m
+     [32m✓[39m matches ssh-keygen -l[32m 3[2mms[22m[39m
+     [32m✓[39m returns null for something that is not a key line[32m 0[2mms[22m[39m
+   [32m✓[39m names [2m(1)[22m
+     [32m✓[39m follows the host's rule[32m 0[2mms[22m[39m
+   [32m✓[39m stateBadge [2m(1)[22m
+     [32m✓[39m calls out stops nobody asked for[32m 0[2mms[22m[39m
+   [31m❯[39m createBody [2m(3)[22m
+     [32m✓[39m leaves the disk out when empty so the server uses the image's size[32m 0[2mms[22m[39m
+     [32m✓[39m refuses bad input field by field[32m 0[2mms[22m[39m
+[31m     [31m×[31m sends a template in place of an image, never both[39m[32m 3[2mms[22m[39m
+   [32m✓[39m reads a timestamp slightly ahead of this clock as now, not the future[32m 0[2mms[22m[39m
+   [32m✓[39m builds the VS Code Remote-SSH link from the ssh config's host name, opened in your home[32m 0[2mms[22m[39m
+   [32m✓[39m accepts an absolute working directory or your home[32m 0[2mms[22m[39m
+   [32m✓[39m clientName [2m(1)[22m
+     [32m✓[39m names the CLI, browsers and their systems[32m 0[2mms[22m[39m
+   [32m✓[39m shortAgo [2m(1)[22m
+     [32m✓[39m says how long ago in the fewest characters[32m 0[2mms[22m[39m
+ [31m❯[39m tests/create-machine.test.tsx [2m([22m[2m2 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 169[2mms[22m[39m
+[31m   [31m×[31m offers the team's ready templates beside the images and creates from one by name[39m[32m 131[2mms[22m[39m
+   [32m✓[39m still creates from an image when the team's templates cannot be listed[32m 37[2mms[22m[39m
+
+[2m Test Files [22m [1m[31m2 failed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m12 passed[39m[22m[90m (14)[39m
+[2m   Start at [22m 14:18:57
+[2m   Duration [22m 537ms[2m (environment 42%, tests 34%, import 17%, transform 7%, worker 1%)[22m
+
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 2 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m tests/create-machine.test.tsx[2m > [22moffers the team's ready templates beside the images and creates from one by name
+[31m[1mAssertionError[22m: expected { name: 'dev', image: 'base', …(2) } to deeply equal { name: 'dev', template: 'base', …(2) }[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[31m+   "image": "base",[39m
+[2m    "mem_mib": 1024,[22m
+[2m    "name": "dev",[22m
+[32m-   "template": "base",[39m
+[2m    "vcpus": 2,[22m
+[2m  }[22m
+
+[36m [2m❯[22m tests/create-machine.test.tsx:[2m69:21[22m[39m
+    [90m 67|[39m   await user.click(screen.getByRole("button", { name: "Create" }));
+    [90m 68|[39m   await waitFor(() => expect(posted).toHaveLength(1));
+    [90m 69|[39m   expect(posted[0]).toEqual({ name: "dev", template: "base", vcpus: 2,…
+    [90m   |[39m                     [31m^[39m
+    [90m 70|[39m });
+    [90m 71|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m tests/format.test.ts[2m > [22mcreateBody[2m > [22msends a template in place of an image, never both
+[31m[1mAssertionError[22m: expected { name: 'dev', image: 'base', …(2) } to deeply equal { name: 'dev', template: 'base', …(2) }[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[31m+   "image": "base",[39m
+[2m    "mem_mib": 1024,[22m
+[2m    "name": "dev",[22m
+[32m-   "template": "base",[39m
+[2m    "vcpus": 2,[22m
+[2m  }[22m
+
+[36m [2m❯[22m tests/format.test.ts:[2m47:71[22m[39m
+    [90m 45|[39m   });
+    [90m 46|[39m   it("sends a template in place of an image, never both", () => {
+    [90m 47|[39m     expect(createBody({ ...base, image: "", template: "base" }).body).…
+    [90m   |[39m                                                                       [31m^[39m
+    [90m 48|[39m     expect(createBody({ ...base, image: "", template: "" }).errors.ima…
+    [90m 49|[39m   });
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯[22m[39m
+

@@ -1,0 +1,75 @@
+# Prometheus alerting rules over hearth-control's /metrics
+# (docs/operations/monitoring.md). Not yet loaded into a Prometheus here:
+# check with `promtool check rules deploy/monitoring/hearth-alerts.yml`.
+# Thresholds are starting points, not measured.
+groups:
+  - name: hearth-control
+    rules:
+      - alert: HearthControlDown
+        expr: up{job="hearth-control"} == 0
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "hearth-control /metrics is not answering"
+          description: "The scrape of {{ $labels.instance }} has failed for 5 minutes."
+
+      - alert: HearthMetricsMissing
+        expr: absent(hearth_schema_version)
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: "No hearth-control metrics at all"
+          description: "No hearth_schema_version series for 10 minutes: the target or its token may be gone."
+
+      - alert: HearthNoLiveInstance
+        expr: hearth_control_instances < 1
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "No control-plane instance is refreshing"
+          description: "hearth_control_instances is {{ $value }}: no instance refreshed within the last minute."
+
+      - alert: HearthLeasesNotRecovered
+        expr: hearth_thread_leases_expired > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Running threads whose lease expired are not being recovered"
+          description: "{{ $value }} running threads have had an expired lease for 10 minutes."
+
+      - alert: HearthApprovalWaitingLong
+        expr: hearth_oldest_waiting_approval_seconds > 4 * 3600
+        labels:
+          severity: info
+        annotations:
+          summary: "A tool call has waited over 4 hours for a decision"
+          description: "The oldest waiting call is {{ $value | humanizeDuration }} old."
+
+      - alert: HearthModelCallsStuck
+        expr: hearth_model_calls_open > 20
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Many model calls are open"
+          description: "{{ $value }} model calls have been started and not finished for 15 minutes."
+
+      - alert: HearthModelCallErrors
+        expr: increase(hearth_model_calls{outcome="error"}[15m]) > 20
+        labels:
+          severity: warning
+        annotations:
+          summary: "Model calls are failing"
+          description: "{{ $value }} model calls ended in error in the last 15 minutes."
+
+      - alert: HearthSchemaChanged
+        expr: changes(hearth_schema_version[1h]) > 0
+        labels:
+          severity: info
+        annotations:
+          summary: "The database schema version changed"
+          description: "The schema version changed {{ $value }} times in the last hour: expected after an upgrade, and only then."

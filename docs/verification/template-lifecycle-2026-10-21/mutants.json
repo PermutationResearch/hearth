@@ -1,0 +1,47 @@
+{
+ "rust": [
+  {
+   "mutant": "members-retire-templates",
+   "exit": 101,
+   "red_at_expected": true,
+   "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 1.16s"
+  },
+  {
+   "mutant": "gone-images-kept",
+   "exit": 101,
+   "red_at_expected": true,
+   "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.58s"
+  },
+  {
+   "mutant": "ready-nowhere-unsaid",
+   "exit": 101,
+   "red_at_expected": true,
+   "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.62s",
+   "rerun_with_corrected_expectation": true
+  },
+  {
+   "mutant": "successor-reserves-nothing",
+   "exit": 101,
+   "red_at_expected": true,
+   "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 30.80s"
+  }
+ ],
+ "console": [
+  {
+   "mutant": "console-template-sent-as-image",
+   "exit": 1,
+   "red": true,
+   "summary": [
+    "Tests  2 failed | 12 passed (14)"
+   ]
+  },
+  {
+   "mutant": "console-offers-unready-templates",
+   "exit": 1,
+   "red": true,
+   "summary": [
+    "Tests  1 failed | 13 passed (14)"
+   ]
+  }
+ ]
+}

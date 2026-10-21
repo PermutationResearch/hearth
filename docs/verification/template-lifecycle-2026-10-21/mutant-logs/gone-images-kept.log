@@ -1,0 +1,24 @@
+
+running 1 test
+test a_template_comes_off_a_host_dropped_or_no_longer_holding_it ... FAILED
+
+failures:
+
+---- a_template_comes_off_a_host_dropped_or_no_longer_holding_it stdout ----
+
+thread 'a_template_comes_off_a_host_dropped_or_no_longer_holding_it' (830139) panicked at crates/hearth-control/tests/image_templates.rs:534:5:
+assertion `left == right` failed: {"capacity":{"recorded":{"allocated":{"disk_gib":16,"machines":0,"mem_mib":0,"vcpus":0},"capacity":{"disk_gib":null,"mem_mib":null,"source":null,"vcpus":null},"host":"h1","overcommit":{"disk":1.0,"mem":1.0,"vcpus":4.0},"schedulable":true},"unreported":"nproc printed no CPU count"},"dropped_templates":[],"images":[{"created_at_unix":1792592478,"kernel_path":"/tmp/hearth-control-test-830138-1/state/images/ubuntu.00000000000000000000000000000001.vmlinux","name":"ubuntu","os":"ubuntu","size_gib":2}]}
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_template_comes_off_a_host_dropped_or_no_longer_holding_it
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.58s
+
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 14.91s
+     Running tests/image_templates.rs (/home/cno.guest/hearth-target/release/deps/image_templates-7620b4fce48c81b5)
+error: test failed, to rerun pass `-p hearth-control --test image_templates`
