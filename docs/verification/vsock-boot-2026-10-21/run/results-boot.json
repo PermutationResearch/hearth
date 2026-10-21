@@ -1,0 +1,124 @@
+{
+ "checks": [
+  {
+   "name": "the guest boots to a root shell on its serial console",
+   "ok": true,
+   "seconds": 10.33
+  },
+  {
+   "name": "the guest has /dev/vsock",
+   "ok": true,
+   "output": "crw-rw-rw- 1 root root 10, 123 Oct 21 07:23 /dev/vsock"
+  },
+  {
+   "name": "Firecracker made the host-side socket",
+   "ok": true,
+   "path": "/home/cno.guest/vsock-boot-20261021/vsock.sock"
+  },
+  {
+   "name": "CONNECT 22 is refused while nothing listens in the guest",
+   "ok": true,
+   "reply": null
+  },
+  {
+   "name": "sshd-vsock.socket starts in the guest",
+   "ok": true,
+   "output": "active"
+  },
+  {
+   "name": "CONNECT 22 answers OK <port>, then the guest's sshd banner",
+   "ok": true,
+   "reply": "OK 1073741825",
+   "banner": "SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13.19"
+  },
+  {
+   "name": "CONNECT to a port nobody listens on is refused",
+   "ok": true,
+   "reply": null
+  },
+  {
+   "name": "a test key is authorized in the guest (tmpfs over /root/.ssh)",
+   "ok": true,
+   "output": ""
+  },
+  {
+   "name": "ssh logs in over vsock: host key from the image, same boot id as the serial console",
+   "ok": true,
+   "seconds": 0.48,
+   "exit": 0,
+   "stdout": "ea3c9fee-eeb1-4909-a0fc-3acf001113dd\n6.1.188\n",
+   "stderr": ""
+  },
+  {
+   "name": "two ssh sessions over vsock at once (one sshd per connection)",
+   "ok": true,
+   "seconds": 5.55,
+   "exits": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "8 MiB through ssh over vsock arrives intact",
+   "ok": true,
+   "exit": 0
+  },
+  {
+   "name": "poweroff in the guest ends the Firecracker process",
+   "ok": true,
+   "exit": 0,
+   "seconds": 1.52
+  },
+  {
+   "name": "the guest boots again once the old socket is removed",
+   "ok": true,
+   "seconds": 10.83
+  },
+  {
+   "name": "after a reboot nothing listens: units in /run do not survive, so the listener has to be part of the image",
+   "ok": true,
+   "reply": null
+  }
+ ],
+ "observations": [
+  {
+   "name": "guest kernel",
+   "release": "6.1.188",
+   "vsock_log": [
+    "[    1.658387] NET: Registered PF_VSOCK protocol family"
+   ]
+  },
+  {
+   "name": "guest vsock listeners (ss)",
+   "ss": [
+    "Netid  State  Recv-Q  Send-Q   Local Address:Port   Peer Address:Port  Process"
+   ]
+  },
+  {
+   "name": "the vsock socket file is left behind when Firecracker exits",
+   "left": true
+  },
+  {
+   "name": "booting again with the old socket file in place",
+   "exit": 1,
+   "errors": [
+    "2026-10-21T07:24:07.722456096 [anonymous-instance:main] RunWithoutApiError error: Failed to build MicroVM from Json: Configuration for VMM from one single json failed: Vsock device error: Cannot create backend for vsock device: Error binding to the host-side Unix socket: Address in use (os error 98)",
+    "Error: RunWithoutApiError(BuildMicroVMFromJson(ParseFromJson(VsockDevice(CreateVsockBackend(UnixBind(Os { code: 98, kind: AddrInUse, message: \"Address in use\" }))))))",
+    "2026-10-21T07:24:07.722526721 [anonymous-instance:main] Firecracker exiting with error. exit_code=1"
+   ]
+  }
+ ],
+ "before": {
+  "available_mib": 1890,
+  "free_disk_mib": 1272,
+  "firecracker": "Firecracker v1.17.0",
+  "firecracker_sha256": "fe726e0b43c04363ac07e358be4dee982c3947c65ed3ae10c770fef5e1cd756c",
+  "kernel_sha256": "25f2fc706353ec64fe3f822e1846c92e1d9bbb9886d84e7aeeed1d21f1a11cd9",
+  "rootfs_sha256": "4030e18386aba1b9dc90849d00deb100d0ffcc05bb9c48e292c1b3a4b090b7b8",
+  "host_kernel": "6.8.0-147-generic"
+ },
+ "after": {
+  "firecracker_running": false,
+  "socket_left": false
+ }
+}

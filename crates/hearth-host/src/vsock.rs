@@ -10,12 +10,18 @@
 //! a machine through its host (`hearth-host machine connect <name> 22`)
 //! without a route to the host's guest network.
 
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
+use std::os::fd::AsRawFd;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::Duration;
 
 use crate::{Result, bail};
+
+/// The longest path a Unix socket address holds on Linux (108 bytes, with
+/// its NUL). A jailed machine's socket, deep in its jail root and with the
+/// machine's name in its path twice, can be longer.
+const SOCKET_PATH_MAX: usize = 107;
 
 /// The CID every guest gets; each machine has its own device, so the same
 /// number never collides.
@@ -27,11 +33,12 @@ pub const ALLOWED_PORTS: [u32; 1] = [SSH_PORT];
 
 /// Open a connection to `port` in the guest behind `socket`.
 pub fn connect(socket: &Path, port: u32) -> Result<UnixStream> {
-    let mut stream = UnixStream::connect(socket).map_err(|e| {
-        crate::Error::msg(format!(
-            "{}: {e} (is the machine running?)",
-            socket.display()
-        ))
+    let mut stream = open(socket).map_err(|e| {
+        let hint = match e.kind() {
+            ErrorKind::NotFound | ErrorKind::ConnectionRefused => " (is the machine running?)",
+            _ => "",
+        };
+        crate::Error::msg(format!("{}: {e}{hint}", socket.display()))
     })?;
     stream.set_read_timeout(Some(Duration::from_secs(10)))?;
     stream.write_all(format!("CONNECT {port}\n").as_bytes())?;
@@ -51,6 +58,23 @@ pub fn connect(socket: &Path, port: u32) -> Result<UnixStream> {
     }
     stream.set_read_timeout(None)?;
     Ok(stream)
+}
+
+/// Connect to the Unix socket at `path`. One too long for a socket address
+/// is reached through its directory, opened first, as
+/// `/proc/self/fd/<n>/<file>`.
+fn open(path: &Path) -> std::io::Result<UnixStream> {
+    if path.as_os_str().len() <= SOCKET_PATH_MAX {
+        return UnixStream::connect(path);
+    }
+    let (Some(dir), Some(file)) = (path.parent(), path.file_name()) else {
+        return UnixStream::connect(path);
+    };
+    let dir = std::fs::File::open(dir)?;
+    let short = Path::new("/proc/self/fd")
+        .join(dir.as_raw_fd().to_string())
+        .join(file);
+    UnixStream::connect(short)
 }
 
 /// Carry bytes both ways between `stream` and `input`/`output` until either

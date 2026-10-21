@@ -58,10 +58,26 @@ What it needs:
 - a guest that listens on vsock port 22. The NixOS image does; other images
   need an equivalent socket unit.
 
+Booted on 2026-10-21 in `fcnest` (aarch64, unjailed,
+[evidence](../verification/vsock-boot-2026-10-21/README.md)):
+
+- **What worked.**
+  - A guest started with this device and the CI kernel.
+  - ssh reached its sshd through `machine connect <name> 22`, and through
+    `rpc` with `connect <name> 22`.
+- **Two limits found:**
+  - **In a jail, long names can't be reached.** The host-side socket path
+    holds the machine name twice and must fit in 107 bytes. That allows
+    names of up to 16 characters with the default jail base, or 18 with
+    `/srv/hearth-jail`. Names may be 40 characters, and the longer ones
+    cannot be reached over vsock yet.
+  - **On Ubuntu, the units need more.** The service also needs
+    `RuntimeDirectory=sshd`. The Ubuntu image does not ship the units yet.
+
 Not run here:
 
-- No machine was booted. The handshake is tested against a stand-in for
-  Firecracker's socket, and the guest unit by evaluation.
+- No jailed machine, and no machine created by hearth-host, has booted
+  with the device. The NixOS unit is tested by evaluation only.
 - The forwarder listens on 127.0.0.1 for the life of its ticket. A local
   process on the control-plane host could connect to it, but would still
   face the guest's sshd and its certificate rules.

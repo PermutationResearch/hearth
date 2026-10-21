@@ -1,0 +1,23 @@
+[
+ {
+  "mutant": "no-short-path",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.02s"
+ },
+ {
+  "mutant": "no-short-path-plain",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s"
+ },
+ {
+  "mutant": "always-suggests-stopped",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s"
+ }
+]

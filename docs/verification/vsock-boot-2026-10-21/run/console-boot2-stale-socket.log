@@ -1,0 +1,4 @@
+2026-10-21T07:24:07.722236681 [anonymous-instance:main] Running Firecracker v1.17.0
+2026-10-21T07:24:07.722456096 [anonymous-instance:main] RunWithoutApiError error: Failed to build MicroVM from Json: Configuration for VMM from one single json failed: Vsock device error: Cannot create backend for vsock device: Error binding to the host-side Unix socket: Address in use (os error 98)
+Error: RunWithoutApiError(BuildMicroVMFromJson(ParseFromJson(VsockDevice(CreateVsockBackend(UnixBind(Os { code: 98, kind: AddrInUse, message: "Address in use" }))))))
+2026-10-21T07:24:07.722526721 [anonymous-instance:main] Firecracker exiting with error. exit_code=1

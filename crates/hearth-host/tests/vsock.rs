@@ -5,11 +5,20 @@
 mod common;
 
 use std::io::{BufRead, BufReader, Read, Write};
-use std::os::unix::net::UnixListener;
-use std::path::Path;
+use std::os::fd::AsRawFd;
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use common::{TempDir, create, host_with_image};
+use hearth_host::host::{Host, HostConfig};
+use hearth_host::jail::JailConfig;
+use hearth_host::names::MAX_NAME_LEN;
+use hearth_host::sys::FakeSys;
 use hearth_host::vsock;
+
+/// Linux's limit on a Unix socket path (108 bytes, with its NUL).
+const SOCKET_PATH_MAX: usize = 107;
 
 /// Accept one connection on `socket`: answer the handshake for `listening`,
 /// then echo back in upper case.
@@ -30,6 +39,18 @@ fn fake_firecracker(socket: &Path, listening: u32) -> std::thread::JoinHandle<St
         writer.write_all(rest.to_uppercase().as_bytes()).unwrap();
         line
     })
+}
+
+/// [`fake_firecracker`] on a socket path too long to bind directly, as a
+/// jailed Firecracker has (it binds the shorter path inside its jail):
+/// bound here through its directory.
+fn fake_firecracker_far_down(socket: &Path, listening: u32) -> std::thread::JoinHandle<String> {
+    let dir = socket.parent().unwrap();
+    std::fs::create_dir_all(dir).unwrap();
+    let dir = std::fs::File::open(dir).unwrap();
+    let short = PathBuf::from(format!("/proc/self/fd/{}", dir.as_raw_fd()))
+        .join(socket.file_name().unwrap());
+    fake_firecracker(&short, listening)
 }
 
 #[test]
@@ -98,4 +119,76 @@ fn a_running_machine_is_reached_through_its_own_socket() {
     vsock::relay(stream, &b"ping"[..], &mut out).unwrap();
     assert_eq!(out, b"PING");
     guest.join().unwrap();
+}
+
+#[test]
+fn a_socket_path_too_long_for_an_address_is_reached_through_its_directory() {
+    let tmp = TempDir::new();
+    let socket = tmp
+        .0
+        .join("d".repeat(60))
+        .join("e".repeat(60))
+        .join("vsock.sock");
+    let guest = fake_firecracker_far_down(&socket, 22);
+    assert!(socket.as_os_str().len() > SOCKET_PATH_MAX);
+    assert!(
+        UnixStream::connect(&socket).is_err(),
+        "the path itself is too long to connect to"
+    );
+    let stream = vsock::connect(&socket, 22).unwrap();
+    let mut out = Vec::new();
+    vsock::relay(stream, &b"ping"[..], &mut out).unwrap();
+    assert_eq!(out, b"PING");
+    assert_eq!(guest.join().unwrap(), "CONNECT 22\n");
+}
+
+#[test]
+fn a_jailed_machine_with_the_longest_name_is_reached_through_its_jail_root() {
+    let tmp = TempDir::new();
+    let name = format!("m{}", "x".repeat(MAX_NAME_LEN - 1));
+    create(&host_with_image(&tmp), &name);
+    let host = Host::new(
+        HostConfig {
+            root: tmp.0.join("state"),
+            pool: "tank".into(),
+            firecracker: "/usr/bin/firecracker".into(),
+            boot_timeout: Duration::from_secs(1),
+            stop_timeout: Duration::from_millis(30),
+        },
+        FakeSys::new(),
+    )
+    .with_jailer(JailConfig {
+        jailer: "/usr/bin/jailer".into(),
+        base: tmp.0.join("jails"),
+        uid_base: 100_000,
+        gid_base: 200_000,
+        cgroup_parent: "hearth".into(),
+        memory_overhead_mib: 256,
+        pids_max: 128,
+    });
+    host.start(&name).unwrap();
+    let socket = host.vsock_socket(&name).unwrap();
+    assert!(
+        socket.as_os_str().len() > SOCKET_PATH_MAX,
+        "{} bytes",
+        socket.as_os_str().len()
+    );
+    let guest = fake_firecracker_far_down(&socket, 22);
+    let stream = host.connect(&name, 22).unwrap();
+    let mut out = Vec::new();
+    vsock::relay(stream, &b"ping"[..], &mut out).unwrap();
+    assert_eq!(out, b"PING");
+    guest.join().unwrap();
+}
+
+#[test]
+fn only_a_missing_or_refusing_socket_suggests_the_machine_is_stopped() {
+    let tmp = TempDir::new();
+    let err = vsock::connect(&tmp.0.join("absent.sock"), 22).unwrap_err();
+    assert!(err.message().contains("is the machine running"), "{err}");
+    // A path through a regular file is another fault (not a directory).
+    let file = tmp.0.join("a-file");
+    std::fs::write(&file, b"").unwrap();
+    let err = vsock::connect(&file.join("vsock.sock"), 22).unwrap_err();
+    assert!(!err.message().contains("is the machine running"), "{err}");
 }

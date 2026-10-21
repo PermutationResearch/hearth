@@ -1,0 +1,15 @@
+{
+  "name": "vs1",
+  "image": "fc-ci-ubuntu-24.04",
+  "vcpus": 1,
+  "mem_mib": 256,
+  "disk_gib": 1,
+  "slot": 4001,
+  "power": {
+    "state": "running",
+    "pid": 599606
+  },
+  "cloned_from": null,
+  "created_at_unix": 1792567497,
+  "cert_access": null
+}

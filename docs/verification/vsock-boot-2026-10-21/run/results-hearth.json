@@ -1,0 +1,223 @@
+{
+ "checks": [
+  {
+   "name": "before boot, machine connect refuses: not running",
+   "ok": true,
+   "stderr": "hearth-host: machine vs1 is not running"
+  },
+  {
+   "name": "the guest boots, Firecracker started with hearth-host's direct-mode arguments",
+   "ok": true,
+   "seconds": 9.93
+  },
+  {
+   "name": "machine show finds the VMM by its command line: running, with its pid",
+   "ok": true,
+   "power": {
+    "state": "running",
+    "pid": 599606
+   },
+   "stderr": ""
+  },
+  {
+   "name": "machine connect before the guest listens: not listening",
+   "ok": true,
+   "stderr": "hearth-host: the guest is not listening on vsock port 22"
+  },
+  {
+   "name": "sshd-vsock.socket starts in the guest",
+   "ok": true,
+   "output": "active"
+  },
+  {
+   "name": "a test key is authorized in the guest (tmpfs over /root/.ssh)",
+   "ok": true,
+   "output": ""
+  },
+  {
+   "name": "ssh logs in through machine connect <name> 22: pinned host key, same boot id",
+   "ok": true,
+   "seconds": 1.17,
+   "exit": 0,
+   "stdout": "f0de1d43-f95c-457b-a355-d359057d53b1",
+   "stderr": ""
+  },
+  {
+   "name": "ssh logs in through the control plane's route, rpc with connect <name> 22: pinned host key, same boot id",
+   "ok": true,
+   "seconds": 0.34,
+   "exit": 0,
+   "stdout": "f0de1d43-f95c-457b-a355-d359057d53b1",
+   "stderr": ""
+  },
+  {
+   "name": "rpc refuses 'connect vs1 2222'",
+   "ok": true,
+   "stderr": "hearth-host: vsock port 2222 is not open to the control plane"
+  },
+  {
+   "name": "rpc refuses 'connect vs1 22; id'",
+   "ok": true,
+   "stderr": "hearth-host: unknown remote command \"connect vs1 22; id\""
+  },
+  {
+   "name": "rpc refuses 'connect ../vs1 22'",
+   "ok": true,
+   "stderr": "hearth-host: invalid machine name \"../vs1\": use 1-40 of a-z, 0-9 and '-', starting with a letter and not ending with '-'"
+  },
+  {
+   "name": "machine connect to a port nobody listens on: not listening",
+   "ok": true,
+   "stderr": "hearth-host: the guest is not listening on vsock port 2222"
+  },
+  {
+   "name": "8 MiB through hearth-host's relay arrives intact",
+   "ok": true,
+   "exit": 0
+  },
+  {
+   "name": "two ssh sessions at once through rpc (one sshd per connection)",
+   "ok": true,
+   "seconds": 5.51,
+   "exits": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "poweroff in the guest ends the Firecracker process",
+   "ok": true,
+   "exit": 0
+  },
+  {
+   "name": "in the jailed layout, every name whose socket path fits in 107 bytes gets past the address (to 'No such file': nothing listens there)",
+   "ok": true
+  },
+  {
+   "name": "the stand-in made each machine count as running (no 'not running' refusal)",
+   "ok": true
+  }
+ ],
+ "observations": [
+  {
+   "name": "jailed layout, jail base 16 characters, like /srv/hearth-jail: longest machine name whose vsock socket the host can address",
+   "longest": 18,
+   "name_limit": 40,
+   "paths": {
+    "16": 102,
+    "17": 104,
+    "18": 106,
+    "19": 108,
+    "40": 150
+   }
+  },
+  {
+   "name": "jailed layout, jail base default (<root>/jails): longest machine name whose vsock socket the host can address",
+   "longest": 16,
+   "name_limit": 40,
+   "paths": {
+    "16": 107,
+    "17": 109,
+    "18": 111,
+    "19": 113,
+    "40": 155
+   }
+  }
+ ],
+ "before": {
+  "available_mib": 1916,
+  "free_disk_mib": 1273,
+  "firecracker": "Firecracker v1.17.0",
+  "firecracker_sha256": "fe726e0b43c04363ac07e358be4dee982c3947c65ed3ae10c770fef5e1cd756c",
+  "kernel_sha256": "25f2fc706353ec64fe3f822e1846c92e1d9bbb9886d84e7aeeed1d21f1a11cd9",
+  "rootfs_sha256": "4030e18386aba1b9dc90849d00deb100d0ffcc05bb9c48e292c1b3a4b090b7b8",
+  "host_kernel": "6.8.0-147-generic",
+  "hearth_host_sha256": "3129bdc3baf2ace042fdb44632617927b581177017ea6e844f75d5d4fdc180e4"
+ },
+ "jailed_layout": [
+  {
+   "jail_base": "default (<root>/jails)",
+   "name_length": 16,
+   "socket_path_bytes": 107,
+   "exit": 1,
+   "stderr": "hearth-host: /tmp/hearth-vsk/jails/firecracker/d16xxxxxxxxxxxxx/root/tmp/hearth-vsk/machines/d16xxxxxxxxxxxxx/vsock.sock: No such file or directory (os error 2) (is the machine running?)",
+   "addressable": true
+  },
+  {
+   "jail_base": "default (<root>/jails)",
+   "name_length": 17,
+   "socket_path_bytes": 109,
+   "exit": 1,
+   "stderr": "hearth-host: /tmp/hearth-vsk/jails/firecracker/d17xxxxxxxxxxxxxx/root/tmp/hearth-vsk/machines/d17xxxxxxxxxxxxxx/vsock.sock: path must be shorter than SUN_LEN (is the machine running?)",
+   "addressable": false
+  },
+  {
+   "jail_base": "default (<root>/jails)",
+   "name_length": 18,
+   "socket_path_bytes": 111,
+   "exit": 1,
+   "stderr": "hearth-host: /tmp/hearth-vsk/jails/firecracker/d18xxxxxxxxxxxxxxx/root/tmp/hearth-vsk/machines/d18xxxxxxxxxxxxxxx/vsock.sock: path must be shorter than SUN_LEN (is the machine running?)",
+   "addressable": false
+  },
+  {
+   "jail_base": "default (<root>/jails)",
+   "name_length": 19,
+   "socket_path_bytes": 113,
+   "exit": 1,
+   "stderr": "hearth-host: /tmp/hearth-vsk/jails/firecracker/d19xxxxxxxxxxxxxxxx/root/tmp/hearth-vsk/machines/d19xxxxxxxxxxxxxxxx/vsock.sock: path must be shorter than SUN_LEN (is the machine running?)",
+   "addressable": false
+  },
+  {
+   "jail_base": "default (<root>/jails)",
+   "name_length": 40,
+   "socket_path_bytes": 155,
+   "exit": 1,
+   "stderr": "hearth-host: /tmp/hearth-vsk/jails/firecracker/d40xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/root/tmp/hearth-vsk/machines/d40xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/vsock.sock: path must be shorter than SUN_LEN (is the machine running?)",
+   "addressable": false
+  },
+  {
+   "jail_base": "16 characters, like /srv/hearth-jail",
+   "name_length": 16,
+   "socket_path_bytes": 102,
+   "exit": 1,
+   "stderr": "hearth-host: /tmp/hearth-jail/firecracker/s16xxxxxxxxxxxxx/root/tmp/hearth-vsk/machines/s16xxxxxxxxxxxxx/vsock.sock: No such file or directory (os error 2) (is the machine running?)",
+   "addressable": true
+  },
+  {
+   "jail_base": "16 characters, like /srv/hearth-jail",
+   "name_length": 17,
+   "socket_path_bytes": 104,
+   "exit": 1,
+   "stderr": "hearth-host: /tmp/hearth-jail/firecracker/s17xxxxxxxxxxxxxx/root/tmp/hearth-vsk/machines/s17xxxxxxxxxxxxxx/vsock.sock: No such file or directory (os error 2) (is the machine running?)",
+   "addressable": true
+  },
+  {
+   "jail_base": "16 characters, like /srv/hearth-jail",
+   "name_length": 18,
+   "socket_path_bytes": 106,
+   "exit": 1,
+   "stderr": "hearth-host: /tmp/hearth-jail/firecracker/s18xxxxxxxxxxxxxxx/root/tmp/hearth-vsk/machines/s18xxxxxxxxxxxxxxx/vsock.sock: No such file or directory (os error 2) (is the machine running?)",
+   "addressable": true
+  },
+  {
+   "jail_base": "16 characters, like /srv/hearth-jail",
+   "name_length": 19,
+   "socket_path_bytes": 108,
+   "exit": 1,
+   "stderr": "hearth-host: /tmp/hearth-jail/firecracker/s19xxxxxxxxxxxxxxxx/root/tmp/hearth-vsk/machines/s19xxxxxxxxxxxxxxxx/vsock.sock: path must be shorter than SUN_LEN (is the machine running?)",
+   "addressable": false
+  },
+  {
+   "jail_base": "16 characters, like /srv/hearth-jail",
+   "name_length": 40,
+   "socket_path_bytes": 150,
+   "exit": 1,
+   "stderr": "hearth-host: /tmp/hearth-jail/firecracker/s40xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/root/tmp/hearth-vsk/machines/s40xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/vsock.sock: path must be shorter than SUN_LEN (is the machine running?)",
+   "addressable": false
+  }
+ ],
+ "after": {
+  "firecracker_running": false,
+  "left": []
+ }
+}
