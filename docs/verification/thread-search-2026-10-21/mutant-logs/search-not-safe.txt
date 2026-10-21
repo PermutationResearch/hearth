@@ -1,0 +1,5 @@
+test only_the_reviewed_reading_tools_run_again_after_a_restart ... FAILED
+thread 'only_the_reviewed_reading_tools_run_again_after_a_restart' (917595) panicked at crates/hearth-control/tests/tool_replay.rs:31:5:
+assertion `left == right` failed: a tool's replay class changed; review it
+  left: ["agent_result", "date", "list_agents", "lsp_find", "read_file", "task_ready", "task_show", "teammate_result", "zoom"]
+ right: ["agent_result", "date", "list_agents", "lsp_find", "read_file", "task_ready", "task_show", "teammate_result", "thread_search", "zoom"]

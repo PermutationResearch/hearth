@@ -726,6 +726,10 @@ impl Threads {
                         Zoom::Refused(why) => Outcome::error(why),
                     })
                 }
+                "thread_search" => {
+                    let client = self.inner.pool.get().await?;
+                    super::search::run(&**client, thread, arguments).await
+                }
                 "date" => {
                     let Some(id) = arguments.get("id").and_then(Value::as_u64) else {
                         return Ok(Outcome::error("date needs an integer `id`"));

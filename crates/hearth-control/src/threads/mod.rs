@@ -67,6 +67,7 @@ mod redaction;
 mod routines;
 mod run;
 mod runtime;
+mod search;
 mod sessions;
 mod successors;
 mod teammates;

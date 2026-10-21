@@ -1,0 +1,2 @@
+test a_team_admin_finds_every_machine_but_never_another_team ... FAILED
+thread 'a_team_admin_finds_every_machine_but_never_another_team' (916486) panicked at crates/hearth-control/tests/thread_search.rs:269:5:

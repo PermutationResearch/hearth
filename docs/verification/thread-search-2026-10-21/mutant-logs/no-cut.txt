@@ -1,0 +1,5 @@
+test text_past_the_first_100000_characters_is_not_searchable ... FAILED
+thread 'text_past_the_first_100000_characters_is_not_searchable' (917314) panicked at crates/hearth-control/tests/thread_search.rs:390:5:
+assertion `left == right` failed
+  left: 188999
+ right: 100000

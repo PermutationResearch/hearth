@@ -1,0 +1,5 @@
+test a_search_without_a_query_or_with_a_bad_limit_is_refused ... FAILED
+thread 'a_search_without_a_query_or_with_a_bad_limit_is_refused' (917508) panicked at crates/hearth-control/tests/thread_search.rs:413:9:
+assertion `left == right` failed: [Object {"call_id": String("s1"), "is_error": Bool(false), "output": String("No message matches \"x\"."), "reconciliation_required": Bool(false), "state": String("done"), "tool": String("thread_search")}]
+  left: Bool(false)
+ right: true

@@ -1,0 +1,2 @@
+test a_search_finds_what_was_asked_answered_and_run_with_excerpts ... FAILED
+thread 'a_search_finds_what_was_asked_answered_and_run_with_excerpts' (916846) panicked at crates/hearth-control/tests/thread_search.rs:161:5:

@@ -354,6 +354,7 @@ through (a `WHEN` clause on the guard; see slice 3).
 | Store | Text | Guard | How it is redacted |
 |---|---|---|---|
 | `thread_events.payload` | User and assistant messages, tool arguments and results, verify commands and output, `changes.snapshot` diffs, todo text, turn errors, provider events | AO+H | `redact_thread_event` (slice 1) |
+| `thread_events` search index (migration 38, [thread search](thread-search.md)) | The searchable text of messages, answers, tool calls and output | Derived from the payload | Nothing: a redaction re-indexes the event; old index entries go with vacuum |
 | `thread_memory_log.text` | Memory entries | AO* | Remade from the redacted journal, then redacted; with its journal |
 | `thread_memory_nodes.text`, `digest` | Summaries | AO*; digested (0032) | Redacted; a digest that held is made over the redacted sources |
 | `thread_memory_view.parts` | `[level, index]` positions only | none | Nothing: it holds no text |
