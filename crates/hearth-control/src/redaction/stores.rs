@@ -205,6 +205,18 @@ pub const STORES: &[Store] = &[
         columns: &[text("label", Some(200)), text("path", Some(4096))],
         thread: Some("thread_id"),
     },
+    Store {
+        table: "notes",
+        key: &[("id", "bigint")],
+        columns: &[text("text", Some(300))],
+        thread: None,
+    },
+    Store {
+        table: "thread_notes",
+        key: &[("thread_id", "uuid")],
+        columns: &[text("text", Some(16000))],
+        thread: Some("thread_id"),
+    },
 ];
 
 /// The memory stores are redacted with their thread's journal, in one

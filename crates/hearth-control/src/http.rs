@@ -196,6 +196,19 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             "/api/v1/me/warfare/keys/{id}",
             delete(revoke_warfare_key::<R, P>),
         )
+        .route(
+            "/api/v1/me/notes",
+            get(my_notes::<R, P>).post(add_my_note::<R, P>),
+        )
+        .route("/api/v1/me/notes/{id}", delete(remove_my_note::<R, P>))
+        .route(
+            "/api/v1/teams/{team}/notes",
+            get(team_notes::<R, P>).post(add_team_note::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/notes/{id}",
+            delete(remove_team_note::<R, P>),
+        )
         .route("/api/v1/images", get(images::<R, P>))
         .route(
             "/api/v1/teams/{team}/templates",
@@ -2677,5 +2690,70 @@ async fn revoke_warfare_key<R: HostRpc, P: IdentityProvider>(
 ) -> ApiResult<StatusCode> {
     let who = principal(&app, &headers).await?;
     app.control.revoke_warfare_key(&who, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// A curated note's text (docs/plans/notes.md).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NoteBody {
+    text: String,
+}
+
+async fn team_notes<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(app.control.team_notes(&who, &team).await?))
+}
+
+async fn add_team_note<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+    Json(body): Json<NoteBody>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let notes = app.control.add_team_note(&who, &team, &body.text).await?;
+    Ok((StatusCode::CREATED, Json(notes)))
+}
+
+async fn remove_team_note<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, id)): Path<(String, i64)>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.control.remove_team_note(&who, &team, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn my_notes<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(app.control.my_notes(&who).await?))
+}
+
+async fn add_my_note<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Json(body): Json<NoteBody>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let notes = app.control.add_my_note(&who, &body.text).await?;
+    Ok((StatusCode::CREATED, Json(notes)))
+}
+
+async fn remove_my_note<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.control.remove_my_note(&who, id).await?;
     Ok(StatusCode::NO_CONTENT)
 }

@@ -39,6 +39,7 @@ pub mod memory;
 pub mod models;
 pub mod native_gateway;
 pub mod native_transport;
+pub mod notes;
 pub mod notifications;
 pub mod oidc;
 pub mod papercuts;

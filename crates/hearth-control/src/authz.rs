@@ -76,10 +76,13 @@ pub enum Action {
     /// another host holding it: instance-level, since it assigns what is on
     /// a host to a team.
     ManageTemplates,
+    /// Add or remove the team's curated notes (docs/plans/notes.md), which
+    /// every new thread of the team starts with.
+    ManageNotes,
 }
 
 impl Action {
-    pub const ALL: [Action; 38] = [
+    pub const ALL: [Action; 39] = [
         Action::CreateTeam,
         Action::EnrollHost,
         Action::ViewTeam,
@@ -118,6 +121,7 @@ impl Action {
         Action::ManageCapacity,
         Action::RepairMemory,
         Action::ManageTemplates,
+        Action::ManageNotes,
     ];
 
     pub fn name(self) -> &'static str {
@@ -160,6 +164,7 @@ impl Action {
             Action::ManageCapacity => "instance.capacity",
             Action::RepairMemory => "thread.memory_repair",
             Action::ManageTemplates => "image.template",
+            Action::ManageNotes => "team.notes",
         }
     }
 }
@@ -194,7 +199,7 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         // The local admin may add the first members to a team it created.
         Action::ManageMembers => subject.local_admin || team_admin(subject),
         Action::ViewTeam => subject.team_role.is_some(),
-        Action::ViewAudit | Action::ResolvePapercut => team_admin(subject),
+        Action::ViewAudit | Action::ResolvePapercut | Action::ManageNotes => team_admin(subject),
         Action::ViewPapercuts => subject.team_role.is_some(),
         Action::CreateMachine => subject.team_role.is_some(),
         Action::ViewMachine | Action::ViewThread => machine_at_least(subject, MachineRole::Viewer),

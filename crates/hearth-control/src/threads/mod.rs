@@ -224,6 +224,10 @@ pub struct Thread {
     pub teammate_id: Option<Uuid>,
     pub teammate_handle: Option<String>,
     pub preamble: Option<String>,
+    /// The curated notes it was given as it started (`thread_notes`), part of
+    /// the system prompt. Not served: a person's notes are theirs.
+    #[serde(skip)]
+    pub notes: Option<String>,
 }
 
 const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model, mode, state, \
@@ -237,7 +241,7 @@ const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model,
       WHERE f.id = threads.routine_firing_id),
     teammate_id, (SELECT handle FROM teammates WHERE teammates.id = threads.teammate_id), preamble,
     requires_workspace_migration, requires_verify_review, provider, provider_binding, \
-    predecessor_thread_id";
+    predecessor_thread_id, (SELECT text FROM thread_notes WHERE thread_notes.thread_id = threads.id)";
 
 impl Thread {
     fn from_row(row: &tokio_postgres::Row) -> Thread {
@@ -271,6 +275,7 @@ impl Thread {
             provider: row.get(26),
             provider_binding: row.get(27),
             predecessor_thread_id: row.get(28),
+            notes: row.get(29),
         }
     }
 
@@ -311,10 +316,14 @@ impl Thread {
         let system = SYSTEM
             .replace("{workdir}", &self.workdir)
             .replace("{verify}", &verify);
-        match &self.preamble {
-            Some(preamble) => format!("{system}\n\n{preamble}\n\n{}", prompts::VIEW_DOC),
-            None => format!("{system}\n\n{}", prompts::VIEW_DOC),
+        // The team's notes come before a teammate's preamble: they are the
+        // same for every thread of the team, so more of the prefix is shared.
+        let mut text = system;
+        for part in [&self.notes, &self.preamble].into_iter().flatten() {
+            text.push_str("\n\n");
+            text.push_str(part);
         }
+        format!("{text}\n\n{}", prompts::VIEW_DOC)
     }
 }
 
@@ -853,6 +862,18 @@ impl Threads {
         {
             return Err(Error::Conflict(format!("thread {} already exists", row.id)));
         }
+        // A subagent works on its parent's task with its parent's notes;
+        // every other thread gets the notes as they are now.
+        let notes = match row.parent {
+            Some(parent) => tx
+                .query_opt(
+                    "SELECT text FROM thread_notes WHERE thread_id = $1",
+                    &[&parent],
+                )
+                .await?
+                .map(|r| r.get::<_, String>(0)),
+            None => crate::notes::block(&*tx, row.team, row.started_by).await?,
+        };
         tx.execute(
             "INSERT INTO threads (id, team_id, machine_id, started_by, title, model, token_budget,
                                   profile_digest, mode, workdir, verify, parent_thread_id, depth,
@@ -867,7 +888,7 @@ impl Threads {
                 &row.title,
                 &row.model,
                 &row.token_budget,
-                &profile_digest(row.origin.preamble.as_deref()),
+                &profile_digest(row.origin.preamble.as_deref(), notes.as_deref()),
                 &row.mode,
                 &row.workdir,
                 &row.verify,
@@ -885,6 +906,13 @@ impl Threads {
         .await?;
         if let Some(handover) = &handover {
             successors::copy_memory(&*tx, handover.from, row.id).await?;
+        }
+        if let Some(notes) = &notes {
+            tx.execute(
+                "INSERT INTO thread_notes (thread_id, text) VALUES ($1, $2)",
+                &[&row.id, notes],
+            )
+            .await?;
         }
         let mut payload = json!({
             "title": row.title, "model": row.model, "provider": provider, "provider_binding": binding_json, "mode": row.mode, "token_budget": row.token_budget,
@@ -905,6 +933,10 @@ impl Threads {
         }
         if let Some(handover) = &handover {
             payload["predecessor"] = handover.record();
+        }
+        // The notes' digest, never their text: a person's notes are theirs.
+        if let Some(notes) = &notes {
+            payload["notes_sha256"] = json!(hex(&Sha256::digest(notes.as_bytes())));
         }
         let created = insert_event(&*tx, row.id, actor, "thread.created", payload).await?;
         let owner = self.claim(&*tx, row.id).await?;
