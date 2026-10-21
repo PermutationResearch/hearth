@@ -18,7 +18,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio_postgres::GenericClient;
 use uuid::Uuid;
@@ -65,7 +65,8 @@ fn walk(matcher: &Matcher, value: &Value, counts: &mut Counts) -> Value {
 }
 
 /// Items of one table.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct TableCounts {
     pub scanned: u64,
     pub skipped: u64,
@@ -73,7 +74,8 @@ pub struct TableCounts {
 }
 
 /// What a scan did. Counts and opaque ids only, never text.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Report {
     /// Per table (`thread_events` or a store).
     pub tables: BTreeMap<String, TableCounts>,
@@ -101,6 +103,9 @@ pub struct Report {
     pub deferred: u64,
     /// Items the database refused (a uniqueness or length limit), per table.
     pub refused: BTreeMap<String, u64>,
+    /// The scan stopped at its fence: its run was paused, cancelled or
+    /// replaced, or its profile retired. Nothing after that was written.
+    pub fenced: bool,
 }
 
 impl Report {
@@ -122,6 +127,54 @@ impl Report {
     pub fn wrote(&self) -> bool {
         self.redacted() > 0 || self.receipts > 0
     }
+
+    /// Add what `other` did.
+    pub fn add(&mut self, other: &Report) {
+        for (table, counts) in &other.tables {
+            let into = self.table(table);
+            into.scanned += counts.scanned;
+            into.skipped += counts.skipped;
+            into.redacted += counts.redacted;
+        }
+        add(&mut self.findings, &other.findings);
+        self.receipts += other.receipts;
+        self.cut += other.cut;
+        self.memory_unmatched += other.memory_unmatched;
+        add(&mut self.memory_only, &other.memory_only);
+        self.summaries_redigested += other.summaries_redigested;
+        self.stale += other.stale;
+        self.busy.extend(other.busy.iter().copied());
+        self.deferred += other.deferred;
+        add(&mut self.refused, &other.refused);
+        self.fenced |= other.fenced;
+    }
+}
+
+/// The run a scan writes for, as a worker claimed it: each write goes
+/// through only while the run is in one of `states` at `generation` and its
+/// profile is published. The check and the write are one statement that
+/// holds both rows (`FOR SHARE`), so a pause, cancel or retire waits for a
+/// write in progress and stops every later one (`Report::fenced`).
+#[derive(Clone, Copy, Debug)]
+pub struct Fence {
+    pub run: Uuid,
+    pub generation: i32,
+    pub states: &'static [&'static str],
+}
+
+impl Fence {
+    /// The fence as a `WITH fence AS (...)` query taking its run, generation
+    /// and states as parameters `$n`, `$n+1` and `$n+2`.
+    pub(crate) fn sql(first: usize) -> String {
+        format!(
+            "SELECT 1 FROM redaction_runs r JOIN redaction_profiles p ON p.id = r.profile_id
+              WHERE r.id = ${first} AND r.generation = ${} AND r.state = ANY(${})
+                AND p.status = 'published'
+                FOR SHARE OF r, p",
+            first + 1,
+            first + 2
+        )
+    }
 }
 
 fn published(profile: &Profile) -> Result<()> {
@@ -136,19 +189,25 @@ fn published(profile: &Profile) -> Result<()> {
 
 /// Scan `thread` with every thread its memory passes through: their journals
 /// and memory together, then each one's other stores. A thread that is
-/// running, or waiting for an approval, is left for later (`busy`).
+/// running, or waiting for an approval, is left for later (`busy`). With a
+/// fence, the scan stops at the first write it refuses (`fenced`).
 pub async fn scan_thread(
     client: &mut tokio_postgres::Client,
     profile: &Profile,
     matcher: &Matcher,
     run: Uuid,
+    fence: Option<&Fence>,
     thread: Uuid,
 ) -> Result<Report> {
     published(profile)?;
     let mut report = Report::default();
     let chain =
-        crate::threads::redact_chain(client, profile.id, matcher, run, thread, &mut report).await?;
+        crate::threads::redact_chain(client, profile.id, matcher, run, fence, thread, &mut report)
+            .await?;
     for id in chain {
+        if report.fenced {
+            break;
+        }
         if report.busy.contains(&id) {
             continue;
         }
@@ -163,10 +222,14 @@ pub async fn scan_thread(
                 profile.id,
                 matcher,
                 run,
+                fence,
                 items,
                 &mut report,
             )
             .await?;
+            if report.fenced {
+                break;
+            }
         }
     }
     Ok(report)
@@ -175,12 +238,15 @@ pub async fn scan_thread(
 /// Scan up to `limit` items of `table` after `after` (a key a previous page
 /// returned). Returns the report and the key to continue after, if any item
 /// was read. The memory stores are scanned only with their journal
-/// ([`scan_thread`]).
+/// ([`scan_thread`]). With a fence, the page stops at the first write it
+/// refuses (`fenced`).
+#[allow(clippy::too_many_arguments)]
 pub async fn scan_store(
     client: &impl GenericClient,
     profile: &Profile,
     matcher: &Matcher,
     run: Uuid,
+    fence: Option<&Fence>,
     table: &str,
     after: Option<&Value>,
     limit: i64,
@@ -196,18 +262,30 @@ pub async fn scan_store(
     let items = stores::page(client, store, profile.id, after, limit).await?;
     let next = items.last().map(|item| item.key.clone());
     let mut report = Report::default();
-    scan_items(client, store, profile.id, matcher, run, items, &mut report).await?;
+    scan_items(
+        client,
+        store,
+        profile.id,
+        matcher,
+        run,
+        fence,
+        items,
+        &mut report,
+    )
+    .await?;
     Ok((report, next))
 }
 
 /// Scan each item and write what changed, one item at a time: each write is
 /// its own short transaction.
+#[allow(clippy::too_many_arguments)]
 async fn scan_items(
     client: &impl GenericClient,
     store: &Store,
     profile: Uuid,
     matcher: &Matcher,
     run: Uuid,
+    fence: Option<&Fence>,
     items: Vec<Item>,
     report: &mut Report,
 ) -> Result<()> {
@@ -229,6 +307,7 @@ async fn scan_items(
                 &content,
                 profile,
                 run,
+                fence,
                 &found,
             )
             .await?
@@ -248,6 +327,10 @@ async fn scan_items(
             Written::Stale => report.stale += 1,
             Written::Busy => report.deferred += 1,
             Written::Refused(_) => *report.refused.entry(store.table.to_owned()).or_insert(0) += 1,
+            Written::Fenced => {
+                report.fenced = true;
+                return Ok(());
+            }
         }
     }
     Ok(())

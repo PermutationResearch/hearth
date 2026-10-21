@@ -22,7 +22,7 @@
 use super::memory_check::{Redactions, Stored, implied_entries, matches, stored_log};
 use super::*;
 use crate::redaction::rules::Matcher;
-use crate::redaction::scan::{self as scan, Report};
+use crate::redaction::scan::{self as scan, Fence, Report};
 use crate::redaction::stores::{self, Written};
 
 /// Why the transaction was given up: the scan is done again later.
@@ -136,12 +136,15 @@ struct Event {
 /// Redact the journals and memory of every thread `thread`'s memory passes
 /// through, in one transaction. Returns those threads. A running thread (or
 /// one waiting for an approval) leaves all of them for later (`busy`); a
-/// change made meanwhile leaves them for the next scan (`stale`).
+/// change made meanwhile leaves them for the next scan (`stale`). With a
+/// fence, the transaction holds it from its start, or writes nothing
+/// (`fenced`).
 pub(crate) async fn redact_chain(
     client: &mut tokio_postgres::Client,
     profile: Uuid,
     matcher: &Matcher,
     run: Uuid,
+    fence: Option<&Fence>,
     thread: Uuid,
     report: &mut Report,
 ) -> Result<Vec<Uuid>> {
@@ -195,6 +198,20 @@ pub(crate) async fn redact_chain(
     }
 
     let tx = client.transaction().await?;
+    // The fence first: a pause, cancel or retire waits for this transaction
+    // to end, and one that came first refuses it.
+    if let Some(fence) = fence
+        && tx
+            .query_opt(
+                &Fence::sql(1),
+                &[&fence.run, &fence.generation, &fence.states],
+            )
+            .await?
+            .is_none()
+    {
+        report.fenced = true;
+        return Ok(chain);
+    }
     lock_ancestries(&tx, &chain).await?;
     let waiting = busy(&tx, &chain).await?;
     if !waiting.is_empty() {
@@ -231,25 +248,10 @@ pub(crate) async fn redact_chain(
         }
         None => {
             tx.commit().await?;
-            merge(report, local);
+            report.add(&local);
         }
     }
     Ok(chain)
-}
-
-fn merge(report: &mut Report, local: Report) {
-    for (table, counts) in local.tables {
-        let into = report.table(&table);
-        into.scanned += counts.scanned;
-        into.skipped += counts.skipped;
-        into.redacted += counts.redacted;
-    }
-    scan::add(&mut report.findings, &local.findings);
-    report.receipts += local.receipts;
-    report.cut += local.cut;
-    report.memory_unmatched += local.memory_unmatched;
-    scan::add(&mut report.memory_only, &local.memory_only);
-    report.summaries_redigested += local.summaries_redigested;
 }
 
 /// Apply the journal's changes and record what was scanned.
@@ -456,6 +458,8 @@ async fn write(
         content,
         profile,
         run,
+        // The transaction already holds the fence.
+        None,
         found,
     )
     .await?
@@ -478,5 +482,8 @@ async fn write(
                 .unwrap_or_default(),
         ))),
         Written::Refused(why) => Err(Error::Internal(format!("{table}: {why}"))),
+        Written::Fenced => Err(Error::Internal(format!(
+            "{table}: a write without a fence was fenced"
+        ))),
     }
 }

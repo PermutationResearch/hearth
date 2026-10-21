@@ -641,6 +641,43 @@ async fn serve(config: &Config) -> Result<()> {
             }
         }
     }));
+    // Historical redaction (slice 4): workers take shards of runs, and a
+    // sweep scans the threads they left for later.
+    let redaction = std::sync::Arc::new(hearth_control::redaction::runs::Runner::new(
+        pool.clone(),
+        format!("{}:redaction", app.threads.instance()),
+        config.redaction.clone(),
+    ));
+    if config.redaction.workers > 0 {
+        let poll = std::time::Duration::from_secs(config.redaction.poll_secs);
+        for _ in 0..config.redaction.workers {
+            let worker = redaction.clone();
+            loops.push(tokio::spawn(async move {
+                loop {
+                    match worker.tick().await {
+                        Ok(hearth_control::redaction::runs::Tick::Idle) => {
+                            tokio::time::sleep(poll).await
+                        }
+                        Ok(_) => {}
+                        Err(e) => {
+                            eprintln!("hearth-control: redaction: {e}");
+                            tokio::time::sleep(poll).await;
+                        }
+                    }
+                }
+            }));
+        }
+        let sweeper = redaction.clone();
+        let every = std::time::Duration::from_secs(config.redaction.sweep_secs);
+        loops.push(tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(every).await;
+                if let Err(e) = sweeper.sweep().await {
+                    eprintln!("hearth-control: redaction sweep: {e}");
+                }
+            }
+        }));
+    }
     let listener = tokio::net::TcpListener::bind(config.listen).await?;
     println!(
         "hearth-control listening on {} as {public_url} (instance {})",
@@ -661,6 +698,11 @@ async fn serve(config: &Config) -> Result<()> {
             Ok(n) if n > 0 => println!("handed {n} running thread(s) to other instances"),
             Ok(_) => {}
             Err(e) => eprintln!("hearth-control: releasing thread leases: {e}"),
+        }
+        match redaction.release().await {
+            Ok(n) if n > 0 => println!("handed {n} redaction shard(s) to other instances"),
+            Ok(_) => {}
+            Err(e) => eprintln!("hearth-control: releasing redaction shards: {e}"),
         }
         let _ = stopping_tx.send(true);
     };

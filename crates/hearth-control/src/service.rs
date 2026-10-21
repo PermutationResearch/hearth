@@ -3162,6 +3162,32 @@ impl<R: HostRpc> Control<R> {
             ),
             "outcome",
         );
+        gauge(
+            "hearth_redaction_runs",
+            "Historical redaction runs by state.",
+            grouped(
+                client
+                    .query(
+                        "SELECT state, count(*) FROM redaction_runs GROUP BY state ORDER BY state",
+                        &[],
+                    )
+                    .await?,
+            ),
+            "state",
+        );
+        let waiting: i64 = client
+            .query_one(
+                "SELECT count(*) FROM redaction_deferred WHERE swept_at IS NULL",
+                &[],
+            )
+            .await?
+            .get(0);
+        gauge(
+            "hearth_redaction_threads_waiting",
+            "Threads a redaction run left for later, not yet swept.",
+            vec![(None, waiting as f64)],
+            "",
+        );
         Ok(out)
     }
 }

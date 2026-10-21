@@ -82,6 +82,7 @@ async fn scan_thread(w: &World, profile: &(Profile, Matcher), id: &str) -> Repor
         &profile.0,
         &profile.1,
         Uuid::new_v4(),
+        None,
         id.parse().unwrap(),
     )
     .await
@@ -101,6 +102,7 @@ async fn scan_stores(w: &World, profile: &(Profile, Matcher)) -> Vec<Report> {
                 &profile.0,
                 &profile.1,
                 run,
+                None,
                 store.table,
                 after.as_ref(),
                 2,

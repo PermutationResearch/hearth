@@ -12,9 +12,16 @@
 //! Slice 3: the stores besides the journal ([`stores`]), each redacted only
 //! through `redact_stored` (migration 37), and the scanner ([`scan`]) that
 //! redacts a thread's journal and memory together, then its other stores.
+//!
+//! Slice 4: runs of a profile over everything stored, cut into shards that
+//! leased workers in every control plane do ([`runs`], migration 39).
+//!
+//! Slice 5: what the admin API serves ([`admin`]).
 
+pub mod admin;
 pub mod profiles;
 pub mod rules;
+pub mod runs;
 pub mod scan;
 pub mod stores;
 

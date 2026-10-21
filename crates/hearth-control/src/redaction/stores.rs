@@ -8,7 +8,7 @@ use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
 use super::rules::Matcher;
-use super::scan::{Counts, redact_json};
+use super::scan::{Counts, Fence, redact_json};
 use crate::{Error, Result};
 
 /// A column a redaction may change.
@@ -379,9 +379,12 @@ pub enum Written {
     Busy,
     /// The database refused the new content: a uniqueness or length limit.
     Refused(String),
+    /// The write's fence refused it: nothing was written.
+    Fenced,
 }
 
-/// Redact one item through `redact_stored()`.
+/// Redact one item through `redact_stored()`. With a fence, the fence and
+/// the write are one statement: the write happens only if the fence holds.
 #[allow(clippy::too_many_arguments)]
 pub async fn write(
     client: &impl GenericClient,
@@ -391,26 +394,47 @@ pub async fn write(
     content: &Value,
     profile: Uuid,
     run: Uuid,
+    fence: Option<&Fence>,
     findings: &Counts,
 ) -> Result<Written> {
     let findings = serde_json::to_value(findings)
         .map_err(|e| Error::Internal(format!("redaction findings: {e}")))?;
-    let row = client
-        .query_one(
-            "SELECT redact_stored($1, $2, $3, $4, $5, $6, $7)",
-            &[
-                &table,
-                key,
-                &expected.as_slice(),
-                content,
-                &profile,
-                &run,
-                &findings,
-            ],
-        )
-        .await;
+    let expected = expected.as_slice();
+    let row = match fence {
+        None => {
+            client
+                .query_opt(
+                    "SELECT redact_stored($1, $2, $3, $4, $5, $6, $7)",
+                    &[&table, key, &expected, content, &profile, &run, &findings],
+                )
+                .await
+        }
+        Some(fence) => {
+            client
+                .query_opt(
+                    &format!(
+                        "WITH fence AS ({}) SELECT redact_stored($1, $2, $3, $4, $5, $6, $7) FROM fence",
+                        Fence::sql(8)
+                    ),
+                    &[
+                        &table,
+                        key,
+                        &expected,
+                        content,
+                        &profile,
+                        &run,
+                        &findings,
+                        &fence.run,
+                        &fence.generation,
+                        &fence.states,
+                    ],
+                )
+                .await
+        }
+    };
     let row = match row {
-        Ok(row) => row,
+        Ok(Some(row)) => row,
+        Ok(None) => return Ok(Written::Fenced),
         Err(e) => {
             use tokio_postgres::error::SqlState;
             return match e.as_db_error() {

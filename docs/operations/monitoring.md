@@ -27,6 +27,8 @@ The thresholds are starting points, not measured values.
 | `hearth_oldest_waiting_approval_seconds` | age of the oldest of those |
 | `hearth_model_calls_open` | model calls started and not finished |
 | `hearth_model_calls{outcome}` | model calls by outcome since the database was created |
+| `hearth_redaction_runs{state}` | historical redaction runs by state ([plan](../plans/historical-redaction.md)) |
+| `hearth_redaction_threads_waiting` | threads a redaction run left for later because they were busy, not yet swept |
 | `hearth_schema_version` | the applied database schema version |
 
 Every value is read from PostgreSQL when scraped, so any instance gives the

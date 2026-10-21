@@ -343,6 +343,7 @@ async fn a_redacted_secret_is_not_found_and_its_marker_is() {
         &profile,
         &matcher,
         Uuid::new_v4(),
+        None,
         target.parse().unwrap(),
     )
     .await

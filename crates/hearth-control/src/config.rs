@@ -102,6 +102,10 @@ pub struct Config {
     /// `docs/operations/placement-and-quotas.md`).
     #[serde(default)]
     pub placement: crate::placement::Policy,
+    /// Historical redaction's workers (`[redaction]`; see
+    /// `docs/plans/historical-redaction.md`).
+    #[serde(default)]
+    pub redaction: crate::redaction::runs::Settings,
     /// How long a thread's run is leased to this control plane before
     /// another may take it over (renewed while it runs).
     #[serde(default = "default_thread_lease")]
@@ -186,6 +190,7 @@ impl Config {
         let config: Config = toml::from_str(&text)
             .map_err(|e| Error::Invalid(format!("{}: {e}", path.display())))?;
         config.placement.validate()?;
+        config.redaction.validate()?;
         Ok(config)
     }
 

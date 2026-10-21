@@ -31,7 +31,7 @@ pub struct Profile {
     pub status: String,
 }
 
-fn may_manage(who: &Principal) -> Result<()> {
+pub(crate) fn may_manage(who: &Principal) -> Result<()> {
     match who {
         Principal::LocalAdmin
         | Principal::User {
@@ -222,8 +222,10 @@ async fn advance(
 }
 
 /// Publish a draft: from now on runs may apply it, and it never changes.
+/// Publishing queues a run of it (`redaction_runs`); pass a transaction to
+/// do both or neither.
 pub async fn publish(client: &impl GenericClient, who: &Principal, id: Uuid) -> Result<Profile> {
-    advance(
+    let published = advance(
         client,
         who,
         id,
@@ -231,7 +233,9 @@ pub async fn publish(client: &impl GenericClient, who: &Principal, id: Uuid) -> 
         "published",
         "redaction.profile.published",
     )
-    .await
+    .await?;
+    super::runs::enqueue(client, who, id).await?;
+    Ok(published)
 }
 
 /// Retire a published profile: no new run applies it.
