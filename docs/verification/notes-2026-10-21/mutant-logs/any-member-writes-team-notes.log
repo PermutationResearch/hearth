@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 20.48s
+     Running tests/notes.rs (/home/cno.guest/hearth-target/release/deps/notes-96c290a043fb3786)
+
+running 1 test
+test team_admins_write_team_notes_and_each_person_only_their_own ... FAILED
+
+failures:
+
+---- team_admins_write_team_notes_and_each_person_only_their_own stdout ----
+
+thread 'team_admins_write_team_notes_and_each_person_only_their_own' (60094) panicked at crates/hearth-control/tests/notes.rs:272:5:
+assertion `left == right` failed: {"cap":2200,"kind":"team","notes":[{"created_at_unix":1792623038,"created_by":"alice","id":1,"text":"A member's note."}],"used":16}
+  left: 201
+ right: 403
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    team_admins_write_team_notes_and_each_person_only_their_own
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.63s
+
+error: test failed, to rerun pass `-p hearth-control --test notes`

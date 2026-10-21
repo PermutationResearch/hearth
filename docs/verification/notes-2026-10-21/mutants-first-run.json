@@ -1,0 +1,93 @@
+[
+ {
+  "mutant": "no-cap",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 1.00s"
+ },
+ {
+  "mutant": "cap-without-lock",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 1.01s"
+ },
+ {
+  "mutant": "any-member-writes-team-notes",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.63s"
+ },
+ {
+  "mutant": "remove-anyones-note",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.63s"
+ },
+ {
+  "mutant": "person-notes-by-team",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.69s"
+ },
+ {
+  "mutant": "notes-per-call",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.71s"
+ },
+ {
+  "mutant": "subagent-renders-fresh",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 1.04s"
+ },
+ {
+  "mutant": "digest-without-notes",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.80s"
+ },
+ {
+  "mutant": "journal-holds-text",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.77s"
+ },
+ {
+  "mutant": "notes-editable",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.81s"
+ },
+ {
+  "mutant": "thread-blocks-not-scanned",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.74s"
+ },
+ {
+  "mutant": "audit-holds-text",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 1.11s"
+ },
+ {
+  "mutant": "members-get-write-controls",
+  "exit": 1,
+  "timed_out": false,
+  "red_at_expected": false,
+  "result": "Tests  1 failed | 6 passed (7)"
+ }
+]

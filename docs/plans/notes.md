@@ -1,6 +1,6 @@
 # Curated notes, always in the prompt
 
-**Status:** plan, 2026-10-21. Not built.
+**Status:** plan, 2026-10-21. Phase 1 built 2026-10-21 ([as built](#as-built-phase-1-2026-10-21)); phases 2 and 3 are not.
 
 **Why.** Hermes feels as if it learns from corrections because of two small
 files it keeps in every session's prompt. One holds notes about the work, the
@@ -157,9 +157,52 @@ This is that tier.
 ## Phases
 
 1. **Storage, the cap, the block, the API and the console.** People curate
-   their own notes. Buildable now.
+   their own notes. Built 2026-10-21 (below).
 2. **The `note` tool and proposals,** with inbox notifications.
 3. **The `hold` gate,** once the eval harness has verdicts (its phase 2).
+
+## As built (phase 1, 2026-10-21)
+
+Evidence: [notes-2026-10-21](../verification/notes-2026-10-21/README.md).
+
+- **Storage, [migration 41](../../crates/hearth-control/migrations/0041_notes.sql).**
+  - **`notes`.** One row per entry: kind, team or person, text, who added
+    it and when, who removed it and when.
+    - Removing an entry is the only change it allows, and only once. Rows
+      are never deleted.
+    - An entry is one line of 1–300 characters with no control
+      characters, so it cannot pass itself off as a header of the block.
+  - **The cap.** A trigger takes a per-owner advisory lock and refuses an
+    insert past the cap. Two entries added at once cannot both slip in.
+  - **`thread_notes`.** It holds the thread id and the block's text, with
+    no SHA-256 column. The digest is in the thread's `thread.created`
+    event (`notes_sha256`), which never holds the text.
+  - **Not built yet:** `accepted_by` and `note_proposals`. Phase 1 has no
+    proposals: people write their own notes, and team admins write the
+    team's.
+- **The block.**
+  - The person's header does not name them ("the person you act for"), so
+    the prefix does not change when their name does.
+  - It goes before a teammate's preamble: team notes are shared by every
+    thread of the team, so more of the prefix is common.
+  - A subagent copies its parent's row. Every other thread, a successor
+    included, gets the notes as they are when it starts.
+  - The block is not served with the thread (`#[serde(skip)]`).
+- **Authorization.**
+  - Team notes: members read them; team admins and owners add and remove
+    them (`Action::ManageNotes`, audited as `team.notes`).
+  - Person notes: only their owner reads or writes them, audited as
+    `notes.person`.
+  - The audit records the entry's id and length, never its text.
+- **API.** `GET`/`POST /api/v1/teams/{team}/notes`,
+  `DELETE /api/v1/teams/{team}/notes/{id}`, and the same under
+  `/api/v1/me/notes`. A write past the cap is a 409 that says to remove
+  an entry first.
+- **Console.** Notes in the team navigation and Your notes under Account.
+  Each list shows its characters used of the cap, and only those who may
+  write see the add and remove controls.
+- **Redaction.** Both tables are in `redaction_stores` and
+  `redaction::stores::STORES`. `thread_notes` is scanned with its thread.
 
 ## Open
 

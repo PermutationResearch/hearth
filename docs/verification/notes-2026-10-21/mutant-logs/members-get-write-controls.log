@@ -1,0 +1,48 @@
+
+ RUN  v5.0.5 /home/cno.guest/hearth/web/console
+
+ ❯ tests/notes.test.tsx (7 tests | 1 failed) 415ms
+   ❯ team notes (4)
+     × shows a member the notes and the cap used, with nothing to change 104ms
+     ✓ lets a team admin add a note and remove one 117ms
+     ✓ shows the server's refusal 64ms
+     ✓ is in the team navigation 28ms
+   ✓ your notes (1)
+     ✓ lists and adds your own 101ms
+   ✓ entryProblem (2)
+     ✓ accepts an entry that fits 0ms
+     ✓ refuses a second line, an entry too long, and one over the cap 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/notes.test.tsx > team notes > shows a member the notes and the cap used, with nothing to change
+AssertionError: expected <button type="button" …(2)></button> to be null
+
+- Expected:
+null
+
++ Received:
+<button
+  aria-label="Remove note: Run make check before saying a change is done."
+  class="secondary"
+  type="button"
+>
+  Remove
+</button>
+
+ ❯ tests/notes.test.tsx:84:68
+     82|     expect(await screen.findByText("Run make check before saying a cha…
+     83|     expect(screen.getByText("46 of 2,200 characters")).toBeTruthy();
+     84|     expect(screen.queryByRole("button", { name: /^Remove note/ })).toB…
+       |                                                                    ^
+     85|     expect(screen.queryByRole("heading", { name: "Add a note" })).toBe…
+     86|     expect(screen.getByText(/Team admins write them\./)).toBeTruthy();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  22:54:28
+   Duration  1.37s (environment 36%, tests 32%, import 24%, transform 8%)
+

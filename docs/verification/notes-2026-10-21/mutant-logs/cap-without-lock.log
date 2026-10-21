@@ -1,0 +1,22 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 18.70s
+     Running tests/notes.rs (/home/cno.guest/hearth-target/release/deps/notes-96c290a043fb3786)
+
+running 1 test
+test two_entries_added_at_once_cannot_both_fit ... FAILED
+
+failures:
+
+---- two_entries_added_at_once_cannot_both_fit stdout ----
+
+thread 'two_entries_added_at_once_cannot_both_fit' (59996) panicked at crates/hearth-control/tests/notes.rs:253:5:
+the second waits for the first
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    two_entries_added_at_once_cannot_both_fit
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 1.01s
+
+error: test failed, to rerun pass `-p hearth-control --test notes`

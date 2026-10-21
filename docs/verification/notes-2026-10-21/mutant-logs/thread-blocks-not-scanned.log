@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 19.00s
+     Running tests/notes.rs (/home/cno.guest/hearth-target/release/deps/notes-96c290a043fb3786)
+
+running 1 test
+test a_scan_redacts_notes_and_the_blocks_threads_started_with ... FAILED
+
+failures:
+
+---- a_scan_redacts_notes_and_the_blocks_threads_started_with stdout ----
+
+thread 'a_scan_redacts_notes_and_the_blocks_threads_started_with' (60871) panicked at crates/hearth-control/tests/notes.rs:499:9:
+assertion `left == right` failed: thread_notes still holds the secret
+  left: 1
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_scan_redacts_notes_and_the_blocks_threads_started_with
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.74s
+
+error: test failed, to rerun pass `-p hearth-control --test notes`

@@ -1,0 +1,22 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 16.34s
+     Running tests/notes.rs (/home/cno.guest/hearth-target/release/deps/notes-96c290a043fb3786)
+
+running 1 test
+test a_note_never_changes_and_is_never_deleted ... FAILED
+
+failures:
+
+---- a_note_never_changes_and_is_never_deleted stdout ----
+
+thread 'a_note_never_changes_and_is_never_deleted' (60775) panicked at crates/hearth-control/tests/notes.rs:413:9:
+UPDATE notes SET text = 'Changed.' WHERE id = $1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_note_never_changes_and_is_never_deleted
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.81s
+
+error: test failed, to rerun pass `-p hearth-control --test notes`

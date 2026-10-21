@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 16.38s
+     Running tests/notes.rs (/home/cno.guest/hearth-target/release/deps/notes-96c290a043fb3786)
+
+running 1 test
+test the_profile_digest_and_the_journal_cover_the_block ... FAILED
+
+failures:
+
+---- the_profile_digest_and_the_journal_cover_the_block stdout ----
+
+thread 'the_profile_digest_and_the_journal_cover_the_block' (60674) panicked at crates/hearth-control/tests/notes.rs:392:5:
+assertion `left == right` failed: {"mode":"auto","model":"chat","notes_sha256":"Notes about how the person you act for likes to work (they wrote them; they may be out of date):\n- Alice wants short answers.","provider":"builtin","provider_binding":{"digest":"sha256:9a0425bed84e9ac5bf1215a69699b38b2f37c687adc268384545140f6a9f44a0","snapshot":{"descriptor":{"adapter_version":null,"artifact":{"kind":"embedded","version":"0.1.0"},"configuration_schema":"hearth-provider-config-v1:no-user-launch-configuration","deployment":{"state":"available"},"display_name":"Hearth","execution":"builtin","id":"builtin","last_successful_probe":null,"model_apis":["openai_responses","openai_chat_completions","anthropic_messages"],"platforms":[{"architecture":"aarch64","os":"linux"},{"architecture":"x86_64","os":"linux"}],"policy_profile_digest":"sha256:3b281264065758c273024df0fd5e184283538b7f43d4fbf5ddeefc78de1df2d5","protocol_version":null,"qualified_capabilities":["text_prompt","stream_text","tool_lifecycle","permission_requests","file_read","file_write","terminal","cancel","model_selection"],"vendor_version":null},"effective_capabilities":["text_prompt","stream_text","tool_lifecycle","permission_requests","file_read","file_write","terminal","cancel","model_selection"],"model_api":"openai_chat_completions","model_route":"chat","platform":{"architecture":"aarch64","os":"linux"},"policy":{"allowed":["text_prompt","stream_text","tool_lifecycle","permission_requests","file_read","file_write","terminal","cancel","load_session","native_checkpoint","model_selection","config_options"],"revision":"hearth-thread-policy-v1"},"registry_version":1,"version":1}},"title":"hello","token_budget":null,"verify":null,"workdir":"/tmp/hearth-control-test-60673-2/work"}
+  left: String("Notes about how the person you act for likes to work (they wrote them; they may be out of date):\n- Alice wants short answers.")
+ right: "a5b2d7bea313455131f7c334b2a1f4cc2a5a2be387392fde4b941066ba349be0"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    the_profile_digest_and_the_journal_cover_the_block
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.77s
+
+error: test failed, to rerun pass `-p hearth-control --test notes`
