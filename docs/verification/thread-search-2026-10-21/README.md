@@ -34,7 +34,7 @@ red proofs hold this (`search-finds-itself`, `results-searched`).
 ## Tests
 
 These ran in the Lima VM `fcnest` through `scripts/lima-dev.sh`, against
-PostgreSQL 17 in the VM.
+PostgreSQL 16.15 in the VM.
 
 | Run | Result |
 |---|---|
