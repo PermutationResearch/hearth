@@ -211,6 +211,7 @@ pub struct FakeRpc {
     host: Mutex<Host<FakeSys>>,
     calls: Mutex<Vec<Value>>,
     fail_next: Mutex<Option<String>>,
+    reply_next: Mutex<Option<Value>>,
     /// Where `connect` (the host's vsock relay) leads, when set.
     relay_to: Mutex<Option<std::net::SocketAddr>>,
     _dir: TempDir,
@@ -252,6 +253,7 @@ impl FakeRpc {
             host: Mutex::new(host),
             calls: Mutex::new(Vec::new()),
             fail_next: Mutex::new(None),
+            reply_next: Mutex::new(None),
             relay_to: Mutex::new(None),
             _dir: dir,
         }
@@ -272,6 +274,12 @@ impl FakeRpc {
         self.calls.lock().unwrap().clear();
     }
 
+    /// The next call answers `reply` instead of what the host would: a host
+    /// that misbehaves.
+    pub fn reply_next(&self, reply: Value) {
+        *self.reply_next.lock().unwrap() = Some(reply);
+    }
+
     pub fn fail_next(&self, error: &str) {
         *self.fail_next.lock().unwrap() = Some(error.to_string());
     }
@@ -282,6 +290,12 @@ impl FakeRpc {
         if let hearth_host::model::Power::Running { pid } = host.show(host_name).unwrap().power {
             host.sys().kill_process(pid);
         }
+    }
+
+    /// The in-process host itself, for a test to act on it as its operator
+    /// would (stage and materialize an artifact, say).
+    pub fn host(&self) -> std::sync::MutexGuard<'_, Host<FakeSys>> {
+        self.host.lock().unwrap()
     }
 
     pub fn host_machines(&self) -> Vec<String> {
@@ -318,6 +332,9 @@ impl HostRpc for FakeRpc {
 
     async fn call(&self, _host: &registry::Host, request: &Value) -> Result<Value> {
         self.calls.lock().unwrap().push(request.clone());
+        if let Some(reply) = self.reply_next.lock().unwrap().take() {
+            return Ok(reply);
+        }
         if let Some(error) = self.fail_next.lock().unwrap().take() {
             return Err(Error::Host(error));
         }

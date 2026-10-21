@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use common::TempDir;
 use hearth_host::artifact::Receipt;
-use hearth_host::host::{Host, HostConfig, Recovery, RootfsSource};
+use hearth_host::host::{CreateRequest, Host, HostConfig, Recovery, RootfsSource};
 use hearth_host::sys::{FakeSys, Sys};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -683,4 +683,74 @@ fn unstage_removes_a_staged_artifact_but_not_one_being_imported() {
     assert!(!host.layout().staged(&other).exists());
     let err = host.unstage(&other).unwrap_err();
     assert!(err.message().contains("is not staged"), "{err}");
+}
+
+/// A materialized image is private: a machine is made from it only by a
+/// request naming its artifact, and to any other it does not exist. The
+/// receipt is served over RPC for the control plane to record.
+#[test]
+fn a_materialized_image_is_used_only_by_naming_its_artifact() {
+    let tmp = TempDir::new();
+    let host = host(&tmp);
+    let (id, receipt) = materialized(&host, &tmp, "nixos");
+    assert_eq!(receipt.image.artifact.as_deref(), Some(id.as_str()));
+    let operator = tmp.0.join("operator-kernel");
+    fs::write(&operator, elf(X86_64)).unwrap();
+    absent(&host, "ubuntu");
+    let public = host
+        .image_import(
+            "ubuntu",
+            "ubuntu",
+            &operator,
+            &RootfsSource::Squashfs(tmp.0.join("x")),
+            2,
+        )
+        .unwrap();
+    assert_eq!(public.artifact, None, "an operator's import is public");
+
+    let create = |name: &str, image: &str, artifact: Option<&str>| {
+        host.sys().fail_next(
+            &format!("zfs list -H -o name tank/machines/{name}"),
+            "dataset does not exist",
+            1,
+        );
+        host.create(&CreateRequest {
+            name: name.into(),
+            image: image.into(),
+            vcpus: 1,
+            mem_mib: 512,
+            disk_gib: None,
+            cert_access: None,
+            artifact: artifact.map(str::to_string),
+        })
+    };
+    let missing = create("m0", "never-imported", None).unwrap_err();
+    for (name, artifact) in [("m1", None), ("m2", Some("0".repeat(32)))] {
+        let err = create(name, "nixos", artifact.as_deref()).unwrap_err();
+        assert_eq!(
+            err.message().replace("nixos", "never-imported"),
+            missing.message(),
+            "{name}: refused exactly as a missing image"
+        );
+    }
+    let err = create("m3", "ubuntu", Some(&id)).unwrap_err();
+    assert!(err.message().contains("no image named ubuntu"), "{err}");
+    assert_eq!(create("m4", "nixos", Some(&id)).unwrap().image, "nixos");
+    assert_eq!(create("m5", "ubuntu", None).unwrap().image, "ubuntu");
+
+    let reply: Value = serde_json::from_str(&hearth_host::rpc::handle_json(
+        &host,
+        &json!({"op": "receipt", "artifact": id}).to_string(),
+    ))
+    .unwrap();
+    assert_eq!(reply["result"], serde_json::to_value(&receipt).unwrap());
+    let images: Value =
+        serde_json::from_str(&hearth_host::rpc::handle_json(&host, r#"{"op":"images"}"#)).unwrap();
+    let artifacts: Vec<&Value> = images["result"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| &i["artifact"])
+        .collect();
+    assert_eq!(artifacts, vec![&json!(id), &Value::Null], "nixos, ubuntu");
 }

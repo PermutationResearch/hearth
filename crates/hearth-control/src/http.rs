@@ -182,6 +182,14 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             delete(revoke_warfare_key::<R, P>),
         )
         .route("/api/v1/images", get(images::<R, P>))
+        .route(
+            "/api/v1/teams/{team}/templates",
+            get(list_templates::<R, P>).post(create_template::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/templates/{template}/hosts/{host}",
+            put(add_template_host::<R, P>),
+        )
         .route("/api/v1/teams/{team}/audit", get(audit::<R, P>))
         .route(
             "/api/v1/teams/{team}/machines",
@@ -763,7 +771,12 @@ async fn list_machines<R: HostRpc, P: IdentityProvider>(
 #[serde(deny_unknown_fields)]
 struct CreateMachine {
     name: String,
-    image: String,
+    /// A public base image, by name; or else
+    #[serde(default)]
+    image: Option<String>,
+    /// one of the team's templates, by name.
+    #[serde(default)]
+    template: Option<String>,
     #[serde(default = "default_vcpus")]
     vcpus: u8,
     #[serde(default = "default_mem")]
@@ -790,16 +803,79 @@ async fn create_machine<R: HostRpc, P: IdentityProvider>(
     Json(req): Json<CreateMachine>,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
     let who = principal(&app, &headers).await?;
-    let spec = NewMachine {
+    let mut spec = NewMachine {
         name: req.name,
-        image: req.image,
+        image: String::new(),
         vcpus: req.vcpus,
         mem_mib: req.mem_mib,
         disk_gib: req.disk_gib,
         region: req.region,
     };
-    let machine = app.control.create_machine(&who, &team, &spec).await?;
+    let machine = match (req.image, req.template) {
+        (Some(image), None) => {
+            spec.image = image;
+            app.control.create_machine(&who, &team, &spec).await?
+        }
+        (None, Some(template)) => {
+            app.control
+                .create_machine_from_template(&who, &team, &template, &spec)
+                .await?
+        }
+        _ => return Err(Error::Invalid("send one of image and template".into()).into()),
+    };
     Ok((StatusCode::CREATED, Json(json!(machine))))
+}
+
+async fn list_templates<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(app.control.list_templates(&who, &team).await?)))
+}
+
+/// A host's materialized artifact, given to a team as a template.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CreateTemplate {
+    name: String,
+    host: String,
+    artifact: String,
+}
+
+async fn create_template<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+    Json(req): Json<CreateTemplate>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let template = app
+        .control
+        .create_template(&who, &team, &req.name, &req.host, &req.artifact)
+        .await?;
+    Ok((StatusCode::CREATED, Json(template)))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TemplateArtifact {
+    artifact: String,
+}
+
+async fn add_template_host<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, template, host)): Path<(String, String, String)>,
+    Json(req): Json<TemplateArtifact>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.control
+            .add_template_host(&who, &team, &template, &host, &req.artifact)
+            .await?,
+    ))
 }
 
 async fn show_machine<R: HostRpc, P: IdentityProvider>(

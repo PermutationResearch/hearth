@@ -39,6 +39,9 @@ pub enum Request {
         disk_gib: Option<u32>,
         #[serde(default)]
         cert_access: Option<CertAccess>,
+        /// For a private image: the artifact it was materialized from.
+        #[serde(default)]
+        artifact: Option<String>,
     },
     Start {
         name: String,
@@ -73,6 +76,10 @@ pub enum Request {
     },
     List,
     Images,
+    /// The receipt of a materialized artifact.
+    Receipt {
+        artifact: String,
+    },
     /// CPUs, memory and pool size, for the control plane's placement.
     Info,
 }
@@ -107,6 +114,7 @@ pub fn handle<S: Sys>(host: &Host<S>, req: Request) -> Result<Value> {
             mem_mib,
             disk_gib,
             cert_access,
+            artifact,
         } => view(&host.create(&CreateRequest {
             name,
             image,
@@ -114,6 +122,7 @@ pub fn handle<S: Sys>(host: &Host<S>, req: Request) -> Result<Value> {
             mem_mib,
             disk_gib,
             cert_access,
+            artifact,
         })?),
         Request::Start { name, accounts } => {
             let (machine, applied) = host.start_with(&name, accounts.as_deref())?;
@@ -161,6 +170,7 @@ pub fn handle<S: Sys>(host: &Host<S>, req: Request) -> Result<Value> {
             ))
         }
         Request::Images => Ok(serde_json::to_value(host.images()?)?),
+        Request::Receipt { artifact } => Ok(serde_json::to_value(host.receipt(&artifact)?)?),
         Request::Info => Ok(serde_json::to_value(host.info()?)?),
     }
 }

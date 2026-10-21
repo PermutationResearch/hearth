@@ -12,6 +12,12 @@ pub struct Image {
     pub kernel_path: PathBuf,
     pub size_gib: u32,
     pub created_at_unix: u64,
+    /// The staged artifact it was materialized from. Such an image is
+    /// private: a machine is created from it only by a request that names
+    /// this artifact (a template the control plane authorized). Images an
+    /// operator imported from paths have none and are the public base images.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artifact: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -57,6 +57,9 @@ pub struct CreateRequest {
     /// Defaults to the image size.
     pub disk_gib: Option<u32>,
     pub cert_access: Option<CertAccess>,
+    /// The artifact a private image was materialized from (see
+    /// [`Image::artifact`]); `None` for a public base image.
+    pub artifact: Option<String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -164,6 +167,11 @@ impl<S: Sys> Host<S> {
         let _lock = self.lock()?;
         self.require_filesystem_ready()?;
         let image = self.load_image(&req.image)?;
+        // A private image is used only by naming its artifact; to any other
+        // request it does not exist, exactly as a missing one.
+        if image.artifact != req.artifact {
+            bail!("no image named {}", req.image);
+        }
         let disk_gib = req.disk_gib.unwrap_or(image.size_gib);
         check_range("disk (GiB)", disk_gib, image.size_gib, MAX_DISK_GIB)
             .map_err(|_| Error::msg(format!(

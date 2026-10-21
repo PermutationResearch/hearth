@@ -107,6 +107,7 @@ fn stop_deadline_includes_the_authenticated_guest_command() {
         mem_mib: 128,
         disk_gib: None,
         cert_access: None,
+        artifact: None,
     })
     .unwrap();
     host.start("alpha").unwrap();

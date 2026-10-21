@@ -41,6 +41,7 @@ fn duplicate_machine_name_is_refused() {
             mem_mib: 256,
             disk_gib: None,
             cert_access: None,
+            artifact: None,
         })
         .unwrap_err();
     assert!(err.message().contains("already exists"), "got: {err}");

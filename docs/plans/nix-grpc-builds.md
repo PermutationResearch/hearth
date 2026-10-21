@@ -90,6 +90,16 @@ Failure, cancellation and interruption are distinct. Readiness belongs to a targ
 
 Acceptance: fresh/upgrade migrations, restart recovery, cancellation, and denial proofs for another team's listing, logs, downloads and machine creation, including guesses of private host image names.
 
+**Status, 2026-10-21: template authority is implemented; build jobs are not.** Build jobs wait for the builder (section 1). See [image-templates](../verification/image-templates-2026-10-21/README.md).
+
+- **Private and public images.** A host marks an image it materialized with its artifact (`Image::artifact`). It creates a machine from that image only for a request naming the artifact, and to any other request the image does not exist: the same "no image named" error as a missing one. Images an operator imported from paths have no artifact; they are the public base images, chosen by name as before.
+- **Templates.** Migration 0035 adds `image_templates` (one per team and name, one build: its manifest digest) and `template_hosts` (one receipt per (host, artifact), at most one per template and host).
+  - An instance admin gives a host's artifact to a team with `POST /api/v1/teams/{team}/templates` `{name, host, artifact}`, from the host's `receipt`.
+  - An instance admin records another host holding the same build with `PUT /api/v1/teams/{team}/templates/{template}/hosts/{host}` `{artifact}`; a different build is refused.
+  - The team's members list its templates with `GET /api/v1/teams/{team}/templates`, and create machines with `{"template": name}` in place of `{"image": name}`. Such a machine is placed only on a host where its template is ready, and the create names that host's artifact.
+- **Names.** `GET /api/v1/images` and a host check's image list hold only public images. A guessed private host image name gets the same answer as a name no host has, whether or not the host was checked, for its own team as for another.
+- **Not built:** build requests, attempts, leased workers, cancellation and restart reconciliation, and the build logs and downloads the acceptance names. None of those exists without the builder. Templates cannot be removed or renamed yet.
+
 ## 5. Milestone B — manual team/repo prebuilds
 
 Start with approved repositories, immutable commits and locked flakes. Reuse/implement the planned repo broker for access checks, resolution and sanitized checkout; forge credentials stay there. Explicitly support or reject private flake inputs, submodules and Git LFS rather than silently omitting them.

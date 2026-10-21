@@ -192,6 +192,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "redactable_journal",
         sql: include_str!("../migrations/0034_redactable_journal.sql"),
     },
+    Migration {
+        version: 35,
+        name: "image_templates",
+        sql: include_str!("../migrations/0035_image_templates.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the

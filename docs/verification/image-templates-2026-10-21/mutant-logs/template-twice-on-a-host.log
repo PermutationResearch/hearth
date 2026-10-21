@@ -1,0 +1,22 @@
+
+running 1 test
+test the_template_tables_hold_on_a_fresh_and_an_upgraded_database ... FAILED
+
+failures:
+
+---- the_template_tables_hold_on_a_fresh_and_an_upgraded_database stdout ----
+
+thread 'the_template_tables_hold_on_a_fresh_and_an_upgraded_database' (776150) panicked at crates/hearth-control/tests/image_templates.rs:564:9:
+a template twice on one host was allowed
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    the_template_tables_hold_on_a_fresh_and_an_upgraded_database
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.50s
+
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 14.15s
+     Running tests/image_templates.rs (/home/cno.guest/hearth-target/release/deps/image_templates-7620b4fce48c81b5)
+error: test failed, to rerun pass `-p hearth-control --test image_templates`

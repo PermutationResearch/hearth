@@ -87,6 +87,7 @@ pub fn create_with(
         mem_mib: 512,
         disk_gib: None,
         cert_access,
+        artifact: None,
     })
 }
 

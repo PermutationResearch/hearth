@@ -26,6 +26,10 @@ use crate::secret::random_bytes;
 use crate::sshca::{SshCa, VALID_AFTER_SECS, VALID_BEFORE_SECS, validate_user_key};
 use crate::{Error, Result};
 
+mod templates;
+
+pub(crate) use templates::TemplateHost;
+
 pub struct Control<R: HostRpc> {
     pub(crate) pool: Pool,
     rpc: Arc<R>,
@@ -958,10 +962,12 @@ impl<R: HostRpc> Control<R> {
             .await?
             .ok_or_else(|| Error::NotFound(format!("no host {name}")))?;
         let images = self.rpc.call(&host, &json!({"op": "images"})).await?;
+        // Only public images are placed by name; private ones are templates'.
         let names: Vec<String> = images
             .as_array()
             .map(|list| {
                 list.iter()
+                    .filter(|i| i["artifact"].is_null())
                     .filter_map(|i| i["name"].as_str().map(str::to_string))
                     .collect()
             })
@@ -1180,11 +1186,37 @@ impl<R: HostRpc> Control<R> {
 
     // ---- machines --------------------------------------------------------
 
+    /// Create a machine from a public base image, chosen by name: one an
+    /// operator imported. A host's private images are not chosen by name.
     pub async fn create_machine(
         &self,
         who: &Principal,
         team_slug: &str,
         req: &NewMachine,
+    ) -> Result<Machine> {
+        self.create_machine_from(who, team_slug, req, None).await
+    }
+
+    /// Create a machine from the team's template `template` (see
+    /// `templates`): on a host where it is ready, from that host's image of
+    /// it. `req.image` is not used; the template names the image.
+    pub async fn create_machine_from_template(
+        &self,
+        who: &Principal,
+        team_slug: &str,
+        template: &str,
+        req: &NewMachine,
+    ) -> Result<Machine> {
+        self.create_machine_from(who, team_slug, req, Some(template))
+            .await
+    }
+
+    async fn create_machine_from(
+        &self,
+        who: &Principal,
+        team_slug: &str,
+        req: &NewMachine,
+        template: Option<&str>,
     ) -> Result<Machine> {
         validate_label("machine", &req.name)?;
         let team = self.visible_team(who, team_slug).await?;
@@ -1193,6 +1225,15 @@ impl<R: HostRpc> Control<R> {
             ..Target::default()
         };
         self.require(who, Action::CreateMachine, target).await?;
+        let ready = match template {
+            Some(name) => Some(self.template_hosts(&team, name).await?),
+            None => None,
+        };
+        let mut spec = req.clone();
+        if let Some(first) = ready.as_ref().and_then(|hosts| hosts.first()) {
+            spec.image = first.host_image.clone();
+        }
+        let req = &spec;
 
         let mut client = self.pool.get().await?;
         let id = Uuid::new_v4();
@@ -1207,6 +1248,7 @@ impl<R: HostRpc> Control<R> {
                 &host_name,
                 req,
                 None,
+                ready.as_deref(),
             )
             .await?;
         let target = Target {
@@ -1215,7 +1257,7 @@ impl<R: HostRpc> Control<R> {
             ..target
         };
 
-        let request = json!({
+        let mut request = json!({
             "op": "create",
             "name": host_name,
             "image": req.image,
@@ -1224,6 +1266,15 @@ impl<R: HostRpc> Control<R> {
             "disk_gib": req.disk_gib,
             "cert_access": self.cert_access(),
         });
+        // The host uses a private image only for a request naming its artifact.
+        if let Some(on) = ready
+            .iter()
+            .flatten()
+            .find(|ready| ready.host_id == host.id)
+        {
+            request["image"] = json!(on.host_image);
+            request["artifact"] = json!(on.artifact);
+        }
         match self.rpc.call(&host, &request).await {
             Ok(view) => {
                 let machine = self.write_back(&client, id, &view).await?;
@@ -1232,7 +1283,7 @@ impl<R: HostRpc> Control<R> {
                     Action::CreateMachine,
                     Outcome::Ok,
                     target,
-                    json!({"name": req.name, "image": req.image}),
+                    json!({"name": req.name, "image": req.image, "template": template}),
                 )
                 .await?;
                 Ok(machine)
@@ -1430,6 +1481,7 @@ impl<R: HostRpc> Control<R> {
                 &host_name,
                 &spec,
                 Some(&src),
+                None,
             )
             .await?;
         let target = Target {
@@ -2139,7 +2191,8 @@ impl<R: HostRpc> Control<R> {
         Ok(roles)
     }
 
-    /// The images machines can be created from, for any signed-in person.
+    /// The public base images machines can be created from by name, for any
+    /// signed-in person. A team's templates are listed to its members only.
     pub async fn list_images(&self, who: &Principal) -> Result<Vec<Value>> {
         if who.user_id().is_none() {
             return Err(Error::Denied("only users list images".into()));
@@ -2148,7 +2201,14 @@ impl<R: HostRpc> Control<R> {
         let mut images = Vec::new();
         for host in registry::hosts(&**client).await? {
             let reply = self.rpc.call(&host, &json!({"op": "images"})).await?;
-            for image in reply.as_array().into_iter().flatten() {
+            // An image materialized from an artifact is private: a team's
+            // template, listed only to that team (`list_templates`).
+            for image in reply
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|image| image["artifact"].is_null())
+            {
                 images.push(json!({
                     "name": image["name"],
                     "os": image["os"],
@@ -2708,6 +2768,7 @@ impl<R: HostRpc> Control<R> {
         host_name: &str,
         spec: &NewMachine,
         clone_of: Option<&Machine>,
+        template: Option<&[TemplateHost]>,
     ) -> Result<Host> {
         let policy = &self.placement;
         let want = Amount::one(
@@ -2719,8 +2780,10 @@ impl<R: HostRpc> Control<R> {
         let (quota, used) = placement::lock_team(&*tx, policy, team.id, None).await?;
         placement::check_quota(&team.slug, &quota, &used, &want)?;
         let region = spec.region.as_deref();
-        let image = clone_of.is_none().then_some(spec.image.as_str());
-        let hosts = placement::lock_hosts(
+        // Host image lists hold only public images; a template is placed
+        // only on the hosts where it is ready.
+        let image = (clone_of.is_none() && template.is_none()).then_some(spec.image.as_str());
+        let mut hosts = placement::lock_hosts(
             &*tx,
             policy,
             clone_of.map(|m| m.host_id),
@@ -2729,6 +2792,9 @@ impl<R: HostRpc> Control<R> {
             None,
         )
         .await?;
+        if let Some(ready) = template {
+            hosts.retain(|h| ready.iter().any(|t| t.host_id == h.id));
+        }
         let chosen = match clone_of {
             Some(_) => {
                 let source = hosts

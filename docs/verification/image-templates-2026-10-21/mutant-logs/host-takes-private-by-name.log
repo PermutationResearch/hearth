@@ -1,0 +1,25 @@
+
+running 1 test
+test a_private_image_by_name_is_refused_exactly_as_a_missing_one ... FAILED
+
+failures:
+
+---- a_private_image_by_name_is_refused_exactly_as_a_missing_one stdout ----
+
+thread 'a_private_image_by_name_is_refused_exactly_as_a_missing_one' (774637) panicked at crates/hearth-control/tests/image_templates.rs:284:13:
+assertion `left != right` failed: {"cloned_from":null,"disk_gib":2,"guest_host_key":"ssh-ed25519 AAAAFakeGeneratedTestKeyMaterial8","guest_ip":"172.30.0.6","host_id":"c5516c34-c4b8-4548-b855-2af729effaa9","host_machine_name":"m-97133eedbeca","id":"97133eed-beca-41b5-b64c-ddfb120687b2","idle_stop_minutes":30,"image":"build","last_stop":null,"mem_mib":1024,"name":"m1","state":"stopped","team_id":"ed22f13b-d7de-415d-b6a4-fb3f163a0052","vcpus":2}
+  left: 201
+ right: 201
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_private_image_by_name_is_refused_exactly_as_a_missing_one
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.84s
+
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 17.54s
+     Running tests/image_templates.rs (/home/cno.guest/hearth-target/release/deps/image_templates-7620b4fce48c81b5)
+error: test failed, to rerun pass `-p hearth-control --test image_templates`

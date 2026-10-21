@@ -83,3 +83,7 @@ hearth-control team quota acme --vcpus none                      # remove one li
 - Image lists are as fresh as the last `host check`. An image imported on
   a host after that is not placed there until the next check. A host that
   never listed its images may receive any image, and refuses one it lacks.
+- Image lists hold a host's public images only: those an operator imported.
+  A team's template (an image the host materialized from an artifact) is
+  placed only on the hosts where it is ready, which its receipts record
+  (`template_hosts`); a host check does not change them.

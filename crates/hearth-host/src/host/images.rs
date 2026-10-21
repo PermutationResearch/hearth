@@ -78,7 +78,7 @@ impl<S: Sys> Host<S> {
         let _lock = self.lock()?;
         self.require_filesystem_ready()?;
         self.require_image_name_free(name)?;
-        let attempt = self.begin_import(name, os, size_gib, |_, _| None)?;
+        let attempt = self.begin_import(name, os, size_gib, None, |_, _| None)?;
         self.run_import(&attempt, kernel, source)
     }
 
@@ -164,20 +164,26 @@ impl<S: Sys> Host<S> {
         check_kernel(&kernel, &manifest)?;
         let spec = &manifest.image;
         self.require_image_name_free(&spec.name)?;
-        let attempt = self.begin_import(&spec.name, &spec.os, spec.size_gib, |token, image| {
-            Some(Receipt {
-                version: artifact::VERSION,
-                artifact: id.into(),
-                manifest_sha256: manifest_sha256.into(),
-                import: token.into(),
-                image: image.clone(),
-                dataset: self.image_dataset(&spec.name),
-                system: system.clone(),
-                rootfs: manifest.rootfs.clone(),
-                kernel: manifest.kernel.clone(),
-                provenance: manifest.provenance.clone(),
-            })
-        })?;
+        let attempt = self.begin_import(
+            &spec.name,
+            &spec.os,
+            spec.size_gib,
+            Some(id),
+            |token, image| {
+                Some(Receipt {
+                    version: artifact::VERSION,
+                    artifact: id.into(),
+                    manifest_sha256: manifest_sha256.into(),
+                    import: token.into(),
+                    image: image.clone(),
+                    dataset: self.image_dataset(&spec.name),
+                    system: system.clone(),
+                    rootfs: manifest.rootfs.clone(),
+                    kernel: manifest.kernel.clone(),
+                    provenance: manifest.provenance.clone(),
+                })
+            },
+        )?;
         let source = match manifest.rootfs.format {
             artifact::RootfsFormat::Ext4 => RootfsSource::Ext4(rootfs),
             artifact::RootfsFormat::Squashfs => RootfsSource::Squashfs(rootfs),
@@ -287,12 +293,13 @@ impl<S: Sys> Host<S> {
     }
 
     /// Record a new attempt; `receipt` makes its receipt from its token and
-    /// the record it will commit.
+    /// the record it will commit, which names `artifact` when it has one.
     fn begin_import(
         &self,
         name: &str,
         os: &str,
         size_gib: u32,
+        artifact: Option<&str>,
         receipt: impl FnOnce(&str, &Image) -> Option<Receipt>,
     ) -> Result<ImportAttempt> {
         let token = self.sys.random_hex(16)?;
@@ -303,6 +310,7 @@ impl<S: Sys> Host<S> {
             kernel_path: self.layout.image_kernel(name, &token),
             size_gib,
             created_at_unix: now_unix(),
+            artifact: artifact.map(str::to_string),
         };
         let attempt = ImportAttempt {
             version: ATTEMPT_VERSION,

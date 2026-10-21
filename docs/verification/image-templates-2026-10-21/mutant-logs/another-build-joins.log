@@ -1,0 +1,24 @@
+
+running 1 test
+test a_template_is_placed_only_where_its_build_is_ready ... FAILED
+
+failures:
+
+---- a_template_is_placed_only_where_its_build_is_ready stdout ----
+
+thread 'a_template_is_placed_only_where_its_build_is_ready' (775470) panicked at crates/hearth-control/tests/image_templates.rs:362:5:
+assertion `left == right` failed: {"created_at":"2026-10-21 10:28:12.980946+00","hosts":[{"host":"h1","image":"build","recorded_at":"2026-10-21 10:28:12.981229+00"},{"host":"h2","image":"build-two","recorded_at":"2026-10-21 10:28:13.01106+00"}],"id":"8e75e1a4-cb06-4962-ab0a-8904f1aa26dd","manifest_sha256":"7abeae23fd370296f4839c48ac671ebb0fde6bb990bcc91f298d73e8cfdd0050","name":"base","os":"nixos","provenance":{"guest_lock_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","outputs":{},"signatures":[],"source_revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","tools":{},"verification":[]},"size_gib":2,"system":"x86_64-linux","team":"acme"}
+  left: 200
+ right: 409
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_template_is_placed_only_where_its_build_is_ready
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.63s
+
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 14.93s
+     Running tests/image_templates.rs (/home/cno.guest/hearth-target/release/deps/image_templates-7620b4fce48c81b5)
+error: test failed, to rerun pass `-p hearth-control --test image_templates`

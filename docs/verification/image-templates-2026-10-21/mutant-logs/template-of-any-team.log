@@ -1,0 +1,24 @@
+
+running 1 test
+test only_its_team_lists_a_template_and_creates_machines_from_it ... FAILED
+
+failures:
+
+---- only_its_team_lists_a_template_and_creates_machines_from_it stdout ----
+
+thread 'only_its_team_lists_a_template_and_creates_machines_from_it' (775095) panicked at crates/hearth-control/tests/image_templates.rs:218:5:
+assertion `left == right` failed: {"cloned_from":null,"disk_gib":2,"guest_host_key":"ssh-ed25519 AAAAFakeGeneratedTestKeyMaterial8","guest_ip":"172.30.0.6","host_id":"3a3d0d8f-6651-49c4-bdac-52c2e83259d9","host_machine_name":"m-f827a132af5e","id":"f827a132-af5e-4b8e-bed4-b4f5a30643f2","idle_stop_minutes":30,"image":"build","last_stop":null,"mem_mib":1024,"name":"m1","state":"stopped","team_id":"f55517e0-420b-4066-9939-4b966aa47584","vcpus":2}
+  left: 201
+ right: 404
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    only_its_team_lists_a_template_and_creates_machines_from_it
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.56s
+
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 15.19s
+     Running tests/image_templates.rs (/home/cno.guest/hearth-target/release/deps/image_templates-7620b4fce48c81b5)
+error: test failed, to rerun pass `-p hearth-control --test image_templates`

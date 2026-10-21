@@ -420,6 +420,7 @@ fn run(raw: Vec<String>) -> Result<()> {
                 mem_mib: args.take_num("--mem-mib")?.unwrap_or(1024),
                 disk_gib: args.take_num("--disk-gib")?,
                 cert_access: args.cert_access()?,
+                artifact: None,
             };
             args.finish()?;
             let m = host.create(&req)?;

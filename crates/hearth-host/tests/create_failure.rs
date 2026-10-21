@@ -204,6 +204,7 @@ fn request(disk_gib: Option<u32>) -> CreateRequest {
         mem_mib: 256,
         disk_gib,
         cert_access: None,
+        artifact: None,
     }
 }
 
