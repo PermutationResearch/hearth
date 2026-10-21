@@ -1,0 +1,2 @@
+test the_marker_lets_only_a_stores_text_columns_change ... FAILED
+thread 'the_marker_lets_only_a_stores_text_columns_change' (885600) panicked at crates/hearth-control/tests/redaction_scan.rs:804:10:

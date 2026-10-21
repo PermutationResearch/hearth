@@ -1,0 +1,5 @@
+test a_redaction_marker_the_serving_role_sets_opens_no_guard ... FAILED
+thread 'a_redaction_marker_the_serving_role_sets_opens_no_guard' (885508) panicked at crates/hearth-control/tests/runtime_role.rs:265:5:
+assertion `left == right` failed: setting the marker opens no guard for the serving role
+  left: None
+ right: Some("P0001")

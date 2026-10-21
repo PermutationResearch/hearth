@@ -1,0 +1,5 @@
+test a_secret_only_memory_shows_is_redacted_there_and_memory_still_matches ... FAILED
+thread 'a_secret_only_memory_shows_is_redacted_there_and_memory_still_matches' (886203) panicked at crates/hearth-control/tests/redaction_scan.rs:556:5:
+assertion `left == right` failed: Report { tables: {"model_calls": TableCounts { scanned: 2, skipped: 0, redacted: 0 }, "thread_events": TableCounts { scanned: 11, skipped: 0, redacted: 0 }, "thread_memory_log": TableCounts { scanned: 3, skipped: 0, redacted: 0 }, "thread_tool_calls": TableCounts { scanned: 1, skipped: 0, redacted: 0 }, "threads": TableCounts { scanned: 1, skipped: 0, redacted: 0 }}, findings: {}, receipts: 18, cut: 0, memory_unmatched: 0, memory_only: {}, summaries_redigested: 0, stale: 0, busy: {}, deferred: 0, refused: {} }
+  left: None
+ right: Some(1)

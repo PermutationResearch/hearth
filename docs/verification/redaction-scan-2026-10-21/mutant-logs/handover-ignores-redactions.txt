@@ -1,0 +1,5 @@
+test a_successor_takes_over_redacted_memory_and_still_matches_its_journal ... FAILED
+thread 'a_successor_takes_over_redacted_memory_and_still_matches_its_journal' (886969) panicked at crates/hearth-control/tests/redaction_scan.rs:598:5:
+assertion `left == right` failed: a recorded redaction is no mismatch: {"error":"this thread's memory does not match its journal; check it before continuing it on another model"}
+  left: 409
+ right: 201

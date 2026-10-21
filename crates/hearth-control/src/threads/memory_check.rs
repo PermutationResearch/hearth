@@ -7,6 +7,12 @@
 //! authority, the memory is derived. Summaries carry the digest of their
 //! sources and line (migration 32, [`memory::node_digest`]), so a summary
 //! that no longer matches what it summarizes is found too.
+//!
+//! A historical redaction (docs/plans/historical-redaction.md, slice 3)
+//! remakes a message from the redacted journal and may redact it once more;
+//! each such change is a record naming its profile ([`Redactions`]). A
+//! message then matches when it holds what the journal implies, redacted by
+//! each of those profiles in turn: what was written can be made again.
 
 use super::run::turn_entries;
 use super::*;
@@ -63,6 +69,9 @@ pub struct MemoryCheck {
     /// Positions that match but for their time: logs written before the
     /// runtime took times from the journal.
     pub retimed: Vec<u64>,
+    /// Messages that match as recorded redactions of what the journal
+    /// implies.
+    pub redacted: usize,
     /// Summaries (level, index) that do not match their recorded digest:
     /// their sources or their line changed.
     pub mismatched: Vec<(u32, u64)>,
@@ -154,6 +163,112 @@ pub(super) fn same(row: &Stored, want: &LogEntry) -> bool {
     row.kind == want.kind.tag() && row.text == want.text.as_deref().unwrap_or_default()
 }
 
+/// Whether a stored message holds what the journal implies, as is or as
+/// recorded redactions made it.
+pub(super) fn matches(row: &Stored, want: &LogEntry, redactions: &Redactions) -> bool {
+    row.kind == want.kind.tag()
+        && row.text == redactions.apply(row.seq, want.text.as_deref().unwrap_or_default())
+}
+
+/// The profiles each memory message of a thread was redacted with, in order.
+/// A successor's message below its handover was copied from its predecessor,
+/// and keeps the predecessor's first.
+pub(super) struct Redactions {
+    profiles: HashMap<u64, Vec<Uuid>>,
+    matchers: HashMap<Uuid, crate::redaction::rules::Matcher>,
+}
+
+impl Redactions {
+    pub(super) async fn load(client: &impl GenericClient, id: Uuid) -> Result<Redactions> {
+        let mut profiles: HashMap<u64, Vec<Uuid>> = HashMap::new();
+        for (thread, copied) in lineage(client, id).await?.into_iter().rev() {
+            match copied {
+                Some(copied) => profiles.retain(|seq, _| *seq < copied),
+                None => profiles.clear(),
+            }
+            for row in client
+                .query(
+                    "SELECT (key ->> 'seq')::bigint, profile_id FROM redaction_records
+                      WHERE key ? 'thread_id' AND key ->> 'thread_id' = $1
+                        AND table_name = 'thread_memory_log'
+                      ORDER BY (key ->> 'seq')::bigint, ordinal",
+                    &[&thread.to_string()],
+                )
+                .await?
+            {
+                profiles
+                    .entry(row.get::<_, i64>(0) as u64)
+                    .or_default()
+                    .push(row.get(1));
+            }
+        }
+        let mut matchers = HashMap::new();
+        for profile in profiles.values().flatten() {
+            if !matchers.contains_key(profile) {
+                let (_, matcher) = crate::redaction::profiles::load(client, *profile).await?;
+                matchers.insert(*profile, matcher);
+            }
+        }
+        Ok(Redactions { profiles, matchers })
+    }
+
+    /// The profiles message `seq` was redacted with, in order.
+    pub(super) fn profiles(&self, seq: u64) -> &[Uuid] {
+        self.profiles
+            .get(&seq)
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+    }
+
+    /// What message `seq` holds when the journal implies `text`.
+    pub(super) fn apply(&self, seq: u64, text: &str) -> String {
+        let mut text = text.to_owned();
+        for profile in self.profiles(seq) {
+            text = self.matchers[profile].redact(&text).0;
+        }
+        text
+    }
+}
+
+/// `id` and its predecessors, from `id` up, each with how many memory
+/// messages it copied from the one before (its `thread.created`
+/// `predecessor`); the first thread copied none.
+async fn lineage(client: &impl GenericClient, id: Uuid) -> Result<Vec<(Uuid, Option<u64>)>> {
+    let mut chain = Vec::new();
+    let mut at = id;
+    loop {
+        let link = client
+            .query_opt(
+                "SELECT kind, payload -> 'predecessor' FROM thread_events
+                  WHERE thread_id = $1 ORDER BY seq LIMIT 1",
+                &[&at],
+            )
+            .await?
+            .filter(|row| row.get::<_, &str>(0) == "thread.created")
+            .and_then(|row| row.get::<_, Option<Value>>(1))
+            .filter(|link| !link.is_null());
+        let Some(link) = link else {
+            chain.push((at, None));
+            return Ok(chain);
+        };
+        let (Some(from), Some(copied)) = (
+            link["thread"].as_str().and_then(|t| t.parse::<Uuid>().ok()),
+            link["memory_messages"].as_u64(),
+        ) else {
+            return Err(Error::Internal(format!(
+                "thread {at}: a malformed predecessor record"
+            )));
+        };
+        chain.push((at, Some(copied)));
+        if chain.iter().any(|(seen, _)| *seen == from) || chain.len() > 64 {
+            return Err(Error::Internal(format!(
+                "thread {id}: its predecessors loop"
+            )));
+        }
+        at = from;
+    }
+}
+
 impl Threads {
     /// Compare a thread's stored memory with what its journal implies, and
     /// each summary with its recorded digest. It only reads, and is not
@@ -178,12 +293,18 @@ impl Threads {
             .await?;
         let expected = implied_entries(&*tx, id).await?;
         let log = stored_log(&*tx, id).await?;
+        let redactions = Redactions::load(&*tx, id).await?;
         check.expected = expected.len();
         check.stored = log.len();
         for (row, want) in log.iter().zip(&expected) {
-            if !same(row, want) {
+            if !matches(row, want, &redactions) {
                 check.differing.push(row.seq);
-            } else if row.at != want.at {
+                continue;
+            }
+            if !same(row, want) {
+                check.redacted += 1;
+            }
+            if row.at != want.at {
                 check.retimed.push(row.seq);
             }
         }
@@ -273,11 +394,12 @@ impl Threads {
         lock(&*tx, id).await?;
         let expected = implied_entries(&*tx, id).await?;
         let log = stored_log(&*tx, id).await?;
+        let redactions = Redactions::load(&*tx, id).await?;
         if log.len() > expected.len()
             || log
                 .iter()
                 .zip(&expected)
-                .any(|(row, want)| !same(row, want))
+                .any(|(row, want)| !matches(row, want, &redactions))
         {
             return Err(Error::Conflict(format!(
                 "thread {id}'s memory log is not a prefix of what its journal implies; not restoring"

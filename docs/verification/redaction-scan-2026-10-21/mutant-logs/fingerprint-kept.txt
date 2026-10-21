@@ -1,0 +1,5 @@
+test a_threads_secrets_become_exact_markers_wherever_they_were_copied ... FAILED
+thread 'a_threads_secrets_become_exact_markers_wherever_they_were_copied' (887119) panicked at crates/hearth-control/tests/redaction_scan.rs:405:5:
+assertion `left == right` failed
+  left: "found ghp_nfqqpzll#zoohcftvlkdszeztj#nsvsvfhez in a log"
+ right: "found [redacted:github-pat] in a log"

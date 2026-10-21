@@ -1,0 +1,4 @@
+test a_turn_waiting_for_an_approval_is_left_for_later ... FAILED
+---- a_turn_waiting_for_an_approval_is_left_for_later stdout ----
+thread 'a_turn_waiting_for_an_approval_is_left_for_later' (888273) panicked at crates/hearth-control/tests/redaction_scan.rs:666:5:
+    a_turn_waiting_for_an_approval_is_left_for_later

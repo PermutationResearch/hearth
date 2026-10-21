@@ -1,0 +1,2 @@
+test a_successor_takes_over_redacted_memory_and_still_matches_its_journal ... FAILED
+thread 'a_successor_takes_over_redacted_memory_and_still_matches_its_journal' (886819) panicked at crates/hearth-control/tests/redaction_scan.rs:198:5:

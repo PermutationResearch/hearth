@@ -1,0 +1,5 @@
+test summaries_are_redacted_and_only_digests_that_held_are_made_again ... FAILED
+thread 'summaries_are_redacted_and_only_digests_that_held_are_made_again' (886357) panicked at crates/hearth-control/tests/redaction_scan.rs:750:5:
+assertion `left == right` failed: Report { tables: {"model_calls": TableCounts { scanned: 1, skipped: 0, redacted: 0 }, "thread_events": TableCounts { scanned: 6, skipped: 0, redacted: 3 }, "thread_memory_log": TableCounts { scanned: 2, skipped: 0, redacted: 2 }, "thread_memory_nodes": TableCounts { scanned: 3, skipped: 0, redacted: 3 }, "threads": TableCounts { scanned: 1, skipped: 0, redacted: 1 }}, findings: {"aws-access-token": 7}, receipts: 4, cut: 0, memory_unmatched: 0, memory_only: {}, summaries_redigested: 0, stale: 0, busy: {}, deferred: 0, refused: {} }
+  left: 0
+ right: 2

@@ -191,22 +191,98 @@ the binary.
 
 ## Scanning (slice 3)
 
-- **Text leaves.** A scanner walks every string leaf of a JSON value, and
-  every listed text column. For each one it:
-  - applies the profile's rules, using keywords to choose candidates first,
-    then each rule's regex, secret group, entropy floor and allowlists;
-  - replaces each finding with `[REDACTED:<rule-id>]`. The same input and
-    the same profile always give the same output.
-- **Receipts.** `redaction_receipts` holds one row per content item: the
-  table, its key, the profile and the digest after the scan. An unchanged
-  item, already scanned by this profile, is skipped without rescanning.
+Built 2026-10-21: `redaction::{scan, stores}`, `threads::redaction`, migration
+37.
+
+- **Text.**
+  - A JSON value is scanned leaf by leaf: every string, at any depth, is
+    redacted on its own. Object keys, numbers and the value's shape are
+    kept.
+  - A text column is one leaf. It is cut to its column's limit when a marker
+    made it longer, and the report counts each cut.
+  - The same text and the same profile always give the same result. Only a
+    published profile scans.
+- **Stores** (`redaction_stores`, written only by the migration). Each one
+  lists its table, key columns, the text columns a redaction may change, and
+  the thread a row belongs to. `stores::STORES` says the same in Rust, and a
+  test holds the two together.
+- **The only way to change a store: `redact_stored(table, key, expected,
+  content, profile, run, findings)`.** It is `SECURITY DEFINER` and executable
+  by the serving role. Under the row lock, it:
+  - refuses any table that is not a store, any key or content naming other
+    columns, any change of a column's JSON type, and any profile that is not
+    published;
+  - returns `busy` while the row's thread runs or waits for an approval, and
+    `stale` unless the content still hashes to `expected`;
+  - changes only the store's text columns;
+  - writes a `redaction_records` row, a `redaction.stored` audit row and the
+    receipt. Records and stores are append-only, and the serving role cannot
+    insert either.
+- **The guards are unchanged.** These are:
+  - the append-only triggers;
+  - frozen tool arguments;
+  - finished model calls;
+  - read notifications;
+  - closed tasks;
+  - removed routines and teammates;
+  - settled firings;
+  - frozen asks.
+
+  Each guard's UPDATE trigger now has `WHEN (NOT redaction_permits(...))`. That
+  is true only for an update made by the table owner while `redact_stored`
+  marks that table, changing that store's text columns and nothing else. The
+  serving role keeps UPDATE on several of these tables, but setting the marker
+  opens nothing for it, because the owner check fails. The append-only guards
+  are split into a DELETE trigger and an UPDATE trigger, because `WHEN` cannot
+  name `NEW` for DELETE. Both still run `threads_append_only()`, so the grants
+  still revoke the serving role's UPDATE and DELETE.
+- **Receipts.** `redaction_receipts` holds one row per item and profile: the
+  digest of the item's content after the scan. An item that still matches its
+  receipt is skipped, so a second pass reads only and writes nothing. Losing a
+  receipt costs only a rescan.
+- **A thread** (`scan::scan_thread`) is scanned with every thread its memory
+  passes through: its first predecessor and every successor below it.
+  - **One transaction for journals and memory.** It holds all their locks.
+    1. **The journals,** through `redact_thread_event`.
+    2. **Memory messages.** Each message that held what the journal implied
+       is made again from the redacted journal, so no piece of a secret cut
+       off at a memory cap survives. It is then redacted by the profile once
+       more: a secret that only the joined or cut text shows. A message that
+       did not match the journal is scanned on its own (`memory_unmatched`).
+    3. **Summaries** are redacted. A summary whose digest held gets one over
+       its redacted sources; one whose digest did not hold keeps it.
+  - **Other stores** follow, item by item: each write is its own short
+    transaction.
+  - **A thread that is running or waiting for an approval** leaves the whole
+    chain for later (`busy`). This check is the scanner's own:
+    `redact_thread_event` (slice 1) defers only `running`, and a paused
+    turn's text is in the journal only. A change made meanwhile gives the
+    chain up (`stale`).
+- **A store** (`scan::scan_store`) is scanned a page at a time in key order.
+  Slice 4 cuts runs into such pages. Memory is refused there: it is scanned
+  only with its journal.
 - **The memory log stays consistent with the journal.**
-  - **Why it matters.** OptChat's memory log is rebuilt from the journal and
-    checked against it (`memory_check`), so both must be redacted with the
-    same profile, in the same run.
-  - **One exception.** A secret cut off at a memory-entry cap no longer
-    matches its rule. It is reported as `partial_unmatched` in the run's
-    counts, not silently left.
+  - **Records name their profiles.** Each changed memory message is a recorded
+    redaction naming its profile.
+  - **What `memory_check` accepts.** A message matches when it holds what the
+    journal implies, redacted by each of its records' profiles in turn, so
+    what was written can be made again. Memory restore and the successor
+    handover accept the same.
+  - **Copied messages.** A successor's message copied at the handover keeps
+    its predecessor's records.
+  - **The plan's `partial_unmatched` is not needed.** Remaking from the
+    redacted journal removes the cut-off piece.
+  - **What the report shows instead:**
+    - `memory_unmatched`: messages that already differed from the journal;
+    - `memory_only`: secrets found only in remade memory text. The journal
+      keeps those, in a form no rule matches.
+- **Reports** hold counts per table and rule, never text:
+  - receipts written;
+  - cuts;
+  - remade summaries;
+  - stale chains;
+  - busy threads;
+  - items the database refused (a uniqueness or length limit).
 
 ## Runs, shards and workers (slice 4)
 
@@ -257,9 +333,9 @@ the binary.
 
 ## Coverage
 
-Inventory of 2026-10-21, migrations 0001–0033. One secret is usually
-copied into several of these places, and a run scans them all for a thread
-together.
+Inventory of 2026-10-21, migrations 0001–0036, built in slice 3 (migration
+37). One secret is usually copied into several of these places, and a run
+scans them all for a thread together.
 
 **Guards:**
 
@@ -268,37 +344,62 @@ together.
 - **FWD:** a state that only moves forward;
 - **SET:** written once;
 - **ID:** the row's identity is frozen;
+- **CLOSED:** frozen once closed, removed, read or settled;
 - **none:** no trigger.
 
-| Store | Text | Guard today | How it is redacted |
+Every store but the journal is redacted only through `redact_stored`, with
+a record and an audit row. The guards marked * now let that one function
+through (a `WHEN` clause on the guard; see slice 3).
+
+| Store | Text | Guard | How it is redacted |
 |---|---|---|---|
 | `thread_events.payload` | User and assistant messages, tool arguments and results, verify commands and output, `changes.snapshot` diffs, todo text, turn errors, provider events | AO+H | `redact_thread_event` (slice 1) |
-| `thread_memory_log.text`, `thread_memory_nodes.text` | Memory entries and summaries | AO; summaries also digested (0032) | A function like `redact_thread_event`, recording both digests. `memory_check` and summary provenance must accept a recorded redaction. |
-| `thread_memory_view.parts` | Folded memory cache | none | Rebuilt from the redacted log, not edited |
-| `thread_tool_calls.arguments` | Tool arguments (commands, file bodies) | FWD, arguments frozen | A guarded function that may change only `arguments`, with a redaction record |
-| `thread_provider_state.items` | Provider reasoning items | none | Guarded `UPDATE` plus a redaction record |
-| `threads.title`, `verify`, `preamble` | Titles, verify commands, teammate briefs | none | Guarded `UPDATE` plus a redaction record |
-| `model_calls.error` | Provider errors | SET | A function that may change only `error` |
-| `papercut_occurrences.detail`, `papercuts.summary`, `resolution_note` | Friction quoting tool arguments | AO, none | Function, or guarded `UPDATE` |
-| `notifications.title`, `body` | Bodies quoting tool arguments | none | Guarded `UPDATE` |
-| `machine_tasks.*`, `task_events.detail` | Task text | ID, AO | Function for the AO table |
-| `routines.*`, `routine_firings.detail` | Scheduled prompts and commands | ID, SET | Function |
-| `teammates.brief`, `verify`; `teammate_asks.message`, `title`, `detail` | Briefs and asks | ID, FWD | Function |
-| `provider_runtime_observations.payload`, `provider_native_permissions.request_payload` | Provider text and requests | AO | Function |
-| `durable_refs.label`, `path` | Labels and paths | none | Guarded `UPDATE` |
+| `thread_memory_log.text` | Memory entries | AO* | Remade from the redacted journal, then redacted; with its journal |
+| `thread_memory_nodes.text`, `digest` | Summaries | AO*; digested (0032) | Redacted; a digest that held is made over the redacted sources |
+| `thread_memory_view.parts` | `[level, index]` positions only | none | Nothing: it holds no text |
+| `thread_tool_calls.arguments` | Tool arguments (commands, file bodies) | FWD*, arguments frozen | Leaf by leaf |
+| `thread_provider_state.items` | Provider reasoning items | none | Leaf by leaf. Rows are cleared when the next run starts, and a busy thread is not scanned, so no reply in flight replays them. |
+| `threads.title`, `verify`, `preamble` | Titles, verify commands, teammate briefs | none | Each column |
+| `model_calls.error` | Provider errors | SET* | `error` |
+| `thread_renders.title`, `html` | Agent pages (rendering is off; old rows are served) | AO* | Each column |
+| `papercuts.summary`, `resolution_note`, `fingerprint` | Friction quoting tool arguments | none | The summary and note; the fingerprint, a normalized copy of the summary, is made again from the redacted summary |
+| `papercut_occurrences.detail` | The same | AO* | `detail` |
+| `notifications.title`, `body` | Titles, answers, tool arguments | CLOSED* (read) | Each column |
+| `machine_tasks.title`, `detail`, `note` | Task text | ID, CLOSED* | Each column |
+| `task_events.detail` | Ids and enums today | AO* | Leaf by leaf |
+| `routines.name`, `message`, `verify`, `paused_reason` | Scheduled prompts and commands | ID, CLOSED* (removed) | Each column |
+| `routine_firings.detail` | Firing notes | SET* | `detail` |
+| `teammates.name`, `brief`, `verify` | Briefs | ID, CLOSED* (removed) | Each column |
+| `teammate_asks.message`, `title`, `detail` | Asks | FWD* | Each column |
+| `provider_runtime_observations.payload` | Provider text | AO* | Leaf by leaf |
+| `provider_native_permissions.request_payload` | Permission requests | AO* | Leaf by leaf |
+| `durable_refs.label`, `path` | Labels and paths | none | Each column |
+
+**Known effects of a redaction:**
+
+- **Uniqueness.** A marker is the same for every secret a rule finds, so two
+  rows can collide on a unique key: a routine's name per machine, a papercut's
+  fingerprint per team and kind, a live durable ref's path. The database
+  refuses the second row, and the report counts it (`refused`).
+- **Stale digests.** Some copies keep a digest of what they held:
+  `provider_runtime_observations.payload_digest`,
+  `provider_native_permissions.request_digest`, `threads.profile_digest` and
+  the successor handover's `memory_sha256`. They are left as they are: a
+  provider that sends a redacted event again is refused as a changed event,
+  and nothing checks the others after they are written.
 
 **Not scanned:**
 
 - **`audit_events.detail`.** It holds ids, host errors and revocation
-  reasons. Its chain is global and anchored off the host; redacting it
-  would need the same change to digests on the audit chain. That is a
-  later decision, not part of these slices.
+  reasons. Teammate and routine changes also record `verify` commands in it.
+  Its chain is global and anchored off the host; redacting it would need the
+  same change to digests on the audit chain. That is a later decision, not
+  part of these slices.
+- **Host and provider records** that hold reasons and reports rather than
+  thread text: `provider_runtime_sessions.interrupted_reason`, permission
+  invalidation reasons, gateway grant revocation reasons, cleanup receipts.
 - **Names** (`teams`, `machines`, `users.display_name`) and **attachment
   bytes**.
-
-Every table outside `thread_events` gets a redaction record, as
-`thread_event_redactions` does, so no text changes without a trace. Today
-the tables guarded by "none" can change without one.
 
 ## Slices
 

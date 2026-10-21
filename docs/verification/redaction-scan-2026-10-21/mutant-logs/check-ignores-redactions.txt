@@ -1,0 +1,2 @@
+test a_secret_only_memory_shows_is_redacted_there_and_memory_still_matches ... FAILED
+thread 'a_secret_only_memory_shows_is_redacted_there_and_memory_still_matches' (886667) panicked at crates/hearth-control/tests/redaction_scan.rs:198:5:

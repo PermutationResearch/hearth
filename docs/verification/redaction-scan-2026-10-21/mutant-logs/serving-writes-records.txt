@@ -1,0 +1,5 @@
+test the_runtime_role_works_but_cannot_rewrite_history ... FAILED
+thread 'the_runtime_role_works_but_cannot_rewrite_history' (887537) panicked at crates/hearth-control/tests/runtime_role.rs:161:9:
+assertion `left == right` failed: the stores a redaction may change are fixed by migration: INSERT INTO redaction_stores (table_name, key_columns, key_types, text_columns, text_types)
+  left: None
+ right: Some("42501")

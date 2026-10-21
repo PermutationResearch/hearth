@@ -21,7 +21,7 @@
 //!   continues on the old model; switching the successor back carries what
 //!   the new model did.
 
-use super::memory_check::{implied_entries, same, stored_log};
+use super::memory_check::{Redactions, implied_entries, matches, stored_log};
 use super::*;
 
 /// What a person asks for: the model to continue on, and what to say to it.
@@ -151,11 +151,12 @@ pub(super) async fn prepare(tx: &impl GenericClient, from: Uuid) -> Result<Hando
     }
     let expected = implied_entries(tx, from).await?;
     let log = stored_log(tx, from).await?;
+    let redactions = Redactions::load(tx, from).await?;
     if log.len() != expected.len()
         || log
             .iter()
             .zip(&expected)
-            .any(|(row, want)| !same(row, want))
+            .any(|(row, want)| !matches(row, want, &redactions))
     {
         return Err(Error::Conflict(
             "this thread's memory does not match its journal; check it before continuing it on another model"

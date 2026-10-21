@@ -8,9 +8,15 @@
 //!
 //! Slice 2: the rule database ([`rules`]) and the profiles that choose which
 //! rules a run applies ([`profiles`]).
+//!
+//! Slice 3: the stores besides the journal ([`stores`]), each redacted only
+//! through `redact_stored` (migration 37), and the scanner ([`scan`]) that
+//! redacts a thread's journal and memory together, then its other stores.
 
 pub mod profiles;
 pub mod rules;
+pub mod scan;
+pub mod stores;
 
 use std::collections::BTreeMap;
 

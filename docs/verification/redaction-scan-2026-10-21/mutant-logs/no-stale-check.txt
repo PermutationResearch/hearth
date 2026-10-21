@@ -1,0 +1,5 @@
+test redact_stored_changes_only_what_it_is_given_for_a_published_profile ... FAILED
+thread 'redact_stored_changes_only_what_it_is_given_for_a_published_profile' (885949) panicked at crates/hearth-control/tests/redaction_scan.rs:931:5:
+assertion `left == right` failed
+  left: "applied"
+ right: "stale"

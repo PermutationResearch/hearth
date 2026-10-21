@@ -14,7 +14,7 @@ impl Drop for AbortOnDrop {
 /// accounting and parent tools share these rows, so child-first locks invert
 /// with a parent steering its child. A thread's one link up is its parent or
 /// its predecessor (migration 33), whose budget it shares.
-async fn lock_ancestries(tx: &impl GenericClient, ids: &[Uuid]) -> Result<()> {
+pub(super) async fn lock_ancestries(tx: &impl GenericClient, ids: &[Uuid]) -> Result<()> {
     let rows = tx
         .query(
             "WITH RECURSIVE lineage AS (

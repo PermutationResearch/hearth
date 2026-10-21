@@ -202,6 +202,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "redaction_rules",
         sql: include_str!("../migrations/0036_redaction_rules.sql"),
     },
+    Migration {
+        version: 37,
+        name: "redaction_stores",
+        sql: include_str!("../migrations/0037_redaction_stores.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the
@@ -336,6 +341,23 @@ pub async fn apply_runtime_grants(client: &impl GenericClient) -> Result<bool> {
         client
             .batch_execute(&format!(
                 "REVOKE INSERT ON redaction_rule_sets, redaction_rules FROM {role}"
+            ))
+            .await?;
+    }
+    // Every other store is redacted only through redact_stored() (migration
+    // 37), which writes the record; the stores it covers are fixed there.
+    let has_stores: bool = client
+        .query_one(
+            "SELECT to_regclass('public.redaction_records') IS NOT NULL",
+            &[],
+        )
+        .await?
+        .get(0);
+    if has_stores {
+        client
+            .batch_execute(&format!(
+                "REVOKE INSERT ON redaction_stores, redaction_records FROM {role};
+                 GRANT EXECUTE ON FUNCTION redact_stored(text, jsonb, bytea, jsonb, uuid, uuid, jsonb) TO {role}"
             ))
             .await?;
     }

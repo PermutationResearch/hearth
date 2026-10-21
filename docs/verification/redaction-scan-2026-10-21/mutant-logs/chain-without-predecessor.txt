@@ -1,0 +1,5 @@
+test a_thread_and_its_successor_are_redacted_together ... FAILED
+thread 'a_thread_and_its_successor_are_redacted_together' (886459) panicked at crates/hearth-control/tests/redaction_scan.rs:638:5:
+assertion `left == right` failed: a secret is left
+  left: ["thread_events", "thread_memory_log"]
+ right: []

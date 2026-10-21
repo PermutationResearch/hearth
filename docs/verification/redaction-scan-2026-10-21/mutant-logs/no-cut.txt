@@ -1,0 +1,5 @@
+test redacted_text_is_cut_to_its_columns_limit ... FAILED
+thread 'redacted_text_is_cut_to_its_columns_limit' (887280) panicked at crates/hearth-control/tests/redaction_scan.rs:830:5:
+assertion `left == right` failed
+  left: 0
+ right: 1

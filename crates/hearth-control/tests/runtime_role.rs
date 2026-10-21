@@ -137,6 +137,26 @@ async fn the_runtime_role_works_but_cannot_rewrite_history() {
             DENIED,
             "rules are generated at migrate, never by serving",
         ),
+        (
+            "INSERT INTO redaction_stores (table_name, key_columns, key_types, text_columns, text_types)
+             VALUES ('users', '{id}', '{uuid}', '{email}', '{text}')",
+            DENIED,
+            "the stores a redaction may change are fixed by migration",
+        ),
+        (
+            "INSERT INTO redaction_records
+                 (table_name, key, ordinal, profile_id, run_id, from_sha256, to_sha256, findings)
+             VALUES ('threads', '{}', 1, gen_random_uuid(), gen_random_uuid(),
+                     sha256('a'), sha256('b'), '{}')",
+            DENIED,
+            "only redact_stored() writes a store's redaction record",
+        ),
+        (
+            "SELECT redact_stored('users', '{}', sha256('a'), '{}',
+                                  gen_random_uuid(), gen_random_uuid(), '{}')",
+            Some("P0001"),
+            "the serving role may call redact_stored() (here: not a store)",
+        ),
     ] {
         assert_eq!(
             code(&client, sql).await.as_deref(),
@@ -203,4 +223,83 @@ async fn grants_cover_every_table_and_follow_new_append_only_guards() {
         (row.get(0), row.get(1), row.get(2))
     };
     assert_eq!(rights, (true, false, false));
+}
+
+#[tokio::test]
+async fn a_redaction_marker_the_serving_role_sets_opens_no_guard() {
+    let db = TestDb::new().await;
+    let owner = db.connect().await;
+    owner
+        .batch_execute(
+            "INSERT INTO teams (id, slug, name)
+                 VALUES ('00000000-0000-0000-0000-0000000000a1', 'acme', 'Acme');
+             INSERT INTO machine_tasks (machine_id, team_id, title, status, note, closed_at)
+                 VALUES (gen_random_uuid(), '00000000-0000-0000-0000-0000000000a1',
+                         'rotate the key', 'done', 'rotated', clock_timestamp())",
+        )
+        .await
+        .unwrap();
+    let mut owner = owner;
+    hearth_control::redaction::rules::install(
+        &mut owner,
+        &hearth_control::redaction::rules::RuleSet::embedded().unwrap(),
+    )
+    .await
+    .unwrap();
+    let draft = hearth_control::redaction::profiles::create_default(
+        &owner,
+        &hearth_control::principal::Principal::LocalAdmin,
+    )
+    .await
+    .unwrap();
+    hearth_control::redaction::profiles::publish(
+        &owner,
+        &hearth_control::principal::Principal::LocalAdmin,
+        draft.id,
+    )
+    .await
+    .unwrap();
+    let client = as_runtime(&db).await;
+
+    // A closed task never changes, marker or not, when serving changes it.
+    assert_eq!(
+        code(
+            &client,
+            "SELECT set_config('hearth.redacting', 'machine_tasks', false);
+             UPDATE machine_tasks SET title = 'x'"
+        )
+        .await
+        .as_deref(),
+        Some("P0001"),
+        "setting the marker opens no guard for the serving role"
+    );
+    // Through redact_stored(), which runs as the owner, it may.
+    let row = client
+        .query_one(
+            "SELECT jsonb_build_object('id', id),
+                    sha256(convert_to(jsonb_build_object('title', title, 'detail', detail,
+                                                         'note', note)::text, 'UTF8'))
+               FROM machine_tasks",
+            &[],
+        )
+        .await
+        .unwrap();
+    let (key, digest): (serde_json::Value, Vec<u8>) = (row.get(0), row.get(1));
+    let content =
+        serde_json::json!({"title": "rotate the [REDACTED:x]", "detail": "", "note": "rotated"});
+    let outcome: String = client
+        .query_one(
+            "SELECT redact_stored('machine_tasks', $1, $2, $3, $4, gen_random_uuid(), '{}')",
+            &[&key, &digest, &content, &draft.id],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(outcome, "applied");
+    let title: String = owner
+        .query_one("SELECT title FROM machine_tasks", &[])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(title, "rotate the [REDACTED:x]");
 }

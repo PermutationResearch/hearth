@@ -63,6 +63,7 @@ mod native_runtime;
 mod progress;
 mod providers;
 mod recovery;
+mod redaction;
 mod routines;
 mod run;
 mod runtime;
@@ -86,6 +87,7 @@ pub use sessions::{
 
 pub use compaction::CompactionEnd;
 pub use memory_check::MemoryCheck;
+pub(crate) use redaction::redact_chain;
 pub use routines::{NewRoutine, RoutineChange};
 pub use successors::Successor;
 pub use teammates::{NewAsk, NewTeammate, TeammateChange};

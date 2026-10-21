@@ -1,0 +1,5 @@
+test a_secret_cut_off_at_the_memory_cap_leaves_no_piece_behind ... FAILED
+thread 'a_secret_cut_off_at_the_memory_cap_leaves_no_piece_behind' (886048) panicked at crates/hearth-control/tests/redaction_scan.rs:511:5:
+assertion `left == right` failed: no piece of the key is left
+  left: Some(9)
+ right: None
