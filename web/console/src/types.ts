@@ -37,6 +37,23 @@ export interface Image {
   host: string;
 }
 
+/** One curated note (docs/plans/notes.md): a short entry every new thread starts with. */
+export interface Note {
+  id: number;
+  text: string;
+  created_at_unix: number;
+  /** Who added it; null for the control plane's local admin. */
+  created_by: string | null;
+}
+
+/** A team's notes, or one person's, with the characters they use of the cap. */
+export interface NotesListing {
+  kind: "team" | "person";
+  cap: number;
+  used: number;
+  notes: Note[];
+}
+
 /** A team's private image template: a host-built image only its members use. */
 export interface Template {
   id: string;

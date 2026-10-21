@@ -16,6 +16,7 @@ import type {
   MachineUsage,
   Me,
   Member,
+  NotesListing,
   NativePermission,
   Papercut,
   ProviderInfo,
@@ -72,6 +73,8 @@ export const keys = {
   /** Instance-wide; a prefix of each run's key, so one refresh covers both. */
   redaction: ["redaction"] as const,
   redactionRun: (id: string) => ["redaction", "run", id] as const,
+  teamNotes: (team: string) => ["notes", team] as const,
+  myNotes: ["notes", "mine"] as const,
 };
 
 /** The audit endpoint for one page: filters left out when empty, `before`
@@ -324,6 +327,30 @@ export function useCertificates(limit = 100) {
     queryKey: [...keys.certificates, limit],
     queryFn: () => api.get<Certificate[]>(`/api/v1/me/certificates?limit=${limit}`),
   });
+}
+
+// ---- notes (docs/plans/notes.md) -------------------------------------------
+
+export function useTeamNotes(team: string) {
+  return useQuery({
+    queryKey: keys.teamNotes(team),
+    queryFn: () => api.get<NotesListing>(`/api/v1/teams/${p(team)}/notes`),
+  });
+}
+
+export function useMyNotes() {
+  return useQuery({ queryKey: keys.myNotes, queryFn: () => api.get<NotesListing>("/api/v1/me/notes") });
+}
+
+/** Writes to one list of notes: a team's, or the caller's own when `team` is absent. */
+export function useNoteActions(team?: string) {
+  const qc = useQueryClient();
+  const base = team === undefined ? "/api/v1/me/notes" : `/api/v1/teams/${p(team)}/notes`;
+  const settle = () => qc.invalidateQueries({ queryKey: team === undefined ? keys.myNotes : keys.teamNotes(team) });
+  return {
+    add: useMutation({ mutationFn: (text: string) => api.post<NotesListing>(base, { text }), onSettled: settle }),
+    remove: useMutation({ mutationFn: (id: number) => api.del(`${base}/${id}`), onSettled: settle }),
+  };
 }
 
 // ---- threads (the machine's agent) ----------------------------------------

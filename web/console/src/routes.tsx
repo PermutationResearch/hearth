@@ -7,6 +7,7 @@ import { MachineDetail } from "./pages/MachineDetail";
 import { MachineThreads } from "./pages/MachineThreads";
 import { MachinesList } from "./pages/MachinesList";
 import { NotFound } from "./pages/NotFound";
+import { MyNotes, TeamNotes } from "./pages/Notes";
 import { Overview } from "./pages/Overview";
 import { Papercuts } from "./pages/Papercuts";
 import { Redaction } from "./pages/Redaction";
@@ -45,6 +46,7 @@ export const routes: RouteObject[] = [
       { path: "threads/:id", element: <ThreadView /> },
       { path: "usage", element: <UsagePage /> },
       { path: "teammates/:team", element: <Teammates /> },
+      { path: "notes/:team", element: <TeamNotes /> },
       { path: "teammates/:team/:handle", element: <TeammatePage /> },
       { path: "papercuts/:team", element: <Papercuts /> },
       { path: "teams/:team", element: <Team /> },
@@ -54,6 +56,7 @@ export const routes: RouteObject[] = [
       { path: "redaction/runs/:id", element: <RedactionRun /> },
       { path: "account/security", element: <Security /> },
       { path: "account/ssh-keys", element: <SshKeys /> },
+      { path: "account/notes", element: <MyNotes /> },
       { path: "*", element: <NotFound /> },
     ],
   },
@@ -76,6 +79,7 @@ export const nav: { label: string; to: (team: string) => string; show: (c: NavCo
   { label: "Usage", to: (team) => `/usage${team ? `?team=${encodeURIComponent(team)}` : ""}`, show: () => true },
   { label: "Machines", to: (team) => `/machines/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Teammates", to: (team) => `/teammates/${encodeURIComponent(team)}`, show: (c) => !!c.team },
+  { label: "Notes", to: (team) => `/notes/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Teams", to: (team) => `/teams/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Papercuts", to: (team) => `/papercuts/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Audit", to: (team) => `/audit/${encodeURIComponent(team)}`, show: (c) => !!c.team && isTeamAdmin(c.teamRole) },
@@ -86,9 +90,10 @@ export const nav: { label: string; to: (team: string) => string; show: (c: NavCo
 export const accountNav: { label: string; to: string }[] = [
   { label: "Security", to: "/account/security" },
   { label: "SSH keys", to: "/account/ssh-keys" },
+  { label: "Your notes", to: "/account/notes" },
 ];
 
-const TEAM_SECTIONS = ["machines", "teams", "audit", "papercuts", "teammates"];
+const TEAM_SECTIONS = ["machines", "teams", "audit", "papercuts", "teammates", "notes"];
 
 /** Where the team switcher goes: the same section for the other team (a
  * machine's page becomes that team's machine list); from a thread, the
