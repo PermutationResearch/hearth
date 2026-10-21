@@ -178,13 +178,20 @@ and fixture evidence, not physical-host qualification.
 | Properties and fuzzing | proptest properties for edits, tool schemas, shell quoting, file keys, SSE chunking and the group-id marker; cargo-fuzz targets for the SSE framer, the three model-API decoders and stored provider bindings | 6 property mutants and 3 planted fuzz bugs RED; [evidence](../verification/properties-and-fuzz-2026-10-20/README.md) |
 | Model-call rules (journey defects 1–7) | An early cancel ends the command; requests must fit the model's window (configured or reported by llama.cpp/Ollama); retry of safe model failures; errors in words; a dead debugger is an error; budget admission before each call | 10 mutants RED; [evidence](../verification/model-call-rules-2026-10-20/README.md) |
 | Command writes, code tools in threads, guest sshd | `bash` records the files it wrote (hashes, git-ignored left out, at most 200) and the drift check covers them; `lsp_rename` and `debug` tested through the thread runner; guest `MaxStartups 64:30:128` | 8 mutants RED; [evidence](../verification/command-writes-2026-10-20/README.md) |
+| vsock boot (2026-10-21) | A guest booted in fcnest with the vsock device; ssh over it through `machine connect` and `rpc` (hand-written record, unjailed, read-only CI image). Found: jailed socket paths too long for names over 16 characters (18 with `/srv/hearth-jail`); Ubuntu sshd units need `RuntimeDirectory=sshd` | 31/31 checks; [evidence](../verification/vsock-boot-2026-10-21/README.md) |
+| Long names over vsock (2026-10-21) | A socket path too long for an address is reached through its directory (`/proc/self/fd/<n>/vsock.sock`); "(is the machine running?)" only for a missing or refusing socket | 3 mutants RED; [evidence](../verification/vsock-long-names-2026-10-21/README.md) |
+| Replay rule per tool (2026-10-21) | Each tool declares `Safe` (only reads) or `Never`; a safe call cut short by a restart runs again (journaled, at most twice, then fails without reconciliation); `read_file` refuses pipes and devices | 10 mutants RED; [evidence](../verification/tool-replay-2026-10-21/README.md) |
+| Partial text on reconnect (2026-10-21) | A client connecting mid-reply gets the reply so far (`partial`), then deltas; stale deltas after a stored reply are dropped | 4 mutants RED; [evidence](../verification/stream-reconnect-2026-10-21/README.md) |
+| Historical redaction, slice 1 (2026-10-21) | Journal links cover payload digests (migration 34, one-time re-chain keeping `v1_hash`); `redact_thread_event` is the only way to replace a payload, recorded and audited; the verifier checks payloads, records and old checkpoints | [plan](historical-redaction.md); [evidence](../verification/journal-redaction-2026-10-21/README.md) |
 
 Still open and why:
 
 - **Needs hardware or access the session does not have.**
   - **The physical host (C02)** and everything gated on it:
     - the jailer and appliance (C03);
-    - booting with the vsock device;
+    - booting with the vsock device under the jailer, from a machine
+      hearth-host created (unjailed, with a hand-written machine record,
+      it works: 2026-10-21);
     - a second host for replication and the host route;
     - the C17 fleet;
     - a real machine stop/start.
@@ -197,7 +204,22 @@ Still open and why:
     self-hosted engine was measured instead (M3).
 - **Needs an owner decision:** C16 license; C08 bundle verification strategy if the physical host still misses the admission bounds ([assessment](../experiments/provider-registry-verification-2026-10-18/production-acceptance/2026-10-19/guest-composition/README.md#assessment-2026-10-20-no-new-attempt)); hosted pricing (C17).
 - **Needs real providers:** C08/C09 end-to-end runs (provider credentials, a guest that admits within bounds).
-- **Needs a download approval:** a real language server (rust-analyzer) and debugger (gdb 14+ or lldb-dap) for the LSP and debug tools, which were tested only against scripted servers.
+- **Needs a download approval:** a real language server (rust-analyzer) and
+  debugger (gdb 14+ or lldb-dap) for the LSP and debug tools, which were
+  tested only against scripted servers.
+- **Historical redaction, slices 2–5:** rule database and profiles (slice
+  2 in progress; the owner approved vendoring gitleaks v8.30.1 on
+  2026-10-21), the scanner over every store in the plan's coverage table,
+  runs, shards and workers, and the admin page
+  ([plan](historical-redaction.md)).
+- **Mirrored native sessions (C10):** nothing captures the harnesses' own
+  history today. The adapters set `persistSession: false` (Claude) and
+  `ephemeral: true` (Codex), and `load_session` has no caller. Mirroring
+  needs:
+  - persistence turned on;
+  - a guest export request;
+  - a fresh-state restore path;
+  - the real-provider runs.
 - **Not started:** C12 repository launch and prebuilds (forge broker, prebuild jobs); C18 optional expansion.
 - **Remaining in C14/C15:** monitoring and alerting, upgrade/rollback runbooks (rolling upgrades across schema versions are not supported); final frozen-candidate qualification and real-browser checks.
 - **Not built:** a native mobile app (no Xcode or Android SDK here), invoices and payments, a desired-state reconciler. (Background compaction and summary provenance were built on 2026-10-20; see above.)
