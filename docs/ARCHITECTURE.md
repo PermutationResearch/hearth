@@ -90,6 +90,58 @@ A guest-resident agent holds a machine activity lease while its process, tools, 
 
 Provider credentials remain in the gateway's protected credential store. Guests receive expiring grants bound to the admitted person/machine/thread/run and permitted routes. BYOK changes who supplies upstream credentials, not where they may be exposed. Gateway authorization, attribution and reserve/settle limits remain control-plane decisions; adapter-reported usage does not independently charge the ledger or expand a budget.
 
+## Where each guarantee is enforced
+
+A diagram shows where data flows; it proves nothing. This map names, for each
+guarantee the control plane and host keep, the code that enforces it and the
+**red proof** that shows a test fails without it: a deliberate defect that a
+named test must catch. Mapped on 2026-10-21 at `ef67c5e`.
+
+There are two kinds of red proof:
+
+- **Replays** under [`tests/mutations/`](../tests/mutations/README.md) are committed patches.
+  `scripts/regression-mutation-check.sh` applies each one, runs its test and
+  restores the file. The tests that need a VM run in fcnest.
+- **Recorded** proofs are a dated `mutants.py` with its results in an evidence
+  directory. They show the test caught the defect on that date, against that
+  code. A later change can remove the text a mutant edits, so rerunning one is
+  a check of its own.
+- **README only** marks proofs described in an evidence README without a
+  runnable list.
+
+| Guarantee | Enforced in | Red proof | Not covered |
+|---|---|---|---|
+| Every action is decided by one policy, and a thread acts as the person who started it. | [`authz::authorize`](../crates/hearth-control/src/authz.rs); `Threads::authorized` and `MachineAccess` in [`threads/mod.rs`](../crates/hearth-control/src/threads/mod.rs) | Replay [authz-owner-actions-need-owner](../tests/mutations/authz-owner-actions-need-owner/) (`authz_table::every_subject_against_every_action`). Recorded: [image-templates](verification/image-templates-2026-10-21/README.md), [redaction-rules](verification/redaction-rules-2026-10-21/README.md) `any-user-manages-profiles`, [thread-successors](verification/thread-successors-2026-10-20/README.md) `switch-authorized-as-view`. | The table test covers the decision. A route's call into it is covered only where a test drives that route. |
+| A thread's search finds only what its starter may view, in its own team. | `viewable_machines` and the query in [`threads/search.rs`](../crates/hearth-control/src/threads/search.rs) (each machine decided by `authz::authorize` with `ViewThread`); the index in [migration 38](../crates/hearth-control/migrations/0038_thread_search.sql) | Recorded: [thread-search](verification/thread-search-2026-10-21/README.md). | Excerpts quote other threads into the searching thread's own journal and memory. |
+| A call cut short by a restart never runs again unless it only reads; such a call runs again at most twice. | [`tools::interrupted`, `Spec::replay_on_restart`](../crates/hearth-control/src/tools.rs); recovery in [`threads/calls.rs`](../crates/hearth-control/src/threads/calls.rs) | Recorded: [tool-replay](verification/tool-replay-2026-10-21/README.md), 10 red. Replay [uncertain-call-never-rerun](../tests/mutations/uncertain-call-never-rerun/) is **broken**: its patch no longer applies since `b04988b` changed the code it edits. | One intermittent failure of `a_call_cut_short_by_a_restart_is_uncertain_and_never_run_again` (once in about 14 runs) is unexplained. |
+| A model-call ledger row is finished once and never changed after. | Trigger `model_calls_finish_once` ([migration 6](../crates/hearth-control/migrations/0006_threads.sql)); [`ledger.rs`](../crates/hearth-control/src/ledger.rs) | Replay [model-calls-finish-once](../tests/mutations/model-calls-finish-once/) (`threads::the_journal_and_the_ledger_cannot_be_rewritten`). Recorded: [background-compaction](verification/background-compaction-2026-10-20/README.md). | |
+| The journal is append-only, and each event links to the one before. A changed payload, link or audit row is found. | `threads_append_only` (migrations [6](../crates/hearth-control/migrations/0006_threads.sql), [34](../crates/hearth-control/migrations/0034_redactable_journal.sql)); the chain trigger ([migration 27](../crates/hearth-control/migrations/0027_integrity_chain.sql)); [`integrity::verify`](../crates/hearth-control/src/integrity.rs) | Recorded: [journal-redaction](verification/journal-redaction-2026-10-21/README.md), the verifier's 4 mutants. README only: [integrity-and-roles](verification/integrity-and-roles-2026-10-20/README.md) (hash check, anchor, checkpoint, head lock). | No replay. The table owner can switch a trigger off: the verifier and the off-host anchors detect that, but nothing prevents it. |
+| The serving role cannot change or delete history, nor write a record only the owner's functions write. | [`db::apply_runtime_grants`](../crates/hearth-control/src/db.rs) | Recorded: journal-redaction `runtime-may-write-records`; redaction-rules `serving-writes-rule-sets`. README only: integrity-and-roles (revoke dropped). Test: [`runtime_role.rs`](../crates/hearth-control/tests/runtime_role.rs). | Holds only with a separate serving role ([database roles](operations/database-roles.md)); a deployment that serves as the owner has no such split. |
+| Only a recorded redaction changes stored text, and only a published, unchanged profile chooses what is redacted. Memory stays what the journal implies. | `redact_thread_event` ([migration 34](../crates/hearth-control/migrations/0034_redactable_journal.sql)); `redact_stored` and the guards' `redaction_permits` ([migration 37](../crates/hearth-control/migrations/0037_redaction_stores.sql)); [`redaction::profiles`](../crates/hearth-control/src/redaction/profiles.rs) and [migration 36](../crates/hearth-control/migrations/0036_redaction_rules.sql); [`threads/redaction.rs`](../crates/hearth-control/src/threads/redaction.rs) | Recorded: journal-redaction (11 red), redaction-rules (13 red), [redaction-scan](verification/redaction-scan-2026-10-21/README.md) (17 red). | Runs, shards and workers are [plan](plans/historical-redaction.md) slice 4. `audit_events` is not redacted. |
+| Memory is made from the journal, and compaction keeps the original events: a summary records what it was made from. | [`threads/memory_check.rs`](../crates/hearth-control/src/threads/memory_check.rs) (`rebuild_entries`, the check, restore); [`memory::node_digest`](../crates/hearth-control/src/memory.rs) | Recorded: [optchat-journal](verification/optchat-journal-2026-10-20/README.md), thread-successors, [thread-properties](verification/thread-properties-2026-10-21/README.md). | optchat-journal `restore-without-prefix-check` is stale: the text it edits has changed. |
+| A thread that spent its budget makes no model call until the budget is raised; a successor shares its predecessor's budget. | `budget_refuses` in [`threads/run.rs`](../crates/hearth-control/src/threads/run.rs) | Recorded: thread-properties (`budget-*`), [model-call-rules](verification/model-call-rules-2026-10-20/README.md). Replay [thread-budget-stops](../tests/mutations/thread-budget-stops/) is **broken**: its patch no longer applies since `7044d9e` rewrote the budget query. | |
+| Provider credentials stay at the gateway. A guest gets an expiring grant bound to its person, machine, thread and run. | [`gateway_grants.rs`](../crates/hearth-control/src/gateway_grants.rs) (`mint`, `verify`, `revoke`); the gateway proxy and accounting | **None recorded.** Tests only: `gateway_grants.rs`, `gateway_proxy.rs`, `gateway_accounting.rs`. | No defect is known to fail these tests. |
+| SSH access is a certificate for one person on one machine, and each one is audited. | [`sshca.rs`](../crates/hearth-control/src/sshca.rs); host accounts in [`host/accounts.rs`](../crates/hearth-host/src/host/accounts.rs) | README only: [ssh-keys](verification/ssh-keys-2026-10-20/README.md) (key logins limited to root's own file), [terminal-and-app](verification/terminal-and-app-2026-10-20/README.md) (certificate marker), [audit-atomicity](verification/audit-atomicity-2026-10-20/README.md) (certificate before its audit). Test: `ssh_certs.rs`. | No replay and no runnable list. |
+| Work runs under its person's own account, and writes made for an identity never follow a symlink. | Host accounts; `real_dir` in [`host.rs`](../crates/hearth-host/src/host.rs) | Replay [identity-writes-never-follow-symlinks](../tests/mutations/identity-writes-never-follow-symlinks/) (`identity_replaces_guest_symlink_directories_without_following_them`). README only: [guest-filesystem](verification/guest-filesystem-2026-10-18/README.md), [file-edits](verification/file-edits-2026-10-20/README.md). | Separate accounts per person on a real guest are not production-verified (the physical-host gate below). |
+| A machine is not stopped while admitted work holds it. | Activity leases in [`service.rs`](../crates/hearth-control/src/service.rs) (`machine_activity_leases`) | **None recorded** for the activity lease. README only: run-lease mutants in [placement-and-multi-instance](verification/placement-and-multi-instance-2026-10-20/README.md). Test: `multi_instance.rs`. | |
+| The host relays a guest connection only to the guest's SSH port, over the vsock path it names. | [`vsock.rs`](../crates/hearth-host/src/vsock.rs) | Recorded: [vsock-long-names](verification/vsock-long-names-2026-10-21/README.md). README only: [nixos-durable-vsock](verification/nixos-durable-vsock-2026-10-20/README.md) (port, handshake). | Booting with the vsock device under the jailer is not yet proven. |
+| A commit cannot add a column to a guarded table, register a migration wrongly, or widen the secret-scan allowlist unnoticed. | [`ledger_column_guard.py`](../scripts/ledger_column_guard.py), [`migration_number_guard.py`](../scripts/migration_number_guard.py), [`.gitleaks.toml`](../.gitleaks.toml) | Replays [ledger-guard-refuses-new-columns](../tests/mutations/ledger-guard-refuses-new-columns/), [migration-guard-refuses-unlisted-files](../tests/mutations/migration-guard-refuses-unlisted-files/), [gitleaks-test-key-allowlist-stays-narrow](../tests/mutations/gitleaks-test-key-allowlist-stays-narrow/). | They run only where the hooks are installed: Hearth installs none automatically. |
+
+**Known stale proofs** (as of `ef67c5e`):
+
+- **Broken replays.** Two of the eight no longer apply:
+  uncertain-call-never-rerun and thread-budget-stops. Their tests still exist
+  and still guard the rule; the patches need remaking against today's code.
+- **Recorded mutants whose text is gone.** Four of the 168 recorded mutants
+  edit text that no longer exists, so they would stop at their own check if
+  rerun: drift-check `check-skipped`, edit-hashes `change-not-journaled`,
+  image-templates `template-of-any-team` and optchat-journal
+  `restore-without-prefix-check`. What they recorded holds only for the code
+  of their date.
+
+**Gaps:** the keyless gateway and the activity lease have no red proof at
+all. SSH certificate scoping has README-only proofs, which cannot be rerun.
+
 ## Evidence labels
 
 Track implementation and verification separately for each capability:
