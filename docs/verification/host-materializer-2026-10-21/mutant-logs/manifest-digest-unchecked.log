@@ -1,0 +1,27 @@
+
+running 1 test
+test a_staged_artifact_is_checked_before_anything_is_created ... FAILED
+
+failures:
+
+---- a_staged_artifact_is_checked_before_anything_is_created stdout ----
+
+thread 'a_staged_artifact_is_checked_before_anything_is_created' (705566) panicked at crates/hearth-host/src/sys/fake.rs:487:13:
+simulated crash at import-volume
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'a_staged_artifact_is_checked_before_anything_is_created' (705566) panicked at crates/hearth-host/tests/materialize.rs:328:5:
+[
+    "an unexpected manifest: Ok(Receipt { version: 1, artifact: \"00000000000000000000000000000001\", manifest_sha256: \"bd0b790ed030f86e298d9305b60a78ce5f33493daf000b72cd523d8aa14e57ce\", import: \"00000000000000000000000000000002\", image: Image { name: \"nixos\", os: \"nixos\", kernel_path: \"/tmp/hearth-test-705565-9/state/images/nixos.00000000000000000000000000000002.vmlinux\", size_gib: 2, created_at_unix: 1792573285 }, dataset: \"tank/images/nixos\", system: \"x86_64-linux\", rootfs: RootfsFile { file: \"rootfs.ext4\", format: Ext4, sha256: \"ce3d0140f927aeac4c98aaddab4fa81ef2c8da1b55039a05f252db181c5e598b\" }, kernel: KernelFile { file: \"vmlinux\", sha256: \"583fe73366121766e95c328c27957a8a5432ca5eb8ffb034013599d6d0ad98ea\" }, provenance: Provenance { source_revision: \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", guest_lock_sha256: \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", tools: {\"nix\": \"2.34.9\"}, outputs: {\"rootfs\": \"/nix/store/cccccccccccccccccccccccccccccccc-rootfs\"}, signatures: [\"hearth-builder-1:c2lnbmF0dXJl\"], verification: [\"nix copy --from verified the signature\"] } })",
+]
+
+
+failures:
+    a_staged_artifact_is_checked_before_anything_is_created
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.08s
+
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 6.59s
+     Running tests/materialize.rs (/home/cno.guest/hearth-target/release/deps/materialize-56dcf4d7cf8fa9df)
+error: test failed, to rerun pass `-p hearth-host --test materialize`

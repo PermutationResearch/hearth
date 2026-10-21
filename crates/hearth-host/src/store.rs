@@ -34,8 +34,37 @@ impl Layout {
         self.images_dir().join(format!("{name}.json"))
     }
 
-    pub fn image_kernel(&self, name: &str) -> PathBuf {
-        self.images_dir().join(format!("{name}.vmlinux"))
+    /// The kernel an import copies for image `name`, named after the import
+    /// so an interrupted attempt's file is known to be its own. Images
+    /// imported earlier keep the `<name>.vmlinux` their records name.
+    pub fn image_kernel(&self, name: &str, import: &str) -> PathBuf {
+        self.images_dir().join(format!("{name}.{import}.vmlinux"))
+    }
+
+    /// Imports in progress, or interrupted: one record each, by import token.
+    pub fn imports_dir(&self) -> PathBuf {
+        self.root.join("imports")
+    }
+
+    pub fn import_attempt(&self, import: &str) -> PathBuf {
+        self.imports_dir().join(format!("{import}.json"))
+    }
+
+    pub fn receipts_dir(&self) -> PathBuf {
+        self.root.join("receipts")
+    }
+
+    pub fn receipt(&self, artifact: &str) -> PathBuf {
+        self.receipts_dir().join(format!("{artifact}.json"))
+    }
+
+    /// The host's own copies of staged artifacts, one directory each.
+    pub fn staging_dir(&self) -> PathBuf {
+        self.root.join("staging")
+    }
+
+    pub fn staged(&self, artifact: &str) -> PathBuf {
+        self.staging_dir().join(artifact)
     }
 
     pub fn machines_dir(&self) -> PathBuf {

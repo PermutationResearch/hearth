@@ -57,6 +57,27 @@ Validate architecture, permitted paths, hashes and provenance. Persist receipts 
 
 Acceptance: duplicates return the existing receipt; interruption yields a complete result or explicit recoverable incomplete state. Cleanup removes only resources owned by the attempt. Every new refusal guard has a regression demonstrated to fail without that guard.
 
+**Status, 2026-10-21: implemented in hearth-host and checked with `FakeSys` tests.** Not run against a real filesystem helper or a real import; see [host-materializer](../verification/host-materializer-2026-10-21/README.md).
+
+- **Staging.** `hearth-host image stage <dir>` copies `manifest.json` and the two payload files it names into `<root>/staging/<artifact-id>/`. The directory is `0700`, so only the host can reach it, and the files are read-only.
+  - The payloads must be regular files, not symlinks, and still the files that were checked when they are opened.
+  - The manifest (`crates/hearth-host/src/artifact.rs`, version 1) is strict: unknown fields are refused, and payloads are bare file names.
+- **Materializing.** `image materialize <artifact-id> --manifest-sha256 <hex>` checks, before anything is created:
+  - the staged manifest's digest against the one the requester expected;
+  - the manifest's system against this host's;
+  - each payload's digest;
+  - the rootfs's superblock (ext4 or squashfs);
+  - the kernel's header (ELF, arm64 Image or bzImage) against the system.
+
+  It then imports and writes a receipt, at `<root>/receipts/<artifact-id>.json`. Asking again returns the same receipt, and a different manifest digest is refused. The materializer evaluates no Nix and runs no hooks. It records the manifest's signatures as provenance but does not verify them.
+- **Ownership and recovery.** Every import, including the operator's path-based `image import`, is first recorded at `<root>/imports/<token>.json`.
+  - Its dataset is created tagged `hearth:import=<token>`, and its kernel file is named `<name>.<token>.vmlinux`. The image record is the commit point.
+  - A failed import removes only the dataset carrying its own tag, and its own kernel file.
+  - An interrupted import holds its image name until `image recover <token>` (or the next `materialize` of the same artifact) finishes it, if its record was written, or rolls it back.
+  - While the filesystem helper's ownership is uncertain, nothing is removed.
+  - This also fixes the path import's old gap: a kernel-copy failure used to leave the volume behind and block the name.
+- **Still open for this section:** receipts are keyed by artifact on each host; keying by (host, artifact) is the coordinator's job (section 4). There is no RPC for these commands yet.
+
 ## 4. Durable jobs and private template authority
 
 Add durable build requests/attempts/artifacts/templates and per-host receipts, then central permissions for configure/request/view/cancel/use. Select private templates by team/repo-scoped ID; restrict legacy image-name selection to explicitly public base images.

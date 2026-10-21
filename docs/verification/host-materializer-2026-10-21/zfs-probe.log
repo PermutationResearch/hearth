@@ -1,0 +1,5 @@
+tagged volume:      0123456789abcdef0123456789abcdef
+untagged dataset:   -
+clone of its @base: -
+missing dataset:    exit 1: cannot open 'hearthprobe708252/images/missing': dataset does not exist
+after destroy -r:   exit 1: cannot open 'hearthprobe708252/images/probe': dataset does not exist

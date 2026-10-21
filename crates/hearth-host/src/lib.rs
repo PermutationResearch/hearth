@@ -6,6 +6,7 @@
 //! filesystem appliances, ssh, spawning firecracker) goes through [`sys::Sys`], which keeps the
 //! lifecycle rules in [`host::Host`] testable without root, KVM or ZFS.
 
+pub mod artifact;
 pub mod cert;
 pub mod error;
 pub mod filesystem;

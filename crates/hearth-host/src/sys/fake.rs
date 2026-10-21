@@ -25,6 +25,10 @@ pub struct FakeSys {
     guest_ignores_poweroff: Cell<bool>,
     boot_fails: Cell<bool>,
     boot_epoch: Cell<u32>,
+    /// ZFS user properties (`zfs create -o module:name=value`) by dataset.
+    properties: RefCell<HashMap<String, HashMap<String, String>>>,
+    system: RefCell<Option<String>>,
+    crash_at: RefCell<Option<String>>,
 }
 
 impl FakeSys {
@@ -66,6 +70,22 @@ impl FakeSys {
 
     pub fn set_boot_fails(&self, fails: bool) {
         self.boot_fails.set(fails);
+    }
+
+    /// The system the fake host boots guests for (default `x86_64-linux`).
+    pub fn set_system(&self, system: &str) {
+        *self.system.borrow_mut() = Some(system.into());
+    }
+
+    /// The next time `step` is reached, panic, as if the process died there:
+    /// nothing after it runs, including any cleanup.
+    pub fn crash_at(&self, step: &str) {
+        *self.crash_at.borrow_mut() = Some(step.into());
+    }
+
+    /// Whether `dataset` exists (as a volume this fake created).
+    pub fn has_volume(&self, dataset: &str) -> bool {
+        self.volumes.borrow().contains_key(dataset)
     }
 
     /// Simulate the VMM dying on its own.
@@ -211,6 +231,47 @@ impl Sys for FakeSys {
                         let gib: u64 = size.trim_end_matches('G').parse().unwrap();
                         self.volumes.borrow_mut().insert(dataset.into(), gib << 30);
                     }
+                    let mut properties = HashMap::new();
+                    for pair in args.windows(2).filter(|pair| pair[0] == "-o") {
+                        if let Some((key, value)) = pair[1].split_once('=') {
+                            properties.insert(key.to_string(), value.to_string());
+                        }
+                    }
+                    self.properties
+                        .borrow_mut()
+                        .insert(dataset.into(), properties);
+                }
+                Some("destroy") => {
+                    let gone = |name: &String| {
+                        name == dataset
+                            || name.starts_with(&format!("{dataset}/"))
+                            || name.starts_with(&format!("{dataset}@"))
+                    };
+                    self.volumes.borrow_mut().retain(|name, _| !gone(name));
+                    self.properties.borrow_mut().retain(|name, _| !gone(name));
+                }
+                // A user property (`module:name`) of a volume: its value, `-`
+                // when unset, or the error zfs gives for a missing dataset.
+                Some("get") if args.iter().any(|a| a.contains(':')) => {
+                    let property = args[args.len() - 2];
+                    if !self.volumes.borrow().contains_key(dataset) {
+                        return Ok(Output {
+                            code: 1,
+                            stdout: String::new(),
+                            stderr: format!("cannot open '{dataset}': dataset does not exist"),
+                        });
+                    }
+                    let value = self
+                        .properties
+                        .borrow()
+                        .get(dataset)
+                        .and_then(|p| p.get(property).cloned())
+                        .unwrap_or_else(|| "-".into());
+                    return Ok(Output {
+                        code: 0,
+                        stdout: format!("{value}\n"),
+                        stderr: String::new(),
+                    });
                 }
                 Some("clone") => {
                     let origin = args[1].split('@').next().unwrap();
@@ -410,5 +471,20 @@ impl Sys for FakeSys {
             .borrow_mut()
             .push(format!("chown {uid}:{gid} {}", path.display()));
         Ok(())
+    }
+
+    fn system(&self) -> String {
+        self.system
+            .borrow()
+            .clone()
+            .unwrap_or_else(|| "x86_64-linux".into())
+    }
+
+    fn checkpoint(&self, step: &str) {
+        let crash = self.crash_at.borrow().as_deref() == Some(step);
+        if crash {
+            self.crash_at.replace(None);
+            panic!("simulated crash at {step}");
+        }
     }
 }

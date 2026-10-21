@@ -115,4 +115,14 @@ pub trait Sys {
 
     /// Change the owner of `path` without following a link (`lchown`).
     fn chown(&self, path: &Path, uid: u32, gid: u32) -> Result<()>;
+
+    /// The system this host boots guests for, as Nix names it.
+    fn system(&self) -> String {
+        format!("{}-linux", std::env::consts::ARCH)
+    }
+
+    /// A durable step of a multi-step operation is done. A real host does
+    /// nothing here; the fake can stop at a step, as a crash would, so tests
+    /// can check what recovery finds.
+    fn checkpoint(&self, _step: &str) {}
 }

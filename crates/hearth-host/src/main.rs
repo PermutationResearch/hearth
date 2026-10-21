@@ -6,7 +6,9 @@ use std::process::{Command, ExitCode};
 use std::time::Duration;
 
 use hearth_host::cert::CertAccess;
-use hearth_host::host::{CreateRequest, Host, HostConfig, Resize, RootfsSource, StopOutcome};
+use hearth_host::host::{
+    CreateRequest, Host, HostConfig, Recovery, Resize, RootfsSource, StopOutcome,
+};
 use hearth_host::model::{Machine, Power};
 use hearth_host::sys::RealSys;
 use hearth_host::{Error, Result, bail};
@@ -25,6 +27,15 @@ COMMANDS
   image import <name> --kernel <vmlinux> (--rootfs-squashfs <file> | --rootfs-ext4 <file>)
                [--size-gib 2] [--os ubuntu]
                                     ext4 = a bare filesystem image, e.g. images/nixos `.#rootfs`
+  image stage <dir>                 copy an artifact (manifest.json and the two files it
+                                    names) into this host's staging; prints its artifact id
+  image materialize <artifact-id> --manifest-sha256 <hex>
+                                    check a staged artifact against its manifest and this
+                                    host's system, import it; prints its receipt (again: same)
+  image receipt <artifact-id>       the receipt of a materialized artifact
+  image recover <import>            finish an interrupted import that wrote its record, or
+                                    remove what it made (`image list` names interrupted ones)
+  image unstage <artifact-id>       remove a staged artifact that was not materialized
   image list
   filesystem reconcile              after host reboot only; retains failed helper evidence
   machine create <name> --image <image> [--vcpus 2] [--mem-mib 1024] [--disk-gib <image size>]
@@ -352,8 +363,47 @@ fn run(raw: Vec<String>) -> Result<()> {
                 image.name, image.size_gib, image.os
             );
         }
+        ("image", "stage") => {
+            let dir = PathBuf::from(positional(&pos, 2, "artifact directory")?);
+            args.finish()?;
+            println!("{}", host.stage_image(&dir)?);
+        }
+        ("image", "materialize") => {
+            let id = positional(&pos, 2, "artifact id")?;
+            let digest = args.require("--manifest-sha256")?;
+            args.finish()?;
+            let receipt = host.materialize(&id, &digest)?;
+            println!("{}", serde_json::to_string_pretty(&receipt)?);
+        }
+        ("image", "receipt") => {
+            let id = positional(&pos, 2, "artifact id")?;
+            args.finish()?;
+            println!("{}", serde_json::to_string_pretty(&host.receipt(&id)?)?);
+        }
+        ("image", "recover") => {
+            let token = positional(&pos, 2, "import")?;
+            args.finish()?;
+            match host.recover_import(&token)? {
+                Recovery::Finished { image } => {
+                    println!("finished import {token}: image {}", image.name)
+                }
+                Recovery::RolledBack => println!("rolled back import {token}"),
+            }
+        }
+        ("image", "unstage") => {
+            let id = positional(&pos, 2, "artifact id")?;
+            args.finish()?;
+            host.unstage(&id)?;
+            println!("removed staged artifact {id}");
+        }
         ("image", "list") => {
             args.finish()?;
+            for attempt in host.import_attempts()? {
+                eprintln!(
+                    "hearth-host: import {} of image {} was interrupted; run `hearth-host image recover {}`",
+                    attempt.token, attempt.image.name, attempt.token
+                );
+            }
             println!("{:<24} {:<10} {:>8}", "NAME", "OS", "SIZE");
             for image in host.images()? {
                 println!(

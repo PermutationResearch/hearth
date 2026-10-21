@@ -1,0 +1,30 @@
+
+running 1 test
+test a_staged_artifact_is_checked_before_anything_is_created ... FAILED
+
+failures:
+
+---- a_staged_artifact_is_checked_before_anything_is_created stdout ----
+
+thread 'a_staged_artifact_is_checked_before_anything_is_created' (705876) panicked at crates/hearth-host/src/sys/fake.rs:487:13:
+simulated crash at import-volume
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'a_staged_artifact_is_checked_before_anything_is_created' (705876) panicked at crates/hearth-host/tests/materialize.rs:328:5:
+[
+    "a rootfs that is not the manifest's: materialized",
+    "a rootfs that is not the manifest's: created [\"zfs create -s -V 2G -o hearth:import=00000000000000000000000000000002 tank/images/nixos\"]",
+    "a rootfs that is not the manifest's: left an image or an import behind",
+    "a rootfs that is not the manifest's: the staged copy is gone",
+]
+
+
+failures:
+    a_staged_artifact_is_checked_before_anything_is_created
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.03s
+
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 5.86s
+     Running tests/materialize.rs (/home/cno.guest/hearth-target/release/deps/materialize-56dcf4d7cf8fa9df)
+error: test failed, to rerun pass `-p hearth-host --test materialize`

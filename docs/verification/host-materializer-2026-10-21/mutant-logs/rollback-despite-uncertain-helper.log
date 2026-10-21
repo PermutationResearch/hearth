@@ -1,0 +1,22 @@
+
+running 1 test
+test an_uncertain_helper_keeps_the_import_until_reboot_and_reconciliation ... FAILED
+
+failures:
+
+---- an_uncertain_helper_keeps_the_import_until_reboot_and_reconciliation stdout ----
+
+thread 'an_uncertain_helper_keeps_the_import_until_reboot_and_reconciliation' (707741) panicked at crates/hearth-host/tests/materialize.rs:608:5:
+filesystem helper failed: helper lost
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    an_uncertain_helper_keeps_the_import_until_reboot_and_reconciliation
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 5.86s
+     Running tests/materialize.rs (/home/cno.guest/hearth-target/release/deps/materialize-56dcf4d7cf8fa9df)
+error: test failed, to rerun pass `-p hearth-host --test materialize`

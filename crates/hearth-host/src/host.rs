@@ -3,6 +3,7 @@ mod capacity;
 mod cleanup;
 mod connect;
 mod filesystem;
+mod images;
 mod jail;
 mod network;
 mod recovery;
@@ -24,6 +25,8 @@ use crate::net;
 use crate::store::{Layout, read_json, write_json_atomic};
 use crate::sys::Sys;
 use crate::{Error, Result, bail};
+
+pub use images::{IMPORT_PROPERTY, ImportAttempt, Recovery};
 
 pub const MAX_VCPUS: u8 = 32;
 pub const MIN_MEM_MIB: u32 = 128;
@@ -124,110 +127,7 @@ impl<S: Sys> Host<S> {
         &self.layout
     }
 
-    // ---- images -----------------------------------------------------------
-
-    /// Turn a root filesystem into a sparse ext4 zvol with a `@base` snapshot
-    /// that machines clone from. Every machine gets its own SSH host keys at
-    /// create time, so baked-in ones are never used.
-    pub fn image_import(
-        &self,
-        name: &str,
-        os: &str,
-        kernel: &Path,
-        source: &RootfsSource,
-        size_gib: u32,
-    ) -> Result<Image> {
-        names::validate("image", name)?;
-        check_range("image size (GiB)", size_gib, 1, MAX_DISK_GIB)?;
-        let _lock = self.lock()?;
-        self.require_filesystem_ready()?;
-        if self.layout.image_json(name).exists() {
-            bail!("image {name} already exists");
-        }
-        let dataset = self.image_dataset(name);
-        if self.dataset_exists(&dataset)? {
-            bail!(
-                "zfs dataset {dataset} already exists but has no image record; remove it or pick another name"
-            );
-        }
-        self.ensure_dataset(&format!("{}/images", self.cfg.pool))?;
-
-        let result = match source {
-            RootfsSource::Squashfs(squashfs) => {
-                self.volume_from_squashfs(&dataset, squashfs, size_gib)
-            }
-            RootfsSource::Ext4(image) => self.volume_from_ext4(&dataset, image, size_gib),
-        };
-        if let Err(err) = result {
-            if self.require_complete_filesystem().is_ok() {
-                let _ = self.sys.run("zfs", &["destroy", "-r", &dataset]);
-            }
-            return Err(err);
-        }
-
-        fs::create_dir_all(self.layout.images_dir())?;
-        fs::copy(kernel, self.layout.image_kernel(name))
-            .map_err(|e| Error::msg(format!("could not copy kernel {}: {e}", kernel.display())))?;
-        let image = Image {
-            name: name.to_string(),
-            os: os.to_string(),
-            kernel_path: self.layout.image_kernel(name),
-            size_gib,
-            created_at_unix: now_unix(),
-        };
-        write_json_atomic(&self.layout.image_json(name), &image)?;
-        Ok(image)
-    }
-
-    fn volume_from_squashfs(&self, dataset: &str, squashfs: &Path, size_gib: u32) -> Result<()> {
-        let size = format!("{size_gib}G");
-        self.sh("zfs", &["create", "-s", "-V", &size, dataset])?;
-        let dev = self.device(dataset);
-        self.sys.wait_for_path(&dev, DEVICE_TIMEOUT)?;
-        self.apply_filesystem(
-            &dev,
-            Operation::ImportSquashfs {
-                source: squashfs.into(),
-            },
-            &self.layout.mount_point("image-fixture"),
-        )?;
-        self.sh("zfs", &["snapshot", &format!("{dataset}@base")])?;
-        Ok(())
-    }
-
-    /// A prebuilt bare ext4 filesystem (no partition table), such as the NixOS
-    /// flake's `rootfs`: copied sparsely onto the zvol, then grown to fill it.
-    fn volume_from_ext4(&self, dataset: &str, image: &Path, size_gib: u32) -> Result<()> {
-        let bytes = fs::metadata(image)
-            .map_err(|e| Error::msg(format!("cannot read {}: {e}", image.display())))?
-            .len();
-        if bytes > u64::from(size_gib) << 30 {
-            bail!(
-                "{} is {bytes} bytes, larger than the {size_gib} GiB image size",
-                image.display()
-            );
-        }
-        self.sh(
-            "zfs",
-            &["create", "-s", "-V", &format!("{size_gib}G"), dataset],
-        )?;
-        let dev = self.device(dataset);
-        self.sys.wait_for_path(&dev, DEVICE_TIMEOUT)?;
-        let dev_s = path_str(&dev)?;
-        self.sh(
-            "dd",
-            &[
-                &format!("if={}", path_str(image)?),
-                &format!("of={dev_s}"),
-                "bs=4M",
-                "conv=sparse,fsync",
-                "status=none",
-            ],
-        )?;
-        self.fill_filesystem(dev_s)?;
-        self.sh("zfs", &["snapshot", &format!("{dataset}@base")])?;
-        Ok(())
-    }
+    // ---- images (importing them: images.rs) ---------------------------------
 
     pub fn images(&self) -> Result<Vec<Image>> {
         let mut images = Vec::new();
