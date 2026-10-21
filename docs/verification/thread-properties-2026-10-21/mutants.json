@@ -1,0 +1,44 @@
+[
+ {
+  "mutant": "check-ignores-predecessor",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 27.96s"
+ },
+ {
+  "mutant": "check-ignores-switch-point",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 33.77s"
+ },
+ {
+  "mutant": "no-memory-copy",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 26.57s"
+ },
+ {
+  "mutant": "cancelled-turn-forgotten",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 27.84s"
+ },
+ {
+  "mutant": "usage-not-shared",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 27.66s"
+ },
+ {
+  "mutant": "budget-not-reserving",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 30.96s"
+ },
+ {
+  "mutant": "budget-not-checked-up",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 27.84s"
+ }
+]

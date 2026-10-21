@@ -1,0 +1,42 @@
+
+running 1 test
+test memory_is_a_function_of_the_journal ... FAILED
+
+failures:
+
+---- memory_is_a_function_of_the_journal stdout ----
+dropping hearth_t_5b20f0aeb04143b7857964aa6a41018d waits for processes it may not end: ["596350 cno client backend", "596351 cno client backend", "596357 - -"]
+proptest: Aborting shrinking after the PROPTEST_MAX_SHRINK_ITERS environment variable or ProptestConfig.max_shrink_iters iterations (set 64 to a large(r) value to shrink more; current configuration: 64 iterations)
+
+thread 'memory_is_a_function_of_the_journal' (595925) panicked at crates/hearth-control/tests/thread_properties.rs:414:1:
+Test failed: thread 657b5c51-0c28-439c-9393-19a45d658a93: the memory is not what the journal implies: MemoryCheck { thread: 657b5c51-0c28-439c-9393-19a45d658a93, expected: 4, stored: 2, differing: [], retimed: [], mismatched: [], unrecorded: 0, skipped: None } at crates/hearth-control/tests/thread_properties.rs:257.
+minimal failing input: first = Turn {
+    dates: 0,
+    end: Answer,
+}, ops = [
+    Switch(
+        Index(
+            8,
+        ),
+        Turn {
+            dates: 0,
+            end: CancelWaiting,
+        },
+    ),
+]
+	successes: 3
+	local rejects: 0
+	global rejects: 0
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    memory_is_a_function_of_the_journal
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 27.84s
+
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 15.44s
+     Running tests/thread_properties.rs (/home/cno.guest/hearth-target/release/deps/thread_properties-4a913859ab51c21d)
+error: test failed, to rerun pass `-p hearth-control --test thread_properties`

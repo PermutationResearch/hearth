@@ -1,0 +1,55 @@
+
+running 1 test
+test budget_admission_is_the_reference_model_and_its_bound_holds ... FAILED
+
+failures:
+
+---- budget_admission_is_the_reference_model_and_its_bound_holds stdout ----
+proptest: Aborting shrinking after the PROPTEST_MAX_SHRINK_ITERS environment variable or ProptestConfig.max_shrink_iters iterations (set 64 to a large(r) value to shrink more; current configuration: 64 iterations)
+
+thread 'budget_admission_is_the_reference_model_and_its_bound_holds' (599808) panicked at crates/hearth-control/tests/thread_properties.rs:819:1:
+Test failed: assertion failed: `(left == right)` 
+  left: `[(0, 0, 0, "ok"), (1, 307, 109, "ok"), (1, 0, 0, "error")]`, 
+ right: `[(0, 0, 0, "ok"), (1, 307, 109, "ok")]`: step 1: the calls made (thread, input, output, outcome) at crates/hearth-control/tests/thread_properties.rs:757.
+minimal failing input: budget = 1, first = [
+    (
+        0,
+        0,
+    ),
+], ops = [
+    Switch(
+        Index(
+            178293,
+        ),
+        [
+            (
+                307,
+                109,
+            ),
+            (
+                229,
+                273,
+            ),
+            (
+                458,
+                269,
+            ),
+        ],
+    ),
+]
+	successes: 3
+	local rejects: 0
+	global rejects: 0
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    budget_admission_is_the_reference_model_and_its_bound_holds
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 27.84s
+
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 16.62s
+     Running tests/thread_properties.rs (/home/cno.guest/hearth-target/release/deps/thread_properties-4a913859ab51c21d)
+error: test failed, to rerun pass `-p hearth-control --test thread_properties`
