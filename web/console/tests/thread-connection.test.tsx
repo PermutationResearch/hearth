@@ -92,3 +92,23 @@ it("resets history, pending approvals and deltas when a cached thread identity c
   expect(view.result.current.live.events.map(event => event.payload.text)).toEqual(["new thread message"]);
   expect(view.result.current.connected).toBe(true);
 });
+
+it("shows the whole reply after reconnecting mid-reply, without a gap or a repeat", () => {
+  const view = renderHook(() => useThreadEvents("thread-1"));
+  const source = Source.opened[0];
+  act(() => {
+    source.emit("open");
+    source.emit("event", { seq: 7, kind: "turn.started", payload: {}, at_unix: 10, actor_kind: "system", actor_user: null });
+    source.emit("delta", { text: "Hel" });
+  });
+  expect(view.result.current.live.streaming).toBe("Hel");
+  // "lo wor" streams while this client is offline.
+  act(() => { window.dispatchEvent(new Event("offline")); window.dispatchEvent(new Event("online")); });
+  const resumed = Source.opened[1];
+  act(() => {
+    resumed.emit("open");
+    resumed.emit("partial", { text: "Hello wor" });
+    resumed.emit("delta", { text: "ld" });
+  });
+  expect(view.result.current.live.streaming).toBe("Hello world");
+});

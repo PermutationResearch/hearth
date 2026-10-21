@@ -1,0 +1,30 @@
+[
+ {
+  "mutant": "no-partial",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 19 filtered out; finished in 4.78s"
+ },
+ {
+  "mutant": "reply-text-kept",
+  "exit": 0,
+  "timed_out": false,
+  "red_at_expected": false,
+  "result": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 19 filtered out; finished in 3.97s"
+ },
+ {
+  "mutant": "partial-appends",
+  "exit": 1,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (4)\u001b[39m"
+ },
+ {
+  "mutant": "partial-ignored",
+  "exit": 1,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (4)\u001b[39m"
+ }
+]

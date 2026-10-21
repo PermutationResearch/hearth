@@ -1,5 +1,5 @@
 import { useEffect, useReducer } from "react";
-import { type Live, addDelta, addEvent, emptyLive } from "./threads";
+import { type Live, addDelta, addEvent, emptyLive, setStreaming } from "./threads";
 import type { ThreadEvent } from "./types";
 
 type State = { id: string; live: Live; connected: boolean; error: string | null };
@@ -8,7 +8,8 @@ type Change =
   | { type: "open" }
   | { type: "lost"; reason: string }
   | { type: "event"; event: ThreadEvent }
-  | { type: "delta"; text: string };
+  | { type: "delta"; text: string }
+  | { type: "partial"; text: string };
 
 function reduce(state: State, change: Change): State {
   switch (change.type) {
@@ -22,6 +23,8 @@ function reduce(state: State, change: Change): State {
       return { ...state, live: addEvent(state.live, change.event) };
     case "delta":
       return { ...state, live: addDelta(state.live, change.text) };
+    case "partial":
+      return { ...state, live: setStreaming(state.live, change.text) };
   }
 }
 
@@ -68,16 +71,20 @@ export function useThreadEvents(id: string): State {
           invalid("Could not read the thread history. Reload this thread to retry; search results are incomplete.");
         }
       });
-      stream.addEventListener("delta", (m) => {
-        if (!current()) return;
-        try {
-          const { text } = JSON.parse((m as MessageEvent<string>).data) as { text: string };
-          if (typeof text !== "string") throw new Error("invalid streamed text");
-          dispatch({ type: "delta", text });
-        } catch {
-          invalid("Could not read the live reply. Reload this thread to retry.");
-        }
-      });
+      // `partial` is the reply so far, sent once on (re)connecting mid-reply;
+      // each `delta` adds to it.
+      for (const type of ["delta", "partial"] as const) {
+        stream.addEventListener(type, (m) => {
+          if (!current()) return;
+          try {
+            const { text } = JSON.parse((m as MessageEvent<string>).data) as { text: string };
+            if (typeof text !== "string") throw new Error("invalid streamed text");
+            dispatch({ type, text });
+          } catch {
+            invalid("Could not read the live reply. Reload this thread to retry.");
+          }
+        });
+      }
     }
     function disconnected() {
       offline = true;

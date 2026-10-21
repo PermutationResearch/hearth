@@ -266,6 +266,7 @@ impl Threads {
                         Live::Delta {
                             text: text.clone(),
                             owner: self.run_owner(),
+                            after: None,
                         },
                     );
                     self.runtime_record(thread, vec![

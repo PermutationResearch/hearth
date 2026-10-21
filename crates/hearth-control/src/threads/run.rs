@@ -223,6 +223,7 @@ impl Threads {
                     Live::Delta {
                         text: delta.to_owned(),
                         owner: delta_owner.clone(),
+                        after: None,
                     },
                 );
             };

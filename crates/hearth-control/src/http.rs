@@ -2308,8 +2308,10 @@ struct AfterQuery {
 /// The thread as server-sent events: every stored event after `after` (or
 /// the `Last-Event-ID` a reconnecting browser sends), then live ones as they
 /// happen. Stored events carry their `seq` as the SSE id; `delta` events are
-/// the model's text streaming and carry none. A client that falls too far
-/// behind gets `resync` and reconnects from its last id.
+/// the model's text streaming and carry none. A client that connects while a
+/// reply streams gets `partial` first: the reply so far, which replaces what
+/// it streamed before. A client that falls too far behind gets `resync` and
+/// reconnects from its last id.
 async fn thread_events<R: HostRpc + 'static, P: IdentityProvider + 'static>(
     State(app): Shared<R, P>,
     headers: HeaderMap,
@@ -2325,8 +2327,20 @@ async fn thread_events<R: HostRpc + 'static, P: IdentityProvider + 'static>(
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse::<i64>().ok());
     let after = q.after.or(last_event_id).unwrap_or(0).max(0);
-    let (stored, receiver) = app.threads.subscribe(&app.control, &who, id, after).await?;
+    let (stored, receiver, streaming) = app
+        .threads
+        .subscribe_streaming(&app.control, &who, id, after)
+        .await?;
     let last = stored.last().map_or(after, |e| e.seq);
+    // The latest event this client gets that ends a reply: text streamed
+    // before it is stored text now, so it is not sent again.
+    let ended = stored
+        .iter()
+        .filter(|e| crate::threads::ends_reply(&e.kind))
+        .map(|e| e.seq)
+        .max()
+        .unwrap_or(0);
+    let partial = streaming.filter(|s| s.after.is_some_and(|a| a >= ended));
     let sse = |live: &Live| -> Event {
         match live {
             Live::Event(e) => Event::default()
@@ -2340,12 +2354,13 @@ async fn thread_events<R: HostRpc + 'static, P: IdentityProvider + 'static>(
                 .unwrap_or_default(),
         }
     };
-    let stream =
-        futures_util::stream::unfold(Some((stored.into_iter(), receiver, last)), move |state| {
+    let stream = futures_util::stream::unfold(
+        Some((stored.into_iter(), partial, receiver, last, ended)),
+        move |state| {
             let app = app.clone();
             let headers = headers.clone();
             async move {
-                let (mut stored, mut receiver, mut last) = state?;
+                let (mut stored, mut partial, mut receiver, mut last, mut ended) = state?;
                 loop {
                     // Authenticate again for replay, live events, and idle polling.
                     // Never retain the upgrade/request principal as a permanent grant.
@@ -2354,14 +2369,26 @@ async fn thread_events<R: HostRpc + 'static, P: IdentityProvider + 'static>(
                     if let Some(event) = stored.next() {
                         return Some((
                             Ok::<_, std::convert::Infallible>(sse(&Live::Event(event))),
-                            Some((stored, receiver, last)),
+                            Some((stored, partial, receiver, last, ended)),
                         ));
+                    }
+                    if let Some(reply) = partial.take() {
+                        if !app.threads.delta_current(id, &reply.owner).await.ok()? {
+                            continue;
+                        }
+                        let event = Event::default()
+                            .event("partial")
+                            .json_data(json!({ "text": reply.text }))
+                            .unwrap_or_default();
+                        return Some((Ok(event), Some((stored, partial, receiver, last, ended))));
                     }
                     match tokio::time::timeout(std::time::Duration::from_secs(1), receiver.recv())
                         .await
                     {
                         Err(_) => continue,
                         Ok(Ok(Live::Event(event))) if event.seq <= last => continue,
+                        // Streamed before a reply this client has stored.
+                        Ok(Ok(Live::Delta { after: Some(a), .. })) if a < ended => continue,
                         Ok(Ok(event)) => {
                             // Access may have changed while recv was suspended.
                             let who = principal(&app, &headers).await.ok()?;
@@ -2373,8 +2400,14 @@ async fn thread_events<R: HostRpc + 'static, P: IdentityProvider + 'static>(
                             }
                             if let Live::Event(ref e) = event {
                                 last = e.seq;
+                                if crate::threads::ends_reply(&e.kind) {
+                                    ended = ended.max(e.seq);
+                                }
                             }
-                            return Some((Ok(sse(&event)), Some((stored, receiver, last))));
+                            return Some((
+                                Ok(sse(&event)),
+                                Some((stored, partial, receiver, last, ended)),
+                            ));
                         }
                         Ok(Err(RecvError::Lagged(_))) => {
                             return Some((
@@ -2386,7 +2419,8 @@ async fn thread_events<R: HostRpc + 'static, P: IdentityProvider + 'static>(
                     }
                 }
             }
-        });
+        },
+    );
     Ok(Sse::new(stream)
         .keep_alive(KeepAlive::default())
         .into_response())

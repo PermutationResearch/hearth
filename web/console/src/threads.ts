@@ -429,6 +429,12 @@ export function addDelta(live: Live, text: string): Live {
   return { ...live, streaming: live.streaming + text };
 }
 
+/** The reply so far, as the server sends it to a client that (re)connects
+ * mid-reply: it replaces what this client had streamed, which may have a gap. */
+export function setStreaming(live: Live, text: string): Live {
+  return { ...live, streaming: text };
+}
+
 /** The newest seq held, to resume after. */
 export function lastSeq(live: Live): number {
   return live.events.length ? live.events[live.events.length - 1].seq : 0;

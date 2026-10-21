@@ -1,0 +1,9 @@
+[
+ {
+  "mutant": "reply-text-kept",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 19 filtered out; finished in 30.75s"
+ }
+]

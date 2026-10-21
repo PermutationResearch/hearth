@@ -142,7 +142,31 @@ pub enum Live {
         /// Delivery authority only; never part of the client wire payload.
         #[serde(skip_serializing)]
         owner: String,
+        /// The last stored event published here before this reply began
+        /// streaming (set by `publish`; `None` when there was none). A client
+        /// that already has a later event ending a reply ([`ends_reply`]) has
+        /// this text stored, so it is not sent the text again.
+        #[serde(skip_serializing)]
+        after: Option<i64>,
     },
+}
+
+/// A stored event that ends whatever reply was streaming before it: the
+/// reply itself, or its turn.
+pub(crate) fn ends_reply(kind: &str) -> bool {
+    kind == "assistant.message" || kind.starts_with("turn.")
+}
+
+/// The reply streaming on a thread, as this instance published it: what a
+/// client that (re)connects mid-reply is sent first.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Streaming {
+    pub owner: String,
+    pub text: String,
+    /// As [`Live::Delta`]'s `after`.
+    pub after: Option<i64>,
+    /// The last stored event published here.
+    last: Option<i64>,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
@@ -416,6 +440,9 @@ struct Inner {
     /// The highest stored event delivered to this instance's viewers, per
     /// thread: the relay ([`bus`]) never sends one twice.
     delivered: StdMutex<HashMap<Uuid, i64>>,
+    /// The reply streaming on each thread. Held while publishing, so a
+    /// subscriber gets each delta once: in its snapshot or live.
+    streaming: StdMutex<HashMap<Uuid, Streaming>>,
     /// Bumped after every stored event is published, on any thread: AHP
     /// connections wake on it and read what is new from Postgres.
     changed: watch::Sender<u64>,
@@ -505,6 +532,7 @@ impl Threads {
                 limits: Limits::default(),
                 hub: StdMutex::new(HashMap::new()),
                 delivered: StdMutex::new(HashMap::new()),
+                streaming: StdMutex::new(HashMap::new()),
                 changed: watch::channel(0).0,
                 runs: StdMutex::new(HashMap::new()),
                 compactions: StdMutex::new(HashMap::new()),
@@ -1293,11 +1321,35 @@ impl Threads {
         id: Uuid,
         after: i64,
     ) -> Result<(Vec<StoredEvent>, broadcast::Receiver<Live>)> {
+        let (events, receiver, _) = self.subscribe_streaming(control, who, id, after).await?;
+        Ok((events, receiver))
+    }
+
+    /// [`Threads::subscribe`], and the reply streaming now, if any. It is
+    /// taken under the publishing lock, so each delta is either in it or in
+    /// the receiver, never both.
+    pub(crate) async fn subscribe_streaming<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+        after: i64,
+    ) -> Result<(
+        Vec<StoredEvent>,
+        broadcast::Receiver<Live>,
+        Option<Streaming>,
+    )> {
         self.authorized(control, who, id, Action::ViewThread)
             .await?;
-        let receiver = self.sender(id).subscribe();
+        let (receiver, streaming) = {
+            let streaming = self.inner.streaming.lock().unwrap();
+            (
+                self.sender(id).subscribe(),
+                streaming.get(&id).filter(|s| !s.text.is_empty()).cloned(),
+            )
+        };
         let events = self.events(id, after).await?;
-        Ok((events, receiver))
+        Ok((events, receiver, streaming))
     }
 
     /// The thread's tool calls, newest first.
@@ -1500,15 +1552,38 @@ impl Threads {
             .clone()
     }
 
-    fn publish(&self, id: Uuid, live: Live) {
-        if let Live::Event(e) = &live {
-            let mut delivered = self.inner.delivered.lock().unwrap();
-            let mark = delivered.entry(id).or_insert(e.seq);
-            *mark = (*mark).max(e.seq);
+    fn publish(&self, id: Uuid, mut live: Live) {
+        let mut streaming = self.inner.streaming.lock().unwrap();
+        let reply = streaming.entry(id).or_default();
+        match &mut live {
+            Live::Event(e) => {
+                let mut delivered = self.inner.delivered.lock().unwrap();
+                let mark = delivered.entry(id).or_insert(e.seq);
+                *mark = (*mark).max(e.seq);
+                reply.last = Some(reply.last.map_or(e.seq, |last| last.max(e.seq)));
+                if ends_reply(&e.kind) {
+                    reply.text.clear();
+                    reply.after = None;
+                }
+            }
+            Live::Delta { text, owner, after } => {
+                if reply.owner != *owner {
+                    // Another run's generation streams now.
+                    reply.text.clear();
+                    reply.after = None;
+                    reply.owner = owner.clone();
+                }
+                if reply.text.is_empty() && reply.after.is_none() {
+                    reply.after = reply.last;
+                }
+                reply.text.push_str(text);
+                *after = reply.after;
+            }
         }
         let stored = matches!(live, Live::Event(_));
         // No receivers is fine: nobody is attached.
         let _ = self.sender(id).send(live);
+        drop(streaming);
         if stored {
             self.inner.changed.send_modify(|n| *n = n.wrapping_add(1));
         }

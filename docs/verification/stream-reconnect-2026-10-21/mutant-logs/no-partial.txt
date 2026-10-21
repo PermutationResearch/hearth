@@ -1,0 +1,4 @@
+test a_client_that_reconnects_mid_reply_gets_the_reply_so_far ... FAILED
+thread 'a_client_that_reconnects_mid_reply_gets_the_reply_so_far' (641679) panicked at crates/hearth-control/tests/threads.rs:321:5:
+assertion `left == right` failed: the reply so far comes first: [("delta", Object {"text": String(" four, five, six")}), ("delta", Object {"text": String(", seven, eight, ")}), ("delta", Object {"text": String("nine, ten.")})]
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 19 filtered out; finished in 4.78s

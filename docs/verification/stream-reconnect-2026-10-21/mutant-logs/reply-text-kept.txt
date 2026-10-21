@@ -1,0 +1,2 @@
+test the_reply_so_far_holds_only_the_reply_in_progress ... FAILED
+thread 'the_reply_so_far_holds_only_the_reply_in_progress' (643465) panicked at crates/hearth-control/tests/threads.rs:233:18:

@@ -184,6 +184,62 @@ impl World {
     }
 }
 
+/// A thread's SSE stream, read one event at a time.
+struct Stream {
+    body: Body,
+    buffer: String,
+    deadline: tokio::time::Instant,
+}
+
+impl Stream {
+    async fn open(router: Router, token: &str, uri: &str) -> Stream {
+        let request = Request::builder()
+            .uri(uri)
+            .header("authorization", format!("Bearer {token}"))
+            .body(Body::empty())
+            .unwrap();
+        let response = router.oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()["content-type"], "text/event-stream");
+        Stream {
+            body: response.into_body(),
+            buffer: String::new(),
+            deadline: tokio::time::Instant::now() + Duration::from_secs(30),
+        }
+    }
+
+    /// The next event's name and data (keep-alive comments are skipped).
+    async fn next(&mut self) -> (String, Value) {
+        loop {
+            while let Some(end) = self.buffer.find("\n\n") {
+                let block: String = self.buffer.drain(..end + 2).collect();
+                let mut name = String::new();
+                let mut data = String::new();
+                for line in block.lines() {
+                    if let Some(v) = line.strip_prefix("event: ") {
+                        name = v.to_owned();
+                    } else if let Some(v) = line.strip_prefix("data: ") {
+                        data.push_str(v);
+                    }
+                }
+                if name.is_empty() {
+                    continue; // keep-alive comment
+                }
+                let value = serde_json::from_str(&data).unwrap_or(Value::String(data));
+                return (name, value);
+            }
+            let frame = tokio::time::timeout_at(self.deadline, self.body.frame())
+                .await
+                .expect("the stream stalled")
+                .expect("the stream ended early")
+                .unwrap();
+            if let Ok(data) = frame.into_data() {
+                self.buffer.push_str(&String::from_utf8_lossy(&data));
+            }
+        }
+    }
+}
+
 /// Read a thread's SSE stream until an event of kind `until` (or `resync`).
 async fn sse(
     router: Router,
@@ -191,49 +247,118 @@ async fn sse(
     uri: String,
     until: &'static str,
 ) -> Vec<(String, Value)> {
-    let request = Request::builder()
-        .uri(uri)
-        .header("authorization", format!("Bearer {token}"))
-        .body(Body::empty())
-        .unwrap();
-    let response = router.oneshot(request).await.unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(response.headers()["content-type"], "text/event-stream");
-    let mut body = response.into_body();
-    let mut buffer = String::new();
+    let mut stream = Stream::open(router, &token, &uri).await;
     let mut events = Vec::new();
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
     loop {
-        let frame = tokio::time::timeout_at(deadline, body.frame())
-            .await
-            .expect("the stream stalled")
-            .expect("the stream ended early")
-            .unwrap();
-        if let Ok(data) = frame.into_data() {
-            buffer.push_str(&String::from_utf8_lossy(&data));
-        }
-        while let Some(end) = buffer.find("\n\n") {
-            let block: String = buffer.drain(..end + 2).collect();
-            let mut name = String::new();
-            let mut data = String::new();
-            for line in block.lines() {
-                if let Some(v) = line.strip_prefix("event: ") {
-                    name = v.to_owned();
-                } else if let Some(v) = line.strip_prefix("data: ") {
-                    data.push_str(v);
-                }
-            }
-            if name.is_empty() {
-                continue; // keep-alive comment
-            }
-            let value: Value = serde_json::from_str(&data).unwrap_or(Value::String(data));
-            let done = name == "resync" || value["kind"] == until;
-            events.push((name, value));
-            if done {
-                return events;
-            }
+        let (name, value) = stream.next().await;
+        let done = name == "resync" || value["kind"] == until;
+        events.push((name, value));
+        if done {
+            return events;
         }
     }
+}
+
+/// Follow `id` from the start until its model streams (after the stored
+/// reply `after`, when given), then go away, as a client whose connection
+/// drops mid-reply. Returns the last stored event it had, to reconnect after.
+async fn drop_mid_reply(w: &World, id: &str, after: Option<&str>) -> i64 {
+    let uri = format!("/api/v1/threads/{id}/events?after=0");
+    let mut stream = Stream::open(w.h.router.clone(), &w.alice, &uri).await;
+    let (mut last, mut past) = (0, after.is_none());
+    loop {
+        match stream.next().await {
+            (name, value) if name == "event" => {
+                last = value["seq"].as_i64().unwrap();
+                past |= value["kind"] == "assistant.message"
+                    && after.is_some_and(|text| value["payload"]["text"] == text);
+            }
+            (name, _) if name == "delta" && past => return last,
+            _ => {}
+        }
+    }
+}
+
+/// Reconnect after `last` and read until the reply `text` is stored: what
+/// came live before it (`partial` and `delta` events).
+async fn reconnect_until_stored(
+    w: &World,
+    id: &str,
+    last: i64,
+    text: &str,
+) -> Vec<(String, Value)> {
+    let uri = format!("/api/v1/threads/{id}/events?after={last}");
+    let mut stream = Stream::open(w.h.router.clone(), &w.alice, &uri).await;
+    let mut live = Vec::new();
+    loop {
+        let (name, value) = stream.next().await;
+        if value["kind"] == "assistant.message" && value["payload"]["text"] == text {
+            return live;
+        }
+        if name == "partial" || name == "delta" {
+            live.push((name, value));
+        }
+    }
+}
+
+/// The text a client shows from `live`: a `partial` replaces, a `delta` adds.
+fn shown(live: &[(String, Value)]) -> String {
+    let mut text = String::new();
+    for (name, value) in live {
+        if name == "partial" {
+            text.clear();
+        }
+        text.push_str(value["text"].as_str().unwrap());
+    }
+    text
+}
+
+#[tokio::test]
+async fn a_client_that_reconnects_mid_reply_gets_the_reply_so_far() {
+    let reply = "One, two, three, four, five, six, seven, eight, nine, ten.";
+    let w = world(
+        vec![Reply::text(reply).with_usage(usage()).slow(400)],
+        vec![],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("count to ten", json!({})).await;
+    let last = drop_mid_reply(&w, &id, None).await;
+    let live = reconnect_until_stored(&w, &id, last, reply).await;
+    w.settled(&id).await;
+
+    assert_eq!(
+        live.first().map(|(name, _)| name.as_str()),
+        Some("partial"),
+        "the reply so far comes first: {live:?}"
+    );
+    assert_eq!(live.iter().filter(|(name, _)| name == "partial").count(), 1);
+    assert!(!live[0].1["text"].as_str().unwrap().is_empty());
+    assert_eq!(shown(&live), reply, "the whole reply, once: {live:?}");
+}
+
+#[tokio::test]
+async fn the_reply_so_far_holds_only_the_reply_in_progress() {
+    let second = "Eleven, twelve, thirteen, fourteen, fifteen, sixteen.";
+    // One turn, so one run streams both replies: the first asks for a tool.
+    let w = world(
+        vec![
+            Reply::text("FIRST-ANSWER")
+                .and_tool("d1", "date", json!({}))
+                .with_usage(usage()),
+            Reply::text(second).with_usage(usage()).slow(400),
+        ],
+        vec![],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("count to ten", json!({})).await;
+    let last = drop_mid_reply(&w, &id, Some("FIRST-ANSWER")).await;
+    let live = reconnect_until_stored(&w, &id, last, second).await;
+    w.settled(&id).await;
+
+    assert_eq!(live.first().map(|(name, _)| name.as_str()), Some("partial"));
+    assert_eq!(shown(&live), second, "{live:?}");
 }
 
 #[tokio::test]
