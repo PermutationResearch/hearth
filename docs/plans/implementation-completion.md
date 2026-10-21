@@ -216,6 +216,14 @@ Still open and why:
   - scanning `audit_events` (a decision for later);
   - a `hearth-control redaction` CLI for the local admin;
   - a drill of two control planes sharing a run's shards on a real host.
+- **Planned, not built (2026-10-21):**
+  - [curated notes](notes.md): always in the prompt, accepted by people;
+  - [skills and the review that drafts them](skills.md): waits on the
+    [eval harness](eval-harness.md);
+  - [loops](loops.md): one prompt, a fresh thread each time, until a check
+    passes;
+  - [a PDD trial](pdd-trial.md): needs a download approval and a model for
+    PDD's own calls.
 - **Mirrored native sessions (C10):** nothing captures the harnesses' own
   history today. The adapters set `persistSession: false` (Claude) and
   `ephemeral: true` (Codex), and `load_session` has no caller. Mirroring
