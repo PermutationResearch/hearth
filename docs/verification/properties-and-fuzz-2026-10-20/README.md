@@ -127,10 +127,12 @@ PROPTEST_CASES=2000 cargo test -p hearth-agent-provider-http --lib sse_propertie
 cd fuzz && cargo +nightly fuzz run provider_binding corpus/provider_binding seeds/provider_binding -- -max_total_time=120
 ```
 
-- **After a mutant run in fcnest,** touch the mutated files before
-  building again. Syncing from the Mac sets their times back, and cargo
-  would reuse the mutated build. That happened once here: an SSE property
-  "failed" with the mutant's exact behavior.
+- **After a mutant run in fcnest,** the files had to be touched before
+  building again: syncing from the Mac set their times back, and cargo
+  reused the mutated build. That happened once here: an SSE property
+  "failed" with the mutant's exact behavior. Fixed later the same day: the
+  sync now merges by content
+  ([lima-sync-rebuilds](../lima-sync-rebuilds-2026-10-20/README.md)).
 
 ## Not covered
 

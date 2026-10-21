@@ -34,16 +34,25 @@ ensure_running() {
 
 sync() {
   ensure_running
-  # The VM copy is replaced whole so files deleted on the Mac disappear too.
-  # Tracked files deleted (or renamed) but not yet committed are skipped.
+  # The VM copy ends up exactly the working tree: files deleted on the Mac
+  # disappear too. Tracked files deleted (or renamed) but not yet committed
+  # are skipped.
+  #
+  # Merged by content (rsync --checksum, without times), not by replacing the
+  # copy: a file whose content is unchanged keeps the time the VM gave it, and
+  # a changed one is written now. Cargo rebuilds by file time, and the Mac's
+  # times can be older than a build made in the VM from other content: a
+  # mutant runner's edit put back, for one, which cargo then served from the
+  # mutant's build (scripts/check-lima-sync-rebuilds.sh). node_modules is the
+  # VM's own and stays.
   (cd "$ROOT" && git ls-files -z --cached --others --exclude-standard \
     | while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done \
     | COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata --null -T - -czf -) \
     | limactl shell "$VM" -- bash -c \
       'rm -rf ~/hearth.new && mkdir ~/hearth.new && tar -xzf - -C ~/hearth.new &&
-       { [ -d ~/hearth/web/console/node_modules ] && mv ~/hearth/web/console/node_modules ~/.hearth-node-modules || true; } &&
-       rm -rf ~/hearth && mv ~/hearth.new ~/hearth &&
-       { [ -d ~/.hearth-node-modules ] && mkdir -p ~/hearth/web/console && mv ~/.hearth-node-modules ~/hearth/web/console/node_modules || true; }'
+       mkdir -p ~/hearth &&
+       rsync -rlpc --delete --exclude=/web/console/node_modules ~/hearth.new/ ~/hearth/ &&
+       rm -rf ~/hearth.new'
 }
 
 quote() { printf '%q ' "$@"; }

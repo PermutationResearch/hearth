@@ -150,7 +150,9 @@ It used to say "…configured for . files".
   - **A stale mutant build.** A `-p hearth-control` run right after the
     mutants reused the mutated `provider-http` build: syncing from the Mac
     had set the restored file's time back to before the mutant build.
-    Touching the edited files fixed it.
+    Touching the edited files fixed it; the sync itself was fixed later
+    the same day
+    ([lima-sync-rebuilds](../lima-sync-rebuilds-2026-10-20/README.md)).
   - **A test-fixture race under load.** In one role run,
     `changes::a_run_records_what_it_changed` and
     `subagents::at_most_four_run_at_once` failed. The first shows "REMOTE
