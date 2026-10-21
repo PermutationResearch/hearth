@@ -6,6 +6,11 @@
 //! hosts own configuration and durable journal implementations.
 
 mod anthropic;
+/// Entry points for the fuzz targets in the repository's `fuzz/` workspace,
+/// compiled only under `cargo fuzz` (`--cfg fuzzing`). Not part of the API.
+#[cfg(fuzzing)]
+#[doc(hidden)]
+pub mod fuzzing;
 mod generic;
 mod local;
 #[cfg(all(feature = "native-http", not(target_arch = "wasm32")))]

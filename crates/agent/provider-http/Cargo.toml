@@ -27,9 +27,14 @@ native-http = ["dep:reqwest", "dep:rustls"]
 
 [dev-dependencies]
 async-stream = "0.3"
+proptest.workspace = true
 futures-executor = "0.3"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 axum = { workspace = true, features = ["json"] }
 hearth-agent-core = { path = "../core" }
 tokio = { version = "1.36", features = ["macros", "net", "rt-multi-thread", "time"] }
+
+[lints.rust]
+# `cargo fuzz` builds with `--cfg fuzzing` (src/fuzzing.rs, ../../../fuzz).
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fuzzing)"] }

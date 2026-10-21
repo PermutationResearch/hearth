@@ -1,0 +1,38 @@
+[
+ {
+  "mutant": "edits-inside-a-character",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s"
+ },
+ {
+  "mutant": "schema-arrays-not-made-portable",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s"
+ },
+ {
+  "mutant": "quotes-not-escaped",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.01s"
+ },
+ {
+  "mutant": "dot-dot-not-resolved",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 25 filtered out; finished in 0.00s"
+ },
+ {
+  "mutant": "one-frame-per-chunk",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 17 filtered out; finished in 0.00s"
+ },
+ {
+  "mutant": "any-pgid-accepted",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 25 filtered out; finished in 0.00s"
+ }
+]

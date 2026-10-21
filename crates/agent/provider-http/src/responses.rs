@@ -100,6 +100,15 @@ struct ResponsesCodec {
     reasoning_effort: String,
 }
 
+/// The codec as the fuzz targets drive it.
+#[cfg(fuzzing)]
+pub(crate) fn fuzz_codec() -> impl HttpCodec {
+    ResponsesCodec {
+        model: "fuzz".into(),
+        reasoning_effort: "low".into(),
+    }
+}
+
 impl HttpCodec for ResponsesCodec {
     fn encode(&self, attempt: &ProviderAttempt) -> Result<Vec<u8>, String> {
         serde_json::to_vec(&json!({

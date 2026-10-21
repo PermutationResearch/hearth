@@ -1132,3 +1132,36 @@ fn tree_key(workdir: &str, path: &str) -> String {
     }
     format!("/{}", parts.join("/"))
 }
+
+#[cfg(test)]
+mod tree_key_properties {
+    use super::tree_key;
+    use proptest::prelude::*;
+
+    fn workdir() -> impl Strategy<Value = String> {
+        prop::collection::vec("[a-z]{1,3}", 1..4).prop_map(|parts| format!("/{}", parts.join("/")))
+    }
+
+    /// A relative path that stays inside the working directory.
+    fn path() -> impl Strategy<Value = String> {
+        prop::collection::vec("[a-z]{1,3}", 1..4).prop_map(|parts| parts.join("/"))
+    }
+
+    proptest! {
+        #[test]
+        fn one_file_has_one_key(w in workdir(), other in workdir(), p in path(), x in "[a-z]{1,3}") {
+            let key = tree_key(&w, &p);
+            // The key is an absolute path with nothing left to resolve.
+            prop_assert!(key.starts_with('/') && !key.contains("//"), "{}", key);
+            prop_assert!(!key.split('/').any(|s| s == "." || s == ".."), "{}", key);
+            // Keying a key changes nothing, whatever the working directory.
+            prop_assert_eq!(tree_key(&other, &key), key.clone());
+            // Every way of writing the same file gives the same key.
+            prop_assert_eq!(tree_key(&w, &format!("./{p}")), key.clone());
+            prop_assert_eq!(tree_key(&w, &format!("{x}/../{p}")), key.clone());
+            prop_assert_eq!(tree_key(&w, &format!("{x}/./../{p}/.")), key.clone());
+            prop_assert_eq!(tree_key(&other, &format!("{w}/{p}")), key.clone());
+            prop_assert_eq!(tree_key(&other, &format!("{w}//{p}")), key);
+        }
+    }
+}

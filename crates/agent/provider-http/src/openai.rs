@@ -99,6 +99,15 @@ struct OpenAiCodec {
     prompt_cache: bool,
 }
 
+/// The codec as the fuzz targets drive it.
+#[cfg(fuzzing)]
+pub(crate) fn fuzz_codec() -> impl HttpCodec {
+    OpenAiCodec {
+        model: "fuzz".into(),
+        prompt_cache: false,
+    }
+}
+
 impl HttpCodec for OpenAiCodec {
     fn encode(&self, attempt: &ProviderAttempt) -> Result<Vec<u8>, String> {
         let mut messages = attempt

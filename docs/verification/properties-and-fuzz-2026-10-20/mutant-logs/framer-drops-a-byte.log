@@ -1,0 +1,77 @@
+build-queue: machine busy, waiting #3 in line
+build-queue: machine busy, waiting #7 in line
+build-queue: machine busy, waiting #9 in line
+build-queue: machine busy, waiting #10 in line
+build-queue: machine busy, waiting #2 in line
+build-queue: machine busy, waiting #8 in line
+build-queue: machine busy, waiting #6 in line
+build-queue: machine busy, waiting #5 in line
+build-queue: machine busy, waiting #4 in line
+   Compiling hearth-agent-provider-http v0.1.0 (/Users/cno/hearth/crates/agent/provider-http)
+   Compiling hearth-fuzz v0.0.0 (/Users/cno/hearth/fuzz)
+    Finished `release` profile [optimized + debuginfo] target(s) in 6.55s
+build-queue: machine busy, waiting #3 in line
+build-queue: machine busy, waiting #7 in line
+build-queue: machine busy, waiting #2 in line
+build-queue: machine busy, waiting #9 in line
+build-queue: machine busy, waiting #10 in line
+build-queue: machine busy, waiting #8 in line
+build-queue: machine busy, waiting #6 in line
+build-queue: machine busy, waiting #5 in line
+build-queue: machine busy, waiting #4 in line
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.17s
+     Running `target/aarch64-apple-darwin/release/sse_frames -artifact_prefix=/Users/cno/hearth/fuzz/artifacts/sse_frames/ -max_total_time=180 -artifact_prefix=/Users/cno/hearth/docs/verification/properties-and-fuzz-2026-10-20/mutant-artifacts/framer-drops-a-byte- /Users/cno/hearth/fuzz/corpus/sse_frames`
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 1073641071
+INFO: Loaded 1 modules   (159187 inline 8-bit counters): 159187 [0x101245e20, 0x10126cbf3), 
+INFO: Loaded 1 PC tables (159187 PCs): 159187 [0x10126cbf8,0x1014da928), 
+INFO:      444 files found in /Users/cno/hearth/fuzz/corpus/sse_frames
+INFO: -max_len is not provided; libFuzzer will not generate inputs larger than 4096 bytes
+INFO: seed corpus: files: 444 min: 1b max: 4053b total: 220153b rss: 42Mb
+
+thread '<unnamed>' (2279892) panicked at fuzz_targets/sse_frames.rs:12:27:
+assertion `left == right` failed: frames depend on how the stream was cut
+  left: ([], true)
+ right: ([], false)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+==40244== ERROR: libFuzzer: deadly signal
+    #0 0x0001021bb654 in __sanitizer_print_stack_trace+0x28 (librustc-nightly_rt.asan.dylib:arm64+0x87654)
+    #1 0x0001006ea304 in fuzzer::PrintStackTrace()+0x30 (sse_frames:arm64+0x100016304)
+    #2 0x0001006de7d0 in fuzzer::Fuzzer::CrashCallback()+0x54 (sse_frames:arm64+0x10000a7d0)
+    #3 0x00018f157740 in _sigtramp+0x34 (libsystem_platform.dylib:arm64e+0x3740)
+    #4 0x00018f14d8d4 in pthread_kill+0x124 (libsystem_pthread.dylib:arm64e+0x68d4)
+    #5 0x00018f054640 in abort+0x90 (libsystem_c.dylib:arm64e+0x78640)
+    #6 0x000100f62a6c in _RNvNtNtNtCsljl1QUoZrG5_3std3sys3pal4unix14abort_internal+0x8 (sse_frames:arm64+0x10088ea6c)
+    #7 0x000100f627dc in _RNvNtCsljl1QUoZrG5_3std7process5abort+0x8 (sse_frames:arm64+0x10088e7dc)
+    #8 0x000100f026b4 in _RNCNvCsfBRK5W6fJQ6_13libfuzzer_sys10initialize0B3_+0xb8 (sse_frames:arm64+0x10082e6b4)
+    #9 0x000100edef9c in _RNvNtCsljl1QUoZrG5_3std9panicking15panic_with_hook+0x26c (sse_frames:arm64+0x10080af9c)
+    #10 0x000100ed01b8 in _RNCNvNtCsljl1QUoZrG5_3std9panicking13panic_handler0B5_+0x40 (sse_frames:arm64+0x1007fc1b8)
+    #11 0x000100ec9d04 in _RINvNtNtCsljl1QUoZrG5_3std3sys9backtrace26___rust_end_short_backtraceNCNvNtB6_9panicking13panic_handler0zEB6_+0x8 (sse_frames:arm64+0x1007f5d04)
+    #12 0x000100ed07a4 in _RNvCs8aJMRMS55t5_7___rustc17rust_begin_unwind+0x1c (sse_frames:arm64+0x1007fc7a4)
+    #13 0x000100f63514 in _RNvNtCscvG2r6UHBFp_4core9panicking9panic_fmt+0x24 (sse_frames:arm64+0x10088f514)
+    #14 0x000100f63438 in _RNvNtCscvG2r6UHBFp_4core9panicking19assert_failed_inner+0xb8 (sse_frames:arm64+0x10088f438)
+    #15 0x000100f01ac0 in _RINvNtCscvG2r6UHBFp_4core9panicking13assert_failedRTINtNtCsxKYCeo8K44_5alloc3vec3VecTINtNtB4_6option6OptionNtNtBT_6string6StringEB1H_EEbEBM_ECsb2XiCHhVCtd_10sse_frames panicking.rs:407
+    #16 0x0001006d7518 in _RNvNvCsb2XiCHhVCtd_10sse_frames1__19___libfuzzer_sys_run sse_frames.rs:12
+    #17 0x0001006dbc18 in rust_fuzzer_test_input lib.rs:363
+    #18 0x0001006dcde8 in _RINvNvNtCsljl1QUoZrG5_3std9panicking12catch_unwind7do_callNCNvCsfBRK5W6fJQ6_13libfuzzer_sys15test_input_wrap0lEBY_+0xc4 (sse_frames:arm64+0x100008de8)
+    #19 0x0001006dda20 in __rust_try+0x18 (sse_frames:arm64+0x100009a20)
+    #20 0x0001006dc6b8 in LLVMFuzzerTestOneInput+0x16c (sse_frames:arm64+0x1000086b8)
+    #21 0x0001006e009c in fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long)+0x158 (sse_frames:arm64+0x10000c09c)
+    #22 0x0001006df72c in fuzzer::Fuzzer::RunOne(unsigned char const*, unsigned long, bool, fuzzer::InputInfo*, bool, bool*)+0x48 (sse_frames:arm64+0x10000b72c)
+    #23 0x0001006e1910 in fuzzer::Fuzzer::ReadAndExecuteSeedCorpora(std::__1::vector<fuzzer::SizedFile, std::__1::allocator<fuzzer::SizedFile>>&)+0x81c (sse_frames:arm64+0x10000d910)
+    #24 0x0001006e1aa8 in fuzzer::Fuzzer::Loop(std::__1::vector<fuzzer::SizedFile, std::__1::allocator<fuzzer::SizedFile>>&)+0x88 (sse_frames:arm64+0x10000daa8)
+    #25 0x00010070059c in fuzzer::FuzzerDriver(int*, char***, int (*)(unsigned char const*, unsigned long))+0x1ae0 (sse_frames:arm64+0x10002c59c)
+    #26 0x00010070d02c in main+0x24 (sse_frames:arm64+0x10003902c)
+    #27 0x00018ed8fdfc in start+0x1b4c (dyld:arm64e+0x1fdfc)
+
+NOTE: libFuzzer has rudimentary signal handlers.
+      Combine libFuzzer with AddressSanitizer or similar for better crash reports.
+SUMMARY: libFuzzer: deadly signal
+MS: 0 ; base unit: 0000000000000000000000000000000000000000
+0x3f,0xa,0xff,0xa,0x2d,0xd9,0x94,0xff,0x6e,
+?\012\377\012-\331\224\377n
+artifact_prefix='/Users/cno/hearth/docs/verification/properties-and-fuzz-2026-10-20/mutant-artifacts/framer-drops-a-byte-'; Test unit written to /Users/cno/hearth/docs/verification/properties-and-fuzz-2026-10-20/mutant-artifacts/framer-drops-a-byte-crash-cf53dc4e2a870cb8869c6149d1de67ad979d408c
+Base64: Pwr/Ci3ZlP9u
+────────────────────────────────────────────────────────────────────────────────
+
+Error: Fuzz target exited with exit status: 77

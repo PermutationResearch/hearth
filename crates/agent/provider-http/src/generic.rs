@@ -800,17 +800,18 @@ fn stream_decode_error(error: impl std::fmt::Display) -> TransportError {
 }
 
 #[derive(Default)]
-struct SseDecoder {
+pub(crate) struct SseDecoder {
     pending: Vec<u8>,
 }
 
-struct SseFrame {
-    event: Option<String>,
-    data: String,
+#[cfg_attr(any(test, fuzzing), derive(Debug, PartialEq))]
+pub(crate) struct SseFrame {
+    pub(crate) event: Option<String>,
+    pub(crate) data: String,
 }
 
 impl SseDecoder {
-    fn push(&mut self, chunk: &[u8]) -> Result<Vec<SseFrame>, String> {
+    pub(crate) fn push(&mut self, chunk: &[u8]) -> Result<Vec<SseFrame>, String> {
         self.pending.extend_from_slice(chunk);
         let mut frames = Vec::new();
         while let Some((end, delimiter_len)) = find_sse_delimiter(&self.pending) {
@@ -823,7 +824,7 @@ impl SseDecoder {
         Ok(frames)
     }
 
-    fn finish(&self) -> Result<(), String> {
+    pub(crate) fn finish(&self) -> Result<(), String> {
         if self.pending.iter().all(u8::is_ascii_whitespace) {
             Ok(())
         } else {
@@ -978,4 +979,78 @@ fn default_transport() -> Result<Arc<dyn StreamingHttpTransport>, TransportError
     Err(TransportError::not_dispatched(
         "no HTTP host adapter compiled; enable native-http",
     ))
+}
+
+#[cfg(test)]
+mod sse_properties {
+    use super::{SseDecoder, SseFrame};
+    use proptest::prelude::*;
+
+    /// Every frame `bytes` decodes to when it arrives in `chunks`, and
+    /// whether the stream ends cleanly; `Err` once a record is invalid.
+    fn decode(bytes: &[u8], cuts: &[usize]) -> Result<(Vec<SseFrame>, bool), String> {
+        let mut decoder = SseDecoder::default();
+        let mut frames = Vec::new();
+        let mut at = 0;
+        let mut ends: Vec<usize> = cuts.iter().map(|c| c % (bytes.len() + 1)).collect();
+        ends.sort_unstable();
+        ends.push(bytes.len());
+        for end in ends {
+            frames.extend(decoder.push(&bytes[at..end])?);
+            at = end;
+        }
+        Ok((frames, decoder.finish().is_ok()))
+    }
+
+    /// An SSE stream: records of `event:`, `data:` and comment lines, each
+    /// ended by `\n\n` or `\r\n\r\n`, as providers send them.
+    fn stream() -> impl Strategy<Value = Vec<u8>> {
+        let line = prop_oneof![
+            "[a-z{}\":, ]{0,12}".prop_map(|d| format!("data: {d}")),
+            "[a-z_]{1,8}".prop_map(|e| format!("event: {e}")),
+            "[a-z ]{0,8}".prop_map(|c| format!(":{c}")),
+        ];
+        let record = (prop::collection::vec(line, 1..4), any::<bool>());
+        prop::collection::vec(record, 0..6).prop_map(|records| {
+            let mut out = String::new();
+            for (lines, crlf) in records {
+                let (eol, end) = if crlf {
+                    ("\r\n", "\r\n\r\n")
+                } else {
+                    ("\n", "\n\n")
+                };
+                out.push_str(&lines.join(eol));
+                out.push_str(end);
+            }
+            out.into_bytes()
+        })
+    }
+
+    proptest! {
+        /// The frames do not depend on how the network cut the bytes.
+        #[test]
+        fn frames_do_not_depend_on_chunking(
+            bytes in stream(),
+            cuts in prop::collection::vec(any::<usize>(), 0..8),
+        ) {
+            let whole = decode(&bytes, &[]);
+            prop_assert!(whole.is_ok(), "{:?}", whole);
+            prop_assert_eq!(decode(&bytes, &cuts), whole);
+        }
+
+        /// The same for any bytes at all: equal frames, or an error both ways.
+        #[test]
+        fn any_bytes_decode_the_same_however_cut(
+            bytes in prop::collection::vec(any::<u8>(), 0..96),
+            cuts in prop::collection::vec(any::<usize>(), 0..8),
+        ) {
+            let whole = decode(&bytes, &[]);
+            let cut = decode(&bytes, &cuts);
+            match (&whole, &cut) {
+                (Ok(a), Ok(b)) => prop_assert_eq!(a, b),
+                (Err(_), Err(_)) => {}
+                _ => prop_assert!(false, "whole {:?} but cut {:?}", whole, cut),
+            }
+        }
+    }
 }

@@ -1,0 +1,74 @@
+build-queue: machine busy, waiting #3 in line
+build-queue: machine busy, waiting #7 in line
+build-queue: machine busy, waiting #2 in line
+build-queue: machine busy, waiting #10 in line
+build-queue: machine busy, waiting #9 in line
+build-queue: machine busy, waiting #8 in line
+build-queue: machine busy, waiting #5 in line
+build-queue: machine busy, waiting #6 in line
+build-queue: machine busy, waiting #4 in line
+   Compiling hearth-provider-registry v0.1.0 (/Users/cno/hearth/crates/hearth-provider-registry)
+   Compiling hearth-agent-provider-http v0.1.0 (/Users/cno/hearth/crates/agent/provider-http)
+   Compiling hearth-fuzz v0.0.0 (/Users/cno/hearth/fuzz)
+    Finished `release` profile [optimized + debuginfo] target(s) in 4.20s
+build-queue: machine busy, waiting #3 in line
+build-queue: machine busy, waiting #7 in line
+build-queue: machine busy, waiting #2 in line
+build-queue: machine busy, waiting #9 in line
+build-queue: machine busy, waiting #10 in line
+build-queue: machine busy, waiting #8 in line
+build-queue: machine busy, waiting #6 in line
+build-queue: machine busy, waiting #5 in line
+build-queue: machine busy, waiting #4 in line
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running `target/aarch64-apple-darwin/release/provider_binding -artifact_prefix=/Users/cno/hearth/fuzz/artifacts/provider_binding/ -max_total_time=180 -artifact_prefix=/Users/cno/hearth/docs/verification/properties-and-fuzz-2026-10-20/mutant-artifacts/binding-panics-on-bad-names- /Users/cno/hearth/fuzz/corpus/provider_binding`
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 1085216691
+INFO: Loaded 1 modules   (23837 inline 8-bit counters): 23837 [0x1051a06c0, 0x1051a63dd), 
+INFO: Loaded 1 PC tables (23837 PCs): 23837 [0x1051a63e0,0x1052035b0), 
+INFO:     3408 files found in /Users/cno/hearth/fuzz/corpus/provider_binding
+INFO: -max_len is not provided; libFuzzer will not generate inputs larger than 4096 bytes
+INFO: seed corpus: files: 3408 min: 1b max: 4094b total: 1185339b rss: 39Mb
+
+thread '<unnamed>' (2281177) panicked at /Users/cno/hearth/crates/hearth-provider-registry/src/lib.rs:339:53:
+called `Result::unwrap()` on an `Err` value: InvalidConfiguration
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+==40718== ERROR: libFuzzer: deadly signal
+    #0 0x000105c07654 in __sanitizer_print_stack_trace+0x28 (librustc-nightly_rt.asan.dylib:arm64+0x87654)
+    #1 0x000104faf08c in fuzzer::PrintStackTrace()+0x30 (provider_binding:arm64+0x10001b08c)
+    #2 0x000104fa3558 in fuzzer::Fuzzer::CrashCallback()+0x54 (provider_binding:arm64+0x10000f558)
+    #3 0x00018f157740 in _sigtramp+0x34 (libsystem_platform.dylib:arm64e+0x3740)
+    #4 0x00018f14d8d4 in pthread_kill+0x124 (libsystem_pthread.dylib:arm64e+0x68d4)
+    #5 0x00018f054640 in abort+0x90 (libsystem_c.dylib:arm64e+0x78640)
+    #6 0x00010513732c in _RNvNtNtNtCsljl1QUoZrG5_3std3sys3pal4unix14abort_internal+0x8 (provider_binding:arm64+0x1001a332c)
+    #7 0x00010513709c in _RNvNtCsljl1QUoZrG5_3std7process5abort+0x8 (provider_binding:arm64+0x1001a309c)
+    #8 0x00010511aadc in _RNCNvCsfBRK5W6fJQ6_13libfuzzer_sys10initialize0B3_+0xb8 (provider_binding:arm64+0x100186adc)
+    #9 0x0001050fdfdc in _RNvNtCsljl1QUoZrG5_3std9panicking15panic_with_hook+0x26c (provider_binding:arm64+0x100169fdc)
+    #10 0x0001050f05f8 in _RNCNvNtCsljl1QUoZrG5_3std9panicking13panic_handler0B5_+0x40 (provider_binding:arm64+0x10015c5f8)
+    #11 0x0001050ea204 in _RINvNtNtCsljl1QUoZrG5_3std3sys9backtrace26___rust_end_short_backtraceNCNvNtB6_9panicking13panic_handler0zEB6_+0x8 (provider_binding:arm64+0x100156204)
+    #12 0x0001050f0be4 in _RNvCs8aJMRMS55t5_7___rustc17rust_begin_unwind+0x1c (provider_binding:arm64+0x10015cbe4)
+    #13 0x000105137c14 in _RNvNtCscvG2r6UHBFp_4core9panicking9panic_fmt+0x24 (provider_binding:arm64+0x1001a3c14)
+    #14 0x000105137ee0 in _RNvNvNtCscvG2r6UHBFp_4core6result13unwrap_failed19unwrap_failed_inner+0x44 (provider_binding:arm64+0x1001a3ee0)
+    #15 0x00010511bbc4 in _RINvNtCscvG2r6UHBFp_4core6result13unwrap_failedNtCs1D3outXh2az_24hearth_provider_registry13RegistryErrorEBL_+0x160 (provider_binding:arm64+0x100187bc4)
+    #16 0x000105076628 in _RNvMs6_Cs1D3outXh2az_24hearth_provider_registryNtB5_15ProviderBinding6decode+0x2b7c (provider_binding:arm64+0x1000e2628)
+    #17 0x000104f984ec in _RNvNvCsj4mRlDZSjlj_16provider_binding1__19___libfuzzer_sys_run provider_binding.rs:11
+    #18 0x000104fa0d00 in rust_fuzzer_test_input lib.rs:276
+    #19 0x000104fa1b70 in _RINvNvNtCsljl1QUoZrG5_3std9panicking12catch_unwind7do_callNCNvCsfBRK5W6fJQ6_13libfuzzer_sys15test_input_wrap0lEBY_+0xc4 (provider_binding:arm64+0x10000db70)
+    #20 0x000104fa27a8 in __rust_try+0x18 (provider_binding:arm64+0x10000e7a8)
+    #21 0x000104fa1440 in LLVMFuzzerTestOneInput+0x16c (provider_binding:arm64+0x10000d440)
+    #22 0x000104fa4e24 in fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long)+0x158 (provider_binding:arm64+0x100010e24)
+    #23 0x000104fa44b4 in fuzzer::Fuzzer::RunOne(unsigned char const*, unsigned long, bool, fuzzer::InputInfo*, bool, bool*)+0x48 (provider_binding:arm64+0x1000104b4)
+    #24 0x000104fa6698 in fuzzer::Fuzzer::ReadAndExecuteSeedCorpora(std::__1::vector<fuzzer::SizedFile, std::__1::allocator<fuzzer::SizedFile>>&)+0x81c (provider_binding:arm64+0x100012698)
+    #25 0x000104fa6830 in fuzzer::Fuzzer::Loop(std::__1::vector<fuzzer::SizedFile, std::__1::allocator<fuzzer::SizedFile>>&)+0x88 (provider_binding:arm64+0x100012830)
+    #26 0x000104fc5324 in fuzzer::FuzzerDriver(int*, char***, int (*)(unsigned char const*, unsigned long))+0x1ae0 (provider_binding:arm64+0x100031324)
+    #27 0x000104fd1db4 in main+0x24 (provider_binding:arm64+0x10003ddb4)
+    #28 0x00018ed8fdfc in start+0x1b4c (dyld:arm64e+0x1fdfc)
+
+NOTE: libFuzzer has rudimentary signal handlers.
+      Combine libFuzzer with AddressSanitizer or similar for better crash reports.
+SUMMARY: libFuzzer: deadly signal
+MS: 0 ; base unit: 0000000000000000000000000000000000000000
+artifact_prefix='/Users/cno/hearth/docs/verification/properties-and-fuzz-2026-10-20/mutant-artifacts/binding-panics-on-bad-names-'; Test unit written to /Users/cno/hearth/docs/verification/properties-and-fuzz-2026-10-20/mutant-artifacts/binding-panics-on-bad-names-crash-fc8417f575a52514bc37af430695fbba638666d1
+────────────────────────────────────────────────────────────────────────────────
+
+Error: Fuzz target exited with exit status: 77

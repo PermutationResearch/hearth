@@ -483,3 +483,76 @@ mod completion_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod pgid_properties {
+    use super::{PGID_PREFIX, read_stderr};
+    use proptest::prelude::*;
+    use tokio::sync::watch;
+
+    fn run(input: &[u8]) -> (Option<i64>, Vec<u8>) {
+        tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let (tx, rx) = watch::channel(None);
+                let (kept, _) = read_stderr(input, tx).await;
+                let id = *rx.borrow();
+                (id, kept)
+            })
+    }
+
+    /// A group id, often near the edge between not a group (1 and below) and
+    /// a group.
+    fn id() -> impl Strategy<Value = i64> {
+        prop_oneof![-3i64..4, -5i64..100_000]
+    }
+
+    /// A first stderr line: the marker, a near miss, or anything.
+    fn first_line() -> impl Strategy<Value = Vec<u8>> {
+        prop_oneof![
+            id().prop_map(|n| format!("{PGID_PREFIX}{n}\n").into_bytes()),
+            id().prop_map(|n| format!("{PGID_PREFIX}{n}").into_bytes()),
+            id().prop_map(|n| format!("{PGID_PREFIX} {n}\n").into_bytes()),
+            "[a-z=0-9]{0,20}\n".prop_map(String::into_bytes),
+            prop::collection::vec(any::<u8>(), 0..40),
+        ]
+    }
+
+    proptest! {
+        /// A group is reported only for an exact marker line naming a real
+        /// group (above 1), and no other byte of stderr is lost.
+        #[test]
+        fn only_an_exact_marker_names_a_group(
+            first in first_line(),
+            rest in prop::collection::vec(any::<u8>(), 0..200),
+        ) {
+            let input = [first.as_slice(), rest.as_slice()].concat();
+            let (id, kept) = run(&input);
+            // The stream's own first line (the two parts may join into one),
+            // as far as the parser looks: through the first newline, at most
+            // 128 bytes.
+            let line = input
+                .iter()
+                .position(|b| *b == b'\n')
+                .map_or(input.len(), |i| i + 1)
+                .min(128);
+            let marked = std::str::from_utf8(&input[..line])
+                .ok()
+                .and_then(|l| l.strip_suffix('\n'))
+                .and_then(|l| l.strip_prefix(PGID_PREFIX))
+                .and_then(|n| n.parse::<i64>().ok())
+                .filter(|n| *n > 1);
+            match marked {
+                Some(n) => {
+                    prop_assert_eq!(id, Some(n));
+                    prop_assert_eq!(kept, input[line..].to_vec());
+                }
+                None => {
+                    prop_assert_eq!(id, None);
+                    prop_assert_eq!(kept, input);
+                }
+            }
+        }
+    }
+}

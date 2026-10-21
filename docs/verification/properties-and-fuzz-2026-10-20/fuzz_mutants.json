@@ -1,0 +1,23 @@
+[
+ {
+  "mutant": "framer-drops-a-byte",
+  "target": "sse_frames",
+  "exit": 1,
+  "crash_found": true,
+  "last": null
+ },
+ {
+  "mutant": "decoder-unwraps-usage",
+  "target": "codecs",
+  "exit": 1,
+  "crash_found": true,
+  "last": null
+ },
+ {
+  "mutant": "binding-panics-on-bad-names",
+  "target": "provider_binding",
+  "exit": 1,
+  "crash_found": true,
+  "last": null
+ }
+]

@@ -41,6 +41,7 @@ jiff.workspace = true
 
 [dev-dependencies]
 hearth-host = { path = "../hearth-host" }
+proptest.workspace = true
 tower.workspace = true
 http-body-util.workspace = true
 hearth-testmodel = { path = "../hearth-testmodel" }

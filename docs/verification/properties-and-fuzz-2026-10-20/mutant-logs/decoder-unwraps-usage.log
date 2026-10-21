@@ -1,0 +1,77 @@
+build-queue: machine busy, waiting #3 in line
+build-queue: machine busy, waiting #7 in line
+build-queue: machine busy, waiting #10 in line
+build-queue: machine busy, waiting #2 in line
+build-queue: machine busy, waiting #9 in line
+build-queue: machine busy, waiting #8 in line
+build-queue: machine busy, waiting #6 in line
+build-queue: machine busy, waiting #5 in line
+build-queue: machine busy, waiting #4 in line
+   Compiling hearth-agent-provider-http v0.1.0 (/Users/cno/hearth/crates/agent/provider-http)
+   Compiling hearth-fuzz v0.0.0 (/Users/cno/hearth/fuzz)
+    Finished `release` profile [optimized + debuginfo] target(s) in 4.89s
+build-queue: machine busy, waiting #3 in line
+build-queue: machine busy, waiting #7 in line
+build-queue: machine busy, waiting #10 in line
+build-queue: machine busy, waiting #2 in line
+build-queue: machine busy, waiting #9 in line
+build-queue: machine busy, waiting #8 in line
+build-queue: machine busy, waiting #5 in line
+build-queue: machine busy, waiting #6 in line
+build-queue: machine busy, waiting #4 in line
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.16s
+     Running `target/aarch64-apple-darwin/release/codecs -artifact_prefix=/Users/cno/hearth/fuzz/artifacts/codecs/ -max_total_time=180 -artifact_prefix=/Users/cno/hearth/docs/verification/properties-and-fuzz-2026-10-20/mutant-artifacts/decoder-unwraps-usage- /Users/cno/hearth/fuzz/corpus/codecs`
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 1080305762
+INFO: Loaded 1 modules   (158933 inline 8-bit counters): 158933 [0x1051c1880, 0x1051e8555), 
+INFO: Loaded 1 PC tables (158933 PCs): 158933 [0x1051e8558,0x1054552a8), 
+INFO:     1999 files found in /Users/cno/hearth/fuzz/corpus/codecs
+INFO: -max_len is not provided; libFuzzer will not generate inputs larger than 4096 bytes
+INFO: seed corpus: files: 1999 min: 2b max: 4046b total: 521998b rss: 43Mb
+
+thread '<unnamed>' (2280525) panicked at /Users/cno/hearth/crates/agent/provider-http/src/openai.rs:168:73:
+called `Option::unwrap()` on a `None` value
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+==40470== ERROR: libFuzzer: deadly signal
+    #0 0x000105f93654 in __sanitizer_print_stack_trace+0x28 (librustc-nightly_rt.asan.dylib:arm64+0x87654)
+    #1 0x000104666d8c in fuzzer::PrintStackTrace()+0x30 (codecs:arm64+0x100012d8c)
+    #2 0x00010465b258 in fuzzer::Fuzzer::CrashCallback()+0x54 (codecs:arm64+0x100007258)
+    #3 0x00018f157740 in _sigtramp+0x34 (libsystem_platform.dylib:arm64e+0x3740)
+    #4 0x00018f14d8d4 in pthread_kill+0x124 (libsystem_pthread.dylib:arm64e+0x68d4)
+    #5 0x00018f054640 in abort+0x90 (libsystem_c.dylib:arm64e+0x78640)
+    #6 0x000104edefac in _RNvNtNtNtCsljl1QUoZrG5_3std3sys3pal4unix14abort_internal+0x8 (codecs:arm64+0x10088afac)
+    #7 0x000104eded1c in _RNvNtCsljl1QUoZrG5_3std7process5abort+0x8 (codecs:arm64+0x10088ad1c)
+    #8 0x000104e7ebe8 in _RNCNvCsfBRK5W6fJQ6_13libfuzzer_sys10initialize0B3_+0xb8 (codecs:arm64+0x10082abe8)
+    #9 0x000104e5ba1c in _RNvNtCsljl1QUoZrG5_3std9panicking15panic_with_hook+0x26c (codecs:arm64+0x100807a1c)
+    #10 0x000104e4cc64 in _RNCNvNtCsljl1QUoZrG5_3std9panicking13panic_handler0B5_+0x6c (codecs:arm64+0x1007f8c64)
+    #11 0x000104e46784 in _RINvNtNtCsljl1QUoZrG5_3std3sys9backtrace26___rust_end_short_backtraceNCNvNtB6_9panicking13panic_handler0zEB6_+0x8 (codecs:arm64+0x1007f2784)
+    #12 0x000104e4d224 in _RNvCs8aJMRMS55t5_7___rustc17rust_begin_unwind+0x1c (codecs:arm64+0x1007f9224)
+    #13 0x000104edfa54 in _RNvNtCscvG2r6UHBFp_4core9panicking9panic_fmt+0x24 (codecs:arm64+0x10088ba54)
+    #14 0x000104edfa2c in _RNvNtCscvG2r6UHBFp_4core9panicking5panic+0x10 (codecs:arm64+0x10088ba2c)
+    #15 0x000104edf7c0 in _RNvNtCscvG2r6UHBFp_4core6option13unwrap_failed+0x18 (codecs:arm64+0x10088b7c0)
+    #16 0x000104751158 in _RNvXs0_NtCseGxiHZR4LPc_26hearth_agent_provider_http6openaiNtB5_11OpenAiCodecNtNtB7_7generic9HttpCodec6decode+0x110c (codecs:arm64+0x1000fd158)
+    #17 0x00010473f7b0 in _RNvNtCseGxiHZR4LPc_26hearth_agent_provider_http7fuzzing6decode+0x444 (codecs:arm64+0x1000eb7b0)
+    #18 0x0001046558c0 in _RNvNvCs9XvnRAzIUpP_6codecs1__19___libfuzzer_sys_run codecs.rs:10
+    #19 0x000104658858 in rust_fuzzer_test_input lib.rs:363
+    #20 0x000104659870 in _RINvNvNtCsljl1QUoZrG5_3std9panicking12catch_unwind7do_callNCNvCsfBRK5W6fJQ6_13libfuzzer_sys15test_input_wrap0lEBY_+0xc4 (codecs:arm64+0x100005870)
+    #21 0x00010465a4a8 in __rust_try+0x18 (codecs:arm64+0x1000064a8)
+    #22 0x000104659140 in LLVMFuzzerTestOneInput+0x16c (codecs:arm64+0x100005140)
+    #23 0x00010465cb24 in fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long)+0x158 (codecs:arm64+0x100008b24)
+    #24 0x00010465c1b4 in fuzzer::Fuzzer::RunOne(unsigned char const*, unsigned long, bool, fuzzer::InputInfo*, bool, bool*)+0x48 (codecs:arm64+0x1000081b4)
+    #25 0x00010465e398 in fuzzer::Fuzzer::ReadAndExecuteSeedCorpora(std::__1::vector<fuzzer::SizedFile, std::__1::allocator<fuzzer::SizedFile>>&)+0x81c (codecs:arm64+0x10000a398)
+    #26 0x00010465e530 in fuzzer::Fuzzer::Loop(std::__1::vector<fuzzer::SizedFile, std::__1::allocator<fuzzer::SizedFile>>&)+0x88 (codecs:arm64+0x10000a530)
+    #27 0x00010467d024 in fuzzer::FuzzerDriver(int*, char***, int (*)(unsigned char const*, unsigned long))+0x1ae0 (codecs:arm64+0x100029024)
+    #28 0x000104689ab4 in main+0x24 (codecs:arm64+0x100035ab4)
+    #29 0x00018ed8fdfc in start+0x1b4c (dyld:arm64e+0x1fdfc)
+
+NOTE: libFuzzer has rudimentary signal handlers.
+      Combine libFuzzer with AddressSanitizer or similar for better crash reports.
+SUMMARY: libFuzzer: deadly signal
+MS: 0 ; base unit: 0000000000000000000000000000000000000000
+0x7e,0x7e,0xe9,0x31,
+~~\3511
+artifact_prefix='/Users/cno/hearth/docs/verification/properties-and-fuzz-2026-10-20/mutant-artifacts/decoder-unwraps-usage-'; Test unit written to /Users/cno/hearth/docs/verification/properties-and-fuzz-2026-10-20/mutant-artifacts/decoder-unwraps-usage-crash-fe99cf63b834dee04ce8431e9922326a3cec16ff
+Base64: fn7pMQ==
+────────────────────────────────────────────────────────────────────────────────
+
+Error: Fuzz target exited with exit status: 77

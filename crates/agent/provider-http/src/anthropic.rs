@@ -89,6 +89,16 @@ struct AnthropicCodec {
     prompt_cache: bool,
 }
 
+/// The codec as the fuzz targets drive it.
+#[cfg(fuzzing)]
+pub(crate) fn fuzz_codec() -> impl HttpCodec {
+    AnthropicCodec {
+        model: "fuzz".into(),
+        max_output_tokens: 1024,
+        prompt_cache: false,
+    }
+}
+
 impl HttpCodec for AnthropicCodec {
     #[allow(clippy::excessive_nesting, reason = "provider wire-format encoder")]
     fn encode(&self, attempt: &ProviderAttempt) -> Result<Vec<u8>, String> {

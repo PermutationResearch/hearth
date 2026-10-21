@@ -1,0 +1,39 @@
+# Fuzz targets for Hearth's parsers of untrusted bytes: `cargo +nightly fuzz
+# run <target>` (cargo-fuzz). Its own workspace, kept out of Hearth's.
+[package]
+name = "hearth-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+hearth-agent-provider-http = { path = "../crates/agent/provider-http", default-features = false }
+hearth-provider-registry = { path = "../crates/hearth-provider-registry" }
+
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "sse_frames"
+path = "fuzz_targets/sse_frames.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "codecs"
+path = "fuzz_targets/codecs.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "provider_binding"
+path = "fuzz_targets/provider_binding.rs"
+test = false
+doc = false
+bench = false
