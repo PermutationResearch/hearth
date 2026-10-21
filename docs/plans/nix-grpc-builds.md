@@ -87,6 +87,97 @@ Retention must account for Nix closures, published templates, rollback candidate
 
 Acceptance: builder outage, certificate expiry, transfer loss, cancellation, worker restart, GC pressure and import-failure drills leave existing machines and last-good templates usable. Rollback disables submissions/refresh and restores prior aliases without deleting machines or referenced artifacts.
 
+## 7. In-guest builds through the team store
+
+Scope: a person or agent running `nix build` inside a NixOS guest has it built on the team's dedicated builder instead of in the guest. This depends on the compatibility spike (section 1) and on the per-team store and signing domains of milestone B (section 5), and changes neither milestone.
+
+Today `images/nixos/guest.nix` sets only `experimental-features`, so in-guest builds run in the guest and substitute from the NixOS default cache. That default stays until the acceptance below passes.
+
+**What is and is not offloaded.**
+
+- Only Nix derivations. A `cargo build`, `npm install` or test run in the guest still runs there unless the project expresses it as a derivation. Do not describe this as "no compilation in the agent VM".
+- Evaluation stays in the guest (`--eval-store auto`). The guest sends the derivations and their inputs, the project's source included, to the team store, so private source lands there and falls under that store's retention and GC.
+- Outputs stay remote until copied back, and anything the guest runs must be copied in. The guest saves build compute and build-time dependencies, not its runtime closure.
+
+**What nix-grpc-store does here.** Read from its source at the pinned revision on 2026-10-21, not run (see Source):
+
+- **Roles.** Three nested roles: `read-only` < `write` < `trusted`. An RPC is allowed when the caller's role reaches the RPC's minimum (`src/daemon/acl.hh`).
+  - `read-only` queries paths and fetches NARs.
+  - `write` adds imports and builds. Its imports are always signature-checked, whatever the client asks or however trusted the daemon's own uid is (`AddMultipleToStore` in `src/daemon/main.cc`). So a `write` client can upload content-addressed paths (its `.drv` files and sources) and signed paths, never an unsigned input-addressed one. Upstream's `acl_write_role_enforces_signatures` test covers this (`tests/e2e/access.rs`).
+  - `trusted` adds unsigned imports and the raw worker-protocol tunnel.
+- **No isolation between clients.** Every client goes through one daemon to one nix-daemon store, as one uid. By default the daemon's store is its local nix-daemon socket (`main.cc`).
+  - A `read-only` client can query, and fetch the NAR of, any path whose name it knows; there is no ownership check.
+  - Listing every path exists only through the trusted tunnel.
+- **Identity.** A client is its certificate's CN, matched against ordered `--allow pattern=role` glob rules: the first match wins and no match is denied (`acl.hh`, `src/logfmt.hh`). One `--client-ca` per daemon.
+  - No revocation-list option was found (`src/daemon/options.cc`).
+  - With no rules and no client CA, every caller is `trusted` (`acl.hh`).
+  - On builders, the NixOS module makes the daemon a trusted Nix user (`nixos/common.nix`, `extra-trusted-users` when `builder`), although the README says its user is untrusted by default.
+- **Signing.** The daemon has no signing option. Outputs are signed only by the builder nix-daemon's own `secret-key-files`.
+- **Sandbox.** The daemon does not set the sandbox; it overrides only `builders` and `timeout` (`src/daemon/backend.cc`). The sandbox is the builder nix-daemon's setting.
+- **Garbage collection.** Clients cannot run it (`src/client/store.hh` refuses it), and there is no GC-root RPC. A build's inputs and outputs are rooted only while its RPC runs; after that, retention is the builder's own GC policy.
+
+**Client identity.**
+
+- The guest needs the plugin-enabled Nix client pinned in section 1, either through `plugin-files` or the wrapped Nix. Shipping it changes the guest image, so it comes after the spike, as a deliberate image change.
+- The guest also needs an mTLS client certificate. Issue it per machine at runtime, the way hearth-host already writes and removes each machine's SSH CA and principals files. Never bake it into an image or template; milestone B already excludes credentials from templates.
+- Each team domain gets its own client CA, trusted only by that team's daemon. Roles match on CN alone, so a single bundle holding two teams' CAs would let a CN rule match across teams. CNs name the machine (for example `machine-<id>`), and the rules are explicit.
+- The certificate is bound to one team domain and is short-lived. No revocation list was found, so revocation means expiry, plus no renewal once the machine is deleted or its owner leaves the team. Removing the file from the guest does not revoke it, since a person with a shell may have copied it. Everyone with a shell in the guest, the agent included, can use it, so it carries the machine's authority and no more.
+- At most the `write` role; never `trusted`. GC is not offered to any client.
+
+**Tenant isolation limits.**
+
+- Roles gate operations; they do not separate tenants. Isolation comes from separate domains: one daemon, store, builder pool and signing key per team. A team A certificate must not reach team B's daemon at all, rather than reach it with a lesser role.
+- Store paths are not secrets. Within a domain, a client can fetch any path it can name or compute, including teammates' outputs. Across domains this is why nothing is shared.
+- Deployment must check every team daemon's configuration and refuse:
+  - a missing client CA or a missing explicit rule list (with neither, every caller is `trusted`);
+  - `--allow-anonymous`;
+  - any rule granting a guest CN `trusted`.
+- Builds run tenant-controlled code on the builder. Require the Nix sandbox on the builder's nix-daemon, with no relaxed-sandbox exceptions; nix-grpc-store does not enforce it. Fixed-output derivations get network access by design, so the builder's network must not reach the control plane, hosts, other teams' builders or internal services. A builder shared across teams would give every team's fixed-output derivations a path to the others: dedicate builders per team domain, or prove per-build isolation before sharing one.
+- Quotas per team domain (concurrent builds, build time, store size), so one team's builds cannot starve another's or the platform image builds.
+
+**Cache trust limits.**
+
+- An input-addressed store path cannot be checked against its contents; a substituted path is trusted only by its signature. A signature therefore says which builder made a path from which derivation, not that the derivation was benign. Within a team, that is the trust members already share through their repositories. Across teams, there is none.
+- The builder's nix-daemon signs what it builds with the team key (`secret-key-files`), and that key never leaves the builder.
+- The guest trusts the team key, the platform key for base content, and the public cache keys it already trusts. Substituted paths keep their original signatures. Copies into the guest require signatures (`require-sigs`), so an unsigned or wrongly signed path is refused before it reaches the guest store. The platform domain serves guests read-only only while it holds nothing private.
+- Uploads cannot poison the cache: `write` imports are signature-checked, and guests hold no key the builder trusts.
+- The remaining path for a guest to place a path others substitute is a derivation whose declared output path is not the one its contents determine. The spike must prove that such a `.drv` is refused at upload or at build. Nix is expected to check this when it registers a derivation, but this pass did not read Nix's source.
+- Content-addressed derivations would let a receiver check a path by its content, but they are experimental in Nix; do not rely on them.
+
+**Outage and retention.**
+
+- Offload is opt-in per machine. With the builder down, an in-guest build fails with a clear error, or builds locally where the person chose that. It never blocks machine start, stop, persistence or clone.
+- A build is complete in the guest only once its outputs are copied in and verified, not when the RPC succeeds.
+- Nothing roots an output after its build RPC returns, so the guest copies outputs right away. If an output was collected before the copy, the guest rebuilds it rather than reporting the build done. The builder's GC policy keeps recent paths for a minimum age.
+
+Acceptance, in a NixOS guest on a named host:
+
+- A synthetic derivation and a real package build on the team builder (no build process in the guest; the build in the builder's log) and copy back verified.
+- Refused:
+  - an unsigned path;
+  - a path signed by another team's key;
+  - another team's certificate, for querying, building and fetching a known path;
+  - an expired certificate, or one not renewed after access loss;
+  - an upload of an unsigned input-addressed path under a name another guest will substitute;
+  - a `.drv` whose declared output path its contents do not determine.
+- The deployment check refuses a team daemon without a client CA or explicit rules, one with anonymous access, and one whose rules grant a guest `trusted`.
+- A fixed-output derivation on the builder cannot reach the control plane or a host.
+- An output collected before its copy is rebuilt, not reported done.
+- With the builder stopped, existing machines start, stop and clone, and an in-guest build fails clearly or falls back as configured.
+- No certificate or key appears in an image, template, manifest or log.
+- Every refusal guard has a regression demonstrated to fail without it.
+
 ## Source
 
 [Mic92/nix-grpc-store upstream installation, direct-build, TLS and access-control documentation](https://github.com/Mic92/nix-grpc-store), with package expressions reviewed at pinned revision `199d78a4a8d45b480acde25f4a191e6034f94c5d`. Nix evaluated those expressions through the isolated operator flake; no upstream binary, daemon or test was run. Upstream states direct builds support `--store grpc://… --eval-store auto`; outputs remain remote and require explicit transfer. Its `write`, `read-only` and `trusted` roles do not establish per-team data isolation.
+
+Section 7's findings come from reading these files at the same revision on 2026-10-21; nothing was built or run:
+
+- `src/daemon/acl.hh`, `src/daemon/main.cc`, `src/daemon/options.cc` and `src/daemon/backend.cc`;
+- `src/logfmt.hh` and `src/client/store.hh`;
+- `nixos/common.nix` and `tests/e2e/access.rs`.
+
+The README disagrees with the code in two places, and the code was taken as authoritative:
+
+- it calls GC a trusted operation, but the client refuses it;
+- it says the daemon's user is untrusted by default, but the NixOS module trusts it on builders.
