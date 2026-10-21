@@ -12,7 +12,8 @@
 //! - **Budget admission.** For random budgets, raises and per-call usage, the
 //!   runner makes exactly the calls a reference admission model makes (a
 //!   call is refused once the chain's budget is spent, or when the prompt the
-//!   thread's last call reported would pass it), and from the database alone:
+//!   thread's last call reported would pass it: for a successor's first call,
+//!   its nearest predecessor's last call), and from the database alone:
 //!   a thread's `tokens_used` is its own calls plus its successors', and a
 //!   budget is passed by no more than its last call's output plus the part of
 //!   that call's prompt it had not reserved.
@@ -470,7 +471,8 @@ struct Account {
 
 /// The reference admission model: a call is made unless a budget on the
 /// thread or up its chain is spent, or would be passed by the prompt the
-/// thread's last call reported; its usage counts on the whole chain.
+/// thread's last call reported (a successor without a call yet: its nearest
+/// predecessor's last call); its usage counts on the whole chain.
 #[derive(Clone, Debug, Default)]
 struct Admission {
     threads: Vec<Account>,
@@ -497,10 +499,19 @@ impl Admission {
     }
 
     /// Run a turn; the calls it makes, in order.
+    /// What a call on `at` reserves: the prompt its last call reported, or
+    /// for a successor's first call its nearest predecessor's; else 0.
+    fn reserved(&self, at: usize) -> i64 {
+        self.chain(at)
+            .into_iter()
+            .find_map(|a| self.threads[a].last_prompt)
+            .unwrap_or(0)
+    }
+
     fn turn(&mut self, at: usize, calls: &[Spent]) -> Vec<Spent> {
         let mut made = Vec::new();
         for &(input, output) in calls {
-            if self.refuses(at, self.threads[at].last_prompt.unwrap_or(0)) {
+            if self.refuses(at, self.reserved(at)) {
                 self.threads[at].waiting = true;
                 break;
             }
@@ -582,14 +593,19 @@ fn budget_invariants(
             continue;
         }
         // Past the budget, by no more than its last call's output and the
-        // prompt that call had not reserved (its thread's previous prompt).
+        // prompt that call had not reserved (its thread's previous prompt, or
+        // for a successor's first call its nearest predecessor's).
         let last = ledger.iter().rposition(|(t, ..)| under(a, *t)).unwrap();
         let (t, input, output) = ledger[last];
-        let reserved = ledger[..last]
-            .iter()
-            .rev()
-            .find(|(u, ..)| *u == t)
-            .map_or(0, |(_, i, _)| *i);
+        let mut reserved = 0;
+        let mut on = Some(t);
+        while let Some(u) = on {
+            if let Some((_, i, _)) = ledger[..last].iter().rev().find(|(v, ..)| *v == u) {
+                reserved = *i;
+                break;
+            }
+            on = threads[u].0;
+        }
         prop_assert!(
             used - budget <= (input - reserved).max(0) + output,
             "thread {} used {} of {}; its last call (thread {}) reported {} in, {} out, after reserving {}",

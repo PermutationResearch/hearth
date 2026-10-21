@@ -208,7 +208,7 @@ impl Threads {
                 .await;
                 return Ok(Ending::Failed(why));
             }
-            let next = self.likely_prompt(id, &model, estimate).await?;
+            let next = self.likely_prompt(id, estimate).await?;
             if self.budget_refuses(id, next).await? {
                 return Ok(Ending::BudgetStopped);
             }
@@ -895,34 +895,47 @@ impl Threads {
 
     /// The prompt tokens the next call will likely use: the smaller of the
     /// request's estimate and the prompt the thread's last call reported (a
-    /// conversation only grows, and the estimate over-counts). 0 for a
-    /// thread's first call.
-    pub(super) async fn likely_prompt(
-        &self,
-        id: Uuid,
-        model: &Model,
-        estimate: u64,
-    ) -> Result<i64> {
-        let anthropic = model.config.kind == crate::models::ModelKind::Anthropic;
-        let last: Option<i64> = self
+    /// conversation only grows, and the estimate over-counts). A successor's
+    /// first call starts from its predecessor's memory, so it reserves the
+    /// prompt its nearest predecessor's last call reported. 0 for any other
+    /// first call.
+    pub(super) async fn likely_prompt(&self, id: Uuid, estimate: u64) -> Result<i64> {
+        let row = self
             .inner
             .pool
             .get()
             .await?
             .query_opt(
-                "SELECT coalesce(input_tokens, 0)
-                        + CASE WHEN $2 THEN coalesce(cache_read_tokens, 0) + coalesce(cache_write_tokens, 0)
-                               ELSE 0 END
-                   FROM model_calls
-                  WHERE thread_id = $1 AND purpose = 'turn' AND outcome = 'ok' AND input_tokens IS NOT NULL
-                  ORDER BY id DESC LIMIT 1",
-                &[&id, &anthropic],
+                "WITH RECURSIVE chain AS (
+                     SELECT id, predecessor_thread_id AS up, 0 AS depth FROM threads WHERE id = $1
+                     UNION ALL
+                     SELECT t.id, t.predecessor_thread_id, c.depth + 1
+                       FROM threads t JOIN chain c ON t.id = c.up)
+                 SELECT coalesce(m.input_tokens, 0), coalesce(m.cache_read_tokens, 0),
+                        coalesce(m.cache_write_tokens, 0), m.model
+                   FROM model_calls m JOIN chain c ON m.thread_id = c.id
+                  WHERE m.purpose = 'turn' AND m.outcome = 'ok' AND m.input_tokens IS NOT NULL
+                  ORDER BY c.depth, m.id DESC LIMIT 1",
+                &[&id],
             )
-            .await?
-            .map(|row| row.get(0));
-        Ok(last.map_or(0, |last| {
-            last.min(i64::try_from(estimate).unwrap_or(i64::MAX))
-        }))
+            .await?;
+        let Some(row) = row else { return Ok(0) };
+        let (input, cache_read, cache_write, by): (i64, i64, i64, String) =
+            (row.get(0), row.get(1), row.get(2), row.get(3));
+        // An Anthropic prompt reports its cached tokens apart from the rest;
+        // the model that made the call says how to read it (a predecessor's
+        // may be another provider's).
+        let anthropic = self
+            .inner
+            .models
+            .get(&by)
+            .is_some_and(|m| m.config.kind == crate::models::ModelKind::Anthropic);
+        let last = if anthropic {
+            input + cache_read + cache_write
+        } else {
+            input
+        };
+        Ok(last.min(i64::try_from(estimate).unwrap_or(i64::MAX)))
     }
 
     /// Whether a call of `next` tokens would pass a budget: this thread's, or
