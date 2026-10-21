@@ -504,10 +504,10 @@ async fn verified_email_upgrade_preserves_identity_grants_and_sessions() {
         .await
         .unwrap();
 
-    assert_eq!(
-        migrate(&mut client).await.unwrap(),
-        vec![23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34]
-    );
+    // Every migration from 23 on applies, in order.
+    let later: Vec<i32> = MIGRATIONS[22..].iter().map(|m| m.version).collect();
+    assert_eq!(later.first(), Some(&23));
+    assert_eq!(migrate(&mut client).await.unwrap(), later);
     let auth = Auth::new(db.pool.clone(), FakeIdp::new(), ISSUER, vec![], 12);
     let control = Control::new(db.pool.clone(), common::FakeRpc::new());
     let me = auth.me(token, SessionKind::Cli).await.unwrap();

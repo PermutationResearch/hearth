@@ -441,7 +441,10 @@ async fn an_upgraded_journal_is_rechained_over_digests_and_old_checkpoints_still
         .unwrap()
         .get(0);
 
-    assert_eq!(db::migrate(&mut client).await.unwrap(), vec![34]);
+    // 34, then every later migration, in order.
+    let later: Vec<i32> = MIGRATIONS[33..].iter().map(|m| m.version).collect();
+    assert_eq!(later.first(), Some(&34));
+    assert_eq!(db::migrate(&mut client).await.unwrap(), later);
 
     let report = integrity::verify(&client, None).await.unwrap();
     assert!(report.ok(), "{:?}", report.problems);
