@@ -9,6 +9,7 @@ import type {
   Grant,
   MachineAccount,
   Image,
+  Template,
   Inbox,
   Machine,
   MachineRole,
@@ -36,6 +37,7 @@ import type {
 export const keys = {
   me: ["me"] as const,
   images: ["images"] as const,
+  templates: (team: string) => ["templates", team] as const,
   machines: (team: string) => ["machines", team] as const,
   machine: (team: string, name: string) => ["machine", team, name] as const,
   grants: (team: string, name: string) => ["grants", team, name] as const,
@@ -86,6 +88,15 @@ export function useMe() {
 
 export function useImages(enabled: boolean) {
   return useQuery({ queryKey: keys.images, queryFn: () => api.get<Image[]>("/api/v1/images"), enabled });
+}
+
+/** The team's private image templates (its members only). */
+export function useTemplates(team: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.templates(team),
+    queryFn: () => api.get<Template[]>(`/api/v1/teams/${p(team)}/templates`),
+    enabled,
+  });
 }
 
 export function useMachines(team: string) {

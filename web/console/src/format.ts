@@ -113,7 +113,10 @@ export const WORKDIR_HINT = "Use an absolute path, or ~ for your home.";
 
 export interface CreateForm {
   name: string;
+  /** A public base image, or else */
   image: string;
+  /** one of the team's templates; at most one of the two is set. */
+  template?: string;
   vcpus: string;
   mem_mib: string;
   disk_gib: string;
@@ -121,7 +124,8 @@ export interface CreateForm {
 
 export interface CreateBody {
   name: string;
-  image: string;
+  image?: string;
+  template?: string;
   vcpus: number;
   mem_mib: number;
   disk_gib?: number;
@@ -132,7 +136,7 @@ export function createBody(form: CreateForm): { body?: CreateBody; errors: Parti
   const errors: Partial<Record<keyof CreateForm, string>> = {};
   const name = nameProblem(form.name);
   if (name) errors.name = name;
-  if (!form.image) errors.image = "Pick an image.";
+  if (!form.image && !form.template) errors.image = "Pick an image or a template.";
   const vcpus = whole(form.vcpus);
   if (vcpus === null || vcpus < 1 || vcpus > 32) errors.vcpus = "Use 1 to 32.";
   const mem = whole(form.mem_mib);
@@ -146,7 +150,13 @@ export function createBody(form: CreateForm): { body?: CreateBody; errors: Parti
   if (Object.keys(errors).length > 0) return { errors };
   return {
     errors,
-    body: { name: form.name, image: form.image, vcpus: vcpus!, mem_mib: mem!, ...(disk ? { disk_gib: disk } : {}) },
+    body: {
+      name: form.name,
+      ...(form.template ? { template: form.template } : { image: form.image }),
+      vcpus: vcpus!,
+      mem_mib: mem!,
+      ...(disk ? { disk_gib: disk } : {}),
+    },
   };
 }
 

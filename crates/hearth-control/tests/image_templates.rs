@@ -420,6 +420,144 @@ async fn a_template_is_placed_only_where_its_build_is_ready() {
     );
 }
 
+/// Retiring a template stops new machines from it; the ones made from it
+/// stay, and its artifact may be given again.
+#[tokio::test]
+async fn a_retired_template_makes_no_new_machines_and_leaves_the_old_ones() {
+    let w = world().await;
+    let artifact = materialize(&w.h, "build", 'a');
+    let (status, body) = w.give("acme", "base", "h1", &artifact).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    let (status, machine) = w
+        .create(&w.alice, "acme", json!({"name": "dev", "template": "base"}))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{machine}");
+
+    let uri = "/api/v1/teams/acme/templates/base";
+    let (status, _) = w.call(&w.alice, "DELETE", uri, None).await;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "a member does not retire one"
+    );
+    let (status, body) = w.call(&w.admin, "DELETE", uri, None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
+    let (status, body) = w.call(&w.admin, "DELETE", uri, None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
+
+    let (_, listed) = w
+        .call(&w.alice, "GET", "/api/v1/teams/acme/templates", None)
+        .await;
+    assert_eq!(listed, json!([]));
+    let (status, body) = w
+        .create(
+            &w.alice,
+            "acme",
+            json!({"name": "dev2", "template": "base"}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
+    let (status, body) = w
+        .call(&w.alice, "GET", "/api/v1/teams/acme/machines/dev", None)
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "the machine made from it stays: {body}"
+    );
+    let (status, body) = w.give("other", "rebuilt", "h1", &artifact).await;
+    assert_eq!(
+        status,
+        StatusCode::CREATED,
+        "its artifact is free again: {body}"
+    );
+}
+
+/// A template comes off a host when an instance admin drops it there, or
+/// when a host check finds the host no longer holds its image. Ready
+/// nowhere, it makes no machine, and says why.
+#[tokio::test]
+async fn a_template_comes_off_a_host_dropped_or_no_longer_holding_it() {
+    let w = world().await;
+    w.h.app
+        .control
+        .enroll_host(
+            &Principal::LocalAdmin,
+            &HostEnrollment {
+                name: "h2".into(),
+                ssh_user: "root".into(),
+                ssh_address: "127.0.0.2".into(),
+                ssh_port: 22,
+                ssh_host_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHostKeyForTests2222222222"
+                    .into(),
+                region: "local".into(),
+                arch: "aarch64".into(),
+            },
+        )
+        .await
+        .unwrap();
+    let artifact = materialize(&w.h, "build", 'a');
+    let (status, body) = w.give("acme", "base", "h1", &artifact).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    let on_h2 = "/api/v1/teams/acme/templates/base/hosts/h2";
+    let (status, body) = w
+        .call(&w.admin, "PUT", on_h2, Some(json!({"artifact": artifact})))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+
+    let (status, _) = w.call(&w.alice, "DELETE", on_h2, None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, template) = w.call(&w.admin, "DELETE", on_h2, None).await;
+    assert_eq!(status, StatusCode::OK, "{template}");
+    assert_eq!(template["hosts"].as_array().unwrap().len(), 1, "{template}");
+    let (status, body) = w.call(&w.admin, "DELETE", on_h2, None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
+
+    // A check of a host that still holds the image changes nothing.
+    let checked =
+        w.h.app
+            .control
+            .check_host(&Principal::LocalAdmin, "h1")
+            .await
+            .unwrap();
+    assert_eq!(checked["dropped_templates"], json!([]));
+    // The image goes from the host (the operator removed it).
+    let record = w.h.app.control.rpc().host().layout().image_json("build");
+    std::fs::remove_file(record).unwrap();
+    let checked =
+        w.h.app
+            .control
+            .check_host(&Principal::LocalAdmin, "h1")
+            .await
+            .unwrap();
+    let dropped = checked["dropped_templates"].as_array().unwrap();
+    assert_eq!(dropped.len(), 1, "{checked}");
+    assert_eq!(dropped[0]["template"], "base");
+    let audited: i64 = w
+        .h
+        .db
+        .connect()
+        .await
+        .query_one(
+            "SELECT count(*) FROM audit_events WHERE action = 'image.template' AND detail ? 'dropped'",
+            &[],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(audited, 2, "the admin's drop and the check's");
+
+    let (_, listed) = w
+        .call(&w.alice, "GET", "/api/v1/teams/acme/templates", None)
+        .await;
+    assert_eq!(listed[0]["hosts"], json!([]), "{listed}");
+    let (status, body) = w
+        .create(&w.alice, "acme", json!({"name": "t1", "template": "base"}))
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert!(body.to_string().contains("not ready on any host"), "{body}");
+}
+
 /// A host's receipt is taken only when it is about the artifact asked for.
 #[tokio::test]
 async fn a_receipt_about_another_artifact_is_not_taken() {

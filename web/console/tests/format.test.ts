@@ -43,6 +43,10 @@ describe("createBody", () => {
     expect(body).toBeUndefined();
     expect(Object.keys(errors).sort()).toEqual(["disk_gib", "image", "mem_mib", "name", "vcpus"]);
   });
+  it("sends a template in place of an image, never both", () => {
+    expect(createBody({ ...base, image: "", template: "base" }).body).toEqual({ name: "dev", template: "base", vcpus: 2, mem_mib: 1024 });
+    expect(createBody({ ...base, image: "", template: "" }).errors.image).toMatch(/image or a template/);
+  });
 });
 
 it("reads a timestamp slightly ahead of this clock as now, not the future", () => {

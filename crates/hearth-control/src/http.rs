@@ -187,8 +187,12 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             get(list_templates::<R, P>).post(create_template::<R, P>),
         )
         .route(
+            "/api/v1/teams/{team}/templates/{template}",
+            delete(retire_template::<R, P>),
+        )
+        .route(
             "/api/v1/teams/{team}/templates/{template}/hosts/{host}",
-            put(add_template_host::<R, P>),
+            put(add_template_host::<R, P>).delete(drop_template_host::<R, P>),
         )
         .route("/api/v1/teams/{team}/audit", get(audit::<R, P>))
         .route(
@@ -862,6 +866,29 @@ async fn create_template<R: HostRpc, P: IdentityProvider>(
 #[serde(deny_unknown_fields)]
 struct TemplateArtifact {
     artifact: String,
+}
+
+async fn retire_template<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, template)): Path<(String, String)>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.control.retire_template(&who, &team, &template).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn drop_template_host<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, template, host)): Path<(String, String, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.control
+            .drop_template_host(&who, &team, &template, &host)
+            .await?,
+    ))
 }
 
 async fn add_template_host<R: HostRpc, P: IdentityProvider>(

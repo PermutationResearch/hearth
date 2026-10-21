@@ -37,6 +37,19 @@ export interface Image {
   host: string;
 }
 
+/** A team's private image template: a host-built image only its members use. */
+export interface Template {
+  id: string;
+  team: string;
+  name: string;
+  os: string;
+  size_gib: number;
+  system: string;
+  manifest_sha256: string;
+  /** The hosts it is ready on; empty when no host holds its build now. */
+  hosts: { host: string; image: string; recorded_at: string }[];
+}
+
 /** One person's account on a machine (people log in as themselves; root only through sudo). */
 export interface MachineAccount {
   email: string | null;

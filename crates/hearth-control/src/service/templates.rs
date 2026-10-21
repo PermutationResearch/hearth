@@ -9,6 +9,8 @@
 //! never listed, placed or accepted by name: images chosen by name are the
 //! public base images an operator imported from paths.
 
+use std::collections::HashSet;
+
 use serde_json::{Value, json};
 use tokio_postgres::GenericClient;
 use uuid::Uuid;
@@ -118,15 +120,14 @@ impl<R: HostRpc> Control<R> {
         let receipt = self.receipt_from(&host, artifact).await?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        let row = tx
-            .query_opt(
-                "SELECT id, manifest_sha256 FROM image_templates WHERE team_id = $1 AND name = $2
-                    FOR UPDATE",
-                &[&team.id, &name],
+        let id = template_id(&*tx, &team, name).await?;
+        let manifest: String = tx
+            .query_one(
+                "SELECT manifest_sha256 FROM image_templates WHERE id = $1",
+                &[&id],
             )
             .await?
-            .ok_or_else(|| Error::NotFound(format!("no template {name} in team {team_slug}")))?;
-        let (id, manifest): (Uuid, String) = (row.get(0), row.get(1));
+            .get(0);
         if receipt.manifest_sha256 != manifest {
             return Err(Error::Conflict(format!(
                 "artifact {artifact} on host {} is another build (manifest {}), not template {name}'s ({manifest})",
@@ -189,13 +190,19 @@ impl<R: HostRpc> Control<R> {
         name: &str,
     ) -> Result<Vec<TemplateHost>> {
         let client = self.pool.get().await?;
+        let template: Uuid = client
+            .query_opt(
+                "SELECT id FROM image_templates WHERE team_id = $1 AND name = $2",
+                &[&team.id, &name],
+            )
+            .await?
+            .ok_or_else(|| Error::NotFound(format!("no template {name} in team {}", team.slug)))?
+            .get(0);
         let hosts: Vec<TemplateHost> = client
             .query(
-                "SELECT th.host_id, th.artifact, th.host_image
-                   FROM template_hosts th JOIN image_templates t ON t.id = th.template_id
-                  WHERE t.team_id = $1 AND t.name = $2
-                  ORDER BY th.host_id",
-                &[&team.id, &name],
+                "SELECT host_id, artifact, host_image FROM template_hosts
+                  WHERE template_id = $1 ORDER BY host_id",
+                &[&template],
             )
             .await?
             .iter()
@@ -206,12 +213,156 @@ impl<R: HostRpc> Control<R> {
             })
             .collect();
         if hosts.is_empty() {
-            return Err(Error::NotFound(format!(
-                "no template {name} in team {}",
-                team.slug
+            return Err(Error::Conflict(format!(
+                "template {name} is not ready on any host: no host holds its build now"
             )));
         }
         Ok(hosts)
+    }
+
+    /// Retire template `name` (instance admins): no machine is created from
+    /// it again. Machines made from it keep their disks, and the hosts keep
+    /// the image, which stays private.
+    pub async fn retire_template(
+        &self,
+        who: &Principal,
+        team_slug: &str,
+        name: &str,
+    ) -> Result<()> {
+        // Retiring is an instance admin's, as giving is.
+        self.require(who, Action::ManageTemplates, Target::default())
+            .await?;
+        let mut client = self.pool.get().await?;
+        let team = registry::team_by_slug(&**client, team_slug)
+            .await?
+            .ok_or_else(|| Error::NotFound(format!("no team {team_slug}")))?;
+        let tx = client.transaction().await?;
+        let id = template_id(&*tx, &team, name).await?;
+        tx.execute("DELETE FROM template_hosts WHERE template_id = $1", &[&id])
+            .await?;
+        tx.execute("DELETE FROM image_templates WHERE id = $1", &[&id])
+            .await?;
+        self.audit_in(
+            &*tx,
+            who,
+            Action::ManageTemplates,
+            Outcome::Ok,
+            Target {
+                team: Some(team.id),
+                ..Target::default()
+            },
+            json!({"template": name, "retired": true}),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    /// Stop placing template `name` on `host` (instance admins). The host
+    /// keeps the image.
+    pub async fn drop_template_host(
+        &self,
+        who: &Principal,
+        team_slug: &str,
+        name: &str,
+        host_name: &str,
+    ) -> Result<Value> {
+        let (team, host) = self.template_scope(who, team_slug, host_name).await?;
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        let id = template_id(&*tx, &team, name).await?;
+        let dropped = tx
+            .execute(
+                "DELETE FROM template_hosts WHERE template_id = $1 AND host_id = $2",
+                &[&id, &host.id],
+            )
+            .await?;
+        if dropped == 0 {
+            return Err(Error::NotFound(format!(
+                "template {name} is not on host {}",
+                host.name
+            )));
+        }
+        self.audit_in(
+            &*tx,
+            who,
+            Action::ManageTemplates,
+            Outcome::Ok,
+            Target {
+                team: Some(team.id),
+                host: Some(host.id),
+                ..Target::default()
+            },
+            json!({"template": name, "host": host.name, "dropped": "by an instance admin"}),
+        )
+        .await?;
+        tx.commit().await?;
+        let client = self.pool.get().await?;
+        template_json(&**client, &team, name).await
+    }
+
+    /// After a host check: drop the receipts of templates whose image the
+    /// host no longer holds (by name and artifact), as `who`, who checked.
+    /// The host's answer is the truth; a template it held nowhere else is
+    /// then ready nowhere. Returns what was dropped.
+    pub(super) async fn drop_gone_receipts(
+        &self,
+        who: &Principal,
+        host: &Host,
+        images: &Value,
+    ) -> Result<Vec<Value>> {
+        let held: HashSet<(&str, &str)> = images
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|i| Some((i["name"].as_str()?, i["artifact"].as_str()?)))
+            .collect();
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        let rows = tx
+            .query(
+                "SELECT th.artifact, th.host_image, t.name, t.team_id, tm.slug
+                   FROM template_hosts th
+                   JOIN image_templates t ON t.id = th.template_id
+                   JOIN teams tm ON tm.id = t.team_id
+                  WHERE th.host_id = $1
+                  ORDER BY tm.slug, t.name
+                    FOR UPDATE OF th",
+                &[&host.id],
+            )
+            .await?;
+        let mut dropped = Vec::new();
+        for row in rows {
+            let (artifact, image, name, team, slug): (String, String, String, Uuid, String) =
+                (row.get(0), row.get(1), row.get(2), row.get(3), row.get(4));
+            if held.contains(&(image.as_str(), artifact.as_str())) {
+                continue;
+            }
+            tx.execute(
+                "DELETE FROM template_hosts WHERE host_id = $1 AND artifact = $2",
+                &[&host.id, &artifact],
+            )
+            .await?;
+            let detail = json!({"template": name, "team": slug, "host": host.name,
+                                "artifact": artifact,
+                                "dropped": "the host no longer holds the image"});
+            self.audit_in(
+                &*tx,
+                who,
+                Action::ManageTemplates,
+                Outcome::Ok,
+                Target {
+                    team: Some(team),
+                    host: Some(host.id),
+                    ..Target::default()
+                },
+                detail.clone(),
+            )
+            .await?;
+            dropped.push(detail);
+        }
+        tx.commit().await?;
+        Ok(dropped)
     }
 
     /// Authorize a template change and find its team and host.
@@ -261,6 +412,18 @@ impl<R: HostRpc> Control<R> {
             ))
         })
     }
+}
+
+/// Template `name` of `team`, locked for a change.
+async fn template_id(tx: &impl GenericClient, team: &Team, name: &str) -> Result<Uuid> {
+    Ok(tx
+        .query_opt(
+            "SELECT id FROM image_templates WHERE team_id = $1 AND name = $2 FOR UPDATE",
+            &[&team.id, &name],
+        )
+        .await?
+        .ok_or_else(|| Error::NotFound(format!("no template {name} in team {}", team.slug)))?
+        .get(0))
 }
 
 /// Record that `host` holds template `id`'s build as `artifact`.

@@ -953,7 +953,8 @@ impl<R: HostRpc> Control<R> {
 
     /// Round-trip to the host (list its images), record that it answered,
     /// and record the capacity it reports (unless an admin set one). A host
-    /// too old to report keeps what was recorded.
+    /// too old to report keeps what was recorded. Templates whose image the
+    /// host no longer holds are taken off it.
     pub async fn check_host(&self, who: &Principal, name: &str) -> Result<Value> {
         self.require(who, Action::EnrollHost, Target::default())
             .await?;
@@ -978,6 +979,7 @@ impl<R: HostRpc> Control<R> {
                 &[&host.id, &names],
             )
             .await?;
+        let dropped = self.drop_gone_receipts(who, &host, &images).await?;
         let capacity = match self.rpc.call(&host, &json!({"op": "info"})).await {
             Ok(info) => {
                 placement::record_reported(&**client, &self.placement, host.id, &info).await?
@@ -987,7 +989,7 @@ impl<R: HostRpc> Control<R> {
                 "recorded": placement::capacity(&**client, &self.placement, host.id).await?,
             }),
         };
-        Ok(json!({"images": images, "capacity": capacity}))
+        Ok(json!({"images": images, "capacity": capacity, "dropped_templates": dropped}))
     }
 
     // ---- capacity and quotas (instance admins) ---------------------------

@@ -98,7 +98,13 @@ Acceptance: fresh/upgrade migrations, restart recovery, cancellation, and denial
   - An instance admin records another host holding the same build with `PUT /api/v1/teams/{team}/templates/{template}/hosts/{host}` `{artifact}`; a different build is refused.
   - The team's members list its templates with `GET /api/v1/teams/{team}/templates`, and create machines with `{"template": name}` in place of `{"image": name}`. Such a machine is placed only on a host where its template is ready, and the create names that host's artifact.
 - **Names.** `GET /api/v1/images` and a host check's image list hold only public images. A guessed private host image name gets the same answer as a name no host has, whether or not the host was checked, for its own team as for another.
-- **Not built:** build requests, attempts, leased workers, cancellation and restart reconciliation, and the build logs and downloads the acceptance names. None of those exists without the builder. Templates cannot be removed or renamed yet.
+- **Not built:** build requests, attempts, leased workers, cancellation and restart reconciliation, and the build logs and downloads the acceptance names. None of those exists without the builder.
+- **Lifecycle, 2026-10-21** ([template-lifecycle](../verification/template-lifecycle-2026-10-21/README.md)):
+  - An instance admin retires a template (`DELETE /api/v1/teams/{team}/templates/{template}`) or takes it off one host (`DELETE .../hosts/{host}`).
+  - A host check takes it off a host that no longer holds its image.
+  - A template ready on no host answers 409.
+  - The console offers a team's ready templates when creating a machine.
+  - Templates cannot be renamed.
 
 ## 5. Milestone B — manual team/repo prebuilds
 
