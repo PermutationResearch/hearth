@@ -1,0 +1,5 @@
+test a_tool_that_changes_something_never_runs_again_whatever_it_declares ... FAILED
+thread 'a_tool_that_changes_something_never_runs_again_whatever_it_declares' (637659) panicked at crates/hearth-control/tests/tool_replay.rs:62:5:
+assertion `left == right` failed
+  left: Safe
+ right: Never

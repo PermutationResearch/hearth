@@ -1,0 +1,2 @@
+test read_file_refuses_a_pipe_instead_of_taking_its_data ... FAILED
+thread 'read_file_refuses_a_pipe_instead_of_taking_its_data' (637880) panicked at crates/hearth-control/tests/p0_ssh_limits.rs:192:6:

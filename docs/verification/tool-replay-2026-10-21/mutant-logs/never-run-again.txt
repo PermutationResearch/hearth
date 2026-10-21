@@ -1,0 +1,5 @@
+test a_read_cut_short_by_a_restart_runs_again_and_the_turn_goes_on ... FAILED
+thread 'a_read_cut_short_by_a_restart_runs_again_and_the_turn_goes_on' (627703) panicked at crates/hearth-control/tests/thread_tools.rs:620:5:
+assertion `left == right` failed: read once, and once more after the restart
+  left: 1
+ right: 2

@@ -1,0 +1,5 @@
+test no_built_in_tool_declares_safe_while_it_changes_something ... FAILED
+thread 'no_built_in_tool_declares_safe_while_it_changes_something' (637728) panicked at crates/hearth-control/tests/tool_replay.rs:36:9:
+assertion `left == right` failed: bash declares Safe but changes something or leaves the machine
+  left: Never
+ right: Safe

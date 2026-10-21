@@ -11,7 +11,7 @@ use axum::http::StatusCode;
 use hearth_control::models::{ModelConfig, ModelKind, Models};
 use hearth_control::sshexec::AgentKey;
 use hearth_control::threads::{SshOverride, Threads};
-use hearth_control::tools::{Class, Extra, Spec, ToolSetup};
+use hearth_control::tools::{Class, Extra, Replay, Spec, ToolSetup};
 use hearth_testmodel::{Reply, ScriptedModel};
 use serde_json::{Value, json};
 
@@ -68,6 +68,7 @@ pub fn deploy_tool(count: Arc<AtomicUsize>) -> Extra {
             class: Class::Outside,
             changes: true,
             machine: false,
+            replay: Replay::Never,
         },
         run: Arc::new(move |args: &Value| {
             count.fetch_add(1, Ordering::SeqCst);

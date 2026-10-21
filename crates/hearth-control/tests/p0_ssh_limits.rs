@@ -169,6 +169,34 @@ async fn cancelled_file_tools_preserve_the_typed_cancel_outcome() {
 }
 
 #[tokio::test]
+async fn read_file_refuses_a_pipe_instead_of_taking_its_data() {
+    let f = Fixture::new(false).await;
+    let made = std::process::Command::new("mkfifo")
+        .arg(f.sshd.work().join("pipe"))
+        .status()
+        .unwrap();
+    assert!(made.success());
+    let (_cancel, mut cancelled) = watch::channel(false);
+    let output = tokio::time::timeout(
+        Duration::from_secs(20),
+        hearth_control::tools::run_machine_tool(
+            &f.key,
+            &f.target,
+            f.sshd.work().to_str().unwrap(),
+            "read_file",
+            &serde_json::json!({"path": "pipe"}),
+            &mut cancelled,
+        ),
+    )
+    .await
+    .expect("reading a pipe must not wait for a writer");
+    assert!(
+        output.is_error && output.text.contains("not a regular file"),
+        "{output:?}"
+    );
+}
+
+#[tokio::test]
 async fn timed_out_mutations_require_reconciliation_even_after_group_cleanup() {
     let f = Fixture::new(false).await;
     let (_cancel, mut cancelled) = watch::channel(false);

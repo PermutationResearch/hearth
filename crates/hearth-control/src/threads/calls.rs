@@ -54,7 +54,45 @@ impl Threads {
             let filtered: bool = row.get(5);
             match state.as_str() {
                 "running" => {
-                    // Its control plane stopped mid-call: never run it again.
+                    // Its control plane stopped mid-call. One that only reads
+                    // runs again (tools::Replay); any other never does.
+                    match self.interrupted(thread, &call_id, &tool, specs).await? {
+                        tools::Interrupted::RunAgain(attempt) => {
+                            if let Some(ending) = self
+                                .run_again(
+                                    thread, &call_id, &tool, &arguments, attempt, specs, cancelled,
+                                )
+                                .await?
+                            {
+                                return Ok(Some(ending));
+                            }
+                            continue;
+                        }
+                        tools::Interrupted::GiveUp => {
+                            let seq = self
+                                .call_result(
+                                    thread,
+                                    &call_id,
+                                    &tool,
+                                    "failed",
+                                    &Outcome::error(REPLAY_LIMIT),
+                                )
+                                .await?;
+                            self.friction_now(
+                                thread,
+                                Some(seq),
+                                &Friction {
+                                    kind: "replay_limit",
+                                    category: "environment",
+                                    summary: "a call that only reads was cut short by restarts too often to run again".into(),
+                                    detail: format!("{tool} {}", tools::cut(&arguments.to_string(), 300)),
+                                },
+                            )
+                            .await;
+                            continue;
+                        }
+                        tools::Interrupted::Uncertain => {}
+                    }
                     let seq = self
                         .call_result(
                             thread,
@@ -305,12 +343,151 @@ impl Threads {
                 thread.id,
                 &Principal::System,
                 "tool.started",
-                json!({"call_id": call_id, "tool": tool, "arguments": arguments}),
+                json!({
+                    "call_id": call_id, "tool": tool, "arguments": arguments,
+                    "replay": spec.replay_on_restart().as_str(),
+                }),
             )
             .await?;
             tx.commit().await?;
             self.publish(thread.id, Live::Event(event));
         }
+        self.run_admitted(thread, call_id, tool, arguments, spec, cancelled)
+            .await
+    }
+
+    /// Run again a call that only reads, which its control plane stopped in
+    /// the middle of: replay `attempt`, from 1. Journaled as `tool.replayed`
+    /// and, as every run of a call is, `tool.started`.
+    #[allow(clippy::too_many_arguments)]
+    async fn run_again(
+        &self,
+        thread: &Thread,
+        call_id: &str,
+        tool: &str,
+        arguments: &Value,
+        attempt: i64,
+        specs: &[Spec],
+        cancelled: &mut watch::Receiver<Option<Principal>>,
+    ) -> Result<Option<Ending>> {
+        thread.require_workspace()?;
+        let spec = specs
+            .iter()
+            .find(|s| s.name == tool)
+            .ok_or_else(|| Error::Internal(format!("no tool {tool}")))?;
+        let replayed = {
+            let mut client = self.inner.pool.get().await?;
+            let tx = client.transaction().await?;
+            lock(&*tx, thread.id).await?;
+            if let Some(by) = requested_cancel(&*tx, thread.id)
+                .await?
+                .or_else(|| cancelled.borrow().clone())
+            {
+                return Ok(Some(Ending::Cancelled(Some(by))));
+            }
+            let row = tx.query_one(
+                "SELECT c.state, t.state FROM threads t JOIN thread_tool_calls c ON c.thread_id = t.id WHERE t.id = $1 AND c.call_id = $2",
+                &[&thread.id, &call_id],
+            ).await?;
+            if row.get::<_, String>(0) != "running" || row.get::<_, String>(1) != "running" {
+                return Err(Error::Conflict(
+                    "this tool call is no longer admissible".into(),
+                ));
+            }
+            tx.execute(
+                "UPDATE thread_tool_calls SET started_at = clock_timestamp()
+                  WHERE thread_id = $1 AND call_id = $2",
+                &[&thread.id, &call_id],
+            )
+            .await?;
+            let replayed = insert_event(
+                &*tx,
+                thread.id,
+                &Principal::System,
+                "tool.replayed",
+                json!({
+                    "call_id": call_id, "tool": tool, "attempt": attempt,
+                    "after": "control plane restart",
+                }),
+            )
+            .await?;
+            let started = insert_event(
+                &*tx,
+                thread.id,
+                &Principal::System,
+                "tool.started",
+                json!({
+                    "call_id": call_id, "tool": tool, "arguments": arguments,
+                    "replay": spec.replay_on_restart().as_str(), "attempt": attempt,
+                }),
+            )
+            .await?;
+            tx.commit().await?;
+            let seq = replayed.seq;
+            self.publish(thread.id, Live::Event(replayed));
+            self.publish(thread.id, Live::Event(started));
+            seq
+        };
+        self.friction_now(
+            thread,
+            Some(replayed),
+            &Friction {
+                kind: "replayed",
+                category: "environment",
+                summary: "a call that only reads was run again after a control plane restart"
+                    .into(),
+                detail: format!(
+                    "{tool} (replay {attempt}) {}",
+                    tools::cut(&arguments.to_string(), 300)
+                ),
+            },
+        )
+        .await;
+        self.run_admitted(thread, call_id, tool, arguments, spec, cancelled)
+            .await
+    }
+
+    /// What recovery does with a call its control plane stopped in the
+    /// middle of ([`tools::interrupted`]): from the class its first start
+    /// recorded, its class here, and how often it already ran again.
+    async fn interrupted(
+        &self,
+        thread: &Thread,
+        call_id: &str,
+        tool: &str,
+        specs: &[Spec],
+    ) -> Result<tools::Interrupted> {
+        let client = self.inner.pool.get().await?;
+        let row = client
+            .query_one(
+                "SELECT (SELECT payload->>'replay' FROM thread_events
+                          WHERE thread_id = $1 AND kind = 'tool.started' AND payload->>'call_id' = $2
+                          ORDER BY seq LIMIT 1),
+                        (SELECT count(*) FROM thread_events
+                          WHERE thread_id = $1 AND kind = 'tool.replayed' AND payload->>'call_id' = $2)",
+                &[&thread.id, &call_id],
+            )
+            .await?;
+        let recorded: Option<String> = row.get(0);
+        let replayed: i64 = row.get(1);
+        let now = specs
+            .iter()
+            .find(|s| s.name == tool)
+            .map(Spec::replay_on_restart);
+        Ok(tools::interrupted(recorded.as_deref(), now, replayed))
+    }
+
+    /// Run a call that is admitted and journaled as started, and record its
+    /// result.
+    async fn run_admitted(
+        &self,
+        thread: &Thread,
+        call_id: &str,
+        tool: &str,
+        arguments: &Value,
+        spec: &Spec,
+        cancelled: &mut watch::Receiver<Option<Principal>>,
+    ) -> Result<Option<Ending>> {
         let outcome = if spec.machine {
             match self.reach(thread, call_id, cancelled).await? {
                 Reach::Ready(mut session) => {

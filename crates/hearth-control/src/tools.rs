@@ -5,6 +5,9 @@
 //! through something Hearth holds or pays for), and as *changing* or not.
 //! In the default mode `auto`, inside calls run and outside calls wait for a
 //! person; in `ask`, every changing call waits.
+//!
+//! Each tool also declares whether a call cut short by a control plane
+//! restart may run again ([`Replay`]): only tools that read do.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -145,6 +148,68 @@ impl Class {
     }
 }
 
+/// Whether a call its control plane stopped in the middle of may run again.
+/// Declared for every tool and recorded with each call when it starts
+/// (`tool.started`), so recovery follows what was declared then.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Replay {
+    /// It only reads (or waits), so a second run changes nothing a first
+    /// would not have. Run again after a restart, at most [`MAX_REPLAYS`]
+    /// times.
+    Safe,
+    /// It may have changed something. Never run again: its result is
+    /// uncertain and the turn stops for reconciliation.
+    Never,
+}
+
+impl Replay {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Replay::Safe => "safe",
+            Replay::Never => "never",
+        }
+    }
+
+    /// The class a journal recorded. Calls started before classes were
+    /// recorded have none, and count as never.
+    pub fn recorded(value: Option<&str>) -> Replay {
+        match value {
+            Some("safe") => Replay::Safe,
+            _ => Replay::Never,
+        }
+    }
+}
+
+/// How many times one call may run again after restarts.
+pub const MAX_REPLAYS: i64 = 2;
+
+/// What recovery does with a call its control plane stopped in the middle
+/// of ([`interrupted`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Interrupted {
+    /// Run it again; this is replay number `n`, from 1.
+    RunAgain(i64),
+    /// It only reads, but was cut short too often: it fails, nothing needs
+    /// reconciling, and the turn goes on.
+    GiveUp,
+    /// It may have had effects: never run again; reconcile.
+    Uncertain,
+}
+
+/// Decide for an interrupted call: `recorded` is the class its first
+/// `tool.started` recorded, `now` the tool's class in this control plane
+/// (`None` when it no longer exists), and `replayed` how often it already
+/// ran again. It runs again only when it was safe then and is safe now.
+pub fn interrupted(recorded: Option<&str>, now: Option<Replay>, replayed: i64) -> Interrupted {
+    match (Replay::recorded(recorded), now) {
+        (Replay::Safe, Some(Replay::Safe)) if replayed < MAX_REPLAYS => {
+            Interrupted::RunAgain(replayed + 1)
+        }
+        (Replay::Safe, Some(Replay::Safe)) => Interrupted::GiveUp,
+        _ => Interrupted::Uncertain,
+    }
+}
+
 /// What a tool does, for the model and for the approval rule.
 #[derive(Clone)]
 pub struct Spec {
@@ -156,6 +221,20 @@ pub struct Spec {
     pub changes: bool,
     /// Needs the machine (runs over SSH).
     pub machine: bool,
+    /// Whether a call cut short by a restart may run again.
+    pub replay: Replay,
+}
+
+impl Spec {
+    /// [`Spec::replay`], except that a tool that changes something or
+    /// leaves the machine is never run again, whatever it declares.
+    pub fn replay_on_restart(&self) -> Replay {
+        if self.changes || self.class == Class::Outside {
+            Replay::Never
+        } else {
+            self.replay
+        }
+    }
 }
 
 /// A tool provided by the embedder rather than built in (tests use one to
@@ -270,6 +349,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: true,
             machine: true,
+            replay: Replay::Never,
         },
         Spec {
             name: "read_file",
@@ -283,6 +363,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: false,
             machine: true,
+            replay: Replay::Safe,
         },
         Spec {
             name: "write_file",
@@ -296,6 +377,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: true,
             machine: true,
+            replay: Replay::Never,
         },
         Spec {
             name: "edit_file",
@@ -313,6 +395,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: true,
             machine: true,
+            replay: Replay::Never,
         },
         Spec {
             name: "lsp_find",
@@ -331,6 +414,9 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: false,
             machine: true,
+            // The server may run the project's build scripts; running the
+            // call again runs them again, as any later lsp_find would.
+            replay: Replay::Safe,
         },
         Spec {
             name: "lsp_rename",
@@ -349,6 +435,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: true,
             machine: true,
+            replay: Replay::Never,
         },
         Spec {
             name: "debug",
@@ -377,6 +464,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: true,
             machine: true,
+            replay: Replay::Never,
         },
         Spec {
             name: "zoom",
@@ -390,6 +478,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: false,
             machine: false,
+            replay: Replay::Safe,
         },
         Spec {
             name: "date",
@@ -403,6 +492,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: false,
             machine: false,
+            replay: Replay::Safe,
         },
         Spec {
             name: "papercut",
@@ -420,6 +510,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: false,
             machine: false,
+            replay: Replay::Never,
         },
         Spec {
             name: "todo",
@@ -437,6 +528,7 @@ pub fn builtin() -> Vec<Spec> {
             // Bookkeeping only; never grants permission or executes machine work.
             changes: false,
             machine: false,
+            replay: Replay::Never,
         },
         Spec {
             name: "task_add",
@@ -455,6 +547,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: true,
             machine: false,
+            replay: Replay::Never,
         },
         Spec {
             name: "task_ready",
@@ -463,6 +556,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: false,
             machine: false,
+            replay: Replay::Safe,
         },
         Spec {
             name: "task_claim",
@@ -476,6 +570,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: true,
             machine: false,
+            replay: Replay::Never,
         },
         Spec {
             name: "task_close",
@@ -493,6 +588,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: true,
             machine: false,
+            replay: Replay::Never,
         },
         Spec {
             name: "task_show",
@@ -506,6 +602,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: false,
             machine: false,
+            replay: Replay::Safe,
         },
         Spec {
             name: "spawn_agent",
@@ -524,6 +621,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: true,
             machine: false,
+            replay: Replay::Never,
         },
         Spec {
             name: "agent_result",
@@ -540,6 +638,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: false,
             machine: false,
+            replay: Replay::Safe,
         },
         Spec {
             name: "steer_agent",
@@ -556,6 +655,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: true,
             machine: false,
+            replay: Replay::Never,
         },
         Spec {
             name: "stop_agent",
@@ -569,6 +669,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: true,
             machine: false,
+            replay: Replay::Never,
         },
         Spec {
             name: "list_agents",
@@ -577,6 +678,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: false,
             machine: false,
+            replay: Replay::Safe,
         },
         Spec {
             name: "ask_teammate",
@@ -593,6 +695,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Outside,
             changes: true,
             machine: false,
+            replay: Replay::Never,
         },
         Spec {
             name: "teammate_result",
@@ -609,6 +712,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: false,
             machine: false,
+            replay: Replay::Safe,
         },
         Spec {
             name: "html_render",
@@ -626,6 +730,7 @@ pub fn builtin() -> Vec<Spec> {
             class: Class::Inside,
             changes: false,
             machine: false,
+            replay: Replay::Never,
         },
     ]
 }
@@ -929,8 +1034,11 @@ async fn read_raw(
     path: &str,
     cancel: &mut watch::Receiver<bool>,
 ) -> Result<Vec<u8>, Outcome> {
+    // Regular files only: reading a pipe takes its data from whoever reads
+    // it next, and a device may never end. That keeps `read_file` a tool
+    // that only reads ([`Replay::Safe`]).
     let script = format!(
-        "cd -- {} && size=$(wc -c < {p}) && if [ \"$size\" -gt {FILE_BYTES} ]; then echo \"hearth: file is $size bytes\" >&2; exit 3; fi && cat -- {p}",
+        "cd -- {} && if [ -e {p} ] && [ ! -f {p} ]; then echo \"hearth: not a regular file\" >&2; exit 3; fi && size=$(wc -c < {p}) && if [ \"$size\" -gt {FILE_BYTES} ]; then echo \"hearth: file is $size bytes\" >&2; exit 3; fi && cat -- {p}",
         quote(workdir),
         p = quote(path)
     );

@@ -1,0 +1,5 @@
+test a_call_cut_short_by_a_restart_is_uncertain_and_never_run_again ... FAILED
+thread 'a_call_cut_short_by_a_restart_is_uncertain_and_never_run_again' (627829) panicked at crates/hearth-control/tests/thread_tools.rs:509:5:
+assertion `left == right` failed: it ran once
+  left: "ran\nran\n"
+ right: "ran\n"

@@ -1,0 +1,2 @@
+test a_read_cut_short_every_time_is_given_up_without_reconciliation ... FAILED
+thread 'a_read_cut_short_every_time_is_given_up_without_reconciliation' (632758) panicked at crates/hearth-control/tests/thread_tools.rs:665:10:

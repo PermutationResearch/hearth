@@ -125,6 +125,8 @@ const MEMORY_TOOL_CHARS: usize = 2000;
 const RECONCILIATION: &str = "Remote effects require reconciliation before continuing. Inspect the machine's state before starting another turn.";
 const UNCERTAIN: &str = "The control plane stopped while this call was running, so its result is \
 unknown and it was not run again. Check the machine's state before relying on it.";
+const REPLAY_LIMIT: &str = "The control plane stopped while this call was running, and again each \
+time it was run again, so it was not run again. It only reads, so nothing needs reconciling.";
 
 const WORKSPACE_MIGRATION: &str = "This legacy thread uses the shared root workspace and cannot continue. An operator must migrate the chosen files and their ownership to an owned directory, then create a new thread there. This thread's files, working directory, memory and history have not been moved or rewritten.";
 const VERIFY_REVIEW: &str = "This legacy thread contains an unreviewed teammate verification command and cannot continue. A machine owner must review the teammate's command, then start a new thread. History and commands have not been rewritten.";

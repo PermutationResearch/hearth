@@ -2,21 +2,25 @@
 //! real SSH with a per-call certificate; `auto` runs what stays inside the
 //! machine and waits for a person on what leaves it; `ask` waits on every
 //! change; timeouts and cancels kill the whole process group; a call cut
-//! short by a restart is never run twice; papercuts are captured. The
+//! short by a restart is never run twice, unless it only reads (then it
+//! runs again, a bounded number of times); papercuts are captured. The
 //! "machine" is a local sshd that trusts the harness CA.
 
 mod common;
 
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use axum::http::StatusCode;
-use common::agent::{model, service, world};
+use common::agent::{World, model, service, world};
 use common::sshd::{kill, processes};
-use hearth_control::threads::MachineAccess;
+use hearth_control::threads::{MachineAccess, Threads};
+use hearth_control::tools::MAX_REPLAYS;
 use hearth_testmodel::Reply;
-use serde_json::json;
+use serde_json::{Value, json};
 
 #[tokio::test]
 async fn auto_mode_runs_inside_tools_on_the_machine() {
@@ -520,6 +524,164 @@ async fn a_call_cut_short_by_a_restart_is_uncertain_and_never_run_again() {
         "recovery must not automatically ask the model to continue uncertain work"
     );
     assert!(w.papercut("uncertain").await.is_some());
+}
+
+/// Hold every command on the test machine that names `file` until the
+/// first returned path is removed; each such command adds a line to the
+/// second (a log). Lets a test stop the control plane while a read is in
+/// flight.
+fn hold_commands_naming(w: &World, file: &str) -> (PathBuf, PathBuf) {
+    let dir = &w.sshd.dir.0;
+    let (hold, log, script) = (dir.join("hold"), dir.join("held.log"), dir.join("hold.sh"));
+    std::fs::write(&hold, "").unwrap();
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\ncase \"$SSH_ORIGINAL_COMMAND\" in\n  *{file}*)\n    echo held >> '{log}'\n    while [ -e '{hold}' ]; do sleep 0.05; done ;;\nesac\nexec \"$SHELL\" -c \"$SSH_ORIGINAL_COMMAND\"\n",
+            log = log.display(),
+            hold = hold.display(),
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    w.sshd
+        .add_config(&format!("ForceCommand {}", script.display()));
+    (hold, log)
+}
+
+fn held(log: &Path) -> usize {
+    std::fs::read_to_string(log).map_or(0, |text| text.lines().count())
+}
+
+async fn until_held(log: &Path, count: usize) {
+    for _ in 0..500 {
+        if held(log) >= count {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("{} of {count} commands reached the machine", held(log));
+}
+
+/// Another control plane over the same database and machines, which takes
+/// `id` over once its lease has run out (made to run out at once here).
+async fn take_over(w: &World, id: &str) -> Threads {
+    let db = w.h.db.connect().await;
+    db.execute(
+        "UPDATE threads SET lease_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1::text::uuid",
+        &[&id],
+    )
+    .await
+    .unwrap();
+    let configs = vec![model("chat", &w.chat), model("small", &w.compressor)];
+    let next = service(
+        w.h.db.pool.clone(),
+        &configs,
+        Duration::from_secs(30),
+        &w.key,
+        &w.sshd,
+        &w.deploys,
+    );
+    let access: Arc<dyn MachineAccess> = w.h.app.clone();
+    next.attach(Arc::downgrade(&access));
+    assert_eq!(next.recover().await.unwrap(), 1);
+    next
+}
+
+async fn payloads(w: &World, id: &str, kind: &str) -> Vec<Value> {
+    w.events(id)
+        .await
+        .into_iter()
+        .filter(|(k, _)| k == kind)
+        .map(|(_, p)| p)
+        .collect()
+}
+
+#[tokio::test]
+async fn a_read_cut_short_by_a_restart_runs_again_and_the_turn_goes_on() {
+    let w = world(
+        vec![
+            Reply::tool("r1", "read_file", json!({"path": "held.txt"})),
+            Reply::text("it says hello").expecting("hello from the machine"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    std::fs::write(w.sshd.work().join("held.txt"), "hello from the machine\n").unwrap();
+    let (hold, log) = hold_commands_naming(&w, "held.txt");
+    let id = w.start("read it", json!({})).await;
+    until_held(&log, 1).await;
+    w.h.app.threads.crash_for_tests();
+    std::fs::remove_file(&hold).unwrap();
+
+    let next = take_over(&w, &id).await;
+    next.idle_for_tests().await;
+
+    assert_eq!(held(&log), 2, "read once, and once more after the restart");
+    assert_eq!(w.call_state(&id, "r1").await, "done");
+    assert_eq!(
+        w.kinds(&id).await.last().unwrap(),
+        "turn.completed",
+        "the model got what the second read returned"
+    );
+    let replays = payloads(&w, &id, "tool.replayed").await;
+    assert_eq!(replays.len(), 1, "{replays:?}");
+    assert_eq!(replays[0]["call_id"], "r1");
+    assert_eq!(replays[0]["attempt"], 1);
+    let starts = payloads(&w, &id, "tool.started").await;
+    assert_eq!(starts.len(), 2, "every run is journaled before it runs");
+    assert!(starts.iter().all(|s| s["replay"] == "safe"), "{starts:?}");
+    assert!(
+        w.papercut("replayed").await.is_some(),
+        "replays are counted"
+    );
+}
+
+#[tokio::test]
+async fn a_read_cut_short_every_time_is_given_up_without_reconciliation() {
+    let w = world(
+        vec![
+            Reply::tool("r1", "read_file", json!({"path": "held.txt"})),
+            Reply::text("I could not read it").expecting("nothing needs reconciling"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    std::fs::write(w.sshd.work().join("held.txt"), "never read\n").unwrap();
+    let (hold, log) = hold_commands_naming(&w, "held.txt");
+    let id = w.start("read it", json!({})).await;
+    until_held(&log, 1).await;
+    w.h.app.threads.crash_for_tests();
+    // Each replay is cut short by a restart too.
+    for run in 2..=MAX_REPLAYS + 1 {
+        let next = take_over(&w, &id).await;
+        until_held(&log, run as usize).await;
+        next.crash_for_tests();
+    }
+    let last = take_over(&w, &id).await;
+    // Run again here, the read would wait on the hold for ever.
+    tokio::time::timeout(Duration::from_secs(60), last.idle_for_tests())
+        .await
+        .expect("the call was given up, not run again");
+    std::fs::remove_file(&hold).unwrap();
+
+    assert_eq!(
+        held(&log),
+        (MAX_REPLAYS + 1) as usize,
+        "run once and replayed up to the limit, then not again"
+    );
+    assert_eq!(w.call_state(&id, "r1").await, "failed");
+    assert_eq!(
+        w.kinds(&id).await.last().unwrap(),
+        "turn.completed",
+        "a read has nothing to reconcile, so the turn goes on"
+    );
+    assert_eq!(
+        payloads(&w, &id, "tool.replayed").await.len(),
+        MAX_REPLAYS as usize
+    );
+    assert_eq!(w.results(&id).await[0]["reconciliation_required"], false);
+    assert!(w.papercut("replay_limit").await.is_some());
 }
 
 #[tokio::test]
