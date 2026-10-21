@@ -1,0 +1,3 @@
+     × lists Redaction for an instance admin only 99ms
+     ✓ shows what it found, the threads left for later, its shards and where the WAL stood 45ms
+ FAIL  tests/redaction.test.tsx > navigation > lists Redaction for an instance admin only

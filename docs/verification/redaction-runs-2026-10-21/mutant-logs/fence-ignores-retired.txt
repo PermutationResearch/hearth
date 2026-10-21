@@ -1,0 +1,6 @@
+test a_retired_profile_stops_its_run ... FAILED
+thread 'a_retired_profile_stops_its_run' (957673) panicked at crates/hearth-control/tests/redaction_runs.rs:415:5:
+assertion `left == right` failed
+  left: Failed(55492be9-ed24-44d3-a248-bacd66ffcc12)
+ right: Fenced(55492be9-ed24-44d3-a248-bacd66ffcc12)
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 2.71s

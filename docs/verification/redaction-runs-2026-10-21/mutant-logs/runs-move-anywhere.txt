@@ -1,0 +1,3 @@
+test runs_move_only_as_the_plan_says_and_only_for_an_admin ... FAILED
+thread 'runs_move_only_as_the_plan_says_and_only_for_an_admin' (959847) panicked at crates/hearth-control/tests/redaction_runs.rs:573:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.93s

@@ -1,0 +1,4 @@
+thread 'runs_move_only_as_the_plan_says_and_only_for_an_admin' (959744) panicked at crates/hearth-control/tests/redaction_runs.rs:539:5:
+assertion failed: matches!(runs::pause(&client, &member, run).await, Err(Error::Denied(_)))
+test runs_move_only_as_the_plan_says_and_only_for_an_admin ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.90s

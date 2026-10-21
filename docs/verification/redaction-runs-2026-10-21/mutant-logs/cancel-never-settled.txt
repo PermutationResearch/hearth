@@ -1,0 +1,6 @@
+test a_cancelled_run_stops_and_is_settled ... FAILED
+thread 'a_cancelled_run_stops_and_is_settled' (958435) panicked at crates/hearth-control/tests/redaction_runs.rs:449:5:
+assertion `left == right` failed
+  left: "cancelling"
+ right: "cancelled"
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 1.47s

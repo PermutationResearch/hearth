@@ -286,50 +286,96 @@ Built 2026-10-21: `redaction::{scan, stores}`, `threads::redaction`, migration
 
 ## Runs, shards and workers (slice 4)
 
-- **`redaction_runs`** and **`redaction_shards`** are typed state machines:
+Built 2026-10-21: `redaction::runs`, migration 39. It differs from the
+design where noted.
+
+- **`redaction_runs`** is a typed state machine. A trigger allows only these
+  moves:
 
   | From | To |
   |---|---|
-  | `queued` | `running`, `cancelling` |
+  | `queued` | `running`, `cancelling`, `failed` |
   | `running` | `paused`, `cancelling`, `completed`, `failed` |
   | `paused` | `running`, `cancelling` |
   | `cancelling` | `cancelled` |
 
-  Each move is a guarded `UPDATE ... WHERE state = <from>`, and each one is
-  written to the audit log.
-- **Shards** are generated once per run from an immutable high-water mark:
-  the journal's position across all threads when the run starts, cut into
-  ranges of uuid and time. Rows written after the mark are left to the
-  **catch-up pass**.
-- **Workers** are tasks in each control plane, leased through Postgres
-  like routines. Each one:
-  - claims a bounded batch (`FOR UPDATE SKIP LOCKED`);
-  - scans outside any transaction;
-  - writes each changed item in its own short transaction, through
-    `redact_thread_event` (journal) or a guarded `UPDATE` (other tables);
-  - checks the profile and generation fences: a retired profile or a
-    replaced run stops the batch;
-  - is safe to retry, because receipts and digest checks make a second
-    pass write nothing.
-- **Typed configuration** (`[redaction]` in `control.toml`): worker
-  concurrency, shard width, batch size, the database connections it may
-  use, the sweep interval.
-- **A reducer** records progress counts and finishes the run. It then
-  schedules one catch-up pass over rows written during the run.
-- **Automatic runs.** Publishing a profile enqueues a run. A periodic sweep
-  handles threads that were deferred because their machine was active, and
-  picks up missed work: shards whose lease expired.
+  `queued` to `failed` is added for a profile retired before its run
+  started. A run keeps its profile and who asked; its generation and pass
+  never go back; it is never deleted. One run per profile is unfinished at a
+  time.
+- **Who moves a run.** Pause, resume and cancel are an instance admin's.
+  Each is a guarded `UPDATE ... WHERE state = ANY(<from>)` and an audit row,
+  and bumps the generation. Starting, settling and finishing are a worker's
+  (`Principal::System`), audited too.
+- **Passes and marks** (instead of uuid and time ranges cut at a
+  high-water mark):
+  - **Pass 1.** Its mark is the start. It covers the thread chains whose
+    first thread was created by then, `shard_threads` chains to a shard, by
+    id.
+  - **Pass 2, the catch-up.** It covers the chains written to after that
+    mark: events, or threads created since.
+  - **Stores.** Each pass reads every store again; receipts skip what is
+    unchanged.
+- **`redaction_shards`.** A shard holds a cursor, a lease, the generation it
+  was claimed in, a failure count and its counts. A finished shard stays
+  finished.
+- **Workers** (`Runner`) run in every control plane. Each tick:
+  - starts the oldest queued run;
+  - settles a run: cancels it, fails it when its profile was retired, moves
+    it to its catch-up, or finishes it, recording where the WAL stood;
+  - or claims a shard and does one batch.
+- **Claims.** A worker claims a shard that is queued, whose lease expired,
+  or that was claimed in an older generation.
+- **A batch** scans outside any transaction; each write is its own
+  statement, behind the run's fence. The cursor moves only afterwards. A
+  shard with more to do goes back to the queue, so any worker takes its next
+  batch: a lease covers one batch, not the shard. A batch cut short is done
+  again, and receipts and digests make that write nothing.
+- **The fence** (`scan::Fence`):
+  - **A store write** is one statement whose CTE takes the run and profile
+    rows `FOR SHARE`. It writes nothing unless the run is in an allowed
+    state at the claimed generation and the profile is published.
+  - **A chain transaction** takes the same lock at its start.
+  - **Effect.** A pause, cancel or retire waits for a write in progress and
+    stops every later one.
+- **Deferral.** A thread running or waiting for an approval (thread state;
+  the design said "machine active") is recorded in `redaction_deferred`.
+  The run does not wait for it. A sweep scans it once it is idle, while the
+  run is running or completed and its profile published.
+- **Typed configuration** (`[redaction]` in `control.toml`, checked at
+  load):
+  - `workers`: 0 to 8, each using one connection of the 16-connection
+    serving pool at a time, with one more for the sweep;
+  - `shard_threads`, `batch`, `lease_secs`, `poll_secs`, `sweep_secs`;
+  - `max_failures`.
+- **Automatic runs.** Publishing a profile queues its run in the same
+  transaction.
+- **Shutdown.** It hands the instance's shards back.
+- **Metrics.** `hearth_redaction_runs{state}` and
+  `hearth_redaction_threads_waiting`.
 
 ## Admin API and console (slice 5)
 
-- **The API** is for owners and admins:
-  - list and create profiles;
-  - publish and retire them;
-  - list runs and their shards, with progress;
-  - pause, resume and cancel a run.
-- **The console** has a Redaction page with the same functions. A run's
-  page shows counts per rule and the deferred threads. It also shows the
-  "not reached" note: backups and the WAL horizon.
+Built 2026-10-21: `redaction::admin`, `http.rs`, `web/console`.
+
+- **The API** is for instance admins; the local admin uses the Rust
+  functions, and there is no CLI command.
+  - `GET /api/v1/redaction` returns the rules, profiles and runs.
+  - `POST /api/v1/redaction/profiles` creates a profile.
+  - `POST .../profiles/{id}/publish|retire`.
+  - `POST /api/v1/redaction/runs` runs a published profile again.
+  - `GET .../runs/{id}` returns a run with its shards and deferred threads.
+  - `POST .../runs/{id}/pause|resume|cancel`.
+- **The console** has a Redaction page and a page per run, shown in the nav
+  to instance admins only.
+  - **Publish, retire and cancel** each ask first.
+  - **Rules that match file paths only** are never offered.
+  - **A run's page** shows counts per rule and per table, the deferred
+    threads and the shards. Its "not reached" note says where the WAL stood
+    when the run finished.
+  - **Tests.** jsdom tests cover role and request behaviour. A real browser
+    (`scripts/smoke-redaction.sh`) checks each page with axe and against
+    sideways scrolling, at 1280 px light and 375 px dark.
 
 ## Coverage
 

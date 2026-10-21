@@ -1,0 +1,4 @@
+     × shows no move for a finished run 24ms
+     × shows what it found, the threads left for later, its shards and where the WAL stood 32ms
+ FAIL  tests/redaction.test.tsx > the Redaction page > shows no move for a finished run
+ FAIL  tests/redaction.test.tsx > a run's page > shows what it found, the threads left for later, its shards and where the WAL stood

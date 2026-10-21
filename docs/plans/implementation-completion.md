@@ -185,6 +185,7 @@ and fixture evidence, not physical-host qualification.
 | Historical redaction, slice 1 (2026-10-21) | Journal links cover payload digests (migration 34, one-time re-chain keeping `v1_hash`); `redact_thread_event` is the only way to replace a payload, recorded and audited; the verifier checks payloads, records and old checkpoints | [plan](historical-redaction.md); [evidence](../verification/journal-redaction-2026-10-21/README.md) |
 | Historical redaction, slice 2 (2026-10-21) | Vendored gitleaks v8.30.1 (pinned by commit, with a manifest the build checks) plus two Hearth rules: 224 rules, 5 that cannot apply to stored text marked with why; Go patterns translated to keep their meaning; a default profile naming 38 rules; profiles immutable (draft, published, retired), managed only by an admin, audited, and checked against their digest on load (migration 36) | 13 mutants RED; [evidence](../verification/redaction-rules-2026-10-21/README.md) |
 | Historical redaction, slice 3 (2026-10-21) | Every store in the coverage table besides the journal (19) is redacted only through `redact_stored` (migration 37: a fixed store registry, append-only records, receipts; each guard skips only the owner's marked text-column update). A thread is scanned with every thread its memory passes through: journals, then memory remade from the redacted journal, then summaries, in one locked transaction; `memory_check`, restore and the successor handover accept recorded redactions; a second pass writes nothing; a turn waiting for an approval is left for later | 17 mutants RED; [evidence](../verification/redaction-scan-2026-10-21/README.md) |
+| Historical redaction, slices 4–5 (2026-10-21) | Runs of a profile cut into shards (migration 39): leased workers in every control plane, a fence in each write (run state and generation, profile published) so pause, cancel and retire stop a claimed batch, a catch-up pass, busy threads deferred and swept, `[redaction]` config, publishing starts a run, metrics. Admin API and a console Redaction page for instance admins, checked in Chromium at 1280 and 375 px with axe | 14 mutants RED; [evidence](../verification/redaction-runs-2026-10-21/README.md) |
 | Thread search (2026-10-21) | `thread_search`, a read-only tool: full-text search over the journals of the threads the thread's starter may view in its team, each machine decided by `authz::authorize` (`ViewThread`); a GIN expression index over the payload (migration 38), so a redaction re-indexes the event; the first 100,000 characters of an event; a search's own calls and results are not searched | 11 mutants RED; [evidence](../verification/thread-search-2026-10-21/README.md); [plan](thread-search.md) |
 
 Still open and why:
@@ -210,10 +211,11 @@ Still open and why:
 - **Needs a download approval:** a real language server (rust-analyzer) and
   debugger (gdb 14+ or lldb-dap) for the LSP and debug tools, which were
   tested only against scripted servers.
-- **Historical redaction, slices 4–5:** runs, shards and workers (with
-  catch-up, deferral sweeps and configuration), then the admin API and page
-  ([plan](historical-redaction.md)). Slice 3's scans are called directly
-  today; nothing schedules them.
+- **Historical redaction:** built ([plan](historical-redaction.md)). Not
+  done:
+  - scanning `audit_events` (a decision for later);
+  - a `hearth-control redaction` CLI for the local admin;
+  - a drill of two control planes sharing a run's shards on a real host.
 - **Mirrored native sessions (C10):** nothing captures the harnesses' own
   history today. The adapters set `persistSession: false` (Claude) and
   `ephemeral: true` (Codex), and `load_session` has no caller. Mirroring

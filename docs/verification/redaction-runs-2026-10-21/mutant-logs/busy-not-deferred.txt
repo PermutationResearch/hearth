@@ -1,0 +1,6 @@
+test a_busy_thread_is_deferred_and_swept_once_idle ... FAILED
+thread 'a_busy_thread_is_deferred_and_swept_once_idle' (958223) panicked at crates/hearth-control/tests/redaction_runs.rs:485:5:
+assertion `left == right` failed
+  left: 0
+ right: 1
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.85s

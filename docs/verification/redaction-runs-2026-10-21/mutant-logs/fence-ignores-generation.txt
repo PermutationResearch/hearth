@@ -1,0 +1,6 @@
+test a_pause_stops_a_batch_already_claimed_and_a_resume_finishes_it ... FAILED
+thread 'a_pause_stops_a_batch_already_claimed_and_a_resume_finishes_it' (957522) panicked at crates/hearth-control/tests/redaction_runs.rs:376:5:
+assertion `left == right` failed
+  left: Done { run: 7b7b7151-d400-4523-a31f-ded22b0422eb, finished: true }
+ right: Fenced(7b7b7151-d400-4523-a31f-ded22b0422eb)
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 2.87s

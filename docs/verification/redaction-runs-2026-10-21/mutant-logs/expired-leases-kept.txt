@@ -1,0 +1,6 @@
+test a_crash_after_a_claim_is_recovered_by_another_worker ... FAILED
+thread 'a_crash_after_a_claim_is_recovered_by_another_worker' (958070) panicked at crates/hearth-control/tests/redaction_runs.rs:308:5:
+assertion `left == right` failed
+  left: "running"
+ right: "completed"
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 1.50s

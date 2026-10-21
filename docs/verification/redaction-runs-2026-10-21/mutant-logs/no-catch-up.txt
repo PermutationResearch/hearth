@@ -1,0 +1,6 @@
+test a_run_redacts_everything_then_what_was_written_during_it ... FAILED
+thread 'a_run_redacts_everything_then_what_was_written_during_it' (957872) panicked at crates/hearth-control/tests/redaction_runs.rs:240:5:
+assertion `left == right` failed
+  left: ("completed", 1)
+ right: ("completed", 2)
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 2.12s

@@ -1,0 +1,3 @@
+     × creates the default profile, or one of chosen rules 52ms
+     ✓ shows what it found, the threads left for later, its shards and where the WAL stood 34ms
+ FAIL  tests/redaction.test.tsx > the Redaction page > creates the default profile, or one of chosen rules

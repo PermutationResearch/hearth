@@ -1,0 +1,3 @@
+test an_admin_runs_a_profile_from_draft_to_a_cancelled_run ... FAILED
+thread 'an_admin_runs_a_profile_from_draft_to_a_cancelled_run' (959952) panicked at crates/hearth-control/tests/redaction_api.rs:124:50:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 1.26s
