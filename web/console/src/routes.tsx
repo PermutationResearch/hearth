@@ -9,6 +9,8 @@ import { MachinesList } from "./pages/MachinesList";
 import { NotFound } from "./pages/NotFound";
 import { Overview } from "./pages/Overview";
 import { Papercuts } from "./pages/Papercuts";
+import { Redaction } from "./pages/Redaction";
+import { RedactionRun } from "./pages/RedactionRun";
 import { Security } from "./pages/Security";
 import { SignedOut } from "./pages/SignedOut";
 import { SshKeys } from "./pages/SshKeys";
@@ -48,6 +50,8 @@ export const routes: RouteObject[] = [
       { path: "teams/:team", element: <Team /> },
       { path: "audit/:team", element: <Audit /> },
       { path: "inbox", element: <InboxPage /> },
+      { path: "redaction", element: <Redaction /> },
+      { path: "redaction/runs/:id", element: <RedactionRun /> },
       { path: "account/security", element: <Security /> },
       { path: "account/ssh-keys", element: <SshKeys /> },
       { path: "*", element: <NotFound /> },
@@ -60,6 +64,8 @@ export interface NavContext {
   team?: string;
   /** The person's role in it. */
   teamRole?: TeamRole;
+  /** Whether the person administers this control plane. */
+  instanceAdmin?: boolean;
 }
 
 /** The workspace navigation, below the threads in the sidebar. A page is
@@ -73,6 +79,7 @@ export const nav: { label: string; to: (team: string) => string; show: (c: NavCo
   { label: "Teams", to: (team) => `/teams/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Papercuts", to: (team) => `/papercuts/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Audit", to: (team) => `/audit/${encodeURIComponent(team)}`, show: (c) => !!c.team && isTeamAdmin(c.teamRole) },
+  { label: "Redaction", to: () => "/redaction", show: (c) => !!c.instanceAdmin },
 ];
 
 /** The account pages. Browser extension, field notes and HLDD wait for their data. */

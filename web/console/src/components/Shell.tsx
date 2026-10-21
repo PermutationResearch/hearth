@@ -1,6 +1,7 @@
 import {
   Building2,
   ChevronDown,
+  EyeOff,
   House,
   Gauge,
   Inbox as InboxIcon,
@@ -36,6 +37,7 @@ const NAV_ICON: Record<string, LucideIcon> = {
   Teams: Building2,
   Papercuts: Scissors,
   Audit: ScrollText,
+  Redaction: EyeOff,
 };
 
 const ACCOUNT_ICON: Record<string, LucideIcon> = {
@@ -116,7 +118,7 @@ export function Shell() {
   }
 
   const membership = teams.find((t) => t.slug === team);
-  const context = { team, teamRole: membership?.role };
+  const context = { team, teamRole: membership?.role, instanceAdmin: me.data?.user.instance_admin };
   const unread = inbox.data?.unread ?? 0;
   const chat = pathname.startsWith("/threads/");
   return (

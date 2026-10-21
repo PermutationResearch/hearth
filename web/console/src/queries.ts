@@ -18,6 +18,11 @@ import type {
   NativePermission,
   Papercut,
   ProviderInfo,
+  RedactionOverview,
+  RedactionProfile,
+  RedactionRun,
+  RedactionRunDetail,
+  RedactionRunState,
   SessionInfo,
   Task,
   TeamRole,
@@ -62,6 +67,9 @@ export const keys = {
   routines: (team: string, machine: string) => ["routines", team, machine] as const,
   teammates: (team: string) => ["teammates", team] as const,
   teammate: (team: string, handle: string) => ["teammate", team, handle] as const,
+  /** Instance-wide; a prefix of each run's key, so one refresh covers both. */
+  redaction: ["redaction"] as const,
+  redactionRun: (id: string) => ["redaction", "run", id] as const,
 };
 
 /** The audit endpoint for one page: filters left out when empty, `before`
@@ -588,6 +596,53 @@ export function useDurableActions(team: string, name: string) {
     }),
     remove: useMutation({
       mutationFn: (id: string) => api.del(`${durablePath(team, name)}/${encodeURIComponent(id)}`),
+      onSettled: settle,
+    }),
+  };
+}
+
+/** A run that still moves by itself: refresh while one does. */
+const MOVING: RedactionRunState[] = ["queued", "running", "cancelling"];
+
+/** Historical redaction's rules, profiles and runs (instance admins only). */
+export function useRedaction() {
+  return useQuery({
+    queryKey: keys.redaction,
+    queryFn: () => api.get<RedactionOverview>("/api/v1/redaction"),
+    refetchInterval: (q) => (q.state.data?.runs.some((r) => MOVING.includes(r.state)) ? 3000 : false),
+  });
+}
+
+export function useRedactionRun(id: string) {
+  return useQuery({
+    queryKey: keys.redactionRun(id),
+    queryFn: () => api.get<RedactionRunDetail>(`/api/v1/redaction/runs/${p(id)}`),
+    refetchInterval: (q) =>
+      q.state.data && (MOVING.includes(q.state.data.state) || q.state.data.deferred > 0) ? 3000 : false,
+  });
+}
+
+export function useRedactionActions() {
+  const client = useQueryClient();
+  const settle = () => client.invalidateQueries({ queryKey: keys.redaction });
+  return {
+    create: useMutation({
+      mutationFn: (body: { name?: string; rules?: string[] }) =>
+        api.post<RedactionProfile>("/api/v1/redaction/profiles", body),
+      onSettled: settle,
+    }),
+    profile: useMutation({
+      mutationFn: ({ id, action }: { id: string; action: "publish" | "retire" }) =>
+        api.act<RedactionProfile>(`/api/v1/redaction/profiles/${p(id)}/${action}`),
+      onSettled: settle,
+    }),
+    start: useMutation({
+      mutationFn: (profile: string) => api.post<RedactionRun>("/api/v1/redaction/runs", { profile }),
+      onSettled: settle,
+    }),
+    run: useMutation({
+      mutationFn: ({ id, action }: { id: string; action: "pause" | "resume" | "cancel" }) =>
+        api.act<RedactionRun>(`/api/v1/redaction/runs/${p(id)}/${action}`),
       onSettled: settle,
     }),
   };

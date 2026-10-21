@@ -456,3 +456,96 @@ export interface DurableState {
   references: DurableRef[];
   worktrees: DurableWorktree[];
 }
+
+/** Historical redaction (docs/plans/historical-redaction.md): instance admins only. */
+export interface RedactionRule {
+  id: string;
+  source: "gitleaks" | "hearth";
+  description: string;
+  /** Why it cannot apply to stored text; such a rule is never enabled. */
+  unsupported: string | null;
+  /** Named by the default profile. */
+  default: boolean;
+}
+
+export type RedactionProfileStatus = "draft" | "published" | "retired";
+
+export interface RedactionProfile {
+  id: string;
+  name: string;
+  status: RedactionProfileStatus;
+  revision: string;
+  rules: string[];
+  created_at_unix: number;
+  published_at_unix: number | null;
+  retired_at_unix: number | null;
+}
+
+/** What a scan did: counts per table and rule, never text. */
+export interface RedactionCounts {
+  tables: Record<string, { scanned: number; skipped: number; redacted: number }>;
+  findings: Record<string, number>;
+  receipts: number;
+  cut: number;
+  memory_unmatched: number;
+  memory_only: Record<string, number>;
+  summaries_redigested: number;
+  stale: number;
+  deferred: number;
+  refused: Record<string, number>;
+  fenced: boolean;
+}
+
+export type RedactionRunState =
+  | "queued"
+  | "running"
+  | "paused"
+  | "cancelling"
+  | "cancelled"
+  | "completed"
+  | "failed";
+
+export interface RedactionRun {
+  id: string;
+  profile_id: string;
+  profile_name: string;
+  state: RedactionRunState;
+  /** 1: everything stored by the run's start; 2: the catch-up. */
+  pass: 1 | 2;
+  generation: number;
+  counts: RedactionCounts;
+  error: string | null;
+  requested_by: string | null;
+  created_at_unix: number;
+  started_at_unix: number | null;
+  finished_at_unix: number | null;
+  /** Where the WAL stood when the run finished. */
+  finished_lsn: string | null;
+  shards: { total: number; queued: number; running: number; completed: number; failed: number; cancelled: number };
+  /** Threads still left for later. */
+  deferred: number;
+}
+
+export interface RedactionShard {
+  pass: 1 | 2;
+  idx: number;
+  kind: "threads" | "store";
+  table_name: string | null;
+  state: "queued" | "running" | "completed" | "failed" | "cancelled";
+  failures: number;
+  error: string | null;
+  counts: RedactionCounts;
+}
+
+export interface RedactionRunDetail extends RedactionRun {
+  shard_list: RedactionShard[];
+  deferred_threads: { thread_id: string; deferred_at_unix: number; swept_at_unix: number | null }[];
+}
+
+export interface RedactionOverview {
+  /** The rule set new profiles are made from. */
+  revision: string;
+  rules: RedactionRule[];
+  profiles: RedactionProfile[];
+  runs: RedactionRun[];
+}
