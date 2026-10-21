@@ -1,0 +1,2 @@
+test gitleaks_patterns_keep_their_go_meaning ... FAILED
+thread 'gitleaks_patterns_keep_their_go_meaning' (749433) panicked at crates/hearth-control/tests/redaction_rules.rs:107:55:

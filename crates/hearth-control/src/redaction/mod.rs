@@ -1,10 +1,16 @@
 //! Historical redaction (docs/plans/historical-redaction.md).
 //!
-//! Slice 1: the one way to redact a journal payload. A journal link covers
-//! the payload's digest (migration 34), so `redact_thread_event` may replace a
-//! payload while the chain still holds; it records the redaction and an audit
-//! row, which `integrity::verify` checks. The serving role may call that
-//! function but cannot change the journal or write a record itself.
+//! Slice 1 (here): the one way to redact a journal payload. A journal link
+//! covers the payload's digest (migration 34), so `redact_thread_event` may
+//! replace a payload while the chain still holds; it records the redaction
+//! and an audit row, which `integrity::verify` checks. The serving role may
+//! call that function but cannot change the journal or write a record itself.
+//!
+//! Slice 2: the rule database ([`rules`]) and the profiles that choose which
+//! rules a run applies ([`profiles`]).
+
+pub mod profiles;
+pub mod rules;
 
 use std::collections::BTreeMap;
 

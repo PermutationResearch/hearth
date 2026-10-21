@@ -1,0 +1,52 @@
+# The default redaction profile: the rules it enables, named one by one, so a
+# new upstream rule never widens what is redacted on its own (historical
+# redaction, slice 2). Chosen for token formats a scan can tell apart from
+# prose, with few false positives. Left out on purpose: generic-api-key and
+# other context-only rules that match ordinary text.
+
+name = "default"
+rules = [
+    # Cloud and AI providers.
+    "aws-access-token",
+    "gcp-api-key",
+    "anthropic-api-key",
+    "anthropic-admin-api-key",
+    "openai-api-key",
+    "perplexity-api-key",
+    "huggingface-access-token",
+    "digitalocean-pat",
+    # Source forges and package registries.
+    "github-pat",
+    "github-fine-grained-pat",
+    "github-oauth",
+    "github-app-token",
+    "github-refresh-token",
+    "gitlab-pat",
+    "gitlab-pat-routable",
+    "npm-access-token",
+    "pypi-upload-token",
+    # Chat, payments, mail, other services.
+    "slack-bot-token",
+    "slack-user-token",
+    "slack-app-token",
+    "slack-webhook-url",
+    "stripe-access-token",
+    "sendgrid-api-token",
+    "twilio-api-key",
+    "linear-api-key",
+    "notion-api-token",
+    "shopify-access-token",
+    "doppler-api-token",
+    "1password-service-account-token",
+    "hashicorp-tf-api-token",
+    "vault-service-token",
+    # Keys, tokens and headers in any context.
+    "private-key",
+    "age-secret-key",
+    "jwt",
+    "curl-auth-header",
+    "curl-auth-user",
+    # Hearth's own (redaction-rules/hearth.toml).
+    "hearth-session-cookie",
+    "hearth-bearer-token",
+]

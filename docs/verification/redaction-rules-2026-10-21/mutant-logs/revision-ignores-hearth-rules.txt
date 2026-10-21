@@ -1,0 +1,5 @@
+test the_same_files_give_the_same_revision_and_rules ... FAILED
+thread 'the_same_files_give_the_same_revision_and_rules' (748410) panicked at crates/hearth-control/tests/redaction_rules.rs:64:5:
+assertion `left != right` failed: any byte of the rules names a new revision
+  left: "385227d9fbc05f3a02145d19c6d888c0f9dbc0c455e79da1ec13bae4f6bafeea"
+ right: "385227d9fbc05f3a02145d19c6d888c0f9dbc0c455e79da1ec13bae4f6bafeea"

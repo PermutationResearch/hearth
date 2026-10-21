@@ -1,0 +1,3 @@
+test a_profile_never_changes_and_refuses_to_load_when_its_rules_did ... FAILED
+thread 'a_profile_never_changes_and_refuses_to_load_when_its_rules_did' (748913) panicked at crates/hearth-control/tests/redaction_rules.rs:373:5:
+assertion failed: matches!(profiles::load(&client, draft.id).await, Err(Error::Conflict(_)))

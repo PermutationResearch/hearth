@@ -183,6 +183,7 @@ and fixture evidence, not physical-host qualification.
 | Replay rule per tool (2026-10-21) | Each tool declares `Safe` (only reads) or `Never`; a safe call cut short by a restart runs again (journaled, at most twice, then fails without reconciliation); `read_file` refuses pipes and devices | 10 mutants RED; [evidence](../verification/tool-replay-2026-10-21/README.md) |
 | Partial text on reconnect (2026-10-21) | A client connecting mid-reply gets the reply so far (`partial`), then deltas; stale deltas after a stored reply are dropped | 4 mutants RED; [evidence](../verification/stream-reconnect-2026-10-21/README.md) |
 | Historical redaction, slice 1 (2026-10-21) | Journal links cover payload digests (migration 34, one-time re-chain keeping `v1_hash`); `redact_thread_event` is the only way to replace a payload, recorded and audited; the verifier checks payloads, records and old checkpoints | [plan](historical-redaction.md); [evidence](../verification/journal-redaction-2026-10-21/README.md) |
+| Historical redaction, slice 2 (2026-10-21) | Vendored gitleaks v8.30.1 (pinned by commit, with a manifest the build checks) plus two Hearth rules: 224 rules, 5 that cannot apply to stored text marked with why; Go patterns translated to keep their meaning; a default profile naming 38 rules; profiles immutable (draft, published, retired), managed only by an admin, audited, and checked against their digest on load (migration 36) | 13 mutants RED; [evidence](../verification/redaction-rules-2026-10-21/README.md) |
 
 Still open and why:
 
@@ -207,11 +208,10 @@ Still open and why:
 - **Needs a download approval:** a real language server (rust-analyzer) and
   debugger (gdb 14+ or lldb-dap) for the LSP and debug tools, which were
   tested only against scripted servers.
-- **Historical redaction, slices 2–5:** rule database and profiles (slice
-  2 in progress; the owner approved vendoring gitleaks v8.30.1 on
-  2026-10-21), the scanner over every store in the plan's coverage table,
-  runs, shards and workers, and the admin page
-  ([plan](historical-redaction.md)).
+- **Historical redaction, slices 3–5:** the scanner over every store in
+  the plan's coverage table, runs, shards and workers, and the admin page
+  ([plan](historical-redaction.md)). Profiles exist but nothing redacts with
+  one yet.
 - **Mirrored native sessions (C10):** nothing captures the harnesses' own
   history today. The adapters set `persistSession: false` (Claude) and
   `ephemeral: true` (Codex), and `load_session` has no caller. Mirroring

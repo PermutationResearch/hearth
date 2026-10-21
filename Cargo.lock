@@ -1112,6 +1112,7 @@ dependencies = [
  "jiff",
  "jsonwebtoken",
  "proptest",
+ "regex",
  "reqwest",
  "rustix",
  "rustls",

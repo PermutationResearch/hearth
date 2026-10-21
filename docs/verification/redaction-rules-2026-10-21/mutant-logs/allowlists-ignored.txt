@@ -1,0 +1,3 @@
+test an_allowlisted_example_and_low_entropy_text_stay ... FAILED
+thread 'an_allowlisted_example_and_low_entropy_text_stay' (748812) panicked at crates/hearth-control/tests/redaction_rules.rs:185:5:
+assertion failed: matcher.find(&format!("key={example}")).is_empty()

@@ -131,30 +131,63 @@ hash = sha256(prev || thread_id ␟ seq ␟ at_µs ␟ actor_kind ␟ actor_user
 
 ## Rules and profiles (slice 2)
 
-- **Vendored rules.** `rules/vendor/gitleaks/gitleaks.toml` at a pinned
-  release, with `LICENSE` and a `MANIFEST` (release tag, commit, SHA-256,
-  license). Fetching it needs the owner's download approval, with source
-  and size stated first.
-- **Hearth rules.** `rules/hearth.toml`, in the same format, for Hearth's
-  own formats:
-  - agent and gateway tokens;
-  - OpenSSH private keys and certificates;
-  - provider-binding secrets;
-  - signed ticket formats.
-- **The rule database** is generated at `migrate` from both files: one row
-  per rule, holding its id, source, regex, secret group, entropy,
-  keywords, path-free allowlists and description. The database revision is
-  the SHA-256 of the two files and the generator's version.
-  - **Compatibility.** Rules whose regex the Rust `regex` engine rejects
-    are stored as `unsupported`, with the reason. They never match.
-    Upstream uses Go's RE2, which is close but not identical.
-- **`redaction_profiles`.** Immutable once published. Each holds:
-  - the rule database revision;
-  - the enabled rule ids, chosen explicitly;
-  - the compiled profile digest;
-  - its status: `draft`, then `published`, then `retired`.
-  - **Who.** Only owners and admins may create, publish or retire one.
-    Publishing writes an audit event and enqueues a run.
+All files are under `crates/hearth-control/redaction-rules/` and built into
+the binary.
+
+- **Vendored rules.** `vendor/gitleaks/gitleaks.toml` (gitleaks v8.30.1,
+  commit `83d9cd68…`, 222 rules), its `LICENSE` (MIT) and `MANIFEST.toml`
+  (release, commit, source URL, bytes and SHA-256 of each file).
+  - **Fetched with the owner's approval on 2026-10-21,** by commit rather
+    than by tag.
+  - **Checked.** `hearth-control` refuses a `gitleaks.toml` whose size or
+    digest is not the manifest's.
+- **Hearth rules.** `hearth.toml`, in gitleaks' format.
+  - **Already covered by gitleaks:** gateway grants are JWTs (`jwt`) and
+    agent keys are OpenSSH private keys (`private-key`).
+  - **Two Hearth rules for the rest:** bare random tokens, recognizable only
+    by where they appear: a `hearth_session=` cookie and an
+    `Authorization: Bearer` header.
+- **The default profile.** `default-profile.toml` names its 38 rules one by
+  one. It picks token formats a scan can tell apart from prose, and leaves
+  out `generic-api-key` and other rules that rely on context only.
+- **The rule set** is generated at `migrate` (`db::migrate`, then
+  `redaction::rules::install`) from both files.
+  - **Its rows.** `redaction_rule_sets` holds the revision, generator,
+    sources and global allowlist; `redaction_rules` holds each rule's spec,
+    and why it cannot apply when it cannot. Both are append-only.
+  - **Who writes them.** The serving role cannot write either table; the
+    table owner writes them at `migrate`.
+  - **The revision.** SHA-256 over the generator version and both files'
+    digests, so the same files always give the same rule set.
+- **Rules that cannot apply to stored text** are stored as unsupported, with
+  the reason, and can never be enabled:
+  - rules that match file paths only (`pkcs12-file`);
+  - rules scoped to file paths (four, such as `kubernetes-secret-yaml`);
+  - any regex that Rust's `regex` engine rejects (upstream uses Go's RE2;
+    none in v8.30.1).
+- **Allowlist entries that check paths or commits** never clear a finding.
+  A global allowlist regex this engine cannot compile is dropped. Both
+  choices can only redact more, never less.
+- **Matching follows gitleaks:**
+  - keywords pre-filter;
+  - the secret is `secretGroup`, else the first non-empty group, else the
+    whole match;
+  - a secret at or below the rule's entropy floor is not a finding;
+  - allowlists use `condition` (AND or OR) and `regexTarget` (secret, match
+    or line), plus stopwords;
+  - overlapping findings: the earliest start wins, then the longest, then
+    the rule id.
+- **`redaction_profiles`.** Created as a draft, then only draft, published,
+  retired, enforced by triggers. Each holds:
+  - the rule set revision;
+  - the enabled rule ids, each once, each existing and applicable, checked
+    by a trigger as well as in Rust;
+  - the digest of the revision, the global allowlist and every enabled
+    rule, as stored. `profiles::load` recomputes the digest from the stored
+    rows and refuses a profile whose rules changed.
+  - **Who.** Only an instance admin or the local admin may create, publish
+    or retire one, because a run rewrites history across every team. Each
+    step is audited. Publishing will enqueue a run (slice 4).
 
 ## Scanning (slice 3)
 

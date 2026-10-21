@@ -1,0 +1,3 @@
+test the_vendored_ruleset_matches_its_manifest ... FAILED
+thread 'the_vendored_ruleset_matches_its_manifest' (748316) panicked at crates/hearth-control/tests/redaction_rules.rs:51:62:
+called `Result::unwrap_err()` on an `Ok` value: RuleSet { revision: "845df60930ae5370414c241de96e4aea0dd0e4e9cdceab1fd241dc6bffa63848", sources: Object {"generator": Number(1), "gitleaks": Object {"co … [cut: 113,456 characters, the Debug of the whole RuleSet]

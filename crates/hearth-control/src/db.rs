@@ -197,6 +197,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "image_templates",
         sql: include_str!("../migrations/0035_image_templates.sql"),
     },
+    Migration {
+        version: 36,
+        name: "redaction_rules",
+        sql: include_str!("../migrations/0036_redaction_rules.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the
@@ -318,6 +323,22 @@ pub async fn apply_runtime_grants(client: &impl GenericClient) -> Result<bool> {
             ))
             .await?;
     }
+    // Rule sets are generated at `migrate` by the owner (migration 36,
+    // redaction::rules::install), never by serving.
+    let has_rules: bool = client
+        .query_one(
+            "SELECT to_regclass('public.redaction_rules') IS NOT NULL",
+            &[],
+        )
+        .await?
+        .get(0);
+    if has_rules {
+        client
+            .batch_execute(&format!(
+                "REVOKE INSERT ON redaction_rule_sets, redaction_rules FROM {role}"
+            ))
+            .await?;
+    }
     // The first instance records the installation's CA; none may change it.
     let has_identity: bool = client
         .query_one(
@@ -387,8 +408,13 @@ pub async fn check_current(client: &Client) -> Result<()> {
     }
 }
 
+/// Apply every pending migration, then store the redaction rule set built
+/// into this binary if it is not stored yet (migration 36).
 pub async fn migrate(client: &mut Client) -> Result<Vec<i32>> {
-    migrate_with(client, MIGRATIONS).await
+    let applied = migrate_with(client, MIGRATIONS).await?;
+    let rules = crate::redaction::rules::RuleSet::embedded()?;
+    crate::redaction::rules::install(client, &rules).await?;
+    Ok(applied)
 }
 
 /// Apply pending migrations in one transaction, under an advisory lock so two

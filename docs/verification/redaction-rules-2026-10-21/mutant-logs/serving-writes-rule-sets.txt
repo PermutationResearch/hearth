@@ -1,0 +1,5 @@
+test the_runtime_role_works_but_cannot_rewrite_history ... FAILED
+thread 'the_runtime_role_works_but_cannot_rewrite_history' (749527) panicked at crates/hearth-control/tests/runtime_role.rs:141:9:
+assertion `left == right` failed: rule sets are generated at migrate, never by serving: INSERT INTO redaction_rule_sets (revision, generator, sources, global_allowlist)
+  left: None
+ right: Some("42501")

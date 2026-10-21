@@ -1,0 +1,3 @@
+test only_an_instance_admin_manages_profiles ... FAILED
+thread 'only_an_instance_admin_manages_profiles' (749021) panicked at crates/hearth-control/tests/redaction_rules.rs:283:5:
+assertion failed: matches!(profiles::create_default(&client, &member).await,

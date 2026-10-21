@@ -1,0 +1,3 @@
+test gitleaks_patterns_keep_their_go_meaning ... FAILED
+thread 'gitleaks_patterns_keep_their_go_meaning' (749332) panicked at crates/hearth-control/tests/redaction_rules.rs:110:5:
+assertion failed: !re(r"^\w+$").is_match("é")

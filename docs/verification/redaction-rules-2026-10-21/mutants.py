@@ -1,0 +1,80 @@
+# Each mutant: name, file, old, new, test args, text the run must show.
+R = "crates/hearth-control/src/redaction/rules.rs"
+P = "crates/hearth-control/src/redaction/profiles.rs"
+M = "crates/hearth-control/migrations/0036_redaction_rules.sql"
+DB = "crates/hearth-control/src/db.rs"
+RR = ["--test", "redaction_rules"]
+ROLE = ["--test", "runtime_role"]
+
+
+def failed(test):
+    return f"test {test} ... FAILED"
+
+
+MUTANTS = [
+    ("manifest-unchecked", R,
+     "        if entry.sha256 != digest || entry.bytes != gitleaks.len() {",
+     "        if false {",
+     RR + ["the_vendored_ruleset_matches_its_manifest"],
+     failed("the_vendored_ruleset_matches_its_manifest")),
+    ("revision-ignores-hearth-rules", R,
+     'format!("hearth-redaction-rules\\n{GENERATOR}\\n{digest}\\n{hearth_digest}\\n")',
+     'format!("hearth-redaction-rules\\n{GENERATOR}\\n{digest}\\n")',
+     RR + ["the_same_files_give_the_same_revision_and_rules"],
+     failed("the_same_files_give_the_same_revision_and_rules")),
+    ("path-scoped-rules-apply", R,
+     "    if let Some(path) = &rule.path {",
+     "    if let Some(path) = rule.path.as_ref().filter(|_| false) {",
+     RR + ["rules_that_cannot_apply_to_stored_text_are_recorded_with_why"],
+     failed("rules_that_cannot_apply_to_stored_text_are_recorded_with_why")),
+    ("whole-match-as-secret", R,
+     "                let secret = if rule.secret_group > 0 {\n                    caps.get(rule.secret_group)\n",
+     "                let secret = if true {\n                    Some(whole)\n",
+     RR + ["known_secrets_become_markers_and_the_rest_of_the_text_stays"],
+     failed("known_secrets_become_markers_and_the_rest_of_the_text_stays")),
+    ("no-entropy-floor", R,
+     ".is_some_and(|floor| entropy(secret.as_str()) <= floor)",
+     ".is_some_and(|_| false)",
+     RR + ["an_allowlisted_example_and_low_entropy_text_stay"],
+     failed("an_allowlisted_example_and_low_entropy_text_stay")),
+    ("allowlists-ignored", R,
+     ".any(|list| list.clears(secret.as_str(), whole.as_str(), line))",
+     ".any(|_| false)",
+     RR + ["an_allowlisted_example_and_low_entropy_text_stay"],
+     failed("an_allowlisted_example_and_low_entropy_text_stay")),
+    ("profile-digest-unchecked", P,
+     "    if digest(&profile.revision, &global, &specs) != profile.compiled_sha256 {",
+     "    if false {",
+     RR + ["a_profile_never_changes_and_refuses_to_load_when_its_rules_did"],
+     failed("a_profile_never_changes_and_refuses_to_load_when_its_rules_did")),
+    ("any-user-manages-profiles", P,
+     "            instance_admin: true,",
+     "            instance_admin: _,",
+     RR + ["only_an_instance_admin_manages_profiles"],
+     failed("only_an_instance_admin_manages_profiles")),
+    ("profile-rules-mutable", M,
+     "    IF (NEW.id, NEW.name, NEW.revision, NEW.rule_ids, NEW.compiled_sha256, NEW.created_by,\n        NEW.created_at)\n       IS DISTINCT FROM\n       (OLD.id, OLD.name, OLD.revision, OLD.rule_ids, OLD.compiled_sha256, OLD.created_by,",
+     "    IF (NEW.id, NEW.name, NEW.revision, NEW.compiled_sha256, NEW.created_by,\n        NEW.created_at)\n       IS DISTINCT FROM\n       (OLD.id, OLD.name, OLD.revision, OLD.compiled_sha256, OLD.created_by,",
+     RR + ["a_profile_never_changes_and_refuses_to_load_when_its_rules_did"],
+     failed("a_profile_never_changes_and_refuses_to_load_when_its_rules_did")),
+    ("database-takes-unsupported-rules", M,
+     "           AND r.unsupported IS NULL) <> cardinality(NEW.rule_ids) THEN",
+     "           AND true) <> cardinality(NEW.rule_ids) THEN",
+     RR + ["a_profile_names_existing_rules_that_apply_each_once"],
+     failed("a_profile_names_existing_rules_that_apply_each_once")),
+    ("unicode-word-class", R,
+     "                'w' => (\"[0-9A-Za-z_]\", \"0-9A-Za-z_\"),",
+     "                'w' if false => (\"[0-9A-Za-z_]\", \"0-9A-Za-z_\"),",
+     RR + ["gitleaks_patterns_keep_their_go_meaning"],
+     failed("gitleaks_patterns_keep_their_go_meaning")),
+    ("braces-not-escaped", R,
+     '                None => out.push_str(r"\\{"),',
+     "                None => out.push('{'),",
+     RR + ["gitleaks_patterns_keep_their_go_meaning"],
+     failed("gitleaks_patterns_keep_their_go_meaning")),
+    ("serving-writes-rule-sets", DB,
+     '"REVOKE INSERT ON redaction_rule_sets, redaction_rules FROM {role}"',
+     '"SELECT 1"',
+     ROLE + ["the_runtime_role_works_but_cannot_rewrite_history"],
+     failed("the_runtime_role_works_but_cannot_rewrite_history")),
+]

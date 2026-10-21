@@ -1,0 +1,2 @@
+test an_allowlisted_example_and_low_entropy_text_stay ... FAILED
+thread 'an_allowlisted_example_and_low_entropy_text_stay' (748719) panicked at crates/hearth-control/tests/redaction_rules.rs:189:5:

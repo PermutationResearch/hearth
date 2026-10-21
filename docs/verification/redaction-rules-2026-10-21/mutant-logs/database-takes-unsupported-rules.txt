@@ -1,0 +1,2 @@
+test a_profile_names_existing_rules_that_apply_each_once ... FAILED
+thread 'a_profile_names_existing_rules_that_apply_each_once' (749226) panicked at crates/hearth-control/tests/redaction_rules.rs:322:10:

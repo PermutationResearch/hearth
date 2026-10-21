@@ -1,0 +1,5 @@
+test rules_that_cannot_apply_to_stored_text_are_recorded_with_why ... FAILED
+thread 'rules_that_cannot_apply_to_stored_text_are_recorded_with_why' (748513) panicked at crates/hearth-control/tests/redaction_rules.rs:79:5:
+assertion `left == right` failed: [
+  left: ["pkcs12-file"]
+ right: ["freemius-secret-key", "hashicorp-tf-password", "kubernetes-secret-yaml", "nuget-config-password", "pkcs12-file"]

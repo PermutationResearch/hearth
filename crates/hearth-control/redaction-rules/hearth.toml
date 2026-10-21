@@ -1,0 +1,19 @@
+# Hearth's own secrets that the vendored gitleaks rules do not recognize, in
+# gitleaks' rule format (historical redaction, slice 2). Gateway grants are
+# JWTs (gitleaks `jwt`) and agent keys are OpenSSH private keys (gitleaks
+# `private-key`); what remains are bare random tokens, recognizable only by
+# where they appear.
+
+[[rules]]
+id = "hearth-session-cookie"
+description = "A Hearth console session token in a cookie (hearth_session=...), as a copied request or log line would carry it."
+regex = '''(?i)\bhearth_session=([A-Za-z0-9_-]{32,})'''
+secretGroup = 1
+keywords = ["hearth_session"]
+
+[[rules]]
+id = "hearth-bearer-token"
+description = "A bearer token in an Authorization header: Hearth CLI sessions, gateway grants and any service's opaque token."
+regex = '''(?i)\bauthorization:\s*bearer\s+([A-Za-z0-9._~+/=-]{24,})'''
+secretGroup = 1
+keywords = ["bearer"]

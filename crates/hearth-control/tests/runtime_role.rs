@@ -125,6 +125,18 @@ async fn the_runtime_role_works_but_cannot_rewrite_history() {
             Some("P0001"),
             "the serving role may call redact_thread_event() (here: no such event)",
         ),
+        (
+            "INSERT INTO redaction_rule_sets (revision, generator, sources, global_allowlist)
+             VALUES (repeat('a', 64), 1, '{}', '[]')",
+            DENIED,
+            "rule sets are generated at migrate, never by serving",
+        ),
+        (
+            "INSERT INTO redaction_rules (revision, rule_id, source, spec)
+             VALUES (repeat('a', 64), 'x', 'hearth', '{}')",
+            DENIED,
+            "rules are generated at migrate, never by serving",
+        ),
     ] {
         assert_eq!(
             code(&client, sql).await.as_deref(),
