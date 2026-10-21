@@ -56,9 +56,15 @@ impl Threads {
         Ok(())
     }
 
-    pub(super) async fn progress_context(&self, id: Uuid) -> Result<Option<String>> {
+    /// The task progress the agent last reported, or the last before event
+    /// `before` (an eval case's step).
+    pub(super) async fn progress_context(
+        &self,
+        id: Uuid,
+        before: Option<i64>,
+    ) -> Result<Option<String>> {
         let client = self.inner.pool.get().await?;
-        Ok(client.query_opt("SELECT payload->'phases' FROM thread_events WHERE thread_id = $1 AND kind = 'todo.updated' ORDER BY seq DESC LIMIT 1", &[&id]).await?.map(|r| {
+        Ok(client.query_opt("SELECT payload->'phases' FROM thread_events WHERE thread_id = $1 AND kind = 'todo.updated' AND ($2::bigint IS NULL OR seq < $2) ORDER BY seq DESC LIMIT 1", &[&id, &before]).await?.map(|r| {
             let phases: Value = r.get(0);
             format!("Current task progress (agent-reported, not verification evidence; retain all task IDs and blockers):\n{phases}")
         }))

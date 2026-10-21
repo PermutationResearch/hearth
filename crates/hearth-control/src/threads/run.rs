@@ -181,16 +181,17 @@ impl Threads {
             if self.budget_spent(id).await? {
                 return Ok(Ending::BudgetStopped);
             }
-            let mut messages = vec![
-                ChatMessage::text(ChatRole::System, thread.system()),
-                ChatMessage::text(ChatRole::User, format!("{view}\n\n{}", run.text))
-                    .with_cache_blocks(view_blocks.clone()),
-            ];
             let state = self.provider_state(id, started_seq).await?;
-            messages.extend(run_messages(&run.events, &state));
-            if let Some(progress) = self.progress_context(id).await? {
-                messages.push(ChatMessage::text(ChatRole::User, progress));
-            }
+            let progress = self.progress_context(id, None).await?;
+            let messages = request_messages(
+                &thread,
+                &view,
+                view_blocks.clone(),
+                &run.text,
+                &run.events,
+                &state,
+                progress,
+            );
             // Admission: the request must fit the model's window, and its
             // likely size the budget.
             let estimate = telemetry::request_estimate(&messages, &definitions)?;
@@ -1104,6 +1105,31 @@ pub(super) fn reply_calls(payload: &Value) -> Vec<ProviderToolCall> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// What a model call is sent besides its tools: the system prompt, the view
+/// with the run's ask, the run so far and the task progress. A run and an
+/// eval case's rebuild ([`super::eval`]) both build it here, so a rebuilt
+/// request is the one the run sent.
+pub(super) fn request_messages(
+    thread: &Thread,
+    view: &str,
+    view_blocks: Vec<usize>,
+    ask: &str,
+    events: &[StoredEvent],
+    state: &HashMap<i64, Vec<hearth_agent_transport::ReasoningItem>>,
+    progress: Option<String>,
+) -> Vec<ChatMessage> {
+    let mut messages = vec![
+        ChatMessage::text(ChatRole::System, thread.system()),
+        ChatMessage::text(ChatRole::User, format!("{view}\n\n{ask}"))
+            .with_cache_blocks(view_blocks),
+    ];
+    messages.extend(run_messages(events, state));
+    if let Some(progress) = progress {
+        messages.push(ChatMessage::text(ChatRole::User, progress));
+    }
+    messages
 }
 
 /// The run's steps as model messages, from its journal: replies, tool

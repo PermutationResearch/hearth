@@ -1,0 +1,22 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 17.48s
+     Running tests/eval_cases.rs (/home/cno.guest/hearth-target/release/deps/eval_cases-d57c2df03863fdb4)
+
+running 1 test
+test a_redacted_view_is_rebuilt_as_redacted_never_as_exact ... FAILED
+
+failures:
+
+---- a_redacted_view_is_rebuilt_as_redacted_never_as_exact stdout ----
+
+thread 'a_redacted_view_is_rebuilt_as_redacted_never_as_exact' (89901) panicked at crates/hearth-control/tests/eval_cases.rs:399:54:
+called `Result::unwrap()` on an `Err` value: Conflict("the view rebuilt for turn 8 does not match the digest it recorded, and no redaction explains it")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_redacted_view_is_rebuilt_as_redacted_never_as_exact
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.83s
+
+error: test failed, to rerun pass `-p hearth-control --test eval_cases`

@@ -1,0 +1,86 @@
+[
+ {
+  "mutant": "digest-unchecked",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 1.24s"
+ },
+ {
+  "mutant": "redaction-unseen",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.83s"
+ },
+ {
+  "mutant": "step-includes-its-reply",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.65s"
+ },
+ {
+  "mutant": "progress-as-of-now",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.76s"
+ },
+ {
+  "mutant": "view-part-dropped",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.62s"
+ },
+ {
+  "mutant": "anyone-rebuilds",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 1.09s"
+ },
+ {
+  "mutant": "never-accepts-everything",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s"
+ },
+ {
+  "mutant": "reason-renamed",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s"
+ },
+ {
+  "mutant": "all-asks-only-its-first",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s"
+ },
+ {
+  "mutant": "tool-args-first-call-only",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s"
+ },
+ {
+  "mutant": "any-reason-accepted",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s"
+ },
+ {
+  "mutant": "passing-failures-ignored",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s"
+ }
+]

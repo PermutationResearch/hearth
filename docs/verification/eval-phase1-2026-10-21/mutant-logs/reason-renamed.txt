@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 14.01s
+     Running tests/eval_graders.rs (/home/cno.guest/hearth-target/release/deps/eval_graders-90a749893fcaa333)
+
+running 1 test
+test a_case_whose_replies_prove_its_grader_has_no_problems ... FAILED
+
+failures:
+
+---- a_case_whose_replies_prove_its_grader_has_no_problems stdout ----
+
+thread 'a_case_whose_replies_prove_its_grader_has_no_problems' (90436) panicked at crates/hearth-control/tests/eval_graders.rs:155:5:
+assertion `left == right` failed
+  left: ["failing reply 0 failed for never.used:deploy, not never.called:deploy"]
+ right: []
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_case_whose_replies_prove_its_grader_has_no_problems
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p hearth-control --test eval_graders`

@@ -1,0 +1,22 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 19.86s
+     Running tests/eval_cases.rs (/home/cno.guest/hearth-target/release/deps/eval_cases-d57c2df03863fdb4)
+
+running 1 test
+test a_rebuilt_request_is_what_the_model_was_sent_at_every_step ... FAILED
+
+failures:
+
+---- a_rebuilt_request_is_what_the_model_was_sent_at_every_step stdout ----
+
+thread 'a_rebuilt_request_is_what_the_model_was_sent_at_every_step' (91007) panicked at crates/hearth-control/tests/eval_cases.rs:248:63:
+called `Result::unwrap()` on an `Err` value: Internal("thread 17ec6aba-0854-4a5b-b2e9-6660bbe98b40 recorded view: stored view does not tile the log: line 1+1 where message 0 was expected")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_rebuilt_request_is_what_the_model_was_sent_at_every_step
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.62s
+
+error: test failed, to rerun pass `-p hearth-control --test eval_cases`

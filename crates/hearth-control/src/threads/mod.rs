@@ -57,6 +57,7 @@ pub mod bus;
 mod calls;
 mod changes;
 mod compaction;
+mod eval;
 mod journal;
 mod memory_check;
 mod native_runtime;
@@ -87,6 +88,7 @@ pub use sessions::{
 };
 
 pub use compaction::CompactionEnd;
+pub use eval::Rebuilt;
 pub use memory_check::MemoryCheck;
 pub(crate) use redaction::redact_chain;
 pub use routines::{NewRoutine, RoutineChange};

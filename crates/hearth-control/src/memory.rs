@@ -84,6 +84,67 @@ pub async fn load(client: &impl GenericClient, thread: Uuid, limits: Limits) -> 
         .map_err(|e| Error::Internal(format!("thread {thread} memory: {e}")))
 }
 
+/// The view a turn recorded (`view_parts`), with its lines as they read now
+/// and the log they tile. Lines are insert-only, so this is the view the turn
+/// rendered unless a redaction has changed one of them.
+pub async fn load_view(
+    client: &impl GenericClient,
+    thread: Uuid,
+    parts: &[Part],
+    limits: Limits,
+) -> Result<Tree> {
+    let end = parts.last().map_or(0, |part| part.end()) as i64;
+    let levels: Vec<i32> = parts.iter().map(|p| p.level as i32).collect();
+    let indexes: Vec<i64> = parts.iter().map(|p| p.index as i64).collect();
+    let rows = client
+        .query(
+            "SELECT 0 AS record, l.seq, l.kind, octet_length(l.text) AS bytes, l.at,
+                    NULL::text AS text, NULL::integer AS level, NULL::bigint AS idx
+               FROM thread_memory_log l
+              WHERE l.thread_id = $1 AND l.seq < $2
+              UNION ALL
+             SELECT 1, NULL, NULL, NULL, n.oldest_at, n.text, n.level, n.idx
+               FROM thread_memory_nodes n
+               JOIN unnest($3::integer[], $4::bigint[]) AS p(level, idx)
+                 ON n.level = p.level AND n.idx = p.idx
+              WHERE n.thread_id = $1
+              ORDER BY record, seq",
+            &[&thread, &end, &levels, &indexes],
+        )
+        .await?;
+    let mut log = Vec::new();
+    let mut nodes = HashMap::new();
+    for row in &rows {
+        if row.get::<_, i32>(0) == 0 {
+            let kind = kind(row.get(2))?;
+            let text_bytes: i32 = row.get(3);
+            log.push(LogEntry {
+                kind,
+                bytes: kind.tag().len() + 2 + text_bytes as usize,
+                at: row.get(4),
+                text: None,
+            });
+        } else {
+            nodes.insert(
+                Part {
+                    level: row.get::<_, i32>(6) as u32,
+                    index: row.get::<_, i64>(7) as u64,
+                },
+                Node {
+                    text: row.get(5),
+                    oldest_at: row.get(4),
+                },
+            );
+        }
+    }
+    let state = ViewState {
+        parts: parts.to_vec(),
+        target: None,
+    };
+    Tree::restore(log, nodes, state, limits)
+        .map_err(|e| Error::Internal(format!("thread {thread} recorded view: {e}")))
+}
+
 /// Append messages to the log and the tree, and store the new view.
 pub async fn append(
     client: &impl GenericClient,
@@ -239,7 +300,7 @@ pub fn parts_to_json(parts: &[Part]) -> Value {
     )
 }
 
-fn parts_from_json(value: &Value) -> Result<Vec<Part>> {
+pub(crate) fn parts_from_json(value: &Value) -> Result<Vec<Part>> {
     value
         .as_array()
         .ok_or_else(|| Error::Internal("stored view is not a list".into()))?

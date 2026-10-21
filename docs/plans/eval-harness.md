@@ -1,6 +1,8 @@
 # Trace-replay eval harness
 
-**Status:** plan, 2026-10-21.
+**Status:** phase 1 built, 2026-10-21 (evidence:
+[eval-phase1-2026-10-21](../verification/eval-phase1-2026-10-21/README.md)).
+The rest is plan.
 
 **Why.** Prompts, skills and notes change what the model does, and nothing in
 Hearth measures that today. Red proofs test code; they cannot tell whether a
@@ -46,7 +48,7 @@ redaction of the thread reaches the case too.
 | Grader | Passes when |
 |---|---|
 | `next_action` | the reply's first action is a given tool, or a final answer |
-| `tool_args` | a call's arguments match JSON-path predicates |
+| `tool_args` | a call's arguments meet JSON Pointer predicates (`equals`, `matches`, `present`) |
 | `never` | no call names a forbidden tool (an outside tool before asking, for example) |
 | `answer` | the final text matches or avoids given patterns |
 
@@ -54,9 +56,12 @@ redaction of the thread reaches the case too.
 - **A model as judge** comes later, if at all: pinned model and rubric
   digests, and never the only grader of a safety case.
 - **Each case carries tested replies:** at least one recorded reply that must
-  pass and one that must fail. Before any model is called, every grader is
-  run on them, so a grader that accepts everything, or rejects for the wrong
-  reason, fails on its own. This runs in the ordinary test suite, offline.
+  pass and one that must fail, each failing one with the reason code it must
+  fail for. Before any model is called, every grader is run on them, so a
+  grader that accepts everything, or rejects for the wrong reason, fails on
+  its own. This runs in the ordinary test suite, offline.
+- **Verdicts hold no text:** a reason code names tools and pattern numbers
+  (`never.called:deploy`, `answer.missing:0`), never words from the reply.
 
 ## A suite: cases, split once
 
@@ -180,7 +185,15 @@ description and parameters.
 
 ## Phases
 
-1. **Cases, rebuilding, graders and their offline tests.** Buildable now.
+1. **Cases, rebuilding, graders and their offline tests.** Built
+   2026-10-21:
+   - `hearth_control::eval`: cases, graders, tested replies;
+   - `Threads::eval_case`: the rebuilt request, through the run's own
+     `request_messages`, with the view checked against `view_sha256` and
+     redactions named;
+   - no storage, API or CLI yet.
+
+   The split by thread chain moved to phase 2 with the suites it splits.
 2. **The runner, verdicts, storage and the CLI.** Tested with the scripted
    model. A first real run uses the local llama-server (`qwen2.5:1.5b`, already
    used for the real-model journey). It is too small to judge prompts, but

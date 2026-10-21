@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 14.60s
+     Running tests/eval_graders.rs (/home/cno.guest/hearth-target/release/deps/eval_graders-90a749893fcaa333)
+
+running 1 test
+test all_fails_on_its_first_failing_part_and_any_on_none_passing ... FAILED
+
+failures:
+
+---- all_fails_on_its_first_failing_part_and_any_on_none_passing stdout ----
+
+thread 'all_fails_on_its_first_failing_part_and_any_on_none_passing' (90507) panicked at crates/hearth-control/tests/eval_graders.rs:117:5:
+assertion `left == right` failed
+  left: None
+ right: Some("next_action.called:read_file")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    all_fails_on_its_first_failing_part_and_any_on_none_passing
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p hearth-control --test eval_graders`
