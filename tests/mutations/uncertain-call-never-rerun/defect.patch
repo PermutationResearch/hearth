@@ -1,13 +1,13 @@
 diff --git a/crates/hearth-control/src/threads/calls.rs b/crates/hearth-control/src/threads/calls.rs
-index 299b43f..329dd0b 100644
+index b30f29e..42f64e8 100644
 --- a/crates/hearth-control/src/threads/calls.rs
 +++ b/crates/hearth-control/src/threads/calls.rs
-@@ -51,7 +51,7 @@ impl Threads {
-             let state: String = row.get(3);
+@@ -53,7 +53,7 @@ impl Threads {
              let cut_off: bool = row.get(4);
+             let filtered: bool = row.get(5);
              match state.as_str() {
 -                "running" => {
 +                "running" if false => {
-                     // Its control plane stopped mid-call: never run it again.
-                     let seq = self
-                         .call_result(
+                     // Its control plane stopped mid-call. One that only reads
+                     // runs again (tools::Replay); any other never does.
+                     match self.interrupted(thread, &call_id, &tool, specs).await? {
