@@ -1,0 +1,5 @@
+test a_redaction_of_a_payload_that_changed_since_its_scan_is_refused ... FAILED
+thread 'a_redaction_of_a_payload_that_changed_since_its_scan_is_refused' (647429) panicked at crates/hearth-control/tests/journal_redaction.rs:146:5:
+assertion `left == right` failed
+  left: Applied
+ right: Stale

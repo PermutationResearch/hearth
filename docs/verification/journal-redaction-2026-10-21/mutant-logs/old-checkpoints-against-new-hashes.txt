@@ -1,0 +1,2 @@
+test an_upgraded_journal_is_rechained_over_digests_and_old_checkpoints_still_verify ... FAILED
+thread 'an_upgraded_journal_is_rechained_over_digests_and_old_checkpoints_still_verify' (648186) panicked at crates/hearth-control/tests/journal_redaction.rs:343:5:

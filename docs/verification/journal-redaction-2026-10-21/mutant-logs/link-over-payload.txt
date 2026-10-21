@@ -1,0 +1,2 @@
+test a_recorded_redaction_replaces_the_text_and_the_chains_still_verify ... FAILED
+thread 'a_recorded_redaction_replaces_the_text_and_the_chains_still_verify' (647226) panicked at crates/hearth-control/tests/journal_redaction.rs:111:5:

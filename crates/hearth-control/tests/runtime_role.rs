@@ -106,6 +106,25 @@ async fn the_runtime_role_works_but_cannot_rewrite_history() {
             DENIED,
             "only `migrate` records migrations",
         ),
+        (
+            "SELECT set_config('hearth.redacting', 'on', false); UPDATE thread_events SET payload = payload",
+            DENIED,
+            "the redaction exception is no right to update the journal",
+        ),
+        (
+            "INSERT INTO thread_event_redactions
+                 (thread_id, seq, ordinal, profile_id, run_id, from_sha256, to_sha256, findings)
+             VALUES (gen_random_uuid(), 1, 1, gen_random_uuid(), gen_random_uuid(),
+                     sha256('a'), sha256('b'), '{}')",
+            DENIED,
+            "only redact_thread_event() writes a redaction record",
+        ),
+        (
+            "SELECT redact_thread_event(gen_random_uuid(), 1, sha256('a'), '{}',
+                                        gen_random_uuid(), gen_random_uuid(), '{}')",
+            Some("P0001"),
+            "the serving role may call redact_thread_event() (here: no such event)",
+        ),
     ] {
         assert_eq!(
             code(&client, sql).await.as_deref(),

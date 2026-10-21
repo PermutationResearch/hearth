@@ -179,13 +179,16 @@ async fn a_journal_edit_is_found_and_a_full_rewrite_is_caught_by_a_checkpoint() 
         "{:?}",
         report.problems
     );
-    // Rewritten with every later hash recomputed: only the checkpoint knows.
+    // Rewritten with its digest and every later hash recomputed (a link
+    // covers the payload's digest, migration 34): only the checkpoint knows.
     as_owner(
         &w,
         "thread_events",
         "thread_events_append_only",
         &format!(
-            "DO $$
+            "UPDATE thread_events SET payload_sha256 = sha256(convert_to(payload::text, 'UTF8'))
+              WHERE thread_id = '{thread}' AND seq = 2;
+             DO $$
              DECLARE t thread_events; previous bytea;
              BEGIN
                SELECT hash INTO previous FROM thread_events WHERE thread_id = '{thread}' AND seq = 1;

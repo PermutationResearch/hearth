@@ -506,7 +506,7 @@ async fn verified_email_upgrade_preserves_identity_grants_and_sessions() {
 
     assert_eq!(
         migrate(&mut client).await.unwrap(),
-        vec![23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33]
+        vec![23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34]
     );
     let auth = Auth::new(db.pool.clone(), FakeIdp::new(), ISSUER, vec![], 12);
     let control = Control::new(db.pool.clone(), common::FakeRpc::new());

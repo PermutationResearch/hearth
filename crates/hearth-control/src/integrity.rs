@@ -8,6 +8,15 @@
 //! head recorded in each backup manifest) or, for a thread, by a later
 //! `integrity.checkpoint` audit row that fixed its hash. Rows are read in
 //! batches, so verification runs in bounded memory on any size of history.
+//!
+//! Since migration 34 a journal link covers each payload's digest, not the
+//! payload, so a recorded redaction can replace a payload (historical
+//! redaction). A stored payload must hash to its latest redaction's digest,
+//! or to its original digest when it has none; each redaction record must
+//! follow the one before and have its `redaction.applied` audit row.
+//! Checkpoints written before that migration's one-time re-chain are checked
+//! against the old hashes it kept (`v1_hash`), whose heads its
+//! `integrity.rechain` audit row fixes.
 
 use std::collections::BTreeMap;
 
@@ -26,6 +35,10 @@ const GENESIS: [u8; 32] = [0; 32];
 
 /// The action of a journal checkpoint row in the audit log.
 pub const CHECKPOINT_ACTION: &str = "integrity.checkpoint";
+/// The audit row of migration 34's one-time re-chain.
+pub const RECHAIN_ACTION: &str = "integrity.rechain";
+/// The audit row of one journal redaction.
+pub const REDACTION_ACTION: &str = "redaction.applied";
 
 /// What a verification found. `problems` is empty when both chains hold.
 #[derive(Debug, Default)]
@@ -36,6 +49,8 @@ pub struct Report {
     pub threads: i64,
     pub thread_events: i64,
     pub checkpoints: i64,
+    /// Redaction records checked.
+    pub redactions: i64,
     pub problems: Vec<String>,
 }
 
@@ -101,22 +116,37 @@ fn stored(row: &tokio_postgres::Row, index: usize) -> Option<[u8; 32]> {
 /// log and, when given, an anchor kept outside the database.
 pub async fn verify(client: &impl GenericClient, anchor: Option<Anchor>) -> Result<Report> {
     let mut report = Report::default();
-    let checkpoints = verify_audit(client, anchor, &mut report).await?;
-    verify_threads(client, &checkpoints, &mut report).await?;
+    let audit = verify_audit(client, anchor, &mut report).await?;
+    verify_threads(client, &audit, &mut report).await?;
+    verify_redactions(client, audit.redactions, &mut report).await?;
     Ok(report)
 }
 
-/// Thread heads fixed by checkpoints: `(thread, seq) -> (checkpoint seq, hash)`.
-type Fixed = BTreeMap<(Uuid, i64), (i64, [u8; 32])>;
+/// Thread heads fixed by checkpoints: `(thread, seq) -> [(checkpoint seq,
+/// hash)]`. One event can be fixed twice: before migration 34's re-chain
+/// (old hash) and after it (new hash).
+type Fixed = BTreeMap<(Uuid, i64), Vec<(i64, [u8; 32])>>;
+
+/// What the audit chain fixes about the journal.
+#[derive(Default)]
+struct Audited {
+    fixed: Fixed,
+    /// The re-chain row's `chain_seq` and the digest of the old heads it
+    /// recorded.
+    rechain: Option<(i64, String)>,
+    /// `redaction.applied` rows.
+    redactions: i64,
+}
 
 async fn verify_audit(
     client: &impl GenericClient,
     anchor: Option<Anchor>,
     report: &mut Report,
-) -> Result<Fixed> {
+) -> Result<Audited> {
     let mut previous = GENESIS;
     let mut expected_seq = 1i64;
-    let mut fixed = Fixed::new();
+    let mut audited = Audited::default();
+    let fixed = &mut audited.fixed;
     let mut anchor_seen = false;
     loop {
         let rows = client
@@ -166,6 +196,14 @@ async fn verify_audit(
                     ));
                 }
             }
+            if row.get::<_, &str>(4) == REDACTION_ACTION {
+                audited.redactions += 1;
+            }
+            if row.get::<_, &str>(4) == RECHAIN_ACTION && audited.rechain.is_none() {
+                let detail: Value = serde_json::from_str(row.get(9)).unwrap_or(Value::Null);
+                let heads = detail["v1_heads_sha256"].as_str().unwrap_or_default();
+                audited.rechain = Some((seq, heads.to_owned()));
+            }
             if row.get::<_, &str>(4) == CHECKPOINT_ACTION {
                 report.checkpoints += 1;
                 let detail: Value = serde_json::from_str(row.get(9)).unwrap_or(Value::Null);
@@ -175,7 +213,7 @@ async fn verify_audit(
                     let want = head["hash"].as_str().and_then(parse_hash);
                     match (thread, at, want) {
                         (Some(thread), Some(at), Some(want)) => {
-                            fixed.insert((thread, at), (seq, want));
+                            fixed.entry((thread, at)).or_default().push((seq, want));
                         }
                         _ => report.problems.push(format!(
                             "audit: checkpoint {seq} has a malformed thread head"
@@ -210,25 +248,43 @@ async fn verify_audit(
             .problems
             .push("audit: the recorded chain head does not match the rows".into());
     }
-    Ok(fixed)
+    Ok(audited)
 }
 
 async fn verify_threads(
     client: &impl GenericClient,
-    fixed: &Fixed,
+    audited: &Audited,
     report: &mut Report,
 ) -> Result<()> {
     let mut cursor = (Uuid::nil(), 0i64);
     let mut thread: Option<Uuid> = None;
     let mut previous = GENESIS;
     let mut expected_seq = 1i64;
+    // Each thread's last old (pre-re-chain) hash, one line per thread in
+    // thread order, digested as the re-chain row recorded them.
+    let mut old_heads = Sha256::new();
+    let mut old_head: Option<String> = None;
+    let mut old_lines = 0usize;
+    let mut take_old_head = |line: Option<String>| {
+        if let Some(line) = line {
+            if old_lines > 0 {
+                old_heads.update(b"\n");
+            }
+            old_heads.update(line.as_bytes());
+            old_lines += 1;
+        }
+    };
     loop {
         let rows = client
             .query(
                 "SELECT e.thread_id, e.seq, e.thread_id::text, e.seq::text,
                         ((extract(epoch FROM e.at) * 1000000)::bigint)::text,
-                        e.actor_kind, coalesce(e.actor_user::text, ''), e.kind, e.payload::text,
-                        e.prev_hash, e.hash
+                        e.actor_kind, coalesce(e.actor_user::text, ''), e.kind,
+                        encode(e.payload_sha256, 'hex'),
+                        e.prev_hash, e.hash, e.payload::text, e.payload_sha256, e.v1_hash,
+                        (SELECT r.to_sha256 FROM thread_event_redactions r
+                          WHERE r.thread_id = e.thread_id AND r.seq = e.seq
+                          ORDER BY r.ordinal DESC LIMIT 1)
                    FROM thread_events e WHERE (e.thread_id, e.seq) > ($1, $2)
                   ORDER BY e.thread_id, e.seq LIMIT $3",
                 &[&cursor.0, &cursor.1, &BATCH],
@@ -241,10 +297,23 @@ async fn verify_threads(
             let id: Uuid = row.get(0);
             let seq: i64 = row.get(1);
             if thread != Some(id) {
+                take_old_head(old_head.take());
                 thread = Some(id);
                 previous = GENESIS;
                 expected_seq = 1;
                 report.threads += 1;
+            }
+            let v1_hash = stored(row, 13);
+            if let Some(old) = v1_hash {
+                old_head = Some(format!("{id}:{seq}:{}", hex(&old)));
+            }
+            // The payload as stored: its latest redaction's digest, or the
+            // digest it was written with.
+            let payload: [u8; 32] = Sha256::digest(row.get::<_, &str>(11).as_bytes()).into();
+            if Some(payload) != stored(row, 14).or(stored(row, 12)) {
+                report.problems.push(format!(
+                    "thread {id}: event {seq} was changed after it was written"
+                ));
             }
             if seq != expected_seq {
                 report
@@ -264,18 +333,94 @@ async fn verify_threads(
                     "thread {id}: event {seq} was changed after it was written"
                 ));
             }
-            if let Some((checkpoint, want)) = fixed.get(&(id, seq))
-                && *want != hash
-            {
-                report.problems.push(format!(
-                    "thread {id}: event {seq} differs from audit checkpoint {checkpoint}"
-                ));
+            for (checkpoint, want) in audited.fixed.get(&(id, seq)).into_iter().flatten() {
+                // A checkpoint from before the re-chain fixed the old hash.
+                let held = match audited.rechain {
+                    Some((rechain, _)) if *checkpoint < rechain => v1_hash,
+                    _ => Some(hash),
+                };
+                if held != Some(*want) {
+                    report.problems.push(format!(
+                        "thread {id}: event {seq} differs from audit checkpoint {checkpoint}"
+                    ));
+                }
             }
             previous = hash;
             expected_seq = seq + 1;
             report.thread_events += 1;
             cursor = (id, seq);
         }
+    }
+    take_old_head(old_head.take());
+    if let Some((rechain, recorded)) = &audited.rechain {
+        let computed = hex(&old_heads.finalize());
+        if *recorded != computed {
+            report.problems.push(format!(
+                "journal: the hashes kept from before the re-chain differ from audit row {rechain}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Each redaction record follows the one before it (the first starts from
+/// the payload's original digest) and has its `redaction.applied` audit row,
+/// and there are as many records as such rows.
+async fn verify_redactions(
+    client: &impl GenericClient,
+    audited: i64,
+    report: &mut Report,
+) -> Result<()> {
+    let mut cursor = (Uuid::nil(), 0i64, 0i32);
+    let mut event: Option<(Uuid, i64)> = None;
+    let mut expected = (1i32, None::<[u8; 32]>);
+    loop {
+        let rows = client
+            .query(
+                "SELECT r.thread_id, r.seq, r.ordinal, r.from_sha256, r.to_sha256, e.payload_sha256,
+                        EXISTS (SELECT 1 FROM audit_events a
+                                 WHERE a.action = 'redaction.applied'
+                                   AND a.detail->>'thread' = r.thread_id::text
+                                   AND a.detail->>'seq' = r.seq::text
+                                   AND a.detail->>'ordinal' = r.ordinal::text
+                                   AND a.detail->>'from' = encode(r.from_sha256, 'hex')
+                                   AND a.detail->>'to' = encode(r.to_sha256, 'hex'))
+                   FROM thread_event_redactions r
+                   JOIN thread_events e ON e.thread_id = r.thread_id AND e.seq = r.seq
+                  WHERE (r.thread_id, r.seq, r.ordinal) > ($1, $2, $3)
+                  ORDER BY r.thread_id, r.seq, r.ordinal LIMIT $4",
+                &[&cursor.0, &cursor.1, &cursor.2, &BATCH],
+            )
+            .await?;
+        if rows.is_empty() {
+            break;
+        }
+        for row in &rows {
+            let (id, seq, ordinal): (Uuid, i64, i32) = (row.get(0), row.get(1), row.get(2));
+            if event != Some((id, seq)) {
+                event = Some((id, seq));
+                expected = (1, stored(row, 5));
+            }
+            if ordinal != expected.0 || stored(row, 3) != expected.1 {
+                report.problems.push(format!(
+                    "thread {id}: event {seq} redaction {ordinal} does not follow the one before"
+                ));
+            }
+            if !row.get::<_, bool>(6) {
+                report.problems.push(format!(
+                    "thread {id}: event {seq} redaction {ordinal} has no audit record"
+                ));
+            }
+            expected = (ordinal + 1, stored(row, 4));
+            report.redactions += 1;
+            cursor = (id, seq, ordinal);
+        }
+    }
+    if report.redactions != audited {
+        report.problems.push(format!(
+            "journal: {audited} redactions are audited but {} are recorded",
+            report.redactions
+        ));
     }
     Ok(())
 }

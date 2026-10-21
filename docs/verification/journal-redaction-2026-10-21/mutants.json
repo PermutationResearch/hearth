@@ -1,0 +1,79 @@
+[
+ {
+  "mutant": "link-over-payload",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.77s"
+ },
+ {
+  "mutant": "guard-allows-any-column",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.66s"
+ },
+ {
+  "mutant": "no-stale-check",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.71s"
+ },
+ {
+  "mutant": "no-busy-check",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.50s"
+ },
+ {
+  "mutant": "no-shape-check",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.70s"
+ },
+ {
+  "mutant": "no-redaction-audit-row",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.76s"
+ },
+ {
+  "mutant": "verifier-ignores-payload",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.76s"
+ },
+ {
+  "mutant": "verifier-ignores-audit",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.83s"
+ },
+ {
+  "mutant": "old-checkpoints-against-new-hashes",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.66s"
+ },
+ {
+  "mutant": "old-heads-unchecked",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.70s"
+ },
+ {
+  "mutant": "runtime-may-write-records",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.49s"
+ }
+]

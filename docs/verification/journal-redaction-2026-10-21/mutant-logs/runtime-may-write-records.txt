@@ -1,0 +1,5 @@
+test the_runtime_role_works_but_cannot_rewrite_history ... FAILED
+thread 'the_runtime_role_works_but_cannot_rewrite_history' (648384) panicked at crates/hearth-control/tests/runtime_role.rs:129:9:
+assertion `left == right` failed: only redact_thread_event() writes a redaction record: INSERT INTO thread_event_redactions
+  left: Some("23503")
+ right: Some("42501")

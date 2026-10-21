@@ -10,7 +10,7 @@ one by the database owner.
 | Role | Who | Rights |
 | --- | --- | --- |
 | owner (e.g. `hearth`) | `hearth-control migrate` | owns every table, function and trigger |
-| `hearth_app` (`NOLOGIN`) | serving connections | read every table; insert everywhere; update and delete only where no append-only trigger guards the table; no TRUNCATE, no DDL, no writes to `schema_migrations` or `audit_chain_head` |
+| `hearth_app` (`NOLOGIN`) | serving connections | read every table; insert everywhere except `thread_event_redactions`; update and delete only where no append-only trigger guards the table; no TRUNCATE, no DDL, no writes to `schema_migrations` or `audit_chain_head`; may execute `redact_thread_event()` |
 
 `migrate` grants these rights on every run, pending migrations or not, so a
 table added later is covered. A table guarded by `threads_append_only`,
@@ -80,6 +80,22 @@ is set, `database_role`.
   `audit_chain_head` row, so the chain order is the commit order.
 - **Thread journal**: one chain per thread, in `seq` order. Threads never wait
   on each other.
+  - **Since migration 34,** a link covers the SHA-256 of the event's payload
+    (`payload_sha256`, set by a trigger), not the payload itself.
+  - **Redaction.** A recorded redaction may then replace a payload:
+    `redact_thread_event()`, see
+    [historical redaction](../plans/historical-redaction.md). It is the only
+    such path:
+    - it is the guard's one exception;
+    - it writes a `thread_event_redactions` row and a `redaction.applied`
+      audit row;
+    - `hearth_app` may call it, but cannot update the journal or write a
+      redaction record itself.
+  - **The one-time re-chain.** Migration 34 re-chained the existing journal
+    once:
+    - each event keeps its old hash in `v1_hash`;
+    - an `integrity.rechain` audit row fixes the digest of the old heads;
+    - checkpoints written before it are checked against the old hashes.
 
 ```bash
 hearth-control audit verify                 # recompute both chains
@@ -90,10 +106,14 @@ hearth-control audit checkpoint             # write every thread's head into the
 
 `verify` exits non-zero and prints one `BROKEN:` line per problem:
 
-- a row edited in place ("was changed after it was written");
+- a row edited in place ("was changed after it was written"). For the
+  journal, that means a payload that no longer hashes to its digest, or to
+  its latest redaction's;
 - a row edited with its hash recomputed (the next row "does not follow");
 - missing rows;
-- a recorded head that differs from the rows.
+- a recorded head that differs from the rows;
+- a redaction record that does not follow the one before it, or that has
+  no audit row.
 
 A rewrite that recomputes every later hash is consistent with itself. Only a
 copy of the chain kept outside the database exposes it:

@@ -1,0 +1,2 @@
+test the_guard_lets_a_redaction_change_the_payload_and_nothing_else ... FAILED
+thread 'the_guard_lets_a_redaction_change_the_payload_and_nothing_else' (647329) panicked at crates/hearth-control/tests/journal_redaction.rs:270:10:

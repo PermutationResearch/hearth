@@ -36,6 +36,7 @@ pub mod papercuts;
 pub mod people;
 pub mod placement;
 pub mod principal;
+pub mod redaction;
 pub mod registry;
 pub mod renders;
 pub mod schedule;

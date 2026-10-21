@@ -1,0 +1,2 @@
+test a_redaction_record_without_its_audit_row_is_found ... FAILED
+thread 'a_redaction_record_without_its_audit_row_is_found' (648056) panicked at crates/hearth-control/tests/journal_redaction.rs:250:5:

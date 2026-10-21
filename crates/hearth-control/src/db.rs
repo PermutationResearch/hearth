@@ -187,6 +187,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "thread_successors",
         sql: include_str!("../migrations/0033_thread_successors.sql"),
     },
+    Migration {
+        version: 34,
+        name: "redactable_journal",
+        sql: include_str!("../migrations/0034_redactable_journal.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the
@@ -287,6 +292,24 @@ pub async fn apply_runtime_grants(client: &impl GenericClient) -> Result<bool> {
         client
             .batch_execute(&format!(
                 "REVOKE INSERT, UPDATE, DELETE ON audit_chain_head FROM {role}"
+            ))
+            .await?;
+    }
+    // A journal payload is redacted only through redact_thread_event()
+    // (migration 34), which also writes its record: the serving role may call
+    // it, but not write a redaction record itself.
+    let has_redaction: bool = client
+        .query_one(
+            "SELECT to_regclass('public.thread_event_redactions') IS NOT NULL",
+            &[],
+        )
+        .await?
+        .get(0);
+    if has_redaction {
+        client
+            .batch_execute(&format!(
+                "REVOKE INSERT ON thread_event_redactions FROM {role};
+                 GRANT EXECUTE ON FUNCTION redact_thread_event(uuid, bigint, bytea, jsonb, uuid, uuid, jsonb) TO {role}"
             ))
             .await?;
     }

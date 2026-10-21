@@ -1,0 +1,2 @@
+test a_redaction_keeps_the_payloads_shape ... FAILED
+thread 'a_redaction_keeps_the_payloads_shape' (647668) panicked at crates/hearth-control/tests/journal_redaction.rs:203:6:
