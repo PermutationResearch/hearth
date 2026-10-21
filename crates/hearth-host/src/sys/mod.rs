@@ -17,6 +17,51 @@ pub use real::RealSys;
 use crate::Result;
 use crate::jail::{JailConfig, JailedLaunch};
 
+/// What `/proc` says about a process: its CPU time (user and system), its
+/// resident memory, and when it started, so a restarted VMM is never read as
+/// the same process.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ProcessUsage {
+    pub cpu_ns: u64,
+    pub started_ticks: u64,
+    pub rss_bytes: u64,
+}
+
+/// Clock ticks per second in `/proc/<pid>/stat`: `USER_HZ`, which Linux
+/// fixes at 100 for user space on x86_64 and aarch64.
+const USER_HZ: u64 = 100;
+
+/// Read [`ProcessUsage`] from the text of `/proc/<pid>/stat` and
+/// `/proc/<pid>/status`.
+pub fn parse_process_usage(stat: &str, status: &str) -> Result<ProcessUsage> {
+    // The command name, field 2, is in parentheses and may hold spaces or
+    // parentheses itself: the fields that follow start after the last ')'.
+    let after = stat
+        .rsplit_once(')')
+        .map(|(_, rest)| rest)
+        .ok_or_else(|| crate::Error::msg("/proc stat has no command name"))?;
+    let fields: Vec<&str> = after.split_whitespace().collect();
+    // `after` starts at field 3 (state): utime is field 14, stime 15,
+    // starttime 22.
+    let field = |n: usize| -> Result<u64> {
+        fields
+            .get(n - 3)
+            .and_then(|v| v.parse().ok())
+            .ok_or_else(|| crate::Error::msg(format!("/proc stat has no field {n}")))
+    };
+    let ticks = field(14)? + field(15)?;
+    let rss_kib = status
+        .lines()
+        .find_map(|line| line.strip_prefix("VmRSS:"))
+        .and_then(|v| v.trim().trim_end_matches("kB").trim().parse::<u64>().ok())
+        .ok_or_else(|| crate::Error::msg("/proc status has no VmRSS"))?;
+    Ok(ProcessUsage {
+        cpu_ns: ticks * (1_000_000_000 / USER_HZ),
+        started_ticks: field(22)?,
+        rss_bytes: rss_kib * 1024,
+    })
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Output {
     pub code: i32,
@@ -95,6 +140,11 @@ pub trait Sys {
     /// True when `pid` is alive and its command line contains `marker`, which
     /// guards against a recycled pid being mistaken for our VMM.
     fn process_alive(&self, pid: u32, marker: &str) -> bool;
+
+    /// A process's CPU time, memory and start ([`ProcessUsage`]).
+    fn process_usage(&self, _pid: u32) -> Result<ProcessUsage> {
+        crate::bail!("process usage is unavailable on this host adapter")
+    }
 
     /// Inventory all VMM processes with this exact API socket argument.
     /// Errors must fail closed: absence may only be returned after inspection.

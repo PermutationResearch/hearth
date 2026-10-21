@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 17.61s
+     Running tests/machine_usage.rs (/home/cno.guest/hearth-target/release/deps/machine_usage-c6abccbdaceaf7eb)
+
+running 1 test
+test a_rate_needs_two_readings_of_one_process_and_a_moving_clock ... FAILED
+
+failures:
+
+---- a_rate_needs_two_readings_of_one_process_and_a_moving_clock stdout ----
+
+thread 'a_rate_needs_two_readings_of_one_process_and_a_moving_clock' (30421) panicked at crates/hearth-control/tests/machine_usage.rs:80:5:
+assertion `left == right` failed: a restarted process whose counter is already past the old one's
+  left: Some(2499)
+ right: None
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_rate_needs_two_readings_of_one_process_and_a_moving_clock
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p hearth-control --test machine_usage`

@@ -13,6 +13,7 @@ import type {
   Inbox,
   Machine,
   MachineRole,
+  MachineUsage,
   Me,
   Member,
   NativePermission,
@@ -44,6 +45,7 @@ export const keys = {
   images: ["images"] as const,
   templates: (team: string) => ["templates", team] as const,
   machines: (team: string) => ["machines", team] as const,
+  usage: (team: string) => ["usage", team] as const,
   machine: (team: string, name: string) => ["machine", team, name] as const,
   grants: (team: string, name: string) => ["grants", team, name] as const,
   durable: (team: string, name: string) => ["durable", team, name] as const,
@@ -104,6 +106,18 @@ export function useTemplates(team: string, enabled: boolean) {
     queryKey: keys.templates(team),
     queryFn: () => api.get<Template[]>(`/api/v1/teams/${p(team)}/templates`),
     enabled,
+  });
+}
+
+/** What each machine of the team uses now, refreshed as hosts are sampled
+ * (every 15 s by default). A failure leaves the page on allocations. */
+export function useMachineUsage(team: string) {
+  return useQuery({
+    queryKey: keys.usage(team),
+    queryFn: () => api.get<MachineUsage[]>(`/api/v1/teams/${p(team)}/usage`),
+    enabled: !!team,
+    retry: false,
+    refetchInterval: 15_000,
   });
 }
 

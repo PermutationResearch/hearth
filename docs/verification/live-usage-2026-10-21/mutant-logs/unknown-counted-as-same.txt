@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 16.92s
+     Running tests/machine_usage.rs (/home/cno.guest/hearth-target/release/deps/machine_usage-c6abccbdaceaf7eb)
+
+running 1 test
+test builds_compare_as_same_different_or_unknown ... FAILED
+
+failures:
+
+---- builds_compare_as_same_different_or_unknown stdout ----
+
+thread 'builds_compare_as_same_different_or_unknown' (30680) panicked at crates/hearth-control/tests/machine_usage.rs:113:5:
+assertion `left == right` failed
+  left: "different"
+ right: "unknown"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    builds_compare_as_same_different_or_unknown
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p hearth-control --test machine_usage`

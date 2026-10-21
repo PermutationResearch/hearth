@@ -214,6 +214,7 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             "/api/v1/teams/{team}/machines",
             get(list_machines::<R, P>).post(create_machine::<R, P>),
         )
+        .route("/api/v1/teams/{team}/usage", get(team_usage::<R, P>))
         .route(
             "/api/v1/teams/{team}/machines/{machine}",
             get(show_machine::<R, P>)
@@ -784,6 +785,16 @@ async fn list_machines<R: HostRpc, P: IdentityProvider>(
     let who = principal(&app, &headers).await?;
     let machines = app.control.list_machines(&who, &team).await?;
     Ok(Json(json!(with_roles(&app, &who, machines).await?)))
+}
+
+/// What each machine the caller may see uses now (live usage).
+async fn team_usage<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(app.control.team_usage(&who, &team).await?)))
 }
 
 #[derive(Deserialize)]

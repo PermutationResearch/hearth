@@ -22,3 +22,12 @@ pub mod sys;
 
 pub use error::{Error, Result};
 pub mod vsock;
+
+/// The build this binary was compiled from: `HEARTH_BUILD` at compile time
+/// (`scripts/lima-dev.sh` sets the git commit; other builds should set it
+/// too), or `unknown`. Reported in `usage`, so the control plane can show
+/// a host running a different build.
+pub const BUILD: &str = match option_env!("HEARTH_BUILD") {
+    Some(build) => build,
+    None => "unknown",
+};

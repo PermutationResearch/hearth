@@ -18,6 +18,7 @@ use crate::{Error, Result};
 /// public_url = "https://hearth.example.org"        # what browsers and the CLI reach
 /// session_hours = 12
 /// idle_sweep_secs = 60                             # machines stop after idle_stop_minutes
+/// usage_sample_secs = 15                           # how often hosts are asked what machines use
 /// routine_tick_secs = 15                           # how often due routines fire and teammates take their next ask
 /// routine_min_interval_secs = 300                  # routines fire at most this often
 /// background_compaction = false                    # summarize idle threads between turns
@@ -74,6 +75,11 @@ pub struct Config {
     /// `idle_stop_minutes` without an open tunnel (default 30).
     #[serde(default = "default_idle_sweep")]
     pub idle_sweep_secs: u64,
+    /// How often each host is asked what its machines use now (the
+    /// console's live usage). A sample older than three intervals is shown
+    /// as none.
+    #[serde(default = "default_usage_sample")]
+    pub usage_sample_secs: u64,
     /// Serve the web console from this directory instead of the copy built
     /// into the binary (development, or a customised console).
     #[serde(default)]
@@ -165,6 +171,10 @@ fn default_listen() -> SocketAddr {
 
 fn default_idle_sweep() -> u64 {
     60
+}
+
+fn default_usage_sample() -> u64 {
+    15
 }
 
 fn default_thread_lease() -> u64 {

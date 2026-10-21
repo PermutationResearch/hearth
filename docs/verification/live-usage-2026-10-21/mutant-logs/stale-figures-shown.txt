@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 16.70s
+     Running tests/machine_usage.rs (/home/cno.guest/hearth-target/release/deps/machine_usage-c6abccbdaceaf7eb)
+
+running 1 test
+test an_old_sample_shows_no_figures_and_only_viewers_see_any ... FAILED
+
+failures:
+
+---- an_old_sample_shows_no_figures_and_only_viewers_see_any stdout ----
+
+thread 'an_old_sample_shows_no_figures_and_only_viewers_see_any' (30765) panicked at crates/hearth-control/tests/machine_usage.rs:206:5:
+assertion `left == right` failed: never stale figures
+  left: (Some(134217728), Some(1073741824))
+ right: (None, None)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    an_old_sample_shows_no_figures_and_only_viewers_see_any
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.53s
+
+error: test failed, to rerun pass `-p hearth-control --test machine_usage`

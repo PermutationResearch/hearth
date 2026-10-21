@@ -5,10 +5,10 @@ import { ErrorNote } from "../components/ErrorNote";
 import { STROKE } from "../components/Glyphs";
 import { MachineResources } from "../components/MachineResources";
 import { StateBadge } from "../components/StateBadge";
-import { minutes, sshFingerprint, sshHost, stateBadge } from "../format";
-import { useMachine, useMachines, useMe } from "../queries";
+import { ago, minutes, sshFingerprint, sshHost, stateBadge } from "../format";
+import { useMachine, useMachineUsage, useMachines, useMe } from "../queries";
 import { can, isTeamAdmin } from "../roles";
-import type { Machine } from "../types";
+import type { Machine, MachineUsage } from "../types";
 import { ConnectPanel } from "./ConnectPanel";
 import { DurableState } from "./DurableState";
 import { MachineActivity } from "./MachineActivity";
@@ -58,6 +58,7 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
   const close = () => setOpen(null);
   const owner = can(m.my_role, "configure");
   const note = stateBadge(m).note;
+  const usage = useMachineUsage(team).data?.find((u) => u.machine === m.id);
   return (
     <div className="machine-dashboard machine-detail-page">
       <div className="page-head">
@@ -96,9 +97,13 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
       </nav>
 
       <section className="machine-overview" aria-labelledby="overview">
-        <div className="machine-section-head"><h2 id="overview">Overview</h2><span className="dim small">Configured capacity</span></div>
-        <MachineResources machine={m} />
-        <p className="machine-measurement-note">Capacity is not current usage. Live CPU load, memory use and disk/network activity are not available here.</p>
+        <div className="machine-section-head"><h2 id="overview">Overview</h2><span className="dim small">{sampleLine(usage)}</span></div>
+        <MachineResources machine={m} usage={usage} />
+        <p className="machine-measurement-note">
+          {usage && !usage.stale
+            ? "Measured on its host. CPU counts Firecracker's own work with the guest's. Memory is what the host holds for it: pages the guest touched stay held. Disk is what was written to its volume; deleted files count until the guest discards them. Network activity is not measured."
+            : "Capacity is not current usage. Network activity is not measured."}
+        </p>
       </section>
 
       <div className="machine-identity-grid">
@@ -109,6 +114,7 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
             <dt>Idle stop</dt>
             <dd>{owner ? <IdleLimit team={team} m={m} /> : `after ${minutes(m.idle_stop_minutes)} without connections`}</dd>
             <dt>Your role</dt><dd>{m.my_role ?? "—"}</dd>
+            {usage && <><dt>Host build</dt><dd>{HOST_BUILD[usage.host_build]}</dd></>}
             {m.cloned_from && (
               <><dt>Cloned from</dt><dd><ClonedFrom team={team} id={m.cloned_from} /></dd></>
             )}
@@ -177,4 +183,17 @@ function ClonedFrom({ team, id }: { team: string; id: string }) {
       {source.name}
     </Link>
   );
+}
+
+const HOST_BUILD: Record<MachineUsage["host_build"], string> = {
+  same: "Same as the control plane",
+  different: "Different from the control plane",
+  unknown: "Not known",
+};
+
+/** When the figures were measured, or why there are none. */
+function sampleLine(usage: MachineUsage | undefined): string {
+  if (!usage) return "Configured capacity";
+  if (usage.stale || usage.sampled_at_unix === null) return "No recent sample · configured capacity";
+  return `Measured ${ago(usage.sampled_at_unix)}`;
 }

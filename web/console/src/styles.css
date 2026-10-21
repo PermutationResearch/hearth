@@ -747,6 +747,16 @@ pre.code code span { color: var(--d, var(--text)); }
 .resource-value small { font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
 .resource-caption { display: block; margin-top: 8px; color: var(--muted); font-size: 12px; }
 .machine-measurement-note { margin: 10px 0 24px; color: var(--muted); font-size: 12px; }
+/* Live usage: a meter (share of the allocation) and a CPU sparkline, in the tile's own color. */
+.usage-meter { height: 6px; margin-top: 12px; border-radius: 4px; background: color-mix(in srgb, var(--resource-color) 18%, transparent); overflow: hidden; }
+.usage-meter > span { display: block; height: 100%; min-width: 2px; border-radius: 4px; background: var(--resource-color); }
+.usage-spark { position: relative; height: 32px; margin-top: 12px; touch-action: none; }
+.usage-spark svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.usage-spark polyline { fill: none; stroke: var(--resource-color); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.usage-spark-dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--resource-color); box-shadow: 0 0 0 2px var(--machine-panel); pointer-events: none; }
+.usage-spark-tip { position: absolute; bottom: calc(100% + 6px); transform: translateX(-8px); padding: 3px 7px; border-radius: 6px; border: 1px solid var(--machine-line); background: var(--machine-inset); color: var(--text); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+.usage-spark-tip small { color: var(--muted); }
+.usage-spark-tip-left { transform: translateX(calc(-100% + 8px)); }
 .machine-identity-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
 .machine-identity-grid > .card { min-width: 0; margin: 0; }
 .machine-network h2 { display: flex; align-items: center; gap: 8px; color: var(--machine-blue); }
@@ -771,6 +781,9 @@ pre.code code span { color: var(--d, var(--text)); }
 .machine-resources-compact .resource-value { font-size: 22px; letter-spacing: -0.5px; }
 .machine-resources-compact .resource-value small { font-size: 11px; }
 .machine-resources-compact .resource-caption { display: none; }
+.machine-resources-compact .usage-meter { height: 4px; margin-top: 8px; }
+.machine-resources-compact .usage-spark { height: 20px; margin-top: 8px; }
+.machine-resources-compact .usage-spark-dot { box-shadow: 0 0 0 2px var(--machine-inset); }
 .machine-card-details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 12px; margin: 18px 0; }
 .machine-card-details dt { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
 .machine-card-details dd { margin: 4px 0 0; font-size: 12px; overflow-wrap: anywhere; }

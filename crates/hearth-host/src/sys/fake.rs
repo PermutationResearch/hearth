@@ -29,6 +29,7 @@ pub struct FakeSys {
     properties: RefCell<HashMap<String, HashMap<String, String>>>,
     system: RefCell<Option<String>>,
     crash_at: RefCell<Option<String>>,
+    usage: RefCell<HashMap<u32, super::ProcessUsage>>,
 }
 
 impl FakeSys {
@@ -55,6 +56,11 @@ impl FakeSys {
         self.failures
             .borrow_mut()
             .push((prefix.to_string(), stderr.to_string(), times));
+    }
+
+    /// What `process_usage` reports for `pid`.
+    pub fn set_process_usage(&self, pid: u32, usage: super::ProcessUsage) {
+        self.usage.borrow_mut().insert(pid, usage);
     }
 
     /// Commands starting with `prefix` print `stdout`.
@@ -160,6 +166,14 @@ fn arg_after<'a>(args: &[&'a str], flag: &str) -> Option<&'a str> {
 impl Sys for FakeSys {
     fn boot_id(&self) -> Result<String> {
         Ok(format!("fixture-boot-{}", self.boot_epoch.get()))
+    }
+
+    fn process_usage(&self, pid: u32) -> Result<super::ProcessUsage> {
+        self.usage
+            .borrow()
+            .get(&pid)
+            .copied()
+            .ok_or_else(|| crate::Error::msg(format!("no process {pid}")))
     }
 
     fn validate_filesystem(

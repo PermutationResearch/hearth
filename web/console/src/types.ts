@@ -549,3 +549,25 @@ export interface RedactionOverview {
   profiles: RedactionProfile[];
   runs: RedactionRun[];
 }
+
+/** What a machine uses now, measured on its host (live usage). Figures are
+ * absent when there is no recent sample: never stale ones. */
+export interface MachineUsage {
+  machine: string;
+  name: string;
+  sampled_at_unix: number | null;
+  stale: boolean;
+  running: boolean;
+  /** CPU over the last interval, % of the machine's vCPUs (Firecracker's own work included). */
+  cpu_percent: number | null;
+  /** The last readings, oldest first, for a sparkline. */
+  cpu_recent: number[];
+  /** Memory the machine holds on its host: guest pages once touched stay held. */
+  memory_bytes: number | null;
+  memory_allocated_bytes: number;
+  /** Bytes written to its volume; deleted files count until the guest discards them. */
+  disk_bytes: number | null;
+  disk_provisioned_bytes: number | null;
+  /** Its host's build against this control plane's. */
+  host_build: "same" | "different" | "unknown";
+}

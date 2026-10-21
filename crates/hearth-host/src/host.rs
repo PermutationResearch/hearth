@@ -7,6 +7,7 @@ mod images;
 mod jail;
 mod network;
 mod recovery;
+mod usage;
 
 use std::fs::{self, File, OpenOptions};
 use std::net::{SocketAddr, SocketAddrV4};
@@ -27,6 +28,7 @@ use crate::sys::Sys;
 use crate::{Error, Result, bail};
 
 pub use images::{IMPORT_PROPERTY, ImportAttempt, Recovery};
+pub use usage::{MachineUsage, UsageReport, parse_volume_space};
 
 pub const MAX_VCPUS: u8 = 32;
 pub const MIN_MEM_MIB: u32 = 128;

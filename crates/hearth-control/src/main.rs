@@ -503,7 +503,10 @@ async fn serve(config: &Config) -> Result<()> {
     .with_ssh_ca(ca)
     .with_placement(config.placement.clone())
     .with_guest_route(config.guest_route)
-    .with_billing(config.billing.clone());
+    .with_billing(config.billing.clone())
+    .with_usage_interval(std::time::Duration::from_secs(
+        config.usage_sample_secs.max(5),
+    ));
     let models = hearth_control::models::Models::from_config(
         &config.models,
         config.default_model.as_deref(),
@@ -601,6 +604,22 @@ async fn serve(config: &Config) -> Result<()> {
                 eprintln!("hearth-control: usage metering: {e}");
             }
             tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        }
+    }));
+    // Live usage: what each host's machines use now (instances share hosts).
+    let sampler = app.clone();
+    let sample_every = std::time::Duration::from_secs(config.usage_sample_secs.max(5));
+    loops.push(tokio::spawn(async move {
+        loop {
+            match sampler.control.sample_usage().await {
+                Ok(sampled) => {
+                    for (host, error) in sampled.failed {
+                        eprintln!("hearth-control: usage of host {host}: {error}");
+                    }
+                }
+                Err(e) => eprintln!("hearth-control: usage sampling: {e}"),
+            }
+            tokio::time::sleep(sample_every).await;
         }
     }));
     let sweeper = app.clone();

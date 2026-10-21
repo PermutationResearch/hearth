@@ -7,6 +7,15 @@
 //! ([`auth`], [`oidc`]) and use the HTTP API ([`http`]); root on the host
 //! uses the local admin CLI.
 
+/// The build this binary was compiled from: `HEARTH_BUILD` at compile time
+/// (`scripts/lima-dev.sh` sets the git commit; other builds should set it
+/// too), or `unknown`. A host whose build differs is shown on the
+/// console's Machines page.
+pub const BUILD: &str = match option_env!("HEARTH_BUILD") {
+    Some(build) => build,
+    None => "unknown",
+};
+
 pub mod ahp_host;
 pub mod audit;
 pub mod auth;

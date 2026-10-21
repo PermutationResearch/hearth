@@ -74,14 +74,18 @@ pub enum Request {
     Show {
         name: String,
     },
-    List,
-    Images,
+    // Operations without fields are empty structs, not unit variants: serde
+    // ignores unknown fields on a unit variant even with deny_unknown_fields.
+    List {},
+    Images {},
     /// The receipt of a materialized artifact.
     Receipt {
         artifact: String,
     },
     /// CPUs, memory and pool size, for the control plane's placement.
-    Info,
+    Info {},
+    /// What each machine uses now, and this host's build.
+    Usage {},
 }
 
 /// Parse one request, run it, and render the response. Never panics on bad
@@ -163,14 +167,15 @@ pub fn handle<S: Sys>(host: &Host<S>, req: Request) -> Result<Value> {
             Ok(json!({ "deleted": name }))
         }
         Request::Show { name } => view(&host.show(&name)?),
-        Request::List => {
+        Request::List {} => {
             let machines = host.list()?;
             Ok(Value::Array(
                 machines.iter().map(view).collect::<Result<_>>()?,
             ))
         }
-        Request::Images => Ok(serde_json::to_value(host.images()?)?),
+        Request::Images {} => Ok(serde_json::to_value(host.images()?)?),
         Request::Receipt { artifact } => Ok(serde_json::to_value(host.receipt(&artifact)?)?),
-        Request::Info => Ok(serde_json::to_value(host.info()?)?),
+        Request::Info {} => Ok(serde_json::to_value(host.info()?)?),
+        Request::Usage {} => Ok(serde_json::to_value(host.usage()?)?),
     }
 }

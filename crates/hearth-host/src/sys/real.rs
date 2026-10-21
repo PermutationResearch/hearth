@@ -117,6 +117,12 @@ impl Sys for RealSys {
         Ok(self.spawn_jailed_owned(launch, log)?.id())
     }
 
+    fn process_usage(&self, pid: u32) -> Result<super::ProcessUsage> {
+        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat"))?;
+        let status = std::fs::read_to_string(format!("/proc/{pid}/status"))?;
+        super::parse_process_usage(&stat, &status)
+    }
+
     fn process_alive(&self, pid: u32, marker: &str) -> bool {
         // A zombie or a recycled pid has an empty or different command line.
         match std::fs::read(format!("/proc/{pid}/cmdline")) {

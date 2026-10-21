@@ -1,0 +1,318 @@
+
+ RUN  v5.0.5 /home/cno.guest/hearth/web/console
+
+ ❯ tests/machine-usage.test.tsx (9 tests | 2 failed) 307ms
+   ❯ machine resources (5)
+     ✓ shows what a running machine uses, with meters against its allocation 80ms
+     ✓ shows the nearest reading under the pointer 12ms
+     × never shows a stale figure 9ms
+     ✓ shows a stopped machine's disk, and its allocation for CPU and memory 4ms
+     ✓ says a rate needs a second sample instead of showing zero 3ms
+   ❯ machines pages (4)
+     ✓ count machines whose host runs another build 52ms
+     ✓ stay on configured capacity when the control plane reports no usage 33ms
+     ✓ say when a machine was measured and how its host's build compares 61ms
+     × say there is no recent sample rather than show old figures 51ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/machine-usage.test.tsx > machine resources > never shows a stale figure
+TestingLibraryElementError: Unable to find a label with the text of: Configured resources
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <dl
+      aria-label="Resources in use"
+      class="machine-resources"
+    >
+      <div
+        class="machine-resource resource-cpu"
+      >
+        <dt>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-cpu"
+            fill="none"
+            height="18"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.75"
+            viewBox="0 0 24 24"
+            width="18"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M12 20v2"
+            />
+            <path
+              d="M12 2v2"
+            />
+            <path
+              d="M17 20v2"
+            />
+            <path
+              d="M17 2v2"
+            />
+            <path
+              d="M2 12h2"
+            />
+            <path
+              d="M2 17h2"
+            />
+            <path
+              d="M2 7h2"
+            />
+            <path
+              d="M20 12h2"
+            />
+            <path
+              d="M20 17h2"
+            />
+            <path
+              d="M20 7h2"
+            />
+            <path
+              d="M7 20v2"
+            />
+            <path
+              d="M7 2v2"
+            />
+            <rect
+              height="16"
+              rx="2"
+              width="16"
+              x="4"
+              y="4"
+            />
+            <rect
+              height="8"
+              rx="1"
+              width="8"
+              x="8"
+              y="8"
+            />
+          </svg>
+           CPU
+        </dt>
+        <dd>
+          <span
+            class="resource-value"
+          >
+            42%
+          </span>
+          <span
+            class="resource-caption"
+          >
+            Of 
+            2
+             vCPU, Firecracker's own work included
+          </span>
+          <div
+            aria-label="CPU over the last 3 samples: from 10% to 42%, now 42%"
+            class="usage-spark"
+            role="img"
+          >
+            <svg
+              aria-hidden="true"
+              preserveAspectRatio="none"
+              viewBox="0 0 100 100"
+            >
+              <polyline
+                points="0,90 50,80 100,58"
+              />
+            </svg>
+          </div>
+        </dd>
+      </div>
+      <div
+        class="machine-resource resource-memory"
+      >
+        <dt>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-memory-stick"
+            fill="none"
+            height="18"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.75"
+            viewBox="0 0 24 24"
+            width="18"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M12 12v-2"
+            />
+            <path
+              d="M12 18v-2"
+            />
+            <path
+              d="M16 12v-2"
+            />
+            <path
+              d="M16 18v-2"
+            />
+            <path
+              d="M2 11h1.5"
+            />
+            <path
+              d="M20 18v-2"
+            />
+            <path
+              d="M20.5 11H22"
+            />
+            <path
+              d="M4 18v-2"
+            />
+            <path
+              d="M8 12v-2"
+            />
+            <path
+              d="M8 18v-2"
+            />
+            <rect
+              height="10"
+              rx="2"
+              width="20"
+              x="2"
+              y="6"
+            />
+          </svg>
+           Memory
+        </dt>
+        <dd>
+          <span
+            class="resource-value"
+          >
+            612 MiB
+          </span>
+          <span
+            class="resource-caption"
+          >
+            Held on its host, of 
+            1 GiB
+          </span>
+          <div
+            aria-label="Memory held of allocated"
+            aria-valuemax="1073741824"
+            aria-valuemin="0"
+            aria-valuenow="641728512"
+            aria-valuetext="612 MiB of 1 GiB"
+            class="usage-meter"
+            role="meter"
+          >
+            <span
+              style="width: 59.765625%;"
+            />
+          </div>
+        </dd>
+      </div>
+      <div
+        class="machine-resource resource-disk"
+      >
+        <dt>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-hard-drive"
+            fill="none"
+            height="18"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.75"
+            viewBox="0 0 24 24"
+            width="18"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M10 16h.01"
+            />
+            <path
+              d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"
+            />
+            <path
+              d="M21.946 12.013H2.054"
+            />
+            <path
+              d="M6 16h.01"
+            />
+          </svg>
+           Disk
+        </dt>
+        <dd>
+          <span
+            class="resource-value"
+          >
+            4.1 GiB
+          </span>
+          <span
+            class="resource-caption"
+          >
+            Written to its volume, of 
+            10
+             GiB
+          </span>
+          <div
+            aria-label="Disk written of provisioned"
+            aria-valuemax="10737418240"
+            aria-valuemin="0"
+            aria-valuenow="4402341478.4"
+            aria-valuetext="4.1 GiB of 10 GiB"
+            class="usage-meter"
+            role="meter"
+          >
+            <span
+              style="width: 41%;"
+            />
+          </div>
+        </dd>
+      </div>
+    </dl>
+  </div>
+</body>
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ getAllByLabelText node_modules/@testing-library/dom/dist/queries/label-text.js:111:38
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ tests/machine-usage.test.tsx:77:19
+     75|   it("never shows a stale figure", () => {
+     76|     render(<MachineResources machine={machine()} usage={usage({ stale:…
+     77|     expect(screen.getByLabelText("Configured resources")).toBeTruthy();
+       |                   ^
+     78|     expect(within(tile("CPU")).getByText("vCPU")).toBeTruthy();
+     79|     expect(within(tile("Memory")).getByText("1 GiB")).toBeTruthy();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/machine-usage.test.tsx > machines pages > say there is no recent sample rather than show old figures
+AssertionError: expected <span class="resource-value"></span> to be null
+
+- Expected:
+null
+
++ Received:
+<span
+  class="resource-value"
+>
+  612 MiB
+</span>
+
+ ❯ tests/machine-usage.test.tsx:165:43
+    163|     show("/machines/acme/dev");
+    164|     expect(await screen.findByText("No recent sample · configured capa…
+    165|     expect(screen.queryByText("612 MiB")).toBeNull();
+       |                                           ^
+    166|   });
+    167| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 7 passed (9)
+   Start at  22:07:17
+   Duration  944ms (tests 35%, environment 30%, import 22%, transform 12%)
+

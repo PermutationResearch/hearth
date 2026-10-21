@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { ago, clientName, shortAgo, createBody, isWorkdir, nameProblem, sshFingerprint, stateBadge, vscodeUrl } from "../src/format";
+import { ago, bytes, clientName, percent, shortAgo, createBody, isWorkdir, nameProblem, sshFingerprint, stateBadge, vscodeUrl } from "../src/format";
 
 describe("sshFingerprint", () => {
   it("matches ssh-keygen -l", async () => {
@@ -12,6 +12,22 @@ describe("sshFingerprint", () => {
   it("returns null for something that is not a key line", async () => {
     expect(await sshFingerprint("ssh-ed25519")).toBeNull();
     expect(await sshFingerprint("ssh-ed25519 not*base64")).toBeNull();
+  });
+});
+
+describe("usage figures", () => {
+  it("counts bytes in binary units, with a decimal only below ten", () => {
+    expect(bytes(512)).toBe("512 B");
+    expect(bytes(612 * 2 ** 20)).toBe("612 MiB");
+    expect(bytes(4.14 * 2 ** 30)).toBe("4.1 GiB");
+    expect(bytes(2 ** 30)).toBe("1 GiB");
+    expect(bytes(12.6 * 2 ** 30)).toBe("13 GiB");
+  });
+
+  it("gives small CPU shares a decimal", () => {
+    expect(percent(0.44)).toBe("0.4%");
+    expect(percent(7.5)).toBe("7.5%");
+    expect(percent(62.4)).toBe("62%");
   });
 });
 

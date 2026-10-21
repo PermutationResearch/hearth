@@ -20,10 +20,17 @@ set -euo pipefail
 VM="${HEARTH_LIMA_VM:-fcnest}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
+# The build the binaries report (`hearth_control::BUILD`, `hearth_host::BUILD`):
+# the commit, and `-dirty` when tracked files differ from it.
+BUILD="$(git -C "$ROOT" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
+if [ "$BUILD" != unknown ] && [ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no 2>/dev/null)" ]; then
+  BUILD="$BUILD-dirty"
+fi
+
 in_vm() { # in_vm <shell snippet>
   # The control plane's DB tests create throwaway databases here (role with CREATEDB).
   limactl shell "$VM" -- bash -lc ". ~/.cargo/env && export CARGO_TARGET_DIR=\$HOME/hearth-target CARGO_INCREMENTAL=0 \
-    HEARTH_TEST_DATABASE_URL='host=/var/run/postgresql dbname=postgres' && $1"
+    HEARTH_TEST_DATABASE_URL='host=/var/run/postgresql dbname=postgres' HEARTH_BUILD='$BUILD' && $1"
 }
 
 ensure_running() {

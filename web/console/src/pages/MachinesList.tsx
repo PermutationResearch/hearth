@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
 import { StateBadge } from "../components/StateBadge";
 import { minutes, sshHost } from "../format";
-import { useMachines, useMe } from "../queries";
+import { useMachineUsage, useMachines, useMe } from "../queries";
 import { CreateMachineDialog } from "./CreateMachineDialog";
 import { PowerButton } from "./PowerButton";
 import { MachineResources } from "../components/MachineResources";
@@ -14,6 +14,9 @@ export function MachinesList() {
   const { team = "" } = useParams();
   const me = useMe();
   const machines = useMachines(team);
+  const usage = useMachineUsage(team);
+  const usageOf = new Map(usage.data?.map((u) => [u.machine, u]));
+  const otherBuild = usage.data?.filter((u) => u.host_build === "different").length ?? 0;
   const [creating, setCreating] = useState(false);
   const membership = me.data?.teams.find((t) => t.slug === team);
 
@@ -46,7 +49,14 @@ export function MachinesList() {
             {machines.data.length} {machines.data.length === 1 ? "machine" : "machines"}
             <span aria-hidden="true"> · </span>
             {machines.data.filter((m) => m.state === "running").length} running
-            <span className="dim"> · Resources show configured capacity, not live usage.</span>
+            {usage.data ? (
+              <span className="dim"> · Usage measured on each host, refreshed every 15 seconds.</span>
+            ) : (
+              <span className="dim"> · Resources show configured capacity, not live usage.</span>
+            )}
+            {otherBuild > 0 && (
+              <span> · {otherBuild} on a host running another Hearth build</span>
+            )}
           </p>
           <ul className="machine-card-grid" aria-label="Machines">
             {machines.data.map((m) => (
@@ -62,7 +72,7 @@ export function MachinesList() {
                     </div>
                     <StateBadge machine={m} />
                   </header>
-                  <MachineResources machine={m} compact />
+                  <MachineResources machine={m} usage={usageOf.get(m.id)} compact />
                   <dl className="machine-card-details">
                     <div><dt><Box size={14} strokeWidth={STROKE} aria-hidden="true" /> Image</dt><dd>{m.image}</dd></div>
                     <div><dt><Clock3 size={14} strokeWidth={STROKE} aria-hidden="true" /> Idle stop</dt><dd>{minutes(m.idle_stop_minutes)}</dd></div>

@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 17.08s
+     Running tests/machine_usage.rs (/home/cno.guest/hearth-target/release/deps/machine_usage-c6abccbdaceaf7eb)
+
+running 1 test
+test a_machine_keeps_its_newest_forty_readings ... FAILED
+
+failures:
+
+---- a_machine_keeps_its_newest_forty_readings stdout ----
+
+thread 'a_machine_keeps_its_newest_forty_readings' (30506) panicked at crates/hearth-control/tests/machine_usage.rs:103:5:
+assertion `left == right` failed
+  left: 45
+ right: 40
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_machine_keeps_its_newest_forty_readings
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p hearth-control --test machine_usage`

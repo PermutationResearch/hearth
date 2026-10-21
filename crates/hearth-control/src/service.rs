@@ -27,6 +27,11 @@ use crate::sshca::{SshCa, VALID_AFTER_SECS, VALID_BEFORE_SECS, validate_user_key
 use crate::{Error, Result};
 
 mod templates;
+mod usage;
+
+pub use usage::{
+    MachineUsage, RECENT as USAGE_RECENT, Reading, Sampled, cpu_permille, skew, with_reading,
+};
 
 pub(crate) use templates::TemplateHost;
 
@@ -40,6 +45,8 @@ pub struct Control<R: HostRpc> {
     instance: String,
     guest_route: crate::config::GuestRoute,
     prices: crate::billing::Prices,
+    /// How often machine usage is sampled ([`Control::sample_usage`]).
+    usage_every: std::time::Duration,
 }
 
 /// Open tunnels per machine, and one lock per machine that serializes waking
@@ -341,6 +348,7 @@ impl<R: HostRpc> Control<R> {
             instance: format!("control-{}", Uuid::new_v4().simple()),
             guest_route: crate::config::GuestRoute::Direct,
             prices: crate::billing::Prices::default(),
+            usage_every: std::time::Duration::from_secs(15),
         }
     }
 
@@ -427,6 +435,13 @@ impl<R: HostRpc> Control<R> {
     /// (`[placement]` in the config).
     pub fn with_placement(mut self, policy: Policy) -> Self {
         self.placement = policy;
+        self
+    }
+
+    /// How often machine usage is sampled; a sample older than three
+    /// intervals is shown as none.
+    pub fn with_usage_interval(mut self, every: std::time::Duration) -> Self {
+        self.usage_every = every;
         self
     }
 

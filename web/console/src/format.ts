@@ -37,6 +37,25 @@ export function memory(mib: number): string {
   return mib % 1024 === 0 ? `${mib / 1024} GiB` : `${mib} MiB`;
 }
 
+/** Bytes in the host's binary units: "612 MiB", "4.1 GiB". */
+export function bytes(n: number): string {
+  const units = ["B", "KiB", "MiB", "GiB", "TiB"];
+  let value = n;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  // One decimal below 10, as "4.1 GiB"; whole numbers above.
+  const shown = value < 10 && unit > 0 ? Math.round(value * 10) / 10 : Math.round(value);
+  return `${shown} ${units[unit]}`;
+}
+
+/** A CPU share: "0.4%", "7.5%", "62%". */
+export function percent(p: number): string {
+  return p < 10 ? `${Math.round(p * 10) / 10}%` : `${Math.round(p)}%`;
+}
+
 export function size(m: Pick<Machine, "vcpus" | "mem_mib" | "disk_gib">): string {
   return `${m.vcpus} vCPU · ${memory(m.mem_mib)} · ${m.disk_gib} GiB disk`;
 }
