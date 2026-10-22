@@ -218,6 +218,14 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             "/api/v1/teams/{team}/notes/{id}",
             delete(remove_team_note::<R, P>),
         )
+        .route(
+            "/api/v1/teams/{team}/skills",
+            get(team_skills::<R, P>).post(add_skill_draft::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/skills/{id}/{verb}",
+            post(move_skill::<R, P>),
+        )
         .route("/api/v1/images", get(images::<R, P>))
         .route(
             "/api/v1/teams/{team}/templates",
@@ -2942,6 +2950,48 @@ async fn revoke_warfare_key<R: HostRpc, P: IdentityProvider>(
 #[serde(deny_unknown_fields)]
 struct NoteBody {
     text: String,
+}
+
+/// A team's skills (docs/plans/skills.md).
+async fn team_skills<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(app.control.team_skills(&who, &team).await?))
+}
+
+async fn add_skill_draft<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+    Json(draft): Json<crate::skills::Draft>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let made = app.control.add_skill_draft(&who, &team, &draft).await?;
+    Ok((StatusCode::CREATED, Json(made)))
+}
+
+/// `publish` (on the run the eval gate finds for this version) or `retire`.
+async fn move_skill<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, id, verb)): Path<(String, uuid::Uuid, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let view = match verb.as_str() {
+        "publish" => {
+            let check = app
+                .threads
+                .skill_check(&app.control, &who, &team, id)
+                .await?;
+            app.control.publish_skill(&who, &team, id, &check).await?
+        }
+        "retire" => app.control.retire_skill(&who, &team, id).await?,
+        _ => return Err(Error::NotFound(format!("no skill action {verb}")).into()),
+    };
+    Ok(Json(view))
 }
 
 async fn team_notes<R: HostRpc, P: IdentityProvider>(

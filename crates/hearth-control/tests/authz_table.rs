@@ -28,14 +28,14 @@ fn every_subject_against_every_action() {
     // RefreshChanges RemoveWorktree
     // CreateRoutine UpdateRoutine RemoveRoutine RunRoutine
     // CreateTeammate UpdateTeammate RemoveTeammate AskTeammate ManageCapacity
-    // RepairMemory ManageTemplates ManageNotes
-    let rows: Vec<(&str, Subject, [Decision; 39])> = vec![
+    // RepairMemory ManageTemplates ManageNotes DraftSkill ManageSkills
+    let rows: Vec<(&str, Subject, [Decision; 41])> = vec![
         (
             "stranger",
             subject(None, None),
             [
                 D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D,
-                D, D, D, D, D, D, D, D, D, D, D,
+                D, D, D, D, D, D, D, D, D, D, D, D, D,
             ],
         ),
         (
@@ -43,7 +43,7 @@ fn every_subject_against_every_action() {
             subject(None, Some(M::Owner)),
             [
                 D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D,
-                D, D, D, D, D, D, D, D, D, D, D,
+                D, D, D, D, D, D, D, D, D, D, D, D, D,
             ],
         ),
         (
@@ -51,7 +51,7 @@ fn every_subject_against_every_action() {
             subject(Some(T::Member), None),
             [
                 D, D, A, D, D, A, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, A, D, D, D, D, D,
-                D, D, D, D, D, D, D, D, D, D, D,
+                D, D, D, D, D, D, D, D, D, D, D, A, D,
             ],
         ),
         (
@@ -59,7 +59,7 @@ fn every_subject_against_every_action() {
             subject(Some(T::Member), Some(M::Viewer)),
             [
                 D, D, A, D, D, A, A, D, D, D, D, D, D, D, D, A, D, D, D, D, D, D, A, D, D, D, D, D,
-                D, D, D, D, D, D, D, D, D, D, D,
+                D, D, D, D, D, D, D, D, D, D, D, A, D,
             ],
         ),
         (
@@ -67,7 +67,7 @@ fn every_subject_against_every_action() {
             subject(Some(T::Member), Some(M::Editor)),
             [
                 D, D, A, D, D, A, A, A, A, A, D, D, D, D, D, A, A, A, A, A, A, A, A, D, A, A, A, A,
-                A, A, A, A, A, A, A, D, D, D, D,
+                A, A, A, A, A, A, A, D, D, D, D, A, D,
             ],
         ),
         (
@@ -75,7 +75,7 @@ fn every_subject_against_every_action() {
             subject(Some(T::Member), Some(M::Owner)),
             [
                 D, D, A, D, D, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, D, A, A, A, A,
-                A, A, A, A, A, A, A, D, D, D, D,
+                A, A, A, A, A, A, A, D, D, D, D, A, D,
             ],
         ),
         // Being a team admin or owner is no machine role: they see machines and
@@ -86,7 +86,7 @@ fn every_subject_against_every_action() {
             subject(Some(T::Admin), None),
             [
                 D, D, A, A, A, A, A, D, D, D, D, D, A, D, D, D, D, D, D, D, D, D, A, A, D, D, D, D,
-                D, D, D, D, D, D, D, D, D, D, A,
+                D, D, D, D, D, D, D, D, D, D, A, A, A,
             ],
         ),
         (
@@ -94,7 +94,7 @@ fn every_subject_against_every_action() {
             subject(Some(T::Owner), None),
             [
                 D, D, A, A, A, A, A, D, D, D, D, D, A, D, D, D, D, D, D, D, D, D, A, A, D, D, D, D,
-                D, D, D, D, D, D, D, D, D, D, A,
+                D, D, D, D, D, D, D, D, D, D, A, A, A,
             ],
         ),
         (
@@ -102,7 +102,7 @@ fn every_subject_against_every_action() {
             subject(Some(T::Admin), Some(M::Editor)),
             [
                 D, D, A, A, A, A, A, A, A, A, D, D, A, D, D, A, A, A, A, A, A, A, A, A, A, A, A, A,
-                A, A, A, A, A, A, A, D, D, D, A,
+                A, A, A, A, A, A, A, D, D, D, A, A, A,
             ],
         ),
         (
@@ -110,7 +110,7 @@ fn every_subject_against_every_action() {
             subject(Some(T::Owner), Some(M::Owner)),
             [
                 D, D, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A,
-                A, A, A, A, A, A, A, D, D, D, A,
+                A, A, A, A, A, A, A, D, D, D, A, A, A,
             ],
         ),
         (
@@ -121,7 +121,7 @@ fn every_subject_against_every_action() {
             },
             [
                 A, A, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D,
-                D, D, D, D, D, D, D, A, D, A, D,
+                D, D, D, D, D, D, D, A, D, A, D, D, D,
             ],
         ),
         (
@@ -133,7 +133,7 @@ fn every_subject_against_every_action() {
             },
             [
                 A, A, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D,
-                D, D, D, D, D, D, D, A, D, A, D,
+                D, D, D, D, D, D, D, A, D, A, D, D, D,
             ],
         ),
         (
@@ -144,7 +144,7 @@ fn every_subject_against_every_action() {
             },
             [
                 A, A, D, A, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D, D,
-                D, D, D, D, D, D, D, A, A, A, D,
+                D, D, D, D, D, D, D, A, A, A, D, D, D,
             ],
         ),
     ];
@@ -189,6 +189,8 @@ fn every_subject_against_every_action() {
         RepairMemory,
         ManageTemplates,
         ManageNotes,
+        DraftSkill,
+        ManageSkills,
     ];
     assert_eq!(
         actions.len(),

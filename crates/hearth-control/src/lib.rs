@@ -53,6 +53,7 @@ pub mod renders;
 pub mod schedule;
 pub mod secret;
 pub mod service;
+pub mod skills;
 pub mod sshca;
 pub mod sshexec;
 pub mod tasks;

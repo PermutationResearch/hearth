@@ -27,6 +27,7 @@ use crate::sshca::{SshCa, VALID_AFTER_SECS, VALID_BEFORE_SECS, validate_user_key
 use crate::{Error, Result};
 
 mod notes;
+mod skills;
 mod templates;
 mod usage;
 

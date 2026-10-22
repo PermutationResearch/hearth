@@ -76,6 +76,35 @@ export interface NotesListing {
   proposals: NoteProposal[];
 }
 
+/** One version of a team skill (docs/plans/skills.md). */
+export interface SkillVersion {
+  id: string;
+  name: string;
+  version: number;
+  description: string;
+  body: string;
+  state: "draft" | "published" | "retired";
+  created_at_unix: number;
+  created_by: string | null;
+  /** The passing `improve` run it was published on. */
+  eval_run: string | null;
+  published_at_unix: number | null;
+  published_by: string | null;
+  retired_at_unix: number | null;
+}
+
+/** A team's skills, newest version first within each name, and how much of
+ * the index new threads are given they fill. */
+export interface SkillsListing {
+  skills: SkillVersion[];
+  index_cap: number;
+  index_used: number;
+  /** Published skills left out of the index because it is full. */
+  index_omitted: number;
+  /** Whether the caller may publish and retire (team admins and owners). */
+  can_manage: boolean;
+}
+
 /** A team's private image template: a host-built image only its members use. */
 export interface Template {
   id: string;

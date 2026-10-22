@@ -82,10 +82,15 @@ pub enum Action {
     /// Add or remove the team's curated notes (docs/plans/notes.md), which
     /// every new thread of the team starts with.
     ManageNotes,
+    /// Write a draft of a team skill (docs/plans/skills.md): any member may.
+    DraftSkill,
+    /// Publish or retire a team skill version, which every new thread of the
+    /// team is offered once published.
+    ManageSkills,
 }
 
 impl Action {
-    pub const ALL: [Action; 39] = [
+    pub const ALL: [Action; 41] = [
         Action::CreateTeam,
         Action::EnrollHost,
         Action::ViewTeam,
@@ -125,6 +130,8 @@ impl Action {
         Action::RepairMemory,
         Action::ManageTemplates,
         Action::ManageNotes,
+        Action::DraftSkill,
+        Action::ManageSkills,
     ];
 
     pub fn name(self) -> &'static str {
@@ -168,6 +175,8 @@ impl Action {
             Action::RepairMemory => "thread.memory_repair",
             Action::ManageTemplates => "image.template",
             Action::ManageNotes => "team.notes",
+            Action::DraftSkill => "skill.draft",
+            Action::ManageSkills => "skill.manage",
         }
     }
 }
@@ -202,7 +211,11 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         // The local admin may add the first members to a team it created.
         Action::ManageMembers => subject.local_admin || team_admin(subject),
         Action::ViewTeam => subject.team_role.is_some(),
-        Action::ViewAudit | Action::ResolvePapercut | Action::ManageNotes => team_admin(subject),
+        Action::ViewAudit
+        | Action::ResolvePapercut
+        | Action::ManageNotes
+        | Action::ManageSkills => team_admin(subject),
+        Action::DraftSkill => subject.team_role.is_some(),
         Action::ViewPapercuts => subject.team_role.is_some(),
         Action::CreateMachine => subject.team_role.is_some(),
         // Admins see a machine's record so they can grant on it; its threads

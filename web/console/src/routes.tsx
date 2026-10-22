@@ -8,6 +8,7 @@ import { MachineThreads } from "./pages/MachineThreads";
 import { MachinesList } from "./pages/MachinesList";
 import { NotFound } from "./pages/NotFound";
 import { MyNotes, TeamNotes } from "./pages/Notes";
+import { TeamSkills } from "./pages/Skills";
 import { Overview } from "./pages/Overview";
 import { Papercuts } from "./pages/Papercuts";
 import { Redaction } from "./pages/Redaction";
@@ -47,6 +48,7 @@ export const routes: RouteObject[] = [
       { path: "usage", element: <UsagePage /> },
       { path: "teammates/:team", element: <Teammates /> },
       { path: "notes/:team", element: <TeamNotes /> },
+      { path: "skills/:team", element: <TeamSkills /> },
       { path: "teammates/:team/:handle", element: <TeammatePage /> },
       { path: "papercuts/:team", element: <Papercuts /> },
       { path: "teams/:team", element: <Team /> },
@@ -80,6 +82,7 @@ export const nav: { label: string; to: (team: string) => string; show: (c: NavCo
   { label: "Machines", to: (team) => `/machines/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Teammates", to: (team) => `/teammates/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Notes", to: (team) => `/notes/${encodeURIComponent(team)}`, show: (c) => !!c.team },
+  { label: "Skills", to: (team) => `/skills/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Teams", to: (team) => `/teams/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Papercuts", to: (team) => `/papercuts/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Audit", to: (team) => `/audit/${encodeURIComponent(team)}`, show: (c) => !!c.team && isTeamAdmin(c.teamRole) },
@@ -93,7 +96,7 @@ export const accountNav: { label: string; to: string }[] = [
   { label: "Your notes", to: "/account/notes" },
 ];
 
-const TEAM_SECTIONS = ["machines", "teams", "audit", "papercuts", "teammates", "notes"];
+const TEAM_SECTIONS = ["machines", "teams", "audit", "papercuts", "teammates", "notes", "skills"];
 
 /** Where the team switcher goes: the same section for the other team (a
  * machine's page becomes that team's machine list); from a thread, the

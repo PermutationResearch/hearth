@@ -403,6 +403,11 @@ pub struct Configuration {
     /// judged before it is added (docs/plans/notes.md, the eval gate).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub team_note: Option<String>,
+    /// One more skill in every case's index, with its body for a case that
+    /// loads it: how a skill version is judged before it is published
+    /// (docs/plans/skills.md, the gate).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill: Option<crate::skills::Draft>,
 }
 
 /// The digest of what shapes a model call besides the thread: the system
@@ -412,16 +417,18 @@ pub fn configuration_digest(
     view_doc: &str,
     tools: &[hearth_agent_tools::ToolDefinition],
 ) -> String {
-    configuration_digest_with(system, view_doc, tools, None)
+    configuration_digest_with(system, view_doc, tools, None, None)
 }
 
-/// [`configuration_digest`], and a team note added to every case's notes
-/// when there is one. Without one it is the same digest.
+/// [`configuration_digest`], and a team note added to every case's notes, or
+/// a skill added to every case's index, when there is one. Without either it
+/// is the same digest.
 pub fn configuration_digest_with(
     system: &str,
     view_doc: &str,
     tools: &[hearth_agent_tools::ToolDefinition],
     team_note: Option<&str>,
+    skill: Option<&crate::skills::Draft>,
 ) -> String {
     let mut hash = Sha256::new();
     let mut part = |bytes: &[u8]| {
@@ -438,6 +445,12 @@ pub fn configuration_digest_with(
     if let Some(note) = team_note {
         part(b"team_note");
         part(note.as_bytes());
+    }
+    if let Some(skill) = skill {
+        part(b"skill");
+        part(skill.name.as_bytes());
+        part(skill.description.as_bytes());
+        part(skill.body.as_bytes());
     }
     format!("sha256:{}", hex(&hash.finalize()))
 }

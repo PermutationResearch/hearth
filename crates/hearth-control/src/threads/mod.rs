@@ -690,6 +690,17 @@ impl Threads {
         specs
     }
 
+    /// The tools one thread is offered: [`Self::specs`], and `skill` when its
+    /// frozen block holds a skill index. A thread without skills is offered
+    /// exactly what it was before skills existed.
+    fn specs_for(&self, thread: &Thread) -> Vec<Spec> {
+        let mut specs = self.specs();
+        if crate::skills::has_index(thread.notes.as_deref()) {
+            specs.push(tools::skill_spec());
+        }
+        specs
+    }
+
     // ---- requests ---------------------------------------------------------
 
     pub async fn create<R: HostRpc>(
@@ -883,17 +894,41 @@ impl Threads {
         {
             return Err(Error::Conflict(format!("thread {} already exists", row.id)));
         }
-        // A subagent works on its parent's task with its parent's notes;
-        // every other thread gets the notes as they are now.
-        let notes = match row.parent {
-            Some(parent) => tx
-                .query_opt(
-                    "SELECT text FROM thread_notes WHERE thread_id = $1",
-                    &[&parent],
-                )
-                .await?
-                .map(|r| r.get::<_, String>(0)),
-            None => crate::notes::block(&*tx, row.team, row.started_by).await?,
+        // A subagent works on its parent's task with its parent's notes and
+        // skill index; every other thread gets them as they are now. The
+        // index follows the notes in the same frozen block, and
+        // `thread_skills` names the versions it lists.
+        let (notes, skill_ids): (Option<String>, Vec<Uuid>) = match row.parent {
+            Some(parent) => {
+                let notes = tx
+                    .query_opt(
+                        "SELECT text FROM thread_notes WHERE thread_id = $1",
+                        &[&parent],
+                    )
+                    .await?
+                    .map(|r| r.get::<_, String>(0));
+                let ids = tx
+                    .query(
+                        "SELECT skill_id FROM thread_skills WHERE thread_id = $1",
+                        &[&parent],
+                    )
+                    .await?
+                    .iter()
+                    .map(|r| r.get(0))
+                    .collect();
+                (notes, ids)
+            }
+            None => {
+                let notes = crate::notes::block(&*tx, row.team, row.started_by).await?;
+                match crate::skills::render_index(&crate::skills::published(&*tx, row.team).await?)
+                {
+                    Some((index, ids)) => (
+                        Some(crate::skills::with_index(notes.as_deref(), &index)),
+                        ids,
+                    ),
+                    None => (notes, Vec::new()),
+                }
+            }
         };
         tx.execute(
             "INSERT INTO threads (id, team_id, machine_id, started_by, title, model, token_budget,
@@ -935,6 +970,13 @@ impl Threads {
             tx.execute(
                 "INSERT INTO thread_notes (thread_id, text) VALUES ($1, $2)",
                 &[&row.id, notes],
+            )
+            .await?;
+        }
+        for skill in &skill_ids {
+            tx.execute(
+                "INSERT INTO thread_skills (thread_id, skill_id) VALUES ($1, $2)",
+                &[&row.id, skill],
             )
             .await?;
         }

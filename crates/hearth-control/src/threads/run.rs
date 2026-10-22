@@ -72,7 +72,7 @@ impl Threads {
         // The memory does not change during a run, so this is the view the
         // run started with, byte for byte.
         let (view, view_blocks) = render_blocks(&tree)?;
-        let specs = self.specs();
+        let specs = self.specs_for(&thread);
         let definitions = tools::definitions(&specs);
         // Failed model calls in a row that were safe to retry.
         let mut retries = 0u32;
@@ -359,7 +359,7 @@ impl Threads {
         call: i64,
         reply: crate::models::Reply,
     ) -> Result<()> {
-        let specs = self.specs();
+        let specs = self.specs_for(thread);
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
         lock(&*tx, thread.id).await?;

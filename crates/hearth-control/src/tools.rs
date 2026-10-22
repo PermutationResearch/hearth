@@ -333,6 +333,28 @@ impl Outcome {
     }
 }
 
+/// The `skill` tool (docs/plans/skills.md, phase 2). It is offered only to
+/// a thread whose frozen block holds a skill index, so it is not one of
+/// [`builtin`]'s tools and the code's configuration digest leaves it out.
+pub fn skill_spec() -> Spec {
+    Spec {
+        name: "skill",
+        description: "Load the procedure one of your team's skills describes, by its name in the skill index your notes end with. Load a skill when its task comes up, then follow it.",
+        parameters: json!({
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "minLength": 1, "maxLength": 64}
+            },
+            "required": ["name"],
+            "additionalProperties": false
+        }),
+        class: Class::Inside,
+        changes: false,
+        machine: false,
+        replay: Replay::Safe,
+    }
+}
+
 pub fn builtin() -> Vec<Spec> {
     vec![
         Spec {

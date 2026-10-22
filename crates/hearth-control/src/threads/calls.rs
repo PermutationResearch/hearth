@@ -732,6 +732,12 @@ impl Threads {
                     let client = self.inner.pool.get().await?;
                     super::search::run(&**client, thread, arguments).await
                 }
+                "skill" => {
+                    let name = crate::skills::requested_name(arguments);
+                    let client = self.inner.pool.get().await?;
+                    let body = crate::skills::thread_body(&**client, thread.id, name).await?;
+                    Ok(crate::skills::tool_output(name, body.as_deref()))
+                }
                 "date" => {
                     let Some(id) = arguments.get("id").and_then(Value::as_u64) else {
                         return Ok(Outcome::error("date needs an integer `id`"));

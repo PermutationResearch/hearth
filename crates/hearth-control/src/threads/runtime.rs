@@ -172,7 +172,7 @@ impl Threads {
                 }))], None).await?;
             }
         }
-        let specs = self.specs();
+        let specs = self.specs_for(thread);
         let mut cursor = 0;
         while let Some(step) = program.next_step(cursor) {
             if let Some(ending) = self.runtime_gate(thread, cancelled).await? {

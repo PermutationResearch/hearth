@@ -130,7 +130,7 @@ impl Threads {
         );
         Ok(Rebuilt {
             messages,
-            tools: tools::definitions(&self.specs()),
+            tools: tools::definitions(&self.specs_for(&thread)),
             view_exact,
             redacted,
             same_profile: profile

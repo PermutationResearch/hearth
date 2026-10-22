@@ -17,6 +17,8 @@ import type {
   Me,
   Member,
   NotesListing,
+  SkillsListing,
+  SkillVersion,
   NativePermission,
   Papercut,
   ProviderInfo,
@@ -75,6 +77,7 @@ export const keys = {
   redactionRun: (id: string) => ["redaction", "run", id] as const,
   teamNotes: (team: string) => ["notes", team] as const,
   myNotes: ["notes", "mine"] as const,
+  skills: (team: string) => ["skills", team] as const,
 };
 
 /** The audit endpoint for one page: filters left out when empty, `before`
@@ -355,6 +358,34 @@ export function useNoteActions(team?: string) {
       mutationFn: ({ id, verb, text }: { id: number; verb: "accept" | "decline"; text?: string }) =>
         api.post<NotesListing>(`${base}/proposals/${id}/${verb}`, text === undefined ? {} : { text }),
       onSettled: () => Promise.all([settle(), qc.invalidateQueries({ queryKey: ["inbox"] })]),
+    }),
+  };
+}
+
+// ---- skills (docs/plans/skills.md) -----------------------------------------
+
+export function useTeamSkills(team: string) {
+  return useQuery({
+    queryKey: keys.skills(team),
+    queryFn: () => api.get<SkillsListing>(`/api/v1/teams/${p(team)}/skills`),
+  });
+}
+
+export function useSkillActions(team: string) {
+  const qc = useQueryClient();
+  const base = `/api/v1/teams/${p(team)}/skills`;
+  const settle = () => qc.invalidateQueries({ queryKey: keys.skills(team) });
+  return {
+    draft: useMutation({
+      mutationFn: (d: { name: string; description: string; body: string }) =>
+        api.post<Pick<SkillVersion, "id" | "name" | "version" | "state">>(base, d),
+      onSettled: settle,
+    }),
+    /** Publish (on the passing run the server finds for this version) or retire. */
+    move: useMutation({
+      mutationFn: ({ id, verb }: { id: string; verb: "publish" | "retire" }) =>
+        api.post<SkillsListing>(`${base}/${p(id)}/${verb}`, {}),
+      onSettled: settle,
     }),
   };
 }

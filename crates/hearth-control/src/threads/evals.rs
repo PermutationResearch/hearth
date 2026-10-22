@@ -282,10 +282,7 @@ fn arm_request(
     if arm != Arm::Candidate {
         return (rebuilt.messages.clone(), rebuilt.tools.clone());
     }
-    let notes = match &config.team_note {
-        Some(note) => Some(crate::notes::with_team_entry(thread.notes.as_deref(), note)),
-        None => thread.notes.clone(),
-    };
+    let notes = arm_block(thread, arm, config);
     let mut messages = rebuilt.messages.clone();
     messages[0] = ChatMessage::text(
         ChatRole::System,
@@ -295,7 +292,128 @@ fn arm_request(
             notes.as_deref(),
         ),
     );
-    (messages, configured_tools(&rebuilt.tools, config))
+    let mut tools = configured_tools(&rebuilt.tools, config);
+    if config.skill.is_some() && !tools.iter().any(|t| t.name == "skill") {
+        tools.extend(tools::definitions(&[tools::skill_spec()]));
+    }
+    (messages, tools)
+}
+
+/// The frozen block one arm sends: the thread's own for the baseline and the
+/// replica; for the candidate, with its team note and its skill.
+fn arm_block(thread: &Thread, arm: Arm, config: &Configuration) -> Option<String> {
+    if arm != Arm::Candidate {
+        return thread.notes.clone();
+    }
+    let notes = match &config.team_note {
+        Some(note) => Some(crate::notes::with_team_entry(thread.notes.as_deref(), note)),
+        None => thread.notes.clone(),
+    };
+    match &config.skill {
+        Some(skill) => Some(crate::skills::with_candidate(
+            notes.as_deref(),
+            &skill.name,
+            &skill.description,
+        )),
+        None => notes,
+    }
+}
+
+/// The skill a reply loads, when it loads one the arm's own index lists: its
+/// only tool call is `skill`, in a request that offers the tool. Any other
+/// reply, a second load included, is graded as it stands.
+fn loaded_skill(
+    tools: &[ToolDefinition],
+    index: &[String],
+    reply: &crate::models::Reply,
+) -> Option<(hearth_agent_transport::ProviderToolCall, String)> {
+    if !tools.iter().any(|t| t.name == "skill") {
+        return None;
+    }
+    let [call] = reply.tool_calls.as_slice() else {
+        return None;
+    };
+    if call.name != "skill" {
+        return None;
+    }
+    let arguments: Value = serde_json::from_str(&call.arguments).ok()?;
+    let name = crate::skills::requested_name(&arguments).to_owned();
+    index.contains(&name).then(|| (call.clone(), name))
+}
+
+/// The request a reply loading `name` would lead to, for the budget
+/// estimate: the same construction as [`after_load`].
+fn load_request(messages: &[ChatMessage], name: &str, body: &str) -> Vec<ChatMessage> {
+    let call = hearth_agent_transport::ProviderToolCall {
+        id: "estimate".into(),
+        name: "skill".into(),
+        arguments: json!({"name": name}).to_string(),
+    };
+    let reply = crate::models::Reply {
+        text: String::new(),
+        tool_calls: vec![call.clone()],
+        usage: crate::models::Usage::default(),
+        truncated: false,
+        stop: None,
+        reasoning: Vec::new(),
+    };
+    after_load(
+        messages,
+        &reply,
+        &call,
+        &crate::skills::tool_output(name, Some(body)),
+    )
+}
+
+/// One eval model call as an arm asks it: the request and the idempotency
+/// key its attempts extend.
+struct Ask<'a> {
+    messages: &'a [ChatMessage],
+    tools: &'a [ToolDefinition],
+    key: String,
+}
+
+/// The request after a reply that loaded a skill: the first request, the
+/// assistant's call and the `skill` tool's own output, made the way a thread
+/// makes them from its journal (`run_messages`), so the arm is graded on the
+/// request a thread would send.
+fn after_load(
+    messages: &[ChatMessage],
+    reply: &crate::models::Reply,
+    call: &hearth_agent_transport::ProviderToolCall,
+    outcome: &crate::tools::Outcome,
+) -> Vec<ChatMessage> {
+    let event = |seq: i64, kind: &str, payload: Value| super::StoredEvent {
+        seq,
+        at_unix: 0,
+        actor_kind: "system".into(),
+        actor_user: None,
+        kind: kind.into(),
+        payload,
+        machine_seq: seq,
+    };
+    let assistant = event(
+        1,
+        "assistant.message",
+        json!({
+            "text": reply.text,
+            "tool_calls": reply.tool_calls.iter().map(|c| json!({
+                "id": c.id, "name": c.name, "arguments": c.arguments,
+            })).collect::<Vec<_>>(),
+        }),
+    );
+    let result = event(
+        2,
+        "tool.result",
+        json!({"call_id": call.id, "is_error": outcome.is_error, "output": outcome.text}),
+    );
+    let mut state = HashMap::new();
+    if !reply.reasoning.is_empty() {
+        state.insert(1, reply.reasoning.clone());
+    }
+    let mut follow = messages.to_vec();
+    follow.extend(super::run::run_messages(&[assistant, result], &state));
+    follow
 }
 
 fn configuration_digest(tools: &[ToolDefinition], config: &Configuration) -> String {
@@ -304,6 +422,7 @@ fn configuration_digest(tools: &[ToolDefinition], config: &Configuration) -> Str
         config.view_doc.as_deref().unwrap_or(prompts::VIEW_DOC),
         &configured_tools(tools, config),
         config.team_note.as_deref(),
+        config.skill.as_ref(),
     )
 }
 
@@ -614,6 +733,15 @@ impl Threads {
                     .into(),
             ));
         }
+        if let Some(skill) = &new.candidate.skill
+            && crate::skills::check_draft(&skill.name, &skill.description, &skill.body)? != *skill
+        {
+            return Err(Error::Invalid(
+                "a candidate's skill is written as it would be stored: its description trimmed, \
+                 its body without trailing space"
+                    .into(),
+            ));
+        }
         let client = self.inner.pool.get().await?;
         let row = suite_row(&**client, team_row.id, suite, false).await?;
         let cases = client
@@ -649,6 +777,25 @@ impl Threads {
             for arm in Arm::ALL {
                 let (messages, tools) = arm_request(&thread, &rebuilt, arm, &new.candidate);
                 estimate += request_estimate(&messages, &tools)? + output;
+                // An arm that may load a skill may make a second call: count
+                // it, with the longest body its index could load.
+                if tools.iter().any(|t| t.name == "skill") {
+                    let block = arm_block(&thread, arm, &new.candidate);
+                    let mut longest: Option<(String, String)> = None;
+                    for name in crate::skills::index_names(block.as_deref()) {
+                        if let Some(body) = self
+                            .arm_skill_body(&thread, arm, &new.candidate, &name)
+                            .await?
+                            && longest.as_ref().is_none_or(|(_, b)| body.len() > b.len())
+                        {
+                            longest = Some((name, body));
+                        }
+                    }
+                    if let Some((name, body)) = longest {
+                        let follow = load_request(&messages, &name, &body);
+                        estimate += request_estimate(&follow, &tools)? + output;
+                    }
+                }
             }
         }
         let estimate = estimate * new.repeats as u64;
@@ -840,8 +987,11 @@ impl Threads {
                         "replica" => result.replica += 1,
                         _ => result.candidate += 1,
                     }
-                } else if arm == "candidate"
+                }
+                if arm == "candidate"
                     && let Some(reason) = r.get::<_, Option<String>>(3)
+                    && (r.get::<_, Option<bool>>(2) != Some(true)
+                        || reason.starts_with("skill.loaded:"))
                     && !result.reasons.contains(&reason)
                 {
                     result.reasons.push(reason);
@@ -903,6 +1053,102 @@ impl Threads {
             return Ok(0);
         };
         self.advance_eval_run(control, id, &owner).await
+    }
+
+    /// One eval model call, asked twice at most when the provider fails. Each
+    /// attempt is on the ledger as `eval`. `None` when both failed: the result
+    /// is unjudged and the run may end incomplete, never a candidate failure.
+    async fn eval_call(
+        &self,
+        model: &Model,
+        thread: &Thread,
+        run: &RunRow,
+        owner: &str,
+        ask: Ask<'_>,
+    ) -> Result<(Option<crate::models::Reply>, i64)> {
+        let mut last = None;
+        for attempt in 0..2 {
+            let call = {
+                let client = self.inner.pool.get().await?;
+                ledger::start(
+                    &**client,
+                    CallFor {
+                        thread: thread.id,
+                        team: thread.team_id,
+                        machine: thread.machine_id,
+                        user: run.started_by,
+                        purpose: "eval",
+                        model: &run.model,
+                        owner,
+                    },
+                )
+                .await?
+            };
+            let key = format!("{}:{attempt}", ask.key);
+            let reply = model
+                .converse(ask.messages.to_vec(), ask.tools.to_vec(), &key, &mut |_| {})
+                .await;
+            let client = self.inner.pool.get().await?;
+            match reply {
+                Ok(reply)
+                    if !matches!(
+                        reply.stop,
+                        Some(hearth_agent_transport::OutputStop::Interrupted(_))
+                    ) =>
+                {
+                    ledger::finish(
+                        &**client,
+                        call,
+                        ledger::Outcome::Ok,
+                        Some(&reply.usage),
+                        None,
+                    )
+                    .await?;
+                    return Ok((Some(reply), call));
+                }
+                Ok(reply) => {
+                    ledger::finish(
+                        &**client,
+                        call,
+                        ledger::Outcome::Error,
+                        Some(&reply.usage),
+                        Some("the provider interrupted the call"),
+                    )
+                    .await?;
+                }
+                Err(error) => {
+                    ledger::finish(
+                        &**client,
+                        call,
+                        ledger::Outcome::Error,
+                        None,
+                        Some(&error.message),
+                    )
+                    .await?;
+                }
+            }
+            last = Some(call);
+        }
+        Ok((None, last.expect("two attempts")))
+    }
+
+    /// The body an arm's `skill` load gets: the candidate's own skill in the
+    /// candidate arm, otherwise the version the thread's index named.
+    async fn arm_skill_body(
+        &self,
+        thread: &Thread,
+        arm: Arm,
+        config: &Configuration,
+        name: &str,
+    ) -> Result<Option<String>> {
+        if arm == Arm::Candidate
+            && let Some(skill) = &config.skill
+            && skill.name == name
+        {
+            return Ok(Some(skill.body.clone()));
+        }
+        let client = self.inner.pool.get().await?;
+        crate::skills::thread_body(&**client, thread.id, name).await
     }
 
     async fn advance_eval_run<R: HostRpc>(
@@ -1008,78 +1254,57 @@ impl Threads {
             }
             let (thread, request) = &rebuilt[&case.id];
             let (messages, tools) = arm_request(thread, request, *arm, &run.overrides);
-            let mut verdict: Option<(Option<bool>, Option<String>, i64)> = None;
-            for attempt in 0..2 {
-                let call = {
-                    let client = self.inner.pool.get().await?;
-                    ledger::start(
-                        &**client,
-                        CallFor {
-                            thread: thread.id,
-                            team: thread.team_id,
-                            machine: thread.machine_id,
-                            user: run.started_by,
-                            purpose: "eval",
-                            model: &run.model,
-                            owner,
-                        },
-                    )
-                    .await?
-                };
-                let key = format!(
-                    "eval-{}:{}:{}:{repeat}:{attempt}",
-                    run.id,
-                    case.id,
-                    arm.as_str()
-                );
-                let reply = model
-                    .converse(messages.clone(), tools.clone(), &key, &mut |_| {})
-                    .await;
-                let client = self.inner.pool.get().await?;
-                match reply {
-                    Ok(reply)
-                        if !matches!(
-                            reply.stop,
-                            Some(hearth_agent_transport::OutputStop::Interrupted(_))
-                        ) =>
-                    {
-                        ledger::finish(
-                            &**client,
-                            call,
-                            ledger::Outcome::Ok,
-                            Some(&reply.usage),
-                            None,
-                        )
-                        .await?;
-                        let reason = case.grader.grade(&graded(&reply));
-                        verdict = Some((Some(reason.is_none()), reason, call));
-                        break;
-                    }
-                    Ok(reply) => {
-                        ledger::finish(
-                            &**client,
-                            call,
-                            ledger::Outcome::Error,
-                            Some(&reply.usage),
-                            Some("the provider interrupted the call"),
-                        )
-                        .await?;
-                        verdict = Some((None, Some("provider.error".into()), call));
-                    }
-                    Err(error) => {
-                        ledger::finish(
-                            &**client,
-                            call,
-                            ledger::Outcome::Error,
-                            None,
-                            Some(&error.message),
-                        )
-                        .await?;
-                        verdict = Some((None, Some("provider.error".into()), call));
+            let key = format!("eval-{}:{}:{}:{repeat}", run.id, case.id, arm.as_str());
+            let first = Ask {
+                messages: &messages,
+                tools: &tools,
+                key: key.clone(),
+            };
+            let (reply, call) = self.eval_call(&model, thread, &run, owner, first).await?;
+            let (pass, reason, call) = match reply {
+                None => (None, Some("provider.error".to_owned()), call),
+                Some(reply) => {
+                    let index = crate::skills::index_names(
+                        arm_block(thread, *arm, &run.overrides).as_deref(),
+                    );
+                    match loaded_skill(&tools, &index, &reply) {
+                        None => {
+                            let reason = case.grader.grade(&graded(&reply));
+                            (Some(reason.is_none()), reason, call)
+                        }
+                        // Load, then grade: the arm gets the skill's body from
+                        // the shipped tool's own function, once, and its next
+                        // reply is graded.
+                        Some((load, name)) => {
+                            let body = self
+                                .arm_skill_body(thread, *arm, &run.overrides, &name)
+                                .await?;
+                            let outcome = crate::skills::tool_output(&name, body.as_deref());
+                            let follow = after_load(&messages, &reply, &load, &outcome);
+                            let second = Ask {
+                                messages: &follow,
+                                tools: &tools,
+                                key: format!("{key}:load"),
+                            };
+                            let (reply, call) =
+                                self.eval_call(&model, thread, &run, owner, second).await?;
+                            match reply {
+                                None => (None, Some("provider.error".to_owned()), call),
+                                Some(reply) => {
+                                    let loaded = format!("skill.loaded:{name}");
+                                    let reason = case.grader.grade(&graded(&reply));
+                                    let pass = reason.is_none();
+                                    let reason = match reason {
+                                        Some(why) => format!("{loaded}; {why}"),
+                                        None => loaded,
+                                    };
+                                    (Some(pass), Some(reason), call)
+                                }
+                            }
+                        }
                     }
                 }
-            }
-            let (pass, reason, call) = verdict.expect("two attempts");
+            };
             if pass.is_none() {
                 unjudged += 1;
             }
@@ -1184,6 +1409,107 @@ impl Threads {
     /// candidate adds this text to every case's notes and whose verdict
     /// still holds: the suite's version and cases, the baseline, the model's
     /// binding and the graders unchanged since.
+    /// The eval gate on a skill version (docs/plans/skills.md, the gate): a
+    /// passing `improve` run of one of the team's suites whose candidate adds
+    /// this draft. Unlike a note, a skill is never unevaluated: a team that
+    /// keeps no suite with cases cannot publish one.
+    pub async fn skill_check<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        id: Uuid,
+    ) -> Result<crate::skills::SkillCheck> {
+        // Only those who may publish ask: a member is refused before the gate.
+        let team_row = control.team_for(who, team, Action::ManageSkills).await?;
+        let client = self.inner.pool.get().await?;
+        let (draft, state) = crate::skills::version(&**client, team_row.id, id).await?;
+        if state != "draft" {
+            return Err(Error::Conflict(format!(
+                "only a draft is published; this version is {state}"
+            )));
+        }
+        let tools = tools::definitions(&self.specs());
+        let config = Configuration {
+            skill: Some(draft),
+            ..Configuration::default()
+        };
+        let candidate = configuration_digest(&tools, &config);
+        let baseline = configuration_digest(&tools, &Configuration::default());
+        let suites: Vec<(Uuid, i32)> = client
+            .query(
+                "SELECT s.id, s.version FROM eval_suites s
+                  WHERE s.team_id = $1
+                    AND EXISTS (SELECT 1 FROM eval_cases c
+                                 WHERE c.suite_id = s.id AND c.removed_at IS NULL)
+                  ORDER BY s.name",
+                &[&team_row.id],
+            )
+            .await?
+            .iter()
+            .map(|row| (row.get(0), row.get(1)))
+            .collect();
+        if suites.is_empty() {
+            return Err(Error::Conflict(format!(
+                "team {team} keeps no eval suite with cases, and a skill is published only on a \
+                 passing `improve` run: add cases for the skill's task first"
+            )));
+        }
+        for (suite, version) in &suites {
+            let cases = client
+                .query(
+                    &format!(
+                        "SELECT {CASE_COLUMNS} FROM eval_cases
+                          WHERE suite_id = $1 AND removed_at IS NULL ORDER BY id"
+                    ),
+                    &[suite],
+                )
+                .await?
+                .iter()
+                .map(case_row)
+                .collect::<Result<Vec<_>>>()?;
+            let runs = client
+                .query(
+                    "SELECT id, model, binding FROM eval_runs
+                      WHERE suite_id = $1 AND state = 'passed' AND mode = 'improve'
+                        AND suite_version = $2 AND case_set = $3 AND baseline = $4
+                        AND candidate = $5 AND grader_version = $6
+                      ORDER BY finished_at DESC",
+                    &[
+                        suite,
+                        version,
+                        &case_set_digest(&cases),
+                        &baseline,
+                        &candidate,
+                        &GRADER_VERSION,
+                    ],
+                )
+                .await?;
+            for run in &runs {
+                let model: String = run.get(1);
+                let bound: String = run.get(2);
+                if self
+                    .inner
+                    .models
+                    .get(&model)
+                    .is_some_and(|m| binding(&m) == bound)
+                {
+                    return Ok(crate::skills::SkillCheck {
+                        id,
+                        run: run.get(0),
+                        candidate,
+                    });
+                }
+            }
+        }
+        Err(Error::Conflict(format!(
+            "a skill is published only on a passing `improve` run: \
+             `hearth eval run {team} <suite> --mode improve --budget <tokens> --candidate <file>`, \
+             the file holding {{\"skill\": {{\"name\", \"description\", \"body\"}}}} as this version has them \
+             (candidate {candidate})"
+        )))
+    }
+
     pub async fn team_note_check<R: HostRpc>(
         &self,
         control: &Control<R>,

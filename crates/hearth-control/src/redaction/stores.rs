@@ -214,8 +214,14 @@ pub const STORES: &[Store] = &[
     Store {
         table: "thread_notes",
         key: &[("thread_id", "uuid")],
-        columns: &[text("text", Some(16000))],
+        columns: &[text("text", Some(19500))],
         thread: Some("thread_id"),
+    },
+    Store {
+        table: "skills",
+        key: &[("id", "uuid")],
+        columns: &[text("description", Some(200)), text("body", Some(20000))],
+        thread: None,
     },
     Store {
         table: "loops",
