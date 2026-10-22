@@ -111,7 +111,7 @@ directions:
   - every command journaled.
 - The rules page says so where rules are added.
 
-## Storage (migration 47)
+## Storage (migration 48)
 
 - **`approval_rules`:**
   - `id` (bigserial) and `team_id`;
@@ -246,7 +246,7 @@ directions:
 ## Phases
 
 1. **Rules and their effect:**
-   - migration 47 and the decision function;
+   - migration 48 and the decision function;
    - both matchers;
    - `threads/calls.rs` at the call and again at approval;
    - the API, the CLI and the audit;
