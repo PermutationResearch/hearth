@@ -93,6 +93,27 @@ harden into the default.
   (`staging/qemu-its-off.sh`). Firecracker is not affected.
 - **`/tmp` is RAM-backed on Ubuntu 26.04**, so staging lives in `/var/tmp`.
 
+### After the Mac restarted (2026-10-22)
+
+- **The LaCie took minutes to mount.** The VM was writing to it at the
+  restart, so macOS checked the exFAT volume first. The login agent now waits
+  up to 30 minutes, takes a lock (two overlapping `hdiutil attach` calls failed
+  with "Resource temporarily unavailable"), and retries the attach.
+- **Lima rotates the VM's SSH host keys on every boot.** It gives the VM a new
+  cloud-init instance-id each boot, and cloud-init then regenerated the keys.
+  The control plane pins its host's key, so after the restart every host call
+  failed with "REMOTE HOST IDENTIFICATION HAS CHANGED". Now
+  `/etc/cloud/cloud.cfg.d/99-hearth-keep-host-keys.cfg` sets
+  `ssh_deletekeys: false`. The pin was updated once by hand
+  (`hosts.ssh_host_key`), after checking the new key from the VM's own
+  `/etc/ssh` over Lima's SSH. **Hearth gap:** there is no command to re-pin a
+  host key after a verified rotation.
+- **Machine state after a host restart.** The control plane still listed
+  `dev` as running after its VMM died with the VM. A `stop` through the API
+  reconciled it (`last_stop: crashed`). **Hearth gap:** no reconciler corrects
+  `machines.state` on its own after a host restart (known from the
+  architecture review).
+
 ### Other
 
 - The ChatGPT bridge passed responses on without a `content-type`, so Hearth
