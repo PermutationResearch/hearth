@@ -122,3 +122,7 @@ Leads, not fixes (none was changed here):
 
 The breakdown and the prepared count came from a temporary probe in the run
 test, removed before commit.
+
+Followed up the same day: reaching a machine now makes 25 queries (36
+before) for a running machine and 33 (51) when it wakes it, held by a query
+budget test ([machine-reach-queries](../machine-reach-queries-2026-10-22/README.md)).

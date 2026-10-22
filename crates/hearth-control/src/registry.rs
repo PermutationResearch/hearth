@@ -162,6 +162,82 @@ pub async fn host_by_id(client: &impl GenericClient, id: Uuid) -> Result<Option<
         .map(|row| Host::from_row(&row)))
 }
 
+/// A machine named within a team, with what `user` holds there, read in
+/// one statement: what [`team_by_slug`], [`team_role`], [`machine_by_name`],
+/// [`machine_role`] and [`host_by_id`] would each return.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MachineLookup {
+    pub team: Team,
+    pub team_role: Option<TeamRole>,
+    pub machine: Option<Machine>,
+    pub machine_role: Option<MachineRole>,
+    /// The machine's host; `None` also when there is no machine.
+    pub host: Option<Host>,
+}
+
+/// [`MachineLookup`] for `team/name`, or `None` when there is no such team.
+/// With no `user`, both roles are `None`.
+pub async fn machine_lookup(
+    client: &impl GenericClient,
+    team: &str,
+    name: &str,
+    user: Option<Uuid>,
+) -> Result<Option<MachineLookup>> {
+    // The machine's columns keep their names (Machine::from_row reads by
+    // name); the team's and the host's are renamed apart from them.
+    let machine_columns: Vec<String> = MACHINE_COLUMNS
+        .split(',')
+        .map(|column| format!("m.{}", column.trim()))
+        .collect();
+    let sql = format!(
+        "SELECT t.id AS team_uuid, t.slug AS team_slug, t.name AS team_name,
+                tm.role AS team_role, {}, g.role AS machine_role,
+                h.id AS h_id, h.name AS h_name, h.ssh_user AS h_ssh_user,
+                h.ssh_address AS h_ssh_address, h.ssh_port AS h_ssh_port,
+                h.ssh_host_key AS h_ssh_host_key, h.region AS h_region, h.arch AS h_arch
+           FROM teams t
+           LEFT JOIN team_members tm ON tm.team_id = t.id AND tm.user_id = $3
+           LEFT JOIN machines m ON m.team_id = t.id AND m.name = $2
+           LEFT JOIN machine_grants g ON g.machine_id = m.id AND g.user_id = $3
+           LEFT JOIN hosts h ON h.id = m.host_id
+          WHERE t.slug = $1",
+        machine_columns.join(", ")
+    );
+    let Some(row) = client.query_opt(&sql, &[&team, &name, &user]).await? else {
+        return Ok(None);
+    };
+    let machine = row
+        .get::<_, Option<Uuid>>("id")
+        .map(|_| Machine::from_row(&row));
+    let host = row.get::<_, Option<Uuid>>("h_id").map(|id| Host {
+        id,
+        name: row.get("h_name"),
+        ssh_user: row.get("h_ssh_user"),
+        ssh_address: row.get("h_ssh_address"),
+        ssh_port: row.get("h_ssh_port"),
+        ssh_host_key: row.get("h_ssh_host_key"),
+        region: row.get("h_region"),
+        arch: row.get("h_arch"),
+    });
+    Ok(Some(MachineLookup {
+        team: Team {
+            id: row.get("team_uuid"),
+            slug: row.get("team_slug"),
+            name: row.get("team_name"),
+        },
+        team_role: row
+            .get::<_, Option<String>>("team_role")
+            .as_deref()
+            .map(parse_team_role),
+        machine,
+        machine_role: row
+            .get::<_, Option<String>>("machine_role")
+            .as_deref()
+            .map(parse_machine_role),
+        host,
+    }))
+}
+
 pub async fn host_by_name(client: &impl GenericClient, name: &str) -> Result<Option<Host>> {
     Ok(client
         .query_opt(

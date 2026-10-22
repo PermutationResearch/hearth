@@ -112,20 +112,39 @@ pub fn base_login(email: Option<&str>, id: Uuid) -> String {
 /// transaction: a name lost to a concurrent request is a unique violation,
 /// which would abort the transaction instead of moving on to the next name.
 pub async fn identity(client: &impl GenericClient, user: Uuid) -> Result<(String, i32)> {
+    let (name, uid, _email) = identity_and_email(client, user).await?;
+    Ok((name, uid))
+}
+
+/// [`identity`], and the person's email from the same read.
+pub async fn identity_and_email(
+    client: &impl GenericClient,
+    user: Uuid,
+) -> Result<(String, i32, Option<String>)> {
     let row = client
         .query_one(
             "SELECT unix_name, unix_uid, email FROM users WHERE id = $1",
             &[&user],
         )
         .await?;
-    if let (Some(name), Some(uid)) = (
+    let email: Option<String> = row.get(2);
+    let (name, uid) = match (
         row.get::<_, Option<String>>(0),
         row.get::<_, Option<i32>>(1),
     ) {
-        return Ok((name, uid));
-    }
-    let email: Option<String> = row.get(2);
-    let base = base_login(email.as_deref(), user);
+        (Some(name), Some(uid)) => (name, uid),
+        _ => assign_login(client, user, email.as_deref()).await?,
+    };
+    Ok((name, uid, email))
+}
+
+/// Give a person with no login yet their login and uid ([`identity`]).
+async fn assign_login(
+    client: &impl GenericClient,
+    user: Uuid,
+    email: Option<&str>,
+) -> Result<(String, i32)> {
+    let base = base_login(email, user);
     for n in 1..=1000u32 {
         let candidate = if n == 1 {
             base.clone()
@@ -189,7 +208,8 @@ pub const ALLOWED_SQL: &str = "SELECT tm.user_id FROM team_members tm
 
 /// The accounts a start of this machine writes, assigning identities and
 /// recording a row (sudo off) for anyone new. Locks are recorded after the
-/// host wrote them ([`written`]).
+/// host wrote them ([`written`]). The same few statements however many
+/// people the team has; only a person with no login yet costs more.
 pub async fn for_start(
     client: &impl GenericClient,
     team: Uuid,
@@ -201,24 +221,40 @@ pub async fn for_start(
         .iter()
         .map(|r| r.get(0))
         .collect();
-    let mut out = Vec::new();
-    for user in users {
-        let (name, uid) = identity(client, user).await?;
-        client
-            .execute(
-                "INSERT INTO machine_accounts (machine_id, user_id) VALUES ($1, $2)
-                 ON CONFLICT (machine_id, user_id) DO NOTHING",
-                &[&machine, &user],
-            )
-            .await?;
-        let sudo: bool = client
-            .query_one(
-                "SELECT sudo FROM machine_accounts WHERE machine_id = $1 AND user_id = $2",
-                &[&machine, &user],
-            )
-            .await?
-            .get(0);
-        out.push((user, Account { name, uid, sudo }));
+    client
+        .execute(
+            "INSERT INTO machine_accounts (machine_id, user_id)
+             SELECT $1, u FROM unnest($2::uuid[]) AS u
+             ON CONFLICT (machine_id, user_id) DO NOTHING",
+            &[&machine, &users],
+        )
+        .await?;
+    let rows = client
+        .query(
+            "SELECT a.user_id, u.unix_name, u.unix_uid, u.email, a.sudo
+               FROM machine_accounts a JOIN users u ON u.id = a.user_id
+              WHERE a.machine_id = $1 AND a.user_id = ANY($2)",
+            &[&machine, &users],
+        )
+        .await?;
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows {
+        let user: Uuid = row.get(0);
+        let (name, uid) = match (
+            row.get::<_, Option<String>>(1),
+            row.get::<_, Option<i32>>(2),
+        ) {
+            (Some(name), Some(uid)) => (name, uid),
+            _ => assign_login(client, user, row.get::<_, Option<String>>(3).as_deref()).await?,
+        };
+        out.push((
+            user,
+            Account {
+                name,
+                uid,
+                sudo: row.get(4),
+            },
+        ));
     }
     out.sort_by(|a, b| a.1.name.cmp(&b.1.name));
     Ok(out)

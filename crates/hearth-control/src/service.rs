@@ -1673,7 +1673,7 @@ impl<R: HostRpc> Control<R> {
             .user_id()
             .ok_or_else(|| Error::Denied("only users receive SSH certificates".into()))?;
         let mut client = self.pool.get().await?;
-        let (login, _uid) = people::identity(&**client, user).await?;
+        let (login, _uid, email) = people::identity_and_email(&**client, user).await?;
         // A running machine has the accounts its last start wrote; someone
         // granted since then gets theirs at the next start.
         if machine.state == "running"
@@ -1684,10 +1684,6 @@ impl<R: HostRpc> Control<R> {
             )));
         }
         let principal = people::principal(&machine.host_machine_name, &login);
-        let email: Option<String> = client
-            .query_opt("SELECT email FROM users WHERE id = $1", &[&user])
-            .await?
-            .and_then(|r| r.get(0));
         let serial = random_serial()?;
         let who_text: String = email
             .unwrap_or_else(|| user.to_string())
@@ -2522,7 +2518,18 @@ impl<R: HostRpc> Control<R> {
     async fn require(&self, who: &Principal, action: Action, target: Target) -> Result<()> {
         let client = self.pool.get().await?;
         let subject = self.subject(&**client, who, target).await?;
-        match authorize(&subject, action) {
+        self.decide(who, action, target, &subject).await
+    }
+
+    /// [`Self::require`] for a subject already known.
+    async fn decide(
+        &self,
+        who: &Principal,
+        action: Action,
+        target: Target,
+        subject: &Subject,
+    ) -> Result<()> {
+        match authorize(subject, action) {
             Decision::Allow => Ok(()),
             Decision::Deny => {
                 self.audit(who, action, Outcome::Denied, target, json!({}))
@@ -2723,7 +2730,9 @@ impl<R: HostRpc> Control<R> {
         .await
     }
 
-    /// Resolve a machine and authorize `action` on it.
+    /// Resolve a machine and authorize `action` on it: the checks of
+    /// [`Self::visible_team`] then [`Self::require`], from one lookup
+    /// ([`registry::machine_lookup`]).
     pub(crate) async fn machine_for(
         &self,
         who: &Principal,
@@ -2731,22 +2740,43 @@ impl<R: HostRpc> Control<R> {
         name: &str,
         action: Action,
     ) -> Result<(Machine, Host, Target)> {
-        let team = self.visible_team(who, team_slug).await?;
         let client = self.pool.get().await?;
-        let machine = registry::machine_by_name(&**client, team.id, name).await?;
-        let Some(machine) = machine else {
-            // A member may learn a name is free; everyone else was stopped by
-            // visible_team already.
+        let found = registry::machine_lookup(&**client, team_slug, name, who.user_id()).await?;
+        drop(client);
+        // As visible_team: a user who is not a member gets the same denial
+        // whether or not the team exists.
+        let found = match (who, found) {
+            (Principal::User { .. }, Some(found)) if found.team_role.is_some() => found,
+            (Principal::User { .. }, _) => return Err(denied_team(team_slug)),
+            (Principal::LocalAdmin | Principal::System, Some(found)) => found,
+            (Principal::LocalAdmin | Principal::System, None) => {
+                return Err(Error::NotFound(format!("no team {team_slug}")));
+            }
+        };
+        let Some(machine) = found.machine else {
+            // A member may learn a name is free; everyone else was stopped
+            // above.
             return Err(Error::NotFound(format!("no machine {team_slug}/{name}")));
         };
         let target = Target {
-            team: Some(team.id),
+            team: Some(found.team.id),
             machine: Some(machine.id),
             host: Some(machine.host_id),
         };
-        self.require(who, action, target).await?;
-        let host = registry::host_by_id(&**client, machine.host_id)
-            .await?
+        // As subject(): only a user holds roles.
+        let mut subject = Subject::default();
+        match who {
+            Principal::LocalAdmin => subject.local_admin = true,
+            Principal::System => {}
+            Principal::User { instance_admin, .. } => {
+                subject.instance_admin = *instance_admin;
+                subject.team_role = found.team_role;
+                subject.machine_role = found.machine_role;
+            }
+        }
+        self.decide(who, action, target, &subject).await?;
+        let host = found
+            .host
             .ok_or_else(|| Error::Internal(format!("machine {name} points at a missing host")))?;
         Ok((machine, host, target))
     }

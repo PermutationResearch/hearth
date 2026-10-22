@@ -185,6 +185,63 @@ async fn an_agent_run_is_one_trace_of_model_calls_tool_calls_and_queries() {
     );
 }
 
+/// Queries one reach of a machine may make: authorization, the tunnel's
+/// lease and the host's view of the machine, the certificate, and their
+/// audit rows. The first reach of the run below also wakes the machine.
+const REACH_QUERIES: [usize; 2] = [33, 25];
+
+#[tokio::test]
+async fn reaching_a_machine_stays_within_its_query_budget() {
+    exported();
+    let w = world(
+        vec![
+            Reply::tool("c1", "bash", json!({"command": "printf hi"})),
+            Reply::text("done"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("say hi", json!({})).await;
+    assert_eq!(w.settled(&id).await["state"], "idle");
+    let trace = trace_until(|s| {
+        s.name == "invoke_agent hearth"
+            && attr(s, "gen_ai.conversation.id").as_deref() == Some(id.as_str())
+    })
+    .await;
+    // The tool call's reach (which wakes the machine), then the end-of-run
+    // snapshot's (a running machine).
+    let mut reaches: Vec<_> = trace
+        .iter()
+        .filter(|s| s.name == "hearth.machine.reach")
+        .collect();
+    reaches.sort_by_key(|s| s.start_time);
+    assert_eq!(reaches.len(), 2, "{:#?}", names(&trace));
+    for (reach, budget) in reaches.into_iter().zip(REACH_QUERIES) {
+        // Not counted: the `SET ROLE` a connection the pool opens meanwhile
+        // runs first (as `hearth_app`). It is the pool's, and whether the
+        // pool opens one is up to it.
+        let mut queries: Vec<_> = children(&trace, reach)
+            .into_iter()
+            .filter(|s| is_query(s) && attr(s, "db.operation.name").as_deref() != Some("SET"))
+            .collect();
+        queries.sort_by_key(|q| q.start_time);
+        let listed: Vec<String> = queries
+            .iter()
+            .map(|q| {
+                let text = attr(q, "db.query.text").unwrap_or_default();
+                let text: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
+                format!("{}  {}", q.name, text.chars().take(120).collect::<String>())
+            })
+            .collect();
+        assert!(
+            queries.len() <= budget,
+            "reaching the machine made {} queries (budget {budget}):\n{}",
+            queries.len(),
+            listed.join("\n")
+        );
+    }
+}
+
 #[tokio::test]
 async fn a_query_is_a_span_of_whoever_checked_its_connection_out() {
     exported();

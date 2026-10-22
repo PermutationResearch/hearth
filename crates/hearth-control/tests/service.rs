@@ -138,6 +138,62 @@ async fn outsiders_cannot_tell_a_missing_team_from_a_forbidden_one() {
 }
 
 #[tokio::test]
+async fn a_machine_named_by_team_and_name_keeps_each_refusal() {
+    let w = World::new().await;
+    w.control
+        .create_machine(&w.alice, "acme", &dev("dev"))
+        .await
+        .unwrap();
+    // An outsider: an existing machine and a missing team read the same.
+    let existing = w
+        .control
+        .start_machine(&w.carol, "acme", "dev")
+        .await
+        .unwrap_err();
+    let missing = w
+        .control
+        .start_machine(&w.carol, "nope", "dev")
+        .await
+        .unwrap_err();
+    assert!(matches!(existing, Error::Denied(_)), "{existing}");
+    assert_eq!(
+        existing.message().replace("acme", "X"),
+        missing.message().replace("nope", "X"),
+        "the two denials must read the same"
+    );
+    // A member learns a name is free; the local admin, that a team is.
+    let free = w
+        .control
+        .start_machine(&w.alice, "acme", "nothing")
+        .await
+        .unwrap_err();
+    assert!(matches!(free, Error::NotFound(_)), "{free}");
+    let no_team = w
+        .control
+        .start_machine(&Principal::LocalAdmin, "nope", "dev")
+        .await
+        .unwrap_err();
+    assert!(matches!(no_team, Error::NotFound(_)), "{no_team}");
+    // It sees the team, then holds no role on the machine: refused by
+    // authorization, and audited.
+    let no_role = w
+        .control
+        .start_machine(&Principal::LocalAdmin, "acme", "dev")
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(&no_role, Error::Denied(m) if m.contains("not allowed")),
+        "{no_role}"
+    );
+    assert!(
+        w.audit()
+            .await
+            .contains(&("machine.start".into(), "denied".into(), None))
+    );
+    w.db.drop_db().await;
+}
+
+#[tokio::test]
 async fn leaving_the_team_ends_machine_access_despite_old_grants() {
     let w = World::new().await;
     w.control

@@ -84,5 +84,7 @@ skills teach, so the same reading of spans applies.
   trace context goes out to model providers or hosts.
 - No OpenTelemetry metrics or logs; `/metrics` and stderr are unchanged.
 - No gRPC and no gzip.
-- The performance findings in the verification record are reported, not
-  fixed.
+- Of the performance findings in the verification record, reaching a
+  machine was cut the same day
+  ([machine-reach-queries](../verification/machine-reach-queries-2026-10-22/README.md));
+  the run's journal reloads and per-call prepares are reported, not fixed.
