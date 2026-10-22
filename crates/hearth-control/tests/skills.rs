@@ -611,6 +611,65 @@ async fn the_candidate_loads_its_skill_then_its_next_reply_is_graded() {
 }
 
 #[tokio::test]
+async fn no_call_follows_a_load_once_another_control_plane_holds_the_run() {
+    // The candidate's loading reply streams slowly. While it is out, another
+    // control plane takes the run: the follow-up is never asked, and the
+    // case is left unrecorded for the run's new holder.
+    let judge = judged(
+        &[loads("deploy").slow(300), zooms()],
+        &[Reply::text("done")],
+    );
+    let w = World::new(vec![Reply::text("ok")], judge).await;
+    let t0 = w.thread("a question").await;
+    w.suite("core", t0).await;
+    let at = first_calls(2, 1);
+    let candidate = at.iter().find(|(arm, _)| *arm == Arm::Candidate).unwrap().1;
+    let take = async {
+        let client = w.h.db.connect().await;
+        for _ in 0..500 {
+            if w.judge.requests().len() > candidate {
+                client
+                    .execute(
+                        "UPDATE eval_runs SET lease_owner = 'another',
+                                lease_expires_at = clock_timestamp() + interval '1 hour'",
+                        &[],
+                    )
+                    .await
+                    .unwrap();
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("the candidate was never called");
+    };
+    let ((_, state), ()) = tokio::join!(
+        w.run(
+            "core",
+            skill("deploy", "When you deploy.", "Run make deploy.")
+        ),
+        take
+    );
+    assert_eq!(state, "running", "the run is the other control plane's now");
+    assert_eq!(
+        w.judge.requests().len(),
+        candidate + 1,
+        "no call after the run was taken"
+    );
+    let recorded: i64 =
+        w.h.db
+            .connect()
+            .await
+            .query_one(
+                "SELECT count(*) FROM eval_results WHERE arm = 'candidate'",
+                &[],
+            )
+            .await
+            .unwrap()
+            .get(0);
+    assert_eq!(recorded, 0);
+}
+
+#[tokio::test]
 async fn an_arm_whose_own_index_lists_a_skill_loads_it_too() {
     // Publish `deploy` on suite `boot`; a thread started afterwards has it in
     // its index. On suite `core`, cased on that thread, the baseline loads

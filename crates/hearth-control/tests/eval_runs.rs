@@ -2,7 +2,8 @@
 //! their chain's side and held-out ones stay hidden; a run calls every arm
 //! in turn, records each result as it lands, carries on after another
 //! control plane, and reaches the gate's verdict, which is reused only while
-//! everything it was reached on still holds.
+//! everything it was reached on still holds. A call runs under a lease that
+//! outlasts it, and a reason too long to store is cut to fit.
 //!
 //! Real PostgreSQL, scripted models (one records the threads, one answers
 //! the eval), FakeRpc hosts. No provider is paid.
@@ -71,7 +72,12 @@ impl World {
                     &[
                         model("chat", &urls.0),
                         model("small", &urls.1),
-                        model("judge", &urls.2),
+                        // Longer than a run's lease between results (60 s),
+                        // so a lease that did not cover a call would lapse.
+                        ModelConfig {
+                            timeout_secs: 120,
+                            ..model("judge", &urls.2)
+                        },
                     ],
                     Some("chat"),
                     Some("small"),
@@ -652,6 +658,108 @@ async fn provider_errors_stop_a_run_as_incomplete_never_as_a_worse_candidate() {
     );
     assert_eq!(run.verdict.unwrap().reason.as_deref(), Some("incomplete"));
     assert_eq!(w.judge.requests().len(), 2, "one call, asked twice");
+}
+
+/// One held-out case on a fresh thread and a run started on it, the judge
+/// answering each arm in the runner's order.
+async fn single(judge: impl Fn(Arm) -> Reply) -> (World, Uuid, Principal) {
+    let judge = arm_order(0, 0).into_iter().map(judge).collect();
+    let w = World::new(vec![answers()], judge).await;
+    let alice = w.person("alice").await;
+    let id = w.thread("a question").await;
+    let turn = w.turn(id).await;
+    let threads = &w.h.app.threads;
+    let control = &w.h.app.control;
+    threads
+        .create_eval_suite(control, &alice, "acme", "core")
+        .await
+        .unwrap();
+    w.salt_for("core", &[(id, Split::HeldOut)]).await;
+    threads
+        .add_eval_case(
+            control,
+            &alice,
+            "acme",
+            "core",
+            &case("only", id, turn, false),
+        )
+        .await
+        .unwrap();
+    let run = threads
+        .start_eval_run(
+            control,
+            &alice,
+            "acme",
+            "core",
+            run_of(json!({}), 1, 1_000_000),
+        )
+        .await
+        .unwrap();
+    (w, run.id, alice)
+}
+
+#[tokio::test]
+async fn a_call_runs_under_a_lease_that_outlasts_its_timeout() {
+    // The first call streams slowly. While it is out, the run's lease must
+    // still cover the call's whole timeout, or another control plane could
+    // take the run and ask the same call again.
+    let (w, id, _) = single(|_| answers().slow(300)).await;
+    let watch = async {
+        let client = w.h.db.connect().await;
+        for _ in 0..500 {
+            if !w.judge.requests().is_empty() {
+                return client
+                    .query_one(
+                        "SELECT extract(epoch FROM lease_expires_at - clock_timestamp())::float8
+                           FROM eval_runs WHERE id = $1",
+                        &[&id],
+                    )
+                    .await
+                    .unwrap()
+                    .get::<_, f64>(0);
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("the judge was never called");
+    };
+    let (made, left) = tokio::join!(w.advance(), watch);
+    assert_eq!(made, 3);
+    assert!(
+        left > 120.0,
+        "the lease had {left:.1} s left while a call with a 120 s timeout was out"
+    );
+}
+
+#[tokio::test]
+async fn a_reason_longer_than_a_result_keeps_is_cut_to_fit() {
+    // The candidate calls a tool whose name is longer than a stored reason
+    // may be, and the grader's reason names that tool.
+    let long = "x".repeat(600);
+    let (w, id, alice) = single(|arm| {
+        if arm == Arm::Candidate {
+            Reply::tool("c", &long, json!({}))
+        } else {
+            answers()
+        }
+    })
+    .await;
+    assert_eq!(w.advance().await, 3, "every result is recorded");
+    let run = w.run(&alice, id).await;
+    assert_eq!((run.state.as_str(), run.done), ("failed", 3), "{run:?}");
+    let reason: String =
+        w.h.db
+            .connect()
+            .await
+            .query_one(
+                "SELECT reason FROM eval_results WHERE run_id = $1 AND arm = 'candidate'",
+                &[&id],
+            )
+            .await
+            .unwrap()
+            .get(0);
+    assert_eq!(reason.chars().count(), 500);
+    assert!(reason.starts_with("next_action.called:xxx"), "{reason}");
+    assert!(reason.ends_with('…'), "{reason}");
 }
 
 #[tokio::test]

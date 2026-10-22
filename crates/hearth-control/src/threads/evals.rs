@@ -21,8 +21,12 @@ use crate::eval::{
 };
 use crate::notes::TeamNoteCheck;
 
-/// How long a control plane holds a run between results.
+/// How long a control plane holds a run between results. Before each model
+/// call the lease is extended by the model's whole timeout on top, so it
+/// cannot lapse while a call is out.
 const LEASE_SECS: f64 = 60.0;
+/// The longest reason a result keeps: `eval_results.reason` refuses more.
+const REASON_CHARS: usize = 500;
 /// Results one tick records at most before it lets the run go.
 const CALLS_PER_TICK: usize = 30;
 /// Above this share of a run's calls with no verdict, the run stops.
@@ -418,6 +422,17 @@ fn after_load(
     let mut follow = messages.to_vec();
     follow.extend(super::run::run_messages(&[assistant, result], &state));
     follow
+}
+
+/// `reason` cut to the [`REASON_CHARS`] a stored result keeps: whole
+/// characters, the last one `…` when it was cut.
+fn stored_reason(reason: &str) -> String {
+    if reason.chars().count() <= REASON_CHARS {
+        return reason.to_owned();
+    }
+    let mut cut: String = reason.chars().take(REASON_CHARS - 1).collect();
+    cut.push('…');
+    cut
 }
 
 fn configuration_digest(tools: &[ToolDefinition], config: &Configuration) -> String {
@@ -1059,8 +1074,13 @@ impl Threads {
     }
 
     /// One eval model call, asked twice at most when the provider fails. Each
-    /// attempt is on the ledger as `eval`. `None` when both failed: the result
-    /// is unjudged and the run may end incomplete, never a candidate failure.
+    /// attempt is on the ledger as `eval`. The reply is `None` when both
+    /// failed: the result is unjudged and the run may end incomplete, never a
+    /// candidate failure.
+    ///
+    /// Before each attempt the run's lease is extended to cover it. `None`
+    /// when another control plane holds the run by then, or it was settled:
+    /// no call is made, and nothing is recorded for the case.
     async fn eval_call(
         &self,
         model: &Model,
@@ -1068,9 +1088,13 @@ impl Threads {
         run: &RunRow,
         owner: &str,
         ask: Ask<'_>,
-    ) -> Result<(Option<crate::models::Reply>, i64)> {
+    ) -> Result<Option<(Option<crate::models::Reply>, i64)>> {
         let mut last = None;
+        let cover = model.config.timeout_secs as f64 + LEASE_SECS;
         for attempt in 0..2 {
+            if !self.hold_eval_run(run.id, owner, cover).await? {
+                return Ok(None);
+            }
             let call = {
                 let client = self.inner.pool.get().await?;
                 ledger::start(
@@ -1107,7 +1131,7 @@ impl Threads {
                         None,
                     )
                     .await?;
-                    return Ok((Some(reply), call));
+                    return Ok(Some((Some(reply), call)));
                 }
                 Ok(reply) => {
                     ledger::finish(
@@ -1132,7 +1156,21 @@ impl Threads {
             }
             last = Some(call);
         }
-        Ok((None, last.expect("two attempts")))
+        Ok(Some((None, last.expect("two attempts"))))
+    }
+
+    /// Extend the run's lease by `secs` from now. `false` when this control
+    /// plane no longer holds it: another took it over, or it was settled.
+    async fn hold_eval_run(&self, run: Uuid, owner: &str, secs: f64) -> Result<bool> {
+        let client = self.inner.pool.get().await?;
+        let held = client
+            .execute(
+                "UPDATE eval_runs SET lease_expires_at = clock_timestamp() + make_interval(secs => $3)
+                  WHERE id = $1 AND lease_owner = $2 AND state = 'running'",
+                &[&run, &owner, &secs],
+            )
+            .await?;
+        Ok(held == 1)
     }
 
     /// The body an arm's `skill` load gets: the candidate's own skill in the
@@ -1263,7 +1301,10 @@ impl Threads {
                 tools: &tools,
                 key: key.clone(),
             };
-            let (reply, call) = self.eval_call(&model, thread, &run, owner, first).await?;
+            let Some((reply, call)) = self.eval_call(&model, thread, &run, owner, first).await?
+            else {
+                return Ok(made);
+            };
             let (pass, reason, call) = match reply {
                 None => (None, Some("provider.error".to_owned()), call),
                 Some(reply) => {
@@ -1289,8 +1330,11 @@ impl Threads {
                                 tools: &tools,
                                 key: format!("{key}:load"),
                             };
-                            let (reply, call) =
-                                self.eval_call(&model, thread, &run, owner, second).await?;
+                            let Some((reply, call)) =
+                                self.eval_call(&model, thread, &run, owner, second).await?
+                            else {
+                                return Ok(made);
+                            };
                             match reply {
                                 None => (None, Some("provider.error".to_owned()), call),
                                 Some(reply) => {
@@ -1311,6 +1355,8 @@ impl Threads {
             if pass.is_none() {
                 unjudged += 1;
             }
+            // A reason can carry a name the model chose, of any length.
+            let reason = reason.map(|r| stored_reason(&r));
             let client = self.inner.pool.get().await?;
             client
                 .execute(
@@ -1320,14 +1366,8 @@ impl Threads {
                 )
                 .await?;
             made += 1;
-            let held = client
-                .execute(
-                    "UPDATE eval_runs SET lease_expires_at = clock_timestamp() + make_interval(secs => $3)
-                      WHERE id = $1 AND lease_owner = $2 AND state = 'running'",
-                    &[&run.id, &owner, &LEASE_SECS],
-                )
-                .await?;
-            if held == 0 {
+            drop(client);
+            if !self.hold_eval_run(run.id, owner, LEASE_SECS).await? {
                 // Another control plane took the run over, or it was settled.
                 return Ok(made);
             }

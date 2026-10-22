@@ -229,6 +229,14 @@ could not work as written.
   whichever control plane claims its lease. Each result (case, arm, repeat)
   is stored as it lands, so a restarted control plane carries on from what
   is recorded. Tests drive the tick themselves.
+  - **Before each model call** (an attempt, a retry, or the call after a
+    skill load) the lease is extended by the model's whole timeout plus
+    60 s, so it cannot lapse while a call is out. If another control plane
+    holds the run by then, no call is made and the case is left to it
+    (2026-10-22; [evidence](../verification/eval-runner-lease-and-reason-2026-10-22/README.md)).
+  - **A stored reason** is cut to the 500 characters `eval_results` keeps,
+    ending in `…`. A grader's reason can name a tool the model chose, of
+    any length.
 - **Model calls** go into `model_calls` with `purpose = 'eval'`, against
   the case's thread and the run's starter. They never count against the
   thread's own budget.

@@ -1,0 +1,22 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 23.75s
+     Running tests/eval_runs.rs (/home/cno.guest/hearth-target/release/deps/eval_runs-0d42f7653f251bec)
+
+running 1 test
+test a_reason_longer_than_a_result_keeps_is_cut_to_fit ... FAILED
+
+failures:
+
+---- a_reason_longer_than_a_result_keeps_is_cut_to_fit stdout ----
+
+thread 'a_reason_longer_than_a_result_keeps_is_cut_to_fit' (135698) panicked at crates/hearth-control/tests/eval_runs.rs:231:18:
+called `Result::unwrap()` on an `Err` value: Internal("database: db error")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_reason_longer_than_a_result_keeps_is_cut_to_fit
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.59s
+
+error: test failed, to rerun pass `-p hearth-control --test eval_runs`
