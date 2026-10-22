@@ -28,3 +28,9 @@ it("lets admins manage members and admins, and only owners touch owners", () => 
   expect(canChangeMember("owner", "owner")).toBe(true);
   expect(canChangeMember(undefined, "member")).toBe(false);
 });
+
+it("never offers to change or remove the team's last owner, as the server refuses it", () => {
+  expect(canChangeMember("owner", "owner", 1), "the only owner, even for themselves").toBe(false);
+  expect(canChangeMember("owner", "owner", 2), "one of two owners").toBe(true);
+  expect(canChangeMember("owner", "admin", 1), "other roles are unaffected").toBe(true);
+});

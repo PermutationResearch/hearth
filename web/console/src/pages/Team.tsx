@@ -24,6 +24,7 @@ export function Team() {
   const membership = me.data?.teams.find((t) => t.slug === team);
   const mine = membership?.role;
   const myEmail = me.data?.user.email?.toLowerCase();
+  const owners = members.data?.filter((m) => m.role === "owner").length ?? 0;
   const error = actions.setRole.error;
 
   return (
@@ -52,7 +53,8 @@ export function Team() {
             <tbody>
               {members.data.map((m) => {
                 const you = m.email.toLowerCase() === myEmail;
-                const changeable = canChangeMember(mine, m.role);
+                const changeable = canChangeMember(mine, m.role, owners);
+                const lastOwner = m.role === "owner" && owners <= 1;
                 return (
                   <tr key={m.email}>
                     <td>
@@ -78,7 +80,10 @@ export function Team() {
                           </select>
                         </label>
                       ) : (
-                        m.role
+                        <>
+                          {m.role}
+                          {lastOwner && <div className="dim small">The team's only owner: make another owner first</div>}
+                        </>
                       )}
                     </td>
                     <td className="nowrap">{ago(m.added_at_unix)}</td>

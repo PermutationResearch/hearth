@@ -52,7 +52,10 @@ export function assignableRoles(mine: TeamRole | null | undefined): TeamRole[] {
   return [];
 }
 
-/** Whether this person may change or remove a member holding `theirs`. */
-export function canChangeMember(mine: TeamRole | null | undefined, theirs: TeamRole): boolean {
+/** Whether this person may change or remove a member holding `theirs`. Given
+ * the team's number of owners, the last owner is never changeable: the server
+ * keeps at least one owner and refuses demoting or removing the last. */
+export function canChangeMember(mine: TeamRole | null | undefined, theirs: TeamRole, owners?: number): boolean {
+  if (theirs === "owner" && owners !== undefined && owners <= 1) return false;
   return assignableRoles(mine).includes(theirs);
 }

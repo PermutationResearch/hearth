@@ -107,10 +107,24 @@ describe("team members", () => {
     expect(screen.queryByRole("heading", { name: "Add someone" })).toBeNull();
   });
 
+  it("offers the team's only owner no role change and no removal, as the server refuses both", async () => {
+    serve({ "GET /api/v1/me": () => ({ body: me("owner") }), "GET /api/v1/teams/acme/members": () => ({ body: members }) });
+    show("/teams/acme");
+    await screen.findByText("olga@example.test");
+    expect(screen.queryByLabelText("Role for olga@example.test"), "no role picker for the last owner").toBeNull();
+    const olgaRow = screen.getAllByRole("row").find((r) => within(r).queryByText("olga@example.test"))!;
+    expect(within(olgaRow).queryByRole("button"), "no remove for the last owner").toBeNull();
+    expect(within(olgaRow).getByText("The team's only owner: make another owner first")).toBeTruthy();
+    expect(screen.getByLabelText("Role for bob@example.test"), "other members stay changeable").toBeTruthy();
+  });
+
   it("removes a member only after confirming, and shows the server's refusal", async () => {
+    // Two owners, so Olga's removal is offered; the server can still refuse it
+    // (another owner left in the meantime).
+    const twoOwners: Member[] = [...members, { email: "pat@example.test", display_name: "Pat", role: "owner", added_at_unix: 1 }];
     serve({
       "GET /api/v1/me": () => ({ body: me("owner") }),
-      "GET /api/v1/teams/acme/members": () => ({ body: members }),
+      "GET /api/v1/teams/acme/members": () => ({ body: twoOwners }),
       "DELETE /api/v1/teams/acme/members/olga%40example.test": () => ({
         status: 409,
         body: { error: "a team keeps at least one owner" },
