@@ -13,6 +13,7 @@ REQ = json.loads(sys.argv[1])
 DEADLINE = time.monotonic() + float(REQ.get("timeout", 120))
 ROOT = os.getcwd()
 RETRY = {-32801, -32802, -32800}  # content modified, server/request cancelled
+QUIET = 0.3  # seconds without a message after which a server not saying otherwise is ready
 LANGUAGES = {"rs": "rust", "py": "python", "go": "go", "ts": "typescript", "tsx": "typescriptreact",
              "js": "javascript", "jsx": "javascriptreact", "c": "c", "h": "c", "cc": "cpp", "cpp": "cpp"}
 
@@ -98,6 +99,8 @@ def read_errors():
 threading.Thread(target=read_messages, daemon=True).start()
 threading.Thread(target=read_errors, daemon=True).start()
 next_id = [0]
+progress = set()  # work-done progress the server has begun and not ended
+status = {}  # the server's last experimental/serverStatus (rust-analyzer), if it sent one
 
 
 def send(message):
@@ -106,17 +109,61 @@ def send(message):
     server.stdin.flush()
 
 
-def receive():
+def receive(timeout=None):
     remaining = DEADLINE - time.monotonic()
     if remaining <= 0:
         fail("the language server did not answer in time")
     try:
-        message = inbox.get(timeout=remaining)
+        message = inbox.get(timeout=remaining if timeout is None else min(timeout, remaining))
     except queue.Empty:
-        fail("the language server did not answer in time")
+        if timeout is None:
+            fail("the language server did not answer in time")
+        return None
     if message is None:
         fail("the language server exited: " + " | ".join(errors[-5:]))
     return message
+
+
+def answer(message):
+    """Answer what the server asks the client, and note what it reports."""
+    method = message["method"]
+    params = message.get("params") or {}
+    if "id" in message:
+        items = params.get("items", [])
+        result = [None] * len(items) if method == "workspace/configuration" else None
+        send({"jsonrpc": "2.0", "id": message["id"], "result": result})
+    elif method == "$/progress":
+        kind = (params.get("value") or {}).get("kind")
+        if kind == "begin":
+            progress.add(json.dumps(params.get("token")))
+        elif kind == "end":
+            progress.discard(json.dumps(params.get("token")))
+    elif method == "experimental/serverStatus":
+        status.clear()
+        status.update(params)
+
+
+def settle():
+    """Wait until the server has loaded the project. A server asked while it
+    is still loading answers from what it has so far, often nothing (as
+    rust-analyzer does). One that reports its status is ready once it says it
+    is quiescent; any other once no work-done progress is open and it has
+    been quiet for a moment."""
+    quiet_since = time.monotonic()
+    while True:
+        if status:
+            if status.get("quiescent"):
+                return
+        elif not progress and time.monotonic() - quiet_since >= QUIET:
+            return
+        if DEADLINE - time.monotonic() <= 0:
+            fail("the language server was still loading the project when the time ran out")
+        message = receive(0.1)
+        if message is None:
+            continue
+        if "method" in message:
+            answer(message)
+        quiet_since = time.monotonic()
 
 
 def request(method, params):
@@ -127,10 +174,7 @@ def request(method, params):
         while True:
             message = receive()
             if "method" in message:
-                if "id" in message:  # the server asks the client something
-                    items = message.get("params", {}).get("items", [])
-                    result = [None] * len(items) if message["method"] == "workspace/configuration" else None
-                    send({"jsonrpc": "2.0", "id": message["id"], "result": result})
+                answer(message)
                 continue
             if message.get("id") == mine:
                 break
@@ -182,6 +226,8 @@ init = request("initialize", {
         "general": {"positionEncodings": ["utf-8", "utf-16"]},
         "textDocument": {"definition": {}, "references": {}, "rename": {}, "synchronization": {}},
         "workspace": {"workspaceEdit": {"documentChanges": True}, "configuration": True},
+        "window": {"workDoneProgress": True},
+        "experimental": {"serverStatusNotification": True},
     },
 }) or {}
 encoding = init.get("capabilities", {}).get("positionEncoding", "utf-16")
@@ -189,6 +235,7 @@ notify("initialized", {})
 ext = os.path.splitext(path)[1].lstrip(".")
 notify("textDocument/didOpen", {"textDocument": {
     "uri": to_uri(path), "languageId": LANGUAGES.get(ext, ext), "version": 1, "text": text}})
+settle()
 position = {"line": line_no, "character": units(lines[line_no][:found.start()], encoding)}
 where = {"textDocument": {"uri": to_uri(path)}, "position": position}
 

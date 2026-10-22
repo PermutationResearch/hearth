@@ -3,12 +3,24 @@ UTF-16 positions, over the *.txt files of its working directory. A symbol
 is defined on a line `def NAME`; every whole-word occurrence is a reference;
 a rename replaces them all. `--touch FILE` appends to FILE when the client
 shuts it down after a rename (after the client read the files it renames),
-as someone else's edit would."""
-import json, os, re, sys
+as someone else's edit would.
+
+`--status SECONDS` and `--progress SECONDS` load the project for that long
+after `initialized`, finding nothing meanwhile, as rust-analyzer does. The
+first reports it as rust-analyzer's experimental/serverStatus (quiescent
+false, then true), if the client asks for it; the second as work-done
+progress (begin, then end)."""
+import json, os, re, sys, threading
 from urllib.parse import quote, unquote, urlparse
 
 ROOT = os.getcwd()
 TOUCH = sys.argv[sys.argv.index("--touch") + 1] if "--touch" in sys.argv else None
+STATUS = float(sys.argv[sys.argv.index("--status") + 1]) if "--status" in sys.argv else None
+PROGRESS = float(sys.argv[sys.argv.index("--progress") + 1]) if "--progress" in sys.argv else None
+loaded = threading.Event()
+if STATUS is None and PROGRESS is None:
+    loaded.set()
+writing = threading.Lock()
 
 
 def read():
@@ -27,8 +39,34 @@ def read():
 
 def send(msg):
     body = json.dumps(msg).encode()
-    sys.stdout.buffer.write(b"Content-Length: %d\r\n\r\n" % len(body) + body)
-    sys.stdout.buffer.flush()
+    with writing:
+        sys.stdout.buffer.write(b"Content-Length: %d\r\n\r\n" % len(body) + body)
+        sys.stdout.buffer.flush()
+
+
+def notify(method, params):
+    send({"jsonrpc": "2.0", "method": method, "params": params})
+
+
+def start_loading(asked_for_status):
+    """Load for a while, saying so the way the mode says."""
+    if STATUS is not None and asked_for_status:
+        notify("experimental/serverStatus", {"health": "ok", "quiescent": False})
+    if PROGRESS is not None:
+        send({"jsonrpc": "2.0", "id": "fake-progress", "method": "window/workDoneProgress/create",
+              "params": {"token": "loading"}})
+        notify("$/progress", {"token": "loading", "value": {"kind": "begin", "title": "Loading"}})
+
+    def done():
+        loaded.set()
+        if STATUS is not None and asked_for_status:
+            notify("experimental/serverStatus", {"health": "ok", "quiescent": True})
+        if PROGRESS is not None:
+            notify("$/progress", {"token": "loading", "value": {"kind": "end"}})
+
+    timer = threading.Timer(STATUS if STATUS is not None else PROGRESS, done)
+    timer.daemon = True
+    timer.start()
 
 
 def u16(text):
@@ -72,13 +110,23 @@ def rng(n, line, m):
             "end": {"line": n, "character": u16(line[:m.end()])}}
 
 
+asked_for_status = False
 while True:
     msg = read()
     method, mid = msg.get("method"), msg.get("id")
+    if method is None:
+        continue  # the client's answer to a request of ours
     if method == "initialize":
+        asked_for_status = bool(msg["params"].get("capabilities", {}).get(
+            "experimental", {}).get("serverStatusNotification"))
         send({"jsonrpc": "2.0", "id": mid, "result": {"capabilities": {
             "positionEncoding": "utf-16", "definitionProvider": True,
             "referencesProvider": True, "renameProvider": True}}})
+    elif method == "initialized":
+        if not loaded.is_set():
+            start_loading(asked_for_status)
+    elif method in ("textDocument/definition", "textDocument/references") and not loaded.is_set():
+        send({"jsonrpc": "2.0", "id": mid, "result": []})
     elif method == "textDocument/definition":
         name = word_at(msg["params"])
         hits = [(rel, n, line, m) for rel, n, line, m in occurrences(name)

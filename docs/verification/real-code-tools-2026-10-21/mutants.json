@@ -1,0 +1,68 @@
+[
+ {
+  "mutant": "no-settle",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.22s"
+ },
+ {
+  "mutant": "no-settle-real",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.29s"
+ },
+ {
+  "mutant": "status-not-asked",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.57s"
+ },
+ {
+  "mutant": "progress-ignored",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 2.28s"
+ },
+ {
+  "mutant": "launch-first",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.27s"
+ },
+ {
+  "mutant": "launch-first-real",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.54s"
+ },
+ {
+  "mutant": "not-stopped-fatal",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.21s"
+ },
+ {
+  "mutant": "attach-unchecked",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 20.36s"
+ },
+ {
+  "mutant": "attach-stop-counted",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.75s"
+ },
+ {
+  "mutant": "registers-read",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.20s"
+ },
+ {
+  "mutant": "untyped",
+  "exit": 101,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.22s"
+ }
+]

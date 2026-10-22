@@ -16,6 +16,7 @@ DEADLINE = time.monotonic() + float(REQ.get("timeout", 60))
 ATTACHED = bool(REQ.get("pid"))
 ROOT = os.getcwd()
 MAX_OUTPUT = 8000
+EARLY = 1.0  # how long an adapter may take to send `initialized` unasked
 
 
 def out(obj):
@@ -118,19 +119,45 @@ def request(command, arguments=None):
     return wait_response(send(command, arguments))
 
 
-def wait_event(names):
+def wait_event(names, deadline=float("inf")):
     while True:
         for i, message in enumerate(events):
             if message["event"] in names:
                 return events.pop(i)
-        take(float("inf"))
+        take(deadline)
+
+
+def initialized_early():
+    """Whether the adapter sends `initialized` before it is asked to launch.
+    gdb (15) does, and its `launch` runs the program at once, refusing
+    configuration while it runs; so the breakpoints must be set first."""
+    try:
+        wait_event({"initialized"}, time.monotonic() + EARLY)
+        return True
+    except TimeoutError:
+        if time.monotonic() >= DEADLINE:
+            raise
+        return False
+
+
+def set_breakpoints():
+    by_file = {}
+    for bp in REQ.get("breakpoints", []):
+        by_file.setdefault(absolute(bp["path"]), []).append({"line": int(bp["line"])})
+    for path, lines in sorted(by_file.items()):
+        request("setBreakpoints", {"source": {"path": path}, "breakpoints": lines})
+
+
+def thread_of(stopped):
+    thread = stopped.get("body", {}).get("threadId")
+    if thread is None:
+        thread = request("threads").get("threads", [{"id": 1}])[0]["id"]
+    return thread
 
 
 def snapshot(stopped):
     body = stopped.get("body", {})
-    thread = body.get("threadId")
-    if thread is None:
-        thread = request("threads").get("threads", [{"id": 1}])[0]["id"]
+    thread = thread_of(stopped)
     frames = request("stackTrace", {"threadId": thread, "startFrame": 0, "levels": 10}).get("stackFrames", [])
     stop = {"reason": body.get("reason", "stopped"), "frames": [], "locals": []}
     for frame in frames:
@@ -142,7 +169,8 @@ def snapshot(stopped):
                                "line": frame.get("line", 0)})
     if frames:
         for scope in request("scopes", {"frameId": frames[0]["id"]}).get("scopes", []):
-            if scope.get("expensive"):
+            # gdb marks no scope expensive, its registers included.
+            if scope.get("expensive") or scope.get("presentationHint") == "registers":
                 continue
             for var in request("variables", {"variablesReference": scope["variablesReference"]}).get("variables", [])[:50]:
                 stop["locals"].append({"name": var.get("name"), "value": str(var.get("value"))[:200],
@@ -152,20 +180,33 @@ def snapshot(stopped):
 
 try:
     request("initialize", {"clientID": "hearth", "clientName": "Hearth", "adapterID": "hearth",
-                           "linesStartAt1": True, "columnsStartAt1": True, "pathFormat": "path"})
+                           "linesStartAt1": True, "columnsStartAt1": True, "pathFormat": "path",
+                           "supportsVariableType": True})
+    early = initialized_early()
+    if early:
+        set_breakpoints()
     if ATTACHED:
         start = send("attach", {"pid": int(REQ["pid"])})
     else:
         start = send("launch", {"program": absolute(REQ["program"]), "args": REQ.get("args", []),
                                 "cwd": ROOT, "stopOnEntry": False})
-    wait_event({"initialized"})
-    by_file = {}
-    for bp in REQ.get("breakpoints", []):
-        by_file.setdefault(absolute(bp["path"]), []).append({"line": int(bp["line"])})
-    for path, lines in sorted(by_file.items()):
-        request("setBreakpoints", {"source": {"path": path}, "breakpoints": lines})
-    request("configurationDone")
+    if not early:
+        wait_event({"initialized"})
+        set_breakpoints()
+    done = send("configurationDone")
     wait_response(start)
+    try:
+        wait_response(done)
+    except RuntimeError as e:
+        # 'notStopped' (a reason the DAP specification names): the program
+        # already runs, as gdb's does from `launch`, so configuration is over.
+        if str(e) != "configurationDone: notStopped":
+            raise
+    # gdb answers an attach it could not make (the process is not the
+    # person's to trace, or is gone) as if it had made it.
+    if ATTACHED and not request("threads").get("threads"):
+        raise RuntimeError(f"the debugger did not attach to process {int(REQ['pid'])}: "
+                           "it may not be the person's to trace, or it has ended")
     wanted = max(1, min(int(REQ.get("stops", 1)), 5))
     while True:
         message = wait_event({"stopped", "exited", "terminated"})
@@ -175,6 +216,11 @@ try:
         if message["event"] == "terminated":
             result["ended"] = "terminated"
             break
+        if message.get("body", {}).get("reason") in ("attach", "entry"):
+            # Not a stop the person asked for: gdb stops a process it
+            # attaches to, and no entry stop is requested.
+            request("continue", {"threadId": thread_of(message)})
+            continue
         thread, stop = snapshot(message)
         result["stops"].append(stop)
         if len(result["stops"]) >= wanted:

@@ -24,7 +24,7 @@ use crate::{Error, Result};
 /// background_compaction = false                    # summarize idle threads between turns
 ///
 /// [tools]
-/// debug_adapter = "gdb -i=dap"                     # what `debug` runs (DAP on stdio)
+/// debug_adapter = "gdb -q -i=dap"                  # what `debug` runs (DAP on stdio)
 /// [tools.lsp]                                      # language servers by file extension
 /// rs = "rust-analyzer"                             # (the defaults cover rs, py, go, ts/js, c/c++)
 ///

@@ -121,7 +121,8 @@ impl Default for ToolSetup {
                 .iter()
                 .map(|(ext, cmd)| ((*ext).to_owned(), (*cmd).to_owned()))
                 .collect(),
-            debug_adapter: Some("gdb -i=dap".to_owned()),
+            // `-q`: gdb (15) reports its own banner as the program's output.
+            debug_adapter: Some("gdb -q -i=dap".to_owned()),
         }
     }
 }

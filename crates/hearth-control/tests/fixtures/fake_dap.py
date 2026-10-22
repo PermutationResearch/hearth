@@ -6,10 +6,20 @@ adapter stays up until the client disconnects. An attach runs
 `attached.txt` as the process's code; a disconnect that asks to terminate
 the debuggee kills the attached process. With `--leaky` it starts a
 stand-in debuggee (`sleep 3001`) and never stops it, as a careless adapter
-might."""
+might.
+
+With `--gdb15` it behaves as gdb 15's adapter does: `launch` runs the
+program at once with the breakpoints set so far, `configurationDone`
+answers 'notStopped' (the program runs), an attach stops the process
+(reason "attach") until the client continues, a Registers scope is not
+marked expensive, and variables have types only if the client said it
+supports them. With `--refuse-attach` too, an attach the person may not
+make is answered as made, with no threads."""
 import json, os, signal, subprocess, sys, time
 
 LEAKY = "--leaky" in sys.argv
+GDB15 = "--gdb15" in sys.argv
+REFUSE = "--refuse-attach" in sys.argv
 
 seq = [0]
 
@@ -46,6 +56,7 @@ def event(name, body=None):
 
 
 program, lines, breaks, at, local, attached = None, [], set(), 0, {}, None
+typed = True
 
 
 def run():
@@ -76,6 +87,7 @@ while True:
     command = req.get("command")
     args = req.get("arguments", {})
     if command == "initialize":
+        typed = not GDB15 or bool(args.get("supportsVariableType"))
         respond(req, {"supportsConfigurationDoneRequest": True})
         event("initialized")
     elif command == "launch":
@@ -84,30 +96,49 @@ while True:
         program = args["program"]
         lines = open(program, encoding="utf-8").read().split("\n")
         respond(req)
+        if GDB15:
+            run()
     elif command == "attach":
-        attached = int(args["pid"])
-        program = os.path.join(os.getcwd(), "attached.txt")
-        lines = open(program, encoding="utf-8").read().split("\n")
         respond(req)
+        if not (GDB15 and REFUSE):
+            attached = int(args["pid"])
+            program = os.path.join(os.getcwd(), "attached.txt")
+            lines = open(program, encoding="utf-8").read().split("\n")
+            if GDB15:
+                event("stopped", {"reason": "attach", "threadId": 1})
     elif command == "setBreakpoints":
         breaks |= {b["line"] for b in args.get("breakpoints", [])}
         respond(req, {"breakpoints": [{"verified": True, "line": b["line"]} for b in args["breakpoints"]]})
     elif command == "configurationDone":
+        if GDB15:
+            send({"type": "response", "request_seq": req["seq"], "success": False,
+                  "command": command, "message": "notStopped"})
+            continue
         respond(req)
         if (at + 1) in breaks:
             event("stopped", {"reason": "breakpoint", "threadId": 1})
         else:
             run()
     elif command == "threads":
-        respond(req, {"threads": [{"id": 1, "name": "main"}]})
+        respond(req, {"threads": [{"id": 1, "name": "main"}] if lines else []})
     elif command == "stackTrace":
         respond(req, {"stackFrames": [{"id": 1, "name": "main", "line": at + 1, "column": 1,
                                        "source": {"path": program}}], "totalFrames": 1})
     elif command == "scopes":
-        respond(req, {"scopes": [{"name": "Locals", "variablesReference": 7, "expensive": False}]})
+        scopes = [{"name": "Locals", "presentationHint": "locals", "variablesReference": 7,
+                   "expensive": False}]
+        if GDB15:
+            scopes.append({"name": "Registers", "presentationHint": "registers",
+                           "variablesReference": 8, "expensive": False})
+        respond(req, {"scopes": scopes})
     elif command == "variables":
-        respond(req, {"variables": [{"name": k, "value": v, "type": "int", "variablesReference": 0}
-                                    for k, v in sorted(local.items())]})
+        if args.get("variablesReference") == 8:
+            values = [("pc", "0x400123"), ("sp", "0x7ffc0000")]
+        else:
+            values = sorted(local.items())
+        respond(req, {"variables": [dict({"name": k, "value": v, "variablesReference": 0},
+                                         **({"type": "int"} if typed else {}))
+                                    for k, v in values]})
     elif command == "continue":
         respond(req, {"allThreadsContinued": True})
         run()

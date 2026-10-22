@@ -1,0 +1,24 @@
+
+running 1 test
+test rust_analyzer_finds_a_definition_across_crates ... FAILED
+
+failures:
+
+---- rust_analyzer_finds_a_definition_across_crates stdout ----
+
+thread 'rust_analyzer_finds_a_definition_across_crates' (181496) panicked at crates/hearth-control/tests/real_code_tools.rs:275:5:
+assertion `left == right` failed
+  left: "the language server found no definition of `greet`"
+ right: "src/lib.rs:4:8  pub fn greet(name: &str) -> String {"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    rust_analyzer_finds_a_definition_across_crates
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.29s
+
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 28.10s
+     Running tests/real_code_tools.rs (/home/cno.guest/hearth-target/release/deps/real_code_tools-2bf6831be19cf4f4)
+error: test failed, to rerun pass `-p hearth-control --test real_code_tools`

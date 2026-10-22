@@ -1,0 +1,28 @@
+
+running 1 test
+test gdb_stops_at_a_breakpoint_with_the_stack_and_locals ... FAILED
+
+failures:
+
+---- gdb_stops_at_a_breakpoint_with_the_stack_and_locals stdout ----
+
+thread 'gdb_stops_at_a_breakpoint_with_the_stack_and_locals' (182006) panicked at crates/hearth-control/tests/real_code_tools.rs:350:5:
+no breakpoint was hit
+the program exited with status 0
+program output:
+y=3
+x=9
+Breakpoint 1 at 0xaaaaaaaa08b4: file prog.c, line 7.
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    gdb_stops_at_a_breakpoint_with_the_stack_and_locals
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.54s
+
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 30.43s
+     Running tests/real_code_tools.rs (/home/cno.guest/hearth-target/release/deps/real_code_tools-2bf6831be19cf4f4)
+error: test failed, to rerun pass `-p hearth-control --test real_code_tools`

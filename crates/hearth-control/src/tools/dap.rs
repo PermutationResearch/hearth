@@ -3,7 +3,7 @@
 //!
 //! The session lasts one call and is held to the same rules as any tool:
 //! - **Configured adapter.** It comes from [`ToolSetup::debug_adapter`]
-//!   (`gdb -i=dap` by default); the model never chooses a command.
+//!   (`gdb -q -i=dap` by default); the model never chooses a command.
 //! - **No more privilege than the person.** It runs in the thread's working
 //!   directory, as the person, over stdio through the call's SSH session. No
 //!   port is opened. An attach reaches only processes the person may already

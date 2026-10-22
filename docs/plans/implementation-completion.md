@@ -190,6 +190,7 @@ and fixture evidence, not physical-host qualification.
 | Live machine usage and build skew (2026-10-21) | `{"op":"usage"}` on the host: each VMM's CPU time, start and resident memory from `/proc`, each volume's written space; a sampler that claims each due host with an `UPDATE` (instances never ask a host twice an interval) and turns two readings of one process into a rate, keeping the last 40 (migration 40); `GET /api/v1/teams/{team}/usage` through the machine list's authorization, figures only from a sample under three intervals old; the host's build against the control plane's (`HEARTH_BUILD`); console tiles with a CPU sparkline and memory/disk meters. Jailed machines and the Playwright smoke with axe not yet run | 8 mutants RED; [evidence](../verification/live-usage-2026-10-21/README.md); [plan](live-machine-usage.md) |
 | Eval harness, phase 1 (2026-10-21) | Cases name a decision point and store no input; `Threads::eval_case` rebuilds its request through the run's own `request_messages`, the view checked against `view_sha256` (a difference no redaction explains is refused; a redacted view is marked inexact); graders (`next_action`, `tool_args`, `never`, `answer`, `all`, `any`) give reason codes with no reply text and are proved offline by each case's passing and failing replies. No storage, runner or CLI yet | 12 mutants RED; [evidence](../verification/eval-phase1-2026-10-21/README.md); [plan](eval-harness.md) |
 | Eval harness, phase 2 (2026-10-21) | Suites a team keeps, cases split by thread chain (held-out cases never listed), runs that call baseline, replica and candidate in rotation on a leased tick and resume from recorded results, `eval` calls on the ledger, provider errors leaving a run incomplete, the gate (noise floor, `hold`/`improve`, `must_pass`, McNemar from 20 cases), verdicts reused only while every digest holds (migration 43); the `/evals` API and `hearth eval`. First real run: `qwen2.5:1.5b`, 30 calls, `within_noise` | 17 mutants RED; [evidence](../verification/eval-phase2-2026-10-21/README.md); [plan](eval-harness.md) |
+| LSP and debug tools against real servers (2026-10-21) | rust-analyzer 1.99.1 and gdb 15.1 in fcnest (`real_code_tools`, 9 ignored tests). The first run failed 7 of 8 tests. rust-analyzer answers nothing while it loads, so the helper now waits for its `quiescent` status, or for work-done progress to end. gdb 15 runs the program at `launch`, so breakpoints go first when `initialized` comes early, and `notStopped` ends configuration. gdb's attach stop is passed over, an attach gdb could not make is said plainly, registers are skipped, types are asked for, and the default adapter is `gdb -q -i=dap`. Scripted adapters model each difference | 11 mutants RED (3 against the real servers); [evidence](../verification/real-code-tools-2026-10-21/README.md) |
 
 Still open and why:
 
@@ -211,9 +212,17 @@ Still open and why:
     self-hosted engine was measured instead (M3).
 - **Needs an owner decision:** C16 license; C08 bundle verification strategy if the physical host still misses the admission bounds ([assessment](../experiments/provider-registry-verification-2026-10-18/production-acceptance/2026-10-19/guest-composition/README.md#assessment-2026-10-20-no-new-attempt)); hosted pricing (C17).
 - **Needs real providers:** C08/C09 end-to-end runs (provider credentials, a guest that admits within bounds).
-- **Needs a download approval:** a real language server (rust-analyzer) and
-  debugger (gdb 14+ or lldb-dap) for the LSP and debug tools, which were
-  tested only against scripted servers.
+- **Other language servers and debuggers.** The LSP and debug tools ran
+  against a real rust-analyzer and gdb 15 on 2026-10-21 (see the table
+  above). These have not been tried:
+  - the other default servers: pylsp, gopls, typescript-language-server
+    and clangd;
+  - lldb-dap;
+  - gdb 16 or later.
+
+  A guest image must also put its servers on the PATH a non-login SSH
+  command gets, or `[tools.lsp]` must name them by path: rustup's
+  `~/.cargo/bin` is not on it.
 - **Historical redaction:** built ([plan](historical-redaction.md)). Not
   done:
   - scanning `audit_events` (a decision for later);

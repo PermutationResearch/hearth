@@ -1,0 +1,24 @@
+
+running 1 test
+test an_adapter_that_runs_at_launch_gets_the_breakpoints_first ... FAILED
+
+failures:
+
+---- an_adapter_that_runs_at_launch_gets_the_breakpoints_first stdout ----
+
+thread 'an_adapter_that_runs_at_launch_gets_the_breakpoints_first' (182594) panicked at crates/hearth-control/tests/debug_tool.rs:238:5:
+assertion `left == right` failed
+  left: "stop 1 (breakpoint): prog.txt:3 in main\n  x = 1\nthe session ended after the stops asked for; the program was stopped\nprogram output:\nhello\n"
+ right: "stop 1 (breakpoint): prog.txt:3 in main\n  x = 1 (int)\nthe session ended after the stops asked for; the program was stopped\nprogram output:\nhello\n"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    an_adapter_that_runs_at_launch_gets_the_breakpoints_first
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.22s
+
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 23.15s
+     Running tests/debug_tool.rs (/home/cno.guest/hearth-target/release/deps/debug_tool-49bf97b9ce2090e1)
+error: test failed, to rerun pass `-p hearth-control --test debug_tool`

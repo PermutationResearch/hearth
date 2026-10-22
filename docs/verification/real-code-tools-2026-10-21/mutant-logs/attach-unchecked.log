@@ -1,0 +1,22 @@
+
+running 1 test
+test a_refused_gdb_attach_is_said_plainly ... FAILED
+
+failures:
+
+---- a_refused_gdb_attach_is_said_plainly stdout ----
+
+thread 'a_refused_gdb_attach_is_said_plainly' (182253) panicked at crates/hearth-control/tests/real_code_tools.rs:514:5:
+Outcome { text: "no breakpoint was hit\nthe session reached its time limit; the process was detached and keeps running\nprogram output:\nNo source file named /tmp/hearth-control-test-182252-1/work/prog.c.\nBreakpoint 1 (-source /tmp/hearth-control-test-182252-1/work/prog.c -line 20) pending.\n", is_error: false, cancelled: false, reconciliation_required: false, friction: [], changes: [], changes_unlisted: None }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_refused_gdb_attach_is_said_plainly
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 20.36s
+
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 22.37s
+     Running tests/real_code_tools.rs (/home/cno.guest/hearth-target/release/deps/real_code_tools-2bf6831be19cf4f4)
+error: test failed, to rerun pass `-p hearth-control --test real_code_tools`

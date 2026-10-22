@@ -227,6 +227,33 @@ async fn a_rename_over_a_file_changed_meanwhile_changes_nothing() {
     assert_eq!(m.read("sub/other.txt"), "call greet\n");
 }
 
+/// A server asked while it still loads the project finds nothing (as
+/// rust-analyzer does), so the request waits until the server says it has
+/// loaded: by rust-analyzer's status notification, or by its work-done
+/// progress ending.
+#[tokio::test]
+async fn a_server_still_loading_the_project_is_waited_for() {
+    let m = Machine::new().await;
+    let by_status = m
+        .run(
+            "python3 fake_lsp.py --status 1.5",
+            "lsp_find",
+            json!({"path": "main.txt", "line": 1, "symbol": "greet", "kind": "definition"}),
+        )
+        .await;
+    assert!(!by_status.is_error, "{by_status:?}");
+    assert_eq!(by_status.text, "lib.txt:2:5  def greet");
+    let by_progress = m
+        .run(
+            "python3 fake_lsp.py --progress 1.5",
+            "lsp_find",
+            json!({"path": "lib.txt", "line": 2, "symbol": "greet", "kind": "references"}),
+        )
+        .await;
+    assert!(!by_progress.is_error, "{by_progress:?}");
+    assert_eq!(by_progress.text.lines().count(), 4, "{}", by_progress.text);
+}
+
 #[tokio::test]
 async fn a_missing_server_or_a_bad_place_is_said_plainly() {
     let m = Machine::new().await;

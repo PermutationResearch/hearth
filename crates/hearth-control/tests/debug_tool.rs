@@ -223,6 +223,79 @@ async fn an_attach_detaches_and_leaves_the_process_running() {
     nothing_left(&m.marker());
 }
 
+/// gdb 15 runs the program at `launch`, before `configurationDone`, and
+/// refuses configuration while it runs: its breakpoints must be set first.
+#[tokio::test]
+async fn an_adapter_that_runs_at_launch_gets_the_breakpoints_first() {
+    let m = Machine::new().await;
+    let seen = m
+        .debug(
+            m.fake("--gdb15"),
+            json!({"program": "prog.txt", "breakpoints": [{"path": "prog.txt", "line": 3}]}),
+        )
+        .await;
+    assert!(!seen.is_error, "{seen:?}");
+    assert_eq!(
+        seen.text,
+        "stop 1 (breakpoint): prog.txt:3 in main\n  x = 1 (int)\nthe session ended after the stops asked for; the program was stopped\nprogram output:\nhello\n"
+    );
+    nothing_left(&m.marker());
+}
+
+/// gdb stops a process it attaches to. That stop is not one the person asked
+/// for: the session continues to the breakpoint.
+#[tokio::test]
+async fn an_attach_stop_is_continued_past_to_the_breakpoint() {
+    let m = Machine::new().await;
+    let mut process = std::process::Command::new("sleep")
+        .arg("3003")
+        .spawn()
+        .unwrap();
+    let seen = m
+        .debug(
+            m.fake("--gdb15"),
+            json!({"pid": process.id(), "breakpoints": [{"path": "attached.txt", "line": 2}]}),
+        )
+        .await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let ended = process.try_wait().unwrap();
+    let _ = process.kill();
+    let _ = process.wait();
+    assert!(!seen.is_error, "{seen:?}");
+    assert!(ended.is_none(), "the attached process ended: {ended:?}");
+    assert_eq!(
+        seen.text,
+        "stop 1 (breakpoint): attached.txt:2 in main\n  a = 7 (int)\nthe session ended after the stops asked for; the process was detached and keeps running"
+    );
+}
+
+/// gdb answers an attach it could not make (Yama, another person's process)
+/// as if it had made it; the session then has no threads.
+#[tokio::test]
+async fn an_attach_the_debugger_could_not_make_is_said_plainly() {
+    let m = Machine::new().await;
+    let started = Instant::now();
+    let seen = m
+        .debug(
+            m.fake("--gdb15 --refuse-attach"),
+            json!({"pid": 1, "breakpoints": [{"path": "attached.txt", "line": 2}]}),
+        )
+        .await;
+    assert!(seen.is_error, "{seen:?}");
+    assert!(
+        seen.text
+            .contains("the debugger did not attach to process 1"),
+        "{}",
+        seen.text
+    );
+    assert!(
+        started.elapsed() < Duration::from_secs(15),
+        "it waited for a stop that could not come: {:?}",
+        started.elapsed()
+    );
+    nothing_left(&m.marker());
+}
+
 #[tokio::test]
 async fn a_debugger_that_dies_is_an_error() {
     let m = Machine::new().await;

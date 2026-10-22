@@ -1,0 +1,24 @@
+
+running 1 test
+test a_server_still_loading_the_project_is_waited_for ... FAILED
+
+failures:
+
+---- a_server_still_loading_the_project_is_waited_for stdout ----
+
+thread 'a_server_still_loading_the_project_is_waited_for' (181735) panicked at crates/hearth-control/tests/lsp_tools.rs:254:5:
+assertion `left == right` failed: the language server found no references of `greet`
+  left: 1
+ right: 4
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_server_still_loading_the_project_is_waited_for
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 2.28s
+
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 24.52s
+     Running tests/lsp_tools.rs (/home/cno.guest/hearth-target/release/deps/lsp_tools-d1470feb15b995ce)
+error: test failed, to rerun pass `-p hearth-control --test lsp_tools`
