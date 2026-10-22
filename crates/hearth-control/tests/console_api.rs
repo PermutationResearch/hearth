@@ -514,7 +514,7 @@ async fn people_list_and_revoke_only_their_own_sessions() {
 }
 
 #[tokio::test]
-async fn machine_replies_carry_the_callers_effective_role() {
+async fn machine_replies_carry_the_callers_own_grant_and_whether_they_may_share() {
     let h = Harness::new().await;
     let admin = h.login("root-admin").await;
     let alice = h.login("alice").await;
@@ -568,20 +568,23 @@ async fn machine_replies_carry_the_callers_effective_role() {
                 )
                 .await;
             assert_eq!(status, StatusCode::OK, "{m}");
-            m["my_role"].clone()
+            (m["my_role"].clone(), m["can_share"].clone())
         }
     };
-    assert_eq!(role(alice.clone()).await, "owner");
-    assert_eq!(role(bob.clone()).await, "viewer");
+    let none = serde_json::Value::Null;
+    assert_eq!(role(alice.clone()).await, ("owner".into(), true.into()));
+    assert_eq!(role(bob.clone()).await, ("viewer".into(), false.into()));
+    // Being the team's owner or an admin is no role on a machine; they may
+    // still grant one, themselves included.
     assert_eq!(
         role(admin.clone()).await,
-        "owner",
-        "the team's owner acts as owner on every machine"
+        (none.clone(), true.into()),
+        "the team's owner holds no role on a machine without a grant"
     );
     assert_eq!(
         role(carol.clone()).await,
-        "owner",
-        "a team admin acts as owner on every machine"
+        (none, true.into()),
+        "a team admin holds no role on a machine without a grant"
     );
     let (_, list, _) = h
         .send(

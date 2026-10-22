@@ -40,10 +40,12 @@ the newer message.
 - **The same rule as viewing a thread.** The tool acts as the person who
   started the thread, as every thread tool does. It finds what that person may
   view (`Action::ViewThread`):
-  - a team admin or owner: every machine of the team;
-  - a member: the machines they hold a grant on (viewer or higher).
+  - anyone in the team, team admins and owners included: the machines they
+    hold a grant on (viewer or higher). Since 2026-10-22 being a team admin is
+    no role on a machine; an admin grants themselves one first.
 
-  `Control::list_machines` applies the same rule.
+  `Control::list_machines` lists every machine to a team admin, so they can
+  grant on it; listing one is not a role on it.
 - **Only the thread's own team.** A thread carries no instance-admin power, so
   no search reaches another team.
 - **Checked on every call.** A revoked grant hides that machine's threads from
@@ -120,7 +122,7 @@ for the same words.
 - **Visibility:**
   - a member without a grant on a machine finds nothing there;
   - a viewer grant is enough;
-  - a team admin finds every machine;
+  - a team admin finds only the machines they hold a grant on (since 2026-10-22);
   - another team's threads are never found;
   - revoking a grant hides them on the next call.
 - **Redaction:** after a redaction, the secret is not found and the marker

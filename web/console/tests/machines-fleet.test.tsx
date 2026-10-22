@@ -24,6 +24,7 @@ const machine = (over: Partial<Machine> = {}): Machine => ({
   idle_stop_minutes: 30,
   cloned_from: null,
   my_role: "owner",
+  can_share: true,
   ...over,
 });
 

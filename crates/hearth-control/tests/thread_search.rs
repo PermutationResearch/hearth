@@ -231,8 +231,12 @@ async fn a_search_finds_only_threads_on_machines_its_starter_may_view() {
 }
 
 #[tokio::test]
-async fn a_team_admin_finds_every_machine_but_never_another_team() {
-    let mut replies = vec![Reply::text("noted"), Reply::text("noted")];
+async fn a_team_admin_finds_only_machines_they_hold_a_grant_on_never_another_team() {
+    let mut replies = vec![
+        Reply::text("noted"),
+        Reply::text("noted"),
+        Reply::text("noted"),
+    ];
     replies.extend(searching(json!({"query": "ibexledger"})));
     let w = world(replies, LEASE).await;
     let (status, body) = w
@@ -254,18 +258,33 @@ async fn a_team_admin_finds_every_machine_but_never_another_team() {
         .await;
     assert!(status.is_success(), "{status} {body}");
     machine(&w, &w.carol.clone(), "beta", "b1").await;
+    machine(&w, &w.alice.clone(), "acme", "ops").await;
 
-    // Alice's thread on dev, which Carol does not hold a grant on, and Carol's
-    // own thread in the other team.
+    // Alice's threads on dev and ops, and Carol's own thread in the other team.
     let acme = w
         .start("ibexledger is in acme", json!({"mode": "auto"}))
         .await;
     w.settled(&acme).await;
+    let ops = run_on(&w, &w.alice.clone(), "acme", "ops", "ibexledger is on ops").await;
     let beta = run_on(&w, &w.carol.clone(), "beta", "b1", "ibexledger is in beta").await;
 
+    // Carol, a team admin, holds no role on dev until she grants herself one.
+    let (status, body) = w
+        .call(
+            &w.carol.clone(),
+            "PUT",
+            "/api/v1/teams/acme/machines/dev/grants/carol@example.test",
+            Some(json!({"role": "editor"})),
+        )
+        .await;
+    assert!(status.is_success(), "{status} {body}");
     let carol = run_on(&w, &w.carol.clone(), "acme", "dev", "search").await;
     let output = found(&w, &carol).await.join("\n");
     assert!(output.contains(&format!("thread {acme} ")), "{output}");
+    assert!(
+        !output.contains(&ops),
+        "a machine she holds no grant on: {output}"
+    );
     assert!(!output.contains(&beta), "another team's thread: {output}");
 }
 

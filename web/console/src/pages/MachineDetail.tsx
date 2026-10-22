@@ -77,7 +77,7 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
             </Link>
           )}
           <PowerButton team={team} machine={m} />
-          {can(m.my_role, "share") && (
+          {m.can_share && (
             <button type="button" className="secondary" onClick={() => setOpen("share")}>Share</button>
           )}
         </div>
@@ -143,7 +143,7 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
         </section>
       )}
       {teamAdmin && <MachineActivity team={team} name={m.name} />}
-      {can(m.my_role, "share") && <ShareDialog team={team} m={m} open={open === "share"} onClose={close} />}
+      {m.can_share && <ShareDialog team={team} m={m} open={open === "share"} onClose={close} />}
       {owner && (
         <>
           <ResizeDialog team={team} m={m} open={open === "resize"} onClose={close} />

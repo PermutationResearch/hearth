@@ -78,17 +78,36 @@ fn every_subject_against_every_action() {
                 A, A, A, A, A, A, A, D, D, D, D,
             ],
         ),
+        // Being a team admin or owner is no machine role: they see machines and
+        // grant roles on them (themselves included), and need a grant for the
+        // rest.
         (
             "team admin, no grant",
             subject(Some(T::Admin), None),
             [
-                D, D, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A,
-                A, A, A, A, A, A, A, D, D, D, A,
+                D, D, A, A, A, A, A, D, D, D, D, D, A, D, D, D, D, D, D, D, D, D, A, A, D, D, D, D,
+                D, D, D, D, D, D, D, D, D, D, A,
             ],
         ),
         (
             "team owner, no grant",
             subject(Some(T::Owner), None),
+            [
+                D, D, A, A, A, A, A, D, D, D, D, D, A, D, D, D, D, D, D, D, D, D, A, A, D, D, D, D,
+                D, D, D, D, D, D, D, D, D, D, A,
+            ],
+        ),
+        (
+            "team admin with an editor grant",
+            subject(Some(T::Admin), Some(M::Editor)),
+            [
+                D, D, A, A, A, A, A, A, A, A, D, D, A, D, D, A, A, A, A, A, A, A, A, A, A, A, A, A,
+                A, A, A, A, A, A, A, D, D, D, A,
+            ],
+        ),
+        (
+            "team owner with an owner grant",
+            subject(Some(T::Owner), Some(M::Owner)),
             [
                 D, D, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A,
                 A, A, A, A, A, A, A, D, D, D, A,

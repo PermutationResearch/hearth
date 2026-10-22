@@ -379,6 +379,9 @@ async fn the_profile_digest_and_the_journal_cover_the_block() {
     add_mine(&w, &w.alice, "Alice wants short answers.").await;
     let noted = w.start("hello", json!({})).await;
     w.settled(&noted).await;
+    // Carol, a team admin, needs a grant to start a thread: being an admin is
+    // no role on the machine.
+    w.grant("carol", "editor").await;
     let bare_again = w.start_as(&w.carol.clone(), "hello", json!({})).await;
     w.settled(&bare_again).await;
 

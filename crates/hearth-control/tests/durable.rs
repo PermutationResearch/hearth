@@ -147,7 +147,9 @@ async fn references_are_plain_paths_and_people_manage_their_own() {
         )
         .await;
     assert_eq!(seen["observed"], "directory");
-    // bob (a viewer) may not record; carol (team admin) may not link alice's thread.
+    // bob (a viewer) may not record; carol (team admin, given an owner grant,
+    // since being an admin is no role on the machine) may not link alice's
+    // thread.
     let (status, _) = w
         .call(
             &w.bob,
@@ -157,6 +159,7 @@ async fn references_are_plain_paths_and_people_manage_their_own() {
         )
         .await;
     assert_eq!(status.as_u16(), 403);
+    w.grant("carol", "owner").await;
     let (status, _) = w
         .call(
             &w.carol,
@@ -185,7 +188,7 @@ async fn references_are_plain_paths_and_people_manage_their_own() {
     assert_eq!(worktrees[0]["thread"], thread.as_str());
 
     // Removing forgets the reference (the directory stays): bob may not,
-    // carol (team admin, configures the machine) may.
+    // carol (who configures the machine through her owner grant) may.
     let id = made["id"].as_str().unwrap();
     let (status, _) = w
         .call(&w.bob, "DELETE", &format!("{BASE}/{id}"), None)

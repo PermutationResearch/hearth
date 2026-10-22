@@ -168,7 +168,9 @@ Each decision states the recommendation. **D1, D2 and D3 need your OK.**
   - viewer: sees the machine;
   - editor: ssh, start, stop;
   - owner: also resize, clone, share, delete;
-  - team admins act as owner on every machine in the team.
+  - team admins act as owner on every machine in the team. (Changed 2026-10-22: every
+    machine role is an explicit grant. Team admins and owners see every machine and may
+    grant roles on it, themselves included, but hold none by default; see `authz.rs`.)
 - `sessions(id, user_id, token_sha256, created_at, expires_at, revoked_at, user_agent)`
 - `ssh_certificates(id, user_id, machine_id, key_fingerprint, serial, valid_after, valid_before, issued_at)` (append-only)
 - `audit_events(id, at, actor_user_id, action, team_id, machine_id, outcome, detail jsonb)` (append-only: `UPDATE`/`DELETE` revoked from the app role)

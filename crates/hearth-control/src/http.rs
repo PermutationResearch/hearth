@@ -1000,21 +1000,24 @@ async fn show_machine<R: HostRpc, P: IdentityProvider>(
     Ok(Json(list.remove(0)))
 }
 
-/// Machines as JSON, each with the caller's effective `my_role`.
+/// Machines as JSON, each with the caller's grant as `my_role` and whether
+/// they may grant roles on it as `can_share` (a machine owner, or an admin of
+/// its team, who may hold no role at all).
 async fn with_roles<R: HostRpc, P: IdentityProvider>(
     app: &App<R, P>,
     who: &Principal,
     machines: Vec<crate::registry::Machine>,
 ) -> ApiResult<Vec<Value>> {
     let roles = app.control.my_roles(who, &machines).await?;
+    let admin_of = app.control.admin_teams(who, &machines).await?;
     Ok(machines
         .into_iter()
         .map(|m| {
-            let role = roles
-                .get(&m.id)
-                .map(|r| crate::registry::machine_role_str(*r));
+            let role = roles.get(&m.id).copied();
+            let can_share = admin_of.contains(&m.team_id) || role == Some(MachineRole::Owner);
             let mut v = json!(m);
-            v["my_role"] = json!(role);
+            v["my_role"] = json!(role.map(crate::registry::machine_role_str));
+            v["can_share"] = json!(can_share);
             v
         })
         .collect())

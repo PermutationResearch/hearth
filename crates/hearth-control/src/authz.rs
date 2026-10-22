@@ -8,8 +8,11 @@
 //! - Team membership comes first. A machine grant counts only while its holder
 //!   is still a member of the machine's team, so removing someone from a team
 //!   removes all their machine access at once.
-//! - Machine grants are viewer < editor < owner. Team owners and admins act
-//!   as owner on every machine in the team.
+//! - Machine grants are viewer < editor < owner, and every machine role is an
+//!   explicit grant: team owners and admins hold none by being admins. They
+//!   see every machine in the team and may grant roles on it, themselves
+//!   included, and each grant is audited like any other change. What runs
+//!   inside a machine (threads, connections, tools) needs a grant.
 //! - Instance admins get no machine access by being admins: they manage the
 //!   installation, not what is inside the machines.
 
@@ -202,7 +205,13 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         Action::ViewAudit | Action::ResolvePapercut | Action::ManageNotes => team_admin(subject),
         Action::ViewPapercuts => subject.team_role.is_some(),
         Action::CreateMachine => subject.team_role.is_some(),
-        Action::ViewMachine | Action::ViewThread => machine_at_least(subject, MachineRole::Viewer),
+        // Admins see a machine's record so they can grant on it; its threads
+        // need a grant.
+        Action::ViewMachine => {
+            team_admin(subject) || machine_at_least(subject, MachineRole::Viewer)
+        }
+        Action::ViewThread => machine_at_least(subject, MachineRole::Viewer),
+        Action::Share => team_admin(subject) || machine_at_least(subject, MachineRole::Owner),
         // A thread acts on its machine as the person who started it, so
         // starting and steering one needs what connecting does.
         Action::Ssh
@@ -225,7 +234,7 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         | Action::UpdateTeammate
         | Action::RemoveTeammate
         | Action::AskTeammate => machine_at_least(subject, MachineRole::Editor),
-        Action::Resize | Action::Clone | Action::Share | Action::Configure | Action::Delete => {
+        Action::Resize | Action::Clone | Action::Configure | Action::Delete => {
             machine_at_least(subject, MachineRole::Owner)
         }
     };
@@ -240,10 +249,7 @@ fn team_admin(subject: &Subject) -> bool {
     subject.team_role >= Some(TeamRole::Admin)
 }
 
+/// The caller's own grant on the machine, while they are still in its team.
 fn machine_at_least(subject: &Subject, needed: MachineRole) -> bool {
-    match subject.team_role {
-        None => false,
-        Some(role) if role >= TeamRole::Admin => true,
-        Some(_) => subject.machine_role >= Some(needed),
-    }
+    subject.team_role.is_some() && subject.machine_role >= Some(needed)
 }

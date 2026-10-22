@@ -172,17 +172,57 @@ async fn leaving_the_team_ends_machine_access_despite_old_grants() {
 }
 
 #[tokio::test]
-async fn team_admins_act_on_any_machine_and_members_list_only_their_grants() {
+async fn team_admins_see_every_machine_but_act_only_on_a_grant_they_are_given() {
     let w = World::new().await;
     w.control
         .create_machine(&w.alice, "acme", &dev("dev"))
         .await
         .unwrap();
 
+    // Being a team admin is no role on the machine.
+    let roles = w
+        .control
+        .my_roles(
+            &w.dave,
+            &w.control.list_machines(&w.dave, "acme").await.unwrap(),
+        )
+        .await
+        .unwrap();
+    assert!(
+        roles.is_empty(),
+        "an admin holds no role by default: {roles:?}"
+    );
+    let err = w
+        .control
+        .start_machine(&w.dave, "acme", "dev")
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::Denied(_)), "{err}");
+    assert!(
+        w.control.list_grants(&w.dave, "acme", "dev").await.is_ok(),
+        "admins see who holds what"
+    );
+
+    // An admin may grant a role, to themselves too, and the grant is audited.
+    let dave = user_id(&w.dave);
+    w.control
+        .grant(&w.dave, "acme", "dev", dave, MachineRole::Editor)
+        .await
+        .unwrap();
     w.control
         .start_machine(&w.dave, "acme", "dev")
         .await
         .unwrap();
+    let audit = w.audit().await;
+    assert!(
+        audit.contains(&("machine.start".into(), "denied".into(), Some(dave))),
+        "{audit:?}"
+    );
+    assert!(
+        audit.contains(&("machine.share".into(), "ok".into(), Some(dave))),
+        "{audit:?}"
+    );
+
     let names = |ms: Vec<hearth_control::registry::Machine>| {
         ms.into_iter().map(|m| m.name).collect::<Vec<_>>()
     };

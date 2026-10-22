@@ -23,7 +23,11 @@ const accounts: MachineAccount[] = [
   { email: "carol@example.test", display_name: null, login: "carol", uid: 2002, sudo: false, status: "locked" },
 ];
 
-const machine = (role: MachineRole | null, state: Machine["state"] = "stopped"): Machine => ({
+const machine = (
+  role: MachineRole | null,
+  state: Machine["state"] = "stopped",
+  canShare: boolean = role === "owner",
+): Machine => ({
   id: "m1",
   team_id: "t1",
   name: "dev",
@@ -40,6 +44,7 @@ const machine = (role: MachineRole | null, state: Machine["state"] = "stopped"):
   idle_stop_minutes: 30,
   cloned_from: null,
   my_role: role,
+  can_share: canShare,
 });
 
 let requests: { method: string; url: string; body?: unknown }[];
@@ -147,6 +152,17 @@ describe("machine detail", () => {
     for (const name of hidden) expect(screen.queryByRole("button", { name }), name).toBeNull();
     const connect = screen.queryByRole("heading", { name: "Connect" });
     expect(connect !== null, "connect needs ssh, which needs editor").toBe(role !== "viewer");
+  });
+
+  it("lets a team admin with no role grant, and nothing else", async () => {
+    serve(machine(null, "stopped", true));
+    show("/machines/acme/dev");
+    await screen.findByRole("heading", { name: "dev" });
+    expect(screen.getByRole("button", { name: "Share" })).toBeTruthy();
+    for (const name of ["Start", "Resize…", "Clone…", "Delete…"]) {
+      expect(screen.queryByRole("button", { name }), name).toBeNull();
+    }
+    expect(screen.queryByRole("heading", { name: "Connect" }), "no role, no connection").toBeNull();
   });
 
   it("deletes only once the name is typed exactly, then goes back to the list", async () => {

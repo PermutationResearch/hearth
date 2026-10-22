@@ -26,8 +26,10 @@ export interface Machine {
   guest_host_key: string | null;
   idle_stop_minutes: number;
   cloned_from: string | null;
-  /** The caller's effective role; team admins and owners act as owner. */
+  /** The caller's own grant. Being a team admin or owner is no role here. */
   my_role: MachineRole | null;
+  /** Whether the caller may grant roles on it: its owner, or a team admin. */
+  can_share: boolean;
 }
 
 export interface Image {

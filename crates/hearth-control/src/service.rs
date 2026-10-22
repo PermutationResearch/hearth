@@ -2163,9 +2163,9 @@ impl<R: HostRpc> Control<R> {
             .collect())
     }
 
-    /// The caller's effective role on each machine: `owner` for team owners
-    /// and admins, otherwise their grant. Machines they hold nothing on are
-    /// absent. The console uses it to offer only what will be allowed.
+    /// The caller's grant on each machine. Machines they hold nothing on are
+    /// absent, team admins' included: being an admin grants no machine role.
+    /// The console uses it to offer only what will be allowed.
     pub async fn my_roles(
         &self,
         who: &Principal,
@@ -2209,6 +2209,31 @@ impl<R: HostRpc> Control<R> {
         Ok(roles)
     }
 
+    /// The teams among `machines`' teams where the caller is an owner or an
+    /// admin: those may grant roles on every machine of the team, with or
+    /// without a role of their own.
+    pub async fn admin_teams(
+        &self,
+        who: &Principal,
+        machines: &[Machine],
+    ) -> Result<std::collections::HashSet<Uuid>> {
+        let mut teams = std::collections::HashSet::new();
+        let Some(user) = who.user_id() else {
+            return Ok(teams);
+        };
+        let client = self.pool.get().await?;
+        for team in machines
+            .iter()
+            .map(|m| m.team_id)
+            .collect::<std::collections::HashSet<_>>()
+        {
+            if registry::team_role(&**client, team, user).await? >= Some(TeamRole::Admin) {
+                teams.insert(team);
+            }
+        }
+        Ok(teams)
+    }
+
     /// The public base images machines can be created from by name, for any
     /// signed-in person. A team's templates are listed to its members only.
     pub async fn list_images(&self, who: &Principal) -> Result<Vec<Value>> {
@@ -2246,7 +2271,8 @@ impl<R: HostRpc> Control<R> {
     }
 
     /// Machines in the team the caller may see: all of them for team admins,
-    /// otherwise those the caller holds a grant on.
+    /// who grant roles on them, otherwise those the caller holds a grant on.
+    /// Seeing a machine here is not a role on it.
     pub async fn list_machines(&self, who: &Principal, team_slug: &str) -> Result<Vec<Machine>> {
         let team = self.visible_team(who, team_slug).await?;
         let Some(user) = who.user_id() else {
