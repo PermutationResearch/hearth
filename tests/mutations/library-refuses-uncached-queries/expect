@@ -1,0 +1,1 @@
+disallowed method `tokio_postgres::Client::query_opt`

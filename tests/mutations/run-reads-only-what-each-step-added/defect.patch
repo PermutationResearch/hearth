@@ -1,0 +1,14 @@
+diff --git a/crates/hearth-control/src/threads/mod.rs b/crates/hearth-control/src/threads/mod.rs
+index c63491d..5a88c22 100644
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -2172,7 +2172,8 @@ impl Threads {
+         let started = run
+             .started_seq
+             .ok_or_else(|| Error::Internal("the run has not started".into()))?;
+-        let after = run.events.last().map_or(started, |event| event.seq);
++        run.events.clear();
++        let after = started;
+         let added = self.events(id, after).await?;
+         if added
+             .iter()

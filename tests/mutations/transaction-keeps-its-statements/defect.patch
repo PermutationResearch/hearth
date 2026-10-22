@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/db.rs b/crates/hearth-control/src/db.rs
+index 23d26f3..9696cc4 100644
+--- a/crates/hearth-control/src/db.rs
++++ b/crates/hearth-control/src/db.rs
+@@ -437,7 +437,7 @@ impl<'a> GenericClient for deadpool_postgres::Transaction<'a> {
+         sql: &str,
+         params: &[&(dyn ToSql + Sync)],
+     ) -> std::result::Result<Row, tokio_postgres::Error> {
+-        tokio_postgres::Transaction::query_one(self, &self.prepare_cached(sql).await?, params).await
++        tokio_postgres::Transaction::query_one(self, sql, params).await
+     }
+ 
+     async fn query_opt(

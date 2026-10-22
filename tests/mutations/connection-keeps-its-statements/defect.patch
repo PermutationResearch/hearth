@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/db.rs b/crates/hearth-control/src/db.rs
+index 23d26f3..679b88c 100644
+--- a/crates/hearth-control/src/db.rs
++++ b/crates/hearth-control/src/db.rs
+@@ -404,7 +404,7 @@ impl GenericClient for ClientWrapper {
+         sql: &str,
+         params: &[&(dyn ToSql + Sync)],
+     ) -> std::result::Result<Option<Row>, tokio_postgres::Error> {
+-        Client::query_opt(self, &self.prepare_cached(sql).await?, params).await
++        Client::query_opt(self, sql, params).await
+     }
+ 
+     async fn batch_execute(&self, sql: &str) -> std::result::Result<(), tokio_postgres::Error> {

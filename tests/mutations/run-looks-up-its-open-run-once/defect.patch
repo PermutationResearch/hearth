@@ -1,0 +1,16 @@
+diff --git a/crates/hearth-control/src/threads/run.rs b/crates/hearth-control/src/threads/run.rs
+index 66e5e47..8553a1d 100644
+--- a/crates/hearth-control/src/threads/run.rs
++++ b/crates/hearth-control/src/threads/run.rs
+@@ -94,7 +94,10 @@ impl Threads {
+             {
+                 return Ok(ending);
+             }
+-            self.catch_up(id, &mut run).await?;
++            run = self
++                .open_run(id)
++                .await?
++                .ok_or_else(|| Error::Internal("the open run went away".into()))?;
+             let last = run.events.iter().rev().find(|e| {
+                 matches!(
+                     e.kind.as_str(),

@@ -99,6 +99,11 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 | `grant-verification-locks-through-the-function` | verifying a gateway grant locks it through the function, as `hearth_app` (`--features synthetic-provider`) | VM |
 | `grant-revocation-locks-through-the-function` | revoking a gateway grant locks it through the function, as `hearth_app` (`--features synthetic-provider`) | VM |
 | `grant-lock-function-share-locks` | the function share-locks the grant, so a verifier waits for a revoker's lock (`--features synthetic-provider`) | VM |
+| `run-reads-only-what-each-step-added` | each step of a run reads only the journal events written since the step before | VM |
+| `run-looks-up-its-open-run-once` | a run looks up its open run as it begins, not again at every step | VM |
+| `connection-keeps-its-statements` | a pooled connection prepares a statement once and keeps it | VM |
+| `transaction-keeps-its-statements` | a transaction prepares a statement once on its connection and keeps it | VM |
+| `library-refuses-uncached-queries` | clippy refuses a library query that prepares its statement on every call | VM (clippy) |
 
 Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and
