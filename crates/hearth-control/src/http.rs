@@ -32,8 +32,8 @@ use crate::secret::constant_time_eq;
 use crate::service::{AuditFilter, Control, EmailScope, MachineResize, NewMachine};
 use crate::service::{IssuedCertificate, TunnelTicket};
 use crate::threads::{
-    Live, MachineAccess, NewAsk, NewLoop, NewRoutine, NewTeammate, NewThread, RoutineChange,
-    Successor, TeammateChange, Threads,
+    Live, MachineAccess, NewAsk, NewLoop, NewRoutine, NewRun, NewTeammate, NewThread,
+    RoutineChange, Successor, TeammateChange, Threads,
 };
 
 pub struct App<R: HostRpc, P: IdentityProvider> {
@@ -370,6 +370,30 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .route(
             "/api/v1/teams/{team}/machines/{machine}/loops/{id}/{verb}",
             post(move_loop::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/evals",
+            get(list_eval_suites::<R, P>).post(create_eval_suite::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/evals/{suite}/cases",
+            get(list_eval_cases::<R, P>).post(add_eval_case::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/evals/{suite}/cases/{name}",
+            delete(remove_eval_case::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/evals/{suite}/runs",
+            post(start_eval_run::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/evals/{suite}/runs/{run}",
+            get(show_eval_run::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/evals/{suite}/verdict",
+            get(eval_verdict::<R, P>),
         )
         .route(
             "/api/v1/teams/{team}/teammates",
@@ -2238,6 +2262,133 @@ async fn start_loop<R: HostRpc, P: IdentityProvider>(
         .start_loop(&app.control, &who, &team, &machine, req)
         .await?;
     Ok((StatusCode::CREATED, Json(started)))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NewEvalSuite {
+    name: String,
+}
+
+/// The eval harness (docs/plans/eval-harness.md): a team's suites.
+async fn list_eval_suites<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let suites = app.threads.eval_suites(&app.control, &who, &team).await?;
+    Ok(Json(json!(suites)))
+}
+
+async fn create_eval_suite<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+    Json(req): Json<NewEvalSuite>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let suite = app
+        .threads
+        .create_eval_suite(&app.control, &who, &team, &req.name)
+        .await?;
+    Ok((StatusCode::CREATED, Json(json!(suite))))
+}
+
+async fn list_eval_cases<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, suite)): Path<(String, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let cases = app
+        .threads
+        .eval_cases(&app.control, &who, &team, &suite)
+        .await?;
+    Ok(Json(json!(cases)))
+}
+
+async fn add_eval_case<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, suite)): Path<(String, String)>,
+    Json(case): Json<crate::eval::Case>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let view = app
+        .threads
+        .add_eval_case(&app.control, &who, &team, &suite, &case)
+        .await?;
+    Ok((StatusCode::CREATED, Json(json!(view))))
+}
+
+async fn remove_eval_case<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, suite, name)): Path<(String, String, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let view = app
+        .threads
+        .remove_eval_case(&app.control, &who, &team, &suite, &name)
+        .await?;
+    Ok(Json(json!(view)))
+}
+
+async fn start_eval_run<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, suite)): Path<(String, String)>,
+    Json(req): Json<NewRun>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let run = app
+        .threads
+        .start_eval_run(&app.control, &who, &team, &suite, req)
+        .await?;
+    Ok((StatusCode::ACCEPTED, Json(json!(run))))
+}
+
+async fn show_eval_run<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, suite, run)): Path<(String, String, uuid::Uuid)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let view = app.threads.eval_run(&app.control, &who, &team, run).await?;
+    if view.suite != suite {
+        return Err(Error::NotFound(format!("no eval run {run} in suite {suite}")).into());
+    }
+    Ok(Json(json!(view)))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VerdictQuery {
+    candidate: String,
+    model: String,
+}
+
+/// The latest passing run that still holds for a configuration digest on a
+/// model, or 404.
+async fn eval_verdict<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, suite)): Path<(String, String)>,
+    Query(q): Query<VerdictQuery>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    match app
+        .threads
+        .eval_verdict(&app.control, &who, &team, &suite, &q.candidate, &q.model)
+        .await?
+    {
+        Some(run) => Ok(Json(json!(run))),
+        None => Err(Error::NotFound(format!(
+            "no verdict of suite {suite} holds for that configuration and model"
+        ))
+        .into()),
+    }
 }
 
 async fn show_loop<R: HostRpc, P: IdentityProvider>(

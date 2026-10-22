@@ -234,6 +234,18 @@ pub const STORES: &[Store] = &[
         columns: &[text("output", Some(2000))],
         thread: Some("thread_id"),
     },
+    Store {
+        table: "eval_cases",
+        key: &[("id", "bigint")],
+        columns: &[json("grader"), json("replies")],
+        thread: Some("thread_id"),
+    },
+    Store {
+        table: "eval_runs",
+        key: &[("id", "uuid")],
+        columns: &[json("overrides")],
+        thread: None,
+    },
 ];
 
 /// The memory stores are redacted with their thread's journal, in one

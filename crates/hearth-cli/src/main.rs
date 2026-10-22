@@ -5,6 +5,7 @@
 mod output;
 
 mod attach;
+mod evals;
 mod login;
 mod providers;
 mod routines;
@@ -111,6 +112,19 @@ TEAMMATES (named agents: a home machine, a brief, an inbox; each thread acts as 
                                         starts now if it is free; otherwise waits its turn
   teammate cancel <team> <handle> <ask> take back an ask that has not started
   teammate rm <team> <handle>           its machine, threads and history stay
+
+EVALS (cases rebuilt from your team's threads; a run compares a candidate with the baseline)
+  eval suites <team>
+  eval suite <team> <name>              create an empty suite
+  eval cases <team> <suite>             its dev cases you may view; held-out ones are counted
+  eval add <team> <suite> <case.json>   its tested replies must prove its grader
+  eval rm <team> <suite> <case>
+  eval run <team> <suite> --mode improve|hold --budget TOKENS [--candidate FILE.json]
+           [--model NAME] [--repeats 3] [--wait]
+                                        --wait follows it and exits 1 unless it passes
+  eval show <team> <suite> <run>
+  eval verdict <team> <suite> --candidate DIGEST --model NAME
+                                        the passing run that still holds, if any
 
 SSH (short-lived certificates; nothing to copy onto machines)
   ssh <team>/<name> [-- command...]     ssh in as yourself with a fresh 5-minute certificate
@@ -274,6 +288,7 @@ async fn run(mut args: Vec<String>) -> Result<()> {
         "warfare" => warfare::run(args).await,
         "routine" => routines::routine(args).await,
         "teammate" => teammates::teammate(args).await,
+        "eval" => evals::eval(args).await,
         "inbox" => inbox(args).await,
         other => Err(format!("unknown command {other:?} (see hearth --help)")),
     }

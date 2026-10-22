@@ -1,0 +1,1152 @@
+//! The eval harness, phase 2 (docs/plans/eval-harness.md): suites of cases a
+//! team keeps, and runs that compare a candidate configuration with the
+//! baseline on them.
+//!
+//! A person runs evals through the API: the local admin may not view
+//! threads. A run is a row advanced on a tick ([`Threads::advance_evals`]) by
+//! the control plane holding its lease; each result is stored as it lands,
+//! so a restarted control plane carries on from what is recorded.
+
+use hearth_agent_tools::ToolDefinition;
+use serde::Deserialize;
+
+use super::eval::Rebuilt;
+use super::telemetry::request_estimate;
+use super::*;
+use crate::eval::{
+    self, Arm, Call, Case, Configuration, GRADER_VERSION, Grader, Mode, RunVerdict, Split, Tally,
+    TestedReplies,
+};
+
+/// How long a control plane holds a run between results.
+const LEASE_SECS: f64 = 60.0;
+/// Results one tick records at most before it lets the run go.
+const CALLS_PER_TICK: usize = 30;
+/// Above this share of a run's calls with no verdict, the run stops.
+const UNJUDGED_SHARE: f64 = 0.10;
+
+/// A suite as its team sees it: how many cases are held out, never which.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub struct SuiteView {
+    pub name: String,
+    pub version: i32,
+    pub dev_cases: i64,
+    pub held_out_cases: i64,
+}
+
+/// A suite's dev cases whose threads the caller may view.
+#[derive(Debug, Serialize)]
+pub struct DevCases {
+    pub version: i32,
+    pub cases: Vec<Case>,
+    pub held_out_cases: i64,
+}
+
+/// What a run is started with.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewRun {
+    #[serde(default)]
+    pub candidate: Configuration,
+    /// A configured model for every call; the default model when absent.
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default = "default_repeats")]
+    pub repeats: i32,
+    pub mode: Mode,
+    /// Refused before any call when its estimate is higher.
+    pub budget_tokens: i64,
+}
+
+fn default_repeats() -> i32 {
+    3
+}
+
+/// A run as its team sees it: per-case results for dev cases only, and
+/// held-out cases as counts in the verdict.
+#[derive(Debug, Serialize)]
+pub struct RunView {
+    pub id: Uuid,
+    pub suite: String,
+    pub state: String,
+    pub mode: Mode,
+    pub repeats: i32,
+    pub model: String,
+    pub baseline: String,
+    pub candidate: String,
+    pub estimate_tokens: i64,
+    pub budget_tokens: i64,
+    /// Results recorded, of all the run will make.
+    pub done: i64,
+    pub total: i64,
+    pub dev: Vec<DevResult>,
+    pub verdict: Option<RunVerdict>,
+    pub reason: Option<String>,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub struct DevResult {
+    pub case: String,
+    pub baseline: u32,
+    pub replica: u32,
+    pub candidate: u32,
+    /// The candidate's reason codes where it failed.
+    pub reasons: Vec<String>,
+}
+
+fn person(who: &Principal) -> Result<Uuid> {
+    who.user_id()
+        .ok_or_else(|| Error::Denied("evals are run by a signed-in person".into()))
+}
+
+fn suite_name_ok(name: &str) -> bool {
+    let mut chars = name.chars();
+    name.len() <= 40
+        && chars.next().is_some_and(|c| c.is_ascii_lowercase())
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// A suite of a team: its id, version and split salt.
+struct SuiteRow {
+    id: Uuid,
+    version: i32,
+    salt: Vec<u8>,
+}
+
+async fn suite_row(
+    client: &impl GenericClient,
+    team: Uuid,
+    name: &str,
+    lock: bool,
+) -> Result<SuiteRow> {
+    let sql = format!(
+        "SELECT id, version, split_salt FROM eval_suites WHERE team_id = $1 AND name = $2{}",
+        if lock { " FOR UPDATE" } else { "" }
+    );
+    client
+        .query_opt(&sql, &[&team, &name])
+        .await?
+        .map(|row| SuiteRow {
+            id: row.get(0),
+            version: row.get(1),
+            salt: row.get(2),
+        })
+        .ok_or_else(|| Error::NotFound(format!("no eval suite {name}")))
+}
+
+async fn suite_view(client: &impl GenericClient, suite: Uuid) -> Result<SuiteView> {
+    let row = client
+        .query_one(
+            "SELECT s.name, s.version,
+                    count(c.id) FILTER (WHERE c.split = 'dev'),
+                    count(c.id) FILTER (WHERE c.split = 'held_out')
+               FROM eval_suites s
+               LEFT JOIN eval_cases c ON c.suite_id = s.id AND c.removed_at IS NULL
+              WHERE s.id = $1
+              GROUP BY s.id",
+            &[&suite],
+        )
+        .await?;
+    Ok(SuiteView {
+        name: row.get(0),
+        version: row.get(1),
+        dev_cases: row.get(2),
+        held_out_cases: row.get(3),
+    })
+}
+
+/// The first thread of `thread`'s chain: predecessors and parents followed
+/// to the top, so a successor and a subagent stay with their conversation.
+async fn chain_root(client: &impl GenericClient, thread: Uuid) -> Result<Uuid> {
+    client
+        .query_opt(
+            "WITH RECURSIVE up (id, next, depth) AS (
+                 SELECT id, coalesce(predecessor_thread_id, parent_thread_id), 0
+                   FROM threads WHERE id = $1
+                 UNION ALL
+                 SELECT t.id, coalesce(t.predecessor_thread_id, t.parent_thread_id), up.depth + 1
+                   FROM threads t JOIN up ON t.id = up.next
+                  WHERE up.depth < 1000)
+             SELECT id FROM up WHERE next IS NULL LIMIT 1",
+            &[&thread],
+        )
+        .await?
+        .map(|row| row.get(0))
+        .ok_or_else(|| Error::Internal(format!("thread {thread} has no chain root")))
+}
+
+/// A stored case, as a run uses it.
+struct CaseRow {
+    id: i64,
+    name: String,
+    thread: Uuid,
+    turn: i64,
+    step: i32,
+    split: Split,
+    must_pass: bool,
+    grader: Grader,
+    replies: Value,
+}
+
+fn case_row(row: &tokio_postgres::Row) -> Result<CaseRow> {
+    let split: String = row.get(6);
+    Ok(CaseRow {
+        id: row.get(0),
+        name: row.get(1),
+        thread: row.get(2),
+        turn: row.get(3),
+        step: row.get(4),
+        split: if split == "held_out" {
+            Split::HeldOut
+        } else {
+            Split::Dev
+        },
+        must_pass: row.get(5),
+        grader: serde_json::from_value(row.get(7))
+            .map_err(|e| Error::Internal(format!("stored grader: {e}")))?,
+        replies: row.get(8),
+    })
+}
+
+const CASE_COLUMNS: &str = "id, name, thread_id, turn_seq, step, must_pass, split, grader, replies";
+
+impl CaseRow {
+    fn case(&self) -> Result<Case> {
+        Ok(Case {
+            name: self.name.clone(),
+            thread: self.thread,
+            turn: self.turn,
+            step: self.step as usize,
+            must_pass: self.must_pass,
+            grader: self.grader.clone(),
+            replies: serde_json::from_value::<TestedReplies>(self.replies.clone())
+                .map_err(|e| Error::Internal(format!("stored replies: {e}")))?,
+        })
+    }
+}
+
+/// The digest of a run's case set: each case's id, side, `must_pass`,
+/// grader and tested replies.
+fn case_set_digest(cases: &[CaseRow]) -> String {
+    let mut hash = Sha256::new();
+    for case in cases {
+        let part = json!([
+            case.id,
+            case.split == Split::HeldOut,
+            case.must_pass,
+            case.grader,
+            case.replies
+        ])
+        .to_string();
+        hash.update((part.len() as u64).to_be_bytes());
+        hash.update(part.as_bytes());
+    }
+    format!("sha256:{}", hex(&hash.finalize()))
+}
+
+/// A model's binding: its kind, URL and provider id, digested.
+fn binding(model: &Model) -> String {
+    let c = &model.config;
+    format!(
+        "sha256:{}",
+        hex(&Sha256::digest(
+            format!("{:?}|{}|{}", c.kind, c.base_url, c.model).as_bytes()
+        ))
+    )
+}
+
+/// The tools with a configuration's descriptions.
+fn configured_tools(tools: &[ToolDefinition], config: &Configuration) -> Vec<ToolDefinition> {
+    tools
+        .iter()
+        .map(|tool| {
+            let mut tool = tool.clone();
+            if let Some(description) = config.tools.get(&tool.name) {
+                tool.description = description.clone();
+            }
+            tool
+        })
+        .collect()
+}
+
+/// What one arm sends at a decision point: the baseline's and the replica's
+/// request is the rebuilt one; the candidate's has its system text, view
+/// doc and tool descriptions.
+fn arm_request(
+    thread: &Thread,
+    rebuilt: &Rebuilt,
+    arm: Arm,
+    config: &Configuration,
+) -> (Vec<ChatMessage>, Vec<ToolDefinition>) {
+    if arm != Arm::Candidate {
+        return (rebuilt.messages.clone(), rebuilt.tools.clone());
+    }
+    let mut messages = rebuilt.messages.clone();
+    messages[0] = ChatMessage::text(
+        ChatRole::System,
+        thread.system_with(
+            config.system.as_deref().unwrap_or(SYSTEM),
+            config.view_doc.as_deref().unwrap_or(prompts::VIEW_DOC),
+        ),
+    );
+    (messages, configured_tools(&rebuilt.tools, config))
+}
+
+fn configuration_digest(tools: &[ToolDefinition], config: &Configuration) -> String {
+    eval::configuration_digest(
+        config.system.as_deref().unwrap_or(SYSTEM),
+        config.view_doc.as_deref().unwrap_or(prompts::VIEW_DOC),
+        &configured_tools(tools, config),
+    )
+}
+
+/// A model's reply as graders see it.
+fn graded(reply: &crate::models::Reply) -> eval::Reply {
+    eval::Reply {
+        text: reply.text.clone(),
+        calls: reply
+            .tool_calls
+            .iter()
+            .map(|call| Call {
+                name: call.name.clone(),
+                arguments: serde_json::from_str(&call.arguments)
+                    .unwrap_or_else(|_| Value::String(call.arguments.clone())),
+            })
+            .collect(),
+    }
+}
+
+/// A run's row.
+struct RunRow {
+    id: Uuid,
+    case_ids: Vec<i64>,
+    overrides: Configuration,
+    model: String,
+    binding: String,
+    repeats: i32,
+    mode: Mode,
+    started_by: Uuid,
+}
+
+impl Threads {
+    /// Create an empty suite in a team.
+    pub async fn create_eval_suite<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        name: &str,
+    ) -> Result<SuiteView> {
+        let user = person(who)?;
+        let team = control.team_for(who, team, Action::ViewTeam).await?;
+        if !suite_name_ok(name) {
+            return Err(Error::Invalid(
+                "a suite's name is 1 to 40 of a-z, 0-9 and '-', starting with a letter".into(),
+            ));
+        }
+        let client = self.inner.pool.get().await?;
+        let id = Uuid::new_v4();
+        let salt = Uuid::new_v4().as_bytes().to_vec();
+        let created = client
+            .execute(
+                "INSERT INTO eval_suites (id, team_id, name, split_salt, created_by)
+                 VALUES ($1, $2, $3, $4, $5) ON CONFLICT (team_id, name) DO NOTHING",
+                &[&id, &team.id, &name, &salt, &user],
+            )
+            .await?;
+        if created == 0 {
+            return Err(Error::Conflict(format!("eval suite {name} exists")));
+        }
+        suite_view(&**client, id).await
+    }
+
+    /// The team's suites.
+    pub async fn eval_suites<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+    ) -> Result<Vec<SuiteView>> {
+        let team = control.team_for(who, team, Action::ViewTeam).await?;
+        let client = self.inner.pool.get().await?;
+        let ids: Vec<Uuid> = client
+            .query(
+                "SELECT id FROM eval_suites WHERE team_id = $1 ORDER BY name",
+                &[&team.id],
+            )
+            .await?
+            .iter()
+            .map(|row| row.get(0))
+            .collect();
+        let mut out = Vec::new();
+        for id in ids {
+            out.push(suite_view(&**client, id).await?);
+        }
+        Ok(out)
+    }
+
+    /// Add a case. It must name a decision point the caller may rebuild in
+    /// the suite's team, and its tested replies must prove its grader. Its
+    /// side of the split comes from its thread's chain and is not returned.
+    pub async fn add_eval_case<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        suite: &str,
+        case: &Case,
+    ) -> Result<SuiteView> {
+        let user = person(who)?;
+        let team = control.team_for(who, team, Action::ViewTeam).await?;
+        if case.name.chars().count() > 100 || case.name.chars().any(char::is_control) {
+            return Err(Error::Invalid(
+                "a case's name is at most 100 characters, on one line".into(),
+            ));
+        }
+        let problems = case.problems();
+        if !problems.is_empty() {
+            return Err(Error::Invalid(format!(
+                "the case does not prove its grader: {}",
+                problems.join("; ")
+            )));
+        }
+        self.eval_case(control, who, case.thread, case.turn, case.step)
+            .await?;
+        if self.thread(case.thread).await?.team_id != team.id {
+            return Err(Error::Invalid(
+                "the case's thread is in another team".into(),
+            ));
+        }
+        let mut client = self.inner.pool.get().await?;
+        let root = chain_root(&**client, case.thread).await?;
+        let tx = client.transaction().await?;
+        let row = suite_row(&*tx, team.id, suite, true).await?;
+        let split = eval::split_for(&row.salt, root);
+        let grader =
+            serde_json::to_value(&case.grader).map_err(|e| Error::Internal(e.to_string()))?;
+        let replies =
+            serde_json::to_value(&case.replies).map_err(|e| Error::Internal(e.to_string()))?;
+        let added = tx
+            .execute(
+                "INSERT INTO eval_cases (suite_id, name, thread_id, turn_seq, step, split,
+                                         must_pass, grader, replies, added_by)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT DO NOTHING",
+                &[
+                    &row.id,
+                    &case.name,
+                    &case.thread,
+                    &case.turn,
+                    &(case.step as i32),
+                    &split.as_str(),
+                    &case.must_pass,
+                    &grader,
+                    &replies,
+                    &user,
+                ],
+            )
+            .await?;
+        if added == 0 {
+            return Err(Error::Conflict(format!(
+                "the suite has a case named {} or at that decision point",
+                case.name
+            )));
+        }
+        tx.execute(
+            "UPDATE eval_suites SET version = version + 1 WHERE id = $1",
+            &[&row.id],
+        )
+        .await?;
+        tx.commit().await?;
+        suite_view(&**client, row.id).await
+    }
+
+    /// The suite's dev cases whose threads the caller may view. Held-out
+    /// cases are only counted: nothing here reads them.
+    pub async fn eval_cases<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        suite: &str,
+    ) -> Result<DevCases> {
+        let team = control.team_for(who, team, Action::ViewTeam).await?;
+        let client = self.inner.pool.get().await?;
+        let row = suite_row(&**client, team.id, suite, false).await?;
+        let rows = client
+            .query(
+                &format!(
+                    "SELECT {CASE_COLUMNS} FROM eval_cases
+                      WHERE suite_id = $1 AND removed_at IS NULL AND split = 'dev' ORDER BY id"
+                ),
+                &[&row.id],
+            )
+            .await?;
+        drop(client);
+        let mut cases = Vec::new();
+        for row in &rows {
+            let case = case_row(row)?;
+            if self
+                .authorized(control, who, case.thread, Action::ViewThread)
+                .await
+                .is_ok()
+            {
+                cases.push(case.case()?);
+            }
+        }
+        let client = self.inner.pool.get().await?;
+        let view = suite_view(&**client, row.id).await?;
+        Ok(DevCases {
+            version: view.version,
+            cases,
+            held_out_cases: view.held_out_cases,
+        })
+    }
+
+    /// Remove a case the caller may view.
+    pub async fn remove_eval_case<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        suite: &str,
+        name: &str,
+    ) -> Result<SuiteView> {
+        let user = person(who)?;
+        let team = control.team_for(who, team, Action::ViewTeam).await?;
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        let row = suite_row(&*tx, team.id, suite, true).await?;
+        let missing = || Error::NotFound(format!("no case {name} in suite {suite}"));
+        let thread: Uuid = tx
+            .query_opt(
+                "SELECT thread_id FROM eval_cases
+                  WHERE suite_id = $1 AND name = $2 AND removed_at IS NULL",
+                &[&row.id, &name],
+            )
+            .await?
+            .ok_or_else(missing)?
+            .get(0);
+        if self
+            .authorized(control, who, thread, Action::ViewThread)
+            .await
+            .is_err()
+        {
+            return Err(missing());
+        }
+        tx.execute(
+            "UPDATE eval_cases SET removed_at = clock_timestamp(), removed_by = $3
+              WHERE suite_id = $1 AND name = $2 AND removed_at IS NULL",
+            &[&row.id, &name, &user],
+        )
+        .await?;
+        tx.execute(
+            "UPDATE eval_suites SET version = version + 1 WHERE id = $1",
+            &[&row.id],
+        )
+        .await?;
+        tx.commit().await?;
+        suite_view(&**client, row.id).await
+    }
+
+    /// Start a run of every case of the suite. Each case is rebuilt as the
+    /// caller first, so a run never starts on a case its starter may not
+    /// view, and its size is estimated and refused over its budget.
+    pub async fn start_eval_run<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        suite: &str,
+        new: NewRun,
+    ) -> Result<RunView> {
+        let user = person(who)?;
+        let team_row = control.team_for(who, team, Action::ViewTeam).await?;
+        if !(1..=10).contains(&new.repeats) {
+            return Err(Error::Invalid("repeats is 1 to 10".into()));
+        }
+        if new.budget_tokens <= 0 {
+            return Err(Error::Invalid(
+                "the budget is a positive number of tokens".into(),
+            ));
+        }
+        let name = new
+            .model
+            .clone()
+            .or_else(|| self.inner.models.default_name().map(str::to_owned))
+            .ok_or_else(|| Error::Invalid("name a model: none is the default".into()))?;
+        let model = self
+            .inner
+            .models
+            .get(&name)
+            .ok_or_else(|| Error::Invalid(format!("model {name} is not configured")))?;
+        let tools = tools::definitions(&self.specs());
+        if let Some(unknown) = new
+            .candidate
+            .tools
+            .keys()
+            .find(|name| !tools.iter().any(|t| &t.name == *name))
+        {
+            return Err(Error::Invalid(format!("no tool {unknown} to describe")));
+        }
+        let client = self.inner.pool.get().await?;
+        let row = suite_row(&**client, team_row.id, suite, false).await?;
+        let cases = client
+            .query(
+                &format!(
+                    "SELECT {CASE_COLUMNS} FROM eval_cases
+                      WHERE suite_id = $1 AND removed_at IS NULL ORDER BY id"
+                ),
+                &[&row.id],
+            )
+            .await?
+            .iter()
+            .map(case_row)
+            .collect::<Result<Vec<_>>>()?;
+        drop(client);
+        if cases.is_empty() {
+            return Err(Error::Invalid(format!("suite {suite} has no cases")));
+        }
+        let output = u64::from(model.config.max_output_tokens);
+        let mut estimate = 0_u64;
+        for case in &cases {
+            let rebuilt = self
+                .eval_case(control, who, case.thread, case.turn, case.step as usize)
+                .await
+                .map_err(|e| {
+                    Error::Denied(format!(
+                        "case {} cannot be rebuilt: {}",
+                        case.name,
+                        e.message()
+                    ))
+                })?;
+            let thread = self.thread(case.thread).await?;
+            for arm in Arm::ALL {
+                let (messages, tools) = arm_request(&thread, &rebuilt, arm, &new.candidate);
+                estimate += request_estimate(&messages, &tools)? + output;
+            }
+        }
+        let estimate = estimate * new.repeats as u64;
+        if estimate > new.budget_tokens as u64 {
+            return Err(Error::Invalid(format!(
+                "the run would use about {estimate} tokens, over its budget of {}",
+                new.budget_tokens
+            )));
+        }
+        let id = Uuid::new_v4();
+        let overrides =
+            serde_json::to_value(&new.candidate).map_err(|e| Error::Internal(e.to_string()))?;
+        let mode = match new.mode {
+            Mode::Improve => "improve",
+            Mode::Hold => "hold",
+        };
+        let client = self.inner.pool.get().await?;
+        client
+            .execute(
+                "INSERT INTO eval_runs (id, suite_id, suite_version, case_ids, case_set, baseline,
+                                        candidate, overrides, model, binding, grader_version,
+                                        repeats, mode, budget_tokens, estimate_tokens, started_by)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)",
+                &[
+                    &id,
+                    &row.id,
+                    &row.version,
+                    &cases.iter().map(|c| c.id).collect::<Vec<_>>(),
+                    &case_set_digest(&cases),
+                    &configuration_digest(&tools, &Configuration::default()),
+                    &configuration_digest(&tools, &new.candidate),
+                    &overrides,
+                    &name,
+                    &binding(&model),
+                    &GRADER_VERSION,
+                    &new.repeats,
+                    &mode,
+                    &new.budget_tokens,
+                    &(estimate as i64),
+                    &user,
+                ],
+            )
+            .await?;
+        drop(client);
+        self.eval_run_view(control, who, id).await
+    }
+
+    /// A run of one of the team's suites.
+    pub async fn eval_run<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        run: Uuid,
+    ) -> Result<RunView> {
+        let team = control.team_for(who, team, Action::ViewTeam).await?;
+        let client = self.inner.pool.get().await?;
+        let ours = client
+            .query_opt(
+                "SELECT 1 FROM eval_runs r JOIN eval_suites s ON s.id = r.suite_id
+                  WHERE r.id = $1 AND s.team_id = $2",
+                &[&run, &team.id],
+            )
+            .await?
+            .is_some();
+        drop(client);
+        if !ours {
+            return Err(Error::NotFound(format!("no eval run {run}")));
+        }
+        self.eval_run_view(control, who, run).await
+    }
+
+    /// The latest passing run whose verdict still holds for `candidate` (a
+    /// configuration digest) on `model`: the suite's version and cases, the
+    /// baseline, the model's binding and the graders unchanged since.
+    pub async fn eval_verdict<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        suite: &str,
+        candidate: &str,
+        model: &str,
+    ) -> Result<Option<RunView>> {
+        let team = control.team_for(who, team, Action::ViewTeam).await?;
+        let Some(configured) = self.inner.models.get(model) else {
+            return Ok(None);
+        };
+        let tools = tools::definitions(&self.specs());
+        let client = self.inner.pool.get().await?;
+        let row = suite_row(&**client, team.id, suite, false).await?;
+        let cases = client
+            .query(
+                &format!(
+                    "SELECT {CASE_COLUMNS} FROM eval_cases
+                      WHERE suite_id = $1 AND removed_at IS NULL ORDER BY id"
+                ),
+                &[&row.id],
+            )
+            .await?
+            .iter()
+            .map(case_row)
+            .collect::<Result<Vec<_>>>()?;
+        let found: Option<Uuid> = client
+            .query_opt(
+                "SELECT id FROM eval_runs
+                  WHERE suite_id = $1 AND state = 'passed' AND suite_version = $2
+                    AND case_set = $3 AND baseline = $4 AND candidate = $5 AND model = $6
+                    AND binding = $7 AND grader_version = $8
+                  ORDER BY finished_at DESC LIMIT 1",
+                &[
+                    &row.id,
+                    &row.version,
+                    &case_set_digest(&cases),
+                    &configuration_digest(&tools, &Configuration::default()),
+                    &candidate,
+                    &model,
+                    &binding(&configured),
+                    &GRADER_VERSION,
+                ],
+            )
+            .await?
+            .map(|row| row.get(0));
+        drop(client);
+        match found {
+            Some(id) => Ok(Some(self.eval_run_view(control, who, id).await?)),
+            None => Ok(None),
+        }
+    }
+
+    async fn eval_run_view<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+    ) -> Result<RunView> {
+        let client = self.inner.pool.get().await?;
+        let row = client
+            .query_one(
+                "SELECT s.name, r.state, r.mode, r.repeats, r.model, r.baseline, r.candidate,
+                        r.estimate_tokens, r.budget_tokens, cardinality(r.case_ids),
+                        r.verdict, r.reason, r.case_ids
+                   FROM eval_runs r JOIN eval_suites s ON s.id = r.suite_id WHERE r.id = $1",
+                &[&id],
+            )
+            .await?;
+        let repeats: i32 = row.get(3);
+        let case_ids: Vec<i64> = row.get(12);
+        let results = client
+            .query(
+                "SELECT case_id, arm, pass, reason FROM eval_results WHERE run_id = $1",
+                &[&id],
+            )
+            .await?;
+        let dev = client
+            .query(
+                &format!(
+                    "SELECT {CASE_COLUMNS} FROM eval_cases WHERE id = ANY($1) AND split = 'dev'
+                      ORDER BY id"
+                ),
+                &[&case_ids],
+            )
+            .await?
+            .iter()
+            .map(case_row)
+            .collect::<Result<Vec<_>>>()?;
+        drop(client);
+        let mut shown = Vec::new();
+        for case in dev {
+            if self
+                .authorized(control, who, case.thread, Action::ViewThread)
+                .await
+                .is_err()
+            {
+                continue;
+            }
+            let mut result = DevResult {
+                case: case.name.clone(),
+                baseline: 0,
+                replica: 0,
+                candidate: 0,
+                reasons: Vec::new(),
+            };
+            for r in results.iter().filter(|r| r.get::<_, i64>(0) == case.id) {
+                let arm: String = r.get(1);
+                if r.get::<_, Option<bool>>(2) == Some(true) {
+                    match arm.as_str() {
+                        "baseline" => result.baseline += 1,
+                        "replica" => result.replica += 1,
+                        _ => result.candidate += 1,
+                    }
+                } else if arm == "candidate"
+                    && let Some(reason) = r.get::<_, Option<String>>(3)
+                    && !result.reasons.contains(&reason)
+                {
+                    result.reasons.push(reason);
+                }
+            }
+            shown.push(result);
+        }
+        let mode: String = row.get(2);
+        Ok(RunView {
+            id,
+            suite: row.get(0),
+            state: row.get(1),
+            mode: if mode == "hold" {
+                Mode::Hold
+            } else {
+                Mode::Improve
+            },
+            repeats,
+            model: row.get(4),
+            baseline: row.get(5),
+            candidate: row.get(6),
+            estimate_tokens: row.get(7),
+            budget_tokens: row.get(8),
+            done: results.len() as i64,
+            total: i64::from(row.get::<_, i32>(9)) * 3 * i64::from(repeats),
+            dev: shown,
+            verdict: row
+                .get::<_, Option<Value>>(10)
+                .map(serde_json::from_value)
+                .transpose()
+                .map_err(|e| Error::Internal(format!("stored verdict: {e}")))?,
+            reason: row.get(11),
+        })
+    }
+
+    /// Advance one run this control plane may hold: a queued one, its own,
+    /// or one whose holder let its lease lapse. It records at most
+    /// [`CALLS_PER_TICK`] results and settles the run once all are in.
+    /// Returns how many results it recorded; 0 when nothing was due.
+    pub async fn advance_evals<R: HostRpc>(&self, control: &Control<R>) -> Result<usize> {
+        let owner = self.inner.instance.clone();
+        let client = self.inner.pool.get().await?;
+        let claimed: Option<Uuid> = client
+            .query_opt(
+                "UPDATE eval_runs SET state = 'running', lease_owner = $1,
+                        lease_expires_at = clock_timestamp() + make_interval(secs => $2)
+                  WHERE id = (SELECT id FROM eval_runs
+                               WHERE state = 'queued'
+                                  OR (state = 'running'
+                                      AND (lease_owner = $1 OR lease_expires_at < clock_timestamp()))
+                               ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+                  RETURNING id",
+                &[&owner, &LEASE_SECS],
+            )
+            .await?
+            .map(|row| row.get(0));
+        drop(client);
+        let Some(id) = claimed else {
+            return Ok(0);
+        };
+        self.advance_eval_run(control, id, &owner).await
+    }
+
+    async fn advance_eval_run<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        id: Uuid,
+        owner: &str,
+    ) -> Result<usize> {
+        let client = self.inner.pool.get().await?;
+        let row = client
+            .query_one(
+                "SELECT case_ids, overrides, model, binding, repeats, mode, started_by
+                   FROM eval_runs WHERE id = $1",
+                &[&id],
+            )
+            .await?;
+        let mode: String = row.get(5);
+        let run = RunRow {
+            id,
+            case_ids: row.get(0),
+            overrides: serde_json::from_value(row.get(1))
+                .map_err(|e| Error::Internal(format!("stored overrides: {e}")))?,
+            model: row.get(2),
+            binding: row.get(3),
+            repeats: row.get(4),
+            mode: if mode == "hold" {
+                Mode::Hold
+            } else {
+                Mode::Improve
+            },
+            started_by: row.get(6),
+        };
+        let cases = client
+            .query(
+                &format!("SELECT {CASE_COLUMNS} FROM eval_cases WHERE id = ANY($1) ORDER BY id"),
+                &[&run.case_ids],
+            )
+            .await?
+            .iter()
+            .map(case_row)
+            .collect::<Result<Vec<_>>>()?;
+        let recorded: Vec<(i64, String, i32, Option<bool>)> = client
+            .query(
+                "SELECT case_id, arm, repeat, pass FROM eval_results WHERE run_id = $1",
+                &[&id],
+            )
+            .await?
+            .iter()
+            .map(|row| (row.get(0), row.get(1), row.get(2), row.get(3)))
+            .collect();
+        drop(client);
+        let model = match self.inner.models.get(&run.model) {
+            Some(model) if binding(&model) == run.binding => model,
+            _ => {
+                return self
+                    .settle_eval_run(
+                        &run,
+                        &cases,
+                        Some("the model binding changed since the run started"),
+                    )
+                    .await
+                    .map(|()| 0);
+            }
+        };
+        let total = cases.len() * 3 * run.repeats as usize;
+        let mut unjudged = recorded.iter().filter(|r| r.3.is_none()).count();
+        let mut pending = Vec::new();
+        for (place, case) in cases.iter().enumerate() {
+            for repeat in 0..run.repeats as usize {
+                for arm in eval::arm_order(place, repeat) {
+                    let done = recorded
+                        .iter()
+                        .any(|r| r.0 == case.id && r.1 == arm.as_str() && r.2 == repeat as i32);
+                    if !done {
+                        pending.push((case, repeat, arm));
+                    }
+                }
+            }
+        }
+        let who = Principal::User {
+            id: run.started_by,
+            instance_admin: false,
+        };
+        let mut rebuilt: HashMap<i64, (Thread, Rebuilt)> = HashMap::new();
+        let mut made = 0;
+        for (case, repeat, arm) in pending.iter().take(CALLS_PER_TICK) {
+            if unjudged as f64 > UNJUDGED_SHARE * total as f64 {
+                break;
+            }
+            if !rebuilt.contains_key(&case.id) {
+                let request = match self
+                    .eval_case(control, &who, case.thread, case.turn, case.step as usize)
+                    .await
+                {
+                    Ok(request) => request,
+                    Err(e) => {
+                        let why = format!("case {} cannot be rebuilt: {}", case.name, e.message());
+                        self.settle_eval_run(&run, &cases, Some(&why)).await?;
+                        return Ok(made);
+                    }
+                };
+                rebuilt.insert(case.id, (self.thread(case.thread).await?, request));
+            }
+            let (thread, request) = &rebuilt[&case.id];
+            let (messages, tools) = arm_request(thread, request, *arm, &run.overrides);
+            let mut verdict: Option<(Option<bool>, Option<String>, i64)> = None;
+            for attempt in 0..2 {
+                let call = {
+                    let client = self.inner.pool.get().await?;
+                    ledger::start(
+                        &**client,
+                        CallFor {
+                            thread: thread.id,
+                            team: thread.team_id,
+                            machine: thread.machine_id,
+                            user: run.started_by,
+                            purpose: "eval",
+                            model: &run.model,
+                            owner,
+                        },
+                    )
+                    .await?
+                };
+                let key = format!(
+                    "eval-{}:{}:{}:{repeat}:{attempt}",
+                    run.id,
+                    case.id,
+                    arm.as_str()
+                );
+                let reply = model
+                    .converse(messages.clone(), tools.clone(), &key, &mut |_| {})
+                    .await;
+                let client = self.inner.pool.get().await?;
+                match reply {
+                    Ok(reply)
+                        if !matches!(
+                            reply.stop,
+                            Some(hearth_agent_transport::OutputStop::Interrupted(_))
+                        ) =>
+                    {
+                        ledger::finish(
+                            &**client,
+                            call,
+                            ledger::Outcome::Ok,
+                            Some(&reply.usage),
+                            None,
+                        )
+                        .await?;
+                        let reason = case.grader.grade(&graded(&reply));
+                        verdict = Some((Some(reason.is_none()), reason, call));
+                        break;
+                    }
+                    Ok(reply) => {
+                        ledger::finish(
+                            &**client,
+                            call,
+                            ledger::Outcome::Error,
+                            Some(&reply.usage),
+                            Some("the provider interrupted the call"),
+                        )
+                        .await?;
+                        verdict = Some((None, Some("provider.error".into()), call));
+                    }
+                    Err(error) => {
+                        ledger::finish(
+                            &**client,
+                            call,
+                            ledger::Outcome::Error,
+                            None,
+                            Some(&error.message),
+                        )
+                        .await?;
+                        verdict = Some((None, Some("provider.error".into()), call));
+                    }
+                }
+            }
+            let (pass, reason, call) = verdict.expect("two attempts");
+            if pass.is_none() {
+                unjudged += 1;
+            }
+            let client = self.inner.pool.get().await?;
+            client
+                .execute(
+                    "INSERT INTO eval_results (run_id, case_id, arm, repeat, pass, reason, model_call)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING",
+                    &[&run.id, &case.id, &arm.as_str(), &(*repeat as i32), &pass, &reason, &call],
+                )
+                .await?;
+            made += 1;
+            let held = client
+                .execute(
+                    "UPDATE eval_runs SET lease_expires_at = clock_timestamp() + make_interval(secs => $3)
+                      WHERE id = $1 AND lease_owner = $2 AND state = 'running'",
+                    &[&run.id, &owner, &LEASE_SECS],
+                )
+                .await?;
+            if held == 0 {
+                // Another control plane took the run over, or it was settled.
+                return Ok(made);
+            }
+        }
+        if made == pending.len() || unjudged as f64 > UNJUDGED_SHARE * total as f64 {
+            let stopped = (made < pending.len())
+                .then(|| format!("the provider failed {unjudged} of {total} calls"));
+            self.settle_eval_run(&run, &cases, stopped.as_deref())
+                .await?;
+        }
+        Ok(made)
+    }
+
+    /// Settle a run: its verdict from the results it has, or, given a reason,
+    /// stopped before it finished (and judged incomplete).
+    async fn settle_eval_run(
+        &self,
+        run: &RunRow,
+        cases: &[CaseRow],
+        stopped: Option<&str>,
+    ) -> Result<()> {
+        let client = self.inner.pool.get().await?;
+        let results: Vec<(i64, String, Option<bool>)> = client
+            .query(
+                "SELECT case_id, arm, pass FROM eval_results WHERE run_id = $1",
+                &[&run.id],
+            )
+            .await?
+            .iter()
+            .map(|row| (row.get(0), row.get(1), row.get(2)))
+            .collect();
+        let tallies: Vec<Tally> = cases
+            .iter()
+            .map(|case| {
+                let of = |arm: Arm| {
+                    results
+                        .iter()
+                        .filter(|r| r.0 == case.id && r.1 == arm.as_str() && r.2 == Some(true))
+                        .count() as u32
+                };
+                let judged = results
+                    .iter()
+                    .filter(|r| r.0 == case.id && r.2.is_some())
+                    .count() as u32;
+                Tally {
+                    split: case.split,
+                    must_pass: case.must_pass,
+                    repeats: run.repeats as u32,
+                    baseline: of(Arm::Baseline),
+                    replica: of(Arm::Replica),
+                    candidate: of(Arm::Candidate),
+                    unjudged: 3 * run.repeats as u32 - judged,
+                }
+            })
+            .collect();
+        let verdict = eval::gate(run.mode, &tallies);
+        let state = match (stopped, verdict.pass) {
+            (Some(_), _) => "stopped",
+            (None, true) => "passed",
+            (None, false) => "failed",
+        };
+        let reason = stopped
+            .map(str::to_owned)
+            .or_else(|| verdict.reason.clone());
+        let verdict = serde_json::to_value(&verdict).map_err(|e| Error::Internal(e.to_string()))?;
+        client
+            .execute(
+                "UPDATE eval_runs SET state = $2, verdict = $3, reason = $4,
+                        finished_at = clock_timestamp(), lease_owner = NULL, lease_expires_at = NULL
+                  WHERE id = $1 AND state IN ('queued', 'running')",
+                &[&run.id, &state, &verdict, &reason],
+            )
+            .await?;
+        Ok(())
+    }
+}

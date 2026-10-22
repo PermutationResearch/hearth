@@ -1,0 +1,24 @@
+   Compiling hearth-cli v0.1.0 (/home/cno.guest/hearth/crates/hearth-cli)
+    Finished `release` profile [optimized] target(s) in 8.39s
+     Running tests/evals.rs (/home/cno.guest/hearth-target/release/deps/evals-ed5218062914f47c)
+
+running 1 test
+test a_verdict_query_escapes_its_digest_and_shows_the_counts ... FAILED
+
+failures:
+
+---- a_verdict_query_escapes_its_digest_and_shows_the_counts stdout ----
+
+thread 'a_verdict_query_escapes_its_digest_and_shows_the_counts' (172746) panicked at crates/hearth-cli/tests/evals.rs:93:5:
+assertion `left == right` failed
+  left: "GET /api/v1/teams/acme/evals/core/verdict?candidate=sha256:ab&c&model=judge HTTP/1.1"
+ right: "GET /api/v1/teams/acme/evals/core/verdict?candidate=sha256%3Aab%26c&model=judge HTTP/1.1"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_verdict_query_escapes_its_digest_and_shows_the_counts
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `-p hearth-cli --test evals`

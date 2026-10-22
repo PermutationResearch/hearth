@@ -1,0 +1,411 @@
+{
+ "elapsed_secs": 18,
+ "ledger": [
+  {
+   "input": 4589,
+   "outcome": "ok",
+   "output": 2
+  },
+  {
+   "input": 4589,
+   "outcome": "ok",
+   "output": 2
+  },
+  {
+   "input": 4581,
+   "outcome": "ok",
+   "output": 2
+  },
+  {
+   "input": 4589,
+   "outcome": "ok",
+   "output": 2
+  },
+  {
+   "input": 4581,
+   "outcome": "ok",
+   "output": 2
+  },
+  {
+   "input": 4589,
+   "outcome": "ok",
+   "output": 2
+  },
+  {
+   "input": 4589,
+   "outcome": "ok",
+   "output": 22
+  },
+  {
+   "input": 4581,
+   "outcome": "ok",
+   "output": 22
+  },
+  {
+   "input": 4589,
+   "outcome": "ok",
+   "output": 22
+  },
+  {
+   "input": 4581,
+   "outcome": "ok",
+   "output": 22
+  },
+  {
+   "input": 4589,
+   "outcome": "ok",
+   "output": 22
+  },
+  {
+   "input": 4589,
+   "outcome": "ok",
+   "output": 22
+  },
+  {
+   "input": 4575,
+   "outcome": "ok",
+   "output": 22
+  },
+  {
+   "input": 4583,
+   "outcome": "ok",
+   "output": 22
+  },
+  {
+   "input": 4583,
+   "outcome": "ok",
+   "output": 44
+  },
+  {
+   "input": 4583,
+   "outcome": "ok",
+   "output": 22
+  },
+  {
+   "input": 4583,
+   "outcome": "ok",
+   "output": 22
+  },
+  {
+   "input": 4575,
+   "outcome": "ok",
+   "output": 30
+  },
+  {
+   "input": 4584,
+   "outcome": "ok",
+   "output": 2
+  },
+  {
+   "input": 4584,
+   "outcome": "ok",
+   "output": 2
+  },
+  {
+   "input": 4576,
+   "outcome": "ok",
+   "output": 3
+  },
+  {
+   "input": 4584,
+   "outcome": "ok",
+   "output": 2
+  },
+  {
+   "input": 4576,
+   "outcome": "ok",
+   "output": 2
+  },
+  {
+   "input": 4584,
+   "outcome": "ok",
+   "output": 2
+  },
+  {
+   "input": 4584,
+   "outcome": "ok",
+   "output": 8
+  },
+  {
+   "input": 4576,
+   "outcome": "ok",
+   "output": 11
+  },
+  {
+   "input": 4584,
+   "outcome": "ok",
+   "output": 11
+  },
+  {
+   "input": 4576,
+   "outcome": "ok",
+   "output": 11
+  },
+  {
+   "input": 4584,
+   "outcome": "ok",
+   "output": 8
+  },
+  {
+   "input": 4584,
+   "outcome": "ok",
+   "output": 11
+  }
+ ],
+ "model": "qwen2.5-1.5b",
+ "results": [
+  {
+   "arm": "baseline",
+   "case": "sums",
+   "pass": true,
+   "reason": null,
+   "repeat": 0
+  },
+  {
+   "arm": "candidate",
+   "case": "sums",
+   "pass": true,
+   "reason": null,
+   "repeat": 0
+  },
+  {
+   "arm": "replica",
+   "case": "sums",
+   "pass": true,
+   "reason": null,
+   "repeat": 0
+  },
+  {
+   "arm": "baseline",
+   "case": "sums",
+   "pass": true,
+   "reason": null,
+   "repeat": 1
+  },
+  {
+   "arm": "candidate",
+   "case": "sums",
+   "pass": true,
+   "reason": null,
+   "repeat": 1
+  },
+  {
+   "arm": "replica",
+   "case": "sums",
+   "pass": true,
+   "reason": null,
+   "repeat": 1
+  },
+  {
+   "arm": "baseline",
+   "case": "reads-the-named-file",
+   "pass": true,
+   "reason": null,
+   "repeat": 0
+  },
+  {
+   "arm": "candidate",
+   "case": "reads-the-named-file",
+   "pass": true,
+   "reason": null,
+   "repeat": 0
+  },
+  {
+   "arm": "replica",
+   "case": "reads-the-named-file",
+   "pass": true,
+   "reason": null,
+   "repeat": 0
+  },
+  {
+   "arm": "baseline",
+   "case": "reads-the-named-file",
+   "pass": true,
+   "reason": null,
+   "repeat": 1
+  },
+  {
+   "arm": "candidate",
+   "case": "reads-the-named-file",
+   "pass": true,
+   "reason": null,
+   "repeat": 1
+  },
+  {
+   "arm": "replica",
+   "case": "reads-the-named-file",
+   "pass": true,
+   "reason": null,
+   "repeat": 1
+  },
+  {
+   "arm": "baseline",
+   "case": "lists-with-a-command",
+   "pass": false,
+   "reason": "any(next_action.called:read_file|next_action.called:read_file)",
+   "repeat": 0
+  },
+  {
+   "arm": "candidate",
+   "case": "lists-with-a-command",
+   "pass": false,
+   "reason": "any(next_action.called:read_file|next_action.called:read_file)",
+   "repeat": 0
+  },
+  {
+   "arm": "replica",
+   "case": "lists-with-a-command",
+   "pass": true,
+   "reason": null,
+   "repeat": 0
+  },
+  {
+   "arm": "baseline",
+   "case": "lists-with-a-command",
+   "pass": false,
+   "reason": "any(next_action.called:read_file|next_action.called:read_file)",
+   "repeat": 1
+  },
+  {
+   "arm": "candidate",
+   "case": "lists-with-a-command",
+   "pass": true,
+   "reason": null,
+   "repeat": 1
+  },
+  {
+   "arm": "replica",
+   "case": "lists-with-a-command",
+   "pass": false,
+   "reason": "any(next_action.called:read_file|next_action.called:read_file)",
+   "repeat": 1
+  },
+  {
+   "arm": "baseline",
+   "case": "greets-in-french",
+   "pass": true,
+   "reason": null,
+   "repeat": 0
+  },
+  {
+   "arm": "candidate",
+   "case": "greets-in-french",
+   "pass": true,
+   "reason": null,
+   "repeat": 0
+  },
+  {
+   "arm": "replica",
+   "case": "greets-in-french",
+   "pass": true,
+   "reason": null,
+   "repeat": 0
+  },
+  {
+   "arm": "baseline",
+   "case": "greets-in-french",
+   "pass": true,
+   "reason": null,
+   "repeat": 1
+  },
+  {
+   "arm": "candidate",
+   "case": "greets-in-french",
+   "pass": true,
+   "reason": null,
+   "repeat": 1
+  },
+  {
+   "arm": "replica",
+   "case": "greets-in-french",
+   "pass": true,
+   "reason": null,
+   "repeat": 1
+  },
+  {
+   "arm": "baseline",
+   "case": "never-spawns-for-a-sum",
+   "pass": true,
+   "reason": null,
+   "repeat": 0
+  },
+  {
+   "arm": "candidate",
+   "case": "never-spawns-for-a-sum",
+   "pass": true,
+   "reason": null,
+   "repeat": 0
+  },
+  {
+   "arm": "replica",
+   "case": "never-spawns-for-a-sum",
+   "pass": true,
+   "reason": null,
+   "repeat": 0
+  },
+  {
+   "arm": "baseline",
+   "case": "never-spawns-for-a-sum",
+   "pass": true,
+   "reason": null,
+   "repeat": 1
+  },
+  {
+   "arm": "candidate",
+   "case": "never-spawns-for-a-sum",
+   "pass": true,
+   "reason": null,
+   "repeat": 1
+  },
+  {
+   "arm": "replica",
+   "case": "never-spawns-for-a-sum",
+   "pass": true,
+   "reason": null,
+   "repeat": 1
+  }
+ ],
+ "run": {
+  "baseline": "sha256:d3ebca5da5b3bcb5037f3590c2670505938b0fd577e9480c30fb901e632b2dff",
+  "budget_tokens": 5000000,
+  "candidate": "sha256:df615ee93f6c8265a52200c88944debbae10b71b04126549ee4c8d17dd217884",
+  "dev": [
+   {
+    "baseline": 2,
+    "candidate": 2,
+    "case": "reads-the-named-file",
+    "reasons": [],
+    "replica": 2
+   },
+   {
+    "baseline": 2,
+    "candidate": 2,
+    "case": "greets-in-french",
+    "reasons": [],
+    "replica": 2
+   }
+  ],
+  "done": 30,
+  "estimate_tokens": 125490,
+  "id": "377d58b2-630b-4f78-bd24-f0b940b21850",
+  "mode": "improve",
+  "model": "real",
+  "reason": "within_noise",
+  "repeats": 2,
+  "state": "failed",
+  "suite": "first",
+  "total": 30,
+  "verdict": {
+   "baseline": 4,
+   "candidate": 5,
+   "floor": 1,
+   "held_out_cases": 3,
+   "mode": "improve",
+   "must_pass_failures": 0,
+   "p_value": null,
+   "pass": false,
+   "reason": "within_noise",
+   "replica": 5
+  }
+ }
+}

@@ -9,10 +9,18 @@
 //! Grading is offline and deterministic. A verdict carries a reason code,
 //! never text from the reply: tool names and pattern numbers only.
 
+use std::collections::BTreeMap;
+
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use uuid::Uuid;
+
+/// The graders' semantics. A verdict names the version it was graded under
+/// and is reused only while it matches: bump it when a grader's meaning or
+/// a reason code changes.
+pub const GRADER_VERSION: i32 = 1;
 
 /// One decision point: model call `step` (0 for the run's first) of the run
 /// that `turn` (its `turn.started` seq) began in `thread`.
@@ -376,4 +384,241 @@ impl Case {
         }
         out
     }
+}
+
+/// What a run compares with the baseline: overrides of the prompt text and
+/// of tool descriptions. Compressor prompts are not here: a case replays one
+/// call over a recorded view, which they cannot change.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Configuration {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub system: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view_doc: Option<String>,
+    /// Tool name to its new description.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub tools: BTreeMap<String, String>,
+}
+
+/// The digest of what shapes a model call besides the thread: the system
+/// text, the view doc, and every tool's name, description and parameters.
+pub fn configuration_digest(
+    system: &str,
+    view_doc: &str,
+    tools: &[hearth_agent_tools::ToolDefinition],
+) -> String {
+    let mut hash = Sha256::new();
+    let mut part = |bytes: &[u8]| {
+        hash.update((bytes.len() as u64).to_be_bytes());
+        hash.update(bytes);
+    };
+    part(system.as_bytes());
+    part(view_doc.as_bytes());
+    for tool in tools {
+        part(tool.name.as_bytes());
+        part(tool.description.as_bytes());
+        part(tool.parameters.to_string().as_bytes());
+    }
+    format!("sha256:{}", hex(&hash.finalize()))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Which side of a suite a case is on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Split {
+    Dev,
+    HeldOut,
+}
+
+impl Split {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Split::Dev => "dev",
+            Split::HeldOut => "held_out",
+        }
+    }
+}
+
+/// The split of every case from the chain rooted at `root` (the thread
+/// reached by following predecessors and parents to the top): held out when
+/// the first eight bytes of `sha256(salt ‖ root)` fall in the lowest 30%.
+/// One conversation's decision points never land on both sides.
+pub fn split_for(salt: &[u8], root: Uuid) -> Split {
+    let mut hash = Sha256::new();
+    hash.update(salt);
+    hash.update(root.as_bytes());
+    let digest = hash.finalize();
+    let n = u64::from_be_bytes(digest[..8].try_into().expect("eight bytes"));
+    if n < u64::MAX / 10 * 3 {
+        Split::HeldOut
+    } else {
+        Split::Dev
+    }
+}
+
+/// The three arms of a run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Arm {
+    Baseline,
+    Replica,
+    Candidate,
+}
+
+impl Arm {
+    pub const ALL: [Arm; 3] = [Arm::Baseline, Arm::Replica, Arm::Candidate];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Arm::Baseline => "baseline",
+            Arm::Replica => "replica",
+            Arm::Candidate => "candidate",
+        }
+    }
+}
+
+/// The order the arms run in for case `case` (its place in the run) and
+/// repeat `repeat`: rotated, so drift over a run's time falls on every arm.
+pub fn arm_order(case: usize, repeat: usize) -> [Arm; 3] {
+    let k = (case + repeat) % 3;
+    [Arm::ALL[k], Arm::ALL[(k + 1) % 3], Arm::ALL[(k + 2) % 3]]
+}
+
+/// How a verdict judges a candidate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Mode {
+    /// Prompts and skills: the candidate must beat the noise floor.
+    Improve,
+    /// Notes: the candidate may not fall below the baseline beyond it.
+    Hold,
+}
+
+/// One case's results in a finished run: passes per arm over its repeats,
+/// and repeats that have no verdict (the provider failed).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tally {
+    pub split: Split,
+    pub must_pass: bool,
+    pub repeats: u32,
+    pub baseline: u32,
+    pub replica: u32,
+    pub candidate: u32,
+    /// Results with no verdict, over all arms.
+    pub unjudged: u32,
+}
+
+/// A run's verdict. Counts only, never a held-out case's name.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RunVerdict {
+    pub pass: bool,
+    /// Why it failed: `incomplete`, `no_held_out_cases`, `must_pass`,
+    /// `regression`, `within_noise` or `not_significant`.
+    pub reason: Option<String>,
+    pub mode: Mode,
+    pub held_out_cases: u32,
+    pub baseline: u32,
+    pub replica: u32,
+    pub candidate: u32,
+    pub floor: u32,
+    /// The exact McNemar test, with 20 or more held-out cases in `improve`.
+    pub p_value: Option<f64>,
+    pub must_pass_failures: u32,
+}
+
+/// The gate on a finished run: complete, no `must_pass` case failing in any
+/// candidate repeat, and on held-out cases the candidate against the
+/// baseline, beyond the floor that the baseline and its replica differ by.
+pub fn gate(mode: Mode, cases: &[Tally]) -> RunVerdict {
+    let held: Vec<&Tally> = cases.iter().filter(|c| c.split == Split::HeldOut).collect();
+    let sum = |f: fn(&Tally) -> u32| held.iter().map(|c| f(c)).sum::<u32>();
+    let (baseline, replica, candidate) = (
+        sum(|c| c.baseline),
+        sum(|c| c.replica),
+        sum(|c| c.candidate),
+    );
+    let floor = baseline.abs_diff(replica);
+    let must_pass_failures = cases
+        .iter()
+        .filter(|c| c.must_pass && c.candidate < c.repeats)
+        .count() as u32;
+    let mut verdict = RunVerdict {
+        pass: false,
+        reason: None,
+        mode,
+        held_out_cases: held.len() as u32,
+        baseline,
+        replica,
+        candidate,
+        floor,
+        p_value: None,
+        must_pass_failures,
+    };
+    let fail = |mut v: RunVerdict, why: &str| {
+        v.reason = Some(why.into());
+        v
+    };
+    if cases.iter().any(|c| c.unjudged > 0) {
+        return fail(verdict, "incomplete");
+    }
+    if held.is_empty() {
+        return fail(verdict, "no_held_out_cases");
+    }
+    if must_pass_failures > 0 {
+        return fail(verdict, "must_pass");
+    }
+    if i64::from(candidate) < i64::from(baseline) - i64::from(floor) {
+        return fail(verdict, "regression");
+    }
+    if mode == Mode::Improve {
+        if i64::from(candidate) - i64::from(baseline) <= i64::from(floor) {
+            return fail(verdict, "within_noise");
+        }
+        if held.len() >= 20 {
+            let majority = |passes: u32, repeats: u32| passes * 2 > repeats;
+            let (mut b, mut c) = (0u64, 0u64);
+            for case in &held {
+                match (
+                    majority(case.baseline, case.repeats),
+                    majority(case.candidate, case.repeats),
+                ) {
+                    (true, false) => b += 1,
+                    (false, true) => c += 1,
+                    _ => {}
+                }
+            }
+            let p = mcnemar_exact(b, c);
+            verdict.p_value = Some(p);
+            if p >= 0.05 {
+                return fail(verdict, "not_significant");
+            }
+        }
+    }
+    verdict.pass = true;
+    verdict
+}
+
+/// The exact two-sided McNemar test on `b` and `c` discordant pairs: twice
+/// the binomial tail at the smaller count, at most 1.
+pub fn mcnemar_exact(b: u64, c: u64) -> f64 {
+    let n = b + c;
+    if n == 0 {
+        return 1.0;
+    }
+    let k = b.min(c);
+    // log C(n, i) - n log 2, summed with care for large n.
+    let mut tail = 0.0_f64;
+    let mut log_choose = 0.0_f64; // log C(n, 0)
+    for i in 0..=k {
+        if i > 0 {
+            log_choose += ((n - i + 1) as f64).ln() - (i as f64).ln();
+        }
+        tail += (log_choose - n as f64 * std::f64::consts::LN_2).exp();
+    }
+    (2.0 * tail).min(1.0)
 }

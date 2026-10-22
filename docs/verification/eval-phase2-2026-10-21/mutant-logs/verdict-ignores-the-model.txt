@@ -1,0 +1,23 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 23.32s
+     Running tests/eval_runs.rs (/home/cno.guest/hearth-target/release/deps/eval_runs-0d42f7653f251bec)
+
+running 1 test
+test a_verdict_is_reused_only_while_its_suite_model_and_graders_hold ... FAILED
+
+failures:
+
+---- a_verdict_is_reused_only_while_its_suite_model_and_graders_hold stdout ----
+
+thread 'a_verdict_is_reused_only_while_its_suite_model_and_graders_hold' (171807) panicked at crates/hearth-control/tests/eval_runs.rs:536:5:
+assertion failed: threads.eval_verdict(control, &alice, "acme", "core", &run.candidate,
+                "chat").await.unwrap().is_none()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_verdict_is_reused_only_while_its_suite_model_and_graders_hold
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.64s
+
+error: test failed, to rerun pass `-p hearth-control --test eval_runs`

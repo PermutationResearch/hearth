@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 18.07s
+     Running tests/eval_gate.rs (/home/cno.guest/hearth-target/release/deps/eval_gate-aa4fc76a87ec3961)
+
+running 1 test
+test improve_must_beat_the_floor_the_baseline_and_its_replica_set ... FAILED
+
+failures:
+
+---- improve_must_beat_the_floor_the_baseline_and_its_replica_set stdout ----
+
+thread 'improve_must_beat_the_floor_the_baseline_and_its_replica_set' (172531) panicked at crates/hearth-control/tests/eval_gate.rs:71:5:
+assertion `left == right` failed
+  left: (2, 4, 5, 0)
+ right: (2, 4, 5, 2)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    improve_must_beat_the_floor_the_baseline_and_its_replica_set
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p hearth-control --test eval_gate`

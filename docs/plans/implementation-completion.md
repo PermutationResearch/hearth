@@ -189,6 +189,7 @@ and fixture evidence, not physical-host qualification.
 | Thread search (2026-10-21) | `thread_search`, a read-only tool: full-text search over the journals of the threads the thread's starter may view in its team, each machine decided by `authz::authorize` (`ViewThread`); a GIN expression index over the payload (migration 38), so a redaction re-indexes the event; the first 100,000 characters of an event; a search's own calls and results are not searched | 11 mutants RED; [evidence](../verification/thread-search-2026-10-21/README.md); [plan](thread-search.md) |
 | Live machine usage and build skew (2026-10-21) | `{"op":"usage"}` on the host: each VMM's CPU time, start and resident memory from `/proc`, each volume's written space; a sampler that claims each due host with an `UPDATE` (instances never ask a host twice an interval) and turns two readings of one process into a rate, keeping the last 40 (migration 40); `GET /api/v1/teams/{team}/usage` through the machine list's authorization, figures only from a sample under three intervals old; the host's build against the control plane's (`HEARTH_BUILD`); console tiles with a CPU sparkline and memory/disk meters. Jailed machines and the Playwright smoke with axe not yet run | 8 mutants RED; [evidence](../verification/live-usage-2026-10-21/README.md); [plan](live-machine-usage.md) |
 | Eval harness, phase 1 (2026-10-21) | Cases name a decision point and store no input; `Threads::eval_case` rebuilds its request through the run's own `request_messages`, the view checked against `view_sha256` (a difference no redaction explains is refused; a redacted view is marked inexact); graders (`next_action`, `tool_args`, `never`, `answer`, `all`, `any`) give reason codes with no reply text and are proved offline by each case's passing and failing replies. No storage, runner or CLI yet | 12 mutants RED; [evidence](../verification/eval-phase1-2026-10-21/README.md); [plan](eval-harness.md) |
+| Eval harness, phase 2 (2026-10-21) | Suites a team keeps, cases split by thread chain (held-out cases never listed), runs that call baseline, replica and candidate in rotation on a leased tick and resume from recorded results, `eval` calls on the ledger, provider errors leaving a run incomplete, the gate (noise floor, `hold`/`improve`, `must_pass`, McNemar from 20 cases), verdicts reused only while every digest holds (migration 43); the `/evals` API and `hearth eval`. First real run: `qwen2.5:1.5b`, 30 calls, `within_noise` | 17 mutants RED; [evidence](../verification/eval-phase2-2026-10-21/README.md); [plan](eval-harness.md) |
 
 Still open and why:
 
@@ -229,11 +230,10 @@ Still open and why:
     the runner and the API) was built 2026-10-21;
   - [a PDD trial](pdd-trial.md): needs a download approval and a model for
     PDD's own calls;
-  - [the eval harness](eval-harness.md), phases 2 to 5: suites, the split by
-    thread chain, the runner with its noise floor, verdicts and the CLI
-    (phase 2, started 2026-10-21); the profile-digest check before a push;
-    skills and notes; outcome cases. A verdict on a production model needs
-    a hosted provider key, and none is in a documented place;
+  - [the eval harness](eval-harness.md), phases 3 to 5: the profile-digest
+    check before a push; skills and notes; outcome cases. A verdict on a
+    production model needs a hosted provider key, and none is in a
+    documented place;
   - [checkpoints and merge-back](checkpoints-and-merge-back.md), proposed:
     a git checkpoint of the tree after each writing call, and merging a
     subagent's branch back. Nothing is built.

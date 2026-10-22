@@ -1,8 +1,9 @@
 # Trace-replay eval harness
 
-**Status:** phase 1 built, 2026-10-21 (evidence:
-[eval-phase1-2026-10-21](../verification/eval-phase1-2026-10-21/README.md)).
-The rest is plan.
+**Status:** phases 1 and 2 built, 2026-10-21 (evidence:
+[phase 1](../verification/eval-phase1-2026-10-21/README.md),
+[phase 2](../verification/eval-phase2-2026-10-21/README.md)). The rest is
+plan.
 
 **Why.** Prompts, skills and notes change what the model does, and nothing in
 Hearth measures that today. Red proofs test code; they cannot tell whether a
@@ -194,15 +195,64 @@ description and parameters.
    - no storage, API or CLI yet.
 
    The split by thread chain moved to phase 2 with the suites it splits.
-2. **The runner, verdicts, storage and the CLI.** Tested with the scripted
-   model. A first real run uses the local llama-server (`qwen2.5:1.5b`, already
-   used for the real-model journey). It is too small to judge prompts, but
-   enough to prove the harness end to end.
+2. **The runner, verdicts, storage and the CLI.** Built 2026-10-21, as the
+   "Phase 2 decisions" above say: migration 43, `threads/evals.rs`, the
+   `/evals` API and `hearth eval`. Tested with the scripted model. A first
+   real run on the local `qwen2.5:1.5b` made 30 calls in 18 s and failed
+   `within_noise`: the replica differed from the baseline on one case, and
+   the candidate's gain was within that floor.
 3. **The profile-digest check before a push.**
 4. **Skills and notes,** as they are built.
 5. **Outcome cases, optional.** A whole task is run again on a clone of its
    machine, and its `verify` command is the grader. These are slower and less
    deterministic, and kept few.
+
+## Phase 2 decisions (2026-10-21)
+
+Settled while starting phase 2, where the plan above left a choice open or
+could not work as written.
+
+- **A person runs evals, not the local admin.** The local admin may not
+  view threads (`authz::authorize`: `ViewThread` needs a machine role), and
+  that is deliberate. So suites, cases and runs go through the API
+  (`/api/v1/teams/{team}/evals/...`) as the signed-in person, and the CLI is
+  `hearth eval ...`, not `hearth-control eval run`. Spend is attributed to
+  that person.
+- **The runner works like loops.** A run is a row, advanced on a tick by
+  whichever control plane claims its lease. Each result (case, arm, repeat)
+  is stored as it lands, so a restarted control plane carries on from what
+  is recorded. Tests drive the tick themselves.
+- **Model calls** go into `model_calls` with `purpose = 'eval'`, against
+  the case's thread and the run's starter. They never count against the
+  thread's own budget.
+- **Temperature** is the provider's default: no transport sets it today.
+  The noise floor measures the spread that leaves.
+- **The chain.** A thread's chain root follows `predecessor_thread_id` and
+  `parent_thread_id` to the top, so a subagent stays on its parent's side.
+  A case is `held_out` when the first eight bytes of
+  `sha256(salt ‖ root id)`, read as a number, are below 30% of the range.
+  A case's split is never returned; a suite reports only how many
+  held-out cases it has. A person who added a case can still see whether
+  it is listed; this hides held-out inputs from what proposes changes, not
+  from the person who wrote the case.
+- **A configuration** overrides `SYSTEM`, `VIEW_DOC` and tool descriptions.
+  Compressor prompts are left out: a case replays one call over a recorded
+  view, so they cannot change anything it measures.
+- **Provider errors are not failures.** A call that errors is retried once.
+  If it still errors, its result has no verdict, the run is incomplete, and
+  the gate refuses it. Above 10% of calls, the run stops early.
+- **The gate**, on held-out cases, counting passes over cases and repeats:
+  - complete;
+  - no `must_pass` case fails in any candidate repeat;
+  - the floor is |baseline − replica|;
+  - **`hold`:** candidate ≥ baseline − floor;
+  - **`improve`:** candidate − baseline > floor and, with 20 or more
+    held-out cases, an exact McNemar test on the per-case majority results
+    below 0.05.
+  Dev cases are reported per case and never gate.
+- **A verdict is reused** only while the suite version, the case-set digest,
+  both configuration digests, the model binding and `GRADER_VERSION` all
+  match.
 
 ## Blocked or open
 

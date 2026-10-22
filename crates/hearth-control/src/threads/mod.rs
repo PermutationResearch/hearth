@@ -58,6 +58,7 @@ mod calls;
 mod changes;
 mod compaction;
 mod eval;
+mod evals;
 mod journal;
 mod loops;
 mod memory_check;
@@ -90,6 +91,7 @@ pub use sessions::{
 
 pub use compaction::CompactionEnd;
 pub use eval::Rebuilt;
+pub use evals::{DevCases, DevResult, NewRun, RunView, SuiteView};
 pub use loops::NewLoop;
 pub use memory_check::MemoryCheck;
 pub(crate) use redaction::redact_chain;
@@ -315,6 +317,12 @@ impl Thread {
     }
 
     fn system(&self) -> String {
+        self.system_with(SYSTEM, prompts::VIEW_DOC)
+    }
+
+    /// The system prompt from a given system text and view doc: the code's
+    /// own, or an eval configuration's (`threads::evals`).
+    fn system_with(&self, system: &str, view_doc: &str) -> String {
         let verify = match &self.verify {
             Some(command) => format!(
                 " When you say you are done, Hearth runs `{command}` in {}; if it fails you get its \
@@ -323,7 +331,7 @@ impl Thread {
             ),
             None => String::new(),
         };
-        let system = SYSTEM
+        let system = system
             .replace("{workdir}", &self.workdir)
             .replace("{verify}", &verify);
         // The team's notes come before a teammate's preamble: they are the
@@ -333,7 +341,7 @@ impl Thread {
             text.push_str("\n\n");
             text.push_str(part);
         }
-        format!("{text}\n\n{}", prompts::VIEW_DOC)
+        format!("{text}\n\n{view_doc}")
     }
 }
 

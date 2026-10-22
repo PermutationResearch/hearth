@@ -1,0 +1,23 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 22.66s
+     Running tests/eval_runs.rs (/home/cno.guest/hearth-target/release/deps/eval_runs-0d42f7653f251bec)
+
+running 1 test
+test a_run_calls_each_arm_in_turn_and_reaches_the_gates_verdict ... FAILED
+
+failures:
+
+---- a_run_calls_each_arm_in_turn_and_reaches_the_gates_verdict stdout ----
+
+thread 'a_run_calls_each_arm_in_turn_and_reaches_the_gates_verdict' (171616) panicked at crates/hearth-control/tests/eval_runs.rs:518:5:
+assertion failed: ledger.iter().all(|(p, user, outcome)|
+        { p == "eval" && Some(*user) == alice.user_id() && outcome == "ok" })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_run_calls_each_arm_in_turn_and_reaches_the_gates_verdict
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.57s
+
+error: test failed, to rerun pass `-p hearth-control --test eval_runs`

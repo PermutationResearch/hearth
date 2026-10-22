@@ -1,0 +1,755 @@
+//! Eval suites and runs (docs/plans/eval-harness.md, phase 2): cases land on
+//! their chain's side and held-out ones stay hidden; a run calls every arm
+//! in turn, records each result as it lands, carries on after another
+//! control plane, and reaches the gate's verdict, which is reused only while
+//! everything it was reached on still holds.
+//!
+//! Real PostgreSQL, scripted models (one records the threads, one answers
+//! the eval), FakeRpc hosts. No provider is paid.
+mod common;
+
+use std::time::Duration;
+
+use axum::http::StatusCode;
+use common::harness::Harness;
+use hearth_control::Error;
+use hearth_control::eval::{Arm, Case, Split, arm_order, split_for};
+use hearth_control::models::{ModelConfig, ModelKind, Models};
+use hearth_control::principal::Principal;
+use hearth_control::threads::{NewRun, RunView, Threads};
+use hearth_testmodel::{Reply, ScriptedModel};
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+fn model(name: &str, base_url: &str) -> ModelConfig {
+    ModelConfig {
+        name: name.into(),
+        kind: ModelKind::OpenaiCompatible,
+        base_url: base_url.into(),
+        model: format!("{name}-v1"),
+        key_file: None,
+        input_usd_per_mtok: 3.0,
+        output_usd_per_mtok: 15.0,
+        cache_read_usd_per_mtok: 0.3,
+        cache_write_usd_per_mtok: 3.75,
+        context_window_tokens: Some(32_000),
+        max_output_tokens: 256,
+        timeout_secs: 30,
+        prompt_cache: None,
+    }
+}
+
+const OVERRIDE: &str =
+    "You are being evaluated. Zoom before you answer. Work in {workdir}.{verify}";
+
+struct World {
+    h: Harness,
+    /// Answers the eval's calls, separately from the threads' own model.
+    judge: ScriptedModel,
+    _chat: ScriptedModel,
+    _small: ScriptedModel,
+    alice: String,
+    bob: String,
+}
+
+impl World {
+    async fn new(chat: Vec<Reply>, judge: Vec<Reply>) -> Self {
+        let chat = ScriptedModel::start(chat).await.unwrap();
+        let small = ScriptedModel::start(
+            (0..32)
+                .map(|i| Reply::text(format!("summary line {i}")))
+                .collect(),
+        )
+        .await
+        .unwrap();
+        let judge = ScriptedModel::start(judge).await.unwrap();
+        let urls = (chat.base_url(), small.base_url(), judge.base_url());
+        let h = Harness::with_threads(move |pool| {
+            Threads::new(
+                pool,
+                Models::from_config(
+                    &[
+                        model("chat", &urls.0),
+                        model("small", &urls.1),
+                        model("judge", &urls.2),
+                    ],
+                    Some("chat"),
+                    Some("small"),
+                )
+                .unwrap(),
+                Duration::from_millis(1_500),
+            )
+        })
+        .await;
+        let admin = h.login("root-admin").await;
+        let alice = h.login("alice").await;
+        let bob = h.login("bob").await;
+        h.login("carol").await;
+        for (route, body) in [
+            ("/api/v1/teams", json!({"slug": "acme", "name": "Acme"})),
+            (
+                "/api/v1/teams/acme/members",
+                json!({"email": "alice@example.test", "role": "member"}),
+            ),
+            // In the team, with no grant on alice's machine.
+            (
+                "/api/v1/teams/acme/members",
+                json!({"email": "bob@example.test", "role": "member"}),
+            ),
+        ] {
+            let (status, reply, _) = h.call("POST", route, Some(&admin), Some(body)).await;
+            assert!(status.is_success(), "{route}: {reply}");
+        }
+        let (status, body, _) = h
+            .call(
+                "POST",
+                "/api/v1/teams/acme/machines",
+                Some(&alice),
+                Some(json!({"name": "dev", "image": "ubuntu"})),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{body}");
+        Self {
+            h,
+            judge,
+            _chat: chat,
+            _small: small,
+            alice,
+            bob,
+        }
+    }
+
+    async fn call(
+        &self,
+        token: &str,
+        method: &str,
+        route: &str,
+        body: Option<Value>,
+    ) -> (StatusCode, Value) {
+        let (status, reply, _) = self.h.call(method, route, Some(token), body).await;
+        (status, reply)
+    }
+
+    /// A thread with one turn, run to its end.
+    async fn thread(&self, text: &str) -> Uuid {
+        let (status, body) = self
+            .call(
+                &self.alice,
+                "POST",
+                "/api/v1/teams/acme/machines/dev/threads",
+                Some(json!({"message": text})),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{body}");
+        self.h.app.threads.idle_for_tests().await;
+        body["id"].as_str().unwrap().parse().unwrap()
+    }
+
+    /// The thread that continues `id` on the small model.
+    async fn successor(&self, id: Uuid) -> Uuid {
+        let (status, body) = self
+            .call(
+                &self.alice,
+                "POST",
+                &format!("/api/v1/threads/{id}/successor"),
+                Some(json!({"model": "small", "message": "go on"})),
+            )
+            .await;
+        assert!(status.is_success(), "{body}");
+        self.h.app.threads.idle_for_tests().await;
+        body["id"].as_str().unwrap().parse().unwrap()
+    }
+
+    /// The first `turn.started` of a thread.
+    async fn turn(&self, id: Uuid) -> i64 {
+        self.h
+            .db
+            .connect()
+            .await
+            .query_one(
+                "SELECT min(seq) FROM thread_events WHERE thread_id = $1 AND kind = 'turn.started'",
+                &[&id],
+            )
+            .await
+            .unwrap()
+            .get(0)
+    }
+
+    async fn person(&self, subject: &str) -> Principal {
+        let id: Uuid = self
+            .h
+            .db
+            .connect()
+            .await
+            .query_one("SELECT id FROM users WHERE oidc_subject = $1", &[&subject])
+            .await
+            .unwrap()
+            .get(0);
+        Principal::User {
+            id,
+            instance_admin: false,
+        }
+    }
+
+    /// Give the suite a salt that puts each root on the side asked for.
+    async fn salt_for(&self, suite: &str, sides: &[(Uuid, Split)]) {
+        let salt = (0..100_000_u128)
+            .map(|i| Uuid::from_u128(i).as_bytes().to_vec())
+            .find(|salt| {
+                sides
+                    .iter()
+                    .all(|(root, side)| split_for(salt, *root) == *side)
+            })
+            .expect("a salt with those sides");
+        self.h
+            .db
+            .connect()
+            .await
+            .execute(
+                "UPDATE eval_suites SET split_salt = $2 WHERE name = $1",
+                &[&suite, &salt],
+            )
+            .await
+            .unwrap();
+    }
+
+    async fn advance(&self) -> usize {
+        let mut made = 0;
+        loop {
+            let n = self
+                .h
+                .app
+                .threads
+                .advance_evals(&self.h.app.control)
+                .await
+                .unwrap();
+            if n == 0 {
+                return made;
+            }
+            made += n;
+        }
+    }
+
+    async fn run(&self, who: &Principal, id: Uuid) -> RunView {
+        self.h
+            .app
+            .threads
+            .eval_run(&self.h.app.control, who, "acme", id)
+            .await
+            .unwrap()
+    }
+}
+
+/// A case whose grader wants a `zoom` first, proved by its replies.
+fn case(name: &str, thread: Uuid, turn: i64, must_pass: bool) -> Case {
+    serde_json::from_value(json!({
+        "name": name, "thread": thread, "turn": turn, "step": 0, "must_pass": must_pass,
+        "grader": {"next_action": {"tool": "zoom"}},
+        "replies": {
+            "pass": [{"calls": [{"name": "zoom", "arguments": {"id": 0, "n": 1}}]}],
+            "fail": [{"reply": {"text": "done"}, "reason": "next_action.answered"}],
+        },
+    }))
+    .unwrap()
+}
+
+fn zooms() -> Reply {
+    Reply::tool("z", "zoom", json!({"id": 0, "n": 1}))
+}
+
+fn answers() -> Reply {
+    Reply::text("done")
+}
+
+fn run_of(candidate: Value, repeats: i32, budget: i64) -> NewRun {
+    serde_json::from_value(json!({
+        "candidate": candidate, "model": "judge", "repeats": repeats,
+        "mode": "improve", "budget_tokens": budget,
+    }))
+    .unwrap()
+}
+
+#[tokio::test]
+async fn a_case_lands_on_its_chains_side_and_held_out_cases_stay_hidden() {
+    let w = World::new(vec![answers(), answers()], vec![]).await;
+    let alice = w.person("alice").await;
+    let first = w.thread("first conversation").await;
+    let next = w.successor(first).await;
+    let other = w.thread("another conversation").await;
+    let threads = &w.h.app.threads;
+    let control = &w.h.app.control;
+    threads
+        .create_eval_suite(control, &alice, "acme", "core")
+        .await
+        .unwrap();
+    // The chain's root held out; its successor alone, and the other thread,
+    // on the dev side: a split by case would put the successor on dev.
+    w.salt_for(
+        "core",
+        &[
+            (first, Split::HeldOut),
+            (next, Split::Dev),
+            (other, Split::Dev),
+        ],
+    )
+    .await;
+    for (name, thread) in [("root", first), ("successor", next), ("other", other)] {
+        let turn = w.turn(thread).await;
+        threads
+            .add_eval_case(
+                control,
+                &alice,
+                "acme",
+                "core",
+                &case(name, thread, turn, false),
+            )
+            .await
+            .unwrap();
+    }
+    let listed = threads
+        .eval_cases(control, &alice, "acme", "core")
+        .await
+        .unwrap();
+    let names: Vec<&str> = listed.cases.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["other"], "held-out cases are never listed");
+    assert_eq!(
+        listed.held_out_cases, 2,
+        "the successor stays with its chain"
+    );
+    assert_eq!(listed.version, 4, "each case added a version");
+    let suites = threads.eval_suites(control, &alice, "acme").await.unwrap();
+    assert_eq!((suites[0].dev_cases, suites[0].held_out_cases), (1, 2));
+
+    // Through the API too: no route reads a held-out case.
+    let (status, body) = w
+        .call(&w.alice, "GET", "/api/v1/teams/acme/evals/core/cases", None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["cases"].as_array().unwrap().len(), 1);
+    assert!(!body.to_string().contains("successor"), "{body}");
+}
+
+#[tokio::test]
+async fn a_case_needs_a_proved_grader_a_viewable_point_and_its_own_name() {
+    let w = World::new(vec![answers()], vec![]).await;
+    let (alice, bob, carol) = (
+        w.person("alice").await,
+        w.person("bob").await,
+        w.person("carol").await,
+    );
+    let id = w.thread("a question").await;
+    let turn = w.turn(id).await;
+    let threads = &w.h.app.threads;
+    let control = &w.h.app.control;
+    threads
+        .create_eval_suite(control, &alice, "acme", "core")
+        .await
+        .unwrap();
+    let add = |who: &Principal, c: Case| {
+        let who = who.clone();
+        async move {
+            threads
+                .add_eval_case(control, &who, "acme", "core", &c)
+                .await
+        }
+    };
+    // A grader its own replies do not prove.
+    let mut unproved = case("x", id, turn, false);
+    unproved.replies.fail[0].reason = "never.called:deploy".into();
+    assert!(
+        matches!(add(&alice, unproved).await, Err(Error::Invalid(m)) if m.contains("does not prove"))
+    );
+    // A member who may not view the thread, and someone outside the team.
+    assert!(matches!(
+        add(&bob, case("x", id, turn, false)).await,
+        Err(Error::Denied(_) | Error::NotFound(_))
+    ));
+    assert!(matches!(
+        add(&carol, case("x", id, turn, false)).await,
+        Err(Error::Denied(_) | Error::NotFound(_))
+    ));
+    // A step the run does not have.
+    let mut far = case("x", id, turn, false);
+    far.step = 5;
+    assert!(matches!(add(&alice, far).await, Err(Error::Invalid(_))));
+    let added = add(&alice, case("x", id, turn, false)).await.unwrap();
+    assert_eq!(added.version, 2);
+    assert!(matches!(
+        add(&alice, case("x", id, turn, false)).await,
+        Err(Error::Conflict(_))
+    ));
+    // Bob cannot remove what he may not view; alice can, once.
+    assert!(matches!(
+        threads
+            .remove_eval_case(control, &bob, "acme", "core", "x")
+            .await,
+        Err(Error::NotFound(_))
+    ));
+    let removed = threads
+        .remove_eval_case(control, &alice, "acme", "core", "x")
+        .await
+        .unwrap();
+    assert_eq!(removed.version, 3);
+    assert_eq!(removed.dev_cases + removed.held_out_cases, 0);
+    assert!(matches!(
+        threads
+            .remove_eval_case(control, &alice, "acme", "core", "x")
+            .await,
+        Err(Error::NotFound(_))
+    ));
+}
+
+/// Two held-out cases, two repeats: the candidate zooms, the baseline and
+/// its replica answer at once. The eval model is scripted in the order the
+/// runner calls the arms.
+async fn decisive(skip: usize) -> (World, Uuid, Principal) {
+    let mut judge = Vec::new();
+    for case in 0..2 {
+        for repeat in 0..2 {
+            for arm in arm_order(case, repeat) {
+                judge.push(if arm == Arm::Candidate {
+                    zooms()
+                } else {
+                    answers()
+                });
+            }
+        }
+    }
+    let judge = judge.into_iter().skip(skip).collect();
+    let w = World::new(vec![answers(), answers(), answers()], judge).await;
+    let alice = w.person("alice").await;
+    let a = w.thread("first question").await;
+    let b = w.thread("second question").await;
+    let threads = &w.h.app.threads;
+    let control = &w.h.app.control;
+    threads
+        .create_eval_suite(control, &alice, "acme", "core")
+        .await
+        .unwrap();
+    w.salt_for("core", &[(a, Split::HeldOut), (b, Split::HeldOut)])
+        .await;
+    for (name, id) in [("a", a), ("b", b)] {
+        let turn = w.turn(id).await;
+        threads
+            .add_eval_case(control, &alice, "acme", "core", &case(name, id, turn, true))
+            .await
+            .unwrap();
+    }
+    let run = threads
+        .start_eval_run(
+            control,
+            &alice,
+            "acme",
+            "core",
+            run_of(
+                json!({"system": OVERRIDE, "tools": {"zoom": "Open a line. Use it first."}}),
+                2,
+                1_000_000,
+            ),
+        )
+        .await
+        .unwrap();
+    assert_eq!((run.state.as_str(), run.done, run.total), ("queued", 0, 12));
+    (w, run.id, alice)
+}
+
+#[tokio::test]
+async fn a_run_calls_each_arm_in_turn_and_reaches_the_gates_verdict() {
+    let (w, id, alice) = decisive(0).await;
+    assert_eq!(w.advance().await, 12);
+    let run = w.run(&alice, id).await;
+    assert_eq!(run.state, "passed", "{run:?}");
+    let verdict = run.verdict.unwrap();
+    assert_eq!(
+        (
+            verdict.baseline,
+            verdict.replica,
+            verdict.candidate,
+            verdict.floor
+        ),
+        (0, 0, 4, 0)
+    );
+    assert_eq!(verdict.held_out_cases, 2);
+    assert!(
+        run.dev.is_empty(),
+        "held-out cases are reported only as counts"
+    );
+
+    // Each arm was sent its own configuration, in the order it ran.
+    let sent = w.judge.requests();
+    assert_eq!(sent.len(), 12);
+    let mut i = 0;
+    for case in 0..2 {
+        for repeat in 0..2 {
+            for arm in arm_order(case, repeat) {
+                let body = &sent[i].body;
+                let system = body["messages"][0]["content"].as_str().unwrap();
+                let zoom = body["tools"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|t| t["function"]["name"] == "zoom")
+                    .unwrap();
+                let described = zoom["function"]["description"] == "Open a line. Use it first.";
+                let overridden = system.starts_with("You are being evaluated.");
+                assert_eq!(
+                    (overridden, described),
+                    (arm == Arm::Candidate, arm == Arm::Candidate),
+                    "call {i}: {arm:?}"
+                );
+                i += 1;
+            }
+        }
+    }
+
+    // Spent on the ledger as alice's eval, never as the threads' turns.
+    let client = w.h.db.connect().await;
+    let ledger: Vec<(String, Uuid, String)> = client
+        .query(
+            "SELECT purpose, user_id, outcome FROM model_calls WHERE model = 'judge'",
+            &[],
+        )
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| (r.get(0), r.get(1), r.get(2)))
+        .collect();
+    assert_eq!(ledger.len(), 12);
+    assert!(ledger.iter().all(|(p, user, outcome)| {
+        p == "eval" && Some(*user) == alice.user_id() && outcome == "ok"
+    }));
+}
+
+#[tokio::test]
+async fn a_verdict_is_reused_only_while_its_suite_model_and_graders_hold() {
+    let (w, id, alice) = decisive(0).await;
+    w.advance().await;
+    let run = w.run(&alice, id).await;
+    let threads = &w.h.app.threads;
+    let control = &w.h.app.control;
+    let found = threads
+        .eval_verdict(control, &alice, "acme", "core", &run.candidate, "judge")
+        .await
+        .unwrap();
+    assert_eq!(found.map(|r| r.id), Some(id));
+    // Another model, or the baseline's own digest, has no verdict.
+    assert!(
+        threads
+            .eval_verdict(control, &alice, "acme", "core", &run.candidate, "chat")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        threads
+            .eval_verdict(control, &alice, "acme", "core", &run.baseline, "judge")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    // A new case is a new suite version: the verdict no longer holds.
+    let c = w.thread("third question").await;
+    let turn = w.turn(c).await;
+    threads
+        .add_eval_case(control, &alice, "acme", "core", &case("c", c, turn, false))
+        .await
+        .unwrap();
+    assert!(
+        threads
+            .eval_verdict(control, &alice, "acme", "core", &run.candidate, "judge")
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn a_run_carries_on_from_what_another_control_plane_recorded() {
+    // The judge is scripted from the second call on: the first was answered
+    // before the other control plane stopped.
+    let (w, id, alice) = decisive(1).await;
+    // A control plane recorded the first case's first arm, then stopped.
+    let client = w.h.db.connect().await;
+    let first: i64 = client
+        .query_one("SELECT min(id) FROM eval_cases", &[])
+        .await
+        .unwrap()
+        .get(0);
+    client
+        .execute(
+            "UPDATE eval_runs SET state = 'running', lease_owner = 'gone',
+                    lease_expires_at = clock_timestamp() - interval '1 second' WHERE id = $1",
+            &[&id],
+        )
+        .await
+        .unwrap();
+    client
+        .execute(
+            "INSERT INTO eval_results (run_id, case_id, arm, repeat, pass, reason)
+             VALUES ($1, $2, $3, 0, false, 'next_action.answered')",
+            &[&id, &first, &arm_order(0, 0)[0].as_str()],
+        )
+        .await
+        .unwrap();
+    assert_eq!(w.advance().await, 11, "only what was not recorded");
+    let run = w.run(&alice, id).await;
+    assert_eq!((run.state.as_str(), run.done), ("passed", 12), "{run:?}");
+    assert_eq!(w.judge.requests().len(), 11);
+}
+
+#[tokio::test]
+async fn provider_errors_stop_a_run_as_incomplete_never_as_a_worse_candidate() {
+    let w = World::new(
+        vec![answers()],
+        vec![
+            Reply::error(500, "overloaded"),
+            Reply::error(500, "overloaded"),
+        ],
+    )
+    .await;
+    let alice = w.person("alice").await;
+    let id = w.thread("a question").await;
+    let turn = w.turn(id).await;
+    let threads = &w.h.app.threads;
+    let control = &w.h.app.control;
+    threads
+        .create_eval_suite(control, &alice, "acme", "core")
+        .await
+        .unwrap();
+    w.salt_for("core", &[(id, Split::HeldOut)]).await;
+    threads
+        .add_eval_case(
+            control,
+            &alice,
+            "acme",
+            "core",
+            &case("only", id, turn, false),
+        )
+        .await
+        .unwrap();
+    let run = threads
+        .start_eval_run(
+            control,
+            &alice,
+            "acme",
+            "core",
+            run_of(json!({}), 1, 1_000_000),
+        )
+        .await
+        .unwrap();
+    assert_eq!(w.advance().await, 1);
+    let run = w.run(&alice, run.id).await;
+    assert_eq!(run.state, "stopped", "{run:?}");
+    assert_eq!(
+        run.reason.as_deref(),
+        Some("the provider failed 1 of 3 calls")
+    );
+    assert_eq!(run.verdict.unwrap().reason.as_deref(), Some("incomplete"));
+    assert_eq!(w.judge.requests().len(), 2, "one call, asked twice");
+}
+
+#[tokio::test]
+async fn a_run_over_its_budget_or_on_cases_its_starter_cannot_view_never_starts() {
+    let w = World::new(vec![answers()], vec![zooms()]).await;
+    let (alice, bob) = (w.person("alice").await, w.person("bob").await);
+    let id = w.thread("a question").await;
+    let turn = w.turn(id).await;
+    let threads = &w.h.app.threads;
+    let control = &w.h.app.control;
+    threads
+        .create_eval_suite(control, &alice, "acme", "core")
+        .await
+        .unwrap();
+    threads
+        .add_eval_case(
+            control,
+            &alice,
+            "acme",
+            "core",
+            &case("only", id, turn, false),
+        )
+        .await
+        .unwrap();
+    assert!(matches!(
+        threads.start_eval_run(control, &alice, "acme", "core", run_of(json!({}), 3, 10)).await,
+        Err(Error::Invalid(m)) if m.contains("over its budget")
+    ));
+    assert!(matches!(
+        threads.start_eval_run(control, &bob, "acme", "core", run_of(json!({}), 1, 1_000_000)).await,
+        Err(Error::Denied(m)) if m.contains("cannot be rebuilt")
+    ));
+    assert!(matches!(
+        threads
+            .start_eval_run(control, &alice, "acme", "core", run_of(json!({"tools": {"nope": "x"}}), 1, 1_000_000))
+            .await,
+        Err(Error::Invalid(m)) if m.contains("no tool nope")
+    ));
+    assert_eq!(w.judge.requests().len(), 0, "nothing was called");
+    let client = w.h.db.connect().await;
+    let runs: i64 = client
+        .query_one("SELECT count(*) FROM eval_runs", &[])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(runs, 0);
+}
+
+#[tokio::test]
+async fn the_api_runs_a_suite_end_to_end() {
+    let w = World::new(vec![answers()], (0..3).map(|_| zooms()).collect()).await;
+    let id = w.thread("a question").await;
+    let turn = w.turn(id).await;
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/teams/acme/evals",
+            Some(json!({"name": "core"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    w.salt_for("core", &[(id, Split::Dev)]).await;
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/teams/acme/evals/core/cases",
+            Some(serde_json::to_value(case("only", id, turn, false)).unwrap()),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    assert!(body.get("split").is_none(), "{body}");
+    let (status, run) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/teams/acme/evals/core/runs",
+            Some(json!({"model": "judge", "repeats": 1, "mode": "hold", "budget_tokens": 1000000})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{run}");
+    w.advance().await;
+    let route = format!(
+        "/api/v1/teams/acme/evals/core/runs/{}",
+        run["id"].as_str().unwrap()
+    );
+    let (status, shown) = w.call(&w.alice, "GET", &route, None).await;
+    assert_eq!(status, StatusCode::OK, "{shown}");
+    // A dev case only: reported per case, and no held-out case to gate on.
+    assert_eq!(shown["state"], "failed", "{shown}");
+    assert_eq!(shown["verdict"]["reason"], "no_held_out_cases");
+    assert_eq!(shown["dev"][0]["candidate"], 1);
+    // Bob is in the team but may not view the case: he sees no dev result.
+    let (status, his) = w.call(&w.bob, "GET", &route, None).await;
+    assert_eq!(status, StatusCode::OK, "{his}");
+    assert_eq!(his["dev"], json!([]));
+    let (status, _) = w
+        .call(
+            &w.alice,
+            "GET",
+            "/api/v1/teams/acme/evals/core/verdict?candidate=x&model=judge",
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}

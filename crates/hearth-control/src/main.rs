@@ -673,6 +673,21 @@ async fn serve(config: &Config) -> Result<()> {
             }
         }
     }));
+    // Eval runs (docs/plans/eval-harness.md): each tick records a batch of
+    // results; a busy run goes on at once, an idle tick waits.
+    let evaluating = app.clone();
+    loops.push(tokio::spawn(async move {
+        loop {
+            match evaluating.threads.advance_evals(&evaluating.control).await {
+                Ok(0) => tokio::time::sleep(tick).await,
+                Ok(n) => println!("evals recorded {n} result(s)"),
+                Err(e) => {
+                    eprintln!("hearth-control: evals: {e}");
+                    tokio::time::sleep(tick).await;
+                }
+            }
+        }
+    }));
     // Historical redaction (slice 4): workers take shards of runs, and a
     // sweep scans the threads they left for later.
     let redaction = std::sync::Arc::new(hearth_control::redaction::runs::Runner::new(
