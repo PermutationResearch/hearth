@@ -85,6 +85,9 @@ fn points() -> Vec<(&'static str, &'static str, Value, Value, Value)> {
     ]
 }
 
+/// One stored result: case name, arm, repeat, pass and reason.
+type ResultRow = (String, String, i32, Option<bool>, Option<String>);
+
 #[tokio::test]
 #[ignore = "needs an OpenAI-compatible model server: HEARTH_EVAL_REAL_URL, HEARTH_EVAL_REAL_ID"]
 async fn a_real_model_runs_a_suite_end_to_end() {
@@ -248,7 +251,7 @@ async fn a_real_model_runs_a_suite_end_to_end() {
         .iter()
         .map(|r| (r.get(0), r.get(1), r.get(2)))
         .collect();
-    let reasons: Vec<(String, String, i32, Option<bool>, Option<String>)> = client
+    let reasons: Vec<ResultRow> = client
         .query(
             "SELECT c.name, r.arm, r.repeat, r.pass, r.reason FROM eval_results r
                JOIN eval_cases c ON c.id = r.case_id ORDER BY c.id, r.repeat, r.arm",

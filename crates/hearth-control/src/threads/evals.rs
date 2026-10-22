@@ -7,6 +7,8 @@
 //! the control plane holding its lease; each result is stored as it lands,
 //! so a restarted control plane carries on from what is recorded.
 
+use std::collections::hash_map::Entry;
+
 use hearth_agent_tools::ToolDefinition;
 use serde::Deserialize;
 
@@ -1238,7 +1240,7 @@ impl Threads {
             if unjudged as f64 > UNJUDGED_SHARE * total as f64 {
                 break;
             }
-            if !rebuilt.contains_key(&case.id) {
+            if let Entry::Vacant(slot) = rebuilt.entry(case.id) {
                 let request = match self
                     .eval_case(control, &who, case.thread, case.turn, case.step as usize)
                     .await
@@ -1250,7 +1252,7 @@ impl Threads {
                         return Ok(made);
                     }
                 };
-                rebuilt.insert(case.id, (self.thread(case.thread).await?, request));
+                slot.insert((self.thread(case.thread).await?, request));
             }
             let (thread, request) = &rebuilt[&case.id];
             let (messages, tools) = arm_request(thread, request, *arm, &run.overrides);

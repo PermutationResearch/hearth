@@ -283,18 +283,22 @@ async fn a_thread_full_of_secrets() -> (World, String, Secrets) {
     (w, id, s)
 }
 
+/// One `redaction_stores` row: table, key columns and types, text columns
+/// and types, thread column.
+type StoreRow = (
+    String,
+    Vec<String>,
+    Vec<String>,
+    Vec<String>,
+    Vec<String>,
+    Option<String>,
+);
+
 #[tokio::test]
 async fn the_scanner_knows_the_stores_the_database_lets_it_redact() {
     let db = TestDb::new().await;
     let client = db.connect().await;
-    let stored: Vec<(
-        String,
-        Vec<String>,
-        Vec<String>,
-        Vec<String>,
-        Vec<String>,
-        Option<String>,
-    )> = client
+    let stored: Vec<StoreRow> = client
         .query(
             "SELECT table_name, key_columns, key_types, text_columns, text_types, thread_column
                    FROM redaction_stores ORDER BY table_name",

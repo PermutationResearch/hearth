@@ -312,10 +312,7 @@ impl Grader {
                 }
                 let mut reasons = Vec::new();
                 for grader in graders {
-                    match grader.grade(reply) {
-                        None => return None,
-                        Some(reason) => reasons.push(reason),
-                    }
+                    reasons.push(grader.grade(reply)?);
                 }
                 Some(format!("any({})", reasons.join("|")))
             }

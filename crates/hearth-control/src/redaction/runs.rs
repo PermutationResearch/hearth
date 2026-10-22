@@ -842,7 +842,7 @@ impl Runner {
                 let mut last = None;
                 for chain in &chains {
                     let done = scan::scan_thread(
-                        &mut **client,
+                        &mut client,
                         profile,
                         matcher,
                         claim.run,
@@ -1002,15 +1002,9 @@ impl Runner {
                 states: &["running", "completed"],
             };
             let mut client = self.pool.get().await?;
-            let mut done = scan::scan_thread(
-                &mut **client,
-                &loaded.0,
-                &loaded.1,
-                run,
-                Some(&fence),
-                thread,
-            )
-            .await?;
+            let mut done =
+                scan::scan_thread(&mut client, &loaded.0, &loaded.1, run, Some(&fence), thread)
+                    .await?;
             if done.fenced || !done.busy.is_empty() {
                 continue;
             }
