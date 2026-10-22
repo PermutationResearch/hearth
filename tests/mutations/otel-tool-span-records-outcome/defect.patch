@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/calls.rs b/crates/hearth-control/src/threads/calls.rs
+index 4b6c761..85f1404 100644
+--- a/crates/hearth-control/src/threads/calls.rs
++++ b/crates/hearth-control/src/threads/calls.rs
+@@ -558,7 +558,6 @@ impl Threads {
+             "done"
+         };
+         let span = tracing::Span::current();
+-        span.record("hearth.tool.outcome", state);
+         if outcome.is_error {
+             span.record("otel.status_code", "ERROR");
+         }

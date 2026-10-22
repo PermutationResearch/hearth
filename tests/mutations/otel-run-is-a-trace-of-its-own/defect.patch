@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/mod.rs b/crates/hearth-control/src/threads/mod.rs
+index 13f3e8f..c6183ca 100644
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -1990,7 +1990,6 @@ impl Threads {
+                 // A trace of its own: a run outlives the request or tick that
+                 // started it, which it links to.
+                 let span = tracing::info_span!(
+-                    parent: None,
+                     "invoke_agent",
+                     otel.name = "invoke_agent hearth",
+                     otel.status_code = tracing::field::Empty,

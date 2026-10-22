@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/otel/pg.rs b/crates/hearth-control/src/otel/pg.rs
+index 1788d73..ec10197 100644
+--- a/crates/hearth-control/src/otel/pg.rs
++++ b/crates/hearth-control/src/otel/pg.rs
+@@ -321,7 +321,7 @@ impl Out {
+         if let Some(namespace) = &self.namespace {
+             attributes.push(KeyValue::new("db.namespace", namespace.clone()));
+         }
+-        if !done.simple {
++        if true {
+             attributes.push(KeyValue::new(
+                 "db.query.text",
+                 cut(&done.text, TEXT_LIMIT).to_owned(),

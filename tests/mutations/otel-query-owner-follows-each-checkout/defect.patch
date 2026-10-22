@@ -1,0 +1,15 @@
+diff --git a/crates/hearth-control/src/otel/pg.rs b/crates/hearth-control/src/otel/pg.rs
+index 1788d73..08383be 100644
+--- a/crates/hearth-control/src/otel/pg.rs
++++ b/crates/hearth-control/src/otel/pg.rs
+@@ -286,9 +286,7 @@ pub fn hooks(builder: PoolBuilder) -> PoolBuilder {
+                 .iter()
+                 .find(|(k, _)| *k == key)
+                 .and_then(|(_, owner)| owner.upgrade());
+-            if let Some(owner) = owner {
+-                owner.claim();
+-            }
++            let _ = owner;
+             Ok(())
+         }))
+ }

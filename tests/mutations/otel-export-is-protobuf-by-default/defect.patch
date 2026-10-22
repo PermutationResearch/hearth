@@ -1,0 +1,15 @@
+diff --git a/crates/hearth-control/src/otel.rs b/crates/hearth-control/src/otel.rs
+index 41d9522..82b90f0 100644
+--- a/crates/hearth-control/src/otel.rs
++++ b/crates/hearth-control/src/otel.rs
+@@ -81,8 +81,8 @@ pub fn export_from(var: impl Fn(&str) -> Option<String>) -> Result<Option<Export
+         .or_else(|| var("OTEL_EXPORTER_OTLP_PROTOCOL"))
+         .as_deref()
+     {
+-        None | Some("http/protobuf") => Protocol::HttpBinary,
+-        Some("http/json") => Protocol::HttpJson,
++        Some("http/protobuf") => Protocol::HttpBinary,
++        None | Some("http/json") => Protocol::HttpJson,
+         Some(other) => {
+             return Err(Error::Invalid(format!(
+                 "OTEL_EXPORTER_OTLP_PROTOCOL={other}: Hearth exports http/protobuf or http/json"

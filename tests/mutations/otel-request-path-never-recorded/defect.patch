@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/otel.rs b/crates/hearth-control/src/otel.rs
+index 41d9522..887ba43 100644
+--- a/crates/hearth-control/src/otel.rs
++++ b/crates/hearth-control/src/otel.rs
+@@ -198,6 +198,7 @@ pub async fn http_span(request: Request, next: Next) -> Response {
+         otel.kind = "server",
+         otel.status_code = tracing::field::Empty,
+         http.request.method = %method,
++        url.path = %request.uri().path(),
+         http.route = tracing::field::Empty,
+         http.response.status_code = tracing::field::Empty,
+     );

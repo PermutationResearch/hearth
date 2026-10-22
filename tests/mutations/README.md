@@ -54,6 +54,18 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 | `eval-estimate-counts-the-loading-reply` | the estimate counts the loading reply that the call after a load sends back | VM |
 | `skills-heaviest-load-counts-names-without-a-body` | the estimate counts the call after loading a name with no body (a lib unit test) | VM |
 | `eval-follow-up-uses-the-skill-tool` | the body an eval arm gets comes from the `skill` tool's own function | VM |
+| `otel-query-owner-taken-at-checkout` | a new connection's queries are spans of the span that checked it out | VM |
+| `otel-query-owner-follows-each-checkout` | a recycled connection's queries belong to its new owner, and none outside a span | VM |
+| `otel-failed-prepare-is-a-query` | a statement that fails to prepare is a span with its SQLSTATE (a lib unit test) | VM |
+| `otel-simple-query-text-not-kept` | a simple query's text, which can hold literal values, is not recorded | VM |
+| `otel-large-row-not-buffered` | a row's body is skipped as it passes, not buffered (a lib unit test) | VM |
+| `otel-run-is-a-trace-of-its-own` | an agent run is the root of its own trace, linked to the request that started it | VM |
+| `otel-chat-span-records-usage` | a model call's span records its tokens and how the reply ended | VM |
+| `otel-tool-span-records-outcome` | a tool call's span records its outcome | VM |
+| `otel-request-continues-callers-trace` | a request with a `traceparent` continues its caller's trace | VM |
+| `otel-request-path-never-recorded` | a request's span names its route, never its path | VM |
+| `otel-grpc-is-refused` | an OTLP gRPC protocol is refused at startup (a lib unit test) | VM |
+| `otel-export-is-protobuf-by-default` | spans leave as OTLP protobuf over HTTP when no protocol is named | VM |
 
 Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and

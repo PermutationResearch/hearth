@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/otel/pg.rs b/crates/hearth-control/src/otel/pg.rs
+index 1788d73..8390dce 100644
+--- a/crates/hearth-control/src/otel/pg.rs
++++ b/crates/hearth-control/src/otel/pg.rs
+@@ -270,7 +270,6 @@ pub fn hooks(builder: PoolBuilder) -> PoolBuilder {
+     builder
+         .post_create(Hook::sync_fn(|client, _| {
+             if let Some(owner) = CREATED.with(|created| created.borrow_mut().take()) {
+-                owner.claim();
+                 let key = key(client);
+                 let mut owners = OWNERS.lock().unwrap_or_else(PoisonError::into_inner);
+                 owners.retain(|(k, o)| *k != key && o.strong_count() > 0);

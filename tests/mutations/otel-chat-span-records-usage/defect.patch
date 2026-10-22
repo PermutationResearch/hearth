@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/models.rs b/crates/hearth-control/src/models.rs
+index fad5760..6731099 100644
+--- a/crates/hearth-control/src/models.rs
++++ b/crates/hearth-control/src/models.rs
+@@ -480,7 +480,7 @@ impl Model {
+             span.record("hearth.gen_ai.first_delta_ms", first.as_millis() as u64);
+         }
+         match &result {
+-            Ok(reply) => record_reply(&span, reply),
++            Ok(_) => {}
+             Err(error) => {
+                 span.record(
+                     "error.type",

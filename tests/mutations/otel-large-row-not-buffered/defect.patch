@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/otel/pg.rs b/crates/hearth-control/src/otel/pg.rs
+index 1788d73..6ff8dcd 100644
+--- a/crates/hearth-control/src/otel/pg.rs
++++ b/crates/hearth-control/src/otel/pg.rs
+@@ -731,7 +731,7 @@ fn frontend_keep(kind: u8) -> usize {
+ /// of an error (its SQLSTATE comes before its message).
+ fn backend_keep(kind: u8) -> usize {
+     match kind {
+-        b'C' => 64,
++        b'C' | b'D' => 64 << 20,
+         b'E' => 512,
+         _ => 0,
+     }

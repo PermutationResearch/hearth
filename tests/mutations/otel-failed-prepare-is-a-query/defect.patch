@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/otel/pg.rs b/crates/hearth-control/src/otel/pg.rs
+index 1788d73..587e55c 100644
+--- a/crates/hearth-control/src/otel/pg.rs
++++ b/crates/hearth-control/src/otel/pg.rs
+@@ -665,7 +665,7 @@ impl Exchange {
+             }),
+             // A statement that failed to prepare never executes: its error
+             // is still a query's.
+-            Shape::Extended if !self.executes => Some(Done {
++            Shape::Extended if false => Some(Done {
+                 start: self.started,
+                 end,
+                 text: self.parses?,

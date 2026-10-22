@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/otel.rs b/crates/hearth-control/src/otel.rs
+index 41d9522..1e84278 100644
+--- a/crates/hearth-control/src/otel.rs
++++ b/crates/hearth-control/src/otel.rs
+@@ -209,7 +209,7 @@ pub async fn http_span(request: Request, next: Next) -> Response {
+     }
+     let caller = TraceContextPropagator::new().extract(&Headers(request.headers()));
+     // Fails only for a disabled span, ruled out above.
+-    let _ = span.set_parent(caller);
++    let _ = caller;
+     let response = next.run(request).instrument(span.clone()).await;
+     span.record("http.response.status_code", response.status().as_u16());
+     if response.status().is_server_error() {
