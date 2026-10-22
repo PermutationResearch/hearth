@@ -9,7 +9,7 @@ Evidence: three read-only research passes on 2026-10-16 (external docs; Company 
 
 ## 0. Where this lives
 
-The positioning memo adopted today (`claudedocs/2026-10-16-company-os-positioning-and-focus.md` §5) says no Firecracker or persistent workspaces **inside Company OS**. This design keeps to that. Hearth is a **separate open-source repository**. It lifts Company OS's tenant-free leaf crates and services as copies or vendored crates, and does not take on the Company OS Postgres governance layer. Company OS does not depend on Hearth.
+The positioning memo adopted today (`claudedocs/2026-10-16-company-os-positioning-and-focus.md` §5) says no Firecracker or persistent workspaces **inside Company OS**. This design keeps to that. Hearth is a **separate repository**, licensed since 2026-10-22 under the MIT License with an OpenAI/Anthropic rider ([LICENSE](../LICENSE)). It lifts Company OS's tenant-free leaf crates and services as copies or vendored crates, and does not take on the Company OS Postgres governance layer. Company OS does not depend on Hearth.
 
 ## 1. What it does
 

@@ -23,7 +23,7 @@ resolver = "3"
 edition = "2024"
 version = "0.1.0"
 publish = false
-license = "MIT OR Apache-2.0"
+license = "LicenseRef-MIT-OpenAI-Anthropic-Rider"
 
 [workspace.dependencies]
 # Property tests (dev only): std strategies, no forking or timeouts.

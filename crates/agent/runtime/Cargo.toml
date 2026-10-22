@@ -3,7 +3,7 @@ name = "hearth-agent-runtime"
 version = "0.1.0"
 edition = "2021"
 description = "One surface-neutral runtime session API over hearth-agent-core"
-license = "MIT"
+license = "LicenseRef-MIT-OpenAI-Anthropic-Rider"
 
 [dependencies]
 anyhow = "1.0"

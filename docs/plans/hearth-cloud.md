@@ -42,7 +42,7 @@ Four kinds of thing, kept apart:
   - support;
   - export and deletion.
 
-The release licence is decided: MIT OR Apache-2.0 (`f04a220`).
+The release licence is decided: the MIT License with an OpenAI/Anthropic rider (2026-10-22), which replaced MIT OR Apache-2.0 (`f04a220`). It is not OSI open source.
 
 **Describing the hosted offering.** Any description of it, whether a status
 page, an investor note or an answer about what Hearth Cloud is, should lead
@@ -51,7 +51,7 @@ design; the commercial machinery is in this plan only.
 
 Two rules hold throughout:
 
-- **The open-source product never depends on the cloud.** "No managed cloud
+- **The self-hosted product never depends on the cloud.** "No managed cloud
   dependency on the critical path" (`DESIGN.md`). Everything here is an
   operator mode of the same binary, off by default.
 - **No prices.** Pricing, allowances and margins stay out until costs are

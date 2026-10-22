@@ -3,7 +3,7 @@ name = "hearth-agent-transport"
 version = "0.1.0"
 edition = "2021"
 description = "Composable Tower transport for hearth-agent-core turn execution: capability-gated retry bound to the provider-recovery contract. No Postgres, no provider SDK."
-license = "MIT"
+license = "LicenseRef-MIT-OpenAI-Anthropic-Rider"
 
 [lib]
 path = "src/lib.rs"

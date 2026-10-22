@@ -8,7 +8,7 @@ These crates are copies of the Company OS agent chain, lifted for Hearth's built
 | Source commit | `5da7e66ce3c2f3df26a6fd4eb07f49fc734a4f78` (2026-10-16) |
 | Taken with | `git archive main crates/hsm-agent-…` (committed content only, nothing from a working tree) |
 | Lifted on | 2026-10-17 |
-| Source licence | MIT, Copyright (c) 2026 Permutation Research: [LICENSES/company-os/LICENSE](LICENSES/company-os/LICENSE) |
+| Source licence | MIT with the OpenAI/Anthropic rider, Copyright (c) 2026 Permutation Research: [LICENSES/company-os/LICENSE](LICENSES/company-os/LICENSE). Company OS added the rider on 2026-10-22; it was plain MIT when these crates were lifted. |
 
 | Here | Was |
 |---|---|

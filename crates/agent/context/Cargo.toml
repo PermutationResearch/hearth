@@ -3,7 +3,7 @@ name = "hearth-agent-context"
 version = "0.1.0"
 edition = "2021"
 description = "Token-budgeted agent context management (nanocodex adoption Phase 3): estimates, receipted truncation, turn boundaries, and compaction planning that only applies under an explicit admission-gate decision. Pure library — no I/O (except loading a tokenizer.json under the opt-in `hf-tokenizers` feature), no Postgres."
-license = "MIT"
+license = "LicenseRef-MIT-OpenAI-Anthropic-Rider"
 
 [lib]
 path = "src/lib.rs"

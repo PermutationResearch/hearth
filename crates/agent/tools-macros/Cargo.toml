@@ -3,7 +3,7 @@ name = "hearth-agent-tools-macros"
 version = "0.1.0"
 edition = "2021"
 description = "#[tool] proc macro: an async Rust fn with typed args becomes a typed tool with derived JSON Schema (nanocodex adoption Phase 4)."
-license = "MIT"
+license = "LicenseRef-MIT-OpenAI-Anthropic-Rider"
 
 [lib]
 proc-macro = true

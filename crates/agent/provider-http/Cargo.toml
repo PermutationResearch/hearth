@@ -3,7 +3,7 @@ name = "hearth-agent-provider-http"
 version = "0.1.0"
 edition = "2021"
 description = "Native HTTP model adapters (Anthropic, OpenAI Responses, OpenAI-compatible) for the provider-neutral agent transport"
-license = "MIT"
+license = "LicenseRef-MIT-OpenAI-Anthropic-Rider"
 
 [lib]
 path = "src/lib.rs"

@@ -73,4 +73,9 @@ The kernel and Ubuntu rootfs used so far are Firecracker's CI artifacts (`s3://s
 
 ## License
 
-Hearth's own code is licensed under either of the [Apache License, Version 2.0](LICENSE-APACHE) or the [MIT license](LICENSE-MIT), at your option. The agent crates under `crates/agent/` keep the licenses recorded in their `Cargo.toml` files and in `crates/agent/PROVENANCE.md`.
+Hearth's own code is licensed under the [MIT License with an OpenAI/Anthropic rider](LICENSE). It grants the MIT permissions to everyone except OpenAI, Anthropic, their affiliates, and anyone acting for them, who get no rights. This is not an OSI-approved open-source license.
+
+Third-party code keeps its own license, and the rider covers only Hearth's changes to it:
+- files derived from [nanocodex](https://github.com/gakonst/nanocodex) in `crates/agent/` (MIT OR Apache-2.0; see `crates/agent/PROVENANCE.md`);
+- `crates/hearth-control/src/read_only.rs`, derived from Codex (Apache-2.0);
+- the vendored gitleaks rules and d3, under the license files beside them.

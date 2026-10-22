@@ -3,7 +3,7 @@ name = "hearth-agent-tools"
 version = "0.1.0"
 edition = "2021"
 description = "Typed tool trait + heterogeneous registry for the embeddable agent stack (nanocodex adoption Phase 4). The #[tool] macro derives JSON Schema from async fn signatures; the registry validates names at build time. Facade over the monolith registry lives in the monolith."
-license = "MIT"
+license = "LicenseRef-MIT-OpenAI-Anthropic-Rider"
 
 [lib]
 path = "src/lib.rs"
