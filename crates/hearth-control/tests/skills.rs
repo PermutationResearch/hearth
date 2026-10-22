@@ -69,6 +69,12 @@ impl World {
                         model("chat", &urls.0),
                         model("small", &urls.1),
                         model("judge", &urls.2),
+                        // The judge with a larger reply allowance, so a test
+                        // can count how many replies an estimate allows for.
+                        ModelConfig {
+                            max_output_tokens: 10_256,
+                            ..model("wide", &urls.2)
+                        },
                     ],
                     Some("chat"),
                     Some("small"),
@@ -671,6 +677,39 @@ async fn the_estimate_counts_the_call_after_a_load() {
     assert!(
         large - small > 3_000,
         "the estimate left out the call after a load: {small} {large}"
+    );
+}
+
+#[tokio::test]
+async fn a_load_counts_the_reply_it_sends_back_and_the_next_one() {
+    let w = World::new(vec![Reply::text("ok")], vec![]).await;
+    let t0 = w.thread("a question").await;
+    w.suite("core", t0).await;
+    let (threads, control) = (&w.h.app.threads, &w.h.app.control);
+    let alice = w.alice().await;
+    let estimate = |model: &'static str| {
+        let alice = alice.clone();
+        async move {
+            let run: NewRun = serde_json::from_value(json!({
+                "candidate": {"skill": skill("deploy", "When you deploy.", "Run make deploy.")},
+                "model": model, "repeats": 1, "mode": "improve", "budget_tokens": 1_000_000,
+            }))
+            .unwrap();
+            threads
+                .start_eval_run(control, &alice, "acme", "core", run)
+                .await
+                .unwrap()
+                .estimate_tokens
+        }
+    };
+    // "wide" allows 10,000 more output tokens per reply than "judge", and the
+    // requests are the same, so the difference counts the replies allowed.
+    let replies = (estimate("wide").await - estimate("judge").await) / 10_000;
+    // One reply per arm, and two more for the candidate's load: the loading
+    // reply, which the second request sends back, and the reply after it.
+    assert_eq!(
+        replies, 5,
+        "the estimate left out the loading reply that the second call sends back"
     );
 }
 

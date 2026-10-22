@@ -200,6 +200,16 @@ pub fn tool_output(name: &str, body: Option<&str>) -> Outcome {
     }
 }
 
+/// Of the loads an arm's index allows, as (name, body), the one whose
+/// `skill` output is longest: the call after it is the largest the runner can
+/// make. A name with no body counts too, since the runner answers it with an
+/// error and still makes that call.
+pub fn heaviest_load(loads: Vec<(String, Option<String>)>) -> Option<(String, Option<String>)> {
+    loads
+        .into_iter()
+        .max_by_key(|(name, body)| tool_output(name, body.as_deref()).text.len())
+}
+
 /// The team's published versions, by name: (id, name, description).
 pub async fn published(
     client: &impl GenericClient,
@@ -399,6 +409,23 @@ pub async fn retire(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_heaviest_load_counts_names_without_a_body() {
+        let error = heaviest_load(vec![("deploy".into(), None)]);
+        assert_eq!(
+            error,
+            Some(("deploy".into(), None)),
+            "a name with no body still leads to a second call"
+        );
+        let longest = heaviest_load(vec![
+            ("a".into(), Some("short".into())),
+            ("b".into(), Some("x".repeat(500))),
+            ("c".into(), None),
+        ]);
+        assert_eq!(longest, Some(("b".into(), Some("x".repeat(500)))));
+        assert_eq!(heaviest_load(Vec::new()), None);
+    }
 
     #[test]
     fn names_follow_the_agent_skills_rule() {

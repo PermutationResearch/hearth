@@ -176,13 +176,18 @@ Settled before building, with the eval harness's owner where they touch it.
   - **The body** comes from the candidate's configuration, or from the
     thread's `thread_skills` for the other arms.
   - **It runs once per case and arm.** An unknown name, or a second load, is
-    graded as it stands.
+    graded as it stands. A load is a reply whose only call is `skill`: a
+    reply that calls `skill` beside another tool is also graded as it
+    stands, and no body is given.
   - **It is the shipped tool.** The tool result comes from the `skill` tool's
     own function, not a copy. A test checks that the second request equals
     the first, plus the assistant's call, plus that output, byte for byte.
   - **Budget.** A run's budget is checked before its first call only, so the
     estimate counts the possible second call: the first request, the call,
-    the body and a reply allowance. The bytes/4 estimate already runs about
+    the body and a reply allowance. The second request also sends back the
+    loading reply's text and reasoning, so that reply's allowance is counted
+    again. A name with no body counts too: the runner answers it with an
+    error and still makes the call. The bytes/4 estimate already runs about
     14% low.
   - **Storage.** `eval_results` keeps one model call per run, case, arm and
     repeat: the graded, second one. Both calls are on the ledger as `eval`.
@@ -198,6 +203,9 @@ Settled before building, with the eval harness's owner where they touch it.
       baseline;
     - a second load allowed;
     - the estimate missing the second call;
+    - the estimate missing the loading reply that the second call sends
+      back;
+    - a name with no body left out of the estimate;
     - the tool result not from the tool's function.
 - **Threads without skills do not change.** The index joins the frozen notes
   block only when the team has a published skill, and the `skill` tool is
@@ -238,6 +246,10 @@ Settled before building, with the eval harness's owner where they touch it.
   table, `eval_runs`, `notes_gate` and `eval_configuration`, and the full
   suite plain and as `hearth_app`; Vitest `skills.test.tsx` (4) and the full
   console suite. The red proofs are listed in `tests/mutations/README.md`.
+- **Review fixes (2026-10-22).** The Codex session's review found that the
+  estimate left out the loading reply that the second request sends back,
+  and skipped the second call when no indexed name had a body. Both are
+  counted now (`skills::heaviest_load`), each with a test and a replay.
 - **Not built.** "A second load allowed" has no replay: the runner makes at
   most one follow-up by construction, so the defect is a new loop, not a
   changed line. The test asserts the call count instead.

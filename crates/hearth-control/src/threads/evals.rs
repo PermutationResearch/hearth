@@ -344,8 +344,10 @@ fn loaded_skill(
 }
 
 /// The request a reply loading `name` would lead to, for the budget
-/// estimate: the same construction as [`after_load`].
-fn load_request(messages: &[ChatMessage], name: &str, body: &str) -> Vec<ChatMessage> {
+/// estimate: the same construction as [`after_load`]. The loading reply's
+/// own text and reasoning are not in it; the estimate adds them as one more
+/// `output`.
+fn load_request(messages: &[ChatMessage], name: &str, body: Option<&str>) -> Vec<ChatMessage> {
     let call = hearth_agent_transport::ProviderToolCall {
         id: "estimate".into(),
         name: "skill".into(),
@@ -363,7 +365,7 @@ fn load_request(messages: &[ChatMessage], name: &str, body: &str) -> Vec<ChatMes
         messages,
         &reply,
         &call,
-        &crate::skills::tool_output(name, Some(body)),
+        &crate::skills::tool_output(name, body),
     )
 }
 
@@ -780,22 +782,21 @@ impl Threads {
                 let (messages, tools) = arm_request(&thread, &rebuilt, arm, &new.candidate);
                 estimate += request_estimate(&messages, &tools)? + output;
                 // An arm that may load a skill may make a second call: count
-                // it, with the longest body its index could load.
+                // it, with the largest output its index could load. That call
+                // also sends back the loading reply, whose text and reasoning
+                // may take up to `output`, before making a reply of its own.
                 if tools.iter().any(|t| t.name == "skill") {
                     let block = arm_block(&thread, arm, &new.candidate);
-                    let mut longest: Option<(String, String)> = None;
+                    let mut loads = Vec::new();
                     for name in crate::skills::index_names(block.as_deref()) {
-                        if let Some(body) = self
+                        let body = self
                             .arm_skill_body(&thread, arm, &new.candidate, &name)
-                            .await?
-                            && longest.as_ref().is_none_or(|(_, b)| body.len() > b.len())
-                        {
-                            longest = Some((name, body));
-                        }
+                            .await?;
+                        loads.push((name, body));
                     }
-                    if let Some((name, body)) = longest {
-                        let follow = load_request(&messages, &name, &body);
-                        estimate += request_estimate(&follow, &tools)? + output;
+                    if let Some((name, body)) = crate::skills::heaviest_load(loads) {
+                        let follow = load_request(&messages, &name, body.as_deref());
+                        estimate += request_estimate(&follow, &tools)? + 2 * output;
                     }
                 }
             }
