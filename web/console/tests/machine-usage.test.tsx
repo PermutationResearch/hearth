@@ -4,7 +4,7 @@ import { MemoryRouter, useRoutes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MachineResources } from "../src/components/MachineResources";
 import { routes } from "../src/routes";
-import type { Machine, MachineUsage, Me } from "../src/types";
+import type { Machine, MachineUsage, Me, Thread } from "../src/types";
 
 const machine = (state: Machine["state"] = "running", over: Partial<Machine> = {}): Machine => ({
   id: "m1",
@@ -106,13 +106,14 @@ const me: Me = {
 
 /** Serve the machines pages; `reported` is the usage route's answer, or a 404
  * from a control plane without it. */
-function serve(machines: Machine[], reported: MachineUsage[] | null) {
+function serve(machines: Machine[], reported: MachineUsage[] | null, threads: Thread[] = []) {
   vi.stubGlobal("fetch", async (url: string) => {
     const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
     if (url === "/api/v1/me") return ok(me);
     if (url === "/api/v1/teams/acme/machines") return ok(machines);
     if (url === "/api/v1/teams/acme/machines/dev") return ok(machines[0]);
     if (url === "/api/v1/teams/acme/usage" && reported) return ok(reported);
+    if (url === "/api/v1/teams/acme/threads") return ok(threads);
     return ok({ error: `no fake for ${url}` }, 404);
   });
 }
@@ -140,14 +141,19 @@ describe("machines pages", () => {
     show("/machines/acme");
     expect(await screen.findByText(/1 on a host running another Hearth build/)).toBeTruthy();
     expect(screen.getByText(/Usage measured on each host/)).toBeTruthy();
-    expect(screen.getAllByLabelText("Resources in use")).toHaveLength(2);
+    const memory = await screen.findAllByRole("meter", { name: "Memory held of allocated" });
+    expect(memory.map((m) => m.getAttribute("aria-valuetext"))).toEqual(["612 MiB of 1 GiB", "612 MiB of 1 GiB"]);
+    expect(screen.getByText("Differs from the control plane")).toBeTruthy();
   });
 
   it("stay on configured capacity when the control plane reports no usage", async () => {
     serve([machine()], null);
     show("/machines/acme");
     expect(await screen.findByText(/Resources show configured capacity, not live usage/)).toBeTruthy();
-    expect(screen.getByLabelText("Configured resources")).toBeTruthy();
+    expect(screen.getByText("Configured capacity only")).toBeTruthy();
+    expect(screen.getByText("1 GiB set")).toBeTruthy();
+    expect(screen.getByRole("meter", { name: "Memory held of allocated" }).getAttribute("aria-valuetext")).toBe("no live figure");
+    expect(screen.queryByText("612 MiB")).toBeNull();
   });
 
   it("say when a machine was measured and how its host's build compares", async () => {

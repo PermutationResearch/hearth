@@ -864,3 +864,110 @@ pre.code code span { color: var(--d, var(--text)); }
 @media (max-width: 767px) {
   .redaction-run .button-row button, .redaction-profiles td.actions button { min-height: 44px; }
 }
+
+/* Machines: a compact fleet view after Sidefleet's (live map + one card per
+   machine). Heartbeats are --success, tasks and CPU are --accent, amber
+   (--attention) marks a meter past 75%. */
+.fleet-page { max-width: 1160px; }
+.fleet-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.fleet-head h1 { margin: 0 0 2px; font-size: 22px; letter-spacing: -0.015em; }
+.fleet-summary { margin: 0; color: var(--muted); font-size: 13.5px; }
+.fleet-actions { display: flex; gap: 8px; }
+.fleet-actions .button, .fleet-actions button { border-radius: 999px; height: 32px; padding: 0 14px; }
+
+.fleet-map { position: relative; height: 340px; margin-bottom: 14px; overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+.fleet-map > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fleet-orbit { fill: none; stroke: var(--border); stroke-width: 1; }
+.fleet-wire { fill: none; stroke: var(--border-strong); stroke-width: 1.1; transition: stroke 160ms, stroke-width 160ms; }
+.fleet-wire.lit { stroke: var(--text); stroke-width: 1.4; }
+.fleet-hub-ring { fill: none; stroke: var(--border); }
+.fleet-hub-core { fill: var(--card); stroke: var(--border-strong); }
+.fleet-mark { fill: #1b1d21; }
+.fleet-flame { fill: #e8823a; }
+.fleet-label rect { fill: var(--card); }
+.fleet-label-name { font: 600 13px var(--sans); fill: var(--text); }
+.fleet-label-meta { font: 11.5px var(--sans); fill: var(--muted); font-variant-numeric: tabular-nums; }
+.fleet-node { cursor: pointer; outline: none; }
+.fleet-node-base { fill: var(--card); stroke: var(--border-strong); }
+.fleet-node:hover .fleet-node-base, .fleet-node:focus-visible .fleet-node-base { stroke: var(--text); }
+.fleet-node:focus-visible .fleet-node-base { stroke-width: 2; }
+.fleet-node-track { fill: none; stroke: var(--track); stroke-width: 2.4; }
+.fleet-node-cpu { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; transition: stroke-dasharray 600ms ease; }
+.fleet-glyph { fill: none; stroke: var(--text); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.fleet-node.stopped .fleet-node-base { stroke-dasharray: 3 3.5; }
+.fleet-node.stopped .fleet-glyph { stroke: var(--muted); }
+.fleet-node-dot { stroke: var(--card); stroke-width: 2.5; }
+.fleet-node-dot.heartbeat { fill: var(--success); }
+.fleet-node-dot.task { fill: var(--accent); }
+.fleet-halo { fill: none; stroke: var(--accent); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.fleet-node.working .fleet-halo { animation: fleet-halo 2.2s ease-out infinite; }
+@keyframes fleet-halo { 0% { opacity: .55; transform: scale(1); } 100% { opacity: 0; transform: scale(1.55); } }
+.fleet-pulse-heartbeat { fill: var(--success); stroke: var(--success); color: var(--success); }
+.fleet-pulse-task { fill: var(--accent); stroke: var(--accent); color: var(--accent); }
+.fleet-pulse.head { filter: drop-shadow(0 0 4px currentColor); }
+.fleet-ripple { fill: none; stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: fleet-ripple 900ms ease-out forwards; }
+@keyframes fleet-ripple { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(1.9); } }
+.fleet-map-bar { position: absolute; top: 11px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); pointer-events: none; }
+.fleet-map-bar b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.fleet-live { display: inline-flex; align-items: center; gap: 7px; color: var(--text); font-weight: 500; }
+.fleet-live.off { color: var(--muted); font-weight: 400; }
+.fleet-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--success); animation: fleet-live 2s ease-out infinite; }
+.fleet-live small { color: var(--muted); font-weight: 400; font-size: 12px; }
+@keyframes fleet-live { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 55%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
+.fleet-map-foot { position: absolute; left: 16px; right: 16px; bottom: 10px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 11.5px; pointer-events: none; }
+.fleet-map-foot span { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; }
+.fleet-map-foot i { width: 7px; height: 7px; border-radius: 50%; }
+.fleet-map-foot i.heartbeat { background: var(--success); }
+.fleet-map-foot i.task { background: var(--accent); }
+.fleet-ring-key svg { width: 13px; height: 13px; }
+.fleet-tip { position: absolute; z-index: 2; min-width: 180px; padding: 9px 11px; border-radius: 10px; background: var(--dialog, var(--card)); border: 1px solid var(--border-strong); box-shadow: 0 12px 28px -16px rgb(0 0 0 / .45); font-size: 12px; pointer-events: none; }
+.fleet-tip strong { display: block; font-size: 13px; margin-bottom: 4px; }
+.fleet-tip dl { margin: 0; display: grid; grid-template-columns: auto auto; gap: 3px 14px; }
+.fleet-tip dt { color: var(--muted); }
+.fleet-tip dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+.fleet-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+.fleet-grid > li { display: flex; }
+.fleet-card { flex: 1; display: flex; flex-direction: column; padding: 16px 18px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); transition: box-shadow 200ms, border-color 200ms; }
+.fleet-card.flash { border-color: var(--border-strong); box-shadow: 0 0 0 3px var(--accent-wash); }
+.fleet-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.fleet-card-head h2 { margin: 0; font-size: 16px; letter-spacing: -0.01em; }
+.fleet-card-head h2 a { color: inherit; text-decoration: none; }
+.fleet-card-head .badge { font-size: 12px; }
+.fleet-sub { color: var(--muted); font-size: 12px; margin: 1px 0 12px; }
+.fleet-cpu { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: end; margin-bottom: 12px; }
+.fleet-cpu-figure { font-size: 30px; line-height: 1; font-weight: 500; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.fleet-caption { color: var(--muted); font-size: 12px; margin-top: 5px; }
+.fleet-cpu-note { align-self: center; }
+.fleet-spark { height: 40px; width: 100%; }
+.fleet-spark polyline { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.fleet-spark polygon { fill: var(--accent-wash); }
+.fleet-spark .base { stroke: var(--muted); stroke-dasharray: 2 4; stroke-width: 1; vector-effect: non-scaling-stroke; opacity: .5; }
+.fleet-meters { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 12px; }
+.fleet-meter-row { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; margin-bottom: 5px; }
+.fleet-meter-row span:first-child { color: var(--muted); }
+.fleet-bar { height: 5px; border-radius: 99px; background: var(--track); overflow: hidden; }
+.fleet-bar span { display: block; height: 100%; border-radius: 99px; background: var(--text); opacity: .75; }
+.fleet-bar span.hot { background: var(--attention); opacity: 1; }
+.fleet-slots { display: flex; gap: 5px; margin-bottom: 12px; }
+.fleet-slots span { flex: 1; height: 5px; border-radius: 99px; background: var(--track); }
+.fleet-slots span.on { background: var(--accent); }
+.fleet-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.fleet-badge { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border-strong); border-radius: 7px; padding: 2px 8px; font-size: 12px; }
+.fleet-badge small { color: var(--muted); font-size: 12px; }
+.fleet-check { width: 12px; height: 12px; border-radius: 50%; border: 1.2px solid var(--success); color: var(--success); display: inline-grid; place-items: center; font-size: 8px; }
+.fleet-note { color: var(--muted); font-size: 12px; margin: 4px 2px 0; }
+.fleet-card-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+.fleet-card-foot > span > span { color: var(--text); margin-left: 4px; }
+.fleet-card-foot .fleet-warn { color: var(--attention); }
+.fleet-card-foot button { height: 26px; padding: 0 10px; font-size: 12px; }
+@media (max-width: 640px) {
+  .fleet-map { height: 320px; }
+  .fleet-long, .fleet-ring-key { display: none; }
+  .fleet-label-name { font-size: 12.5px; }
+  .fleet-label-meta { font-size: 11px; }
+  .fleet-meters { gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fleet-live i, .fleet-node.working .fleet-halo, .fleet-ripple { animation: none; }
+}
