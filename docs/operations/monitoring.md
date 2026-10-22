@@ -6,6 +6,10 @@ alerting-rule format, but have not been loaded into a Prometheus, so check
 them first with `promtool check rules deploy/monitoring/hearth-alerts.yml`.
 The thresholds are starting points, not measured values.
 
+These are counts across the installation. Where one request or one agent run
+spent its time, and what queries it made, is in traces, exported over OTLP when
+configured ([tracing](tracing.md)).
+
 ## Endpoints
 
 - **`/healthz`:** the process answers. It touches nothing else.

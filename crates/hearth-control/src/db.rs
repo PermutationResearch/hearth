@@ -282,17 +282,27 @@ pub fn pool(database_url: &str, max_size: usize) -> Result<Pool> {
 
 /// [`pool`] whose every connection acts as `role` from its first statement,
 /// so the session holds only that role's rights (see [`RUNTIME_ROLE`]).
+///
+/// When traces are on ([`crate::otel::enabled`]), each query is a span under
+/// the span that checked its connection out ([`crate::otel::pg`]).
 pub fn pool_as(database_url: &str, max_size: usize, role: Option<&str>) -> Result<Pool> {
     let config = tokio_postgres::Config::from_str(database_url)
         .map_err(|e| Error::Invalid(format!("database_url: {e}")))?;
-    let manager = Manager::from_config(
-        config,
-        NoTls,
-        ManagerConfig {
-            recycling_method: RecyclingMethod::Fast,
-        },
-    );
+    let manager_config = ManagerConfig {
+        recycling_method: RecyclingMethod::Fast,
+    };
+    let traced = crate::otel::enabled();
+    let manager = if traced {
+        let connect = crate::otel::pg::Connect::new(&config);
+        Manager::from_connect(config, connect, manager_config)
+    } else {
+        Manager::from_config(config, NoTls, manager_config)
+    };
     let mut builder = Pool::builder(manager).max_size(max_size);
+    if traced {
+        // First: they must run before any other post-create hook.
+        builder = crate::otel::pg::hooks(builder);
+    }
     if let Some(role) = role {
         let set_role = format!("SET ROLE {}", quote_ident(role));
         builder = builder.post_create(Hook::async_fn(move |client, _| {

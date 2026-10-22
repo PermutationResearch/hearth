@@ -531,6 +531,23 @@ enum Ending {
     Nothing,
 }
 
+impl Ending {
+    /// Its kind, for the run's span.
+    fn label(&self) -> &'static str {
+        match self {
+            Ending::Completed => "completed",
+            Ending::Failed(_) => "failed",
+            Ending::Cancelled(_) => "cancelled",
+            Ending::BudgetStopped => "budget_stopped",
+            Ending::WaitingApproval => "waiting_approval",
+            Ending::CancelledWaiting(_) => "cancelled_waiting",
+            Ending::AccessLost(_) => "access_lost",
+            Ending::ExecutionBlocked(_) => "execution_blocked",
+            Ending::Nothing => "nothing",
+        }
+    }
+}
+
 /// The run in progress: the message that started it and, once the view was
 /// built, everything recorded since.
 struct OpenRun {
@@ -1970,13 +1987,30 @@ impl Threads {
                 // before insertion. No std mutex guard crosses an await.
                 let mut runs = self.inner.runs.lock().unwrap();
                 let runner_cancel = cancel.clone();
-                let task = tokio::spawn(RUN_OWNER.scope((id, owner.clone()), async move {
+                // A trace of its own: a run outlives the request or tick that
+                // started it, which it links to.
+                let span = tracing::info_span!(
+                    parent: None,
+                    "invoke_agent",
+                    otel.name = "invoke_agent hearth",
+                    otel.status_code = tracing::field::Empty,
+                    gen_ai.operation.name = "invoke_agent",
+                    gen_ai.agent.name = "hearth",
+                    gen_ai.conversation.id = %id,
+                    hearth.run.ending = tracing::field::Empty,
+                );
+                span.follows_from(tracing::Span::current());
+                let run = async move {
                     this.run(id, cancelled, runner_cancel).await;
                     let mut runs = this.inner.runs.lock().unwrap();
                     if runs.get(&id).is_some_and(|run| run.token == token) {
                         runs.remove(&id);
                     }
-                }));
+                };
+                let task = tokio::spawn(RUN_OWNER.scope(
+                    (id, owner.clone()),
+                    tracing::Instrument::instrument(run, span),
+                ));
                 runs.insert(
                     id,
                     RunHandle {
@@ -2005,6 +2039,11 @@ impl Threads {
             Ok(ending) => ending,
             Err(err) => Ending::Failed(err.to_string()),
         };
+        let span = tracing::Span::current();
+        span.record("hearth.run.ending", ending.label());
+        if matches!(ending, Ending::Failed(_)) {
+            span.record("otel.status_code", "ERROR");
+        }
         // A run that ends without its answer may still have changed files.
         if matches!(ending, Ending::Failed(_) | Ending::BudgetStopped) {
             self.snapshot_open_run(id).await;

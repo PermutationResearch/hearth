@@ -36,6 +36,7 @@ use hearth_agent_transport::{
     tower::Service,
 };
 use serde::Deserialize;
+use tracing::Instrument;
 
 use crate::{Error, Result};
 
@@ -433,8 +434,73 @@ impl Model {
         }
     }
 
-    /// One model call over a whole conversation, with tools on offer.
+    /// One model call over a whole conversation, with tools on offer. Its
+    /// span (`chat <model>`) records the tokens, the time to the first text
+    /// and how the reply ended.
     pub async fn converse(
+        &self,
+        messages: Vec<ChatMessage>,
+        tools: Vec<hearth_agent_tools::ToolDefinition>,
+        idempotency_key: &str,
+        on_delta: &mut (dyn FnMut(&str) + Send),
+    ) -> std::result::Result<Reply, ModelError> {
+        let span = tracing::info_span!(
+            "gen_ai.chat",
+            otel.name = %format!("chat {}", self.config.model),
+            otel.kind = "client",
+            otel.status_code = tracing::field::Empty,
+            otel.status_description = tracing::field::Empty,
+            gen_ai.operation.name = "chat",
+            gen_ai.provider.name = provider_name(self.config.kind),
+            gen_ai.request.model = %self.config.model,
+            gen_ai.request.max_tokens = self.config.max_output_tokens,
+            hearth.model = %self.config.name,
+            hearth.gen_ai.messages = messages.len(),
+            hearth.gen_ai.tools = tools.len(),
+            gen_ai.usage.input_tokens = tracing::field::Empty,
+            gen_ai.usage.output_tokens = tracing::field::Empty,
+            gen_ai.usage.cache_read.input_tokens = tracing::field::Empty,
+            gen_ai.usage.cache_creation.input_tokens = tracing::field::Empty,
+            hearth.gen_ai.cost_micros = tracing::field::Empty,
+            hearth.gen_ai.tool_calls = tracing::field::Empty,
+            hearth.gen_ai.first_delta_ms = tracing::field::Empty,
+            error.type = tracing::field::Empty,
+        );
+        let started = std::time::Instant::now();
+        let mut first_delta = None;
+        let mut timed = |delta: &str| {
+            first_delta.get_or_insert_with(|| started.elapsed());
+            on_delta(delta);
+        };
+        let result = self
+            .call(messages, tools, idempotency_key, &mut timed)
+            .instrument(span.clone())
+            .await;
+        if let Some(first) = first_delta {
+            span.record("hearth.gen_ai.first_delta_ms", first.as_millis() as u64);
+        }
+        match &result {
+            Ok(reply) => record_reply(&span, reply),
+            Err(error) => {
+                span.record(
+                    "error.type",
+                    if error.retryable {
+                        "retryable"
+                    } else {
+                        "model_error"
+                    },
+                );
+                span.record("otel.status_code", "ERROR");
+                span.record(
+                    "otel.status_description",
+                    crate::tools::cut(&error.message, 300).as_str(),
+                );
+            }
+        }
+        result
+    }
+
+    async fn call(
         &self,
         messages: Vec<ChatMessage>,
         tools: Vec<hearth_agent_tools::ToolDefinition>,
@@ -563,6 +629,47 @@ impl Model {
             cost_micros,
         })
     }
+}
+
+/// The provider as OpenTelemetry's GenAI conventions name it.
+fn provider_name(kind: ModelKind) -> &'static str {
+    match kind {
+        ModelKind::Anthropic => "anthropic",
+        ModelKind::OpenaiResponses => "openai",
+        // A self-hosted server speaking OpenAI's chat API: not OpenAI.
+        ModelKind::OpenaiCompatible => "openai_compatible",
+    }
+}
+
+/// A finished call's tokens and ending, on its span. Input counts every
+/// input token, cached or not, as the conventions ask.
+fn record_reply(span: &tracing::Span, reply: &Reply) {
+    let usage = &reply.usage;
+    if usage.input_tokens.is_some() {
+        let input = usage.total_tokens - usage.output_tokens.unwrap_or(0);
+        span.record("gen_ai.usage.input_tokens", input);
+    }
+    if let Some(output) = usage.output_tokens {
+        span.record("gen_ai.usage.output_tokens", output);
+    }
+    if let Some(read) = usage.cache_read_tokens {
+        span.record("gen_ai.usage.cache_read.input_tokens", read);
+    }
+    if let Some(write) = usage.cache_write_tokens {
+        span.record("gen_ai.usage.cache_creation.input_tokens", write);
+    }
+    if let Some(cost) = usage.cost_micros {
+        span.record("hearth.gen_ai.cost_micros", cost);
+    }
+    span.record("hearth.gen_ai.tool_calls", reply.tool_calls.len());
+    let ending = match &reply.stop {
+        Some(hearth_agent_transport::OutputStop::Interrupted(_)) => "interrupted",
+        Some(hearth_agent_transport::OutputStop::Filtered) => "content_filter",
+        None if reply.truncated => "length",
+        None if !reply.tool_calls.is_empty() => "tool_calls",
+        None => "stop",
+    };
+    crate::otel::record_strings(span, "gen_ai.response.finish_reasons", &[ending]);
 }
 
 fn deliver(event: &hearth_agent_core::AgentEvent, on_delta: &mut (dyn FnMut(&str) + Send)) {

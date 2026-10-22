@@ -43,6 +43,7 @@ pub mod native_transport;
 pub mod notes;
 pub mod notifications;
 pub mod oidc;
+pub mod otel;
 pub mod papercuts;
 pub mod people;
 pub mod placement;

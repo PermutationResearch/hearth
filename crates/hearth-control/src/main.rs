@@ -6,6 +6,8 @@ use hearth_control::auth::Auth;
 use hearth_control::console::Console;
 use hearth_control::http::{self, App, Web};
 use hearth_control::oidc::Oidc;
+use hearth_control::otel;
+use tracing::Instrument;
 
 use hearth_control::config::Config;
 use hearth_control::hostrpc::{SshHostRpc, authorized_keys_line};
@@ -54,6 +56,11 @@ COMMANDS
 
 OPTIONS
   --config <file>             default /etc/hearth/control.toml (or $HEARTH_CONTROL_CONFIG)
+
+TRACES
+  `serve` exports OpenTelemetry traces over OTLP/HTTP when OTEL_EXPORTER_OTLP_ENDPOINT
+  (or OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, or OTEL_TRACES_EXPORTER=otlp) is set. The other
+  standard OTEL_* variables apply; see docs/operations/tracing.md.
 
 ENROLLING A HOST
   1. On the host, read its key:   cat /etc/ssh/ssh_host_ed25519_key.pub
@@ -133,7 +140,13 @@ async fn run(mut args: Vec<String>) -> Result<()> {
         }
         ["serve"] => {
             no_more(&args)?;
-            serve(&config).await?;
+            // Before the pools: they read queries only when traces are on.
+            let telemetry = hearth_control::otel::init()?;
+            let served = serve(&config).await;
+            if let Some(telemetry) = telemetry {
+                telemetry.shutdown().await;
+            }
+            served?;
         }
         ["key"] => {
             no_more(&args)?;
@@ -582,12 +595,15 @@ async fn serve(config: &Config) -> Result<()> {
             .map(|h| h.trim().to_string())
             .unwrap_or_default();
         loop {
-            if let Ok(client) = beats.get().await
-                && let Err(e) =
-                    hearth_control::instances::heartbeat(&**client, &instance, &host).await
-            {
-                eprintln!("hearth-control: instance heartbeat: {e}");
-            }
+            let beat = async {
+                if let Ok(client) = beats.get().await
+                    && let Err(e) =
+                        hearth_control::instances::heartbeat(&**client, &instance, &host).await
+                {
+                    eprintln!("hearth-control: instance heartbeat: {e}");
+                }
+            };
+            beat.instrument(otel::tick("heartbeat")).await;
             tokio::time::sleep(std::time::Duration::from_secs(15)).await;
         }
     }));
@@ -595,7 +611,7 @@ async fn serve(config: &Config) -> Result<()> {
     let recovery = app.threads.clone();
     loops.push(tokio::spawn(async move {
         loop {
-            match recovery.recover().await {
+            match recovery.recover().instrument(otel::tick("recovery")).await {
                 Ok(n) if n > 0 => println!("resumed {n} thread run(s)"),
                 Ok(_) => {}
                 Err(e) => eprintln!("hearth-control: thread recovery: {e}"),
@@ -608,7 +624,12 @@ async fn serve(config: &Config) -> Result<()> {
     let meter = app.clone();
     loops.push(tokio::spawn(async move {
         loop {
-            if let Err(e) = meter.control.meter_usage().await {
+            if let Err(e) = meter
+                .control
+                .meter_usage()
+                .instrument(otel::tick("metering"))
+                .await
+            {
                 eprintln!("hearth-control: usage metering: {e}");
             }
             tokio::time::sleep(std::time::Duration::from_secs(60)).await;
@@ -619,7 +640,12 @@ async fn serve(config: &Config) -> Result<()> {
     let sample_every = std::time::Duration::from_secs(config.usage_sample_secs.max(5));
     loops.push(tokio::spawn(async move {
         loop {
-            match sampler.control.sample_usage().await {
+            match sampler
+                .control
+                .sample_usage()
+                .instrument(otel::tick("usage sampling"))
+                .await
+            {
                 Ok(sampled) => {
                     for (host, error) in sampled.failed {
                         eprintln!("hearth-control: usage of host {host}: {error}");
@@ -635,7 +661,12 @@ async fn serve(config: &Config) -> Result<()> {
     loops.push(tokio::spawn(async move {
         loop {
             tokio::time::sleep(every).await;
-            match sweeper.control.idle_sweep().await {
+            match sweeper
+                .control
+                .idle_sweep()
+                .instrument(otel::tick("idle sweep"))
+                .await
+            {
                 Ok(stopped) if !stopped.is_empty() => {
                     println!("idle sweep stopped {} machine(s)", stopped.len())
                 }
@@ -654,6 +685,7 @@ async fn serve(config: &Config) -> Result<()> {
             match routines
                 .threads
                 .fire_due_routines(&routines.control, jiff::Timestamp::now())
+                .instrument(otel::tick("routines"))
                 .await
             {
                 Ok(n) if n > 0 => println!("routines started {n} thread(s)"),
@@ -661,7 +693,12 @@ async fn serve(config: &Config) -> Result<()> {
                 Err(e) => eprintln!("hearth-control: routines: {e}"),
             }
             // Teammates' inboxes (TM-D5): the next ask of each free teammate.
-            match routines.threads.dispatch_teammates(&routines.control).await {
+            match routines
+                .threads
+                .dispatch_teammates(&routines.control)
+                .instrument(otel::tick("teammates"))
+                .await
+            {
                 Ok(n) if n > 0 => println!("teammates started {n} thread(s)"),
                 Ok(_) => {}
                 Err(e) => eprintln!("hearth-control: teammates: {e}"),
@@ -674,7 +711,12 @@ async fn serve(config: &Config) -> Result<()> {
     loops.push(tokio::spawn(async move {
         loop {
             tokio::time::sleep(tick).await;
-            match looping.threads.advance_loops(&looping.control).await {
+            match looping
+                .threads
+                .advance_loops(&looping.control)
+                .instrument(otel::tick("loops"))
+                .await
+            {
                 Ok(n) if n > 0 => println!("loops moved {n} time(s)"),
                 Ok(_) => {}
                 Err(e) => eprintln!("hearth-control: loops: {e}"),
@@ -686,7 +728,12 @@ async fn serve(config: &Config) -> Result<()> {
     let evaluating = app.clone();
     loops.push(tokio::spawn(async move {
         loop {
-            match evaluating.threads.advance_evals(&evaluating.control).await {
+            match evaluating
+                .threads
+                .advance_evals(&evaluating.control)
+                .instrument(otel::tick("evals"))
+                .await
+            {
                 Ok(0) => tokio::time::sleep(tick).await,
                 Ok(n) => println!("evals recorded {n} result(s)"),
                 Err(e) => {
@@ -709,7 +756,7 @@ async fn serve(config: &Config) -> Result<()> {
             let worker = redaction.clone();
             loops.push(tokio::spawn(async move {
                 loop {
-                    match worker.tick().await {
+                    match worker.tick().instrument(otel::tick("redaction")).await {
                         Ok(hearth_control::redaction::runs::Tick::Idle) => {
                             tokio::time::sleep(poll).await
                         }
@@ -727,7 +774,11 @@ async fn serve(config: &Config) -> Result<()> {
         loops.push(tokio::spawn(async move {
             loop {
                 tokio::time::sleep(every).await;
-                if let Err(e) = sweeper.sweep().await {
+                if let Err(e) = sweeper
+                    .sweep()
+                    .instrument(otel::tick("redaction sweep"))
+                    .await
+                {
                     eprintln!("hearth-control: redaction sweep: {e}");
                 }
             }

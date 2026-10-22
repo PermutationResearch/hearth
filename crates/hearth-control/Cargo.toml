@@ -40,8 +40,17 @@ hearth-agent-tools = { path = "../agent/tools" }
 async-trait = "0.1"
 ahp.workspace = true
 jiff.workspace = true
+# Tracing exported as OTLP over HTTP (docs/plans/otel-tracing.md). Off unless
+# the standard OTEL_* variables ask for it.
+tracing = { version = "0.1.44", default-features = false, features = ["std", "attributes"] }
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["registry", "std"] }
+tracing-opentelemetry = { version = "0.34", default-features = false }
+opentelemetry = { version = "0.33.1", default-features = false, features = ["trace"] }
+opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["trace"] }
+opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["trace", "http-proto", "http-json", "reqwest-blocking-client"] }
 
 [dev-dependencies]
+opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["trace", "testing"] }
 hearth-host = { path = "../hearth-host" }
 proptest.workspace = true
 tower.workspace = true

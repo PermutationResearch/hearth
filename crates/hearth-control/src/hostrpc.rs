@@ -201,6 +201,17 @@ impl HostRpc for SshHostRpc {
         }))
     }
 
+    #[tracing::instrument(
+        name = "hearth.host_rpc",
+        skip_all,
+        fields(
+            otel.name = %format!("host_rpc {}", request["op"].as_str().unwrap_or("?")),
+            otel.kind = "client",
+            rpc.system = "hearth-host",
+            rpc.method = request["op"].as_str().unwrap_or(""),
+            server.address = %host.name,
+        )
+    )]
     async fn call(&self, host: &Host, request: &Value) -> Result<Value> {
         let known_hosts = self.known_hosts(host)?;
         let mut child = Command::new("ssh")

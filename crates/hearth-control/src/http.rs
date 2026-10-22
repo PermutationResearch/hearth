@@ -444,6 +444,8 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .route("/api/v1/csrf", get(csrf::<R, P>))
         .fallback(console_or_404::<R, P>)
         .layer(middleware::from_fn_with_state(app.clone(), guard::<R, P>))
+        // Outermost, so refused requests have their span too.
+        .layer(middleware::from_fn(crate::otel::http_span))
         .with_state(app)
 }
 

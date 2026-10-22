@@ -245,6 +245,19 @@ impl Threads {
     }
 
     /// Run one call and record its result.
+    #[tracing::instrument(
+        name = "execute_tool",
+        skip_all,
+        fields(
+            otel.name = %format!("execute_tool {tool}"),
+            otel.status_code = tracing::field::Empty,
+            gen_ai.operation.name = "execute_tool",
+            gen_ai.tool.name = %tool,
+            gen_ai.tool.call.id = %call_id,
+            gen_ai.conversation.id = %thread.id,
+            hearth.tool.outcome = tracing::field::Empty,
+        )
+    )]
     pub(super) async fn execute(
         &self,
         thread: &Thread,
@@ -330,6 +343,7 @@ impl Threads {
                     )
                     .await?;
                 }
+                tracing::Span::current().record("hearth.tool.outcome", "pending_approval");
                 return Ok(Some(Ending::WaitingApproval));
             }
             tx.execute(
@@ -360,6 +374,20 @@ impl Threads {
     /// the middle of: replay `attempt`, from 1. Journaled as `tool.replayed`
     /// and, as every run of a call is, `tool.started`.
     #[allow(clippy::too_many_arguments)]
+    #[tracing::instrument(
+        name = "execute_tool",
+        skip_all,
+        fields(
+            otel.name = %format!("execute_tool {tool}"),
+            otel.status_code = tracing::field::Empty,
+            gen_ai.operation.name = "execute_tool",
+            gen_ai.tool.name = %tool,
+            gen_ai.tool.call.id = %call_id,
+            gen_ai.conversation.id = %thread.id,
+            hearth.tool.outcome = tracing::field::Empty,
+            hearth.tool.replay = attempt,
+        )
+    )]
     async fn run_again(
         &self,
         thread: &Thread,
@@ -529,6 +557,11 @@ impl Threads {
         } else {
             "done"
         };
+        let span = tracing::Span::current();
+        span.record("hearth.tool.outcome", state);
+        if outcome.is_error {
+            span.record("otel.status_code", "ERROR");
+        }
         let seq = self
             .call_result(thread, call_id, tool, state, &outcome)
             .await?;
@@ -558,6 +591,7 @@ impl Threads {
 
     /// The same, acting as `who` (a person refreshing a thread's changes or
     /// removing a worktree acts with their own access).
+    #[tracing::instrument(name = "hearth.machine.reach", skip_all)]
     pub(super) async fn reach_as(
         &self,
         thread: &Thread,
@@ -798,6 +832,7 @@ impl Threads {
     }
 
     /// Run the thread's verify command on the machine.
+    #[tracing::instrument(name = "hearth.verify", skip_all)]
     pub(super) async fn verify(
         &self,
         thread: &Thread,
