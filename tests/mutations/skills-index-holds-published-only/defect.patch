@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/skills.rs b/crates/hearth-control/src/skills.rs
+index 27ce34f..eaa41dd 100644
+--- a/crates/hearth-control/src/skills.rs
++++ b/crates/hearth-control/src/skills.rs
+@@ -208,7 +208,7 @@ pub async fn published(
+     Ok(client
+         .query(
+             "SELECT id, name, description FROM skills
+-              WHERE team_id = $1 AND state = 'published' ORDER BY name",
++              WHERE team_id = $1 ORDER BY name",
+             &[&team],
+         )
+         .await?

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/evals.rs b/crates/hearth-control/src/threads/evals.rs
+index 956123c..444abce 100644
+--- a/crates/hearth-control/src/threads/evals.rs
++++ b/crates/hearth-control/src/threads/evals.rs
+@@ -327,7 +327,7 @@ fn loaded_skill(
+     index: &[String],
+     reply: &crate::models::Reply,
+ ) -> Option<(hearth_agent_transport::ProviderToolCall, String)> {
+-    if !tools.iter().any(|t| t.name == "skill") {
++    if true {
+         return None;
+     }
+     let [call] = reply.tool_calls.as_slice() else {

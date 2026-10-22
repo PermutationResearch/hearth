@@ -1,0 +1,16 @@
+diff --git a/crates/hearth-control/src/authz.rs b/crates/hearth-control/src/authz.rs
+index 7a6be2a..7cc4ec5 100644
+--- a/crates/hearth-control/src/authz.rs
++++ b/crates/hearth-control/src/authz.rs
+@@ -213,9 +213,8 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
+         Action::ViewTeam => subject.team_role.is_some(),
+         Action::ViewAudit
+         | Action::ResolvePapercut
+-        | Action::ManageNotes
+-        | Action::ManageSkills => team_admin(subject),
+-        Action::DraftSkill => subject.team_role.is_some(),
++        | Action::ManageNotes => team_admin(subject),
++        Action::DraftSkill | Action::ManageSkills => subject.team_role.is_some(),
+         Action::ViewPapercuts => subject.team_role.is_some(),
+         Action::CreateMachine => subject.team_role.is_some(),
+         // Admins see a machine's record so they can grant on it; its threads

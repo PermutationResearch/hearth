@@ -42,6 +42,16 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 | `gateway-grant-expiry-after-lock` | a grant that expires while verification waits for its lock is refused | VM |
 | `activity-lease-holds-the-machine` | the idle sweep never stops a machine another instance holds a lease on | VM |
 | `activity-lease-lapses` | a lease nobody renews lapses, and then the sweep may stop the machine | VM |
+| `skills-publish-needs-its-own-verdict` | migration 46 publishes a version only on a run whose candidate is that version | VM |
+| `skills-publishing-retires-the-one-before` | publishing a version retires the published version of the same name | VM |
+| `skills-index-holds-published-only` | a thread's index lists published versions only | VM |
+| `skills-tool-returns-the-indexed-version` | the `skill` tool returns the version the thread's index named, not a newer one | VM |
+| `skills-redaction-retires-a-published-version` | a redaction of a published skill version retires it | VM |
+| `skills-manage-needs-a-team-admin` | publishing and retiring skills needs a team admin; any member drafts | VM |
+| `eval-loads-then-grades` | an eval arm that loads a skill gets its body, and its next reply is graded | VM |
+| `eval-loads-in-every-arm` | an arm whose own index lists a skill loads it too, not only the candidate | VM |
+| `eval-estimate-counts-the-follow-up` | a run's estimate counts the call after a skill load | VM |
+| `eval-follow-up-uses-the-skill-tool` | the body an eval arm gets comes from the `skill` tool's own function | VM |
 
 Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and

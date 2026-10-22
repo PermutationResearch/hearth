@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/evals.rs b/crates/hearth-control/src/threads/evals.rs
+index 956123c..9c7d796 100644
+--- a/crates/hearth-control/src/threads/evals.rs
++++ b/crates/hearth-control/src/threads/evals.rs
+@@ -793,7 +793,7 @@ impl Threads {
+                     }
+                     if let Some((name, body)) = longest {
+                         let follow = load_request(&messages, &name, &body);
+-                        estimate += request_estimate(&follow, &tools)? + output;
++                        let _ = (&follow, &tools);
+                     }
+                 }
+             }

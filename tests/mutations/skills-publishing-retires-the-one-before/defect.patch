@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/skills.rs b/crates/hearth-control/src/skills.rs
+index 27ce34f..56f918f 100644
+--- a/crates/hearth-control/src/skills.rs
++++ b/crates/hearth-control/src/skills.rs
+@@ -360,7 +360,7 @@ pub async fn publish(
+     client
+         .execute(
+             "UPDATE skills SET state = 'retired', retired_at = clock_timestamp(), retired_by = $3
+-              WHERE team_id = $1 AND name = $2 AND state = 'published'",
++              WHERE team_id = $1 AND name = $2 AND false",
+             &[&team, &draft.name, &by],
+         )
+         .await?;

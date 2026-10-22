@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/evals.rs b/crates/hearth-control/src/threads/evals.rs
+index 956123c..d0c7426 100644
+--- a/crates/hearth-control/src/threads/evals.rs
++++ b/crates/hearth-control/src/threads/evals.rs
+@@ -1279,7 +1279,7 @@ impl Threads {
+                             let body = self
+                                 .arm_skill_body(thread, *arm, &run.overrides, &name)
+                                 .await?;
+-                            let outcome = crate::skills::tool_output(&name, body.as_deref());
++                            let outcome = crate::tools::Outcome::ok(body.clone().unwrap_or_default());
+                             let follow = after_load(&messages, &reply, &load, &outcome);
+                             let second = Ask {
+                                 messages: &follow,

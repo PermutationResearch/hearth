@@ -134,13 +134,16 @@ There are two kinds of red proof:
 
 **Known stale proofs** (as of `fc2631f`):
 
-- **Replays.** Eighteen are committed. Two had stopped applying after
+- **Replays.** Twenty-eight are committed. Two had stopped applying after
   `b04988b` and `7044d9e` and were remade on 2026-10-21
   ([evidence](verification/regression-replays-2026-10-21/README.md)).
   On 2026-10-22, ten were added (explicit machine grants, agent
   `no_new_privs`, the gateway grants and the activity lease), and
   `authz-owner-actions-need-owner` was remade after Share stopped being
-  owner-only. Those eleven were run that day, and all were caught.
+  owner-only. Those eleven were run that day, and all were caught. Ten
+  more for skills were added the same day and all were caught. One,
+  `skills-publishing-retires-the-one-before`, first reported BROKEN
+  because its expected text was wrong; it was corrected and rerun.
 - **Recorded mutants whose text is gone.** Four of the 168 recorded mutants
   edit text that no longer exists, so they would stop at their own check if
   rerun: drift-check `check-skipped`, edit-hashes `change-not-journaled`,

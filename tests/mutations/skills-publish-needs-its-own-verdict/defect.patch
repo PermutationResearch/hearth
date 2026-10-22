@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/migrations/0046_skills.sql b/crates/hearth-control/migrations/0046_skills.sql
+index ccc67d8..67fbed6 100644
+--- a/crates/hearth-control/migrations/0046_skills.sql
++++ b/crates/hearth-control/migrations/0046_skills.sql
+@@ -76,7 +76,7 @@ BEGIN
+           FROM eval_runs r JOIN eval_suites s ON s.id = r.suite_id
+          WHERE r.id = NEW.eval_run;
+         IF NOT FOUND OR run.state <> 'passed' OR run.mode <> 'improve'
+-           OR run.team_id <> NEW.team_id OR run.candidate <> NEW.eval_candidate THEN
++           OR run.team_id <> NEW.team_id THEN
+             RAISE EXCEPTION 'a skill is published only on a passing improve run of its team''s suite, for this version'
+                 USING ERRCODE = 'check_violation';
+         END IF;

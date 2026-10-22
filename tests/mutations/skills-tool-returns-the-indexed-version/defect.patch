@@ -1,0 +1,14 @@
+diff --git a/crates/hearth-control/src/skills.rs b/crates/hearth-control/src/skills.rs
+index 27ce34f..770e32d 100644
+--- a/crates/hearth-control/src/skills.rs
++++ b/crates/hearth-control/src/skills.rs
+@@ -225,8 +225,7 @@ pub async fn thread_body(
+ ) -> Result<Option<String>> {
+     Ok(client
+         .query_opt(
+-            "SELECT s.body FROM thread_skills t JOIN skills s ON s.id = t.skill_id
+-              WHERE t.thread_id = $1 AND s.name = $2",
++            "SELECT s.body FROM skills s WHERE s.state = 'published' AND s.name = $2 AND $1::uuid IS NOT NULL",
+             &[&thread, &name],
+         )
+         .await?

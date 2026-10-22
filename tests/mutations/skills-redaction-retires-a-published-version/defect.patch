@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/migrations/0046_skills.sql b/crates/hearth-control/migrations/0046_skills.sql
+index ccc67d8..c2df70e 100644
+--- a/crates/hearth-control/migrations/0046_skills.sql
++++ b/crates/hearth-control/migrations/0046_skills.sql
+@@ -105,7 +105,7 @@ CREATE TRIGGER skills_rules BEFORE UPDATE ON skills FOR EACH ROW
+ CREATE FUNCTION skills_redaction_retires() RETURNS trigger
+ LANGUAGE plpgsql AS $$
+ BEGIN
+-    IF OLD.state = 'published' THEN
++    IF false THEN
+         NEW.state := 'retired';
+         NEW.retired_at := clock_timestamp();
+         NEW.retired_by := NULL;
