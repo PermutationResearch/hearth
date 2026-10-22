@@ -1,0 +1,22 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 28.90s
+     Running tests/note_proposals.rs (/home/cno.guest/hearth-target/release/deps/note_proposals-b1c62eded41fae5a)
+
+running 1 test
+test a_thread_proposes_a_bounded_number_of_notes ... FAILED
+
+failures:
+
+---- a_thread_proposes_a_bounded_number_of_notes stdout ----
+
+thread 'a_thread_proposes_a_bounded_number_of_notes' (215856) panicked at crates/hearth-control/tests/note_proposals.rs:402:5:
+["Proposed note change 1. A person accepts or declines it; until then it is in no prompt, and once accepted it reaches threads started afterwards, not this one.", "Proposed note change 2. A person accepts or declines it; until then it is in no prompt, and once accepted it reaches threads started afterwards, not this one.", "Proposed note change 3. A person accepts or declines it; until then it is in no prompt, and once accepted it reaches threads started afterwards, not this one.", "Proposed note change 4. A person accepts or declines it; until then it is in no prompt, and once accepted it reaches threads started afterwards, not this one.", "Proposed note change 5. A person accepts or declines it; until then it is in no prompt, and once accepted it reaches threads started afterwards, not this one.", "Proposed note change 6. A person accepts or declines it; until then it is in no prompt, and once accepted it reaches threads started afterwards, not this one."]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_thread_proposes_a_bounded_number_of_notes
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 1.46s
+
+error: test failed, to rerun pass `-p hearth-control --test note_proposals`

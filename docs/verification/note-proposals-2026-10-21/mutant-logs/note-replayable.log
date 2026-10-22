@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 26.87s
+     Running tests/tool_replay.rs (/home/cno.guest/hearth-target/release/deps/tool_replay-588c031fbe3251cc)
+
+running 1 test
+test only_the_reviewed_reading_tools_run_again_after_a_restart ... FAILED
+
+failures:
+
+---- only_the_reviewed_reading_tools_run_again_after_a_restart stdout ----
+
+thread 'only_the_reviewed_reading_tools_run_again_after_a_restart' (215957) panicked at crates/hearth-control/tests/tool_replay.rs:31:5:
+assertion `left == right` failed: a tool's replay class changed; review it
+  left: ["agent_result", "date", "list_agents", "lsp_find", "note", "read_file", "task_ready", "task_show", "teammate_result", "thread_search", "zoom"]
+ right: ["agent_result", "date", "list_agents", "lsp_find", "read_file", "task_ready", "task_show", "teammate_result", "thread_search", "zoom"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    only_the_reviewed_reading_tools_run_again_after_a_restart
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p hearth-control --test tool_replay`

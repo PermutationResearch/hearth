@@ -1,0 +1,44 @@
+
+ RUN  v5.0.5 /home/cno.guest/hearth/web/console
+
+ ❯ tests/notes.test.tsx (11 tests | 1 failed) 530ms
+   ✓ team notes (4)
+     ✓ shows a member the notes and the cap used, with nothing to change 105ms
+     ✓ lets a team admin add a note and remove one 117ms
+     ✓ shows the server's refusal 64ms
+     ✓ is in the team navigation 21ms
+   ✓ your notes (1)
+     ✓ lists and adds your own 77ms
+   ✓ entryProblem (2)
+     ✓ accepts an entry that fits 0ms
+     ✓ refuses a second line, an entry too long, and one over the cap 0ms
+   ❯ proposals (4)
+     ✓ lets a team admin accept, edit then accept, and decline what agents proposed 119ms
+     ✓ shows a person the proposals about their own notes 23ms
+     ✓ summarizes each kind of change 0ms
+     × sends a proposal's notification to where it is decided 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/notes.test.tsx > proposals > sends a proposal's notification to where it is decided
+AssertionError: expected '/threads/t1' to be '/notes/acme' // Object.is equality
+
+Expected: "/notes/acme"
+Received: "/threads/t1"
+
+ ❯ tests/notes.test.tsx:254:55
+    252|       ({ id: 1, kind, title: "x", body: "", thread: "t1", teammate: nu…
+    253|          routine_machine: null, created_at_unix: 0, read_at_unix: null…
+    254|     expect(notificationLink(n("team_note_proposal"))).toBe("/notes/acm…
+       |                                                       ^
+    255|     expect(notificationLink(n("person_note_proposal"))).toBe("/account…
+    256|     expect(notificationLink(n("approval"))).toBe("/threads/t1");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 10 passed (11)
+   Start at  03:14:37
+   Duration  1.14s (tests 49%, environment 22%, import 19%, transform 10%)
+

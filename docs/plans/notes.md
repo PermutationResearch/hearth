@@ -1,6 +1,6 @@
 # Curated notes, always in the prompt
 
-**Status:** plan, 2026-10-21. Phase 1 built 2026-10-21 ([as built](#as-built-phase-1-2026-10-21)); phases 2 and 3 are not.
+**Status:** plan, 2026-10-21. Phases 1 and 2 built 2026-10-21 ([phase 1](#as-built-phase-1-2026-10-21), [phase 2](#as-built-phase-2-2026-10-21)); phase 3 is not.
 
 **Why.** Hermes feels as if it learns from corrections because of two small
 files it keeps in every session's prompt. One holds notes about the work, the
@@ -158,7 +158,8 @@ This is that tier.
 
 1. **Storage, the cap, the block, the API and the console.** People curate
    their own notes. Built 2026-10-21 (below).
-2. **The `note` tool and proposals,** with inbox notifications.
+2. **The `note` tool and proposals,** with inbox notifications. Built
+   2026-10-21 (below).
 3. **The `hold` gate,** once the eval harness has verdicts (its phase 2).
 
 ## As built (phase 1, 2026-10-21)
@@ -203,6 +204,68 @@ Evidence: [notes-2026-10-21](../verification/notes-2026-10-21/README.md).
   write see the add and remove controls.
 - **Redaction.** Both tables are in `redaction_stores` and
   `redaction::stores::STORES`. `thread_notes` is scanned with its thread.
+
+## As built (phase 2, 2026-10-21)
+
+Evidence: [note-proposals-2026-10-21](../verification/note-proposals-2026-10-21/README.md).
+
+- **The `note` tool.** Class `Inside`, `changes: false`, `machine: false`,
+  `Replay::Never`. Its arguments:
+  - `op`: `add`, `replace` or `remove`;
+  - `kind`: `team` or `person`;
+  - `text` for an add or a replace;
+  - `entry` for a replace or a remove: the entry's text exactly as the
+    thread's notes show it.
+
+  The block lists entries without ids, so an id would mean changing every
+  thread's prompt. An entry that is no longer active, or that two entries
+  match, is handled at proposal time: none matching is refused, and the
+  oldest of two equal entries is taken.
+- **Bounds.** A thread makes at most 5 proposals. After that, the tool says
+  a person decides those first, so a manipulated agent cannot fill an inbox.
+- **Storage, [migration 44](../../crates/hearth-control/migrations/0044_note_proposals.sql).**
+  - **`note_proposals`.** It holds:
+    - the kind and team (and the person, for a person's notes);
+    - the op, the target entry and the proposed text;
+    - provenance: the thread, the call, and the reply's seq;
+    - the state, who decided it and when, and the entry acceptance added.
+  - **A trigger decides a proposal once.** It allows proposed to accepted
+    or declined, and nothing else changes; a redaction may still replace
+    the text. No delete.
+  - **Inbox.** Two notification kinds, `team_note_proposal` and
+    `person_note_proposal`.
+  - **Redaction.** The table joins `redaction_stores` and is scanned with
+    its thread.
+- **Who hears of it, and who decides.**
+  - **A team proposal** goes to the team's admins and owners, and only
+    they accept or decline it (`ManageNotes`). A member's listing shows no
+    proposals.
+  - **A person proposal** goes to the thread's starter, and only they
+    decide it. Anyone else gets 404.
+  - **One unread notification per person, thread and kind,** refreshed by
+    later proposals.
+- **Accepting.**
+  - **The change.** Accepting makes the change through the same writes as
+    a person's own: the target is removed first, then the new entry is
+    added, so the cap applies after the removal.
+  - **Over the cap,** accepting is a 409, and the proposal stays waiting.
+  - **A target removed since** is a 409; the proposal can still be
+    declined.
+  - **Editing.** The person may edit the text before accepting.
+  - **The audit** records the proposal and the entry it added, never the
+    text.
+- **API.** `POST /api/v1/teams/{team}/notes/proposals/{id}/accept|decline`
+  and `/api/v1/me/notes/proposals/{id}/accept|decline`, the first with an
+  optional `{"text"}`. The notes listings carry `proposals`.
+- **Console.**
+  - **The Notes pages** have a "Proposed by agents" section with Accept,
+    Edit and Decline.
+  - **Each proposal** links to the thread it came from, and is marked when
+    its entry was removed since.
+  - **The inbox** labels the two kinds and links to the page where each is
+    decided.
+- **Not built:** the `hold` gate (phase 3), which now has the eval
+  harness's verdicts to build on.
 
 ## Open
 

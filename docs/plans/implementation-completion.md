@@ -229,9 +229,10 @@ Still open and why:
   - a `hearth-control redaction` CLI for the local admin;
   - a drill of two control planes sharing a run's shards on a real host.
 - **Planned, not built (2026-10-21):**
-  - [curated notes](notes.md), phases 2 and 3: the `note` tool, proposals
-    and the `hold` gate. Phase 1 (storage, the cap, the frozen block, the
-    API and the console) was built 2026-10-21;
+  - [curated notes](notes.md), phase 3: the `hold` gate on team notes.
+    Phases 1 (storage, the cap, the frozen block, the API and the console)
+    and 2 (the `note` tool, proposals people accept or decline, the inbox)
+    were built 2026-10-21;
   - [skills and the review that drafts them](skills.md): waits on the
     [eval harness](eval-harness.md);
   - [loops](loops.md), phases 2 and 3: the console section and the

@@ -1,0 +1,51 @@
+
+ RUN  v5.0.5 /home/cno.guest/hearth/web/console
+
+ ❯ tests/notes.test.tsx (11 tests | 1 failed) 564ms
+   ❯ team notes (4)
+     × shows a member the notes and the cap used, with nothing to change 116ms
+     ✓ lets a team admin add a note and remove one 129ms
+     ✓ shows the server's refusal 69ms
+     ✓ is in the team navigation 25ms
+   ✓ your notes (1)
+     ✓ lists and adds your own 83ms
+   ✓ entryProblem (2)
+     ✓ accepts an entry that fits 0ms
+     ✓ refuses a second line, an entry too long, and one over the cap 0ms
+   ✓ proposals (4)
+     ✓ lets a team admin accept, edit then accept, and decline what agents proposed 119ms
+     ✓ shows a person the proposals about their own notes 22ms
+     ✓ summarizes each kind of change 0ms
+     ✓ sends a proposal's notification to where it is decided 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/notes.test.tsx > team notes > shows a member the notes and the cap used, with nothing to change
+AssertionError: expected <h2 id="note-proposals"></h2> to be null
+
+- Expected:
+null
+
++ Received:
+<h2
+  id="note-proposals"
+>
+  Proposed by agents
+</h2>
+
+ ❯ tests/notes.test.tsx:105:75
+    103|     expect(screen.queryByRole("heading", { name: "Add a note" })).toBe…
+    104|     expect(screen.getByText(/Team admins write them\./)).toBeTruthy();
+    105|     expect(screen.queryByRole("heading", { name: "Proposed by agents" …
+       |                                                                           ^
+    106|   });
+    107|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 10 passed (11)
+   Start at  03:14:35
+   Duration  1.66s (tests 35%, environment 33%, import 23%, transform 8%)
+

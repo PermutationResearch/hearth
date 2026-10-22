@@ -1,0 +1,22 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 33.73s
+     Running tests/note_proposals.rs (/home/cno.guest/hearth-target/release/deps/note_proposals-b1c62eded41fae5a)
+
+running 1 test
+test a_proposal_is_decided_once_and_never_changes ... FAILED
+
+failures:
+
+---- a_proposal_is_decided_once_and_never_changes stdout ----
+
+thread 'a_proposal_is_decided_once_and_never_changes' (215477) panicked at crates/hearth-control/tests/note_proposals.rs:383:9:
+UPDATE note_proposals SET state = 'proposed', decided_at = NULL, decided_by = NULL WHERE id = $1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_proposal_is_decided_once_and_never_changes
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.71s
+
+error: test failed, to rerun pass `-p hearth-control --test note_proposals`

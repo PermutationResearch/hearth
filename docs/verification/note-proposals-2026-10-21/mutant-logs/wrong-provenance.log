@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 29.11s
+     Running tests/note_proposals.rs (/home/cno.guest/hearth-target/release/deps/note_proposals-b1c62eded41fae5a)
+
+running 1 test
+test an_agents_proposal_waits_for_an_admin_and_reaches_only_later_threads ... FAILED
+
+failures:
+
+---- an_agents_proposal_waits_for_an_admin_and_reaches_only_later_threads stdout ----
+
+thread 'an_agents_proposal_waits_for_an_admin_and_reaches_only_later_threads' (215734) panicked at crates/hearth-control/tests/note_proposals.rs:142:5:
+assertion `left == right` failed: the reply that proposed it
+  left: "turn.started"
+ right: "assistant.message"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    an_agents_proposal_waits_for_an_admin_and_reaches_only_later_threads
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 1.10s
+
+error: test failed, to rerun pass `-p hearth-control --test note_proposals`

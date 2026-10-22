@@ -1,0 +1,100 @@
+[
+ {
+  "mutant": "member-decides-team-proposals",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.92s"
+ },
+ {
+  "mutant": "anyone-decides-person-proposals",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.67s"
+ },
+ {
+  "mutant": "proposals-in-prompt",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.60s"
+ },
+ {
+  "mutant": "replace-keeps-old",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.88s"
+ },
+ {
+  "mutant": "edit-ignored",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.64s"
+ },
+ {
+  "mutant": "decided-twice",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.87s"
+ },
+ {
+  "mutant": "proposals-changeable",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.71s"
+ },
+ {
+  "mutant": "every-member-told",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 1.16s"
+ },
+ {
+  "mutant": "wrong-provenance",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 1.10s"
+ },
+ {
+  "mutant": "unbounded-proposals",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 1.46s"
+ },
+ {
+  "mutant": "note-replayable",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s"
+ },
+ {
+  "mutant": "proposals-not-scanned",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.91s"
+ },
+ {
+  "mutant": "members-see-proposals",
+  "exit": 1,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "Tests  1 failed | 10 passed (11)"
+ },
+ {
+  "mutant": "proposal-notice-to-thread",
+  "exit": 1,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "Tests  1 failed | 10 passed (11)"
+ }
+]
