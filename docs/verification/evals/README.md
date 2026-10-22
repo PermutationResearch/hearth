@@ -22,12 +22,22 @@ differ. A change to the prompt text or a tool cannot go unrecorded.
      --save docs/verification/evals/<new hex>.json
    ```
 
-3. Commit the code, the new `CONFIGURATION` and that file together. The
-   commit hook `scripts/eval_verdict_guard.py` checks the file:
+3. Commit the code, the new `CONFIGURATION` and that file together, in one
+   commit. `scripts/eval_verdict_guard.py` checks the file:
    - it passed;
    - it is an `improve` run;
    - its candidate is the new digest;
    - its baseline is the old one.
+
+**Where the check runs:**
+- **At commit:** `scripts/check-before-commit.sh` runs it on the staged
+  record.
+- **Before a push:** `.githooks/pre-push` runs it on every pushed commit
+  that changes the record, each against its own tree. A verdict added in a
+  later commit does not count. Nothing installs the hook; in a checkout,
+  run `git config core.hooksPath .githooks`.
+- **By hand, over a range:**
+  `scripts/eval_verdict_guard.py --range <from> <to>`.
 
 **Exemptions.** A change no configuration can express, such as a new tool or
 new parameters, takes an exemption instead:

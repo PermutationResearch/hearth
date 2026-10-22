@@ -1,13 +1,14 @@
-"""Red proofs: apply each mutant in the VM copy, run the test that must catch
-it, put the file back with a fresh time. A mutant's args are cargo test
+"""Red proofs: apply each mutant in the VM copy (or the copy at MUTANT_ROOT,
+logs to MUTANT_LOGS), run the test that must catch it, put the file back with
+a fresh time. A mutant's args are cargo test
 arguments, ["vitest", <file>] for a console test, or ["python", <file>] for
 a script's unittest. Each run has a time
 limit, after which its whole process group is ended."""
 import json, os, re, signal, subprocess, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from mutants import MUTANTS  # mutants.py, beside this file
-root = os.path.expanduser("~/hearth")
-out = os.path.expanduser("~/mutants"); os.makedirs(out, exist_ok=True)
+root = os.environ.get("MUTANT_ROOT", os.path.expanduser("~/hearth"))
+out = os.environ.get("MUTANT_LOGS", os.path.expanduser("~/mutants")); os.makedirs(out, exist_ok=True)
 env = dict(os.environ, CARGO_TARGET_DIR=os.path.expanduser("~/hearth-target"), CARGO_INCREMENTAL="0",
            HEARTH_TEST_DATABASE_URL="host=/var/run/postgresql dbname=postgres")
 cargo = ["cargo", "test", "--release", "--locked", "--offline", "-j1", "--config",

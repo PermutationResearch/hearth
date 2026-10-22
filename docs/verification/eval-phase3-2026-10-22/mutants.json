@@ -89,5 +89,40 @@
   "timed_out": false,
   "red_at_expected": true,
   "result": "Tests  1 failed | 11 passed (12)"
+ },
+ {
+  "mutant": "push-reads-the-tip",
+  "exit": 1,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": null
+ },
+ {
+  "mutant": "push-old-from-the-start",
+  "exit": 1,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": null
+ },
+ {
+  "mutant": "push-range-from-the-root",
+  "exit": 1,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": null
+ },
+ {
+  "mutant": "push-new-ref-unchecked",
+  "exit": 1,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": null
+ },
+ {
+  "mutant": "push-hook-passes",
+  "exit": 1,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": null
  }
 ]

@@ -1,0 +1,28 @@
+test_a_changed_record_needs_its_verdict (scripts.test_eval_verdict_guard.EvalVerdictGuardTests.test_a_changed_record_needs_its_verdict) ... ok
+test_a_first_or_unchanged_record_needs_nothing (scripts.test_eval_verdict_guard.EvalVerdictGuardTests.test_a_first_or_unchanged_record_needs_nothing) ... ok
+test_a_malformed_record_or_verdict_file_is_refused (scripts.test_eval_verdict_guard.EvalVerdictGuardTests.test_a_malformed_record_or_verdict_file_is_refused) ... ok
+test_a_verdict_for_another_change_does_not_count (scripts.test_eval_verdict_guard.EvalVerdictGuardTests.test_a_verdict_for_another_change_does_not_count) ... ok
+test_an_exemption_names_why_and_who (scripts.test_eval_verdict_guard.EvalVerdictGuardTests.test_an_exemption_names_why_and_who) ... ok
+test_only_a_passing_improve_run_counts (scripts.test_eval_verdict_guard.EvalVerdictGuardTests.test_only_a_passing_improve_run_counts) ... ok
+test_a_change_is_judged_by_its_own_commit (scripts.test_eval_verdict_guard.PushTests.test_a_change_is_judged_by_its_own_commit) ... ok
+test_a_push_checks_what_the_remote_lacks (scripts.test_eval_verdict_guard.PushTests.test_a_push_checks_what_the_remote_lacks) ... FAIL
+test_a_range_leaves_out_what_came_before_it (scripts.test_eval_verdict_guard.PushTests.test_a_range_leaves_out_what_came_before_it) ... ok
+test_each_step_needs_the_verdict_for_that_step (scripts.test_eval_verdict_guard.PushTests.test_each_step_needs_the_verdict_for_that_step) ... ok
+test_git_refuses_a_push_the_guard_refuses (scripts.test_eval_verdict_guard.PushTests.test_git_refuses_a_push_the_guard_refuses) ... ok
+
+======================================================================
+FAIL: test_a_push_checks_what_the_remote_lacks (scripts.test_eval_verdict_guard.PushTests.test_a_push_checks_what_the_remote_lacks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "scripts/test_eval_verdict_guard.py", line 208, in test_a_push_checks_what_the_remote_lacks
+    self.assertRefused(push(topic, NOTHING, "refs/heads/topic"), topic[:12], "is missing")
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "scripts/test_eval_verdict_guard.py", line 167, in assertRefused
+    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : 
+
+----------------------------------------------------------------------
+Ran 11 tests in 3.461s
+
+FAILED (failures=1)

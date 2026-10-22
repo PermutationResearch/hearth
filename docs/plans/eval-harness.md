@@ -203,10 +203,10 @@ description and parameters.
    real run on the local `qwen2.5:1.5b` made 30 calls in 18 s and failed
    `within_noise`: the replica differed from the baseline on one case, and
    the candidate's gain was within that floor.
-3. **The profile-digest check.** Built 2026-10-22, at commit rather than
-   push (decisions below): the `CONFIGURATION` record and its test,
-   `hearth-control eval digest`, `hearth eval verdict … --save`, and the
-   commit hook.
+3. **The profile-digest check.** Built 2026-10-22 (decisions below): the
+   `CONFIGURATION` record and its test, `hearth-control eval digest`,
+   `hearth eval verdict … --save`, the commit hook, and the pre-push
+   re-check in `.githooks/pre-push`.
 4. **Skills and notes,** as they are built. Notes were built 2026-10-22
    with phase 3: a configuration's `team_note`, and the gate on team notes.
    Skills wait for [skills](skills.md).
@@ -267,12 +267,16 @@ could not work as written.
   configuration digest: `SYSTEM`, `VIEW_DOC` and the built-in tools.
   `hearth-control eval digest` prints it. A test fails when the code and
   the record differ, so changed prompt or tool text cannot go unnoticed.
-- **The check runs at commit, not only at push.** Hearth had no remote when
-  this was decided, so a push-only check would never have run. It gained a
-  private remote on 2026-10-22 (`f04a220`), and nothing re-checks at push
-  yet (phase 3 evidence, "Open"). `scripts/eval_verdict_guard.py` is a
-  pre-commit hook on `docs/verification/evals/`. When the record changes
-  from an old digest to a new one, `<new hex>.json` must be one of:
+- **The check runs at commit, and again before a push.** Hearth had no
+  remote when this was decided, so it was first built at commit. It gained
+  a private remote on 2026-10-22 (`f04a220`), and the same day
+  `.githooks/pre-push` began re-checking every pushed commit against its own
+  tree. `scripts/eval_verdict_guard.py` is a hook in
+  `.pre-commit-config.yaml` on `docs/verification/evals/`, run by
+  `scripts/check-before-commit.sh`. Nothing installs either one as a git
+  hook; that is the owner's choice (`git config core.hooksPath .githooks`
+  for the push check). When the record changes from an old digest to a new
+  one, `<new hex>.json` must be one of:
   - a passing `improve` run, saved with
     `hearth eval verdict … --save`, whose candidate is the new digest and
     whose baseline is the old one. So it was run on a control plane with

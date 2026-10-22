@@ -17,12 +17,20 @@ be one of (docs/plans/eval-harness.md, phase 3):
 A first record, or an unchanged one, needs nothing. This reads files only: it
 never calls a model or builds the code.
 
+Before a push, every pushed commit that changes the record is checked the same
+way against its own tree: its parent's record is the old digest, and the
+verdict file must be in that commit, not added later.
+
 USAGE
   scripts/eval_verdict_guard.py                 the index against HEAD (pre-commit)
   scripts/eval_verdict_guard.py --old FILE --new FILE --dir DIR
                                                 two record files and a directory
+  scripts/eval_verdict_guard.py --range FROM TO every commit in FROM..TO
+  scripts/eval_verdict_guard.py --pre-push REMOTE
+                                                git's pre-push lines on stdin
+                                                (.githooks/pre-push)
 
-Exit status: 0 covered; 1 a problem was found; 2 usage error.
+Exit status: 0 covered; 1 a problem was found; 2 a usage error or a git failure.
 """
 from __future__ import annotations
 
@@ -35,15 +43,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RECORDS = "docs/verification/evals"
+RECORD = RECORDS + "/CONFIGURATION"
 DIGEST = re.compile(r"^sha256:([0-9a-f]{64})$")
+
+
+def git(*args):
+    """git's output, or None when it fails."""
+    result = subprocess.run(
+        ["git"] + list(args), cwd=ROOT, capture_output=True, text=True, check=False
+    )
+    return result.stdout if result.returncode == 0 else None
 
 
 def git_show(spec):
     """A file's text at `spec` (`HEAD:path`, `:path` for the index), or None."""
-    result = subprocess.run(
-        ["git", "show", spec], cwd=ROOT, capture_output=True, text=True, check=False
-    )
-    return result.stdout if result.returncode == 0 else None
+    return git("show", spec)
 
 
 def read(path):
@@ -102,29 +116,96 @@ def check(old_text, new_text, record_of):
     return found
 
 
+def changes(revisions):
+    """The commits `git rev-list <revisions>` lists that change the record,
+    oldest first."""
+    out = git("rev-list", "--reverse", "--topo-order", *revisions, "--", RECORD)
+    if out is None:
+        raise ValueError("git rev-list {} failed".format(" ".join(revisions)))
+    return out.split()
+
+
+def check_commits(commits):
+    """Problems with each commit's change to the record, judged against that
+    commit's own tree."""
+    problems = []
+    for commit in commits:
+        def record_of(hex_digest, commit=commit):
+            return git_show("{}:{}/{}.json".format(commit, RECORDS, hex_digest))
+
+        found = check(git_show(commit + "^:" + RECORD), git_show(commit + ":" + RECORD), record_of)
+        problems.extend("{}: {}".format(commit[:12], problem) for problem in found)
+    return problems
+
+
+def zero(name):
+    return set(name) == {"0"}
+
+
+def pushed(remote, lines):
+    """rev-list arguments for each ref in git's pre-push input (githooks(5)):
+    what the remote's ref lacks, or, for a new ref, what no ref of `remote`
+    holds. A deletion pushes nothing."""
+    ranges = []
+    for line in lines:
+        if not line.strip():
+            continue
+        parts = line.rsplit(None, 3)
+        if len(parts) != 4:
+            raise ValueError("not a pre-push line: {!r}".format(line))
+        local, theirs = parts[1], parts[3]
+        if zero(local):
+            continue
+        if not zero(theirs) and git("cat-file", "-e", theirs + "^{commit}") is not None:
+            ranges.append([theirs + ".." + local])
+        else:
+            ranges.append([local, "--not", "--remotes=" + remote])
+    return ranges
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--old")
     parser.add_argument("--new")
     parser.add_argument("--dir")
+    parser.add_argument("--range", nargs=2, metavar=("FROM", "TO"))
+    parser.add_argument("--pre-push", metavar="REMOTE")
     args = parser.parse_args(argv)
     explicit = [args.old, args.new, args.dir]
     if any(explicit) and not all(explicit):
         parser.error("--old, --new and --dir go together")
-    if all(explicit):
-        old_text, new_text = read(args.old), read(args.new)
-        directory = Path(args.dir)
-
-        def record_of(hex_digest):
-            return read(directory / (hex_digest + ".json"))
+    if sum([all(explicit), args.range is not None, args.pre_push is not None]) > 1:
+        parser.error("use one of --old/--new/--dir, --range and --pre-push")
+    if args.range is not None or args.pre_push is not None:
+        try:
+            if args.range is not None:
+                ranges = [["{}..{}".format(*args.range)]]
+            else:
+                ranges = pushed(args.pre_push, sys.stdin.read().splitlines())
+            commits = []
+            for revisions in ranges:
+                for commit in changes(revisions):
+                    if commit not in commits:
+                        commits.append(commit)
+        except ValueError as error:
+            print("eval-verdict-guard: {}".format(error))
+            return 2
+        problems = check_commits(commits)
     else:
-        old_text = git_show("HEAD:{}/CONFIGURATION".format(RECORDS))
-        new_text = git_show(":{}/CONFIGURATION".format(RECORDS))
+        if all(explicit):
+            old_text, new_text = read(args.old), read(args.new)
+            directory = Path(args.dir)
 
-        def record_of(hex_digest):
-            return git_show(":{}/{}.json".format(RECORDS, hex_digest))
+            def record_of(hex_digest):
+                return read(directory / (hex_digest + ".json"))
+        else:
+            old_text = git_show("HEAD:" + RECORD)
+            new_text = git_show(":" + RECORD)
 
-    problems = check(old_text, new_text, record_of)
+            def record_of(hex_digest):
+                return git_show(":{}/{}.json".format(RECORDS, hex_digest))
+
+        problems = check(old_text, new_text, record_of)
     for problem in problems:
         print("eval-verdict-guard: " + problem)
     return 1 if problems else 0

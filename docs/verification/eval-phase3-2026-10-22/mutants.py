@@ -4,6 +4,7 @@ NOTES = "crates/hearth-control/src/notes.rs"
 HTTP = "crates/hearth-control/src/http.rs"
 CLI = "crates/hearth-cli/src/evals.rs"
 GUARD = "scripts/eval_verdict_guard.py"
+HOOK = ".githooks/pre-push"
 PAGE = "web/console/src/pages/Notes.tsx"
 RECORD = ["--test", "eval_configuration"]
 GATE = ["--test", "notes_gate"]
@@ -83,4 +84,26 @@ MUTANTS = [
      '{n.evaluated === "unevaluated" && (',
      '{n.evaluated === "nothing" && (',
      UI, vitest_failed("marks how each team note passed the eval gate")),
+    # The push-time re-check, added after phase 3 (README, "The push-time
+    # re-check"). Run on the Mac in a scratch copy: Python only.
+    ("push-reads-the-tip", GUARD,
+     '            return git_show("{}:{}/{}.json".format(commit, RECORDS, hex_digest))',
+     '            return git_show("HEAD:{}/{}.json".format(RECORDS, hex_digest))',
+     GUARD_TESTS, unittest_failed("test_a_change_is_judged_by_its_own_commit")),
+    ("push-old-from-the-start", GUARD,
+     '        found = check(git_show(commit + "^:" + RECORD),',
+     '        found = check(git_show(commits[0] + "^:" + RECORD),',
+     GUARD_TESTS, unittest_failed("test_each_step_needs_the_verdict_for_that_step")),
+    ("push-range-from-the-root", GUARD,
+     '                ranges = [["{}..{}".format(*args.range)]]',
+     '                ranges = [[args.range[1]]]',
+     GUARD_TESTS, unittest_failed("test_a_range_leaves_out_what_came_before_it")),
+    ("push-new-ref-unchecked", GUARD,
+     '            ranges.append([local, "--not", "--remotes=" + remote])',
+     '            pass',
+     GUARD_TESTS, unittest_failed("test_a_push_checks_what_the_remote_lacks")),
+    ("push-hook-passes", HOOK,
+     'exec python3 scripts/eval_verdict_guard.py --pre-push "$1"',
+     'exit 0',
+     GUARD_TESTS, unittest_failed("test_git_refuses_a_push_the_guard_refuses")),
 ]
