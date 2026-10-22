@@ -1,0 +1,22 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 18.47s
+     Running tests/read_only_commands.rs (/home/cno.guest/hearth-target/release/deps/read_only_commands-b0b7956ff6b5d499)
+
+running 1 test
+test find_waits_when_it_runs_or_writes ... FAILED
+
+failures:
+
+---- find_waits_when_it_runs_or_writes stdout ----
+
+thread 'find_waits_when_it_runs_or_writes' (23667) panicked at crates/hearth-control/tests/read_only_commands.rs:10:5:
+"find . -exec rm" may change something, so it waits
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    find_waits_when_it_runs_or_writes
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p hearth-control --test read_only_commands`

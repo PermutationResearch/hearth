@@ -1,0 +1,22 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 17.73s
+     Running tests/read_only_commands.rs (/home/cno.guest/hearth-target/release/deps/read_only_commands-b0b7956ff6b5d499)
+
+running 1 test
+test uniq_waits_when_it_would_write_its_output_file ... FAILED
+
+failures:
+
+---- uniq_waits_when_it_would_write_its_output_file stdout ----
+
+thread 'uniq_waits_when_it_would_write_its_output_file' (23873) panicked at crates/hearth-control/tests/read_only_commands.rs:10:5:
+"uniq in.txt out.txt" may change something, so it waits
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    uniq_waits_when_it_would_write_its_output_file
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p hearth-control --test read_only_commands`

@@ -46,7 +46,7 @@ BOB_ID=41331323-6f44-45e6-b3b9-2c4b60c02be5
 e2e_setup_host "$KERNEL" "$SQUASH"
 e2e_start_dex "alice:$ALICE_ID" "bob:$BOB_ID"
 # The thread test's model: per project, one command and then an answer.
-one='[{"tool_calls":[{"id":"e1","name":"bash","arguments":{"command":"echo hello-from-the-agent"}}]},
+one='[{"tool_calls":[{"id":"e1","name":"bash","arguments":{"command":"echo hello-from-the-agent | tee hello.txt"}}]},
       {"text":"said hello from the machine","expect":"hello-from-the-agent"}]'
 jq -s 'add' <(echo "$one") <(echo "$one") > "$WORK/script.json"
 "$TARGET/release/hearth-testmodel" --script "$WORK/script.json" --listen 127.0.0.1:9177 > "$WORK/testmodel.log" 2>&1 &

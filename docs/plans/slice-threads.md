@@ -300,7 +300,7 @@ Piece 3 evidence (2026-10-17):
   - Each tool is declared inside or outside, and changing or not.
 - **The runner (`threads/`: `mod.rs` for requests, `run.rs` for the loop, `calls.rs` for tool calls, `journal.rs` for helpers):**
   - A run is rebuilt from its journal every step: the replies, the tool results and the failed checks become the model's messages after `[system][view + message]`.
-  - Calls are worked through in order. In `auto`, inside calls run and outside calls pause. In `ask`, every changing call pauses. The mode is read at each call, so a change applies to the next one.
+  - Calls are worked through in order. In `auto`, inside calls run and outside calls pause. In `ask`, every changing call pauses; a `bash` command that only reads does not (T-D4, 2026-10-22). The mode is read at each call, so a change applies to the next one.
   - The pause, the `tool.pending` event and the thread's `waiting_approval` state commit in one transaction, so an approval cannot arrive before the pause is visible.
   - The first decision wins. An approved call runs exactly once. A denial goes back to the model as "Denied by <email>". A cancel ends a paused run.
   - A call that was running when its control plane stopped becomes `uncertain` and is not run again; the model is told to check the machine.
@@ -499,6 +499,10 @@ Out (later):
 - Each thread has a mode:
   - **`auto`** (the default until 2026-10-22, see below): inside calls run without asking and are recorded; outside calls pause for approval.
   - **`ask`**: every call that changes something pauses. Reads, `zoom`, `date`, `task_ready` and `task_show` never do.
+    - **A `bash` command that only reads runs too (2026-10-22, owner: "do what labs do").** `ls`, `cat src/main.rs`, `rg -n x crates` or `cd src && ls` run without waiting, as Claude Code runs its read-only commands in every mode.
+    - **The check is `read_only::command`.** A command counts as read-only only if it is plain words joined by `&&`, `||`, `;` or `|`, and every program in it is on a list of programs that only read, with their writing options refused. The parser follows Codex's last word-only check, and the programs follow its last known-safe list (deleted from Codex on 2026-08-19), plus four from Claude Code's documented set.
+    - **Anything it cannot prove still pauses.** That covers redirections, substitutions, variables, globs, assignments, backgrounding and unknown programs.
+    - **`git` always pauses.** Repository configuration can make even `git status` run a program, which is why Codex dropped it.
   - Only a person with `editor` on the machine changes the mode; the agent cannot.
   - **New default, 2026-10-22 (owner).** A thread a person starts, through the API, the console or the CLI, now starts in `ask`. Switching it to `auto` stays one step and is journaled as `thread.mode`. Routines, loops and teammates keep their own mode, `auto` by default, since nobody is there to approve their calls. Successors and subagents take their thread's mode. Why: a new thread has no established trust, so `auto` should be a visible choice, not the starting state. The `threads.mode` column default is still `auto`, but every insert names the mode, so it is never used.
 - Why the default changed:

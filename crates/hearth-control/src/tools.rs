@@ -839,9 +839,21 @@ pub fn portable_schema(schema: &Value) -> Value {
     }
 }
 
-/// Does this call wait for a person, in this mode?
-pub fn needs_approval(spec: &Spec, mode: &str) -> bool {
-    spec.class == Class::Outside || (mode == "ask" && spec.changes)
+/// Does this call wait for a person, in this mode? An outside call always
+/// does; in `ask`, so does a call that changes something.
+pub fn needs_approval(spec: &Spec, mode: &str, arguments: &Value) -> bool {
+    spec.class == Class::Outside || (mode == "ask" && changes(spec, arguments))
+}
+
+/// Does this call change something? The tool's own `changes`, except that a
+/// `bash` command [`read_only::command`](crate::read_only::command) proves
+/// only reads does not.
+pub fn changes(spec: &Spec, arguments: &Value) -> bool {
+    spec.changes
+        && !(spec.name == "bash"
+            && arguments["command"]
+                .as_str()
+                .is_some_and(crate::read_only::command))
 }
 
 /// Run a machine tool. `workdir` is the thread's working directory.

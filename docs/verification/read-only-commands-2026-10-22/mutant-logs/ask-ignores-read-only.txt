@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 28.17s
+     Running tests/thread_tools.rs (/home/cno.guest/hearth-target/release/deps/thread_tools-e3425f38a84840d2)
+
+running 1 test
+test ask_mode_runs_a_command_that_only_reads_and_holds_one_that_writes ... FAILED
+
+failures:
+
+---- ask_mode_runs_a_command_that_only_reads_and_holds_one_that_writes stdout ----
+
+thread 'ask_mode_runs_a_command_that_only_reads_and_holds_one_that_writes' (23061) panicked at crates/hearth-control/tests/thread_tools.rs:399:5:
+assertion `left == right` failed: a command that only reads runs in ask mode
+  left: "pending_approval"
+ right: "done"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    ask_mode_runs_a_command_that_only_reads_and_holds_one_that_writes
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.57s
+
+error: test failed, to rerun pass `-p hearth-control --test thread_tools`

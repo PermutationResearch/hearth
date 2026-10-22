@@ -380,6 +380,41 @@ async fn ask_mode_waits_for_changes_but_not_for_reads() {
 }
 
 #[tokio::test]
+async fn ask_mode_runs_a_command_that_only_reads_and_holds_one_that_writes() {
+    let w = world(
+        vec![
+            Reply::tool("r1", "bash", json!({"command": "cat plan.txt"})),
+            // Sent only once the read has run: its output is in the request.
+            Reply::tool("w1", "bash", json!({"command": "cat plan.txt > copy.txt"}))
+                .expecting("zebra-plan-42"),
+            Reply::text("copied the plan"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    std::fs::write(w.sshd.work().join("plan.txt"), "zebra-plan-42\n").unwrap();
+    let id = w.start("copy the plan", json!({"mode": "ask"})).await;
+    let thread = w.settled(&id).await;
+    assert_eq!(thread["state"], "waiting_approval", "{thread}");
+    assert_eq!(
+        w.call_state(&id, "r1").await,
+        "done",
+        "a command that only reads runs in ask mode"
+    );
+    assert_eq!(w.call_state(&id, "w1").await, "pending_approval");
+    assert!(!w.sshd.work().join("copy.txt").exists());
+    assert_eq!(
+        w.decide(&w.alice, &id, "w1", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    w.settled(&id).await;
+    assert_eq!(
+        std::fs::read_to_string(w.sshd.work().join("copy.txt")).unwrap(),
+        "zebra-plan-42\n"
+    );
+}
+
+#[tokio::test]
 async fn a_timeout_kills_every_process_the_command_started() {
     let w = world(
         vec![
@@ -710,9 +745,10 @@ async fn a_read_cut_short_every_time_is_given_up_without_reconciliation() {
 
 #[tokio::test]
 async fn a_revoked_starter_cannot_approve_until_access_is_restored() {
+    // A command that writes, so `ask` holds it.
     let w = world(
         vec![
-            Reply::tool("b1", "bash", json!({"command": "true"})),
+            Reply::tool("b1", "bash", json!({"command": "touch checked.txt"})),
             Reply::text("back"),
         ],
         Duration::from_secs(30),

@@ -48,6 +48,7 @@ pub mod papercuts;
 pub mod people;
 pub mod placement;
 pub mod principal;
+pub mod read_only;
 pub mod redaction;
 pub mod registry;
 pub mod renders;

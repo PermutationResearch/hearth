@@ -194,20 +194,20 @@ test("only the starter approves a thread while other editors watch", async ({ br
   await alice.getByRole("button", { name: "Start", exact: true }).click();
   await expect(alice).toHaveURL(/\/threads\/[0-9a-f-]{36}$/);
   const threadUrl = new URL(alice.url()).pathname;
-  const call = alice.getByRole("listitem").filter({ hasText: "echo hello-from-the-agent" });
+  const call = alice.getByRole("listitem").filter({ hasText: "echo hello-from-the-agent | tee hello.txt" });
   await expect(call.getByText("waits for approval")).toBeVisible({ timeout: 30_000 });
   await check(alice, "thread-waiting");
 
   // The call takes the composer's place: what it would run, Deny or Approve.
   const asks = alice.getByRole("region", { name: "Run bash?" });
-  await expect(asks.getByLabel("What it would run")).toHaveText("echo hello-from-the-agent");
+  await expect(asks.getByLabel("What it would run")).toHaveText("echo hello-from-the-agent | tee hello.txt");
   await expect(alice.getByRole("textbox", { name: "Message" })).toHaveCount(0);
 
   // Bob can watch and cancel, but cannot authorize work as Alice.
   const bobContext = await newContext(browser);
   const bob = await signIn(bobContext, BOB);
   await bob.goto(threadUrl);
-  const bobCall = bob.getByRole("listitem").filter({ hasText: "echo hello-from-the-agent" });
+  const bobCall = bob.getByRole("listitem").filter({ hasText: "echo hello-from-the-agent | tee hello.txt" });
   await expect(bobCall.getByText("waits for approval")).toBeVisible();
   await expect(bob.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
   await expect(bob.getByRole("button", { name: "Deny", exact: true })).toHaveCount(0);
@@ -219,8 +219,8 @@ test("only the starter approves a thread while other editors watch", async ({ br
   await expect(bob.locator(".chat-meta")).toContainText("Idle");
   // Once it ran, the call folds into the work summary; open it, then the row.
   await bob.getByText("Ran 1 command").click();
-  await bob.locator("summary.work-row", { hasText: "echo hello-from-the-agent" }).click();
-  await expect(bob.getByLabel("Output of Run echo hello-from-the-agent")).toContainText("hello-from-the-agent");
+  await bob.locator("summary.work-row", { hasText: "echo hello-from-the-agent | tee hello.txt" }).click();
+  await expect(bob.getByLabel("Output of Run echo hello-from-the-agent | tee hello.txt")).toContainText("hello-from-the-agent");
   await check(bob, "thread-done");
 
   // Alice's open page followed along, live.

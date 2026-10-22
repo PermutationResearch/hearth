@@ -139,7 +139,7 @@ Two image paths:
 - **The tools:** `bash`, `read_file`, `write_file`, `edit_file`, `zoom` and `date`. They run over SSH with a per-call agent certificate (key id `thread=…/call=…`), and each call runs in its own process group so it can be killed.
 - **Approvals (T-D4).**
   - Every tool is declared *inside* (its effect stays on the machine) or *outside*.
-  - In mode `auto` (the default), inside calls run and are recorded; outside calls pause for approval. In mode `ask`, every change pauses.
+  - In mode `auto` (the default), inside calls run and are recorded; outside calls pause for approval. In mode `ask`, every change pauses; a `bash` command that provably only reads runs (2026-10-22, T-D4).
   - Only machine editors approve, and the first decision wins.
   - A call that was running when the control plane stopped becomes `uncertain`, and is never re-run.
   - A thread acts *as the person who started it*, and every call re-checks that person's access.
