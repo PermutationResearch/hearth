@@ -200,3 +200,275 @@ pub async fn remove(
     }
     Ok(())
 }
+
+// ---- proposals (phase 2) --------------------------------------------------
+
+/// Proposals one thread may make: a manipulated agent cannot fill an inbox.
+pub const PROPOSALS_PER_THREAD: i64 = 5;
+
+impl Kind {
+    fn parse(kind: &str) -> Option<Kind> {
+        match kind {
+            "team" => Some(Kind::Team),
+            "person" => Some(Kind::Person),
+            _ => None,
+        }
+    }
+}
+
+/// A proposal as the `note` tool made it.
+pub struct Proposed {
+    pub id: i64,
+    pub kind: Kind,
+    /// What it proposes, in words, for the people who decide it.
+    pub summary: String,
+}
+
+/// The active entry of these notes whose text is `entry`, the oldest when
+/// two are the same.
+async fn entry_by_text(
+    client: &impl GenericClient,
+    kind: Kind,
+    owner: Uuid,
+    entry: &str,
+) -> Result<Option<i64>> {
+    Ok(client
+        .query_opt(
+            &format!(
+                "SELECT id FROM notes
+                  WHERE kind = $1 AND {} = $2 AND removed_at IS NULL AND text = $3
+                  ORDER BY created_at, id LIMIT 1",
+                kind.owner_column()
+            ),
+            &[&kind.name(), &owner, &entry.trim()],
+        )
+        .await?
+        .map(|r| r.get(0)))
+}
+
+/// Record a proposal from thread `thread` (of `team`, started by
+/// `starter`), made by its call `call_id` in reply `seq`. The inner `Err`
+/// is what the agent is told when the arguments do not make a proposal;
+/// nothing is written then.
+#[allow(clippy::too_many_arguments)]
+pub async fn propose(
+    client: &impl GenericClient,
+    team: Uuid,
+    starter: Uuid,
+    thread: Uuid,
+    call_id: &str,
+    seq: i64,
+    args: &Value,
+) -> Result<std::result::Result<Proposed, String>> {
+    let text_arg = |name: &str| args.get(name).and_then(Value::as_str);
+    let Some(kind) = text_arg("kind").and_then(Kind::parse) else {
+        return Ok(Err("kind is `team` or `person`".into()));
+    };
+    let owner = match kind {
+        Kind::Team => team,
+        Kind::Person => starter,
+    };
+    let op = text_arg("op").unwrap_or("");
+    let text = match op {
+        "add" | "replace" => match text_arg("text").map(check_entry) {
+            Some(Ok(text)) => Some(text),
+            Some(Err(why)) => return Ok(Err(why.message().to_owned())),
+            None => return Ok(Err(format!("{op} needs the entry's new `text`"))),
+        },
+        "remove" => None,
+        _ => return Ok(Err("op is `add`, `replace` or `remove`".into())),
+    };
+    let target = match op {
+        "replace" | "remove" => {
+            let Some(entry) = text_arg("entry") else {
+                return Ok(Err(format!(
+                    "{op} needs `entry`: the entry's text as your notes show it"
+                )));
+            };
+            match entry_by_text(client, kind, owner, entry).await? {
+                Some(id) => Some((id, entry.trim().to_owned())),
+                None => {
+                    return Ok(Err(format!(
+                        "no {} note reads exactly that now; it may have been removed",
+                        kind.name()
+                    )));
+                }
+            }
+        }
+        _ => None,
+    };
+    let made: i64 = client
+        .query_one(
+            "SELECT count(*) FROM note_proposals WHERE thread_id = $1",
+            &[&thread],
+        )
+        .await?
+        .get(0);
+    if made >= PROPOSALS_PER_THREAD {
+        return Ok(Err(format!(
+            "this thread has proposed {PROPOSALS_PER_THREAD} note changes already; \
+             a person decides those first"
+        )));
+    }
+    let person = (kind == Kind::Person).then_some(starter);
+    let target_id = target.as_ref().map(|(id, _)| *id);
+    let id: i64 = client
+        .query_one(
+            "INSERT INTO note_proposals (kind, team_id, person_id, op, target_id, text, thread_id,
+                                         call_id, seq)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
+            &[
+                &kind.name(),
+                &team,
+                &person,
+                &op,
+                &target_id,
+                &text,
+                &thread,
+                &call_id,
+                &seq,
+            ],
+        )
+        .await?
+        .get(0);
+    let summary = match (op, &text, &target) {
+        ("add", Some(text), _) => format!("Add: {text}"),
+        ("replace", Some(text), Some((_, old))) => format!("Replace \"{old}\" with: {text}"),
+        (_, _, Some((_, old))) => format!("Remove: {old}"),
+        _ => String::new(),
+    };
+    Ok(Ok(Proposed { id, kind, summary }))
+}
+
+/// The proposals still waiting for a decision: a team's, or one person's.
+pub async fn proposals(client: &impl GenericClient, kind: Kind, owner: Uuid) -> Result<Vec<Value>> {
+    let column = match kind {
+        Kind::Team => "team_id",
+        Kind::Person => "person_id",
+    };
+    Ok(client
+        .query(
+            &format!(
+                "SELECT p.id, p.op, p.text, p.target_id, n.text, n.removed_at IS NULL,
+                        p.thread_id, t.title, p.seq, extract(epoch FROM p.proposed_at)::bigint
+                   FROM note_proposals p
+                   JOIN threads t ON t.id = p.thread_id
+                   LEFT JOIN notes n ON n.id = p.target_id
+                  WHERE p.kind = $1 AND p.{column} = $2 AND p.state = 'proposed'
+                  ORDER BY p.proposed_at, p.id"
+            ),
+            &[&kind.name(), &owner],
+        )
+        .await?
+        .iter()
+        .map(|r| {
+            let target = r.get::<_, Option<i64>>(3).map(|id| {
+                json!({"id": id, "text": r.get::<_, Option<String>>(4),
+                       "active": r.get::<_, Option<bool>>(5)})
+            });
+            json!({
+                "id": r.get::<_, i64>(0),
+                "op": r.get::<_, String>(1),
+                "text": r.get::<_, Option<String>>(2),
+                "target": target,
+                "thread": {"id": r.get::<_, Uuid>(6), "title": r.get::<_, String>(7)},
+                "seq": r.get::<_, i64>(8),
+                "proposed_at_unix": r.get::<_, i64>(9),
+            })
+        })
+        .collect())
+}
+
+/// A person's decision on a proposal.
+pub enum Decision {
+    /// Accept, with the text as edited when the person changed it.
+    Accept(Option<String>),
+    Decline,
+}
+
+/// Decide proposal `id` of these notes (`kind`, `owner`), as `by`. Accepting
+/// makes the change it proposes, through the same writes (and so the same
+/// cap) as a person's own. Returns the entry an accepted add or replace
+/// added.
+pub async fn decide(
+    client: &impl GenericClient,
+    kind: Kind,
+    owner: Uuid,
+    id: i64,
+    decision: Decision,
+    by: Option<Uuid>,
+) -> Result<Option<i64>> {
+    let column = match kind {
+        Kind::Team => "team_id",
+        Kind::Person => "person_id",
+    };
+    let Some(row) = client
+        .query_opt(
+            &format!(
+                "SELECT op, target_id, text, state FROM note_proposals
+                  WHERE id = $1 AND kind = $2 AND {column} = $3 FOR UPDATE"
+            ),
+            &[&id, &kind.name(), &owner],
+        )
+        .await?
+    else {
+        return Err(Error::NotFound(format!(
+            "no {} note proposal {id}",
+            kind.name()
+        )));
+    };
+    let op: String = row.get(0);
+    let target: Option<i64> = row.get(1);
+    let proposed: Option<String> = row.get(2);
+    let state: String = row.get(3);
+    if state != "proposed" {
+        return Err(Error::Conflict(format!(
+            "proposal {id} was {state} already"
+        )));
+    }
+    let edited = match decision {
+        Decision::Decline => {
+            client
+                .execute(
+                    "UPDATE note_proposals SET state = 'declined', decided_by = $2,
+                            decided_at = clock_timestamp()
+                      WHERE id = $1",
+                    &[&id, &by],
+                )
+                .await?;
+            return Ok(None);
+        }
+        Decision::Accept(edited) => edited,
+    };
+    let text = match (op.as_str(), edited) {
+        ("remove", Some(_)) => {
+            return Err(Error::Invalid("removing an entry takes no text".into()));
+        }
+        ("remove", None) => None,
+        (_, Some(edited)) => Some(check_entry(&edited)?),
+        (_, None) => proposed,
+    };
+    if let Some(target) = target {
+        remove(client, kind, owner, target, by)
+            .await
+            .map_err(|e| match e {
+                Error::NotFound(_) => Error::Conflict(
+                    "the entry this proposal is about was removed since; decline it".into(),
+                ),
+                other => other,
+            })?;
+    }
+    let added = match &text {
+        Some(text) => Some(add(client, kind, owner, text, by).await?),
+        None => None,
+    };
+    client
+        .execute(
+            "UPDATE note_proposals SET state = 'accepted', decided_by = $2,
+                    decided_at = clock_timestamp(), note_id = $3
+              WHERE id = $1",
+            &[&id, &by, &added],
+        )
+        .await?;
+    Ok(added)
+}

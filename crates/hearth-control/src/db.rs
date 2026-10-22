@@ -237,6 +237,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "evals",
         sql: include_str!("../migrations/0043_evals.sql"),
     },
+    Migration {
+        version: 44,
+        name: "note_proposals",
+        sql: include_str!("../migrations/0044_note_proposals.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the

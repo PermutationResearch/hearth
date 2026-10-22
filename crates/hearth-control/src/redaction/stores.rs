@@ -246,6 +246,12 @@ pub const STORES: &[Store] = &[
         columns: &[json("overrides")],
         thread: None,
     },
+    Store {
+        table: "note_proposals",
+        key: &[("id", "bigint")],
+        columns: &[text("text", Some(300))],
+        thread: Some("thread_id"),
+    },
 ];
 
 /// The memory stores are redacted with their thread's journal, in one

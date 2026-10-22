@@ -27,6 +27,7 @@ use crate::auth::{Auth, Finished, IdentityProvider, SessionKind, csrf_token};
 use crate::authz::{Action, MachineRole, TeamRole};
 use crate::console::Console;
 use crate::hostrpc::HostRpc;
+use crate::notes::Decision;
 use crate::principal::Principal;
 use crate::secret::constant_time_eq;
 use crate::service::{AuditFilter, Control, EmailScope, MachineResize, NewMachine};
@@ -201,6 +202,14 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             get(my_notes::<R, P>).post(add_my_note::<R, P>),
         )
         .route("/api/v1/me/notes/{id}", delete(remove_my_note::<R, P>))
+        .route(
+            "/api/v1/me/notes/proposals/{id}/{verb}",
+            post(decide_my_note::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/notes/proposals/{id}/{verb}",
+            post(decide_team_note::<R, P>),
+        )
         .route(
             "/api/v1/teams/{team}/notes",
             get(team_notes::<R, P>).post(add_team_note::<R, P>),
@@ -2988,4 +2997,49 @@ async fn remove_my_note<R: HostRpc, P: IdentityProvider>(
     let who = principal(&app, &headers).await?;
     app.control.remove_my_note(&who, id).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Accepting a proposed note may change its text first.
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct DecideNote {
+    #[serde(default)]
+    text: Option<String>,
+}
+
+/// `accept` (with the text as edited, if it was) or `decline`.
+fn note_decision(verb: &str, body: Option<Json<DecideNote>>) -> crate::Result<Decision> {
+    let text = body.and_then(|Json(b)| b.text);
+    match (verb, text) {
+        ("accept", text) => Ok(Decision::Accept(text)),
+        ("decline", None) => Ok(Decision::Decline),
+        ("decline", Some(_)) => Err(Error::Invalid("declining takes no text".into())),
+        (other, _) => Err(Error::NotFound(format!("no proposal action {other}"))),
+    }
+}
+
+async fn decide_team_note<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, id, verb)): Path<(String, i64, String)>,
+    body: Option<Json<DecideNote>>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let decision = note_decision(&verb, body)?;
+    Ok(Json(
+        app.control
+            .decide_team_note(&who, &team, id, decision)
+            .await?,
+    ))
+}
+
+async fn decide_my_note<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((id, verb)): Path<(i64, String)>,
+    body: Option<Json<DecideNote>>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let decision = note_decision(&verb, body)?;
+    Ok(Json(app.control.decide_my_note(&who, id, decision).await?))
 }

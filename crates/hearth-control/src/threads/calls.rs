@@ -513,6 +513,8 @@ impl Threads {
             }
         } else if tool == "todo" {
             self.update_progress(thread, call_id, arguments).await?
+        } else if tool == "note" {
+            self.propose_note(thread, call_id, arguments).await?
         } else {
             self.run_local(thread, tool, arguments, cancelled).await
         };

@@ -13,7 +13,7 @@ pub struct Note {
     pub user: Uuid,
     pub team: Option<Uuid>,
     /// `approval`, `budget`, `failed`, `access`, `done`, `ask_failed`,
-    /// `routine_paused`.
+    /// `routine_paused`, `team_note_proposal`, `person_note_proposal`.
     pub kind: &'static str,
     pub title: String,
     pub body: String,

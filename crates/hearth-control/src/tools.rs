@@ -532,6 +532,26 @@ pub fn builtin() -> Vec<Spec> {
             replay: Replay::Never,
         },
         Spec {
+            name: "note",
+            description: "Propose a change to the notes every new thread starts with. `team` notes say how this team works: commands, conventions, where things live, mistakes not to repeat. `person` notes say how the person you act for likes to work. Use it when a person corrects you, or when you learn a lasting fact about the team's setup; not for anything about the task at hand. A person accepts or declines each proposal: nothing changes until they do, and then only for threads started afterwards. `add` takes `text` (one line, at most 300 characters); `replace` takes `entry` (the entry's text exactly as your notes show it) and the new `text`; `remove` takes `entry`.",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "op": {"type": "string", "enum": ["add", "replace", "remove"]},
+                    "kind": {"type": "string", "enum": ["team", "person"]},
+                    "text": {"type": "string", "minLength": 1, "maxLength": 300},
+                    "entry": {"type": "string", "minLength": 1, "maxLength": 300}
+                },
+                "required": ["op", "kind"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            // A proposal changes nothing until a person accepts it.
+            changes: false,
+            machine: false,
+            replay: Replay::Never,
+        },
+        Spec {
             name: "todo",
             description: "Publish the complete phase/task checklist for this thread while working. Keep stable IDs and every existing task. At most one task is in_progress; blocked tasks require a reason. Done is agent-reported progress, not verified completion or authority to bypass checks.",
             parameters: json!({"type":"object","additionalProperties":false,"required":["phases"],"properties":{

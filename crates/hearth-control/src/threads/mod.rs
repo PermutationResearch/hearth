@@ -63,6 +63,7 @@ mod journal;
 mod loops;
 mod memory_check;
 mod native_runtime;
+mod note_tool;
 mod progress;
 mod providers;
 mod recovery;
