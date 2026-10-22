@@ -65,3 +65,9 @@ repos:
         language: system
         files: ^crates/hearth-control/(migrations/.*\.sql|src/db\.rs)$
         pass_filenames: false
+      - id: eval-verdict-guard
+        name: a changed configuration digest carries its eval verdict
+        entry: python3 scripts/eval_verdict_guard.py
+        language: system
+        files: ^docs/verification/evals/
+        pass_filenames: false

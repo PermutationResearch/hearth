@@ -198,6 +198,7 @@ pub async fn eval(mut args: Vec<String>) -> Result<()> {
             let candidate =
                 take_flag(&mut args, "--candidate")?.ok_or("--candidate DIGEST is required")?;
             let model = take_flag(&mut args, "--model")?.ok_or("--model NAME is required")?;
+            let save = take_flag(&mut args, "--save")?;
             done(&args)?;
             let shown = session
                 .request(
@@ -212,6 +213,12 @@ pub async fn eval(mut args: Vec<String>) -> Result<()> {
                 )
                 .await?;
             show(&shown);
+            // The record a prompt change commits (docs/verification/evals/).
+            if let Some(path) = save {
+                let text = serde_json::to_string_pretty(&shown).map_err(|e| e.to_string())?;
+                std::fs::write(&path, text + "\n").map_err(|e| format!("{path}: {e}"))?;
+                outln!("saved {path}");
+            }
         }
         other => {
             return Err(format!(

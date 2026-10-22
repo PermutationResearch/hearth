@@ -2957,7 +2957,15 @@ async fn add_team_note<R: HostRpc, P: IdentityProvider>(
     Json(body): Json<NoteBody>,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
     let who = principal(&app, &headers).await?;
-    let notes = app.control.add_team_note(&who, &team, &body.text).await?;
+    // The eval gate (docs/plans/notes.md, phase 3) before the note is added.
+    let check = app
+        .threads
+        .team_note_check(&app.control, &who, &team, &body.text)
+        .await?;
+    let notes = app
+        .control
+        .add_team_note(&who, &team, &body.text, &check)
+        .await?;
     Ok((StatusCode::CREATED, Json(notes)))
 }
 
@@ -3026,9 +3034,17 @@ async fn decide_team_note<R: HostRpc, P: IdentityProvider>(
 ) -> ApiResult<Json<Value>> {
     let who = principal(&app, &headers).await?;
     let decision = note_decision(&verb, body)?;
+    let check = match &decision {
+        crate::notes::Decision::Accept(edited) => {
+            app.threads
+                .team_proposal_check(&app.control, &who, &team, id, edited.as_deref())
+                .await?
+        }
+        crate::notes::Decision::Decline => None,
+    };
     Ok(Json(
         app.control
-            .decide_team_note(&who, &team, id, decision)
+            .decide_team_note(&who, &team, id, decision, check.as_ref())
             .await?,
     ))
 }

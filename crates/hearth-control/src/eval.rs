@@ -399,6 +399,10 @@ pub struct Configuration {
     /// Tool name to its new description.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub tools: BTreeMap<String, String>,
+    /// One more team note in every case's notes block: how a team note is
+    /// judged before it is added (docs/plans/notes.md, the eval gate).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team_note: Option<String>,
 }
 
 /// The digest of what shapes a model call besides the thread: the system
@@ -407,6 +411,17 @@ pub fn configuration_digest(
     system: &str,
     view_doc: &str,
     tools: &[hearth_agent_tools::ToolDefinition],
+) -> String {
+    configuration_digest_with(system, view_doc, tools, None)
+}
+
+/// [`configuration_digest`], and a team note added to every case's notes
+/// when there is one. Without one it is the same digest.
+pub fn configuration_digest_with(
+    system: &str,
+    view_doc: &str,
+    tools: &[hearth_agent_tools::ToolDefinition],
+    team_note: Option<&str>,
 ) -> String {
     let mut hash = Sha256::new();
     let mut part = |bytes: &[u8]| {
@@ -419,6 +434,10 @@ pub fn configuration_digest(
         part(tool.name.as_bytes());
         part(tool.description.as_bytes());
         part(tool.parameters.to_string().as_bytes());
+    }
+    if let Some(note) = team_note {
+        part(b"team_note");
+        part(note.as_bytes());
     }
     format!("sha256:{}", hex(&hash.finalize()))
 }

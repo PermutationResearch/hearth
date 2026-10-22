@@ -190,6 +190,7 @@ and fixture evidence, not physical-host qualification.
 | Live machine usage and build skew (2026-10-21) | `{"op":"usage"}` on the host: each VMM's CPU time, start and resident memory from `/proc`, each volume's written space; a sampler that claims each due host with an `UPDATE` (instances never ask a host twice an interval) and turns two readings of one process into a rate, keeping the last 40 (migration 40); `GET /api/v1/teams/{team}/usage` through the machine list's authorization, figures only from a sample under three intervals old; the host's build against the control plane's (`HEARTH_BUILD`); console tiles with a CPU sparkline and memory/disk meters. Jailed machines and the Playwright smoke with axe not yet run | 8 mutants RED; [evidence](../verification/live-usage-2026-10-21/README.md); [plan](live-machine-usage.md) |
 | Eval harness, phase 1 (2026-10-21) | Cases name a decision point and store no input; `Threads::eval_case` rebuilds its request through the run's own `request_messages`, the view checked against `view_sha256` (a difference no redaction explains is refused; a redacted view is marked inexact); graders (`next_action`, `tool_args`, `never`, `answer`, `all`, `any`) give reason codes with no reply text and are proved offline by each case's passing and failing replies. No storage, runner or CLI yet | 12 mutants RED; [evidence](../verification/eval-phase1-2026-10-21/README.md); [plan](eval-harness.md) |
 | Eval harness, phase 2 (2026-10-21) | Suites a team keeps, cases split by thread chain (held-out cases never listed), runs that call baseline, replica and candidate in rotation on a leased tick and resume from recorded results, `eval` calls on the ledger, provider errors leaving a run incomplete, the gate (noise floor, `hold`/`improve`, `must_pass`, McNemar from 20 cases), verdicts reused only while every digest holds (migration 43); the `/evals` API and `hearth eval`. First real run: `qwen2.5:1.5b`, 30 calls, `within_noise` | 17 mutants RED; [evidence](../verification/eval-phase2-2026-10-21/README.md); [plan](eval-harness.md) |
+| Eval harness, phase 3 and the notes gate (2026-10-22) | `docs/verification/evals/CONFIGURATION` records the code's configuration digest (`SYSTEM`, `VIEW_DOC`, the built-in tools), a test fails when they differ, and `hearth-control eval digest` prints it; a pre-commit hook (`scripts/eval_verdict_guard.py`) refuses a changed digest without a passing `improve` run saved with `hearth eval verdict … --save`, or an exemption naming who decided and why. A configuration may add a `team_note`; adding or accepting a team note needs a passing `hold` run of that text when the team keeps a suite with cases, else it is stored unevaluated (migration 45). No push-time re-check | 13 mutants RED; [evidence](../verification/eval-phase3-2026-10-22/README.md); [eval plan](eval-harness.md), [notes plan](notes.md) |
 | LSP and debug tools against real servers (2026-10-21) | rust-analyzer 1.99.1 and gdb 15.1 in fcnest (`real_code_tools`, 9 ignored tests). The first run failed 7 of 8 tests. rust-analyzer answers nothing while it loads, so the helper now waits for its `quiescent` status, or for work-done progress to end. gdb 15 runs the program at `launch`, so breakpoints go first when `initialized` comes early, and `notStopped` ends configuration. gdb's attach stop is passed over, an attach gdb could not make is said plainly, registers are skipped, types are asked for, and the default adapter is `gdb -q -i=dap`. Scripted adapters model each difference | 11 mutants RED (3 against the real servers); [evidence](../verification/real-code-tools-2026-10-21/README.md) |
 
 Still open and why:
@@ -229,10 +230,6 @@ Still open and why:
   - a `hearth-control redaction` CLI for the local admin;
   - a drill of two control planes sharing a run's shards on a real host.
 - **Planned, not built (2026-10-21):**
-  - [curated notes](notes.md), phase 3: the `hold` gate on team notes.
-    Phases 1 (storage, the cap, the frozen block, the API and the console)
-    and 2 (the `note` tool, proposals people accept or decline, the inbox)
-    were built 2026-10-21;
   - [skills and the review that drafts them](skills.md): waits on the
     [eval harness](eval-harness.md);
   - [loops](loops.md), phases 2 and 3: the console section and the
@@ -240,10 +237,10 @@ Still open and why:
     the runner and the API) was built 2026-10-21;
   - [a PDD trial](pdd-trial.md): needs a download approval and a model for
     PDD's own calls;
-  - [the eval harness](eval-harness.md), phases 3 to 5: the profile-digest
-    check before a push; skills and notes; outcome cases. A verdict on a
-    production model needs a hosted provider key, and none is in a
-    documented place;
+  - [the eval harness](eval-harness.md): skills (phase 4) and outcome
+    cases (phase 5). Phase 3 and the notes gate were built 2026-10-22,
+    with the check at commit and none at push. A verdict on a production
+    model needs a hosted provider key, and none is in a documented place;
   - [checkpoints and merge-back](checkpoints-and-merge-back.md), proposed:
     a git checkpoint of the tree after each writing call, and merging a
     subagent's branch back. Nothing is built.

@@ -1,0 +1,25 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 30.31s
+     Running tests/notes_gate.rs (/home/cno.guest/hearth-target/release/deps/notes_gate-a8334ace20acd56e)
+
+running 1 test
+test accepting_an_agents_proposal_passes_the_same_gate ... FAILED
+
+failures:
+
+---- accepting_an_agents_proposal_passes_the_same_gate stdout ----
+hearth-control: internal error: a team note is added only with the eval gate's check of its text
+
+thread 'accepting_an_agents_proposal_passes_the_same_gate' (34713) panicked at crates/hearth-control/tests/notes_gate.rs:364:5:
+assertion `left == right` failed: {"error":"internal error"}
+  left: 500
+ right: 409
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    accepting_an_agents_proposal_passes_the_same_gate
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.91s
+
+error: test failed, to rerun pass `-p hearth-control --test notes_gate`

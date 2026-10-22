@@ -1,6 +1,6 @@
 # Curated notes, always in the prompt
 
-**Status:** plan, 2026-10-21. Phases 1 and 2 built 2026-10-21 ([phase 1](#as-built-phase-1-2026-10-21), [phase 2](#as-built-phase-2-2026-10-21)); phase 3 is not.
+**Status:** plan, 2026-10-21. Phases 1 and 2 built 2026-10-21 ([phase 1](#as-built-phase-1-2026-10-21), [phase 2](#as-built-phase-2-2026-10-21)); phase 3 built 2026-10-22 ([phase 3](#as-built-phase-3-2026-10-22)).
 
 **Why.** Hermes feels as if it learns from corrections because of two small
 files it keeps in every session's prompt. One holds notes about the work, the
@@ -161,6 +161,7 @@ This is that tier.
 2. **The `note` tool and proposals,** with inbox notifications. Built
    2026-10-21 (below).
 3. **The `hold` gate,** once the eval harness has verdicts (its phase 2).
+   Built 2026-10-22 (below).
 
 ## As built (phase 1, 2026-10-21)
 
@@ -264,8 +265,27 @@ Evidence: [note-proposals-2026-10-21](../verification/note-proposals-2026-10-21/
     its entry was removed since.
   - **The inbox** labels the two kinds and links to the page where each is
     decided.
-- **Not built:** the `hold` gate (phase 3), which now has the eval
-  harness's verdicts to build on.
+
+## As built (phase 3, 2026-10-22)
+
+Evidence: [eval-phase3-2026-10-22](../verification/eval-phase3-2026-10-22/README.md),
+with the eval harness's phase 3.
+
+- **The gate.** Adding a team note, or accepting an agent's proposal of
+  one, checks the team's suites that have cases:
+  - with none, the note is stored as unevaluated;
+  - with some, it needs a passing `hold` run, of one of them, whose
+    candidate is `{"team_note": <that text>}` and whose verdict still
+    holds.
+
+  Removal is not gated. An edited proposal is gated on its new text.
+- **Storage, [migration 45](../../crates/hearth-control/migrations/0045_notes_eval.sql).**
+  `notes.evaluated` and `notes.eval_run`, for team notes only, frozen like
+  the rest of the row.
+- **Only the gate makes a check, and only for its own text.** `notes::add`
+  refuses a team entry without one.
+- **Console.** The Notes page marks team notes "Not evaluated" or "Eval
+  held".
 
 ## Open
 

@@ -1,0 +1,24 @@
+   Compiling hearth-cli v0.1.0 (/home/cno.guest/hearth/crates/hearth-cli)
+    Finished `release` profile [optimized] target(s) in 10.21s
+     Running tests/evals.rs (/home/cno.guest/hearth-target/release/deps/evals-ed5218062914f47c)
+
+running 1 test
+test a_verdict_is_saved_as_the_record_a_prompt_change_commits ... FAILED
+
+failures:
+
+---- a_verdict_is_saved_as_the_record_a_prompt_change_commits stdout ----
+
+thread 'a_verdict_is_saved_as_the_record_a_prompt_change_commits' (34895) panicked at crates/hearth-cli/tests/evals.rs:178:5:
+assertion `left == right` failed: the record is the run as the server reported it
+  left: Object {}
+ right: Object {"baseline": String("sha256:aa"), "candidate": String("sha256:bb"), "dev": Array [], "done": Number(3), "id": String("r1"), "mode": String("improve"), "model": String("judge"), "state": String("passed"), "total": Number(3), "verdict": Object {"baseline": Number(0), "candidate": Number(1), "floor": Number(0), "held_out_cases": Number(1), "mode": String("improve"), "must_pass_failures": Number(0), "p_value": Null, "pass": Bool(true), "reason": Null, "replica": Number(0)}}
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_verdict_is_saved_as_the_record_a_prompt_change_commits
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `-p hearth-cli --test evals`

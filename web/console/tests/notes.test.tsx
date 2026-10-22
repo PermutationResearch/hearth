@@ -63,6 +63,8 @@ const listing = (
     text,
     created_at_unix: Math.floor(Date.now() / 1000) - 60,
     created_by: kind === "team" ? "Carol" : "Alice",
+    evaluated: kind === "team" ? "unevaluated" : null,
+    eval_run: null,
   })),
 });
 
@@ -143,6 +145,19 @@ describe("team notes", () => {
     await userEvent.type(screen.getByLabelText("Note"), "One more.");
     await userEvent.click(screen.getByRole("button", { name: "Add note" }));
     expect(await screen.findByText(/remove one first/)).toBeTruthy();
+  });
+
+  it("marks how each team note passed the eval gate", async () => {
+    const judged = listing("team", ["Use pnpm.", "Tabs, not spaces."]);
+    judged.notes[1] = { ...judged.notes[1], evaluated: "verdict", eval_run: "r1" };
+    team("member", [], { "GET /api/v1/teams/acme/notes": () => ({ body: judged }) });
+    show("/notes/acme");
+    const first = (await screen.findByText("Use pnpm.")).closest("li")!;
+    const second = screen.getByText("Tabs, not spaces.").closest("li")!;
+    expect(first.textContent).toContain("Not evaluated");
+    expect(first.textContent).not.toContain("Eval held");
+    expect(second.textContent).toContain("Eval held");
+    expect(second.querySelector("[title='Held in eval run r1']")).toBeTruthy();
   });
 
   it("is in the team navigation", async () => {

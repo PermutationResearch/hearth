@@ -108,6 +108,19 @@ function NotesList({
                         Added {ago(n.created_at_unix)}
                         {team && n.created_by ? ` by ${n.created_by}` : ""}
                       </span>
+                      {n.evaluated === "unevaluated" && (
+                        <span
+                          className="badge badge-idle small"
+                          title="Added without an eval: the team kept no eval suite with cases, or the note came before the gate."
+                        >
+                          Not evaluated
+                        </span>
+                      )}
+                      {n.evaluated === "verdict" && (
+                        <span className="badge badge-ok small" title={`Held in eval run ${n.eval_run ?? ""}`}>
+                          Eval held
+                        </span>
+                      )}
                       {canWrite && (
                         <button
                           type="button"

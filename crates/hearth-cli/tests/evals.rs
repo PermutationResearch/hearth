@@ -149,3 +149,35 @@ fn a_run_shows_dev_cases_and_reason_codes_without_terminal_controls() {
         "a case name cannot drive the terminal: {printed:?}"
     );
 }
+
+#[test]
+fn a_verdict_is_saved_as_the_record_a_prompt_change_commits() {
+    let path = std::env::temp_dir().join(format!("hearth-eval-{}-saved.json", std::process::id()));
+    let shown = json!({"id": "r1", "state": "passed", "done": 3, "total": 3, "mode": "improve",
+                       "model": "judge", "candidate": "sha256:bb", "baseline": "sha256:aa", "dev": [],
+                       "verdict": {"pass": true, "reason": null, "mode": "improve", "held_out_cases": 1,
+                                   "baseline": 0, "replica": 0, "candidate": 1, "floor": 0,
+                                   "p_value": null, "must_pass_failures": 0}});
+    let (output, _) = call(
+        &[
+            "eval",
+            "verdict",
+            "acme",
+            "core",
+            "--candidate",
+            "sha256:bb",
+            "--model",
+            "judge",
+            "--save",
+            path.to_str().unwrap(),
+        ],
+        shown.clone(),
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("saved"));
+    let saved: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(
+        saved, shown,
+        "the record is the run as the server reported it"
+    );
+    let _ = std::fs::remove_file(&path);
+}

@@ -50,6 +50,38 @@ impl Kind {
     }
 }
 
+/// How a team note was judged before it is added (docs/plans/notes.md, the
+/// eval gate): a passing `hold` run of one of the team's eval suites, or
+/// none because the team keeps no suite with cases. Only the gate makes one
+/// (`Threads::team_note_check`), for one text, and adding the note checks
+/// it is for that text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TeamNoteCheck {
+    pub(crate) text: String,
+    pub(crate) run: Option<Uuid>,
+}
+
+impl TeamNoteCheck {
+    /// The `hold` run that judged it; `None` when it is unevaluated.
+    pub fn run(&self) -> Option<Uuid> {
+        self.run
+    }
+}
+
+/// `block` (a thread's notes, as `render` wrote them) with one more team
+/// entry: what an eval's candidate sends when it tests a note.
+pub fn with_team_entry(block: Option<&str>, text: &str) -> String {
+    let entry = format!("\n- {text}");
+    match block {
+        None => format!("{TEAM_HEADER}{entry}"),
+        Some(block) if block.starts_with(TEAM_HEADER) => match block.find("\n\n") {
+            Some(end) => format!("{}{entry}{}", &block[..end], &block[end..]),
+            None => format!("{block}{entry}"),
+        },
+        Some(block) => format!("{TEAM_HEADER}{entry}\n\n{block}"),
+    }
+}
+
 /// An entry as written: trimmed, 1 to [`ENTRY_MAX`] characters, one line. A
 /// line break would let an entry pose as a header of the block.
 pub fn check_entry(text: &str) -> Result<String> {
@@ -126,7 +158,7 @@ pub async fn listing(client: &impl GenericClient, kind: Kind, owner: Uuid) -> Re
         .query(
             &format!(
                 "SELECT n.id, n.text, extract(epoch FROM n.created_at)::bigint,
-                        coalesce(u.display_name, u.email)
+                        coalesce(u.display_name, u.email), n.evaluated, n.eval_run
                    FROM notes n LEFT JOIN users u ON u.id = n.created_by
                   WHERE n.kind = $1 AND n.{} = $2 AND n.removed_at IS NULL
                   ORDER BY n.created_at, n.id",
@@ -141,30 +173,59 @@ pub async fn listing(client: &impl GenericClient, kind: Kind, owner: Uuid) -> Re
         .map(|r| {
             let text: String = r.get(1);
             used += text.chars().count();
+            // A team note added before the gate was never judged.
+            let evaluated = match kind {
+                Kind::Team => Some(
+                    r.get::<_, Option<String>>(4)
+                        .unwrap_or_else(|| "unevaluated".into()),
+                ),
+                Kind::Person => None,
+            };
             json!({"id": r.get::<_, i64>(0), "text": text,
                    "created_at_unix": r.get::<_, i64>(2),
-                   "created_by": r.get::<_, Option<String>>(3)})
+                   "created_by": r.get::<_, Option<String>>(3),
+                   "evaluated": evaluated,
+                   "eval_run": r.get::<_, Option<Uuid>>(5)})
         })
         .collect();
     Ok(json!({"kind": kind.name(), "cap": kind.cap(), "used": used, "notes": notes}))
 }
 
 /// Add an entry; the database refuses one that would put the owner's
-/// entries over the cap (migration 41's trigger).
+/// entries over the cap (migration 41's trigger). A team entry needs the
+/// eval gate's check for this very text; a person entry needs none.
 pub async fn add(
     client: &impl GenericClient,
     kind: Kind,
     owner: Uuid,
     text: &str,
     by: Option<Uuid>,
+    check: Option<&TeamNoteCheck>,
 ) -> Result<i64> {
+    let (evaluated, run) = match (kind, check) {
+        (Kind::Team, Some(check)) if check.text == text => (
+            Some(if check.run.is_some() {
+                "verdict"
+            } else {
+                "unevaluated"
+            }),
+            check.run,
+        ),
+        (Kind::Team, _) => {
+            return Err(Error::Internal(
+                "a team note is added only with the eval gate's check of its text".into(),
+            ));
+        }
+        (Kind::Person, _) => (None, None),
+    };
     let row = client
         .query_one(
             &format!(
-                "INSERT INTO notes (kind, {}, text, created_by) VALUES ($1, $2, $3, $4) RETURNING id",
+                "INSERT INTO notes (kind, {}, text, created_by, evaluated, eval_run)
+                 VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
                 kind.owner_column()
             ),
-            &[&kind.name(), &owner, &text, &by],
+            &[&kind.name(), &owner, &text, &by, &evaluated, &run],
         )
         .await
         .map_err(|e| match e.code() {
@@ -397,6 +458,7 @@ pub async fn decide(
     id: i64,
     decision: Decision,
     by: Option<Uuid>,
+    check: Option<&TeamNoteCheck>,
 ) -> Result<Option<i64>> {
     let column = match kind {
         Kind::Team => "team_id",
@@ -459,7 +521,7 @@ pub async fn decide(
             })?;
     }
     let added = match &text {
-        Some(text) => Some(add(client, kind, owner, text, by).await?),
+        Some(text) => Some(add(client, kind, owner, text, by, check).await?),
         None => None,
     };
     client

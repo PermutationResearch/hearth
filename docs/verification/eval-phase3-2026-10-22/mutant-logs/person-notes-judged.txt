@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 31.76s
+     Running tests/notes_gate.rs (/home/cno.guest/hearth-target/release/deps/notes_gate-a8334ace20acd56e)
+
+running 1 test
+test person_notes_need_no_verdict ... FAILED
+
+failures:
+
+---- person_notes_need_no_verdict stdout ----
+
+thread 'person_notes_need_no_verdict' (34808) panicked at crates/hearth-control/tests/notes_gate.rs:387:5:
+assertion `left == right` failed: {"error":"new row for relation \"notes\" violates check constraint \"notes_evaluated_team\""}
+  left: 409
+ right: 201
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    person_notes_need_no_verdict
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.62s
+
+error: test failed, to rerun pass `-p hearth-control --test notes_gate`

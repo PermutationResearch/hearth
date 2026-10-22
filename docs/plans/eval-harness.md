@@ -1,9 +1,11 @@
 # Trace-replay eval harness
 
-**Status:** phases 1 and 2 built, 2026-10-21 (evidence:
+**Status:** phases 1 and 2 built 2026-10-21, phase 3 and the notes part of
+phase 4 built 2026-10-22 (evidence:
 [phase 1](../verification/eval-phase1-2026-10-21/README.md),
-[phase 2](../verification/eval-phase2-2026-10-21/README.md)). The rest is
-plan.
+[phase 2](../verification/eval-phase2-2026-10-21/README.md),
+[phase 3](../verification/eval-phase3-2026-10-22/README.md)). Skills and
+outcome cases are plan.
 
 **Why.** Prompts, skills and notes change what the model does, and nothing in
 Hearth measures that today. Red proofs test code; they cannot tell whether a
@@ -201,8 +203,13 @@ description and parameters.
    real run on the local `qwen2.5:1.5b` made 30 calls in 18 s and failed
    `within_noise`: the replica differed from the baseline on one case, and
    the candidate's gain was within that floor.
-3. **The profile-digest check before a push.**
-4. **Skills and notes,** as they are built.
+3. **The profile-digest check.** Built 2026-10-22, at commit rather than
+   push (decisions below): the `CONFIGURATION` record and its test,
+   `hearth-control eval digest`, `hearth eval verdict … --save`, and the
+   commit hook.
+4. **Skills and notes,** as they are built. Notes were built 2026-10-22
+   with phase 3: a configuration's `team_note`, and the gate on team notes.
+   Skills wait for [skills](skills.md).
 5. **Outcome cases, optional.** A whole task is run again on a clone of its
    machine, and its `verify` command is the grader. These are slower and less
    deterministic, and kept few.
@@ -253,6 +260,37 @@ could not work as written.
 - **A verdict is reused** only while the suite version, the case-set digest,
   both configuration digests, the model binding and `GRADER_VERSION` all
   match.
+
+## Phase 3 and the notes gate: decisions (2026-10-21)
+
+- **The record.** `docs/verification/evals/CONFIGURATION` holds the code's
+  configuration digest: `SYSTEM`, `VIEW_DOC` and the built-in tools.
+  `hearth-control eval digest` prints it. A test fails when the code and
+  the record differ, so changed prompt or tool text cannot go unnoticed.
+- **The check runs at commit, not only at push.** Hearth had no remote when
+  this was decided, so a push-only check would never have run. It gained a
+  private remote on 2026-10-22 (`f04a220`), and nothing re-checks at push
+  yet (phase 3 evidence, "Open"). `scripts/eval_verdict_guard.py` is a
+  pre-commit hook on `docs/verification/evals/`. When the record changes
+  from an old digest to a new one, `<new hex>.json` must be one of:
+  - a passing `improve` run, saved with
+    `hearth eval verdict … --save`, whose candidate is the new digest and
+    whose baseline is the old one. So it was run on a control plane with
+    no extra tools;
+  - an exemption naming who decided and why. This is for a change no
+    configuration can express, such as a new tool or new parameters
+    (overrides change text, not schemas). It stays in review, never
+    silent.
+- **Notes.** A configuration may add one team note (`team_note`) to every
+  case's notes block, so a run can test the threads "with the note".
+  - **Adding or accepting a team note**, by an admin or from an agent's
+    proposal, checks the team's suites that have cases. With none, the
+    note is stored as unevaluated. With some, it needs a passing `hold` run
+    whose candidate is `{"team_note": <that text>}` and whose verdict still
+    holds; the note keeps that run's id.
+  - Person notes need no verdict.
+  - Removing a note is not gated. An edit is gated on its new text, judged
+    against the threads as they were.
 
 ## Blocked or open
 

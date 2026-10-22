@@ -44,6 +44,10 @@ export interface Note {
   created_at_unix: number;
   /** Who added it; null for the control plane's local admin. */
   created_by: string | null;
+  /** A team note's eval gate (docs/plans/notes.md, phase 3): a passing `hold`
+   * run, or none because the team kept no eval suite; null for person notes. */
+  evaluated: "verdict" | "unevaluated" | null;
+  eval_run: string | null;
 }
 
 /** A change an agent proposed with the `note` tool, waiting for a person. */

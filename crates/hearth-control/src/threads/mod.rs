@@ -92,7 +92,7 @@ pub use sessions::{
 
 pub use compaction::CompactionEnd;
 pub use eval::Rebuilt;
-pub use evals::{DevCases, DevResult, NewRun, RunView, SuiteView};
+pub use evals::{DevCases, DevResult, NewRun, RunView, SuiteView, code_configuration_digest};
 pub use loops::NewLoop;
 pub use memory_check::MemoryCheck;
 pub(crate) use redaction::redact_chain;
@@ -318,12 +318,12 @@ impl Thread {
     }
 
     fn system(&self) -> String {
-        self.system_with(SYSTEM, prompts::VIEW_DOC)
+        self.system_with(SYSTEM, prompts::VIEW_DOC, self.notes.as_deref())
     }
 
-    /// The system prompt from a given system text and view doc: the code's
-    /// own, or an eval configuration's (`threads::evals`).
-    fn system_with(&self, system: &str, view_doc: &str) -> String {
+    /// The system prompt from a given system text, view doc and notes block:
+    /// the thread's own, or an eval configuration's (`threads::evals`).
+    fn system_with(&self, system: &str, view_doc: &str, notes: Option<&str>) -> String {
         let verify = match &self.verify {
             Some(command) => format!(
                 " When you say you are done, Hearth runs `{command}` in {}; if it fails you get its \
@@ -338,7 +338,7 @@ impl Thread {
         // The team's notes come before a teammate's preamble: they are the
         // same for every thread of the team, so more of the prefix is shared.
         let mut text = system;
-        for part in [&self.notes, &self.preamble].into_iter().flatten() {
+        for part in [notes, self.preamble.as_deref()].into_iter().flatten() {
             text.push_str("\n\n");
             text.push_str(part);
         }

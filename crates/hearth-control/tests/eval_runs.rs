@@ -459,6 +459,12 @@ async fn a_run_calls_each_arm_in_turn_and_reaches_the_gates_verdict() {
     assert_eq!(w.advance().await, 12);
     let run = w.run(&alice, id).await;
     assert_eq!(run.state, "passed", "{run:?}");
+    // A control plane with no extra tools reports the code's own digest as
+    // its baseline: the one docs/verification/evals/CONFIGURATION records.
+    assert_eq!(
+        run.baseline,
+        hearth_control::threads::code_configuration_digest()
+    );
     let verdict = run.verdict.unwrap();
     assert_eq!(
         (

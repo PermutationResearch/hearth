@@ -1,0 +1,21 @@
+test_a_changed_record_needs_its_verdict (scripts.test_eval_verdict_guard.EvalVerdictGuardTests.test_a_changed_record_needs_its_verdict) ... ok
+test_a_first_or_unchanged_record_needs_nothing (scripts.test_eval_verdict_guard.EvalVerdictGuardTests.test_a_first_or_unchanged_record_needs_nothing) ... ok
+test_a_malformed_record_or_verdict_file_is_refused (scripts.test_eval_verdict_guard.EvalVerdictGuardTests.test_a_malformed_record_or_verdict_file_is_refused) ... ok
+test_a_verdict_for_another_change_does_not_count (scripts.test_eval_verdict_guard.EvalVerdictGuardTests.test_a_verdict_for_another_change_does_not_count) ... ok
+test_an_exemption_names_why_and_who (scripts.test_eval_verdict_guard.EvalVerdictGuardTests.test_an_exemption_names_why_and_who) ... ok
+test_only_a_passing_improve_run_counts (scripts.test_eval_verdict_guard.EvalVerdictGuardTests.test_only_a_passing_improve_run_counts) ... FAIL
+
+======================================================================
+FAIL: test_only_a_passing_improve_run_counts (scripts.test_eval_verdict_guard.EvalVerdictGuardTests.test_only_a_passing_improve_run_counts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/cno.guest/hearth/scripts/test_eval_verdict_guard.py", line 63, in test_only_a_passing_improve_run_counts
+    self.assertRefused(run(OLD, NEW, passing_run(mode="hold")), "needs an `improve` run")
+  File "/home/cno.guest/hearth/scripts/test_eval_verdict_guard.py", line 45, in assertRefused
+    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+AssertionError: 0 != 1 : 
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.241s
+
+FAILED (failures=1)

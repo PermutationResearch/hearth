@@ -1,0 +1,25 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 30.24s
+     Running tests/eval_configuration.rs (/home/cno.guest/hearth-target/release/deps/eval_configuration-22d2454f482faadc)
+
+running 1 test
+test the_record_is_the_codes_configuration ... FAILED
+
+failures:
+
+---- the_record_is_the_codes_configuration stdout ----
+
+thread 'the_record_is_the_codes_configuration' (34233) panicked at crates/hearth-control/tests/eval_configuration.rs:16:5:
+assertion `left == right` failed: the prompt text or a built-in tool changed. Write sha256:83cbb0fdb88915636224577b6b14fefb3f3656a157300e306a1b8e989f1ee63b to docs/verification/evals/CONFIGURATION and commit it with its verdict (docs/verification/evals/README.md)
+  left: "sha256:3bf704f347797095fda943f44f0ec3a962635664c97e78baacf57c9d2e2b9f87"
+ right: "sha256:83cbb0fdb88915636224577b6b14fefb3f3656a157300e306a1b8e989f1ee63b"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    the_record_is_the_codes_configuration
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p hearth-control --test eval_configuration`

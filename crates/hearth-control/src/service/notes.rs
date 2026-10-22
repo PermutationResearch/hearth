@@ -11,7 +11,7 @@ use super::{Control, Target};
 use crate::audit::{self, Event, Outcome};
 use crate::authz::Action;
 use crate::hostrpc::HostRpc;
-use crate::notes::{self, Decision, Kind};
+use crate::notes::{self, Decision, Kind, TeamNoteCheck};
 use crate::principal::Principal;
 use crate::registry::Team;
 use crate::{Error, Result};
@@ -59,25 +59,27 @@ impl<R: HostRpc> Control<R> {
     }
 
     /// Add a team note (team admins and owners).
+    /// `check` is the eval gate's for this text (`Threads::team_note_check`).
     pub async fn add_team_note(
         &self,
         who: &Principal,
         team_slug: &str,
         text: &str,
+        check: &TeamNoteCheck,
     ) -> Result<Value> {
         let text = notes::check_entry(text)?;
         let team = self.visible_team(who, team_slug).await?;
         self.require(who, Action::ManageNotes, scope(&team)).await?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        let id = notes::add(&*tx, Kind::Team, team.id, &text, who.user_id()).await?;
+        let id = notes::add(&*tx, Kind::Team, team.id, &text, who.user_id(), Some(check)).await?;
         self.audit_in(
             &*tx,
             who,
             Action::ManageNotes,
             Outcome::Ok,
             scope(&team),
-            json!({"op": "add", "note": id, "chars": text.chars().count()}),
+            json!({"op": "add", "note": id, "chars": text.chars().count(), "eval_run": check.run()}),
         )
         .await?;
         tx.commit().await?;
@@ -104,20 +106,32 @@ impl<R: HostRpc> Control<R> {
         Ok(())
     }
 
-    /// Accept or decline a proposed team note (team admins and owners).
+    /// Accept or decline a proposed team note (team admins and owners). An
+    /// acceptance that adds an entry carries the eval gate's check of its
+    /// text (`Threads::team_proposal_check`).
     pub async fn decide_team_note(
         &self,
         who: &Principal,
         team_slug: &str,
         id: i64,
         decision: Decision,
+        check: Option<&TeamNoteCheck>,
     ) -> Result<Value> {
         let team = self.visible_team(who, team_slug).await?;
         self.require(who, Action::ManageNotes, scope(&team)).await?;
         let op = verb(&decision);
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        let note = notes::decide(&*tx, Kind::Team, team.id, id, decision, who.user_id()).await?;
+        let note = notes::decide(
+            &*tx,
+            Kind::Team,
+            team.id,
+            id,
+            decision,
+            who.user_id(),
+            check,
+        )
+        .await?;
         self.audit_in(
             &*tx,
             who,
@@ -150,7 +164,7 @@ impl<R: HostRpc> Control<R> {
         let text = notes::check_entry(text)?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        let id = notes::add(&*tx, Kind::Person, user, &text, Some(user)).await?;
+        let id = notes::add(&*tx, Kind::Person, user, &text, Some(user), None).await?;
         record(
             &*tx,
             who,
@@ -184,7 +198,7 @@ impl<R: HostRpc> Control<R> {
         let op = verb(&decision);
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        let note = notes::decide(&*tx, Kind::Person, user, id, decision, Some(user)).await?;
+        let note = notes::decide(&*tx, Kind::Person, user, id, decision, Some(user), None).await?;
         record(&*tx, who, json!({"op": op, "proposal": id, "note": note})).await?;
         tx.commit().await?;
         self.my_view(user).await

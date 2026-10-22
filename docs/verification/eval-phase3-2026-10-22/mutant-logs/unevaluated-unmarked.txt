@@ -1,0 +1,45 @@
+
+ RUN  v5.0.5 /home/cno.guest/hearth/web/console
+
+ ❯ tests/notes.test.tsx (12 tests | 1 failed) 576ms
+   ❯ team notes (5)
+     ✓ shows a member the notes and the cap used, with nothing to change 110ms
+     ✓ lets a team admin add a note and remove one 124ms
+     ✓ shows the server's refusal 65ms
+     × marks how each team note passed the eval gate 28ms
+     ✓ is in the team navigation 25ms
+   ✓ your notes (1)
+     ✓ lists and adds your own 85ms
+   ✓ entryProblem (2)
+     ✓ accepts an entry that fits 0ms
+     ✓ refuses a second line, an entry too long, and one over the cap 0ms
+   ✓ proposals (4)
+     ✓ lets a team admin accept, edit then accept, and decline what agents proposed 115ms
+     ✓ shows a person the proposals about their own notes 23ms
+     ✓ summarizes each kind of change 0ms
+     ✓ sends a proposal's notification to where it is decided 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/notes.test.tsx > team notes > marks how each team note passed the eval gate
+AssertionError: expected 'Use pnpm.Added 1 minute ago by Carol' to contain 'Not evaluated'
+
+Expected: "Not evaluated"
+Received: "Use pnpm.Added 1 minute ago by Carol"
+
+ ❯ tests/notes.test.tsx:157:31
+    155|     const first = (await screen.findByText("Use pnpm.")).closest("li")…
+    156|     const second = screen.getByText("Tabs, not spaces.").closest("li")…
+    157|     expect(first.textContent).toContain("Not evaluated");
+       |                               ^
+    158|     expect(first.textContent).not.toContain("Eval held");
+    159|     expect(second.textContent).toContain("Eval held");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 passed (12)
+   Start at  05:47:55
+   Duration  1.66s (tests 36%, environment 33%, import 21%, transform 9%)
+

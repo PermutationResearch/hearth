@@ -49,6 +49,8 @@ COMMANDS
   thread memory check <id>    compare a thread's memory with what its journal implies, and
                               each summary with its recorded digest (reads only)
   thread memory restore <id>  put back memory messages the journal implies and the log lost
+  eval digest                 print the code's configuration digest (prompts and built-in
+                              tools), as docs/verification/evals/CONFIGURATION records it
 
 OPTIONS
   --config <file>             default /etc/hearth/control.toml (or $HEARTH_CONTROL_CONFIG)
@@ -97,6 +99,12 @@ fn no_more(args: &[String]) -> Result<()> {
 async fn run(mut args: Vec<String>) -> Result<()> {
     if args.is_empty() || args.iter().any(|a| a == "--help" || a == "-h") {
         print!("{HELP}");
+        return Ok(());
+    }
+    // Needs no config or database: what the code's prompts and tools digest
+    // to (docs/verification/evals/CONFIGURATION, eval harness phase 3).
+    if args == ["eval", "digest"] {
+        println!("{}", hearth_control::threads::code_configuration_digest());
         return Ok(());
     }
     let config_path = flag(&mut args, "--config")?

@@ -1,0 +1,93 @@
+[
+ {
+  "mutant": "digest-without-tools",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+ },
+ {
+  "mutant": "gate-skipped",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 1.16s"
+ },
+ {
+  "mutant": "any-mode-holds",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.82s"
+ },
+ {
+  "mutant": "stale-verdict-holds",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 1.08s"
+ },
+ {
+  "mutant": "note-not-sent",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.64s"
+ },
+ {
+  "mutant": "proposal-ungated",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.91s"
+ },
+ {
+  "mutant": "person-notes-judged",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.62s"
+ },
+ {
+  "mutant": "verdict-not-saved",
+  "exit": 101,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.02s"
+ },
+ {
+  "mutant": "guard-ignores-baseline",
+  "exit": 1,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": null
+ },
+ {
+  "mutant": "guard-ignores-mode",
+  "exit": 1,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": null
+ },
+ {
+  "mutant": "guard-without-record",
+  "exit": 1,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": null
+ },
+ {
+  "mutant": "exemption-unsigned",
+  "exit": 1,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": null
+ },
+ {
+  "mutant": "unevaluated-unmarked",
+  "exit": 1,
+  "timed_out": false,
+  "red_at_expected": true,
+  "result": "Tests  1 failed | 11 passed (12)"
+ }
+]

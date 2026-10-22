@@ -17,6 +17,7 @@ use crate::eval::{
     self, Arm, Call, Case, Configuration, GRADER_VERSION, Grader, Mode, RunVerdict, Split, Tally,
     TestedReplies,
 };
+use crate::notes::TeamNoteCheck;
 
 /// How long a control plane holds a run between results.
 const LEASE_SECS: f64 = 60.0;
@@ -281,22 +282,39 @@ fn arm_request(
     if arm != Arm::Candidate {
         return (rebuilt.messages.clone(), rebuilt.tools.clone());
     }
+    let notes = match &config.team_note {
+        Some(note) => Some(crate::notes::with_team_entry(thread.notes.as_deref(), note)),
+        None => thread.notes.clone(),
+    };
     let mut messages = rebuilt.messages.clone();
     messages[0] = ChatMessage::text(
         ChatRole::System,
         thread.system_with(
             config.system.as_deref().unwrap_or(SYSTEM),
             config.view_doc.as_deref().unwrap_or(prompts::VIEW_DOC),
+            notes.as_deref(),
         ),
     );
     (messages, configured_tools(&rebuilt.tools, config))
 }
 
 fn configuration_digest(tools: &[ToolDefinition], config: &Configuration) -> String {
-    eval::configuration_digest(
+    eval::configuration_digest_with(
         config.system.as_deref().unwrap_or(SYSTEM),
         config.view_doc.as_deref().unwrap_or(prompts::VIEW_DOC),
         &configured_tools(tools, config),
+        config.team_note.as_deref(),
+    )
+}
+
+/// The code's own configuration digest: its system text, view doc and
+/// built-in tools. `docs/verification/evals/CONFIGURATION` records it; a
+/// change to it needs a passing `improve` verdict (eval harness, phase 3).
+pub fn code_configuration_digest() -> String {
+    eval::configuration_digest(
+        SYSTEM,
+        prompts::VIEW_DOC,
+        &tools::definitions(&tools::builtin()),
     )
 }
 
@@ -587,6 +605,14 @@ impl Threads {
             .find(|name| !tools.iter().any(|t| &t.name == *name))
         {
             return Err(Error::Invalid(format!("no tool {unknown} to describe")));
+        }
+        if let Some(note) = &new.candidate.team_note
+            && crate::notes::check_entry(note)? != *note
+        {
+            return Err(Error::Invalid(
+                "a candidate's team note is written as it would be added: trimmed, on one line"
+                    .into(),
+            ));
         }
         let client = self.inner.pool.get().await?;
         let row = suite_row(&**client, team_row.id, suite, false).await?;
@@ -1148,5 +1174,134 @@ impl Threads {
             )
             .await?;
         Ok(())
+    }
+}
+
+impl Threads {
+    /// The eval gate on a team note (docs/plans/notes.md, phase 3). A team
+    /// keeping no eval suite with cases adds the note unevaluated. Otherwise
+    /// it needs a passing `hold` run, of one of the team's suites, whose
+    /// candidate adds this text to every case's notes and whose verdict
+    /// still holds: the suite's version and cases, the baseline, the model's
+    /// binding and the graders unchanged since.
+    pub async fn team_note_check<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        text: &str,
+    ) -> Result<TeamNoteCheck> {
+        let team_row = control.team_for(who, team, Action::ViewTeam).await?;
+        let text = crate::notes::check_entry(text)?;
+        let tools = tools::definitions(&self.specs());
+        let config = Configuration {
+            team_note: Some(text.clone()),
+            ..Configuration::default()
+        };
+        let candidate = configuration_digest(&tools, &config);
+        let baseline = configuration_digest(&tools, &Configuration::default());
+        let client = self.inner.pool.get().await?;
+        let suites: Vec<(Uuid, i32)> = client
+            .query(
+                "SELECT s.id, s.version FROM eval_suites s
+                  WHERE s.team_id = $1
+                    AND EXISTS (SELECT 1 FROM eval_cases c
+                                 WHERE c.suite_id = s.id AND c.removed_at IS NULL)
+                  ORDER BY s.name",
+                &[&team_row.id],
+            )
+            .await?
+            .iter()
+            .map(|row| (row.get(0), row.get(1)))
+            .collect();
+        if suites.is_empty() {
+            return Ok(TeamNoteCheck { text, run: None });
+        }
+        for (suite, version) in &suites {
+            let cases = client
+                .query(
+                    &format!(
+                        "SELECT {CASE_COLUMNS} FROM eval_cases
+                          WHERE suite_id = $1 AND removed_at IS NULL ORDER BY id"
+                    ),
+                    &[suite],
+                )
+                .await?
+                .iter()
+                .map(case_row)
+                .collect::<Result<Vec<_>>>()?;
+            let runs = client
+                .query(
+                    "SELECT id, model, binding FROM eval_runs
+                      WHERE suite_id = $1 AND state = 'passed' AND mode = 'hold'
+                        AND suite_version = $2 AND case_set = $3 AND baseline = $4
+                        AND candidate = $5 AND grader_version = $6
+                      ORDER BY finished_at DESC",
+                    &[
+                        suite,
+                        version,
+                        &case_set_digest(&cases),
+                        &baseline,
+                        &candidate,
+                        &GRADER_VERSION,
+                    ],
+                )
+                .await?;
+            for run in &runs {
+                let model: String = run.get(1);
+                let bound: String = run.get(2);
+                if self
+                    .inner
+                    .models
+                    .get(&model)
+                    .is_some_and(|m| binding(&m) == bound)
+                {
+                    return Ok(TeamNoteCheck {
+                        text,
+                        run: Some(run.get(0)),
+                    });
+                }
+            }
+        }
+        Err(Error::Conflict(format!(
+            "team {team} keeps eval suites, so a team note needs a passing `hold` run first: \
+             `hearth eval run {team} <suite> --mode hold --budget <tokens> --candidate <file>`, \
+             the file holding {{\"team_note\": <this note>}} (candidate {candidate})"
+        )))
+    }
+
+    /// The gate on accepting a proposed team note: none for a removal; for
+    /// an addition or a replacement, [`Self::team_note_check`] of the text
+    /// that would be added (the person's edit, or the proposal's own).
+    pub async fn team_proposal_check<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        id: i64,
+        edited: Option<&str>,
+    ) -> Result<Option<TeamNoteCheck>> {
+        let team_row = control.team_for(who, team, Action::ViewTeam).await?;
+        let client = self.inner.pool.get().await?;
+        let row = client
+            .query_opt(
+                "SELECT op, text FROM note_proposals
+                  WHERE id = $1 AND kind = 'team' AND team_id = $2",
+                &[&id, &team_row.id],
+            )
+            .await?
+            .ok_or_else(|| Error::NotFound(format!("no team note proposal {id}")))?;
+        drop(client);
+        let op: String = row.get(0);
+        if op == "remove" {
+            return Ok(None);
+        }
+        let text = match edited {
+            Some(edited) => edited.to_owned(),
+            None => row.get::<_, Option<String>>(1).unwrap_or_default(),
+        };
+        self.team_note_check(control, who, team, &text)
+            .await
+            .map(Some)
     }
 }

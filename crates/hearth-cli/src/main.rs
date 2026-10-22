@@ -123,8 +123,9 @@ EVALS (cases rebuilt from your team's threads; a run compares a candidate with t
            [--model NAME] [--repeats 3] [--wait]
                                         --wait follows it and exits 1 unless it passes
   eval show <team> <suite> <run>
-  eval verdict <team> <suite> --candidate DIGEST --model NAME
-                                        the passing run that still holds, if any
+  eval verdict <team> <suite> --candidate DIGEST --model NAME [--save FILE]
+                                        the passing run that still holds, if any; --save
+                                        writes it as JSON, the record a prompt change commits
 
 SSH (short-lived certificates; nothing to copy onto machines)
   ssh <team>/<name> [-- command...]     ssh in as yourself with a fresh 5-minute certificate
