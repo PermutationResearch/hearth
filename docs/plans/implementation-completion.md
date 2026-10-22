@@ -187,6 +187,8 @@ and fixture evidence, not physical-host qualification.
 | Historical redaction, slice 3 (2026-10-21) | Every store in the coverage table besides the journal (19) is redacted only through `redact_stored` (migration 37: a fixed store registry, append-only records, receipts; each guard skips only the owner's marked text-column update). A thread is scanned with every thread its memory passes through: journals, then memory remade from the redacted journal, then summaries, in one locked transaction; `memory_check`, restore and the successor handover accept recorded redactions; a second pass writes nothing; a turn waiting for an approval is left for later | 17 mutants RED; [evidence](../verification/redaction-scan-2026-10-21/README.md) |
 | Historical redaction, slices 4–5 (2026-10-21) | Runs of a profile cut into shards (migration 39): leased workers in every control plane, a fence in each write (run state and generation, profile published) so pause, cancel and retire stop a claimed batch, a catch-up pass, busy threads deferred and swept, `[redaction]` config, publishing starts a run, metrics. Admin API and a console Redaction page for instance admins, checked in Chromium at 1280 and 375 px with axe | 14 mutants RED; [evidence](../verification/redaction-runs-2026-10-21/README.md) |
 | Thread search (2026-10-21) | `thread_search`, a read-only tool: full-text search over the journals of the threads the thread's starter may view in its team, each machine decided by `authz::authorize` (`ViewThread`); a GIN expression index over the payload (migration 38), so a redaction re-indexes the event; the first 100,000 characters of an event; a search's own calls and results are not searched | 11 mutants RED; [evidence](../verification/thread-search-2026-10-21/README.md); [plan](thread-search.md) |
+| Live machine usage and build skew (2026-10-21) | `{"op":"usage"}` on the host: each VMM's CPU time, start and resident memory from `/proc`, each volume's written space; a sampler that claims each due host with an `UPDATE` (instances never ask a host twice an interval) and turns two readings of one process into a rate, keeping the last 40 (migration 40); `GET /api/v1/teams/{team}/usage` through the machine list's authorization, figures only from a sample under three intervals old; the host's build against the control plane's (`HEARTH_BUILD`); console tiles with a CPU sparkline and memory/disk meters. Jailed machines and the Playwright smoke with axe not yet run | 8 mutants RED; [evidence](../verification/live-usage-2026-10-21/README.md); [plan](live-machine-usage.md) |
+| Eval harness, phase 1 (2026-10-21) | Cases name a decision point and store no input; `Threads::eval_case` rebuilds its request through the run's own `request_messages`, the view checked against `view_sha256` (a difference no redaction explains is refused; a redacted view is marked inexact); graders (`next_action`, `tool_args`, `never`, `answer`, `all`, `any`) give reason codes with no reply text and are proved offline by each case's passing and failing replies. No storage, runner or CLI yet | 12 mutants RED; [evidence](../verification/eval-phase1-2026-10-21/README.md); [plan](eval-harness.md) |
 
 Still open and why:
 
@@ -226,7 +228,15 @@ Still open and why:
     starting prompt, then a real loop on the local model. Phase 1 (storage,
     the runner and the API) was built 2026-10-21;
   - [a PDD trial](pdd-trial.md): needs a download approval and a model for
-    PDD's own calls.
+    PDD's own calls;
+  - [the eval harness](eval-harness.md), phases 2 to 5: suites, the split by
+    thread chain, the runner with its noise floor, verdicts and the CLI
+    (phase 2, started 2026-10-21); the profile-digest check before a push;
+    skills and notes; outcome cases. A verdict on a production model needs
+    a hosted provider key, and none is in a documented place;
+  - [checkpoints and merge-back](checkpoints-and-merge-back.md), proposed:
+    a git checkpoint of the tree after each writing call, and merging a
+    subagent's branch back. Nothing is built.
 - **Mirrored native sessions (C10):** nothing captures the harnesses' own
   history today. The adapters set `persistSession: false` (Claude) and
   `ephemeral: true` (Codex), and `load_session` has no caller. Mirroring
