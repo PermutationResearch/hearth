@@ -20,6 +20,7 @@ use super::{
 };
 use crate::audit::{self, Event, Outcome};
 use crate::authz::Action;
+use crate::db::GenericClient;
 use crate::hostrpc::HostRpc;
 use crate::principal::Principal;
 use crate::service::Control;
@@ -134,10 +135,7 @@ impl Mate {
 }
 
 /// A teammate by id, removed or not.
-pub(super) async fn mate_by_id(
-    client: &impl tokio_postgres::GenericClient,
-    id: Uuid,
-) -> Result<Mate> {
+pub(super) async fn mate_by_id(client: &impl crate::db::GenericClient, id: Uuid) -> Result<Mate> {
     client
         .query_opt(
             &format!("SELECT {MATE} FROM teammates WHERE id = $1"),
@@ -150,7 +148,7 @@ pub(super) async fn mate_by_id(
 
 /// A live teammate of a team, by handle.
 pub(super) async fn mate_by_handle(
-    client: &impl tokio_postgres::GenericClient,
+    client: &impl crate::db::GenericClient,
     team: Uuid,
     handle: &str,
 ) -> Result<Mate> {
@@ -168,7 +166,7 @@ pub(super) async fn mate_by_handle(
 
 /// Whether one of the teammate's threads still works, or an ask or a
 /// routine firing is being started for it.
-pub(super) async fn busy(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Result<bool> {
+pub(super) async fn busy(client: &impl crate::db::GenericClient, id: Uuid) -> Result<bool> {
     Ok(client
         .query_one(
             &format!(
@@ -211,7 +209,7 @@ impl Threads {
             .collect();
         let mut out = Vec::with_capacity(ids.len());
         for id in ids {
-            out.push(summary(&**client, id).await?);
+            out.push(summary(&*client, id).await?);
         }
         Ok(out)
     }
@@ -228,7 +226,7 @@ impl Threads {
             .mate_for(control, who, team, handle, Action::ViewThread)
             .await?;
         let client = self.inner.pool.get().await?;
-        detail(&**client, mate.id).await
+        detail(&*client, mate.id).await
     }
 
     pub async fn create_teammate<R: HostRpc>(
@@ -288,7 +286,7 @@ impl Threads {
         .await
         .map_err(|e| taken(e, &handle, &machine.name))?;
         audit::record(
-            &*tx,
+            &tx,
             Event {
                 actor: who,
                 action: Action::CreateTeammate.name(),
@@ -301,7 +299,7 @@ impl Threads {
         )
         .await?;
         tx.commit().await?;
-        detail(&**client, id).await
+        detail(&*client, id).await
     }
 
     pub async fn update_teammate<R: HostRpc>(
@@ -392,14 +390,14 @@ impl Threads {
                 ],
             )
             .await?;
-        audit::record(&*tx, Event {
+        audit::record(&tx, Event {
             actor: who, action: Action::UpdateTeammate.name(), outcome: Outcome::Ok,
             team: Some(m.team), machine: Some(m.machine), host: None,
             detail: json!({"teammate": m.id, "handle": m.handle, "verify_changed": verify_changed,
                 "verify": if verify_changed { m.verify.as_deref() } else { None }}),
         }).await?;
         tx.commit().await?;
-        detail(&**client, m.id).await
+        detail(&*client, m.id).await
     }
 
     /// Remove a teammate: its queued asks are cancelled, a thread it is
@@ -488,7 +486,7 @@ impl Threads {
         };
         let client = self.inner.pool.get().await?;
         let id = insert_ask(
-            &**client,
+            &*client,
             m.id,
             user,
             &ask.message,
@@ -509,7 +507,7 @@ impl Threads {
         drop(client);
         self.dispatch(control, m.id).await?;
         let client = self.inner.pool.get().await?;
-        ask_json(&**client, id).await
+        ask_json(&*client, id).await
     }
 
     /// Take back an ask that has not started.
@@ -556,7 +554,7 @@ impl Threads {
                 json!({"teammate": m.id, "ask": ask, "cancelled": true}),
             )
             .await?;
-        ask_json(&**client, ask).await
+        ask_json(&*client, ask).await
     }
 
     /// Start the next ask of every teammate that is free. The control plane
@@ -640,7 +638,7 @@ impl Threads {
                     if ask.via != "agent" {
                         let client = self.inner.pool.get().await?;
                         crate::notifications::notify(
-                            &**client,
+                            &*client,
                             crate::notifications::Note {
                                 user: ask.asked_by,
                                 team: Some(m.team),
@@ -678,7 +676,7 @@ impl Threads {
             return Ok(None);
         };
         let m = Mate::from_row(&row);
-        if m.removed || busy(&*tx, m.id).await? {
+        if m.removed || busy(&tx, m.id).await? {
             return Ok(None);
         }
         let Some(row) = tx
@@ -731,9 +729,9 @@ impl Threads {
             .await?
             .ok_or_else(|| Error::NotFound(format!("@{}'s home machine was deleted", m.handle)))?;
         let (team, machine): (String, String) = (names.get(0), names.get(1));
-        let mut preamble = preamble(&**client, m).await?;
+        let mut preamble = preamble(&*client, m).await?;
         if let Some(ask) = ask {
-            preamble.push_str(&source_context(&**client, ask).await?);
+            preamble.push_str(&source_context(&*client, ask).await?);
         }
         drop(client);
         self.create_from_provider(
@@ -797,7 +795,7 @@ impl Threads {
     ) -> Result<Mate> {
         let team_row = control.team_for(who, team, Action::ViewTeam).await?;
         let client = self.inner.pool.get().await?;
-        let m = mate_by_handle(&**client, team_row.id, handle).await?;
+        let m = mate_by_handle(&*client, team_row.id, handle).await?;
         control.require_on(who, action, m.team, m.machine).await?;
         Ok(m)
     }
@@ -859,7 +857,7 @@ impl Threads {
         let client = self.inner.pool.get().await?;
         let mut out = Vec::new();
         for h in handles {
-            match mate_by_handle(&**client, team, h).await {
+            match mate_by_handle(&*client, team, h).await {
                 Ok(m) => out.push(m),
                 Err(Error::NotFound(_)) => {}
                 Err(e) => return Err(e),
@@ -884,7 +882,7 @@ impl Threads {
                 let message = args["message"].as_str().unwrap_or("");
                 check_message(message)?;
                 let client = self.inner.pool.get().await?;
-                let m = mate_by_handle(&**client, thread.team_id, handle).await?;
+                let m = mate_by_handle(&*client, thread.team_id, handle).await?;
                 let chain = self.ask_chain(thread).await?;
                 if chain.contains(&m.id) {
                     return Err(Error::Conflict(format!(
@@ -912,9 +910,9 @@ impl Threads {
                 drop(client);
                 let mut client = self.inner.pool.get().await?;
                 let tx = client.transaction().await?;
-                super::lock(&*tx, thread.id).await?;
+                super::lock(&tx, thread.id).await?;
                 let id = insert_ask(
-                    &*tx,
+                    &tx,
                     m.id,
                     thread.started_by,
                     message,
@@ -1071,7 +1069,7 @@ const ASK_WAIT: std::time::Duration = std::time::Duration::from_secs(600);
 const MAX_CHAIN: usize = 4;
 
 async fn insert_ask(
-    client: &impl tokio_postgres::GenericClient,
+    client: &impl crate::db::GenericClient,
     mate: Uuid,
     asked_by: Uuid,
     message: &str,
@@ -1090,7 +1088,7 @@ async fn insert_ask(
 }
 
 /// What a teammate's thread is told about the thread an ask came from.
-async fn source_context(client: &impl tokio_postgres::GenericClient, ask: i64) -> Result<String> {
+async fn source_context(client: &impl crate::db::GenericClient, ask: i64) -> Result<String> {
     let Some(row) = client
         .query_opt(
             "SELECT a.via, t.title,
@@ -1221,10 +1219,7 @@ struct Claimed {
 /// What a teammate's thread is told about itself as it starts (TM-D3,
 /// TM-D4): its brief, its last threads and the open tasks on its machine.
 /// Built from Hearth's records only, so it never drifts.
-pub(super) async fn preamble(
-    client: &impl tokio_postgres::GenericClient,
-    m: &Mate,
-) -> Result<String> {
+pub(super) async fn preamble(client: &impl crate::db::GenericClient, m: &Mate) -> Result<String> {
     let mut out = format!(
         "You are @{} ({}), a long-lived teammate. This machine is your home: what you left on it \
          is still here.\n\nYour brief:\n{}\n\nWhere you left off.\nYour recent threads, newest first:",
@@ -1394,7 +1389,7 @@ fn ask_row(r: &tokio_postgres::Row) -> Value {
     })
 }
 
-async fn ask_json(client: &impl tokio_postgres::GenericClient, id: i64) -> Result<Value> {
+async fn ask_json(client: &impl crate::db::GenericClient, id: i64) -> Result<Value> {
     Ok(ask_row(
         &client
             .query_one(&format!("{ASKS} WHERE a.id = $1"), &[&id])
@@ -1403,7 +1398,7 @@ async fn ask_json(client: &impl tokio_postgres::GenericClient, id: i64) -> Resul
 }
 
 /// What a list shows: who it is, where it lives, what it is doing.
-async fn summary(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Result<Value> {
+async fn summary(client: &impl crate::db::GenericClient, id: Uuid) -> Result<Value> {
     let r = client
         .query_one(
             &format!(
@@ -1448,7 +1443,7 @@ async fn summary(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Resul
 }
 
 /// A teammate's page: the summary, its definition, its asks and its work.
-async fn detail(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Result<Value> {
+async fn detail(client: &impl crate::db::GenericClient, id: Uuid) -> Result<Value> {
     let mut out = summary(client, id).await?;
     let r = client
         .query_one(

@@ -7,6 +7,11 @@
 //! ([`auth`], [`oidc`]) and use the HTTP API ([`http`]); root on the host
 //! uses the local admin CLI.
 
+// Queries go through `db::GenericClient`, which prepares each statement once
+// per connection; `clippy.toml` lists the methods that prepare it again on
+// every call. Tests and the binary may still use them (Cargo.toml).
+#![deny(clippy::disallowed_methods)]
+
 /// The build this binary was compiled from: `HEARTH_BUILD` at compile time
 /// (`scripts/lima-dev.sh` sets the git commit; other builds should set it
 /// too), or `unknown`. A host whose build differs is shown on the

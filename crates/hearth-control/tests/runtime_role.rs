@@ -7,7 +7,7 @@ mod common;
 use common::TestDb;
 use hearth_control::db::{self, RUNTIME_ROLE};
 
-async fn as_runtime(db: &TestDb) -> tokio_postgres::Client {
+async fn as_runtime(db: &TestDb) -> deadpool_postgres::ClientWrapper {
     let client = db.connect().await;
     let exists = client
         .query_opt(
@@ -229,7 +229,7 @@ async fn grants_cover_every_table_and_follow_new_append_only_guards() {
         )
         .await
         .unwrap();
-    assert!(db::apply_runtime_grants(&owner).await.unwrap());
+    assert!(db::apply_runtime_grants(&*owner).await.unwrap());
     let rights: (bool, bool, bool) = {
         let row = owner
             .query_one(

@@ -85,7 +85,7 @@ impl Threads {
         };
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        lock(&*tx, thread.id).await?;
+        lock(&tx, thread.id).await?;
         let owns: bool = tx.query_one(
             "SELECT lease_owner = $2 AND lease_expires_at > clock_timestamp() AND EXISTS (
                SELECT 1 FROM thread_tool_calls WHERE thread_id = $1 AND call_id = $3 AND tool = 'todo' AND state = 'running')
@@ -105,7 +105,7 @@ impl Threads {
             }
         }
         let event = insert_event(
-            &*tx,
+            &tx,
             thread.id,
             &Principal::System,
             "todo.updated",

@@ -67,7 +67,7 @@ a backend groups and charts them without Hearth-specific setup.
 | Verify | `hearth.verify` | the run | the thread's verify command |
 | Host RPC | `host_rpc <op>` | whatever called the host | `rpc.method`, `server.address` (the host's name) |
 | Background tick | `tick <loop>` | none | one per tick of the heartbeat, recovery, metering, usage sampling, idle sweep, routines, teammates, loops, evals and redaction loops |
-| Database query | `SELECT threads`, `INSERT thread_events`, `BEGIN` | the span that checked its connection out of the pool | `db.system.name`, `db.operation.name`, `db.collection.name`, `db.query.summary`, `db.query.text` (parameters stay `$1`), `db.response.returned_rows`, `db.namespace`, `server.address`; `hearth.db.prepared` when the span includes a separate prepare round trip; on error `db.response.status_code` and `error.type` (the SQLSTATE) |
+| Database query | `SELECT threads`, `INSERT thread_events`, `BEGIN` | the span that checked its connection out of the pool | `db.system.name`, `db.operation.name`, `db.collection.name`, `db.query.summary`, `db.query.text` (parameters stay `$1`), `db.response.returned_rows`, `db.namespace`, `server.address`; `hearth.db.connection` (the pooled connection's number in this process); `hearth.db.prepared` when the span includes a separate prepare round trip; on error `db.response.status_code` and `error.type` (the SQLSTATE) |
 
 Spans made from `tracing` also carry `code.file.path`, `code.line.number`,
 `busy_ns` and `idle_ns` (time spent running versus waiting).
@@ -102,9 +102,12 @@ What to look for, in any backend or in exported JSON:
   a list is an N+1 or a whole-history reload: look for the same
   `db.query.summary` repeated, or one query whose `db.response.returned_rows`
   grows from run to run.
-- **`hearth.db.prepared = true` on a hot statement.** Each such query paid an
-  extra round trip to prepare a statement it may have prepared before.
-  `prepare_cached` keeps it on the connection.
+- **`hearth.db.prepared = true` twice for one statement on one
+  `hearth.db.connection`.** Queries through `db::GenericClient` prepare a
+  statement once per connection and keep it, so `hearth.db.prepared` marks a
+  connection's first run of each statement. A second one on the same
+  connection is a query that bypassed the cache and paid an extra round trip;
+  in the library, clippy refuses those (`clippy.toml`).
 - **Slow model calls.** Compare `hearth.gen_ai.first_delta_ms` (waiting for the
   provider) with the span's whole duration (generating), and
   `gen_ai.usage.input_tokens` against `gen_ai.usage.cache_read.input_tokens`

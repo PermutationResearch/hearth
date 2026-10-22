@@ -6,8 +6,8 @@ impl GatewayAccounting {
     pub async fn finalization(&self, reservation: &Reservation) -> Result<Option<Finalization>> {
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        locked_reservation(&*tx, reservation, &self.owner).await?;
-        let result = super::finalization(&*tx, reservation.id)
+        locked_reservation(&tx, reservation, &self.owner).await?;
+        let result = super::finalization(&tx, reservation.id)
             .await?
             .as_ref()
             .map(result_from_row)

@@ -1,4 +1,5 @@
 //! Explicit session ingress: root evidence, durable replay fence, JWT scope, then accounting.
+use crate::db::GenericClient;
 use crate::{
     Error, Result,
     gateway_accounting::GatewayAccounting,

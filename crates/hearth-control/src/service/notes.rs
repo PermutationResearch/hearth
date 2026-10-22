@@ -49,9 +49,9 @@ impl<R: HostRpc> Control<R> {
             .require_quietly(who, Action::ManageNotes, scope(team))
             .await?;
         let client = self.pool.get().await?;
-        let mut view = notes::listing(&**client, Kind::Team, team.id).await?;
+        let mut view = notes::listing(&*client, Kind::Team, team.id).await?;
         view["proposals"] = json!(if decides {
-            notes::proposals(&**client, Kind::Team, team.id).await?
+            notes::proposals(&*client, Kind::Team, team.id).await?
         } else {
             Vec::new()
         });
@@ -72,9 +72,9 @@ impl<R: HostRpc> Control<R> {
         self.require(who, Action::ManageNotes, scope(&team)).await?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        let id = notes::add(&*tx, Kind::Team, team.id, &text, who.user_id(), Some(check)).await?;
+        let id = notes::add(&tx, Kind::Team, team.id, &text, who.user_id(), Some(check)).await?;
         self.audit_in(
-            &*tx,
+            &tx,
             who,
             Action::ManageNotes,
             Outcome::Ok,
@@ -92,9 +92,9 @@ impl<R: HostRpc> Control<R> {
         self.require(who, Action::ManageNotes, scope(&team)).await?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        notes::remove(&*tx, Kind::Team, team.id, id, who.user_id()).await?;
+        notes::remove(&tx, Kind::Team, team.id, id, who.user_id()).await?;
         self.audit_in(
-            &*tx,
+            &tx,
             who,
             Action::ManageNotes,
             Outcome::Ok,
@@ -122,18 +122,10 @@ impl<R: HostRpc> Control<R> {
         let op = verb(&decision);
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        let note = notes::decide(
-            &*tx,
-            Kind::Team,
-            team.id,
-            id,
-            decision,
-            who.user_id(),
-            check,
-        )
-        .await?;
+        let note =
+            notes::decide(&tx, Kind::Team, team.id, id, decision, who.user_id(), check).await?;
         self.audit_in(
-            &*tx,
+            &tx,
             who,
             Action::ManageNotes,
             Outcome::Ok,
@@ -153,8 +145,8 @@ impl<R: HostRpc> Control<R> {
 
     async fn my_view(&self, user: Uuid) -> Result<Value> {
         let client = self.pool.get().await?;
-        let mut view = notes::listing(&**client, Kind::Person, user).await?;
-        view["proposals"] = json!(notes::proposals(&**client, Kind::Person, user).await?);
+        let mut view = notes::listing(&*client, Kind::Person, user).await?;
+        view["proposals"] = json!(notes::proposals(&*client, Kind::Person, user).await?);
         Ok(view)
     }
 
@@ -164,9 +156,9 @@ impl<R: HostRpc> Control<R> {
         let text = notes::check_entry(text)?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        let id = notes::add(&*tx, Kind::Person, user, &text, Some(user), None).await?;
+        let id = notes::add(&tx, Kind::Person, user, &text, Some(user), None).await?;
         record(
-            &*tx,
+            &tx,
             who,
             json!({"op": "add", "note": id, "chars": text.chars().count()}),
         )
@@ -180,8 +172,8 @@ impl<R: HostRpc> Control<R> {
         let user = person(who)?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        notes::remove(&*tx, Kind::Person, user, id, Some(user)).await?;
-        record(&*tx, who, json!({"op": "remove", "note": id})).await?;
+        notes::remove(&tx, Kind::Person, user, id, Some(user)).await?;
+        record(&tx, who, json!({"op": "remove", "note": id})).await?;
         tx.commit().await?;
         Ok(())
     }
@@ -198,8 +190,8 @@ impl<R: HostRpc> Control<R> {
         let op = verb(&decision);
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        let note = notes::decide(&*tx, Kind::Person, user, id, decision, Some(user), None).await?;
-        record(&*tx, who, json!({"op": op, "proposal": id, "note": note})).await?;
+        let note = notes::decide(&tx, Kind::Person, user, id, decision, Some(user), None).await?;
+        record(&tx, who, json!({"op": op, "proposal": id, "note": note})).await?;
         tx.commit().await?;
         self.my_view(user).await
     }
@@ -207,7 +199,7 @@ impl<R: HostRpc> Control<R> {
 
 /// A person's own notes concern no team: audited under `notes.person`.
 async fn record(
-    client: &impl tokio_postgres::GenericClient,
+    client: &impl crate::db::GenericClient,
     who: &Principal,
     detail: Value,
 ) -> Result<()> {

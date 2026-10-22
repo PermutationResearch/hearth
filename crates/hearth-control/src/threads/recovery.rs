@@ -20,7 +20,7 @@ impl Threads {
             let owner = self.new_run_owner();
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
-            lock_ancestry(&*tx, id).await?;
+            lock_ancestry(&tx, id).await?;
             let Some(row) = tx.query_opt(
                 "UPDATE threads SET lease_owner = $2, lease_expires_at = clock_timestamp() + make_interval(secs => $3)
                   WHERE id = $1 AND state = 'running' AND lease_expires_at < clock_timestamp()
@@ -42,7 +42,7 @@ impl Threads {
             for call in abandoned {
                 if call.get::<_, String>("purpose") == "compress" {
                     published.push(insert_event(
-                        &*tx, id, &Principal::System, "context.compaction",
+                        &tx, id, &Principal::System, "context.compaction",
                         json!({
                             "state":"failed", "scope":"memory_part",
                             "model_call":call.get::<_, i64>("id"),
@@ -55,7 +55,7 @@ impl Threads {
             if !blocked {
                 published.push(
                     insert_event(
-                        &*tx,
+                        &tx,
                         id,
                         &Principal::System,
                         "turn.resumed",

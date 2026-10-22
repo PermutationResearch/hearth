@@ -291,9 +291,9 @@ impl Threads {
             .read_only(true)
             .start()
             .await?;
-        let expected = implied_entries(&*tx, id).await?;
-        let log = stored_log(&*tx, id).await?;
-        let redactions = Redactions::load(&*tx, id).await?;
+        let expected = implied_entries(&tx, id).await?;
+        let log = stored_log(&tx, id).await?;
+        let redactions = Redactions::load(&tx, id).await?;
         check.expected = expected.len();
         check.stored = log.len();
         for (row, want) in log.iter().zip(&expected) {
@@ -391,10 +391,10 @@ impl Threads {
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
         // Under the thread lock no turn appends meanwhile.
-        lock(&*tx, id).await?;
-        let expected = implied_entries(&*tx, id).await?;
-        let log = stored_log(&*tx, id).await?;
-        let redactions = Redactions::load(&*tx, id).await?;
+        lock(&tx, id).await?;
+        let expected = implied_entries(&tx, id).await?;
+        let log = stored_log(&tx, id).await?;
+        let redactions = Redactions::load(&tx, id).await?;
         if log.len() > expected.len()
             || log
                 .iter()

@@ -1,0 +1,25 @@
+# tokio-postgres prepares SQL passed as text again on every call: a round trip
+# of its own before each query. hearth-control queries through
+# `db::GenericClient`, which prepares a statement once per connection and
+# keeps it (docs/verification/query-cache-2026-10-22). Denied in the
+# hearth-control library only (its lib.rs and Cargo.toml).
+disallowed-methods = [
+    { path = "tokio_postgres::Client::execute", reason = "prepares on every call; use hearth_control::db::GenericClient" },
+    { path = "tokio_postgres::Client::execute_raw", reason = "prepares on every call; use hearth_control::db::GenericClient" },
+    { path = "tokio_postgres::Client::query", reason = "prepares on every call; use hearth_control::db::GenericClient" },
+    { path = "tokio_postgres::Client::query_one", reason = "prepares on every call; use hearth_control::db::GenericClient" },
+    { path = "tokio_postgres::Client::query_opt", reason = "prepares on every call; use hearth_control::db::GenericClient" },
+    { path = "tokio_postgres::Client::query_raw", reason = "prepares on every call; use hearth_control::db::GenericClient" },
+    { path = "tokio_postgres::Client::prepare", reason = "not kept; use prepare_cached or hearth_control::db::GenericClient" },
+    { path = "tokio_postgres::Transaction::execute", reason = "prepares on every call; use hearth_control::db::GenericClient" },
+    { path = "tokio_postgres::Transaction::execute_raw", reason = "prepares on every call; use hearth_control::db::GenericClient" },
+    { path = "tokio_postgres::Transaction::query", reason = "prepares on every call; use hearth_control::db::GenericClient" },
+    { path = "tokio_postgres::Transaction::query_one", reason = "prepares on every call; use hearth_control::db::GenericClient" },
+    { path = "tokio_postgres::Transaction::query_opt", reason = "prepares on every call; use hearth_control::db::GenericClient" },
+    { path = "tokio_postgres::Transaction::query_raw", reason = "prepares on every call; use hearth_control::db::GenericClient" },
+    { path = "tokio_postgres::Transaction::prepare", reason = "not kept; use prepare_cached or hearth_control::db::GenericClient" },
+    { path = "tokio_postgres::GenericClient::execute", reason = "prepares on every call; use hearth_control::db::GenericClient" },
+    { path = "tokio_postgres::GenericClient::query", reason = "prepares on every call; use hearth_control::db::GenericClient" },
+    { path = "tokio_postgres::GenericClient::query_one", reason = "prepares on every call; use hearth_control::db::GenericClient" },
+    { path = "tokio_postgres::GenericClient::query_opt", reason = "prepares on every call; use hearth_control::db::GenericClient" },
+]

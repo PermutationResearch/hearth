@@ -140,7 +140,7 @@ struct Event {
 /// fence, the transaction holds it from its start, or writes nothing
 /// (`fenced`).
 pub(crate) async fn redact_chain(
-    client: &mut tokio_postgres::Client,
+    client: &mut deadpool_postgres::ClientWrapper,
     profile: Uuid,
     matcher: &Matcher,
     run: Uuid,

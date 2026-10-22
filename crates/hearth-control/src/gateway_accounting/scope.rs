@@ -1,8 +1,8 @@
 //! Shared transaction boundary for accounting and verified JWT admission.
 use super::*;
+use crate::db::GenericClient;
 use crate::{people, threads::SessionScope};
 use hearth_provider_registry::ProviderBinding;
-use tokio_postgres::GenericClient;
 
 pub(super) async fn lock_threads(client: &impl GenericClient, thread: Uuid) -> Result<()> {
     client.query("WITH RECURSIVE chain AS (
@@ -37,14 +37,14 @@ impl GatewayAccounting {
     ) -> Result<AccountingScope> {
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        let scope = self.authorize_scope_in(&*tx, lease, ingress).await?;
+        let scope = self.authorize_scope_in(&tx, lease, ingress).await?;
         tx.commit().await?;
         Ok(scope)
     }
     pub async fn revalidate_scope(&self, scope: &AccountingScope) -> Result<()> {
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        self.revalidate_in(&*tx, scope).await?;
+        self.revalidate_in(&tx, scope).await?;
         tx.commit().await?;
         Ok(())
     }

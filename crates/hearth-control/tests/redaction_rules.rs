@@ -201,7 +201,7 @@ fn a_rule_that_cannot_apply_is_never_compiled() {
 }
 
 /// A database with every migration and the built-in rule set installed.
-async fn installed() -> (TestDb, tokio_postgres::Client) {
+async fn installed() -> (TestDb, deadpool_postgres::ClientWrapper) {
     let db = TestDb::new().await;
     let mut client = db.connect().await;
     assert!(

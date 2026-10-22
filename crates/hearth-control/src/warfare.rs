@@ -9,6 +9,7 @@ use tokio::process::Command;
 use uuid::Uuid;
 
 use crate::audit::{self, Event, Outcome};
+use crate::db::GenericClient;
 use crate::hostrpc::HostRpc;
 use crate::principal::Principal;
 use crate::secret::random_token;
@@ -98,7 +99,7 @@ impl<R: HostRpc> Control<R> {
         }
         if inserted == 1 {
             audit::record(
-                &*tx,
+                &tx,
                 Event {
                     actor: who,
                     action: "warfare.key.register",
@@ -127,7 +128,7 @@ impl<R: HostRpc> Control<R> {
             )
             .await?;
             audit::record(
-                &*tx,
+                &tx,
                 Event {
                     actor: who,
                     action: "warfare.key.revoke",

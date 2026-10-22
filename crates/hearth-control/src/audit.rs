@@ -1,8 +1,8 @@
 use serde_json::Value;
-use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
 use crate::Result;
+use crate::db::GenericClient;
 use crate::principal::Principal;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

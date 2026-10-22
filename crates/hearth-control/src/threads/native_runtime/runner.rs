@@ -75,12 +75,8 @@ impl Threads {
         }
         // Existing Hearth memory supplies continuity; native checkpoints and
         // adapter-specific load remain unsupported in this bounded profile.
-        let mut tree = memory::load(
-            &**self.inner.pool.get().await?,
-            thread.id,
-            self.inner.limits,
-        )
-        .await?;
+        let mut tree =
+            memory::load(&*self.inner.pool.get().await?, thread.id, self.inner.limits).await?;
         if let Some(ending) = self
             .summarize(thread, thread.started_by, &mut tree, cancelled)
             .await?
@@ -326,7 +322,7 @@ impl Threads {
         cancelled: &watch::Receiver<Option<Principal>>,
         reason: &str,
     ) -> Result<Ending> {
-        let by = requested_cancel(&**self.inner.pool.get().await?, thread.id)
+        let by = requested_cancel(&*self.inner.pool.get().await?, thread.id)
             .await?
             .or_else(|| cancelled.borrow().clone());
         Ok(if by.is_some() {
@@ -361,7 +357,7 @@ impl Threads {
         {
             let mut c = self.inner.pool.get().await?;
             let tx = c.transaction().await?;
-            lock(&*tx, thread.id).await?;
+            lock(&tx, thread.id).await?;
             tx.commit().await?;
         }
         let ticket = access.open(&thread.starter(), &team, &machine).await?;
@@ -383,7 +379,7 @@ impl Threads {
             }
             let mut c = self.inner.pool.get().await?;
             let tx = c.transaction().await?;
-            lock(&*tx, thread.id).await?;
+            lock(&tx, thread.id).await?;
             tx.commit().await?;
             Ok(SshTarget {
                 addr: ticket.guest_addr,
@@ -459,8 +455,8 @@ impl Threads {
         }
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        lock(&*tx, thread.id).await?;
-        let requested = requested_cancel(&*tx, thread.id).await?;
+        lock(&tx, thread.id).await?;
+        let requested = requested_cancel(&tx, thread.id).await?;
         tx.commit().await?;
         if requested.is_some() {
             return Ok(Some(Ending::Cancelled(requested)));

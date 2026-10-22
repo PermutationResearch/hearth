@@ -33,7 +33,7 @@ impl<R: HostRpc> Control<R> {
             .require_quietly(who, Action::ManageSkills, scope(&team))
             .await?;
         let client = self.pool.get().await?;
-        let mut view = skills::listing(&**client, team.id).await?;
+        let mut view = skills::listing(&*client, team.id).await?;
         view["can_manage"] = json!(manages);
         Ok(view)
     }
@@ -50,9 +50,9 @@ impl<R: HostRpc> Control<R> {
         self.require(who, Action::DraftSkill, scope(&team)).await?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        let (id, version) = skills::create_draft(&*tx, team.id, who.user_id(), &draft).await?;
+        let (id, version) = skills::create_draft(&tx, team.id, who.user_id(), &draft).await?;
         self.audit_in(
-            &*tx,
+            &tx,
             who,
             Action::DraftSkill,
             Outcome::Ok,
@@ -85,17 +85,9 @@ impl<R: HostRpc> Control<R> {
             .await?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        skills::publish(
-            &*tx,
-            team.id,
-            id,
-            check.run,
-            &check.candidate,
-            who.user_id(),
-        )
-        .await?;
+        skills::publish(&tx, team.id, id, check.run, &check.candidate, who.user_id()).await?;
         self.audit_in(
-            &*tx,
+            &tx,
             who,
             Action::ManageSkills,
             Outcome::Ok,
@@ -114,9 +106,9 @@ impl<R: HostRpc> Control<R> {
             .await?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        skills::retire(&*tx, team.id, id, who.user_id()).await?;
+        skills::retire(&tx, team.id, id, who.user_id()).await?;
         self.audit_in(
-            &*tx,
+            &tx,
             who,
             Action::ManageSkills,
             Outcome::Ok,

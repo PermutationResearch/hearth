@@ -33,8 +33,8 @@ impl ProviderSessions {
         }
         let mut c = self.pool.get().await?;
         let tx = c.transaction().await?;
-        self.recheck(&*tx, lease).await?;
-        let row = self.session_row(&*tx, lease).await?;
+        self.recheck(&tx, lease).await?;
+        let row = self.session_row(&tx, lease).await?;
         let snapshot =
             ProviderBinding::decode(&row.get::<_, Value>("binding_snapshot").to_string())
                 .map_err(|_| Error::Conflict("native binding snapshot is invalid".into()))?;
@@ -68,7 +68,7 @@ impl ProviderSessions {
             return Ok(());
         }
         tx.execute("INSERT INTO provider_runtime_launches(session_id,machine_boot_id,root_key_sha256,binding_digest,guest_binding) VALUES($1,$2,$3,$4,$5)",&[&s.session,&boot,&key_sha256,&s.binding_digest,&value]).await?;
-        let event=insert_event(&*tx,s.thread,&Principal::System,"provider.session.launch_recorded",json!({"session":s.session,"run":s.run,"epoch":s.epoch,"boot_id":boot,"binding_digest":s.binding_digest,"artifact":binding.artifact})).await?;
+        let event=insert_event(&tx,s.thread,&Principal::System,"provider.session.launch_recorded",json!({"session":s.session,"run":s.run,"epoch":s.epoch,"boot_id":boot,"binding_digest":s.binding_digest,"artifact":binding.artifact})).await?;
         tx.commit().await?;
         if let Some(p) = publisher {
             p.publish(s.thread, Live::Event(event));
@@ -87,20 +87,20 @@ impl ProviderSessions {
         }
         let mut c = self.pool.get().await?;
         let tx = c.transaction().await?;
-        lock(&*tx, thread).await?;
+        lock(&tx, thread).await?;
         let row=tx.query_opt("SELECT * FROM provider_runtime_sessions WHERE thread_id=$1 ORDER BY epoch DESC LIMIT 1 FOR UPDATE",&[&thread]).await?.ok_or_else(||Error::NotFound("provider session is not recorded".into()))?;
         let scope = scope_from_row(&row);
-        self.require_reconciliation_owner(&*tx, &scope).await?;
+        self.require_reconciliation_owner(&tx, &scope).await?;
         let mut state: String = row.get("state");
-        let launch = recorded_launch(&*tx, scope.session).await?;
+        let launch = recorded_launch(&tx, scope.session).await?;
         let mut events = Vec::new();
         if state == "active" {
             tx.execute("UPDATE provider_runtime_sessions SET state='cleanup_uncertain',interrupted_reason=$2,updated_at=clock_timestamp() WHERE id=$1",&[&scope.session,&reason]).await?;
             state = "cleanup_uncertain".into();
-            events.push(insert_event(&*tx,thread,&Principal::System,"provider.session.recovery_requested",json!({"session":scope.session,"run":scope.run,"epoch":scope.epoch,"reason":reason,"cleanup":"uncertain"})).await?);
+            events.push(insert_event(&tx,thread,&Principal::System,"provider.session.recovery_requested",json!({"session":scope.session,"run":scope.run,"epoch":scope.epoch,"reason":reason,"cleanup":"uncertain"})).await?);
         }
         if state != "stopped" {
-            events.extend(super::permissions::invalidate_permissions(&*tx, &scope, reason).await?);
+            events.extend(super::permissions::invalidate_permissions(&tx, &scope, reason).await?);
         }
         tx.commit().await?;
         if let Some(p) = publisher {
@@ -136,11 +136,11 @@ impl ProviderSessions {
         }
         let mut c = self.pool.get().await?;
         let tx = c.transaction().await?;
-        lock(&*tx, binding.thread).await?;
+        lock(&tx, binding.thread).await?;
         let row=tx.query_opt("SELECT * FROM provider_runtime_sessions WHERE thread_id=$1 AND run_id=$2 AND epoch=$3 FOR UPDATE",&[&binding.thread,&binding.run,&(binding.epoch as i64)]).await?.ok_or_else(||Error::Conflict("root cleanup has no matching recorded session".into()))?;
         let scope = scope_from_row(&row);
-        self.require_reconciliation_owner(&*tx, &scope).await?;
-        let launch = recorded_launch(&*tx, scope.session)
+        self.require_reconciliation_owner(&tx, &scope).await?;
+        let launch = recorded_launch(&tx, scope.session)
             .await?
             .ok_or_else(|| Error::Conflict("root cleanup has no pinned launch identity".into()))?;
         if launch.binding != *binding
@@ -157,10 +157,10 @@ impl ProviderSessions {
         }
         tx.execute("INSERT INTO provider_runtime_cleanup_receipts(session_id,machine_boot_id,receipt_digest,receipt,report) VALUES($1,$2,$3,$4,$5)",&[&scope.session,&verified.machine_boot_id(),&verified.receipt_digest(),&verified.receipt_bytes(),&serde_json::to_value(report)?]).await?;
         let mut events =
-            super::permissions::invalidate_permissions(&*tx, &scope, "root cleanup verified")
+            super::permissions::invalidate_permissions(&tx, &scope, "root cleanup verified")
                 .await?;
         tx.execute("UPDATE provider_runtime_sessions SET state='stopped',interrupted_reason=coalesce(interrupted_reason,'root cleanup verified'),updated_at=clock_timestamp() WHERE id=$1",&[&scope.session]).await?;
-        events.push(insert_event(&*tx,scope.thread,&Principal::System,"provider.session.stopped",json!({"session":scope.session,"run":scope.run,"epoch":scope.epoch,"cleanup":"verified","receipt_digest":verified.receipt_digest(),"boot_id":verified.machine_boot_id()})).await?);
+        events.push(insert_event(&tx,scope.thread,&Principal::System,"provider.session.stopped",json!({"session":scope.session,"run":scope.run,"epoch":scope.epoch,"cleanup":"verified","receipt_digest":verified.receipt_digest(),"boot_id":verified.machine_boot_id()})).await?);
         tx.commit().await?;
         if let Some(p) = publisher {
             for event in events {

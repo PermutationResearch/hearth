@@ -6,10 +6,10 @@
 //! (the rule in [`crate::authz`]); `hearth-host` writes them into the disk at
 //! every start. A certificate's principal names one person on one machine.
 
-use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
 use crate::Result;
+use crate::db::GenericClient;
 
 /// Kept equal to `hearth_host::host::accounts::RESERVED` (a test checks).
 pub const RESERVED: &[&str] = &[

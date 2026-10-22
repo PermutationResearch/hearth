@@ -446,16 +446,16 @@ async fn logins_are_assigned_once_unique_and_never_change() {
     let other_alice = insert_user(&w.db.pool, "alice@elsewhere.test").await;
     let root_user = insert_user(&w.db.pool, "root@test").await;
     let client = w.db.pool.get().await.unwrap();
-    let (a, ua) = people::identity(&**client, w.alice.user_id().unwrap())
+    let (a, ua) = people::identity(&*client, w.alice.user_id().unwrap())
         .await
         .unwrap();
-    let (b, ub) = people::identity(&**client, other_alice).await.unwrap();
-    let (r, _) = people::identity(&**client, root_user).await.unwrap();
+    let (b, ub) = people::identity(&*client, other_alice).await.unwrap();
+    let (r, _) = people::identity(&*client, root_user).await.unwrap();
     assert_eq!((a.as_str(), b.as_str()), ("alice", "alice2"));
     assert_ne!(ua, ub);
     assert!(r.starts_with('u') && r != "root", "{r}");
     assert_eq!(
-        people::identity(&**client, other_alice).await.unwrap(),
+        people::identity(&*client, other_alice).await.unwrap(),
         (b.clone(), ub)
     );
     assert_eq!(
@@ -493,7 +493,7 @@ async fn a_login_lost_to_a_concurrent_request_moves_on_to_the_next_name() {
     let pool = w.db.pool.clone();
     let racing = tokio::spawn(async move {
         let client = pool.get().await.unwrap();
-        people::identity(&**client, second).await
+        people::identity(&*client, second).await
     });
 
     // Its UPDATE waits on the unique index until the claim commits; then the
@@ -524,7 +524,7 @@ async fn a_login_lost_to_a_concurrent_request_moves_on_to_the_next_name() {
 
     let (login, _) = racing.await.unwrap().expect("a lost name is not an error");
     assert_eq!(login, "racer2");
-    let first_login = people::identity(&**w.db.pool.get().await.unwrap(), first)
+    let first_login = people::identity(&*w.db.pool.get().await.unwrap(), first)
         .await
         .unwrap()
         .0;

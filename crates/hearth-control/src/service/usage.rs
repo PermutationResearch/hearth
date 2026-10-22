@@ -13,6 +13,7 @@ use uuid::Uuid;
 
 use super::Control;
 use crate::Result;
+use crate::db::GenericClient;
 use crate::hostrpc::HostRpc;
 use crate::principal::Principal;
 use crate::registry;
@@ -136,7 +137,7 @@ impl<R: HostRpc> Control<R> {
         let mut sampled = Sampled::default();
         for id in claimed {
             let client = self.pool.get().await?;
-            let Some(host) = registry::host_by_id(&**client, id).await? else {
+            let Some(host) = registry::host_by_id(&*client, id).await? else {
                 continue;
             };
             drop(client);

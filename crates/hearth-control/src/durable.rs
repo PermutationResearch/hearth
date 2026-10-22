@@ -21,6 +21,7 @@ use uuid::Uuid;
 
 use crate::audit::Outcome;
 use crate::authz::Action;
+use crate::db::GenericClient;
 use crate::hostrpc::HostRpc;
 use crate::principal::Principal;
 use crate::service::Control;
@@ -201,7 +202,7 @@ pub async fn record<R: HostRpc>(
     })?;
     control
         .audit_in(
-            &*tx,
+            &tx,
             who,
             Action::Ssh,
             Outcome::Ok,

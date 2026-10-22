@@ -48,9 +48,9 @@ impl Threads {
     ) -> Result<()> {
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        lock(&*tx, id).await?;
-        require_lease(&*tx, id, &self.run_owner()).await?;
-        let event = insert_event(&*tx, id, &Principal::System, kind, payload).await?;
+        lock(&tx, id).await?;
+        require_lease(&tx, id, &self.run_owner()).await?;
+        let event = insert_event(&tx, id, &Principal::System, kind, payload).await?;
         tx.commit().await?;
         self.publish(id, Live::Event(event));
         Ok(())

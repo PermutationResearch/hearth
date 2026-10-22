@@ -273,7 +273,7 @@ impl Threads {
         {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
-            lock(&*tx, thread_id).await?;
+            lock(&tx, thread_id).await?;
             let state: String = tx
                 .query_one("SELECT state FROM threads WHERE id = $1", &[&thread_id])
                 .await?

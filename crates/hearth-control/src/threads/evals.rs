@@ -513,7 +513,7 @@ impl Threads {
         if created == 0 {
             return Err(Error::Conflict(format!("eval suite {name} exists")));
         }
-        suite_view(&**client, id).await
+        suite_view(&*client, id).await
     }
 
     /// The team's suites.
@@ -536,7 +536,7 @@ impl Threads {
             .collect();
         let mut out = Vec::new();
         for id in ids {
-            out.push(suite_view(&**client, id).await?);
+            out.push(suite_view(&*client, id).await?);
         }
         Ok(out)
     }
@@ -574,9 +574,9 @@ impl Threads {
             ));
         }
         let mut client = self.inner.pool.get().await?;
-        let root = chain_root(&**client, case.thread).await?;
+        let root = chain_root(&*client, case.thread).await?;
         let tx = client.transaction().await?;
-        let row = suite_row(&*tx, team.id, suite, true).await?;
+        let row = suite_row(&tx, team.id, suite, true).await?;
         let split = eval::split_for(&row.salt, root);
         let grader =
             serde_json::to_value(&case.grader).map_err(|e| Error::Internal(e.to_string()))?;
@@ -613,7 +613,7 @@ impl Threads {
         )
         .await?;
         tx.commit().await?;
-        suite_view(&**client, row.id).await
+        suite_view(&*client, row.id).await
     }
 
     /// The suite's dev cases whose threads the caller may view. Held-out
@@ -627,7 +627,7 @@ impl Threads {
     ) -> Result<DevCases> {
         let team = control.team_for(who, team, Action::ViewTeam).await?;
         let client = self.inner.pool.get().await?;
-        let row = suite_row(&**client, team.id, suite, false).await?;
+        let row = suite_row(&*client, team.id, suite, false).await?;
         let rows = client
             .query(
                 &format!(
@@ -650,7 +650,7 @@ impl Threads {
             }
         }
         let client = self.inner.pool.get().await?;
-        let view = suite_view(&**client, row.id).await?;
+        let view = suite_view(&*client, row.id).await?;
         Ok(DevCases {
             version: view.version,
             cases,
@@ -671,7 +671,7 @@ impl Threads {
         let team = control.team_for(who, team, Action::ViewTeam).await?;
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        let row = suite_row(&*tx, team.id, suite, true).await?;
+        let row = suite_row(&tx, team.id, suite, true).await?;
         let missing = || Error::NotFound(format!("no case {name} in suite {suite}"));
         let thread: Uuid = tx
             .query_opt(
@@ -701,7 +701,7 @@ impl Threads {
         )
         .await?;
         tx.commit().await?;
-        suite_view(&**client, row.id).await
+        suite_view(&*client, row.id).await
     }
 
     /// Start a run of every case of the suite. Each case is rebuilt as the
@@ -762,7 +762,7 @@ impl Threads {
             ));
         }
         let client = self.inner.pool.get().await?;
-        let row = suite_row(&**client, team_row.id, suite, false).await?;
+        let row = suite_row(&*client, team_row.id, suite, false).await?;
         let cases = client
             .query(
                 &format!(
@@ -904,7 +904,7 @@ impl Threads {
         };
         let tools = tools::definitions(&self.specs());
         let client = self.inner.pool.get().await?;
-        let row = suite_row(&**client, team.id, suite, false).await?;
+        let row = suite_row(&*client, team.id, suite, false).await?;
         let cases = client
             .query(
                 &format!(
@@ -1098,7 +1098,7 @@ impl Threads {
             let call = {
                 let client = self.inner.pool.get().await?;
                 ledger::start(
-                    &**client,
+                    &*client,
                     CallFor {
                         thread: thread.id,
                         team: thread.team_id,
@@ -1124,7 +1124,7 @@ impl Threads {
                     ) =>
                 {
                     ledger::finish(
-                        &**client,
+                        &*client,
                         call,
                         ledger::Outcome::Ok,
                         Some(&reply.usage),
@@ -1135,7 +1135,7 @@ impl Threads {
                 }
                 Ok(reply) => {
                     ledger::finish(
-                        &**client,
+                        &*client,
                         call,
                         ledger::Outcome::Error,
                         Some(&reply.usage),
@@ -1145,7 +1145,7 @@ impl Threads {
                 }
                 Err(error) => {
                     ledger::finish(
-                        &**client,
+                        &*client,
                         call,
                         ledger::Outcome::Error,
                         None,
@@ -1189,7 +1189,7 @@ impl Threads {
             return Ok(Some(skill.body.clone()));
         }
         let client = self.inner.pool.get().await?;
-        crate::skills::thread_body(&**client, thread.id, name).await
+        crate::skills::thread_body(&*client, thread.id, name).await
     }
 
     async fn advance_eval_run<R: HostRpc>(
@@ -1466,7 +1466,7 @@ impl Threads {
         // Only those who may publish ask: a member is refused before the gate.
         let team_row = control.team_for(who, team, Action::ManageSkills).await?;
         let client = self.inner.pool.get().await?;
-        let (draft, state) = crate::skills::version(&**client, team_row.id, id).await?;
+        let (draft, state) = crate::skills::version(&*client, team_row.id, id).await?;
         if state != "draft" {
             return Err(Error::Conflict(format!(
                 "only a draft is published; this version is {state}"

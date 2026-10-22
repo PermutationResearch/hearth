@@ -96,19 +96,19 @@ impl Threads {
             let (mut tree, mut version, build) = {
                 let mut client = self.inner.pool.get().await?;
                 let tx = client.transaction().await?;
-                lock(&*tx, id).await?;
-                if !idle(&*tx, id).await? {
+                lock(&tx, id).await?;
+                if !idle(&tx, id).await? {
                     return Ok(CompactionEnd::Stopped);
                 }
-                let mut tree = memory::load(&*tx, id, self.inner.limits).await?;
+                let mut tree = memory::load(&tx, id, self.inner.limits).await?;
                 let plan = tree.plan(4, &Default::default());
                 for resolved in &plan.verbatim {
-                    memory::save_node(&*tx, id, &tree, resolved, None).await?;
+                    memory::save_node(&tx, id, &tree, resolved, None).await?;
                 }
                 if !plan.verbatim.is_empty() {
-                    memory::save_view(&*tx, id, &tree).await?;
+                    memory::save_view(&tx, id, &tree).await?;
                 }
-                let version = memory_version(&*tx, id).await?;
+                let version = memory_version(&tx, id).await?;
                 tx.commit().await?;
                 let needed = tree.pending() > 0 || tree.view_target().is_some();
                 if plan.build.is_empty() || !needed {
@@ -127,12 +127,12 @@ impl Threads {
                 let call = {
                     let mut client = self.inner.pool.get().await?;
                     let tx = client.transaction().await?;
-                    lock(&*tx, id).await?;
-                    if !idle(&*tx, id).await? || memory_version(&*tx, id).await? != version {
+                    lock(&tx, id).await?;
+                    if !idle(&tx, id).await? || memory_version(&tx, id).await? != version {
                         return Ok(CompactionEnd::Superseded);
                     }
                     let call = ledger::start(
-                        &*tx,
+                        &tx,
                         CallFor {
                             thread: id,
                             team: thread.team_id,
@@ -145,7 +145,7 @@ impl Threads {
                     )
                     .await?;
                     let event = insert_event(
-                        &*tx,
+                        &tx,
                         id,
                         &Principal::System,
                         "context.compaction",
@@ -164,14 +164,14 @@ impl Threads {
                     .await;
                 let mut client = self.inner.pool.get().await?;
                 let tx = client.transaction().await?;
-                lock(&*tx, id).await?;
+                lock(&tx, id).await?;
                 let reply = match reply {
                     Ok(reply) => reply,
                     Err(error) => {
-                        ledger::finish(&*tx, call, ledger::Outcome::Error, None, Some(&error))
+                        ledger::finish(&tx, call, ledger::Outcome::Error, None, Some(&error))
                             .await?;
                         let event = insert_event(
-                            &*tx,
+                            &tx,
                             id,
                             &Principal::System,
                             "context.compaction",
@@ -184,13 +184,13 @@ impl Threads {
                         return Ok(CompactionEnd::Failed);
                     }
                 };
-                ledger::finish(&*tx, call, ledger::Outcome::Ok, Some(&reply.usage), None).await?;
-                add_usage(&*tx, id, reply.usage.total_tokens).await?;
+                ledger::finish(&tx, call, ledger::Outcome::Ok, Some(&reply.usage), None).await?;
+                add_usage(&tx, id, reply.usage.total_tokens).await?;
                 // Stored only on the version it was planned from, while no
                 // turn runs: a turn that started meanwhile builds its own.
-                if !idle(&*tx, id).await? || memory_version(&*tx, id).await? != version {
+                if !idle(&tx, id).await? || memory_version(&tx, id).await? != version {
                     let event = insert_event(
-                        &*tx,
+                        &tx,
                         id,
                         &Principal::System,
                         "context.compaction",
@@ -204,10 +204,10 @@ impl Threads {
                 }
                 let (line, source) = tree.line_from_reply(part, &reply.text);
                 let resolved = tree.resolve(part, line, source);
-                memory::save_node(&*tx, id, &tree, &resolved, Some(call)).await?;
-                memory::save_view(&*tx, id, &tree).await?;
+                memory::save_node(&tx, id, &tree, &resolved, Some(call)).await?;
+                memory::save_view(&tx, id, &tree).await?;
                 let event = insert_event(
-                    &*tx,
+                    &tx,
                     id,
                     &Principal::System,
                     "context.compaction",
@@ -216,7 +216,7 @@ impl Threads {
                            "source_bytes": request.user.len()}),
                 )
                 .await?;
-                version = memory_version(&*tx, id).await?;
+                version = memory_version(&tx, id).await?;
                 tx.commit().await?;
                 self.publish(id, Live::Event(event));
             }
@@ -246,7 +246,7 @@ impl Threads {
         for row in calls {
             let (call, thread): (i64, Uuid) = (row.get(0), row.get(1));
             let tx = client.transaction().await?;
-            lock(&*tx, thread).await?;
+            lock(&tx, thread).await?;
             let finished = tx
                 .execute(
                     "UPDATE model_calls SET outcome = 'abandoned', finished_at = clock_timestamp(),
@@ -257,7 +257,7 @@ impl Threads {
                 .await?;
             if finished == 1 {
                 let event = insert_event(
-                    &*tx,
+                    &tx,
                     thread,
                     &Principal::System,
                     "context.compaction",

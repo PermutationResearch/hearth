@@ -8,9 +8,9 @@
 use std::collections::{HashMap, HashSet};
 
 use serde_json::{Value, json};
-use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
+use crate::db::GenericClient;
 use crate::{Error, Result};
 
 /// Thread states in which a claim holds: the thread is working, or waits

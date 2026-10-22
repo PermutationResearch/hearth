@@ -6,6 +6,11 @@ version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+# `clippy.toml`'s disallowed methods are denied in the library (lib.rs)
+# only: tests and the binary may query a connection directly.
+[lints.clippy]
+disallowed_methods = "allow"
+
 [features]
 synthetic-provider = ["hearth-provider-registry/synthetic"]
 

@@ -21,6 +21,7 @@ use std::collections::{HashMap, VecDeque};
 use std::future::Future;
 use std::io;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::task::{Context as TaskContext, Poll, ready};
 use std::time::SystemTime;
@@ -69,7 +70,7 @@ impl deadpool_postgres::Connect for Connect {
                 // this could not; that connection is then not read.
                 return plain(&config).await;
             };
-            let owner = Arc::new(Owner::default());
+            let owner = Arc::new(Owner::new());
             let tapped = Tapped {
                 socket,
                 exchanges: Exchanges::default(),
@@ -227,22 +228,33 @@ impl AsyncWrite for Tapped {
     }
 }
 
-/// The span a connection's queries belong to: that of its last checkout.
-#[derive(Default)]
-struct Owner(Mutex<Option<SpanContext>>);
+/// The span a connection's queries belong to (that of its last checkout),
+/// and the connection's number in this process (`hearth.db.connection`).
+struct Owner {
+    span: Mutex<Option<SpanContext>>,
+    connection: i64,
+}
 
 impl Owner {
+    fn new() -> Self {
+        static OPENED: AtomicI64 = AtomicI64::new(0);
+        Self {
+            span: Mutex::new(None),
+            connection: OPENED.fetch_add(1, Ordering::Relaxed) + 1,
+        }
+    }
+
     /// The current span takes this connection.
     fn claim(&self) {
         let cx = tracing::Span::current().context();
         let span = cx.span();
         let current = span.span_context();
         let parent = (current.is_valid() && current.is_sampled()).then(|| current.clone());
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = parent;
+        *self.span.lock().unwrap_or_else(PoisonError::into_inner) = parent;
     }
 
     fn parent(&self) -> Option<SpanContext> {
-        self.0
+        self.span
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
@@ -314,6 +326,7 @@ impl Out {
             KeyValue::new("db.operation.name", operation),
             KeyValue::new("db.query.summary", name.clone()),
             KeyValue::new("server.address", server.to_owned()),
+            KeyValue::new("hearth.db.connection", owner.connection),
         ];
         if let Some(collection) = collection {
             attributes.push(KeyValue::new("db.collection.name", collection));

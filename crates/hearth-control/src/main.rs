@@ -177,7 +177,7 @@ async fn audit_command(config: &Config, words: &[&str], mut args: Vec<String>) -
                 .map(|a| a.parse::<hearth_control::integrity::Anchor>())
                 .transpose()?;
             no_more(&args)?;
-            let report = hearth_control::integrity::verify(&**client, anchor).await?;
+            let report = hearth_control::integrity::verify(&*client, anchor).await?;
             println!(
                 "audit rows {}, head {}; threads {}, events {}; checkpoints {}",
                 report.audit_rows,
@@ -202,14 +202,11 @@ async fn audit_command(config: &Config, words: &[&str], mut args: Vec<String>) -
         }
         ["head"] => {
             no_more(&args)?;
-            println!("{}", hearth_control::integrity::head(&**client).await?);
+            println!("{}", hearth_control::integrity::head(&*client).await?);
         }
         ["checkpoint"] => {
             no_more(&args)?;
-            println!(
-                "{}",
-                hearth_control::integrity::checkpoint(&**client).await?
-            );
+            println!("{}", hearth_control::integrity::checkpoint(&*client).await?);
         }
         _ => {
             return Err(Error::Invalid(
@@ -431,7 +428,7 @@ async fn host_command(config: &Config, words: &[&str], mut args: Vec<String>) ->
                 "{:<16} {:<28} {:<10} {:<8} ID",
                 "NAME", "SSH", "REGION", "ARCH"
             );
-            for h in registry::hosts(&**client).await? {
+            for h in registry::hosts(&*client).await? {
                 let ssh = format!("{}@{}:{}", h.ssh_user, h.ssh_address, h.ssh_port);
                 println!(
                     "{:<16} {:<28} {:<10} {:<8} {}",
@@ -512,7 +509,7 @@ async fn serve(config: &Config) -> Result<()> {
     db::check_current(&**pool.get().await?).await?;
     let ca = SshCa::ensure(&config.user_ca_key())?;
     // Every instance must sign with the installation's CA.
-    hearth_control::instances::check_identity(&**pool.get().await?, ca.public_key()).await?;
+    hearth_control::instances::check_identity(&*pool.get().await?, ca.public_key()).await?;
     let control = Control::new(
         pool.clone(),
         SshHostRpc {
@@ -598,7 +595,7 @@ async fn serve(config: &Config) -> Result<()> {
             let beat = async {
                 if let Ok(client) = beats.get().await
                     && let Err(e) =
-                        hearth_control::instances::heartbeat(&**client, &instance, &host).await
+                        hearth_control::instances::heartbeat(&*client, &instance, &host).await
                 {
                     eprintln!("hearth-control: instance heartbeat: {e}");
                 }

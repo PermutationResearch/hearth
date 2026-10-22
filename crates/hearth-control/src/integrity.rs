@@ -22,10 +22,10 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
 use crate::audit::{self, Event, Outcome};
+use crate::db::GenericClient;
 use crate::principal::Principal;
 use crate::{Error, Result};
 

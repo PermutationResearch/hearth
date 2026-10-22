@@ -12,12 +12,12 @@
 use std::collections::HashSet;
 
 use serde_json::{Value, json};
-use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
 use super::{Control, Target, conflict_as, validate_label};
 use crate::audit::Outcome;
 use crate::authz::Action;
+use crate::db::GenericClient;
 use crate::hostrpc::HostRpc;
 use crate::principal::Principal;
 use crate::registry::{self, Host, Team};
@@ -85,9 +85,9 @@ impl<R: HostRpc> Control<R> {
                 format!("team {team_slug} already has a template named {name}"),
             )
         })?;
-        record_host(&*tx, id, &host, artifact, &receipt).await?;
+        record_host(&tx, id, &host, artifact, &receipt).await?;
         self.audit_in(
-            &*tx,
+            &tx,
             who,
             Action::ManageTemplates,
             Outcome::Ok,
@@ -102,7 +102,7 @@ impl<R: HostRpc> Control<R> {
         .await?;
         tx.commit().await?;
         let client = self.pool.get().await?;
-        template_json(&**client, &team, name).await
+        template_json(&*client, &team, name).await
     }
 
     /// Record another host holding template `name`'s build (instance admins).
@@ -120,7 +120,7 @@ impl<R: HostRpc> Control<R> {
         let receipt = self.receipt_from(&host, artifact).await?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        let id = template_id(&*tx, &team, name).await?;
+        let id = template_id(&tx, &team, name).await?;
         let manifest: String = tx
             .query_one(
                 "SELECT manifest_sha256 FROM image_templates WHERE id = $1",
@@ -134,9 +134,9 @@ impl<R: HostRpc> Control<R> {
                 host.name, receipt.manifest_sha256
             )));
         }
-        record_host(&*tx, id, &host, artifact, &receipt).await?;
+        record_host(&tx, id, &host, artifact, &receipt).await?;
         self.audit_in(
-            &*tx,
+            &tx,
             who,
             Action::ManageTemplates,
             Outcome::Ok,
@@ -150,7 +150,7 @@ impl<R: HostRpc> Control<R> {
         .await?;
         tx.commit().await?;
         let client = self.pool.get().await?;
-        template_json(&**client, &team, name).await
+        template_json(&*client, &team, name).await
     }
 
     /// The team's templates and the hosts each is ready on (its members).
@@ -177,7 +177,7 @@ impl<R: HostRpc> Control<R> {
             .collect();
         let mut templates = Vec::new();
         for name in names {
-            templates.push(template_json(&**client, &team, &name).await?);
+            templates.push(template_json(&*client, &team, &name).await?);
         }
         Ok(templates)
     }
@@ -233,17 +233,17 @@ impl<R: HostRpc> Control<R> {
         self.require(who, Action::ManageTemplates, Target::default())
             .await?;
         let mut client = self.pool.get().await?;
-        let team = registry::team_by_slug(&**client, team_slug)
+        let team = registry::team_by_slug(&*client, team_slug)
             .await?
             .ok_or_else(|| Error::NotFound(format!("no team {team_slug}")))?;
         let tx = client.transaction().await?;
-        let id = template_id(&*tx, &team, name).await?;
+        let id = template_id(&tx, &team, name).await?;
         tx.execute("DELETE FROM template_hosts WHERE template_id = $1", &[&id])
             .await?;
         tx.execute("DELETE FROM image_templates WHERE id = $1", &[&id])
             .await?;
         self.audit_in(
-            &*tx,
+            &tx,
             who,
             Action::ManageTemplates,
             Outcome::Ok,
@@ -270,7 +270,7 @@ impl<R: HostRpc> Control<R> {
         let (team, host) = self.template_scope(who, team_slug, host_name).await?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        let id = template_id(&*tx, &team, name).await?;
+        let id = template_id(&tx, &team, name).await?;
         let dropped = tx
             .execute(
                 "DELETE FROM template_hosts WHERE template_id = $1 AND host_id = $2",
@@ -284,7 +284,7 @@ impl<R: HostRpc> Control<R> {
             )));
         }
         self.audit_in(
-            &*tx,
+            &tx,
             who,
             Action::ManageTemplates,
             Outcome::Ok,
@@ -298,7 +298,7 @@ impl<R: HostRpc> Control<R> {
         .await?;
         tx.commit().await?;
         let client = self.pool.get().await?;
-        template_json(&**client, &team, name).await
+        template_json(&*client, &team, name).await
     }
 
     /// After a host check: drop the receipts of templates whose image the
@@ -347,7 +347,7 @@ impl<R: HostRpc> Control<R> {
                                 "artifact": artifact,
                                 "dropped": "the host no longer holds the image"});
             self.audit_in(
-                &*tx,
+                &tx,
                 who,
                 Action::ManageTemplates,
                 Outcome::Ok,
@@ -375,10 +375,10 @@ impl<R: HostRpc> Control<R> {
         self.require(who, Action::ManageTemplates, Target::default())
             .await?;
         let client = self.pool.get().await?;
-        let team = registry::team_by_slug(&**client, team_slug)
+        let team = registry::team_by_slug(&*client, team_slug)
             .await?
             .ok_or_else(|| Error::NotFound(format!("no team {team_slug}")))?;
-        let host = registry::host_by_name(&**client, host_name)
+        let host = registry::host_by_name(&*client, host_name)
             .await?
             .ok_or_else(|| Error::NotFound(format!("no host {host_name}")))?;
         Ok((team, host))

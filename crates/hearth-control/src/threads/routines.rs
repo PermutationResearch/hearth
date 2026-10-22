@@ -21,6 +21,7 @@ use uuid::Uuid;
 use super::teammates::{self, Mate};
 use super::{NewThread, Origin, Threads, check_message, check_mode, check_verify, check_workdir};
 use crate::authz::Action;
+use crate::db::GenericClient;
 use crate::hostrpc::HostRpc;
 use crate::principal::Principal;
 use crate::schedule::Schedule;
@@ -159,7 +160,7 @@ impl Threads {
             .collect();
         let mut out = Vec::with_capacity(ids.len());
         for id in ids {
-            out.push(routine_json(&**client, id).await?);
+            out.push(routine_json(&*client, id).await?);
         }
         Ok(out)
     }
@@ -258,7 +259,7 @@ impl Threads {
                 json!({"routine": id, "name": name, "schedule": schedule.expression(), "time_zone": zone}),
             )
             .await?;
-        routine_json(&**client, id).await
+        routine_json(&*client, id).await
     }
 
     /// Change, pause or resume a routine. Changing what it does, or
@@ -275,7 +276,7 @@ impl Threads {
             change.provider.is_some() || change.model.is_some() || change.enabled == Some(true);
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        let mut r = locked(&*tx, id).await?;
+        let mut r = locked(&tx, id).await?;
         control
             .require_on(who, Action::UpdateRoutine, r.team, r.machine)
             .await?;
@@ -410,7 +411,7 @@ impl Threads {
         .await
         .map_err(|e| taken(e, &r.name))?;
         crate::audit::record(
-            &*tx,
+            &tx,
             crate::audit::Event {
                 actor: who,
                 action: Action::UpdateRoutine.name(),
@@ -424,7 +425,7 @@ impl Threads {
         )
         .await?;
         tx.commit().await?;
-        routine_json(&**client, id).await
+        routine_json(&*client, id).await
     }
 
     /// Remove a routine. Its firings and threads stay; a thread it started
@@ -438,7 +439,7 @@ impl Threads {
         let user = person(who)?;
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        let r = locked(&*tx, id).await?;
+        let r = locked(&tx, id).await?;
         control
             .require_on(who, Action::RemoveRoutine, r.team, r.machine)
             .await?;
@@ -473,18 +474,18 @@ impl Threads {
         let (r, firing) = {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
-            let r = locked(&*tx, id).await?;
+            let r = locked(&tx, id).await?;
             control
                 .require_on(who, Action::RunRoutine, r.team, r.machine)
                 .await?;
-            if busy(&*tx, id).await? {
+            if busy(&tx, id).await? {
                 return Err(Error::Conflict(format!(
                     "{}'s last thread is still working",
                     r.name
                 )));
             }
             if let Some(mate) = r.teammate
-                && teammate_reserved(&*tx, mate).await?
+                && teammate_reserved(&tx, mate).await?
             {
                 return Err(Error::Conflict(format!(
                     "{}'s teammate is busy; run it when it is free",
@@ -600,7 +601,7 @@ impl Threads {
         let schedule = match Schedule::parse(&r.schedule, &r.time_zone) {
             Ok(s) => s,
             Err(why) => {
-                pause(&*tx, r.id, &format!("its schedule no longer reads: {why}")).await?;
+                pause(&tx, r.id, &format!("its schedule no longer reads: {why}")).await?;
                 tx.commit().await?;
                 return Ok(Some((r, None, due)));
             }
@@ -612,10 +613,10 @@ impl Threads {
             &[&r.id, &next],
         )
         .await?;
-        let skip = if busy(&*tx, r.id).await? {
+        let skip = if busy(&tx, r.id).await? {
             Some("its last thread was still working")
         } else if match r.teammate {
-            Some(mate) => teammate_reserved(&*tx, mate).await?,
+            Some(mate) => teammate_reserved(&tx, mate).await?,
             None => false,
         } {
             Some("its teammate was busy")
@@ -662,7 +663,7 @@ impl Threads {
                 settle(&self.inner.pool, firing, outcome, Some(&detail)).await?;
                 if pauses {
                     let client = self.inner.pool.get().await?;
-                    pause(&**client, r.id, &detail).await?;
+                    pause(&*client, r.id, &detail).await?;
                     control
                         .record_ok(
                             &Principal::System,
@@ -725,7 +726,7 @@ impl Threads {
             // The teammate's work: its home, its brief and memory (TM-D6).
             Some(mate) => {
                 let client = self.inner.pool.get().await?;
-                let m = teammates::mate_by_id(&**client, mate).await?;
+                let m = teammates::mate_by_id(&*client, mate).await?;
                 drop(client);
                 if m.removed {
                     return Err(Error::Invalid(format!(
@@ -784,7 +785,7 @@ impl Threads {
     /// The live teammate `handle` of `team`, which must live on `machine`.
     async fn home_mate(&self, team: Uuid, machine: Uuid, handle: &str) -> Result<Mate> {
         let client = self.inner.pool.get().await?;
-        let m = teammates::mate_by_handle(&**client, team, handle).await?;
+        let m = teammates::mate_by_handle(&*client, team, handle).await?;
         if m.machine != machine {
             return Err(Error::Invalid(format!(
                 "@{} lives on another machine; make the routine on its home",
@@ -865,7 +866,7 @@ fn clip(text: &str) -> String {
 }
 
 /// A routine for change, locked; refused once removed.
-async fn locked(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Result<Stored> {
+async fn locked(client: &impl crate::db::GenericClient, id: Uuid) -> Result<Stored> {
     let row = client
         .query_opt(
             &format!("SELECT {STORED} FROM routines WHERE id = $1 FOR UPDATE"),
@@ -886,17 +887,14 @@ async fn locked(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Result
 /// starts a teammate's work (an inbox ask in `claim_next`, a scheduled or a
 /// manual firing here) checks under this lock and records its claim before
 /// committing, so two of them cannot both find the teammate free.
-async fn teammate_reserved(
-    client: &impl tokio_postgres::GenericClient,
-    mate: Uuid,
-) -> Result<bool> {
+async fn teammate_reserved(client: &impl crate::db::GenericClient, mate: Uuid) -> Result<bool> {
     client
         .execute("SELECT 1 FROM teammates WHERE id = $1 FOR UPDATE", &[&mate])
         .await?;
     teammates::busy(client, mate).await
 }
 
-async fn busy(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Result<bool> {
+async fn busy(client: &impl crate::db::GenericClient, id: Uuid) -> Result<bool> {
     Ok(client
         .query_one(
             &format!(
@@ -915,7 +913,7 @@ async fn busy(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Result<b
 
 /// Pause a routine Hearth cannot fire, and tell the person it runs as and
 /// its creator (TM-D10).
-async fn pause(client: &impl tokio_postgres::GenericClient, id: Uuid, why: &str) -> Result<()> {
+async fn pause(client: &impl crate::db::GenericClient, id: Uuid, why: &str) -> Result<()> {
     let Some(row) = client
         .query_opt(
             "UPDATE routines SET enabled = false, paused_reason = $2, next_due_at = NULL,
@@ -1001,7 +999,7 @@ fn firing_json(r: &tokio_postgres::Row) -> Value {
     })
 }
 
-async fn routine_json(client: &impl tokio_postgres::GenericClient, id: Uuid) -> Result<Value> {
+async fn routine_json(client: &impl crate::db::GenericClient, id: Uuid) -> Result<Value> {
     let r = client
         .query_one(
             "SELECT r.id, r.name, r.schedule, r.time_zone, r.message, r.model, r.mode, r.workdir,

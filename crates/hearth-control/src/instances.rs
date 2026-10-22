@@ -2,8 +2,8 @@
 //! 29): the identity they must share, and who is serving.
 
 use sha2::{Digest, Sha256};
-use tokio_postgres::GenericClient;
 
+use crate::db::GenericClient;
 use crate::{Error, Result};
 
 /// An instance is counted as serving while it refreshed within this.

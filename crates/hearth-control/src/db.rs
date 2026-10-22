@@ -1,8 +1,11 @@
 use std::str::FromStr;
 
-use deadpool_postgres::{Hook, HookError, Manager, ManagerConfig, Pool, RecyclingMethod};
+use deadpool_postgres::{
+    ClientWrapper, Hook, HookError, Manager, ManagerConfig, Pool, RecyclingMethod,
+};
 use sha2::{Digest, Sha256};
-use tokio_postgres::{Client, GenericClient, NoTls};
+use tokio_postgres::types::ToSql;
+use tokio_postgres::{Client, NoTls, Row};
 
 use crate::{Error, Result};
 
@@ -334,13 +337,181 @@ fn quote_ident(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
 }
 
+/// What serving queries through: a pooled connection, or a transaction on
+/// one. Each statement is prepared once per connection and kept (deadpool's
+/// statement cache, which `RecyclingMethod::Fast` leaves in place), so a
+/// query is one round trip. tokio-postgres's own methods prepare SQL passed
+/// as text again on every call, a round trip of its own before the query;
+/// clippy refuses them in this library (`clippy.toml`).
+///
+/// The migration path keeps them: its statements run around schema changes,
+/// and a statement kept across one could be stale.
+#[async_trait::async_trait]
+pub trait GenericClient: Sync {
+    /// Like `tokio_postgres::Client::execute`.
+    async fn execute(
+        &self,
+        sql: &str,
+        params: &[&(dyn ToSql + Sync)],
+    ) -> std::result::Result<u64, tokio_postgres::Error>;
+
+    /// Like `tokio_postgres::Client::query`.
+    async fn query(
+        &self,
+        sql: &str,
+        params: &[&(dyn ToSql + Sync)],
+    ) -> std::result::Result<Vec<Row>, tokio_postgres::Error>;
+
+    /// Like `tokio_postgres::Client::query_one`.
+    async fn query_one(
+        &self,
+        sql: &str,
+        params: &[&(dyn ToSql + Sync)],
+    ) -> std::result::Result<Row, tokio_postgres::Error>;
+
+    /// Like `tokio_postgres::Client::query_opt`.
+    async fn query_opt(
+        &self,
+        sql: &str,
+        params: &[&(dyn ToSql + Sync)],
+    ) -> std::result::Result<Option<Row>, tokio_postgres::Error>;
+
+    /// Like `tokio_postgres::Client::batch_execute`: the simple-query
+    /// protocol, which prepares nothing.
+    async fn batch_execute(&self, sql: &str) -> std::result::Result<(), tokio_postgres::Error>;
+}
+
+// Each method runs the statement it took from the cache, never the text.
+#[allow(clippy::disallowed_methods)]
+#[async_trait::async_trait]
+impl GenericClient for ClientWrapper {
+    async fn execute(
+        &self,
+        sql: &str,
+        params: &[&(dyn ToSql + Sync)],
+    ) -> std::result::Result<u64, tokio_postgres::Error> {
+        Client::execute(self, &self.prepare_cached(sql).await?, params).await
+    }
+
+    async fn query(
+        &self,
+        sql: &str,
+        params: &[&(dyn ToSql + Sync)],
+    ) -> std::result::Result<Vec<Row>, tokio_postgres::Error> {
+        Client::query(self, &self.prepare_cached(sql).await?, params).await
+    }
+
+    async fn query_one(
+        &self,
+        sql: &str,
+        params: &[&(dyn ToSql + Sync)],
+    ) -> std::result::Result<Row, tokio_postgres::Error> {
+        Client::query_one(self, &self.prepare_cached(sql).await?, params).await
+    }
+
+    async fn query_opt(
+        &self,
+        sql: &str,
+        params: &[&(dyn ToSql + Sync)],
+    ) -> std::result::Result<Option<Row>, tokio_postgres::Error> {
+        Client::query_opt(self, &self.prepare_cached(sql).await?, params).await
+    }
+
+    async fn batch_execute(&self, sql: &str) -> std::result::Result<(), tokio_postgres::Error> {
+        Client::batch_execute(self, sql).await
+    }
+}
+
+// As for a connection; the transaction shares its connection's cache.
+#[allow(clippy::disallowed_methods)]
+#[async_trait::async_trait]
+impl<'a> GenericClient for deadpool_postgres::Transaction<'a> {
+    async fn execute(
+        &self,
+        sql: &str,
+        params: &[&(dyn ToSql + Sync)],
+    ) -> std::result::Result<u64, tokio_postgres::Error> {
+        tokio_postgres::Transaction::execute(self, &self.prepare_cached(sql).await?, params).await
+    }
+
+    async fn query(
+        &self,
+        sql: &str,
+        params: &[&(dyn ToSql + Sync)],
+    ) -> std::result::Result<Vec<Row>, tokio_postgres::Error> {
+        tokio_postgres::Transaction::query(self, &self.prepare_cached(sql).await?, params).await
+    }
+
+    async fn query_one(
+        &self,
+        sql: &str,
+        params: &[&(dyn ToSql + Sync)],
+    ) -> std::result::Result<Row, tokio_postgres::Error> {
+        tokio_postgres::Transaction::query_one(self, &self.prepare_cached(sql).await?, params).await
+    }
+
+    async fn query_opt(
+        &self,
+        sql: &str,
+        params: &[&(dyn ToSql + Sync)],
+    ) -> std::result::Result<Option<Row>, tokio_postgres::Error> {
+        tokio_postgres::Transaction::query_opt(self, &self.prepare_cached(sql).await?, params).await
+    }
+
+    async fn batch_execute(&self, sql: &str) -> std::result::Result<(), tokio_postgres::Error> {
+        tokio_postgres::Transaction::batch_execute(self, sql).await
+    }
+}
+
+/// A connection checked out of the pool queries as its [`ClientWrapper`].
+#[async_trait::async_trait]
+impl GenericClient for deadpool_postgres::Client {
+    async fn execute(
+        &self,
+        sql: &str,
+        params: &[&(dyn ToSql + Sync)],
+    ) -> std::result::Result<u64, tokio_postgres::Error> {
+        GenericClient::execute(&**self, sql, params).await
+    }
+
+    async fn query(
+        &self,
+        sql: &str,
+        params: &[&(dyn ToSql + Sync)],
+    ) -> std::result::Result<Vec<Row>, tokio_postgres::Error> {
+        GenericClient::query(&**self, sql, params).await
+    }
+
+    async fn query_one(
+        &self,
+        sql: &str,
+        params: &[&(dyn ToSql + Sync)],
+    ) -> std::result::Result<Row, tokio_postgres::Error> {
+        GenericClient::query_one(&**self, sql, params).await
+    }
+
+    async fn query_opt(
+        &self,
+        sql: &str,
+        params: &[&(dyn ToSql + Sync)],
+    ) -> std::result::Result<Option<Row>, tokio_postgres::Error> {
+        GenericClient::query_opt(&**self, sql, params).await
+    }
+
+    async fn batch_execute(&self, sql: &str) -> std::result::Result<(), tokio_postgres::Error> {
+        GenericClient::batch_execute(&**self, sql).await
+    }
+}
+
 /// Give [`RUNTIME_ROLE`] what serving needs, if the operator created it:
 /// read and write every table, then take back UPDATE and DELETE wherever an
 /// append-only trigger guards them, TRUNCATE everywhere, and any write to the
 /// migration record and the audit chain head. Idempotent; runs inside every
 /// `migrate`, so tables added later are covered. Returns whether the role
 /// exists.
-pub async fn apply_runtime_grants(client: &impl GenericClient) -> Result<bool> {
+// The migration path: not cached (see [`GenericClient`]).
+#[allow(clippy::disallowed_methods)]
+pub async fn apply_runtime_grants(client: &impl tokio_postgres::GenericClient) -> Result<bool> {
     let exists = client
         .query_opt(
             "SELECT 1 FROM pg_roles WHERE rolname = $1",
@@ -492,6 +663,8 @@ pub async fn apply_runtime_grants(client: &impl GenericClient) -> Result<bool> {
 }
 
 /// Refuse to serve against a schema older (or newer) than this binary.
+// Asked across another instance's `migrate`, so not cached.
+#[allow(clippy::disallowed_methods)]
 pub async fn check_current(client: &Client) -> Result<()> {
     let latest = MIGRATIONS.iter().map(|m| m.version).max().unwrap_or(0);
     let applied: Option<i32> = client
@@ -525,6 +698,8 @@ pub async fn migrate(client: &mut Client) -> Result<Vec<i32>> {
 /// processes never migrate at once. An applied migration whose text changed,
 /// or a database newer than this binary, is an error: both mean the schema
 /// is not what this code expects.
+// The migration path: not cached (see [`GenericClient`]).
+#[allow(clippy::disallowed_methods)]
 pub async fn migrate_with(client: &mut Client, migrations: &[Migration]) -> Result<Vec<i32>> {
     let tx = client.transaction().await?;
     tx.execute("SELECT pg_advisory_xact_lock($1)", &[&MIGRATION_LOCK])

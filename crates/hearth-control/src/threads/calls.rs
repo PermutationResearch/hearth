@@ -39,7 +39,7 @@ impl Threads {
         };
         for row in calls {
             let client = self.inner.pool.get().await?;
-            if let Some(by) = requested_cancel(&**client, thread.id)
+            if let Some(by) = requested_cancel(&*client, thread.id)
                 .await?
                 .or_else(|| cancelled.borrow().clone())
             {
@@ -120,8 +120,8 @@ impl Threads {
                     // was running again (recovery).
                     let mut client = self.inner.pool.get().await?;
                     let tx = client.transaction().await?;
-                    lock(&*tx, thread.id).await?;
-                    self.pause(&*tx, thread.id).await?;
+                    lock(&tx, thread.id).await?;
+                    self.pause(&tx, thread.id).await?;
                     tx.commit().await?;
                     return Ok(Some(Ending::WaitingApproval));
                 }
@@ -275,8 +275,8 @@ impl Threads {
         {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
-            lock(&*tx, thread.id).await?;
-            if let Some(by) = requested_cancel(&*tx, thread.id)
+            lock(&tx, thread.id).await?;
+            if let Some(by) = requested_cancel(&tx, thread.id)
                 .await?
                 .or_else(|| cancelled.borrow().clone())
             {
@@ -302,9 +302,9 @@ impl Threads {
                     &[&thread.id, &call_id],
                 )
                 .await?;
-                self.pause(&*tx, thread.id).await?;
+                self.pause(&tx, thread.id).await?;
                 let event = insert_event(
-                    &*tx,
+                    &tx,
                     thread.id,
                     &Principal::System,
                     "tool.pending",
@@ -315,7 +315,7 @@ impl Threads {
                 )
                 .await?;
                 notifications::notify(
-                    &*tx,
+                    &tx,
                     notifications::Note {
                         user: thread.started_by,
                         team: Some(thread.team_id),
@@ -353,7 +353,7 @@ impl Threads {
             )
             .await?;
             let event = insert_event(
-                &*tx,
+                &tx,
                 thread.id,
                 &Principal::System,
                 "tool.started",
@@ -406,8 +406,8 @@ impl Threads {
         let replayed = {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
-            lock(&*tx, thread.id).await?;
-            if let Some(by) = requested_cancel(&*tx, thread.id)
+            lock(&tx, thread.id).await?;
+            if let Some(by) = requested_cancel(&tx, thread.id)
                 .await?
                 .or_else(|| cancelled.borrow().clone())
             {
@@ -429,7 +429,7 @@ impl Threads {
             )
             .await?;
             let replayed = insert_event(
-                &*tx,
+                &tx,
                 thread.id,
                 &Principal::System,
                 "tool.replayed",
@@ -440,7 +440,7 @@ impl Threads {
             )
             .await?;
             let started = insert_event(
-                &*tx,
+                &tx,
                 thread.id,
                 &Principal::System,
                 "tool.started",
@@ -603,7 +603,7 @@ impl Threads {
         {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
-            lock(&*tx, thread.id).await?;
+            lock(&tx, thread.id).await?;
             tx.commit().await?;
         }
         let access = self
@@ -666,9 +666,9 @@ impl Threads {
         let admitted: Result<Option<Principal>> = async {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
-            lock(&*tx, thread.id).await?;
+            lock(&tx, thread.id).await?;
             let by = if RUN_OWNER.try_with(|_| ()).is_ok() {
-                requested_cancel(&*tx, thread.id)
+                requested_cancel(&tx, thread.id)
                     .await?
                     .or_else(|| cancelled.borrow().clone())
             } else {
@@ -747,11 +747,11 @@ impl Threads {
                         return Ok(Outcome::error("zoom needs integer `id` and `n`"));
                     };
                     let client = self.inner.pool.get().await?;
-                    let tree = memory::load(&**client, thread.id, self.inner.limits).await?;
+                    let tree = memory::load(&*client, thread.id, self.inner.limits).await?;
                     Ok(match tree.zoom(id, n) {
                         Zoom::Lines(lines) => Outcome::ok(lines),
                         Zoom::Message(seq) => {
-                            match memory::message(&**client, thread.id, seq).await? {
+                            match memory::message(&*client, thread.id, seq).await? {
                                 Some(text) => Outcome::ok(format!(
                                     "{seq}+0|{}",
                                     hearth_optchat::cap_text(&text, tools::RESULT_CHARS)
@@ -764,12 +764,12 @@ impl Threads {
                 }
                 "thread_search" => {
                     let client = self.inner.pool.get().await?;
-                    super::search::run(&**client, thread, arguments).await
+                    super::search::run(&*client, thread, arguments).await
                 }
                 "skill" => {
                     let name = crate::skills::requested_name(arguments);
                     let client = self.inner.pool.get().await?;
-                    let body = crate::skills::thread_body(&**client, thread.id, name).await?;
+                    let body = crate::skills::thread_body(&*client, thread.id, name).await?;
                     Ok(crate::skills::tool_output(name, body.as_deref()))
                 }
                 "date" => {
@@ -777,7 +777,7 @@ impl Threads {
                         return Ok(Outcome::error("date needs an integer `id`"));
                     };
                     let client = self.inner.pool.get().await?;
-                    let tree = memory::load(&**client, thread.id, self.inner.limits).await?;
+                    let tree = memory::load(&*client, thread.id, self.inner.limits).await?;
                     Ok(match tree.date(id) {
                         Some(at) => Outcome::ok(format!("{id}: {} UTC", utc(at))),
                         None => Outcome::error(format!("no message {id}")),
@@ -798,7 +798,7 @@ impl Threads {
                         .unwrap_or("");
                     let client = self.inner.pool.get().await?;
                     let recorded = papercuts::record(
-                        &**client,
+                        &*client,
                         Sighting {
                             team: thread.team_id,
                             machine: Some(thread.machine_id),
@@ -928,9 +928,9 @@ impl Threads {
             let admission: Result<(bool, Option<Principal>, Option<StoredEvent>)> = async {
                 let mut client = self.inner.pool.get().await?;
                 let tx = client.transaction().await?;
-                lock(&*tx, thread.id).await?;
-                telemetry::require_lease(&*tx, thread.id, &owner).await?;
-                let by = requested_cancel(&*tx, thread.id)
+                lock(&tx, thread.id).await?;
+                telemetry::require_lease(&tx, thread.id, &owner).await?;
+                let by = requested_cancel(&tx, thread.id)
                     .await?
                     .or_else(|| cancelled.borrow().clone());
                 if by.is_some() {
@@ -955,7 +955,7 @@ impl Threads {
                     return Ok((true, None, None));
                 }
                 let event = insert_event(
-                    &*tx,
+                    &tx,
                     thread.id,
                     &Principal::System,
                     "provider.verify.started",
@@ -1200,7 +1200,7 @@ impl Threads {
     ) -> Result<i64> {
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        lock(&*tx, thread.id).await?;
+        lock(&tx, thread.id).await?;
         tx.execute(
             "UPDATE thread_tool_calls SET state = $3, finished_at = clock_timestamp()
               WHERE thread_id = $1 AND call_id = $2",
@@ -1222,7 +1222,7 @@ impl Threads {
             payload["changes_unlisted"] = json!(why);
         }
         let event =
-            insert_event(&*tx, thread.id, &Principal::System, "tool.result", payload).await?;
+            insert_event(&tx, thread.id, &Principal::System, "tool.result", payload).await?;
         tx.commit().await?;
         let seq = event.seq;
         self.publish(thread.id, Live::Event(event));
@@ -1235,7 +1235,7 @@ impl Threads {
             return;
         };
         if let Err(err) = papercuts::record(
-            &**client,
+            &*client,
             Sighting {
                 team: thread.team_id,
                 machine: Some(thread.machine_id),

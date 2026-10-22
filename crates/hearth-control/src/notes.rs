@@ -5,10 +5,10 @@
 //! next thread, so a thread's prompt prefix never changes under it.
 
 use serde_json::{Value, json};
-use tokio_postgres::GenericClient;
 use tokio_postgres::error::SqlState;
 use uuid::Uuid;
 
+use crate::db::GenericClient;
 use crate::{Error, Result};
 
 /// Characters one entry may hold.

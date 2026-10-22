@@ -97,8 +97,8 @@ impl ProviderSessions {
         let native_id = serde_json::to_value(&request.request_id)?;
         let mut c = self.pool.get().await?;
         let tx = c.transaction().await?;
-        self.permission_generation(&*tx, lease).await?;
-        let session = self.session_row(&*tx, lease).await?;
+        self.permission_generation(&tx, lease).await?;
+        let session = self.session_row(&tx, lease).await?;
         let binding =
             ProviderBinding::decode(&session.get::<_, Value>("binding_snapshot").to_string())
                 .map_err(|_| Error::Conflict("native permission binding is invalid".into()))?;
@@ -151,7 +151,7 @@ impl ProviderSessions {
         event_payload["verification"] = json!("not_verified");
         event_payload["binding_digest"] = json!(lease.scope.binding_digest);
         let event = insert_event(
-            &*tx,
+            &tx,
             lease.scope.thread,
             &Principal::System,
             "provider.permission.requested",
@@ -200,14 +200,14 @@ impl ProviderSessions {
             .await?;
         let mut c = self.pool.get().await?;
         let tx = c.transaction().await?;
-        lock(&*tx, thread).await?;
-        let (lease, request) = self.permission_lease(&*tx, thread, permission).await?;
+        lock(&tx, thread).await?;
+        let (lease, request) = self.permission_lease(&tx, thread, permission).await?;
         let owner_store = Self {
             owner: lease.owner.clone(),
             ..self.clone()
         };
-        owner_store.permission_generation(&*tx, &lease).await?;
-        require_permission_live(&*tx, permission).await?;
+        owner_store.permission_generation(&tx, &lease).await?;
+        require_permission_live(&tx, permission).await?;
         let option = request
             .options
             .iter()
@@ -226,7 +226,7 @@ impl ProviderSessions {
         payload["decision"] = json!(if approve { "allow" } else { "deny" });
         payload["option_id"] = json!(option.option_id);
         payload["decided_by"] = json!(actor);
-        let event = insert_event(&*tx, thread, who, "provider.permission.decided", payload).await?;
+        let event = insert_event(&tx, thread, who, "provider.permission.decided", payload).await?;
         tx.commit().await?;
         if let Some(p) = publisher {
             p.publish(thread, Live::Event(event));
@@ -265,16 +265,16 @@ impl ProviderSessions {
         let publisher = self.live_publisher()?;
         let mut c = self.pool.get().await?;
         let tx = c.transaction().await?;
-        self.permission_generation(&*tx, lease).await?;
+        self.permission_generation(&tx, lease).await?;
         let (recorded, request) = self
-            .permission_lease(&*tx, lease.scope.thread, permission)
+            .permission_lease(&tx, lease.scope.thread, permission)
             .await?;
         if recorded.scope != lease.scope || recorded.owner != lease.owner {
             return Err(Error::Conflict(
                 "native permission belongs to a different generation".into(),
             ));
         }
-        require_permission_live(&*tx, permission).await?;
+        require_permission_live(&tx, permission).await?;
         let Some(decision) = tx.query_opt(
             "SELECT approved,option_id FROM provider_native_permission_decisions WHERE permission_id=$1",
             &[&permission],
@@ -290,7 +290,7 @@ impl ProviderSessions {
         });
         payload["option_id"] = json!(option);
         let event = insert_event(
-            &*tx,
+            &tx,
             lease.scope.thread,
             &Principal::System,
             "provider.permission.delivery_intended",

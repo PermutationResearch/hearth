@@ -9,6 +9,7 @@ use uuid::Uuid;
 
 use super::{Thread, Threads};
 use crate::Result;
+use crate::db::GenericClient;
 use crate::notes::{self, Kind};
 use crate::notifications::{self, Note};
 use crate::tools::Outcome;
@@ -32,7 +33,7 @@ impl Threads {
             .await?
             .get(0);
         let proposed = match notes::propose(
-            &*tx,
+            &tx,
             thread.team_id,
             thread.started_by,
             thread.id,
@@ -70,7 +71,7 @@ impl Threads {
         };
         for user in people {
             notifications::notify(
-                &*tx,
+                &tx,
                 Note {
                     user,
                     team: Some(thread.team_id),

@@ -131,7 +131,7 @@ impl ProviderSessions {
         let publisher = self.live_publisher()?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        let derived = self.derive(&*tx, thread).await?;
+        let derived = self.derive(&tx, thread).await?;
         let previous = tx.query_opt(
             "SELECT state,epoch,run_seq FROM provider_runtime_sessions WHERE thread_id=$1 ORDER BY epoch DESC LIMIT 1 FOR UPDATE",
             &[&thread],
@@ -201,7 +201,7 @@ impl ProviderSessions {
         )
         .await?;
         let event = insert_event(
-            &*tx,
+            &tx,
             thread,
             &Principal::System,
             "provider.session.started",
@@ -223,7 +223,7 @@ impl ProviderSessions {
         let _publisher = self.live_publisher()?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        self.recheck(&*tx, lease).await?;
+        self.recheck(&tx, lease).await?;
         tx.execute(
             "UPDATE provider_runtime_sessions SET
                  expires_at=LEAST((SELECT lease_expires_at FROM threads WHERE id=$2),
@@ -265,7 +265,7 @@ impl ProviderSessions {
         let digest = format!("sha256:{}", hex(&Sha256::digest(&bytes)));
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        self.recheck(&*tx, lease).await?;
+        self.recheck(&tx, lease).await?;
         if let Some(row) = tx
             .query_opt(
                 "SELECT payload_digest, payload, journal_seq FROM provider_runtime_observations
@@ -294,7 +294,7 @@ impl ProviderSessions {
                 }),
             );
         let stored = insert_event(
-            &*tx,
+            &tx,
             lease.scope.thread,
             &Principal::System,
             kind,
@@ -334,8 +334,8 @@ impl ProviderSessions {
         }
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        lock(&*tx, lease.scope.thread).await?;
-        let row = self.session_row(&*tx, lease).await?;
+        lock(&tx, lease.scope.thread).await?;
+        let row = self.session_row(&tx, lease).await?;
         if row.get::<_, String>("state") == "cleanup_uncertain" {
             return Ok(());
         }
@@ -345,9 +345,9 @@ impl ProviderSessions {
             &[&lease.scope.session, &reason],
         )
         .await?;
-        let invalidated = permissions::invalidate_permissions(&*tx, &lease.scope, reason).await?;
+        let invalidated = permissions::invalidate_permissions(&tx, &lease.scope, reason).await?;
         let event = insert_event(
-            &*tx,
+            &tx,
             lease.scope.thread,
             &Principal::System,
             "provider.session.interrupted",

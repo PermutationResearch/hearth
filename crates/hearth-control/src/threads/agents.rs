@@ -76,9 +76,9 @@ impl Threads {
                     return Err(Error::Invalid("blocked_by lists task numbers".into()));
                 }
                 let tx = client.transaction().await?;
-                lock(&*tx, thread.id).await?;
+                lock(&tx, thread.id).await?;
                 let added = tasks::add(
-                    &*tx,
+                    &tx,
                     scope,
                     Actor::Thread(thread.id),
                     NewTask {
@@ -93,13 +93,13 @@ impl Threads {
                 Ok(Outcome::ok(format!("Added task #{added}.")))
             }
             "task_ready" => Ok(Outcome::ok(tasks::describe_ready(
-                &tasks::ready(&**client, scope, thread.id).await?,
+                &tasks::ready(&*client, scope, thread.id).await?,
             ))),
             "task_claim" => {
                 let id = id()?;
                 let tx = client.transaction().await?;
-                lock(&*tx, thread.id).await?;
-                tasks::claim(&*tx, scope, thread.id, id).await?;
+                lock(&tx, thread.id).await?;
+                tasks::claim(&tx, scope, thread.id, id).await?;
                 tx.commit().await?;
                 Ok(Outcome::ok(format!("You hold task #{id}.")))
             }
@@ -107,9 +107,9 @@ impl Threads {
                 let id = id()?;
                 let outcome = args["outcome"].as_str().unwrap_or("");
                 let tx = client.transaction().await?;
-                lock(&*tx, thread.id).await?;
+                lock(&tx, thread.id).await?;
                 tasks::close(
-                    &*tx,
+                    &tx,
                     scope,
                     Actor::Thread(thread.id),
                     id,
@@ -121,7 +121,7 @@ impl Threads {
                 Ok(Outcome::ok(format!("Closed task #{id} as {outcome}.")))
             }
             "task_show" => Ok(Outcome::ok(tasks::describe(
-                &tasks::show(&**client, scope, id()?).await?,
+                &tasks::show(&*client, scope, id()?).await?,
             ))),
             other => Err(Error::Internal(format!("no task tool {other}"))),
         }
@@ -168,7 +168,7 @@ impl Threads {
                 let starter = thread.starter();
                 let mut client = self.inner.pool.get().await?;
                 let tx = client.transaction().await?;
-                lock(&*tx, thread.id).await?;
+                lock(&tx, thread.id).await?;
                 let sent = {
                     let runs = self.inner.runs.lock().unwrap();
                     runs.get(&child.id)
@@ -311,7 +311,7 @@ impl Threads {
         if let Some(tree) = &worktree {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
-            lock(&*tx, parent.id).await?;
+            lock(&tx, parent.id).await?;
             tx
                 .execute(
                     "INSERT INTO machine_worktrees (machine_id, team_id, thread_id, repo, path, branch, base)

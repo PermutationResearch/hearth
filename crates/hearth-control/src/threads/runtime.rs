@@ -398,7 +398,7 @@ impl Threads {
             return Ok(Some(Ending::BudgetStopped));
         }
         let client = self.inner.pool.get().await?;
-        self.runtime_lease(&**client, thread.id).await?;
+        self.runtime_lease(&*client, thread.id).await?;
         drop(client);
         let access = self
             .inner
@@ -448,11 +448,11 @@ impl Threads {
     ) -> Result<Vec<StoredEvent>> {
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        lock(&*tx, thread.id).await?;
-        self.runtime_lease(&*tx, thread.id).await?;
+        lock(&tx, thread.id).await?;
+        self.runtime_lease(&tx, thread.id).await?;
         let mut published = Vec::new();
         for (kind, payload) in events {
-            published.push(insert_event(&*tx, thread.id, &Principal::System, kind, payload).await?);
+            published.push(insert_event(&tx, thread.id, &Principal::System, kind, payload).await?);
         }
         if let Some(callback) = callback {
             let reply_seq = published

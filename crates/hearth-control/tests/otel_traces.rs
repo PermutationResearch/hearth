@@ -4,7 +4,7 @@
 //! runner, router and PostgreSQL, spans kept in memory.
 mod common;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -240,6 +240,113 @@ async fn reaching_a_machine_stays_within_its_query_budget() {
             listed.join("\n")
         );
     }
+}
+
+/// A run of eight `bash` calls, one per model call, then an answer: its
+/// trace, and the kinds of the events in its thread's journal.
+async fn eight_tool_calls() -> (Vec<SpanData>, Vec<String>) {
+    exported();
+    let mut script: Vec<Reply> = (1..=8)
+        .map(|i| {
+            Reply::tool(
+                format!("c{i}"),
+                "bash",
+                json!({"command": format!("printf {i}")}),
+            )
+        })
+        .collect();
+    script.push(Reply::text("done"));
+    let w = world(script, Duration::from_secs(30)).await;
+    let id = w.start("count to eight", json!({})).await;
+    assert_eq!(w.settled(&id).await["state"], "idle");
+    let trace = trace_until(|s| {
+        s.name == "invoke_agent hearth"
+            && attr(s, "gen_ai.conversation.id").as_deref() == Some(id.as_str())
+    })
+    .await;
+    (trace, w.kinds(&id).await)
+}
+
+#[tokio::test]
+async fn a_run_reads_its_journal_once_not_once_per_step() {
+    let (trace, kinds) = eight_tool_calls().await;
+    // The run's own events: those after its `turn.started`.
+    let started = kinds
+        .iter()
+        .rposition(|k| k == "turn.started")
+        .expect("the run started");
+    let written = (kinds.len() - started - 1) as u64;
+    let text = |s: &SpanData| attr(s, "db.query.text").unwrap_or_default();
+    let queries: Vec<_> = trace.iter().filter(|s| is_query(s)).collect();
+    // The journal read from a point on.
+    let read: u64 = queries
+        .iter()
+        .filter(|s| {
+            let text = text(s);
+            text.contains("FROM thread_events") && text.contains("seq > $2 ORDER BY seq")
+        })
+        .map(|s| {
+            attr(s, "db.response.returned_rows")
+                .and_then(|rows| rows.parse::<u64>().ok())
+                .unwrap_or(0)
+        })
+        .sum();
+    // The person's message the open run answers (`Threads::open_run`).
+    let lookups = queries
+        .iter()
+        .filter(|s| text(s).starts_with("SELECT seq, payload->>'text'"))
+        .count();
+    eprintln!(
+        "eight tool calls: {written} events; {read} journal rows read; {lookups} open-run lookups"
+    );
+    // Once as the run begins (and once as it ends, outside its span), not
+    // once a step.
+    assert!(
+        lookups <= 2,
+        "the run looked up its open run {lookups} times"
+    );
+    // Each step reads only what the step before it wrote. Every step used to
+    // read the whole run again.
+    assert!(
+        read <= 2 * written,
+        "the run read {read} journal rows for its {written} events"
+    );
+}
+
+#[tokio::test]
+async fn a_connection_prepares_each_statement_once() {
+    let (trace, _) = eight_tool_calls().await;
+    let mut ran: HashMap<(String, String), usize> = HashMap::new();
+    let mut prepared: HashMap<(String, String), usize> = HashMap::new();
+    // Simple queries (BEGIN, COMMIT, SET ROLE) have no text and nothing to
+    // prepare.
+    for span in trace.iter().filter(|s| is_query(s)) {
+        let Some(text) = attr(span, "db.query.text") else {
+            continue;
+        };
+        let connection =
+            attr(span, "hearth.db.connection").expect("each query names its connection");
+        let key = (connection, text);
+        if attr(span, "hearth.db.prepared").is_some() {
+            *prepared.entry(key.clone()).or_default() += 1;
+        }
+        *ran.entry(key).or_default() += 1;
+    }
+    eprintln!(
+        "eight tool calls: {} statements ran, {} prepared",
+        ran.values().sum::<usize>(),
+        prepared.values().sum::<usize>()
+    );
+    assert!(
+        ran.values().any(|n| *n > 1),
+        "no statement ran twice on one connection, so nothing was checked"
+    );
+    let again: Vec<_> = prepared.iter().filter(|(_, n)| **n > 1).collect();
+    assert!(
+        again.is_empty(),
+        "prepared again on the same connection: {} statements",
+        again.len()
+    );
 }
 
 #[tokio::test]

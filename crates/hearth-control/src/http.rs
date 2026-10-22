@@ -1563,7 +1563,7 @@ async fn redaction_overview<R: HostRpc, P: IdentityProvider>(
     let who = principal(&app, &headers).await?;
     let client = app.control.pool.get().await.map_err(Error::from)?;
     Ok(Json(json!(
-        crate::redaction::admin::overview(&**client, &who).await?
+        crate::redaction::admin::overview(&*client, &who).await?
     )))
 }
 
@@ -1583,7 +1583,7 @@ async fn create_redaction_profile<R: HostRpc, P: IdentityProvider>(
     let who = principal(&app, &headers).await?;
     let client = app.control.pool.get().await.map_err(Error::from)?;
     let created =
-        crate::redaction::admin::create(&**client, &who, req.name.as_deref(), req.rules.as_deref())
+        crate::redaction::admin::create(&*client, &who, req.name.as_deref(), req.rules.as_deref())
             .await?;
     Ok((StatusCode::CREATED, Json(json!(created))))
 }
@@ -1597,7 +1597,7 @@ async fn change_redaction_profile<R: HostRpc, P: IdentityProvider>(
     let mut client = app.control.pool.get().await.map_err(Error::from)?;
     let changed = match action.as_str() {
         "publish" => crate::redaction::admin::publish(&mut client, &who, id).await?,
-        "retire" => crate::redaction::admin::retire(&**client, &who, id).await?,
+        "retire" => crate::redaction::admin::retire(&*client, &who, id).await?,
         _ => return Err(Error::NotFound(format!("no profile action {action}")).into()),
     };
     Ok(Json(json!(changed)))
@@ -1616,7 +1616,7 @@ async fn start_redaction_run<R: HostRpc, P: IdentityProvider>(
 ) -> ApiResult<(StatusCode, Json<Value>)> {
     let who = principal(&app, &headers).await?;
     let client = app.control.pool.get().await.map_err(Error::from)?;
-    let run = crate::redaction::runs::start(&**client, &who, req.profile).await?;
+    let run = crate::redaction::runs::start(&*client, &who, req.profile).await?;
     Ok((StatusCode::CREATED, Json(json!(run))))
 }
 
@@ -1628,7 +1628,7 @@ async fn redaction_run<R: HostRpc, P: IdentityProvider>(
     let who = principal(&app, &headers).await?;
     let client = app.control.pool.get().await.map_err(Error::from)?;
     Ok(Json(json!(
-        crate::redaction::runs::detail(&**client, &who, id).await?
+        crate::redaction::runs::detail(&*client, &who, id).await?
     )))
 }
 
@@ -1640,9 +1640,9 @@ async fn change_redaction_run<R: HostRpc, P: IdentityProvider>(
     let who = principal(&app, &headers).await?;
     let client = app.control.pool.get().await.map_err(Error::from)?;
     let run = match action.as_str() {
-        "pause" => crate::redaction::runs::pause(&**client, &who, id).await?,
-        "resume" => crate::redaction::runs::resume(&**client, &who, id).await?,
-        "cancel" => crate::redaction::runs::cancel(&**client, &who, id).await?,
+        "pause" => crate::redaction::runs::pause(&*client, &who, id).await?,
+        "resume" => crate::redaction::runs::resume(&*client, &who, id).await?,
+        "cancel" => crate::redaction::runs::cancel(&*client, &who, id).await?,
         _ => return Err(Error::NotFound(format!("no run action {action}")).into()),
     };
     Ok(Json(json!(run)))

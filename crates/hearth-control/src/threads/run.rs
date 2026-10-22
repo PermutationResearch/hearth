@@ -22,7 +22,7 @@ impl Threads {
         if let Some(reason) = thread.execution_block_reason() {
             return Ok(Ending::ExecutionBlocked(reason));
         }
-        let Some(run) = self.open_run(id).await? else {
+        let Some(mut run) = self.open_run(id).await? else {
             return Ok(Ending::Nothing);
         };
         if run
@@ -38,7 +38,7 @@ impl Threads {
         })?;
         let mut tree = {
             let client = self.inner.pool.get().await?;
-            memory::load(&**client, id, self.inner.limits).await?
+            memory::load(&*client, id, self.inner.limits).await?
         };
         let started_seq = match run.started_seq {
             Some(seq) => seq,
@@ -69,6 +69,9 @@ impl Threads {
                 .seq
             }
         };
+        // Each step below reads only the events written since the step
+        // before it (`catch_up`).
+        run.started_seq = Some(started_seq);
         // The memory does not change during a run, so this is the view the
         // run started with, byte for byte.
         let (view, view_blocks) = render_blocks(&tree)?;
@@ -78,7 +81,7 @@ impl Threads {
         let mut retries = 0u32;
         loop {
             let client = self.inner.pool.get().await?;
-            if let Some(by) = requested_cancel(&**client, id)
+            if let Some(by) = requested_cancel(&*client, id)
                 .await?
                 .or_else(|| cancelled.borrow().clone())
             {
@@ -91,10 +94,7 @@ impl Threads {
             {
                 return Ok(ending);
             }
-            let run = self
-                .open_run(id)
-                .await?
-                .ok_or_else(|| Error::Internal("the open run went away".into()))?;
+            self.catch_up(id, &mut run).await?;
             let last = run.events.iter().rev().find(|e| {
                 matches!(
                     e.kind.as_str(),
@@ -362,11 +362,11 @@ impl Threads {
         let specs = self.specs_for(thread);
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        lock(&*tx, thread.id).await?;
-        ledger::finish(&*tx, call, ledger::Outcome::Ok, Some(&reply.usage), None).await?;
-        add_usage(&*tx, thread.id, reply.usage.total_tokens).await?;
+        lock(&tx, thread.id).await?;
+        ledger::finish(&tx, call, ledger::Outcome::Ok, Some(&reply.usage), None).await?;
+        add_usage(&tx, thread.id, reply.usage.total_tokens).await?;
         let event = insert_event(
-            &*tx,
+            &tx,
             thread.id,
             &Principal::System,
             "assistant.message",
@@ -437,20 +437,20 @@ impl Threads {
         let id = thread.id;
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        lock(&*tx, id).await?;
-        if let Some(by) = requested_cancel(&*tx, id).await? {
+        lock(&tx, id).await?;
+        if let Some(by) = requested_cancel(&tx, id).await? {
             // The provider may already have returned usage even when the
             // person's cancellation wins publication of its final answer.
             if let Some((call, reply)) = &reply {
                 ledger::finish(
-                    &*tx,
+                    &tx,
                     *call,
                     ledger::Outcome::Cancelled,
                     Some(&reply.usage),
                     None,
                 )
                 .await?;
-                add_usage(&*tx, id, reply.usage.total_tokens).await?;
+                add_usage(&tx, id, reply.usage.total_tokens).await?;
             }
             tx.commit().await?;
             return Ok(Ending::Cancelled(Some(by)));
@@ -458,11 +458,11 @@ impl Threads {
         let mut published = Vec::new();
         let mut final_text = None;
         if let Some((call, reply)) = &reply {
-            ledger::finish(&*tx, *call, ledger::Outcome::Ok, Some(&reply.usage), None).await?;
-            add_usage(&*tx, id, reply.usage.total_tokens).await?;
+            ledger::finish(&tx, *call, ledger::Outcome::Ok, Some(&reply.usage), None).await?;
+            add_usage(&tx, id, reply.usage.total_tokens).await?;
             published.push(
                 insert_event(
-                    &*tx,
+                    &tx,
                     id,
                     &Principal::System,
                     "assistant.message",
@@ -482,7 +482,7 @@ impl Threads {
         if let Some((command, output)) = &verified {
             published.push(
                 insert_event(
-                    &*tx,
+                    &tx,
                     id,
                     &Principal::System,
                     "verify.passed",
@@ -493,11 +493,11 @@ impl Threads {
         }
         // From the journal alone, including the answer just written above, so
         // the log can always be rebuilt from the journal (`rebuild_log`).
-        let mut tree = memory::load(&*tx, id, self.inner.limits).await?;
-        let turn = events_after(&*tx, id, run.turn_from()).await?;
-        memory::append(&*tx, id, &mut tree, turn_entries(&run.text, run.at, &turn)).await?;
+        let mut tree = memory::load(&tx, id, self.inner.limits).await?;
+        let turn = events_after(&tx, id, run.turn_from()).await?;
+        memory::append(&tx, id, &mut tree, turn_entries(&run.text, run.at, &turn)).await?;
         published
-            .push(insert_event(&*tx, id, &Principal::System, "turn.completed", json!({})).await?);
+            .push(insert_event(&tx, id, &Principal::System, "turn.completed", json!({})).await?);
         // A teammate finished what a person asked of it (TM-D10); an agent's
         // ask gets its answer through the tool instead.
         if let Some(row) = tx
@@ -510,7 +510,7 @@ impl Threads {
         {
             let handle: String = row.get(0);
             notifications::notify(
-                &*tx,
+                &tx,
                 notifications::Note {
                     user: thread.started_by,
                     team: Some(thread.team_id),
@@ -559,12 +559,12 @@ impl Threads {
             {
                 let mut client = self.inner.pool.get().await?;
                 let tx = client.transaction().await?;
-                lock(&*tx, thread.id).await?;
+                lock(&tx, thread.id).await?;
                 for resolved in &plan.verbatim {
-                    memory::save_node(&*tx, thread.id, tree, resolved, None).await?;
+                    memory::save_node(&tx, thread.id, tree, resolved, None).await?;
                 }
                 if !plan.verbatim.is_empty() {
-                    memory::save_view(&*tx, thread.id, tree).await?;
+                    memory::save_view(&tx, thread.id, tree).await?;
                 }
                 tx.commit().await?;
             }
@@ -644,11 +644,11 @@ impl Threads {
                 };
                 let mut client = self.inner.pool.get().await?;
                 let tx = client.transaction().await?;
-                lock(&*tx, thread.id).await?;
-                telemetry::require_lease(&*tx, thread.id, &self.run_owner()).await?;
-                memory::save_node(&*tx, thread.id, tree, &resolved, Some(call)).await?;
-                memory::save_view(&*tx, thread.id, tree).await?;
-                let event = insert_event(&*tx, thread.id, &Principal::System, "context.compaction", json!({"state":if fallback {"fallback"} else {"installed"},"model_call":call,"scope":"memory_part","summary_bytes":resolved.node.text.len(),"source_bytes":request.user.len()})).await?;
+                lock(&tx, thread.id).await?;
+                telemetry::require_lease(&tx, thread.id, &self.run_owner()).await?;
+                memory::save_node(&tx, thread.id, tree, &resolved, Some(call)).await?;
+                memory::save_view(&tx, thread.id, tree).await?;
+                let event = insert_event(&tx, thread.id, &Principal::System, "context.compaction", json!({"state":if fallback {"fallback"} else {"installed"},"model_call":call,"scope":"memory_part","summary_bytes":resolved.node.text.len(),"source_bytes":request.user.len()})).await?;
                 tx.commit().await?;
                 self.publish(thread.id, Live::Event(event));
             }
@@ -734,13 +734,13 @@ impl Threads {
         let run = self.open_run(id).await?;
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        lock_ancestry(&*tx, id).await?;
+        lock_ancestry(&tx, id).await?;
         if matches!(ending, Ending::CancelledWaiting(_))
             && RUN_OWNER
                 .try_with(|(run_thread, _)| *run_thread != id)
                 .unwrap_or(false)
         {
-            lock_current_run(&*tx).await?;
+            lock_current_run(&tx).await?;
         }
         let current_row = tx
             .query_one(
@@ -766,7 +766,7 @@ impl Threads {
                 }
             }
         } else {
-            lock(&*tx, id).await?;
+            lock(&tx, id).await?;
         }
         if thread.execution_block_reason().is_some()
             && !matches!(current.as_str(), "running" | "waiting_approval")
@@ -807,7 +807,7 @@ impl Threads {
             for call in calls {
                 uncertain_events.push(
                     insert_event(
-                        &*tx,
+                        &tx,
                         id,
                         &Principal::System,
                         "tool.result",
@@ -828,11 +828,11 @@ impl Threads {
             // memory keeps it even without an answer.
             // From the journal as it stands, uncertain results included: the
             // agent must know later that their outcome is unknown.
-            let mut tree = memory::load(&*tx, id, self.inner.limits).await?;
-            let turn = events_after(&*tx, id, run.turn_from()).await?;
-            memory::append(&*tx, id, &mut tree, turn_entries(&run.text, run.at, &turn)).await?;
+            let mut tree = memory::load(&tx, id, self.inner.limits).await?;
+            let turn = events_after(&tx, id, run.turn_from()).await?;
+            memory::append(&tx, id, &mut tree, turn_entries(&run.text, run.at, &turn)).await?;
         }
-        let event = insert_event(&*tx, id, &actor, kind, payload).await?;
+        let event = insert_event(&tx, id, &actor, kind, payload).await?;
         // What the starter has to know about (TM-D10).
         let note = match &ending {
             Ending::Failed(error) => Some((
@@ -854,7 +854,7 @@ impl Threads {
         };
         if let Some((kind, title, body)) = note {
             notifications::notify(
-                &*tx,
+                &tx,
                 notifications::Note {
                     user: thread.started_by,
                     team: Some(thread.team_id),
@@ -965,8 +965,8 @@ impl Threads {
     pub(super) async fn add_tokens(&self, id: Uuid, tokens: i64) -> Result<()> {
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        lock(&*tx, id).await?;
-        add_usage(&*tx, id, tokens).await?;
+        lock(&tx, id).await?;
+        add_usage(&tx, id, tokens).await?;
         tx.commit().await?;
         Ok(())
     }
@@ -980,9 +980,9 @@ impl Threads {
     ) -> Result<i64> {
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        lock(&*tx, thread.id).await?;
+        lock(&tx, thread.id).await?;
         let call = ledger::start(
-            &*tx,
+            &tx,
             CallFor {
                 thread: thread.id,
                 team: thread.team_id,
@@ -1042,8 +1042,8 @@ impl Threads {
     ) -> Result<()> {
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        lock_current_run(&*tx).await?;
-        ledger::finish(&*tx, call, outcome, usage, error).await?;
+        lock_current_run(&tx).await?;
+        ledger::finish(&tx, call, outcome, usage, error).await?;
         tx.commit().await?;
         Ok(())
     }

@@ -1,5 +1,6 @@
 use super::*;
-use tokio_postgres::{Client, Transaction};
+use deadpool_postgres::Transaction;
+use tokio_postgres::Client;
 
 async fn wait_for_block(observer: &Client, blocker: i32) {
     tokio::time::timeout(Duration::from_secs(8), async {

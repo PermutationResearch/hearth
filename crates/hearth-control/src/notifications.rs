@@ -3,10 +3,10 @@
 //! unread notification per person, thread and kind: a newer one refreshes it.
 
 use serde_json::{Value, json};
-use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
 use crate::Result;
+use crate::db::GenericClient;
 
 /// One notification for one person.
 pub struct Note {

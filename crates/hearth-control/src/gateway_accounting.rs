@@ -1,5 +1,6 @@
 //! Durable accounting for verified, managed thread/session gateway calls.
 //! This is not JWT verification or a public wire-scope constructor.
+use crate::db::GenericClient;
 use crate::{
     Error, Result,
     models::Usage,
@@ -9,7 +10,6 @@ use crate::{
 use deadpool_postgres::Pool;
 use serde_json::{Value, json};
 use std::time::Duration;
-use tokio_postgres::GenericClient;
 use uuid::Uuid;
 mod scope;
 mod status;
@@ -174,7 +174,7 @@ impl GatewayAccounting {
             ON CONFLICT(team_id,month,subject) DO UPDATE SET limit_micros=EXCLUDED.limit_micros,updated_at=clock_timestamp()
             RETURNING month::text",&[&team,&person,&limit]).await?.get(0);
         crate::audit::record(
-            &*tx,
+            &tx,
             crate::audit::Event {
                 actor: who,
                 action: "gateway.budget.set",
@@ -206,7 +206,7 @@ impl GatewayAccounting {
             .map_err(|_| Error::Invalid("gateway idle limit".into()))?;
         let mut c = self.pool.get().await?;
         let tx = c.transaction().await?;
-        self.revalidate_in(&*tx, scope).await?;
+        self.revalidate_in(&tx, scope).await?;
         let s = scope.scope();
         if let Some(r) = tx
             .query_opt(
@@ -277,7 +277,7 @@ impl GatewayAccounting {
                 BudgetRefusal::PersonExhausted,
             ),
         ] {
-            let (used, unknown) = spending(&*tx, s.team, person, &month).await?;
+            let (used, unknown) = spending(&tx, s.team, person, &month).await?;
             if unknown {
                 return Ok(Admission::Refused(BudgetRefusal::UnknownHistoricalCost));
             }
@@ -287,9 +287,9 @@ impl GatewayAccounting {
         }
         // Budget rows can be contended longer than an execution/grant lease.
         // Check time again after acquiring them, before allocating an attempt.
-        self.revalidate_in(&*tx, scope).await?;
+        self.revalidate_in(&tx, scope).await?;
         let call = crate::ledger::start_at(
-            &*tx,
+            &tx,
             crate::ledger::CallFor {
                 thread: s.thread,
                 team: s.team,
@@ -317,8 +317,8 @@ impl GatewayAccounting {
     pub async fn touch(&self, reservation: &Reservation, scope: &AccountingScope) -> Result<()> {
         let mut c = self.pool.get().await?;
         let tx = c.transaction().await?;
-        self.revalidate_in(&*tx, scope).await?;
-        let r = locked_reservation(&*tx, reservation, &self.owner).await?;
+        self.revalidate_in(&tx, scope).await?;
+        let r = locked_reservation(&tx, reservation, &self.owner).await?;
         if r.get::<_, Uuid>("session_id") != scope.scope.session
             || r.get::<_, Uuid>("run_id") != scope.scope.run
             || r.get::<_, i64>("epoch") != scope.scope.epoch
@@ -327,12 +327,12 @@ impl GatewayAccounting {
                 "gateway activity scope does not match its reservation".into(),
             ));
         }
-        if !r.get::<_, bool>("live") || finalization(&*tx, reservation.id).await?.is_some() {
+        if !r.get::<_, bool>("live") || finalization(&tx, reservation.id).await?.is_some() {
             return Err(Error::Conflict(
                 "gateway activity is expired or terminal".into(),
             ));
         }
-        self.revalidate_in(&*tx, scope).await?;
+        self.revalidate_in(&tx, scope).await?;
         tx.execute(
             "UPDATE gateway_reservations SET last_activity_at=clock_timestamp() WHERE id=$1",
             &[&reservation.id],
@@ -362,7 +362,7 @@ impl GatewayAccounting {
             .await?
             .ok_or_else(|| Error::NotFound("gateway reservation".into()))?
             .get(0);
-        scope::lock_threads(&*tx, thread).await?;
+        scope::lock_threads(&tx, thread).await?;
         let binding: Value = tx
             .query_one(
                 "SELECT provider_binding FROM threads WHERE id=$1",
@@ -373,8 +373,8 @@ impl GatewayAccounting {
         let binding = hearth_provider_registry::ProviderBinding::decode(&binding.to_string())
             .map_err(|_| Error::Denied("gateway provider binding is invalid".into()))?;
         validate_usage(usage.as_ref(), Some(binding.model_api()))?;
-        let r = locked_reservation(&*tx, reservation, &self.owner).await?;
-        if let Some(f) = finalization(&*tx, reservation.id).await? {
+        let r = locked_reservation(&tx, reservation, &self.owner).await?;
+        if let Some(f) = finalization(&tx, reservation.id).await? {
             if f.get::<_, String>("outcome") != outcome
                 || f.get::<_, Option<Value>>("usage") != payload
             {
@@ -397,7 +397,7 @@ impl GatewayAccounting {
         tx.execute("INSERT INTO gateway_finalizations(reservation_id,kind,outcome,charged_micros,usage) VALUES($1,$2,$3,$4,$5)",
             &[&reservation.id,&kind,&outcome,&charge,&payload]).await?;
         crate::ledger::finish(
-            &*tx,
+            &tx,
             reservation.model_call,
             match outcome {
                 "ok" => crate::ledger::Outcome::Ok,

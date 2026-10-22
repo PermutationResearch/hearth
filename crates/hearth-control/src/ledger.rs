@@ -3,10 +3,10 @@
 //! left unfinished by a control plane that stopped is marked `abandoned` by
 //! the next one, so every attempt stays on the record.
 
-use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
 use crate::Result;
+use crate::db::GenericClient;
 use crate::models::Usage;
 
 /// Who and what a call is for.

@@ -462,6 +462,8 @@ pub fn default_profile() -> Result<(String, Vec<String>)> {
 /// Store `set` (rules and global allowlist) if its revision is not stored
 /// yet. Returns whether it was. Runs at `migrate`, as the table owner: the
 /// serving role cannot write rule sets.
+// The migration path: not cached (see `crate::db::GenericClient`).
+#[allow(clippy::disallowed_methods)]
 pub async fn install(client: &mut tokio_postgres::Client, set: &RuleSet) -> Result<bool> {
     let tx = client.transaction().await?;
     let global =

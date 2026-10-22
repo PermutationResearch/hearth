@@ -16,7 +16,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-use deadpool_postgres::Pool;
+use deadpool_postgres::{ClientWrapper, Pool};
 use hearth_control::authz::TeamRole;
 use hearth_control::hostrpc::{HostRpc, parse_reply};
 use hearth_control::principal::Principal;
@@ -98,8 +98,15 @@ impl TestDb {
         client
     }
 
-    pub async fn connect(&self) -> tokio_postgres::Client {
-        Self::connect_url(&self.url).await
+    /// A connection of the test's own, as the database's owner: not from the
+    /// pool, nor as `HEARTH_TEST_DATABASE_ROLE`. Wrapped with a statement
+    /// cache, as library calls need ([`db::GenericClient`]).
+    pub async fn connect(&self) -> ClientWrapper {
+        let (client, conn) = tokio_postgres::connect(&self.url, NoTls).await.unwrap();
+        let task = tokio::spawn(async move {
+            let _ = conn.await;
+        });
+        ClientWrapper::new(client, task)
     }
 
     pub async fn drop_db(mut self) {

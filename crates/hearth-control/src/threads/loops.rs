@@ -22,7 +22,6 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::sync::watch;
-use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
 use super::{
@@ -31,6 +30,7 @@ use super::{
 };
 use crate::audit::{self, Event, Outcome};
 use crate::authz::Action;
+use crate::db::GenericClient;
 use crate::hostrpc::HostRpc;
 use crate::principal::Principal;
 use crate::service::Control;
@@ -316,7 +316,7 @@ impl Threads {
         )
         .await?;
         audit::record(
-            &*tx,
+            &tx,
             Event {
                 actor: who,
                 action: "loop.start",
@@ -486,7 +486,7 @@ impl Threads {
     /// Move one loop on, if it can move; returns whether it did.
     async fn advance_loop<R: HostRpc>(&self, control: &Control<R>, id: Uuid) -> Result<bool> {
         let client = self.inner.pool.get().await?;
-        let l = load(&**client, id, false).await?;
+        let l = load(&*client, id, false).await?;
         if is_final(&l.state) {
             return Ok(false);
         }
@@ -504,7 +504,7 @@ impl Threads {
                     r.get::<_, String>(2),
                 )
             });
-        let recorded = last_recorded(&**client, id).await?.map_or(0, |r| r.number);
+        let recorded = last_recorded(&*client, id).await?.map_or(0, |r| r.number);
         drop(client);
         match current {
             Some((thread, number, state)) if number > recorded => {
@@ -557,7 +557,7 @@ impl Threads {
         };
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        let l = load(&*tx, l.id, true).await?;
+        let l = load(&tx, l.id, true).await?;
         match checked {
             Checked::Unreachable(why) => {
                 let reason = format!("the exit check could not run: {why}");
@@ -567,7 +567,7 @@ impl Threads {
                     "paused"
                 };
                 if l.state != state {
-                    settle(&*tx, &l, &Principal::System, state, Some(&reason)).await?;
+                    settle(&tx, &l, &Principal::System, state, Some(&reason)).await?;
                 } else {
                     tx.execute(
                         "UPDATE loops SET checking_until = NULL WHERE id = $1",
@@ -609,10 +609,10 @@ impl Threads {
     async fn move_on<R: HostRpc>(&self, control: &Control<R>, id: Uuid) -> Result<bool> {
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        let l = load(&*tx, id, true).await?;
-        let last = last_recorded(&*tx, id).await?;
+        let l = load(&tx, id, true).await?;
+        let last = last_recorded(&tx, id).await?;
         let done = last.as_ref().map_or(0, |r| r.number);
-        let used = tokens_used(&*tx, id).await?;
+        let used = tokens_used(&tx, id).await?;
         let ending = if last.as_ref().is_some_and(|r| r.exit_status == Some(0)) {
             Some((
                 "passed",
@@ -629,7 +629,7 @@ impl Threads {
                 "exhausted",
                 format!("{used} tokens used of the budget of {}", l.token_budget),
             ))
-        } else if stalled(&*tx, &l).await? {
+        } else if stalled(&tx, &l).await? {
             Some((
                 "stalled",
                 format!(
@@ -641,7 +641,7 @@ impl Threads {
             None
         };
         if let Some((state, reason)) = ending {
-            settle(&*tx, &l, &Principal::System, state, Some(&reason)).await?;
+            settle(&tx, &l, &Principal::System, state, Some(&reason)).await?;
             tx.commit().await?;
             return Ok(true);
         }
@@ -733,9 +733,9 @@ impl Threads {
     async fn fail(&self, l: &Stored, reason: &str) -> Result<()> {
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        let l = load(&*tx, l.id, true).await?;
+        let l = load(&tx, l.id, true).await?;
         if !is_final(&l.state) {
-            settle(&*tx, &l, &Principal::System, "failed", Some(reason)).await?;
+            settle(&tx, &l, &Principal::System, "failed", Some(reason)).await?;
         }
         tx.commit().await?;
         Ok(())
@@ -841,7 +841,7 @@ impl Threads {
     ) -> Result<()> {
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        let l = load(&*tx, id, true).await?;
+        let l = load(&tx, id, true).await?;
         if !from.contains(&l.state.as_str()) {
             return Err(Error::Conflict(format!("the loop is {}", l.state)));
         }
@@ -852,7 +852,7 @@ impl Threads {
         )
         .await?;
         audit::record(
-            &*tx,
+            &tx,
             Event {
                 actor: who,
                 action: match to {
@@ -884,7 +884,7 @@ impl Threads {
                 &[&id],
             )
             .await?;
-        let used = tokens_used(&**client, id).await?;
+        let used = tokens_used(&*client, id).await?;
         let current = client
             .query_opt(
                 "SELECT id, loop_iteration, state FROM threads

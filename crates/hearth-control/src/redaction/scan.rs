@@ -20,12 +20,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
 use super::profiles::Profile;
 use super::rules::Matcher;
 use super::stores::{self, Item, MEMORY, STORES, Store, Written};
+use crate::db::GenericClient;
 use crate::{Error, Result};
 
 /// Findings per rule id. Never the text found.
@@ -192,7 +192,7 @@ fn published(profile: &Profile) -> Result<()> {
 /// running, or waiting for an approval, is left for later (`busy`). With a
 /// fence, the scan stops at the first write it refuses (`fenced`).
 pub async fn scan_thread(
-    client: &mut tokio_postgres::Client,
+    client: &mut deadpool_postgres::ClientWrapper,
     profile: &Profile,
     matcher: &Matcher,
     run: Uuid,

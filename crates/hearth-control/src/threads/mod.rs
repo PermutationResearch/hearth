@@ -36,10 +36,10 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::sync::{broadcast, watch};
 use tokio::task::JoinHandle;
-use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
 use crate::authz::Action;
+use crate::db::GenericClient;
 use crate::hostrpc::HostRpc;
 use crate::ledger::{self, CallFor};
 use crate::memory;
@@ -833,7 +833,7 @@ impl Threads {
         check_mode(&mode)?;
         // Tools run as the person the thread acts for, in their home unless
         // the spawn payload says otherwise (`~` names that home).
-        let login = crate::people::identity(&**self.inner.pool.get().await?, user)
+        let login = crate::people::identity(&*self.inner.pool.get().await?, user)
             .await?
             .0;
         let workdir = crate::people::resolve_workdir(new.workdir.as_deref(), &login);
@@ -921,7 +921,7 @@ impl Threads {
             team: found.team_id,
         };
         let (title, brief) =
-            crate::tasks::brief(&**self.inner.pool.get().await?, scope, task).await?;
+            crate::tasks::brief(&*self.inner.pool.get().await?, scope, task).await?;
         let message = match start.message.as_deref().map(str::trim) {
             Some(words) if !words.is_empty() => format!("{words}\n\n{brief}"),
             _ => brief,
@@ -968,9 +968,9 @@ impl Threads {
         let provider = binding.provider().as_str();
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        lock_current_run(&*tx).await?;
+        lock_current_run(&tx).await?;
         let handover = match row.origin.predecessor {
-            Some(from) => Some(successors::prepare(&*tx, from).await?),
+            Some(from) => Some(successors::prepare(&tx, from).await?),
             None => None,
         };
         if tx
@@ -1005,9 +1005,8 @@ impl Threads {
                 (notes, ids)
             }
             None => {
-                let notes = crate::notes::block(&*tx, row.team, row.started_by).await?;
-                match crate::skills::render_index(&crate::skills::published(&*tx, row.team).await?)
-                {
+                let notes = crate::notes::block(&tx, row.team, row.started_by).await?;
+                match crate::skills::render_index(&crate::skills::published(&tx, row.team).await?) {
                     Some((index, ids)) => (
                         Some(crate::skills::with_index(notes.as_deref(), &index)),
                         ids,
@@ -1050,7 +1049,7 @@ impl Threads {
         )
         .await?;
         if let Some(handover) = &handover {
-            successors::copy_memory(&*tx, handover.from, row.id).await?;
+            successors::copy_memory(&tx, handover.from, row.id).await?;
         }
         // A thread started on a task holds its claim from the start (TS-D2).
         // A task that is no longer ready refuses the claim, and with it the
@@ -1060,7 +1059,7 @@ impl Threads {
                 machine: row.machine,
                 team: row.team,
             };
-            crate::tasks::claim(&*tx, scope, row.id, task).await?;
+            crate::tasks::claim(&tx, scope, row.id, task).await?;
         }
         if let Some(notes) = &notes {
             tx.execute(
@@ -1106,17 +1105,17 @@ impl Threads {
         if let Some(notes) = &notes {
             payload["notes_sha256"] = json!(hex(&Sha256::digest(notes.as_bytes())));
         }
-        let created = insert_event(&*tx, row.id, actor, "thread.created", payload).await?;
-        let owner = self.claim(&*tx, row.id).await?;
+        let created = insert_event(&tx, row.id, actor, "thread.created", payload).await?;
+        let owner = self.claim(&tx, row.id).await?;
         let mut message = json!({"text": text});
         if let Some(turn) = turn_id {
             message["turn_id"] = json!(turn);
         }
-        let initial = insert_event(&*tx, row.id, actor, "user.message", message).await?;
+        let initial = insert_event(&tx, row.id, actor, "user.message", message).await?;
         let succeeded = match &handover {
             Some(handover) => Some(
                 insert_event(
-                    &*tx,
+                    &tx,
                     handover.from,
                     actor,
                     "thread.succeeded",
@@ -1202,7 +1201,7 @@ impl Threads {
         let (state, sent) = {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
-            lock(&*tx, id).await?;
+            lock(&tx, id).await?;
             let row = tx
                 .query_one(
                     "SELECT state, lease_owner FROM threads WHERE id = $1",
@@ -1214,7 +1213,7 @@ impl Threads {
             if !matches!(state.as_str(), "running" | "waiting_approval") {
                 return Err(Error::Conflict("no turn is running in this thread".into()));
             }
-            let event = insert_event(&*tx, id, who, "turn.cancel_requested", json!({})).await?;
+            let event = insert_event(&tx, id, who, "turn.cancel_requested", json!({})).await?;
             // Signal only the generation whose state we locked. A new turn
             // cannot acquire the row between this request and the signal.
             let sent = self
@@ -1268,7 +1267,7 @@ impl Threads {
         {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
-            lock(&*tx, id).await?;
+            lock(&tx, id).await?;
             tx.execute(
                 "UPDATE threads SET token_budget = $2, updated_at = clock_timestamp(),
                         state = CASE WHEN state = 'waiting_budget' THEN 'idle' ELSE state END
@@ -1277,7 +1276,7 @@ impl Threads {
             )
             .await?;
             let event = insert_event(
-                &*tx,
+                &tx,
                 id,
                 who,
                 "thread.budget",
@@ -1314,13 +1313,13 @@ impl Threads {
         {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
-            lock(&*tx, id).await?;
+            lock(&tx, id).await?;
             tx.execute(
                 "UPDATE threads SET mode = $2, updated_at = clock_timestamp() WHERE id = $1",
                 &[&id, &mode],
             )
             .await?;
-            let event = insert_event(&*tx, id, who, "thread.mode", json!({"mode": mode})).await?;
+            let event = insert_event(&tx, id, who, "thread.mode", json!({"mode": mode})).await?;
             tx.commit().await?;
             self.publish(id, Live::Event(event));
         }
@@ -1359,7 +1358,7 @@ impl Threads {
             .ok_or_else(|| Error::Denied("only people decide tool calls".into()))?;
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        lock(&*tx, id).await?;
+        lock(&tx, id).await?;
         let state: String = tx
             .query_one("SELECT state FROM threads WHERE id = $1", &[&id])
             .await?
@@ -1387,7 +1386,7 @@ impl Threads {
         .await?;
         let mut events = vec![
             insert_event(
-                &*tx,
+                &tx,
                 id,
                 who,
                 if approve {
@@ -1405,7 +1404,7 @@ impl Threads {
                 .await?
                 .and_then(|r| r.get(0));
             let result = insert_event(
-                &*tx,
+                &tx,
                 id,
                 &Principal::System,
                 "tool.result",
@@ -1416,7 +1415,7 @@ impl Threads {
             )
             .await?;
             papercuts::record(
-                &*tx,
+                &tx,
                 Sighting {
                     team: thread.team_id,
                     machine: Some(thread.machine_id),
@@ -1432,7 +1431,7 @@ impl Threads {
             .await?;
             events.push(result);
         }
-        let owner = self.claim(&*tx, id).await?;
+        let owner = self.claim(&tx, id).await?;
         tx.commit().await?;
         for event in events {
             self.publish(id, Live::Event(event));
@@ -1683,7 +1682,7 @@ impl Threads {
         {
             let client = self.inner.pool.get().await?;
             crate::audit::record(
-                &**client,
+                &*client,
                 crate::audit::Event {
                     actor: who,
                     action: action.name(),
@@ -1738,8 +1737,8 @@ impl Threads {
     ) -> Result<StoredEvent> {
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        lock(&*tx, id).await?;
-        let event = insert_event(&*tx, id, actor, kind, payload).await?;
+        lock(&tx, id).await?;
+        let event = insert_event(&tx, id, actor, kind, payload).await?;
         tx.commit().await?;
         self.publish(id, Live::Event(event.clone()));
         Ok(event)
@@ -1907,7 +1906,7 @@ impl Threads {
             .user_id()
             .ok_or_else(|| Error::Denied("only people have notifications".into()))?;
         let client = self.inner.pool.get().await?;
-        notifications::list(&**client, user, all).await
+        notifications::list(&*client, user, all).await
     }
 
     /// Mark the person's notifications read: these, or all.
@@ -1916,7 +1915,7 @@ impl Threads {
             .user_id()
             .ok_or_else(|| Error::Denied("only people have notifications".into()))?;
         let client = self.inner.pool.get().await?;
-        notifications::mark_read(&**client, user, ids.as_deref()).await
+        notifications::mark_read(&*client, user, ids.as_deref()).await
     }
 
     pub(crate) fn default_model(&self) -> Option<String> {
@@ -2009,7 +2008,7 @@ impl Threads {
         }
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        lock(&*tx, id).await?;
+        lock(&tx, id).await?;
         let state: String = tx
             .query_one("SELECT state FROM threads WHERE id = $1", &[&id])
             .await?
@@ -2028,12 +2027,12 @@ impl Threads {
             }
             _ => {}
         }
-        let owner = self.claim(&*tx, id).await?;
+        let owner = self.claim(&tx, id).await?;
         let mut payload = json!({"text": text});
         if let Some(turn) = turn_id {
             payload["turn_id"] = json!(turn);
         }
-        let event = insert_event(&*tx, id, who, "user.message", payload).await?;
+        let event = insert_event(&tx, id, who, "user.message", payload).await?;
         tx.commit().await?;
         self.publish(id, Live::Event(event));
         self.spawn_run(id, owner).await?;
@@ -2048,7 +2047,7 @@ impl Threads {
         Box::pin(async move {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
-            lock_ancestry(&*tx, id).await?;
+            lock_ancestry(&tx, id).await?;
             let owns: bool = tx.query_one(
                 "SELECT coalesce(state = 'running' AND lease_owner = $2 AND lease_expires_at > clock_timestamp(), false) FROM threads WHERE id = $1",
                 &[&id, &owner],
@@ -2178,7 +2177,7 @@ impl Threads {
                         &[&id, &owner, &lease_interval(this.inner.lease)],
                     ).await?;
                     if renewed != 1 { return Err(Error::Conflict("this runner lost its lease".into())); }
-                    requested_cancel(&**client, id).await
+                    requested_cancel(&*client, id).await
                 }).await;
                 match renewal {
                     Ok(Ok(None)) => proven_until = attempt + this.inner.lease,
@@ -2241,5 +2240,25 @@ impl Threads {
             started_seq,
             events,
         }))
+    }
+
+    /// Add to a started `run` the events written since it last read the
+    /// journal, so each step reads only what the step before it added, not
+    /// the whole run again. An error when the run ended meanwhile, where
+    /// [`Self::open_run`] would find no open run.
+    async fn catch_up(&self, id: Uuid, run: &mut OpenRun) -> Result<()> {
+        let started = run
+            .started_seq
+            .ok_or_else(|| Error::Internal("the run has not started".into()))?;
+        let after = run.events.last().map_or(started, |event| event.seq);
+        let added = self.events(id, after).await?;
+        if added
+            .iter()
+            .any(|event| TERMINAL.contains(&event.kind.as_str()))
+        {
+            return Err(Error::Internal("the open run went away".into()));
+        }
+        run.events.extend(added);
+        Ok(())
     }
 }

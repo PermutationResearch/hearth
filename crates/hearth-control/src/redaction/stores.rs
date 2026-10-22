@@ -4,11 +4,11 @@
 //! lists; [`STORES`] says the same here, and a test holds the two together.
 
 use serde_json::{Value, json};
-use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
 use super::rules::Matcher;
 use super::scan::{Counts, Fence, redact_json};
+use crate::db::GenericClient;
 use crate::{Error, Result};
 
 /// A column a redaction may change.

@@ -19,6 +19,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::config::AdminRef;
+use crate::db::GenericClient;
 use crate::oidc::{Identity, Oidc};
 use crate::principal::Principal;
 use crate::secret::{constant_time_eq, is_pkce_value, pkce_challenge, random_token, sha256_hex};
@@ -393,7 +394,7 @@ impl<P: IdentityProvider> Auth<P> {
     async fn audit_session(&self, user: Uuid, detail: serde_json::Value) -> Result<()> {
         let client = self.pool.get().await?;
         crate::audit::record(
-            &**client,
+            &*client,
             crate::audit::Event {
                 actor: &Principal::User {
                     id: user,

@@ -7,9 +7,9 @@
 //! tool returns the body of a version that index named.
 
 use serde_json::{Value, json};
-use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
+use crate::db::GenericClient;
 use crate::tools::Outcome;
 use crate::{Error, Result};
 

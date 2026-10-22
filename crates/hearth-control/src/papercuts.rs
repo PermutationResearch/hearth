@@ -6,9 +6,9 @@
 //! counted on one row per team; each is kept as an append-only occurrence.
 
 use serde_json::{Value, json};
-use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
+use crate::db::GenericClient;
 use crate::{Error, Result};
 
 pub const CATEGORIES: [&str; 6] = ["tool", "environment", "docs", "access", "model", "other"];

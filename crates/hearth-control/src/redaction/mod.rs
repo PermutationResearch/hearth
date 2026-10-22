@@ -29,9 +29,9 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
+use crate::db::GenericClient;
 use crate::{Error, Result};
 
 /// What one redaction of a journal event did.

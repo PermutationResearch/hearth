@@ -126,3 +126,6 @@ test, removed before commit.
 Followed up the same day: reaching a machine now makes 25 queries (36
 before) for a running machine and 33 (51) when it wakes it, held by a query
 budget test ([machine-reach-queries](../machine-reach-queries-2026-10-22/README.md)).
+A run now reads each step's new journal events only, and each connection
+prepares a statement once and keeps it
+([query-cache](../query-cache-2026-10-22/README.md)).

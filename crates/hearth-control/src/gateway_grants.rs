@@ -1,5 +1,6 @@
 //! Managed-session gateway grants. No Unix UID or request-header identity is accepted.
 use crate::audit::{self, Event, Outcome};
+use crate::db::GenericClient;
 use crate::gateway_accounting::{AccountingScope, GatewayAccounting};
 use crate::principal::Principal;
 use crate::secret::sha256_hex;
@@ -114,7 +115,7 @@ impl GatewayGrants {
         let tx = client.transaction().await?;
         let authorized = self
             .accounting
-            .authorize_scope_in(&*tx, lease, lease.scope().machine)
+            .authorize_scope_in(&tx, lease, lease.scope().machine)
             .await?;
         let scope = authorized.scope();
         let now: i64 = tx
@@ -161,7 +162,7 @@ impl GatewayGrants {
         )
         .await?;
         audit::record(
-            &*tx,
+            &tx,
             Event {
                 actor: &Principal::System,
                 action: "gateway.grant.mint",
@@ -217,7 +218,7 @@ impl GatewayGrants {
         // Same thread -> session -> authorization lock order as reserve/mint.
         let authorized = self
             .accounting
-            .authorize_verified_session_in(&*tx, claims.session, ingress_machine)
+            .authorize_verified_session_in(&tx, claims.session, ingress_machine)
             .await?;
         if !claims.matches(authorized.scope()) || claims.exp > authorized.expires_at_unix() {
             return Err(rejected());
@@ -295,7 +296,7 @@ impl GatewayGrants {
                 )
                 .await?;
             audit::record(
-                &*tx,
+                &tx,
                 Event {
                     actor: &Principal::System,
                     action: "gateway.grant.revoke",

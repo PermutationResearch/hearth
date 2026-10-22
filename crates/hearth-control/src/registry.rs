@@ -1,11 +1,12 @@
 //! Rows the control plane keeps, and how they are read.
 
 use serde::Serialize;
-use tokio_postgres::{GenericClient, Row};
+use tokio_postgres::Row;
 use uuid::Uuid;
 
 use crate::Result;
 use crate::authz::{MachineRole, TeamRole};
+use crate::db::GenericClient;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Team {

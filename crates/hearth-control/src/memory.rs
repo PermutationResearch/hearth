@@ -9,9 +9,9 @@ use hearth_optchat::{
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
+use crate::db::GenericClient;
 use crate::{Error, Result};
 
 /// The thread's tree as stored. Message text is loaded only for leaves that

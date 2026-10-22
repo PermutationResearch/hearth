@@ -3,12 +3,12 @@
 //! run rewrites history across every team.
 
 use serde::Serialize;
-use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
 use super::profiles;
 use super::rules::{RuleSet, Source, default_profile};
 use super::runs::{self, Run};
+use crate::db::GenericClient;
 use crate::principal::Principal;
 use crate::{Error, Result};
 
@@ -131,7 +131,7 @@ pub async fn create(
 
 /// Publish a draft, which queues its run; in one transaction.
 pub async fn publish(
-    client: &mut tokio_postgres::Client,
+    client: &mut deadpool_postgres::ClientWrapper,
     who: &Principal,
     id: Uuid,
 ) -> Result<ProfileView> {

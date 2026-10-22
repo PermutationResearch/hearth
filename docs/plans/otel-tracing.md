@@ -87,4 +87,5 @@ skills teach, so the same reading of spans applies.
 - Of the performance findings in the verification record, reaching a
   machine was cut the same day
   ([machine-reach-queries](../verification/machine-reach-queries-2026-10-22/README.md));
-  the run's journal reloads and per-call prepares are reported, not fixed.
+  the run's journal reloads and per-call prepares were fixed the same day too
+  ([query-cache](../verification/query-cache-2026-10-22/README.md)).

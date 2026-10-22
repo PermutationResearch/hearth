@@ -103,9 +103,9 @@ impl Threads {
         let recorded = Reply::from_payload(&events[at].payload);
 
         let client = self.inner.pool.get().await?;
-        let tree = memory::load_view(&**client, id, &parts, self.inner.limits).await?;
+        let tree = memory::load_view(&*client, id, &parts, self.inner.limits).await?;
         let (view, view_blocks) = render_blocks(&tree)?;
-        let redacted = redactions(&**client, id, &parts, message_seq, boundary).await?;
+        let redacted = redactions(&*client, id, &parts, message_seq, boundary).await?;
         let view_exact = hex(&Sha256::digest(view.as_bytes())) == digest;
         if !view_exact && !redacted.contains(&"view") {
             return Err(Error::Conflict(format!(

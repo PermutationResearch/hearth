@@ -25,7 +25,6 @@ use std::sync::{Arc, Mutex};
 use deadpool_postgres::Pool;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
 use super::profiles::{self, Profile};
@@ -33,6 +32,7 @@ use super::rules::Matcher;
 use super::scan::{self, Fence, Report};
 use super::stores::{MEMORY, STORES};
 use crate::audit::{self, Event, Outcome};
+use crate::db::GenericClient;
 use crate::principal::Principal;
 use crate::{Error, Result};
 
@@ -522,7 +522,7 @@ impl Runner {
             return Ok(found.clone());
         }
         let client = self.pool.get().await?;
-        let loaded = Arc::new(profiles::load(&**client, id).await?);
+        let loaded = Arc::new(profiles::load(&*client, id).await?);
         self.profiles
             .lock()
             .expect("profiles")
@@ -564,7 +564,7 @@ impl Runner {
         };
         let (id, status): (Uuid, String) = (row.get(0), row.get(1));
         if status != "published" {
-            fail(&*tx, id, "its profile is no longer published").await?;
+            fail(&tx, id, "its profile is no longer published").await?;
             tx.commit().await?;
             return Ok(Some(id));
         }
@@ -575,9 +575,9 @@ impl Runner {
             &[&id],
         )
         .await?;
-        self.shards(&*tx, id, 1).await?;
+        self.shards(&tx, id, 1).await?;
         audit(
-            &*tx,
+            &tx,
             &Principal::System,
             "redaction.run.started",
             json!({"run": id}),
@@ -666,7 +666,7 @@ impl Runner {
                 &[&id],
             )
             .await?;
-            finish(&*tx, id, "cancelled", None).await?;
+            finish(&tx, id, "cancelled", None).await?;
         } else if status != "published" {
             tx.execute(
                 "UPDATE redaction_shards SET state = 'cancelled', lease_owner = NULL,
@@ -675,7 +675,7 @@ impl Runner {
                 &[&id],
             )
             .await?;
-            fail(&*tx, id, "its profile was retired").await?;
+            fail(&tx, id, "its profile was retired").await?;
         } else {
             let failed: i64 = tx
                 .query_one(
@@ -686,7 +686,7 @@ impl Runner {
                 .await?
                 .get(0);
             if failed > 0 {
-                fail(&*tx, id, &format!("{failed} of its shards failed")).await?;
+                fail(&tx, id, &format!("{failed} of its shards failed")).await?;
             } else if pass == 1 {
                 tx.execute(
                     "UPDATE redaction_runs SET pass = 2, catch_up_mark = clock_timestamp()
@@ -694,9 +694,9 @@ impl Runner {
                     &[&id],
                 )
                 .await?;
-                self.shards(&*tx, id, 2).await?;
+                self.shards(&tx, id, 2).await?;
             } else {
-                finish(&*tx, id, "completed", None).await?;
+                finish(&tx, id, "completed", None).await?;
             }
         }
         tx.commit().await?;
@@ -838,7 +838,7 @@ impl Runner {
         }
         match claim.table.as_deref() {
             None => {
-                let chains = self.next_chains(&**client, claim).await?;
+                let chains = self.next_chains(&*client, claim).await?;
                 let mut last = None;
                 for chain in &chains {
                     let done = scan::scan_thread(
@@ -860,7 +860,7 @@ impl Runner {
             }
             Some(table) => {
                 let (done, next) = scan::scan_store(
-                    &**client,
+                    &*client,
                     profile,
                     matcher,
                     claim.run,

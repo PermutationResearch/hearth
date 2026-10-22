@@ -12,11 +12,11 @@ use std::sync::{Arc, Mutex as StdMutex};
 use deadpool_postgres::Pool;
 use serde_json::{Value, json};
 use tokio::sync::Mutex as AsyncMutex;
-use tokio_postgres::GenericClient;
 use uuid::Uuid;
 
 use crate::audit::{self, Event, Outcome};
 use crate::authz::{Action, Decision, MachineRole, Subject, TeamRole, authorize};
+use crate::db::GenericClient;
 use crate::hostrpc::HostRpc;
 use crate::people;
 use crate::placement::{self, Amount, Policy, Quota};
@@ -364,7 +364,7 @@ impl<R: HostRpc> Control<R> {
     /// once).
     pub async fn meter_usage(&self) -> Result<u64> {
         let client = self.pool.get().await?;
-        crate::billing::sample(&**client, self.placement.assumed_disk_gib).await
+        crate::billing::sample(&*client, self.placement.assumed_disk_gib).await
     }
 
     /// One team's statement for `month`: team admins and owners, and
@@ -380,7 +380,7 @@ impl<R: HostRpc> Control<R> {
             .await?
         {
             let client = self.pool.get().await?;
-            registry::team_by_slug(&**client, slug)
+            registry::team_by_slug(&*client, slug)
                 .await?
                 .ok_or_else(|| Error::NotFound(format!("no team {slug}")))?
         } else {
@@ -393,7 +393,7 @@ impl<R: HostRpc> Control<R> {
             team
         };
         let client = self.pool.get().await?;
-        let metered = crate::billing::meter(&**client, team.id, month).await?;
+        let metered = crate::billing::meter(&*client, team.id, month).await?;
         Ok(crate::billing::statement(
             &team.slug,
             month,
@@ -416,7 +416,7 @@ impl<R: HostRpc> Control<R> {
             .await?;
         let mut out = Vec::new();
         for row in teams {
-            let metered = crate::billing::meter(&**client, row.get(0), month).await?;
+            let metered = crate::billing::meter(&*client, row.get(0), month).await?;
             out.push(crate::billing::statement(
                 row.get(1),
                 month,
@@ -468,7 +468,7 @@ impl<R: HostRpc> Control<R> {
     /// reach it now, and whose accounts they are.
     async fn start_request(&self, machine: &Machine) -> Result<(Value, Vec<(Uuid, String)>)> {
         let client = self.pool.get().await?;
-        let accounts = people::for_start(&**client, machine.team_id, machine.id).await?;
+        let accounts = people::for_start(&*client, machine.team_id, machine.id).await?;
         let owners = accounts
             .iter()
             .map(|(user, a)| (*user, a.name.clone()))
@@ -499,7 +499,7 @@ impl<R: HostRpc> Control<R> {
             .map(|(user, _)| *user)
             .collect();
         let client = self.pool.get().await?;
-        people::written(&**client, machine, &users).await
+        people::written(&*client, machine, &users).await
     }
 
     pub fn rpc(&self) -> &R {
@@ -555,7 +555,7 @@ impl<R: HostRpc> Control<R> {
             ..Target::default()
         };
         self.audit_in(
-            &*tx,
+            &tx,
             who,
             Action::CreateTeam,
             Outcome::Ok,
@@ -586,8 +586,7 @@ impl<R: HostRpc> Control<R> {
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
         if role == TeamRole::Owner {
-            self.require_owner_rights(&*tx, who, team.id, target)
-                .await?;
+            self.require_owner_rights(&tx, who, team.id, target).await?;
         }
         let inserted = tx
             .execute(
@@ -608,7 +607,7 @@ impl<R: HostRpc> Control<R> {
             ));
         }
         self.audit_in(
-            &*tx,
+            &tx,
             who,
             Action::ManageMembers,
             Outcome::Ok,
@@ -701,8 +700,7 @@ impl<R: HostRpc> Control<R> {
             .map(|(_, role)| registry::parse_team_role(role))
             .ok_or_else(|| Error::NotFound("not a member of this team".into()))?;
         if current == TeamRole::Owner || new_role == Some(TeamRole::Owner) {
-            self.require_owner_rights(&*tx, who, team.id, target)
-                .await?;
+            self.require_owner_rights(&tx, who, team.id, target).await?;
         }
         let owners = roles.iter().filter(|(_, r)| r == "owner").count();
         if current == TeamRole::Owner && new_role != Some(TeamRole::Owner) && owners <= 1 {
@@ -736,15 +734,8 @@ impl<R: HostRpc> Control<R> {
             Some(role) => json!({"user": user, "role": registry::team_role_str(role)}),
             None => json!({"user": user, "removed": true}),
         };
-        self.audit_in(
-            &*tx,
-            who,
-            Action::ManageMembers,
-            Outcome::Ok,
-            target,
-            detail,
-        )
-        .await?;
+        self.audit_in(&tx, who, Action::ManageMembers, Outcome::Ok, target, detail)
+            .await?;
         tx.commit().await?;
         Ok(())
     }
@@ -871,7 +862,7 @@ impl<R: HostRpc> Control<R> {
         let client = self.pool.get().await?;
         let machine = match &filter.machine {
             Some(name) => Some(
-                registry::machine_by_name(&**client, team.id, name)
+                registry::machine_by_name(&*client, team.id, name)
                     .await?
                     .ok_or_else(|| Error::NotFound(format!("no machine {team_slug}/{name}")))?
                     .id,
@@ -963,7 +954,7 @@ impl<R: HostRpc> Control<R> {
             json!({"name": req.name, "address": req.ssh_address}),
         )
         .await?;
-        registry::host_by_id(&**client, id)
+        registry::host_by_id(&*client, id)
             .await?
             .ok_or_else(|| Error::Internal("host vanished after insert".into()))
     }
@@ -976,7 +967,7 @@ impl<R: HostRpc> Control<R> {
         self.require(who, Action::EnrollHost, Target::default())
             .await?;
         let client = self.pool.get().await?;
-        let host = registry::host_by_name(&**client, name)
+        let host = registry::host_by_name(&*client, name)
             .await?
             .ok_or_else(|| Error::NotFound(format!("no host {name}")))?;
         let images = self.rpc.call(&host, &json!({"op": "images"})).await?;
@@ -999,11 +990,11 @@ impl<R: HostRpc> Control<R> {
         let dropped = self.drop_gone_receipts(who, &host, &images).await?;
         let capacity = match self.rpc.call(&host, &json!({"op": "info"})).await {
             Ok(info) => {
-                placement::record_reported(&**client, &self.placement, host.id, &info).await?
+                placement::record_reported(&*client, &self.placement, host.id, &info).await?
             }
             Err(err) => json!({
                 "unreported": err.message(),
-                "recorded": placement::capacity(&**client, &self.placement, host.id).await?,
+                "recorded": placement::capacity(&*client, &self.placement, host.id).await?,
             }),
         };
         Ok(json!({"images": images, "capacity": capacity, "dropped_templates": dropped}))
@@ -1017,8 +1008,8 @@ impl<R: HostRpc> Control<R> {
             .await?;
         let client = self.pool.get().await?;
         let mut out = Vec::new();
-        for host in registry::hosts(&**client).await? {
-            out.push(placement::capacity(&**client, &self.placement, host.id).await?);
+        for host in registry::hosts(&*client).await? {
+            out.push(placement::capacity(&*client, &self.placement, host.id).await?);
         }
         Ok(out)
     }
@@ -1046,7 +1037,7 @@ impl<R: HostRpc> Control<R> {
             .await?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        let host = registry::host_by_name(&*tx, name)
+        let host = registry::host_by_name(&tx, name)
             .await?
             .ok_or_else(|| Error::NotFound(format!("no host {name}")))?;
         tx.execute(
@@ -1062,7 +1053,7 @@ impl<R: HostRpc> Control<R> {
             ..Target::default()
         };
         self.audit_in(
-            &*tx,
+            &tx,
             who,
             Action::ManageCapacity,
             Outcome::Ok,
@@ -1070,7 +1061,7 @@ impl<R: HostRpc> Control<R> {
             json!({"host": name, "vcpus": vcpus, "mem_mib": mem_mib, "disk_gib": disk_gib}),
         )
         .await?;
-        let capacity = placement::capacity(&*tx, &self.placement, host.id).await?;
+        let capacity = placement::capacity(&tx, &self.placement, host.id).await?;
         tx.commit().await?;
         Ok(capacity)
     }
@@ -1087,7 +1078,7 @@ impl<R: HostRpc> Control<R> {
             .await?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        let host = registry::host_by_name(&*tx, name)
+        let host = registry::host_by_name(&tx, name)
             .await?
             .ok_or_else(|| Error::NotFound(format!("no host {name}")))?;
         tx.execute(
@@ -1100,7 +1091,7 @@ impl<R: HostRpc> Control<R> {
             ..Target::default()
         };
         self.audit_in(
-            &*tx,
+            &tx,
             who,
             Action::ManageCapacity,
             Outcome::Ok,
@@ -1108,7 +1099,7 @@ impl<R: HostRpc> Control<R> {
             json!({"host": name, "schedulable": schedulable}),
         )
         .await?;
-        let capacity = placement::capacity(&*tx, &self.placement, host.id).await?;
+        let capacity = placement::capacity(&tx, &self.placement, host.id).await?;
         tx.commit().await?;
         Ok(capacity)
     }
@@ -1122,7 +1113,7 @@ impl<R: HostRpc> Control<R> {
         {
             true => {
                 let client = self.pool.get().await?;
-                registry::team_by_slug(&**client, slug)
+                registry::team_by_slug(&*client, slug)
                     .await?
                     .ok_or_else(|| Error::NotFound(format!("no team {slug}")))?
             }
@@ -1138,7 +1129,7 @@ impl<R: HostRpc> Control<R> {
         };
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        let (quota, used) = placement::lock_team(&*tx, &self.placement, team.id, None).await?;
+        let (quota, used) = placement::lock_team(&tx, &self.placement, team.id, None).await?;
         tx.commit().await?;
         Ok(json!({"team": team.slug, "quota": quota, "used": used}))
     }
@@ -1166,10 +1157,10 @@ impl<R: HostRpc> Control<R> {
             .await?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        let team = registry::team_by_slug(&*tx, slug)
+        let team = registry::team_by_slug(&tx, slug)
             .await?
             .ok_or_else(|| Error::NotFound(format!("no team {slug}")))?;
-        let (_, used) = placement::lock_team(&*tx, &self.placement, team.id, None).await?;
+        let (_, used) = placement::lock_team(&tx, &self.placement, team.id, None).await?;
         let narrow = |v: Option<i64>| v.map(|v| i32::try_from(v).unwrap_or(i32::MAX));
         tx.execute(
             "INSERT INTO team_quotas (team_id, max_machines, max_vcpus, max_mem_mib, max_disk_gib, updated_by)
@@ -1191,7 +1182,7 @@ impl<R: HostRpc> Control<R> {
             ..Target::default()
         };
         self.audit_in(
-            &*tx,
+            &tx,
             who,
             Action::ManageCapacity,
             Outcome::Ok,
@@ -1432,10 +1423,10 @@ impl<R: HostRpc> Control<R> {
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
         let (quota, used) =
-            placement::lock_team(&*tx, policy, machine.team_id, Some(machine.id)).await?;
+            placement::lock_team(&tx, policy, machine.team_id, Some(machine.id)).await?;
         placement::check_quota(team, &quota, &used, &want)?;
         let hosts = placement::lock_hosts(
-            &*tx,
+            &tx,
             policy,
             Some(machine.host_id),
             None,
@@ -1673,11 +1664,11 @@ impl<R: HostRpc> Control<R> {
             .user_id()
             .ok_or_else(|| Error::Denied("only users receive SSH certificates".into()))?;
         let mut client = self.pool.get().await?;
-        let (login, _uid, email) = people::identity_and_email(&**client, user).await?;
+        let (login, _uid, email) = people::identity_and_email(&*client, user).await?;
         // A running machine has the accounts its last start wrote; someone
         // granted since then gets theirs at the next start.
         if machine.state == "running"
-            && !people::has_live_account(&**client, machine.id, user).await?
+            && !people::has_live_account(&*client, machine.id, user).await?
         {
             return Err(Error::Conflict(format!(
                 "your account on {team}/{name} is created when it next starts: stop and start it, then connect again"
@@ -1724,7 +1715,7 @@ impl<R: HostRpc> Control<R> {
             )
             .await?;
         self.audit_in(
-            &*tx,
+            &tx,
             who,
             Action::Ssh,
             Outcome::Ok,
@@ -1920,7 +1911,7 @@ impl<R: HostRpc> Control<R> {
             if !still_idle {
                 continue;
             }
-            let Some(host) = registry::host_by_id(&**client, candidate.host_id).await? else {
+            let Some(host) = registry::host_by_id(&*client, candidate.host_id).await? else {
                 continue;
             };
             let target = Target {
@@ -2008,7 +1999,7 @@ impl<R: HostRpc> Control<R> {
             )
             .await?;
         self.audit_in(
-            &*tx,
+            &tx,
             who,
             Action::Configure,
             Outcome::Ok,
@@ -2026,7 +2017,7 @@ impl<R: HostRpc> Control<R> {
             return Ok(None);
         };
         let client = self.pool.get().await?;
-        Ok(Some(people::identity(&**client, user).await?.0))
+        Ok(Some(people::identity(&*client, user).await?.0))
     }
 
     /// Everyone with an account on the machine, or who gets one at its next
@@ -2115,7 +2106,7 @@ impl<R: HostRpc> Control<R> {
             )
             .await?;
         audit::record(
-            &*tx,
+            &tx,
             Event {
                 actor: who,
                 action: Action::Configure.name(),
@@ -2221,7 +2212,7 @@ impl<R: HostRpc> Control<R> {
             .map(|m| m.team_id)
             .collect::<std::collections::HashSet<_>>()
         {
-            if registry::team_role(&**client, team, user).await? >= Some(TeamRole::Admin) {
+            if registry::team_role(&*client, team, user).await? >= Some(TeamRole::Admin) {
                 teams.insert(team);
             }
         }
@@ -2236,7 +2227,7 @@ impl<R: HostRpc> Control<R> {
         }
         let client = self.pool.get().await?;
         let mut images = Vec::new();
-        for host in registry::hosts(&**client).await? {
+        for host in registry::hosts(&*client).await? {
             let reply = self.rpc.call(&host, &json!({"op": "images"})).await?;
             // An image materialized from an artifact is private: a team's
             // template, listed only to that team (`list_templates`).
@@ -2273,7 +2264,7 @@ impl<R: HostRpc> Control<R> {
             return Err(Error::Denied("only users list machines".into()));
         };
         let client = self.pool.get().await?;
-        let role = registry::team_role(&**client, team.id, user).await?;
+        let role = registry::team_role(&*client, team.id, user).await?;
         let rows = match role {
             None => return Err(denied_team(team_slug)),
             Some(r) if r >= TeamRole::Admin => client
@@ -2335,7 +2326,7 @@ impl<R: HostRpc> Control<R> {
         )
         .await?;
         self.audit_in(
-            &*tx,
+            &tx,
             who,
             Action::Share,
             Outcome::Ok,
@@ -2365,7 +2356,7 @@ impl<R: HostRpc> Control<R> {
         )
         .await?;
         self.audit_in(
-            &*tx,
+            &tx,
             who,
             Action::Share,
             Outcome::Ok,
@@ -2511,13 +2502,13 @@ impl<R: HostRpc> Control<R> {
         target: Target,
     ) -> Result<bool> {
         let client = self.pool.get().await?;
-        let subject = self.subject(&**client, who, target).await?;
+        let subject = self.subject(&*client, who, target).await?;
         Ok(authorize(&subject, action) == Decision::Allow)
     }
 
     async fn require(&self, who: &Principal, action: Action, target: Target) -> Result<()> {
         let client = self.pool.get().await?;
-        let subject = self.subject(&**client, who, target).await?;
+        let subject = self.subject(&*client, who, target).await?;
         self.decide(who, action, target, &subject).await
     }
 
@@ -2543,17 +2534,14 @@ impl<R: HostRpc> Control<R> {
     /// not a member gets the same denial whether or not the team exists.
     async fn visible_team(&self, who: &Principal, slug: &str) -> Result<Team> {
         let client = self.pool.get().await?;
-        let team = registry::team_by_slug(&**client, slug).await?;
+        let team = registry::team_by_slug(&*client, slug).await?;
         match (who, team) {
             (Principal::LocalAdmin | Principal::System, Some(team)) => Ok(team),
             (Principal::LocalAdmin | Principal::System, None) => {
                 Err(Error::NotFound(format!("no team {slug}")))
             }
             (Principal::User { id, .. }, Some(team)) => {
-                if registry::team_role(&**client, team.id, *id)
-                    .await?
-                    .is_some()
-                {
+                if registry::team_role(&*client, team.id, *id).await?.is_some() {
                     Ok(team)
                 } else {
                     Err(denied_team(slug))
@@ -2574,7 +2562,7 @@ impl<R: HostRpc> Control<R> {
     ) -> Result<()> {
         if action != Action::ViewThread {
             let client = self.pool.get().await?;
-            if registry::machine_by_id(&**client, machine).await?.is_none() {
+            if registry::machine_by_id(&*client, machine).await?.is_none() {
                 return Err(Error::NotFound("the thread's machine was deleted".into()));
             }
         }
@@ -2615,7 +2603,7 @@ impl<R: HostRpc> Control<R> {
     pub async fn papercuts(&self, who: &Principal, team: &str, all: bool) -> Result<Vec<Value>> {
         let team = self.team_for(who, team, Action::ViewPapercuts).await?;
         let client = self.pool.get().await?;
-        crate::papercuts::list(&**client, team.id, all).await
+        crate::papercuts::list(&*client, team.id, all).await
     }
 
     /// Resolve a papercut with a note on the fix; team admins only.
@@ -2631,7 +2619,7 @@ impl<R: HostRpc> Control<R> {
             .user_id()
             .ok_or_else(|| Error::Denied("only people resolve papercuts".into()))?;
         let client = self.pool.get().await?;
-        crate::papercuts::resolve(&**client, team.id, id, user, note).await?;
+        crate::papercuts::resolve(&*client, team.id, id, user, note).await?;
         self.record_ok(
             who,
             Action::ResolvePapercut,
@@ -2654,7 +2642,7 @@ impl<R: HostRpc> Control<R> {
             .task_scope(who, team, machine, Action::ViewThread)
             .await?;
         let client = self.pool.get().await?;
-        crate::tasks::list(&**client, scope, all).await
+        crate::tasks::list(&*client, scope, all).await
     }
 
     pub async fn task(&self, who: &Principal, team: &str, machine: &str, id: i64) -> Result<Value> {
@@ -2662,7 +2650,7 @@ impl<R: HostRpc> Control<R> {
             .task_scope(who, team, machine, Action::ViewThread)
             .await?;
         let client = self.pool.get().await?;
-        crate::tasks::show(&**client, scope, id).await
+        crate::tasks::show(&*client, scope, id).await
     }
 
     /// Let go of a thread's claim on a task.
@@ -2681,7 +2669,7 @@ impl<R: HostRpc> Control<R> {
             .ok_or_else(|| Error::Denied("only people release tasks".into()))?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        crate::tasks::release(&*tx, scope, id, user).await?;
+        crate::tasks::release(&tx, scope, id, user).await?;
         tx.commit().await?;
         self.record_ok(
             who,
@@ -2708,7 +2696,7 @@ impl<R: HostRpc> Control<R> {
             .ok_or_else(|| Error::Denied("only people add tasks".into()))?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        let id = crate::tasks::add(&*tx, scope, crate::tasks::Actor::Person(user), new).await?;
+        let id = crate::tasks::add(&tx, scope, crate::tasks::Actor::Person(user), new).await?;
         tx.commit().await?;
         self.record_ok(
             who,
@@ -2718,7 +2706,7 @@ impl<R: HostRpc> Control<R> {
             json!({"task": id}),
         )
         .await?;
-        crate::tasks::show(&**client, scope, id).await
+        crate::tasks::show(&*client, scope, id).await
     }
 
     /// A person closes a task as done or dropped, with a note (TS-D1). A task
@@ -2741,7 +2729,7 @@ impl<R: HostRpc> Control<R> {
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
         crate::tasks::close(
-            &*tx,
+            &tx,
             scope,
             crate::tasks::Actor::Person(user),
             id,
@@ -2777,7 +2765,7 @@ impl<R: HostRpc> Control<R> {
             .collect();
         let ids: Vec<Uuid> = machines.iter().map(|m| m.id).collect();
         let client = self.pool.get().await?;
-        let (mut tasks, more) = crate::tasks::across(&**client, &ids, state, 500).await?;
+        let (mut tasks, more) = crate::tasks::across(&*client, &ids, state, 500).await?;
         let names: HashMap<Uuid, &str> = machines.iter().map(|m| (m.id, m.name.as_str())).collect();
         for task in &mut tasks {
             let name = task["machine_id"]
@@ -2802,7 +2790,7 @@ impl<R: HostRpc> Control<R> {
             return Err(Error::Denied("only users list machines".into()));
         };
         let client = self.pool.get().await?;
-        if registry::team_role(&**client, team.id, user)
+        if registry::team_role(&*client, team.id, user)
             .await?
             .is_none()
         {
@@ -2869,7 +2857,7 @@ impl<R: HostRpc> Control<R> {
         action: Action,
     ) -> Result<(Machine, Host, Target)> {
         let client = self.pool.get().await?;
-        let found = registry::machine_lookup(&**client, team_slug, name, who.user_id()).await?;
+        let found = registry::machine_lookup(&*client, team_slug, name, who.user_id()).await?;
         drop(client);
         // As visible_team: a user who is not a member gets the same denial
         // whether or not the team exists.
@@ -2977,14 +2965,14 @@ impl<R: HostRpc> Control<R> {
             i64::from(spec.disk_gib.unwrap_or(policy.assumed_disk_gib)),
         );
         let tx = client.transaction().await?;
-        let (quota, used) = placement::lock_team(&*tx, policy, team.id, None).await?;
+        let (quota, used) = placement::lock_team(&tx, policy, team.id, None).await?;
         placement::check_quota(&team.slug, &quota, &used, &want)?;
         let region = spec.region.as_deref();
         // Host image lists hold only public images; a template is placed
         // only on the hosts where it is ready.
         let image = (clone_of.is_none() && template.is_none()).then_some(spec.image.as_str());
         let mut hosts = placement::lock_hosts(
-            &*tx,
+            &tx,
             policy,
             clone_of.map(|m| m.host_id),
             region,
@@ -3027,11 +3015,11 @@ impl<R: HostRpc> Control<R> {
                 }
             },
         };
-        let host = registry::host_by_id(&*tx, chosen.id)
+        let host = registry::host_by_id(&tx, chosen.id)
             .await?
             .ok_or_else(|| Error::Internal("the chosen host vanished".into()))?;
         self.reserve_machine(
-            &*tx,
+            &tx,
             who,
             id,
             team,
@@ -3140,7 +3128,7 @@ impl<R: HostRpc> Control<R> {
         detail: Value,
     ) -> Result<()> {
         let client = self.pool.get().await?;
-        self.audit_in(&**client, who, action, outcome, target, detail)
+        self.audit_in(&*client, who, action, outcome, target, detail)
             .await
     }
 
@@ -3275,7 +3263,7 @@ impl<R: HostRpc> Control<R> {
         gauge(
             "hearth_control_instances",
             "Control-plane instances that refreshed within the last minute.",
-            vec![(None, crate::instances::live(&**client).await? as f64)],
+            vec![(None, crate::instances::live(&*client).await? as f64)],
             "",
         );
         gauge(
