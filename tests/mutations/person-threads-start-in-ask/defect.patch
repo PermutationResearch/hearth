@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/mod.rs b/crates/hearth-control/src/threads/mod.rs
+index fea0976..19681b9 100644
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -811,7 +811,7 @@ impl Threads {
+         // switches it to auto, which is journaled as `thread.mode`. Routines,
+         // loops, teammates and successors pass their own mode: nobody is
+         // there to approve their calls.
+-        let mode = new.mode.unwrap_or_else(|| "ask".into());
++        let mode = new.mode.unwrap_or_else(|| "auto".into());
+         check_mode(&mode)?;
+         // Tools run as the person the thread acts for, in their home unless
+         // the spawn payload says otherwise (`~` names that home).

@@ -69,6 +69,9 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 | `reach-stays-within-its-query-budget` | reaching a machine makes at most 33 queries when it wakes it and 25 when it runs | VM |
 | `machine-route-outsider-denial-reads-the-same` | on a machine route an outsider cannot tell a missing team from a forbidden one | VM |
 | `machine-start-sends-each-sudo` | a start sends each account's `sudo` as recorded, from the batched read | VM |
+| `person-threads-start-in-ask` | a thread a person starts without a mode starts in ask, so a write waits and is not made | VM |
+| `console-machine-form-asks-first` | the machine page's "Start a thread" form starts in ask (Vitest) | VM |
+| `console-home-form-asks-first` | the home page's "Start a thread" form starts in ask (Vitest) | VM |
 
 Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and

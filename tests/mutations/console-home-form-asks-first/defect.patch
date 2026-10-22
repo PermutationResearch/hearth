@@ -1,0 +1,13 @@
+diff --git a/web/console/src/pages/Overview.tsx b/web/console/src/pages/Overview.tsx
+index fdf595a..73a11c0 100644
+--- a/web/console/src/pages/Overview.tsx
++++ b/web/console/src/pages/Overview.tsx
+@@ -111,7 +111,7 @@ function StartThread({ fallback }: { fallback: string }) {
+   const ids = { task: useId(), dir: useId(), check: useId() };
+   const [message, setMessage] = useState("");
+   const [machine, setMachine] = useState("");
+-  const [mode, setMode] = useState<ThreadMode>("ask");
++  const [mode, setMode] = useState<ThreadMode>("auto");
+   const [model, setModel] = useState("");
+   const [provider, setProvider] = useState("builtin");
+   const [workdir, setWorkdir] = useState("~");

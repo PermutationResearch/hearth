@@ -1,0 +1,13 @@
+diff --git a/web/console/src/pages/MachineThreads.tsx b/web/console/src/pages/MachineThreads.tsx
+index ee569bc..8ab52bc 100644
+--- a/web/console/src/pages/MachineThreads.tsx
++++ b/web/console/src/pages/MachineThreads.tsx
+@@ -127,7 +127,7 @@ function NewThreadForm({ team, m }: { team: string; m: Machine }) {
+   const navigate = useNavigate();
+   const [message, setMessage] = useState("");
+   const [provider, setProvider] = useState("builtin");
+-  const [mode, setMode] = useState<ThreadMode>("ask");
++  const [mode, setMode] = useState<ThreadMode>("auto");
+   const [workdir, setWorkdir] = useState("~");
+   const [verify, setVerify] = useState("");
+   const [tried, setTried] = useState(false);
