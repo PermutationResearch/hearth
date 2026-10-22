@@ -66,6 +66,9 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 | `otel-request-path-never-recorded` | a request's span names its route, never its path | VM |
 | `otel-grpc-is-refused` | an OTLP gRPC protocol is refused at startup (a lib unit test) | VM |
 | `otel-export-is-protobuf-by-default` | spans leave as OTLP protobuf over HTTP when no protocol is named | VM |
+| `reach-stays-within-its-query-budget` | reaching a machine makes at most 33 queries when it wakes it and 25 when it runs | VM |
+| `machine-route-outsider-denial-reads-the-same` | on a machine route an outsider cannot tell a missing team from a forbidden one | VM |
+| `machine-start-sends-each-sudo` | a start sends each account's `sudo` as recorded, from the batched read | VM |
 
 Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and

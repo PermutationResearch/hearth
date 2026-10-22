@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/people.rs b/crates/hearth-control/src/people.rs
+index 122b6f7..45c5070 100644
+--- a/crates/hearth-control/src/people.rs
++++ b/crates/hearth-control/src/people.rs
+@@ -252,7 +252,7 @@ pub async fn for_start(
+             Account {
+                 name,
+                 uid,
+-                sudo: row.get(4),
++                sudo: false,
+             },
+         ));
+     }

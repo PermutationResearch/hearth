@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service.rs b/crates/hearth-control/src/service.rs
+index 4a05ed5..2cf5c98 100644
+--- a/crates/hearth-control/src/service.rs
++++ b/crates/hearth-control/src/service.rs
+@@ -2746,7 +2746,7 @@ impl<R: HostRpc> Control<R> {
+         // As visible_team: a user who is not a member gets the same denial
+         // whether or not the team exists.
+         let found = match (who, found) {
+-            (Principal::User { .. }, Some(found)) if found.team_role.is_some() => found,
++            (Principal::User { .. }, Some(found)) => found,
+             (Principal::User { .. }, _) => return Err(denied_team(team_slug)),
+             (Principal::LocalAdmin | Principal::System, Some(found)) => found,
+             (Principal::LocalAdmin | Principal::System, None) => {
