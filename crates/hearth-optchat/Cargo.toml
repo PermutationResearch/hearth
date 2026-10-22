@@ -4,6 +4,7 @@ description = "OptChat thread memory: an append-only log, a binary tree of one-l
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [dependencies]
 

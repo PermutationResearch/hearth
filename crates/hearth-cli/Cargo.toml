@@ -4,6 +4,7 @@ description = "hearth: sign in to a Hearth control plane and manage machines"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [[bin]]
 name = "hearth"

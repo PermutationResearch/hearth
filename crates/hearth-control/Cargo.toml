@@ -4,6 +4,7 @@ description = "Hearth control plane: registry, authorization, audit and host RPC
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [features]
 synthetic-provider = ["hearth-provider-registry/synthetic"]

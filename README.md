@@ -70,3 +70,7 @@ hearth-host image import nixos --os nixos --kernel result-1 --rootfs-ext4 result
 The in-guest firewall is off. Its unit failed to start under the CI kernel, most likely for lack of netfilter support (not investigated further), and filtering belongs on the host's TAP device anyway. To change the guest, import `nixosModules.guest` into your own configuration.
 
 The kernel and Ubuntu rootfs used so far are Firecracker's CI artifacts (`s3://spec.ccfc.min/firecracker-ci/<build>/<arch>/`). Images are per-architecture: an aarch64 image does not boot on an x86_64 host.
+
+## License
+
+Hearth's own code is licensed under either of the [Apache License, Version 2.0](LICENSE-APACHE) or the [MIT license](LICENSE-MIT), at your option. The agent crates under `crates/agent/` keep the licenses recorded in their `Cargo.toml` files and in `crates/agent/PROVENANCE.md`.
