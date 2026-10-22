@@ -748,6 +748,7 @@ impl Threads {
                 teammate_ask: ask,
                 preamble: Some(preamble),
                 predecessor: None,
+                loop_iteration: None,
             },
             Some(provider),
         )

@@ -59,6 +59,7 @@ mod changes;
 mod compaction;
 mod eval;
 mod journal;
+mod loops;
 mod memory_check;
 mod native_runtime;
 mod progress;
@@ -89,6 +90,7 @@ pub use sessions::{
 
 pub use compaction::CompactionEnd;
 pub use eval::Rebuilt;
+pub use loops::NewLoop;
 pub use memory_check::MemoryCheck;
 pub(crate) use redaction::redact_chain;
 pub use routines::{NewRoutine, RoutineChange};
@@ -230,6 +232,9 @@ pub struct Thread {
     /// the system prompt. Not served: a person's notes are theirs.
     #[serde(skip)]
     pub notes: Option<String>,
+    /// The loop it is an iteration of, and its number.
+    pub loop_id: Option<Uuid>,
+    pub loop_iteration: Option<i32>,
 }
 
 const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model, mode, state, \
@@ -243,7 +248,8 @@ const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model,
       WHERE f.id = threads.routine_firing_id),
     teammate_id, (SELECT handle FROM teammates WHERE teammates.id = threads.teammate_id), preamble,
     requires_workspace_migration, requires_verify_review, provider, provider_binding, \
-    predecessor_thread_id, (SELECT text FROM thread_notes WHERE thread_notes.thread_id = threads.id)";
+    predecessor_thread_id, (SELECT text FROM thread_notes WHERE thread_notes.thread_id = threads.id), \
+    loop_id, loop_iteration";
 
 impl Thread {
     fn from_row(row: &tokio_postgres::Row) -> Thread {
@@ -278,6 +284,8 @@ impl Thread {
             provider_binding: row.get(27),
             predecessor_thread_id: row.get(28),
             notes: row.get(29),
+            loop_id: row.get(30),
+            loop_iteration: row.get(31),
         }
     }
 
@@ -380,6 +388,8 @@ pub(super) struct Origin {
     /// The thread it continues on another model, whose memory it starts
     /// with ([`successors`]).
     pub predecessor: Option<Uuid>,
+    /// The loop it is an iteration of, and its number ([`loops`]).
+    pub loop_iteration: Option<(Uuid, i32)>,
 }
 
 /// Terminal journal kinds: a run ends with exactly one.
@@ -880,8 +890,9 @@ impl Threads {
             "INSERT INTO threads (id, team_id, machine_id, started_by, title, model, token_budget,
                                   profile_digest, mode, workdir, verify, parent_thread_id, depth,
                                   routine_firing_id, teammate_id, teammate_ask_id, preamble, provider, provider_binding,
-                                  predecessor_thread_id)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)",
+                                  predecessor_thread_id, loop_id, loop_iteration)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+                     $21, $22)",
             &[
                 &row.id,
                 &row.team,
@@ -903,6 +914,8 @@ impl Threads {
                 &provider,
                 &binding_json,
                 &row.origin.predecessor,
+                &row.origin.loop_iteration.map(|(id, _)| id),
+                &row.origin.loop_iteration.map(|(_, n)| n),
             ],
         )
         .await?;
@@ -932,6 +945,9 @@ impl Threads {
         }
         if let Some(ask) = row.origin.teammate_ask {
             payload["teammate_ask"] = json!(ask);
+        }
+        if let Some((id, number)) = row.origin.loop_iteration {
+            payload["loop"] = json!({"id": id, "iteration": number});
         }
         if let Some(handover) = &handover {
             payload["predecessor"] = handover.record();

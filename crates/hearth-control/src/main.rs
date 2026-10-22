@@ -660,6 +660,19 @@ async fn serve(config: &Config) -> Result<()> {
             }
         }
     }));
+    // Loops (docs/plans/loops.md): on the routines' tick, but in a task of
+    // their own, so a slow exit check never holds a routine up.
+    let looping = app.clone();
+    loops.push(tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(tick).await;
+            match looping.threads.advance_loops(&looping.control).await {
+                Ok(n) if n > 0 => println!("loops moved {n} time(s)"),
+                Ok(_) => {}
+                Err(e) => eprintln!("hearth-control: loops: {e}"),
+            }
+        }
+    }));
     // Historical redaction (slice 4): workers take shards of runs, and a
     // sweep scans the threads they left for later.
     let redaction = std::sync::Arc::new(hearth_control::redaction::runs::Runner::new(

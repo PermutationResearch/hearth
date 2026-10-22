@@ -32,8 +32,8 @@ use crate::secret::constant_time_eq;
 use crate::service::{AuditFilter, Control, EmailScope, MachineResize, NewMachine};
 use crate::service::{IssuedCertificate, TunnelTicket};
 use crate::threads::{
-    Live, MachineAccess, NewAsk, NewRoutine, NewTeammate, NewThread, RoutineChange, Successor,
-    TeammateChange, Threads,
+    Live, MachineAccess, NewAsk, NewLoop, NewRoutine, NewTeammate, NewThread, RoutineChange,
+    Successor, TeammateChange, Threads,
 };
 
 pub struct App<R: HostRpc, P: IdentityProvider> {
@@ -359,6 +359,18 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             patch(update_routine::<R, P>).delete(remove_routine::<R, P>),
         )
         .route("/api/v1/routines/{id}/run", post(run_routine::<R, P>))
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/loops",
+            get(list_loops::<R, P>).post(start_loop::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/loops/{id}",
+            get(show_loop::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/loops/{id}/{verb}",
+            post(move_loop::<R, P>),
+        )
         .route(
             "/api/v1/teams/{team}/teammates",
             get(list_teammates::<R, P>).post(create_teammate::<R, P>),
@@ -2199,6 +2211,75 @@ async fn list_routines<R: HostRpc, P: IdentityProvider>(
             .routines(&app.control, &who, &team, &machine)
             .await?
     )))
+}
+
+async fn list_loops<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.threads
+            .loops(&app.control, &who, &team, &machine)
+            .await?
+    )))
+}
+
+async fn start_loop<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+    Json(req): Json<NewLoop>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let started = app
+        .threads
+        .start_loop(&app.control, &who, &team, &machine, req)
+        .await?;
+    Ok((StatusCode::CREATED, Json(started)))
+}
+
+async fn show_loop<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine, id)): Path<(String, String, uuid::Uuid)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.threads
+            .get_loop(&app.control, &who, &team, &machine, id)
+            .await?,
+    ))
+}
+
+/// `pause`, `resume` or `stop`.
+async fn move_loop<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine, id, verb)): Path<(String, String, uuid::Uuid, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let (control, threads) = (&app.control, &app.threads);
+    let moved = match verb.as_str() {
+        "pause" => {
+            threads
+                .pause_loop(control, &who, &team, &machine, id)
+                .await?
+        }
+        "resume" => {
+            threads
+                .resume_loop(control, &who, &team, &machine, id)
+                .await?
+        }
+        "stop" => {
+            threads
+                .stop_loop(control, &who, &team, &machine, id)
+                .await?
+        }
+        other => return Err(Error::NotFound(format!("no loop action {other}")).into()),
+    };
+    Ok(Json(moved))
 }
 
 async fn create_routine<R: HostRpc, P: IdentityProvider>(
