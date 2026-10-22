@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
 import { Field } from "../components/Field";
 import { ago, timestamp } from "../format";
 import { useMe, useMyNotes, useNoteActions, useTeamNotes } from "../queries";
 import { isTeamAdmin } from "../roles";
-import type { NotesListing } from "../types";
+import type { NoteProposal, NotesListing } from "../types";
 
 /** Characters one entry may hold (the server's limit too). */
 export const ENTRY_MAX = 300;
@@ -128,17 +128,26 @@ function NotesList({
           </>
         )}
       </section>
+      {canWrite && listing && <Proposals team={team} listing={listing} what={what} />}
       {canWrite && listing && <AddNote team={team} listing={listing} what={what} />}
     </>
   );
 }
 
-/** What is wrong with an entry as typed, if anything. */
-export function entryProblem(text: string, listing: NotesListing): string | null {
+/** What is wrong with one line as typed, cap aside. */
+export function lineProblem(text: string): string | null {
   const t = text.trim();
   if (/[\n\r\t]/.test(t)) return "Keep a note to one line.";
   const length = [...t].length;
   if (length > ENTRY_MAX) return `At most ${ENTRY_MAX} characters (${length} now).`;
+  return null;
+}
+
+/** What is wrong with an entry as typed, if anything. */
+export function entryProblem(text: string, listing: NotesListing): string | null {
+  const line = lineProblem(text);
+  if (line) return line;
+  const length = [...text.trim()].length;
   const over = listing.used + length - listing.cap;
   if (over > 0) return `That is ${over} character${over === 1 ? "" : "s"} over the cap: remove a note first.`;
   return null;
@@ -170,6 +179,116 @@ function AddNote({ team, listing, what }: { team?: string; listing: NotesListing
           {add.isPending ? "Adding…" : "Add note"}
         </button>
       </form>
+    </section>
+  );
+}
+
+/** What a proposal would change, in words. */
+export function proposalSummary(p: NoteProposal): string {
+  const old = p.target?.text ?? "";
+  if (p.op === "add") return p.text ?? "";
+  if (p.op === "replace") return `Replace “${old}” with: ${p.text ?? ""}`;
+  return `Remove: ${old}`;
+}
+
+/** Changes agents proposed, for those who may make them: accept, edit then
+ * accept, or decline. None is in a prompt until it is accepted. */
+function Proposals({ team, listing, what }: { team?: string; listing: NotesListing; what: string }) {
+  const { decide } = useNoteActions(team);
+  const [editing, setEditing] = useState<number | null>(null);
+  const [draft, setDraft] = useState("");
+  const problem = editing === null || draft.trim() === "" ? null : lineProblem(draft);
+  return (
+    <section className="card" aria-labelledby="note-proposals">
+      <h2 id="note-proposals">Proposed by agents</h2>
+      <p className="dim small">
+        An agent proposed these from a thread. None is in a prompt until it is accepted, and then only in threads
+        started afterwards.
+      </p>
+      {listing.proposals.length === 0 ? (
+        <p className="dim">None waiting.</p>
+      ) : (
+        <ul className="notes">
+          {listing.proposals.map((p) => {
+            const summary = proposalSummary(p);
+            const label = summary.slice(0, 60);
+            return (
+              <li key={p.id}>
+                <p className="note-text">{summary}</p>
+                {p.target && p.target.active === false && (
+                  <p className="small state-warn">The entry it is about was removed since.</p>
+                )}
+                <div className="note-meta">
+                  <span className="dim small" title={timestamp(p.proposed_at_unix)}>
+                    From <Link to={`/threads/${encodeURIComponent(p.thread.id)}`}>{p.thread.title}</Link>,{" "}
+                    {ago(p.proposed_at_unix)}
+                  </span>
+                  {editing !== p.id && (
+                    <span className="row">
+                      <button
+                        type="button"
+                        aria-label={`Accept: ${label}`}
+                        disabled={decide.isPending}
+                        onClick={() => decide.mutate({ id: p.id, verb: "accept" })}
+                      >
+                        Accept
+                      </button>
+                      {p.op !== "remove" && (
+                        <button
+                          type="button"
+                          className="secondary"
+                          aria-label={`Edit, then accept: ${label}`}
+                          onClick={() => {
+                            setEditing(p.id);
+                            setDraft(p.text ?? "");
+                          }}
+                        >
+                          Edit
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="secondary"
+                        aria-label={`Decline: ${label}`}
+                        disabled={decide.isPending}
+                        onClick={() => decide.mutate({ id: p.id, verb: "decline" })}
+                      >
+                        Decline
+                      </button>
+                    </span>
+                  )}
+                </div>
+                {editing === p.id && (
+                  <form
+                    noValidate
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (draft.trim() !== "" && !problem)
+                        decide.mutate(
+                          { id: p.id, verb: "accept", text: draft.trim() },
+                          { onSuccess: () => setEditing(null) },
+                        );
+                    }}
+                  >
+                    <Field label="Edited note" error={problem ?? undefined}>
+                      <textarea rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} />
+                    </Field>
+                    <span className="row">
+                      <button type="submit" disabled={draft.trim() === "" || problem !== null || decide.isPending}>
+                        Accept edited
+                      </button>
+                      <button type="button" className="secondary" onClick={() => setEditing(null)}>
+                        Cancel
+                      </button>
+                    </span>
+                  </form>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {decide.error && <ErrorNote error={decide.error} what={what} />}
     </section>
   );
 }

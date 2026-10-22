@@ -350,6 +350,12 @@ export function useNoteActions(team?: string) {
   return {
     add: useMutation({ mutationFn: (text: string) => api.post<NotesListing>(base, { text }), onSettled: settle }),
     remove: useMutation({ mutationFn: (id: number) => api.del(`${base}/${id}`), onSettled: settle }),
+    /** Accept (with the text as edited, if it was) or decline a proposal. */
+    decide: useMutation({
+      mutationFn: ({ id, verb, text }: { id: number; verb: "accept" | "decline"; text?: string }) =>
+        api.post<NotesListing>(`${base}/proposals/${id}/${verb}`, text === undefined ? {} : { text }),
+      onSettled: () => Promise.all([settle(), qc.invalidateQueries({ queryKey: ["inbox"] })]),
+    }),
   };
 }
 

@@ -13,11 +13,16 @@ const KIND: Record<NotificationKind, string> = {
   done: "done",
   ask_failed: "ask not started",
   routine_paused: "routine paused",
+  team_note_proposal: "team note",
+  person_note_proposal: "your note",
 };
 
 /** Where a notification leads: its thread, its teammate or its routine. */
 export function notificationLink(n: HearthNotification): string {
   const team = encodeURIComponent(n.team ?? "");
+  // A proposed note is decided where the notes are kept.
+  if (n.kind === "team_note_proposal") return `/notes/${team}`;
+  if (n.kind === "person_note_proposal") return "/account/notes";
   if (n.thread) return `/threads/${encodeURIComponent(n.thread)}`;
   if (n.teammate) return `/teammates/${team}/${encodeURIComponent(n.teammate)}`;
   if (n.routine && n.routine_machine) return `/machines/${team}/${encodeURIComponent(n.routine_machine)}/threads#routines`;
@@ -52,8 +57,8 @@ export function InboxPage() {
         <div>
           <h1>Inbox</h1>
           <p className="sub">
-            Decisions agents wait for, threads that failed or ran out of budget, work teammates finished for you, and
-            routines Hearth paused.
+            Decisions agents wait for, notes they propose, threads that failed or ran out of budget, work teammates
+            finished for you, and routines Hearth paused.
           </p>
         </div>
         <div className="head-actions">

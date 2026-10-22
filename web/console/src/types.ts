@@ -46,12 +46,28 @@ export interface Note {
   created_by: string | null;
 }
 
-/** A team's notes, or one person's, with the characters they use of the cap. */
+/** A change an agent proposed with the `note` tool, waiting for a person. */
+export interface NoteProposal {
+  id: number;
+  op: "add" | "replace" | "remove";
+  /** The entry it would add (add, replace). */
+  text: string | null;
+  /** The entry it is about (replace, remove); `active` is false once removed. */
+  target: { id: number; text: string | null; active: boolean | null } | null;
+  /** The thread that proposed it. */
+  thread: { id: string; title: string };
+  seq: number;
+  proposed_at_unix: number;
+}
+
+/** A team's notes, or one person's, with the characters they use of the cap
+ * and the proposals the caller may decide. */
 export interface NotesListing {
   kind: "team" | "person";
   cap: number;
   used: number;
   notes: Note[];
+  proposals: NoteProposal[];
 }
 
 /** A team's private image template: a host-built image only its members use. */
@@ -393,7 +409,16 @@ export interface TeammateFields {
   token_budget: number;
 }
 
-export type NotificationKind = "approval" | "budget" | "failed" | "access" | "done" | "ask_failed" | "routine_paused";
+export type NotificationKind =
+  | "approval"
+  | "budget"
+  | "failed"
+  | "access"
+  | "done"
+  | "ask_failed"
+  | "routine_paused"
+  | "team_note_proposal"
+  | "person_note_proposal";
 
 /** Something that needs or concerns the signed-in person. */
 export interface HearthNotification {
