@@ -23,7 +23,13 @@ impl Fixture {
         let ca = SshCa::ensure(&dir.0.join("ca")).unwrap();
         let key = AgentKey::ensure(&dir.0.join("agent")).unwrap();
         let certificate = ca
-            .sign(&key.public_key().unwrap(), "duplex-test", principal, 1)
+            .sign(
+                &key.public_key().unwrap(),
+                "duplex-test",
+                principal,
+                1,
+                None,
+            )
             .await
             .unwrap()
             .certificate;

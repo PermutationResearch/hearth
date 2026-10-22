@@ -22,6 +22,18 @@ pub const VALIDITY: &str = "-1m:+5m";
 pub const VALID_BEFORE_SECS: i64 = 5 * 60;
 pub const VALID_AFTER_SECS: i64 = -60;
 
+/// The command every agent certificate forces: the guest's sshd runs it in
+/// place of the requested command, which it passes in `SSH_ORIGINAL_COMMAND`.
+/// `setpriv --no-new-privs` makes the call and everything it starts unable to
+/// gain privileges, so `sudo` and every other setuid or file-capability
+/// program fail for agent code while the same person keeps sudo in their own
+/// sessions. The requested command then runs as sshd would have run it: in
+/// the person's login shell, with the session's own PATH (the cleanup
+/// channel's `kill -- -group` needs that shell's `kill`). A guest without
+/// `setpriv` refuses the call instead of running it unrestricted.
+pub const AGENT_FORCE_COMMAND: &str =
+    "exec setpriv --no-new-privs -- \"${SHELL:-/bin/sh}\" -c \"$SSH_ORIGINAL_COMMAND\"";
+
 const KEY_TYPES: &[&str] = &[
     "ssh-ed25519",
     "sk-ssh-ed25519@openssh.com",
@@ -90,20 +102,23 @@ impl SshCa {
     }
 
     /// Sign `user_key` for one principal. `key_id` shows up in the guest's
-    /// sshd log, so it names the person and the machine.
+    /// sshd log, so it names the person and the machine. `force_command`,
+    /// when given, becomes the certificate's `force-command` option, which
+    /// sshd runs instead of whatever the client asks for.
     pub async fn sign(
         &self,
         user_key: &str,
         key_id: &str,
         principal: &str,
         serial: u64,
+        force_command: Option<&str>,
     ) -> Result<Signed> {
         validate_user_key(user_key)?;
         let dir = std::env::temp_dir().join(format!("hearth-sign-{}", random_token(12)?));
         std::fs::create_dir(&dir)?;
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
         let result = self
-            .sign_in(&dir, user_key, key_id, principal, serial)
+            .sign_in(&dir, user_key, key_id, principal, serial, force_command)
             .await;
         let _ = std::fs::remove_dir_all(&dir);
         result
@@ -116,26 +131,25 @@ impl SshCa {
         key_id: &str,
         principal: &str,
         serial: u64,
+        force_command: Option<&str>,
     ) -> Result<Signed> {
         let user = dir.join("user.pub");
         std::fs::write(&user, format!("{}\n", user_key.trim()))?;
-        let out = Command::new("ssh-keygen")
-            .arg("-q")
-            .arg("-s")
-            .arg(&self.key)
-            .args([
-                "-I",
-                key_id,
-                "-n",
-                principal,
-                "-V",
-                VALIDITY,
-                "-z",
-                &serial.to_string(),
-            ])
-            .arg(&user)
-            .output()
-            .await?;
+        let mut keygen = Command::new("ssh-keygen");
+        keygen.arg("-q").arg("-s").arg(&self.key).args([
+            "-I",
+            key_id,
+            "-n",
+            principal,
+            "-V",
+            VALIDITY,
+            "-z",
+            &serial.to_string(),
+        ]);
+        if let Some(command) = force_command {
+            keygen.arg("-O").arg(format!("force-command={command}"));
+        }
+        let out = keygen.arg(&user).output().await?;
         if !out.status.success() {
             return Err(Error::Internal(format!(
                 "ssh-keygen -s failed: {}",

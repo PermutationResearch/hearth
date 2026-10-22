@@ -36,6 +36,8 @@ impl Machine {
                 "command-test",
                 "machine.alice",
                 1,
+                // As every agent certificate: the call runs with no_new_privs.
+                Some(hearth_control::sshca::AGENT_FORCE_COMMAND),
             )
             .await
             .unwrap()

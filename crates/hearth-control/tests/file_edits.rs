@@ -22,7 +22,13 @@ async fn concurrent_edits_never_silently_overwrite_each_other() {
     let sshd = TestSshd::start(&dir.0.join("ca.pub"));
     sshd.allow("machine");
     let certificate = ca
-        .sign(&key.public_key().unwrap(), "edit-test", "machine.alice", 1)
+        .sign(
+            &key.public_key().unwrap(),
+            "edit-test",
+            "machine.alice",
+            1,
+            Some(hearth_control::sshca::AGENT_FORCE_COMMAND),
+        )
         .await
         .unwrap()
         .certificate;
@@ -88,7 +94,13 @@ async fn writes_and_edits_record_the_file_before_and_after() {
     let sshd = TestSshd::start(&dir.0.join("ca.pub"));
     sshd.allow("machine");
     let certificate = ca
-        .sign(&key.public_key().unwrap(), "edit-test", "machine.alice", 1)
+        .sign(
+            &key.public_key().unwrap(),
+            "edit-test",
+            "machine.alice",
+            1,
+            Some(hearth_control::sshca::AGENT_FORCE_COMMAND),
+        )
         .await
         .unwrap()
         .certificate;

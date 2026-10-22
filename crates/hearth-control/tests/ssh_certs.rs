@@ -121,6 +121,47 @@ async fn an_editor_gets_a_five_minute_certificate_for_that_machine_only() {
 }
 
 #[tokio::test]
+async fn an_agent_certificate_forces_no_new_privs_and_a_persons_does_not() {
+    let w = World::new().await;
+    let tmp = TempDir::new();
+    w.control
+        .create_machine(&w.alice, "acme", &dev("dev"))
+        .await
+        .unwrap();
+    w.control
+        .grant(&w.alice, "acme", "dev", w.bob_id, MachineRole::Editor)
+        .await
+        .unwrap();
+    let key = user_key(&tmp, "k");
+
+    let agent = w
+        .control
+        .issue_agent_certificate(&w.bob, "acme", "dev", &key, uuid::Uuid::new_v4(), "c1")
+        .await
+        .unwrap();
+    let text = inspect_certificate(&tmp, &agent.certificate);
+    assert!(
+        text.contains(&format!(
+            "force-command {}",
+            hearth_control::sshca::AGENT_FORCE_COMMAND
+        )),
+        "{text}"
+    );
+    assert!(text.contains("setpriv --no-new-privs"), "{text}");
+
+    // The same person's own certificate stays unrestricted: they keep sudo in
+    // their own sessions.
+    let person = w
+        .control
+        .issue_ssh_certificate(&w.bob, "acme", "dev", &key)
+        .await
+        .unwrap();
+    let text = inspect_certificate(&tmp, &person.certificate);
+    assert!(text.contains("Critical Options: (none)"), "{text}");
+    w.db.drop_db().await;
+}
+
+#[tokio::test]
 async fn viewers_and_outsiders_get_no_certificate() {
     let w = World::new().await;
     let tmp = TempDir::new();

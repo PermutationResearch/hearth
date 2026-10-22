@@ -1582,13 +1582,15 @@ impl<R: HostRpc> Control<R> {
         name: &str,
         public_key: &str,
     ) -> Result<IssuedCertificate> {
-        self.issue_certificate(who, team, name, public_key, None)
+        self.issue_certificate(who, team, name, public_key, None, None)
             .await
     }
 
     /// A certificate for the control plane's agent key, acting for `who` in a
     /// thread: the same checks and record as a person's, with the thread and
     /// call in its key id so sshd logs and the record show which call it was.
+    /// It forces [`crate::sshca::AGENT_FORCE_COMMAND`], so agent code runs with
+    /// `no_new_privs` and cannot use the person's sudo.
     pub async fn issue_agent_certificate(
         &self,
         who: &Principal,
@@ -1604,8 +1606,15 @@ impl<R: HostRpc> Control<R> {
             .take(80)
             .collect();
         let note = format!("thread={thread} call={call}");
-        self.issue_certificate(who, team, name, public_key, Some(&note))
-            .await
+        self.issue_certificate(
+            who,
+            team,
+            name,
+            public_key,
+            Some(&note),
+            Some(crate::sshca::AGENT_FORCE_COMMAND),
+        )
+        .await
     }
 
     /// A certificate for one browser terminal session's key, acting as `who`:
@@ -1620,7 +1629,7 @@ impl<R: HostRpc> Control<R> {
         session: uuid::Uuid,
     ) -> Result<IssuedCertificate> {
         let note = format!("terminal={session}");
-        self.issue_certificate(who, team, name, public_key, Some(&note))
+        self.issue_certificate(who, team, name, public_key, Some(&note), None)
             .await
     }
 
@@ -1634,7 +1643,7 @@ impl<R: HostRpc> Control<R> {
         public_key: &str,
         note: &str,
     ) -> Result<IssuedCertificate> {
-        self.issue_certificate(who, team, name, public_key, Some(note))
+        self.issue_certificate(who, team, name, public_key, Some(note), None)
             .await
     }
 
@@ -1645,6 +1654,7 @@ impl<R: HostRpc> Control<R> {
         name: &str,
         public_key: &str,
         note: Option<&str>,
+        force_command: Option<&str>,
     ) -> Result<IssuedCertificate> {
         let ca = self
             .ssh_ca
@@ -1689,7 +1699,9 @@ impl<R: HostRpc> Control<R> {
             key_id.push(' ');
             key_id.push_str(note);
         }
-        let signed = ca.sign(public_key, &key_id, &principal, serial).await?;
+        let signed = ca
+            .sign(public_key, &key_id, &principal, serial, force_command)
+            .await?;
         // The record and its audit row commit together; on failure the signed
         // certificate is dropped, never returned.
         let tx = client.transaction().await?;
@@ -2176,22 +2188,7 @@ impl<R: HostRpc> Control<R> {
             return Ok(roles);
         };
         let client = self.pool.get().await?;
-        for team in machines
-            .iter()
-            .map(|m| m.team_id)
-            .collect::<std::collections::HashSet<_>>()
-        {
-            if registry::team_role(&**client, team, user).await? >= Some(TeamRole::Admin) {
-                for m in machines.iter().filter(|m| m.team_id == team) {
-                    roles.insert(m.id, MachineRole::Owner);
-                }
-            }
-        }
-        let ids: Vec<Uuid> = machines
-            .iter()
-            .map(|m| m.id)
-            .filter(|id| !roles.contains_key(id))
-            .collect();
+        let ids: Vec<Uuid> = machines.iter().map(|m| m.id).collect();
         if !ids.is_empty() {
             let rows = client
                 .query(

@@ -34,10 +34,16 @@ impl Fixture {
             assert!(status.success());
             std::fs::read_to_string(dir.0.join("short-cert.pub")).unwrap()
         } else {
-            ca.sign(&key.public_key().unwrap(), "limit-test", "machine.alice", 1)
-                .await
-                .unwrap()
-                .certificate
+            ca.sign(
+                &key.public_key().unwrap(),
+                "limit-test",
+                "machine.alice",
+                1,
+                None,
+            )
+            .await
+            .unwrap()
+            .certificate
         };
         let target = SshTarget {
             addr: sshd.addr,

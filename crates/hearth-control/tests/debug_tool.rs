@@ -39,7 +39,13 @@ impl Machine {
         let sshd = TestSshd::start(&dir.0.join("ca.pub"));
         sshd.allow("machine");
         let certificate = ca
-            .sign(&key.public_key().unwrap(), "debug-test", "machine.alice", 1)
+            .sign(
+                &key.public_key().unwrap(),
+                "debug-test",
+                "machine.alice",
+                1,
+                Some(hearth_control::sshca::AGENT_FORCE_COMMAND),
+            )
             .await
             .unwrap()
             .certificate;

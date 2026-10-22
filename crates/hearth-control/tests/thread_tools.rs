@@ -119,6 +119,30 @@ async fn auto_mode_runs_inside_tools_on_the_machine() {
 }
 
 #[tokio::test]
+async fn agent_calls_run_unable_to_gain_privileges() {
+    // The agent certificate forces `setpriv --no-new-privs`: whatever the call
+    // starts, sudo and other setuid programs included, cannot gain privileges.
+    let w = world(
+        vec![
+            Reply::tool(
+                "c1",
+                "bash",
+                json!({"command": "grep NoNewPrivs /proc/self/status"}),
+            ),
+            Reply::text("checked").expecting("NoNewPrivs"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("check privileges", json!({})).await;
+    let thread = w.settled(&id).await;
+    assert_eq!(thread["state"], "idle", "{thread}");
+    let results = w.results(&id).await;
+    let output = results[0]["output"].as_str().unwrap();
+    assert!(output.contains("NoNewPrivs:\t1"), "{output}");
+}
+
+#[tokio::test]
 async fn an_outside_call_waits_for_an_editor_and_runs_exactly_once() {
     let w = world(
         vec![
@@ -1653,6 +1677,7 @@ async fn unconfirmed_remote_cleanup_stops_the_batch_before_later_effects() {
             "owned-marker-probe",
             &hearth_control::people::principal(&machine, "alice"),
             900,
+            None,
         )
         .await
         .unwrap()
