@@ -51,6 +51,8 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 | `eval-loads-then-grades` | an eval arm that loads a skill gets its body, and its next reply is graded | VM |
 | `eval-loads-in-every-arm` | an arm whose own index lists a skill loads it too, not only the candidate | VM |
 | `eval-estimate-counts-the-follow-up` | a run's estimate counts the call after a skill load | VM |
+| `eval-estimate-counts-the-loading-reply` | the estimate counts the loading reply that the call after a load sends back | VM |
+| `skills-heaviest-load-counts-names-without-a-body` | the estimate counts the call after loading a name with no body (a lib unit test) | VM |
 | `eval-follow-up-uses-the-skill-tool` | the body an eval arm gets comes from the `skill` tool's own function | VM |
 
 Add one when a fix's regression test proves itself red: make the defect, save

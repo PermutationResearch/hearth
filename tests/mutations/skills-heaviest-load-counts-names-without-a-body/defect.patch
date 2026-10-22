@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/skills.rs b/crates/hearth-control/src/skills.rs
+index 56623e1..7b04944 100644
+--- a/crates/hearth-control/src/skills.rs
++++ b/crates/hearth-control/src/skills.rs
+@@ -207,6 +207,7 @@ pub fn tool_output(name: &str, body: Option<&str>) -> Outcome {
+ pub fn heaviest_load(loads: Vec<(String, Option<String>)>) -> Option<(String, Option<String>)> {
+     loads
+         .into_iter()
++        .filter(|(_, body)| body.is_some())
+         .max_by_key(|(name, body)| tool_output(name, body.as_deref()).text.len())
+ }
+ 

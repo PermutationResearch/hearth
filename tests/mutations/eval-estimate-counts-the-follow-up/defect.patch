@@ -1,12 +1,12 @@
 diff --git a/crates/hearth-control/src/threads/evals.rs b/crates/hearth-control/src/threads/evals.rs
-index 956123c..9c7d796 100644
+index 7aff5e7..4fcb906 100644
 --- a/crates/hearth-control/src/threads/evals.rs
 +++ b/crates/hearth-control/src/threads/evals.rs
-@@ -793,7 +793,7 @@ impl Threads {
+@@ -796,7 +796,7 @@ impl Threads {
                      }
-                     if let Some((name, body)) = longest {
-                         let follow = load_request(&messages, &name, &body);
--                        estimate += request_estimate(&follow, &tools)? + output;
+                     if let Some((name, body)) = crate::skills::heaviest_load(loads) {
+                         let follow = load_request(&messages, &name, body.as_deref());
+-                        estimate += request_estimate(&follow, &tools)? + 2 * output;
 +                        let _ = (&follow, &tools);
                      }
                  }
