@@ -679,7 +679,7 @@ describe("home", () => {
     expect(screen.getByRole("combobox", { name: "Model" })).toBeTruthy();
     await userEvent.type(screen.getByRole("textbox", { name: "Task" }), "run with codex{Enter}");
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/threads/new-provider"));
-    expect(requests.find((r) => r.method === "POST")?.body).toEqual({ message: "run with codex", mode: "auto", workdir: "~", provider: "codex", model: "small" });
+    expect(requests.find((r) => r.method === "POST")?.body).toEqual({ message: "run with codex", mode: "ask", workdir: "~", provider: "codex", model: "small" });
   });
 
   it("admits one pending start and preserves a failed task for retry", async () => {
@@ -737,7 +737,7 @@ describe("home", () => {
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/threads/new1"));
     expect(requests.find((r) => r.method === "POST")?.body).toEqual({
       message: "run the nightly report",
-      mode: "auto",
+      mode: "ask",
       workdir: "~",
       model: "small",
     });
@@ -833,6 +833,24 @@ describe("changes and worktrees", () => {
     await waitFor(() => expect(calls).toBe(2));
     const bodies = requests.filter((r) => r.url.endsWith("/worktrees/7/remove")).map((r) => r.body);
     expect(bodies).toEqual([{ force: false }, { force: true }]);
+  });
+
+  it("starts a thread from the machine page in ask mode unless auto is chosen", async () => {
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("editor") }),
+      "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [] }),
+      "GET /api/v1/teams/acme/machines/dev/tasks": () => ({ body: [] }),
+      "GET /api/v1/teams/acme/machines/dev/worktrees": () => ({ body: [] }),
+      "POST /api/v1/teams/acme/machines/dev/threads": () => ({ status: 201, body: { ...thread("running"), id: "from-machine" } }),
+    });
+    show("/machines/acme/dev/threads");
+    const form = (await screen.findByRole("heading", { name: "Start a thread" })).closest("section") as HTMLElement;
+    expect((within(form).getByRole("combobox", { name: "Mode" }) as HTMLSelectElement).value, "a new thread asks first").toBe("ask");
+    await userEvent.type(within(form).getByRole("textbox", { name: "Task" }), "tidy the logs");
+    await userEvent.click(within(form).getByRole("button", { name: "Start" }));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/threads/from-machine"));
+    expect(requests.find((r) => r.method === "POST")?.body).toEqual({ message: "tidy the logs", mode: "ask", workdir: "~" });
   });
 });
 

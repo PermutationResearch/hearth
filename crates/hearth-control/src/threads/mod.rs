@@ -807,7 +807,11 @@ impl Threads {
         if new.token_budget.is_some_and(|b| b <= 0) {
             return Err(Error::Invalid("token_budget must be positive".into()));
         }
-        let mode = new.mode.unwrap_or_else(|| "auto".into());
+        // A thread a person starts asks before each change until someone
+        // switches it to auto, which is journaled as `thread.mode`. Routines,
+        // loops, teammates and successors pass their own mode: nobody is
+        // there to approve their calls.
+        let mode = new.mode.unwrap_or_else(|| "ask".into());
         check_mode(&mode)?;
         // Tools run as the person the thread acts for, in their home unless
         // the spawn payload says otherwise (`~` names that home).

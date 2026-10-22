@@ -61,10 +61,10 @@ PROVIDERS (availability on a machine, as the signed-in person)
 THREADS (the machine's agent; a thread is named by its id)
   thread new <team>/<machine> '<task>' [--mode auto|ask] [--workdir DIR] [--verify CMD]
              [--provider ID] [--model NAME] [--budget TOKENS] [--title T] [--attach]
-                                        start the agent; prints the thread id. In `auto`
-                                        (the default) work inside the machine runs and
-                                        anything that leaves it waits for a person; `ask`
-                                        waits for every change. --verify is a command that
+                                        start the agent; prints the thread id. In `ask`
+                                        (the default) every change waits for a person; in
+                                        `auto` work inside the machine runs and anything
+                                        that leaves it waits. --verify is a command that
                                         must pass before the agent is done. --provider selects
                                         its runtime; --model selects a managed model route.
                                         A provider change requires a new thread.

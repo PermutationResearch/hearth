@@ -497,14 +497,15 @@ Out (later):
   - *Inside*: the effect stays on the thread's machine or in Hearth's own records of the thread. This covers `bash`, `read_file`, `write_file`, `edit_file`, `zoom`, `date`, the task tools (T-D11), `papercut` (T-D12) and subagents on the same machine (T-D7).
   - *Outside*: the effect leaves the machine through something Hearth holds or pays for. Examples: pushing or opening a pull request with a forge credential, sending a message, spending past the thread's budget, starting a clone. These arrive with the Repos and Orbs slices; none exists in this slice, so the tests register one to prove the rule.
 - Each thread has a mode:
-  - **`auto`** (the default): inside calls run without asking and are recorded; outside calls pause for approval.
+  - **`auto`** (the default until 2026-10-22, see below): inside calls run without asking and are recorded; outside calls pause for approval.
   - **`ask`**: every call that changes something pauses. Reads, `zoom`, `date`, `task_ready` and `task_show` never do.
   - Only a person with `editor` on the machine changes the mode; the agent cannot.
+  - **New default, 2026-10-22 (owner).** A thread a person starts, through the API, the console or the CLI, now starts in `ask`. Switching it to `auto` stays one step and is journaled as `thread.mode`. Routines, loops and teammates keep their own mode, `auto` by default, since nobody is there to approve their calls. Successors and subagents take their thread's mode. Why: a new thread has no established trust, so `auto` should be a visible choice, not the starting state. The `threads.mode` column default is still `auto`, but every insert names the mode, so it is never used.
 - Why the default changed:
   - The machine is the boundary. It holds no provider keys and no forge credentials (DESIGN D8, D9), and its disk can be cloned or snapshotted before risky work.
   - Asking before every command is the friction that makes people approve without reading, and makes the agent work against the grain.
   - What needs a person is what leaves the machine.
-- What `auto` does not stop: `bash` can reach the network, so an agent misled by a prompt injection could send what is on the machine (the code, its data) elsewhere. The responses:
+- What `auto` does not stop: `bash` can reach the network, so an agent misled by a prompt injection could send what is on the machine (the code, its data) elsewhere. (Since 2026-10-20 the host's per-machine filter drops what a machine forwards and every connection it starts, in `crates/hearth-host/src/host/network.rs`, so this holds only where that filter is off. It is not yet checked on a real host.) The responses:
   - no credentials on machines;
   - every command journaled and audited;
   - `ask` available per thread;

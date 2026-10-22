@@ -356,8 +356,14 @@ impl World {
 
     /// Start a thread as `token` in the test workdir; extra fields merge in.
     pub async fn start_as(&self, token: &str, message: &str, extra: Value) -> String {
-        let mut body =
-            json!({"message": message, "workdir": self.sshd.work().display().to_string()});
+        // These tests drive tools without approving each one, so they start
+        // in auto unless `extra` says otherwise. A person's thread starts in
+        // ask (`a_thread_started_without_a_mode_asks_before_a_change`).
+        let mut body = json!({
+            "message": message,
+            "workdir": self.sshd.work().display().to_string(),
+            "mode": "auto",
+        });
         body.as_object_mut()
             .unwrap()
             .extend(extra.as_object().unwrap().clone());

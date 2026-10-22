@@ -958,6 +958,42 @@ async fn a_thread_rejects_a_bad_definition() {
 }
 
 #[tokio::test]
+async fn a_thread_started_without_a_mode_asks_before_a_change() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "w1",
+                "write_file",
+                json!({"path": "made.txt", "content": "1\n"}),
+            ),
+            Reply::text("wrote made.txt"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let (status, thread) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/teams/acme/machines/dev/threads",
+            Some(json!({"message": "make a file", "workdir": w.sshd.work().display().to_string()})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{thread}");
+    assert_eq!(
+        thread["mode"], "ask",
+        "a thread a person starts asks before each change"
+    );
+    let id = thread["id"].as_str().unwrap().to_owned();
+    let thread = w.settled(&id).await;
+    assert_eq!(thread["state"], "waiting_approval", "{thread}");
+    assert!(
+        !w.sshd.work().join("made.txt").exists(),
+        "the write waits for a person"
+    );
+}
+
+#[tokio::test]
 async fn only_a_running_tool_call_keeps_the_machine_awake() {
     let w = world(
         vec![

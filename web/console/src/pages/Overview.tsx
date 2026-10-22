@@ -111,7 +111,7 @@ function StartThread({ fallback }: { fallback: string }) {
   const ids = { task: useId(), dir: useId(), check: useId() };
   const [message, setMessage] = useState("");
   const [machine, setMachine] = useState("");
-  const [mode, setMode] = useState<ThreadMode>("auto");
+  const [mode, setMode] = useState<ThreadMode>("ask");
   const [model, setModel] = useState("");
   const [provider, setProvider] = useState("builtin");
   const [workdir, setWorkdir] = useState("~");

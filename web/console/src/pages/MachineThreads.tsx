@@ -127,7 +127,7 @@ function NewThreadForm({ team, m }: { team: string; m: Machine }) {
   const navigate = useNavigate();
   const [message, setMessage] = useState("");
   const [provider, setProvider] = useState("builtin");
-  const [mode, setMode] = useState<ThreadMode>("auto");
+  const [mode, setMode] = useState<ThreadMode>("ask");
   const [workdir, setWorkdir] = useState("~");
   const [verify, setVerify] = useState("");
   const [tried, setTried] = useState(false);

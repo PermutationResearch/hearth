@@ -132,7 +132,8 @@ impl World {
     }
 
     async fn start(&self, message: &str, extra: Value) -> String {
-        let mut body = json!({"message": message});
+        // Auto unless `extra` says otherwise: a person's thread starts in ask.
+        let mut body = json!({"message": message, "mode": "auto"});
         body.as_object_mut()
             .unwrap()
             .extend(extra.as_object().unwrap().clone());
