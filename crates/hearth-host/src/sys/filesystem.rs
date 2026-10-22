@@ -244,9 +244,16 @@ fn unit_args(
             target
         ));
     }
-    for (source, target) in [(disk, "/dev/hearth-disk"), (kvm, "/dev/kvm")] {
-        property(format!("BindPaths={}:{}", safe_path(source)?, target));
-        property(format!("DeviceAllow={} rw", safe_path(source)?));
+    // DeviceAllow= names each device by its /dev path: systemd 257 and later
+    // refuse any other path ("requires device node or pattern"). The staged
+    // node bound in is the same major:minor (stage_device checks it), so the
+    // policy is unchanged; a swapped path can only deny the bound node.
+    for (staged, device, target) in [
+        (disk, request.device.as_path(), "/dev/hearth-disk"),
+        (kvm, Path::new("/dev/kvm"), "/dev/kvm"),
+    ] {
+        property(format!("BindPaths={}:{}", safe_path(staged)?, target));
+        property(format!("DeviceAllow={} rw", safe_path(device)?));
     }
     if let Operation::ImportSquashfs { source } = &request.operation {
         trusted_path(source, Kind::File)?;
@@ -589,6 +596,50 @@ fn static_elf(path: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn device_allow_names_devices_by_their_dev_paths() {
+        let config = FilesystemConfig {
+            worker: "/usr/local/libexec/hearth/hearth-fs-worker".into(),
+            runner: "/usr/local/libexec/hearth/hearth-filesystem-helper.py".into(),
+            appliance: "/usr/local/lib/hearth/appliance".into(),
+            uid: 1_999_999,
+            gid: 1_999_999,
+        };
+        let request = Request {
+            version: VERSION,
+            token: "0".repeat(32),
+            device: "/dev/zvol/hearth/machines/dev".into(),
+            operation: Operation::Grow {},
+        };
+        let workspace = Path::new("/var/lib/hearth/tmp/filesystem-test");
+        let args = unit_args(
+            &config,
+            &request,
+            &workspace.join("sandbox"),
+            &workspace.join("request.json"),
+            &workspace.join("disk"),
+            &workspace.join("kvm"),
+            "hearth-fs-test.service",
+        )
+        .unwrap();
+        let allowed: Vec<&str> = args
+            .iter()
+            .filter_map(|arg| arg.strip_prefix("DeviceAllow="))
+            .collect();
+        assert_eq!(
+            allowed,
+            ["/dev/zvol/hearth/machines/dev rw", "/dev/kvm rw"],
+            "systemd 257+ refuses DeviceAllow= paths outside /dev; got {allowed:?}"
+        );
+        assert!(
+            args.contains(&format!(
+                "BindPaths={}:/dev/hearth-disk",
+                workspace.join("disk").display()
+            )),
+            "the disk is still bound from the staged node"
+        );
+    }
 
     #[test]
     fn captures_output_and_reaps_owned_process() {
