@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/authz.rs b/crates/hearth-control/src/authz.rs
+index 37760ef..4459a6a 100644
+--- a/crates/hearth-control/src/authz.rs
++++ b/crates/hearth-control/src/authz.rs
+@@ -211,7 +211,7 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
+             team_admin(subject) || machine_at_least(subject, MachineRole::Viewer)
+         }
+         Action::ViewThread => machine_at_least(subject, MachineRole::Viewer),
+-        Action::Share => team_admin(subject) || machine_at_least(subject, MachineRole::Owner),
++        Action::Share => machine_at_least(subject, MachineRole::Owner),
+         // A thread acts on its machine as the person who started it, so
+         // starting and steering one needs what connecting does.
+         Action::Ssh

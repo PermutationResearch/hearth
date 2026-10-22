@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/authz.rs b/crates/hearth-control/src/authz.rs
+index 37760ef..8849318 100644
+--- a/crates/hearth-control/src/authz.rs
++++ b/crates/hearth-control/src/authz.rs
+@@ -251,5 +251,6 @@ fn team_admin(subject: &Subject) -> bool {
+ 
+ /// The caller's own grant on the machine, while they are still in its team.
+ fn machine_at_least(subject: &Subject, needed: MachineRole) -> bool {
+-    subject.team_role.is_some() && subject.machine_role >= Some(needed)
++    subject.team_role >= Some(TeamRole::Admin)
++        || (subject.team_role.is_some() && subject.machine_role >= Some(needed))
+ }

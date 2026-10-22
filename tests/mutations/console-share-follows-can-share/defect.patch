@@ -1,0 +1,13 @@
+diff --git a/web/console/src/pages/MachineDetail.tsx b/web/console/src/pages/MachineDetail.tsx
+index 5be7bc5..24c1e8a 100644
+--- a/web/console/src/pages/MachineDetail.tsx
++++ b/web/console/src/pages/MachineDetail.tsx
+@@ -77,7 +77,7 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
+             </Link>
+           )}
+           <PowerButton team={team} machine={m} />
+-          {m.can_share && (
++          {can(m.my_role, "share") && (
+             <button type="button" className="secondary" onClick={() => setOpen("share")}>Share</button>
+           )}
+         </div>

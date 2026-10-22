@@ -32,6 +32,16 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 | `ledger-guard-refuses-new-columns` | `scripts/ledger_column_guard.py` refuses a new column on a column-list guarded table | host |
 | `migration-guard-refuses-unlisted-files` | `scripts/migration_number_guard.py` refuses a migration `db.rs` does not list | host |
 | `gitleaks-test-key-allowlist-stays-narrow` | the test-key allowlist in `.gitleaks.toml` hides only private keys | host |
+| `admins-hold-no-machine-role` | `authorize()` gives a team admin or owner no machine role without a grant | VM |
+| `my-roles-report-only-grants` | `my_roles` reports a person's grants only | VM |
+| `team-admins-may-share` | a team admin with no role may still grant roles on the team's machines | VM |
+| `console-share-follows-can-share` | the console offers Share from `can_share` | VM (Vitest) |
+| `agent-certs-force-no-new-privs` | every agent certificate forces the `no_new_privs` command; a person's forces none | VM |
+| `agent-calls-cannot-gain-privileges` | an agent tool call through real sshd runs with `NoNewPrivs: 1` | VM |
+| `gateway-grant-revocation-holds` | a revoked gateway grant is refused (built with `--features synthetic-provider`) | VM |
+| `gateway-grant-expiry-after-lock` | a grant that expires while verification waits for its lock is refused | VM |
+| `activity-lease-holds-the-machine` | the idle sweep never stops a machine another instance holds a lease on | VM |
+| `activity-lease-lapses` | a lease nobody renews lapses, and then the sweep may stop the machine | VM |
 
 Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and

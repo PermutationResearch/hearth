@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service.rs b/crates/hearth-control/src/service.rs
+index 7ec141b..070c3ef 100644
+--- a/crates/hearth-control/src/service.rs
++++ b/crates/hearth-control/src/service.rs
+@@ -1612,7 +1612,7 @@ impl<R: HostRpc> Control<R> {
+             name,
+             public_key,
+             Some(&note),
+-            Some(crate::sshca::AGENT_FORCE_COMMAND),
++            None,
+         )
+         .await
+     }

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/sshca.rs b/crates/hearth-control/src/sshca.rs
+index 6c990d0..6b8a5bb 100644
+--- a/crates/hearth-control/src/sshca.rs
++++ b/crates/hearth-control/src/sshca.rs
+@@ -32,7 +32,7 @@ pub const VALID_AFTER_SECS: i64 = -60;
+ /// channel's `kill -- -group` needs that shell's `kill`). A guest without
+ /// `setpriv` refuses the call instead of running it unrestricted.
+ pub const AGENT_FORCE_COMMAND: &str =
+-    "exec setpriv --no-new-privs -- \"${SHELL:-/bin/sh}\" -c \"$SSH_ORIGINAL_COMMAND\"";
++    "exec \"${SHELL:-/bin/sh}\" -c \"$SSH_ORIGINAL_COMMAND\"";
+ 
+ const KEY_TYPES: &[&str] = &[
+     "ssh-ed25519",

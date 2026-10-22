@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/gateway_grants.rs b/crates/hearth-control/src/gateway_grants.rs
+index a3fdb08..003fdc0 100644
+--- a/crates/hearth-control/src/gateway_grants.rs
++++ b/crates/hearth-control/src/gateway_grants.rs
+@@ -258,7 +258,7 @@ impl GatewayGrants {
+             )
+             .await?
+             .get(0);
+-        if claims.exp <= now || claims.iat > now {
++        if claims.iat > now {
+             return Err(rejected());
+         }
+         let bound = authorized.bind_grant(claims.jti, claims.digest()?, claims.exp)?;

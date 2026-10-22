@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/gateway_grants.rs b/crates/hearth-control/src/gateway_grants.rs
+index a3fdb08..2dbc033 100644
+--- a/crates/hearth-control/src/gateway_grants.rs
++++ b/crates/hearth-control/src/gateway_grants.rs
+@@ -240,7 +240,7 @@ impl GatewayGrants {
+             || row.get::<_, i64>("expiry") != claims.exp
+             || tx
+                 .query_opt(
+-                    "SELECT 1 FROM native_gateway_grant_revocations WHERE jti=$1",
++                    "SELECT 1 FROM native_gateway_grant_revocations WHERE false AND jti=$1",
+                     &[&claims.jti],
+                 )
+                 .await?

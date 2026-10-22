@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Guard: authorize() refuses owner-only machine actions (resize, clone, share, configure, delete) to editors
+# Guard: authorize() refuses owner-only machine actions (resize, clone, configure, delete) to editors
 # Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first),
 # with the release profile and opt-level 0 for hearth-control that the other
 # VM verification runs use, so they share one build cache on the VM's disk.
