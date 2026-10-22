@@ -1,0 +1,25 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 21.57s
+     Running tests/loops.rs (/home/cno.guest/hearth-target/release/deps/loops-2a41e392ed6e66a2)
+
+running 1 test
+test two_runners_never_start_an_iteration_twice ... FAILED
+
+failures:
+
+---- two_runners_never_start_an_iteration_twice stdout ----
+hearth-control: loop b73c6d20-b078-435e-b370-fe10ea94c18b: conflict: db error
+
+thread 'two_runners_never_start_an_iteration_twice' (139478) panicked at crates/hearth-control/tests/loops.rs:260:5:
+assertion `left == right` failed: the exit check ran once
+  left: 2
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    two_runners_never_start_an_iteration_twice
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.85s
+
+error: test failed, to rerun pass `-p hearth-control --test loops`

@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 22.87s
+     Running tests/loops.rs (/home/cno.guest/hearth-target/release/deps/loops-2a41e392ed6e66a2)
+
+running 1 test
+test the_cap_ends_a_loop_as_exhausted ... FAILED
+
+failures:
+
+---- the_cap_ends_a_loop_as_exhausted stdout ----
+
+thread 'the_cap_ends_a_loop_as_exhausted' (138643) panicked at crates/hearth-control/tests/loops.rs:159:5:
+assertion `left == right` failed: {"carry_exit_output":true,"created_at_unix":1792627142,"current":{"number":6,"state":"idle","thread":"41fe250a-653e-4b30-b338-b7428c3a7676"},"ended_at_unix":null,"exit":"false","id":"c89e1a74-5f20-44b8-b069-fc57d52025e0","iterations":[{"digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","ended_at_unix":1792627143,"exit_status":1,"number":1,"outcome":"idle","output":"","started_at_unix":1792627142,"thread":"71e57c16-f717-453a-b878-9ac5316dbef9","tokens":0},{"digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","ended_at_unix":1792627143,"exit_status":1,"number":2,"outcome":"idle","output":"","started_at_unix":1792627143,"thread":"d6be8d6c-5a46-4690-a532-292b1ade4753","tokens":0},{"digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","ended_at_unix":1792627143,"exit_status":1,"number":3,"outcome":"idle","output":"","started_at_unix":1792627143,"thread":"7673399e-8a8b-4619-a397-b876b20aceb3","tokens":0},{"digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","ended_at_unix":1792627144,"exit_status":1,"number":4,"outcome":"idle","output":"","started_at_unix":1792627143,"thread":"a71cfbaf-cd6b-44df-bcce-6e8cfd364d9b","tokens":0},{"digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","ended_at_unix":1792627144,"exit_status":1,"number":5,"outcome":"idle","output":"","started_at_unix":1792627144,"thread":"b69158df-375e-4415-863a-6be5f9453863","tokens":0}],"max_iterations":2,"mode":"auto","model":null,"no_progress_after":5,"prompt":"Try.","reason":null,"started_by":"alice","state":"running","token_budget":100000,"tokens_used":0,"verify":null,"workdir":"/tmp/hearth-control-test-138642-2/work"}
+  left: String("running")
+ right: "exhausted"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    the_cap_ends_a_loop_as_exhausted
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 2.37s
+
+error: test failed, to rerun pass `-p hearth-control --test loops`

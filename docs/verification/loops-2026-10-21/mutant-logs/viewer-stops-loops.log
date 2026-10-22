@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 21.39s
+     Running tests/loops.rs (/home/cno.guest/hearth-target/release/deps/loops-2a41e392ed6e66a2)
+
+running 1 test
+test a_person_pauses_and_stops_a_loop ... FAILED
+
+failures:
+
+---- a_person_pauses_and_stops_a_loop stdout ----
+
+thread 'a_person_pauses_and_stops_a_loop' (140005) panicked at crates/hearth-control/tests/loops.rs:344:5:
+assertion `left == right` failed: {"error":"the loop is stopping"}
+  left: 409
+ right: 200
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_person_pauses_and_stops_a_loop
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.55s
+
+error: test failed, to rerun pass `-p hearth-control --test loops`

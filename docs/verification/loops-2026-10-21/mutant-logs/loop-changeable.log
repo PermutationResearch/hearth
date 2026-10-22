@@ -1,0 +1,22 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 21.03s
+     Running tests/loops.rs (/home/cno.guest/hearth-target/release/deps/loops-2a41e392ed6e66a2)
+
+running 1 test
+test a_loop_keeps_its_prompt_and_checks ... FAILED
+
+failures:
+
+---- a_loop_keeps_its_prompt_and_checks stdout ----
+
+thread 'a_loop_keeps_its_prompt_and_checks' (140208) panicked at crates/hearth-control/tests/loops.rs:393:9:
+UPDATE loops SET prompt = 'Other.' WHERE id = $1::text::uuid
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_loop_keeps_its_prompt_and_checks
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.47s
+
+error: test failed, to rerun pass `-p hearth-control --test loops`

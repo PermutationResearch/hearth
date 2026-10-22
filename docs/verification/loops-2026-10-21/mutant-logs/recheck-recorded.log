@@ -1,0 +1,25 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 20.80s
+     Running tests/loops.rs (/home/cno.guest/hearth-target/release/deps/loops-2a41e392ed6e66a2)
+
+running 1 test
+test a_runner_that_stopped_after_recording_starts_the_next_iteration_once ... FAILED
+
+failures:
+
+---- a_runner_that_stopped_after_recording_starts_the_next_iteration_once stdout ----
+hearth-control: loop 3cf016e8-d50e-4b3d-a5b5-b12c27501418: conflict: db error
+
+thread 'a_runner_that_stopped_after_recording_starts_the_next_iteration_once' (140560) panicked at crates/hearth-control/tests/loops.rs:441:5:
+assertion `left == right` failed: {"carry_exit_output":true,"created_at_unix":1792627413,"current":{"number":1,"state":"idle","thread":"f181e8cc-1779-4623-9321-004be7519fa5"},"ended_at_unix":null,"exit":"echo checked >> checks.log; false","id":"3cf016e8-d50e-4b3d-a5b5-b12c27501418","iterations":[{"digest":"0000000000000000000000000000000000000000000000000000000000000000","ended_at_unix":1792627413,"exit_status":1,"number":1,"outcome":"idle","output":"checked","started_at_unix":1792627413,"thread":"f181e8cc-1779-4623-9321-004be7519fa5","tokens":0}],"max_iterations":3,"mode":"auto","model":null,"no_progress_after":5,"prompt":"Try.","reason":null,"started_by":"alice","state":"running","token_budget":100000,"tokens_used":0,"verify":null,"workdir":"/tmp/hearth-control-test-140559-2/work"}
+  left: Number(1)
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_runner_that_stopped_after_recording_starts_the_next_iteration_once
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.88s
+
+error: test failed, to rerun pass `-p hearth-control --test loops`

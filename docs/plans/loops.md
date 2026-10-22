@@ -1,6 +1,6 @@
 # Loops: one prompt, a fresh thread each time, until a check passes
 
-**Status:** plan, 2026-10-21. Not built.
+**Status:** plan, 2026-10-21. Phase 1 built 2026-10-21 ([as built](#as-built-phase-1-2026-10-21)); phases 2 and 3 are not.
 
 **Why.** The Ralph loop runs a coding agent on the same prompt again and
 again, each time with a new context. Its state lives in files: a plan, specs,
@@ -193,11 +193,69 @@ All with the scripted model and the test sshd.
 ## Phases
 
 1. **Storage, the runner and the API,** tested with the scripted model.
-   Buildable now.
+   Built 2026-10-21 (below).
 2. **The console section and the starting prompt.**
 3. **A real loop** on the local model server: a small task with tests as
    `exit`, to measure iterations, tokens and the stops. It is too small a
    model to judge results, but enough to prove the loop works end to end.
+
+## As built (phase 1, 2026-10-21)
+
+Evidence: [loops-2026-10-21](../verification/loops-2026-10-21/README.md).
+
+- **Storage, [migration 42](../../crates/hearth-control/migrations/0042_loops.sql).**
+  - **`loops` and `loop_iterations`** as planned.
+  - **`threads.loop_id` and `loop_iteration`.**
+    - Fixed: `hearth_immutable_provider_binding` is replaced to refuse
+      changing them, so the ledger column guard accepts the migration.
+    - Shape: an iteration has no parent and no predecessor (a CHECK).
+    - A unique index means no iteration starts twice.
+- **The runner.**
+  - **Where it runs.** In a task of its own on the routines' tick interval,
+    not inside the routines tick, so a slow exit check never holds a
+    routine up.
+  - **How it claims a loop.** A row lock is not held for the check, which
+    can run for ten minutes over SSH. The runner instead sets the loop's
+    `checking_until` (15 minutes) to claim it, then records the iteration
+    in a transaction that locks the loop. The unique index and
+    `loop_iterations`' primary key stop a duplicate start or record.
+  - **When an iteration has ended.** Its thread is in neither `running`
+    nor `waiting_approval`. So `waiting_budget` and `paused_access` count
+    as ended too.
+  - **What it records.** The *last* 2,000 characters of the check's
+    output, where test runners put their summary. That is also what the
+    next iteration is shown.
+  - **The workdir's digest.** It covers content, not times.
+    - In git: HEAD, the status, a hash of `git diff HEAD`, and each
+      untracked file's hash.
+    - Elsewhere: every file's hash.
+  - **The first iteration** always counts as progress.
+    `no_progress_after` = N stops the loop when N + 1 digests in a row are
+    equal.
+  - **A check that cannot run.** It pauses a running loop with the reason,
+    and ends a stopping one as `stopped`. Nothing is recorded, so a resume
+    checks again.
+  - **A pause** takes effect when the running iteration ends. If that
+    iteration's check passes, the loop is `passed`.
+- **What the model is told.**
+  - **The system text.** The loop's standing text is the thread's
+    preamble: the check, what ends a loop, and that saying it is done does
+    not.
+  - **The first message.** The header, then the prompt.
+- **Who may do what.**
+  - **Starting** needs `CreateThread` on the machine, and **viewing**
+    needs `ViewThread`.
+  - **Pause and stop** need `CancelThread`. Stopping cancels the running
+    iteration.
+  - **Resume** is for the loop's starter only, since iterations act as
+    them.
+  - **The audit:** `loop.start`, `loop.pause`, `loop.resume`, `loop.stop`,
+    `loop.move` (a pause by the runner) and `loop.end`.
+- **API.**
+  - `POST`/`GET /api/v1/teams/{team}/machines/{machine}/loops`;
+  - `GET .../loops/{id}` (with `current` and `iterations`);
+  - `POST .../loops/{id}/pause|resume|stop`.
+- **Not built:** phases 2 and 3.
 
 ## Open
 

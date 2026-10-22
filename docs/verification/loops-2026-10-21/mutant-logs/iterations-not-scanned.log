@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 21.05s
+     Running tests/redaction_scan.rs (/home/cno.guest/hearth-target/release/deps/redaction_scan-c25460f628e6db68)
+
+running 1 test
+test the_scanner_knows_the_stores_the_database_lets_it_redact ... FAILED
+
+failures:
+
+---- the_scanner_knows_the_stores_the_database_lets_it_redact stdout ----
+
+thread 'the_scanner_knows_the_stores_the_database_lets_it_redact' (140468) panicked at crates/hearth-control/tests/redaction_scan.rs:328:5:
+assertion `left == right` failed
+  left: [("durable_refs", ["id"], ["uuid"], ["label", "path"], ["text", "text"], Some("thread_id")), ("loops", ["id"], ["uuid"], ["prompt", "exit", "verify", "reason"], ["text", "text", "text", "text"], None), ("machine_tasks", ["id"], ["bigint"], ["title", "detail", "note"], ["text", "text", "text"], None), ("model_calls", ["id"], ["bigint"], ["error"], ["text"], Some("thread_id")), ("notes", ["id"], ["bigint"], ["text"], ["text"], None), ("notifications", ["id"], ["bigint"], ["title", "body"], ["text", "text"], Some("thread_id")), ("papercut_occurrences", ["id"], ["bigint"], ["detail"], ["text"], Some("thread_id")), ("papercuts", ["id"], ["bigint"], ["summary", "resolution_note", "fingerprint"], ["text", "text", "text"], None), ("provider_native_permissions", ["id"], ["uuid"], ["request_payload"], ["jsonb"], None), ("provider_runtime_observations", ["session_id", "event_id"], ["uuid", "text"], ["payload"], ["jsonb"], Some("thread_id")), ("routine_firings", ["id"], ["bigint"], ["detail"], ["text"], None), ("routines", ["id"], ["uuid"], ["name", "message", "verify", "paused_reason"], ["text", "text", "text", "text"], None), ("task_events", ["id"], ["bigint"], ["detail"], ["jsonb"], Some("thread_id")), ("teammate_asks", ["id"], ["bigint"], ["message", "title", "detail"], ["text", "text", "text"], None), ("teammates", ["id"], ["uuid"], ["name", "brief", "verify"], ["text", "text", "text"], None), ("thread_memory_log", ["thread_id", "seq"], ["uuid", "bigint"], ["text"], ["text"], Some("thread_id")), ("thread_memory_nodes", ["thread_id", "level", "idx"], ["uuid", "integer", "bigint"], ["text", "digest"], ["text", "text"], Some("thread_id")), ("thread_notes", ["thread_id"], ["uuid"], ["text"], ["text"], Some("thread_id")), ("thread_provider_state", ["thread_id", "seq"], ["uuid", "bigint"], ["items"], ["jsonb"], Some("thread_id")), ("thread_renders", ["id"], ["bigint"], ["title", "html"], ["text", "text"], Some("thread_id")), ("thread_tool_calls", ["thread_id", "call_id"] [cut]
+ right: [("durable_refs", ["id"], ["uuid"], ["label", "path"], ["text", "text"], Some("thread_id")), ("loop_iterations", ["loop_id", "number"], ["uuid", "integer"], ["output"], ["text"], Some("thread_id")), ("loops", ["id"], ["uuid"], ["prompt", "exit", "verify", "reason"], ["text", "text", "text", "text"], None), ("machine_tasks", ["id"], ["bigint"], ["title", "detail", "note"], ["text", "text", "text"], None), ("model_calls", ["id"], ["bigint"], ["error"], ["text"], Some("thread_id")), ("notes", ["id"], ["bigint"], ["text"], ["text"], None), ("notifications", ["id"], ["bigint"], ["title", "body"], ["text", "text"], Some("thread_id")), ("papercut_occurrences", ["id"], ["bigint"], ["detail"], ["text"], Some("thread_id")), ("papercuts", ["id"], ["bigint"], ["summary", "resolution_note", "fingerprint"], ["text", "text", "text"], None), ("provider_native_permissions", ["id"], ["uuid"], ["request_payload"], ["jsonb"], None), ("provider_runtime_observations", ["session_id", "event_id"], ["uuid", "text"], ["payload"], ["jsonb"], Some("thread_id")), ("routine_firings", ["id"], ["bigint"], ["detail"], ["text"], None), ("routines", ["id"], ["uuid"], ["name", "message", "verify", "paused_reason"], ["text", "text", "text", "text"], None), ("task_events", ["id"], ["bigint"], ["detail"], ["jsonb"], Some("thread_id")), ("teammate_asks", ["id"], ["bigint"], ["message", "title", "detail"], ["text", "text", "text"], None), ("teammates", ["id"], ["uuid"], ["name", "brief", "verify"], ["text", "text", "text"], None), ("thread_memory_log", ["thread_id", "seq"], ["uuid", "bigint"], ["text"], ["text"], Some("thread_id")), ("thread_memory_nodes", ["thread_id", "level", "idx"], ["uuid", "integer", "bigint"], ["text", "digest"], ["text", "text"], Some("thread_id")), ("thread_notes", ["thread_id"], ["uuid"], ["text"], ["text"], Some("thread_id")), ("thread_provider_state", ["thread_id", "seq"], ["uuid", "bigint"], ["items"], ["jsonb"], Some("thread_id")), ("thread_renders", ["id"], ["bigint" [cut]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    the_scanner_knows_the_stores_the_database_lets_it_redact
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.54s
+
+error: test failed, to rerun pass `-p hearth-control --test redaction_scan`

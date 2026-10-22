@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 22.07s
+     Running tests/loops.rs (/home/cno.guest/hearth-target/release/deps/loops-2a41e392ed6e66a2)
+
+running 1 test
+test a_check_that_cannot_run_pauses_the_loop_and_resuming_goes_on ... FAILED
+
+failures:
+
+---- a_check_that_cannot_run_pauses_the_loop_and_resuming_goes_on stdout ----
+
+thread 'a_check_that_cannot_run_pauses_the_loop_and_resuming_goes_on' (139773) panicked at crates/hearth-control/tests/loops.rs:289:5:
+assertion `left == right` failed: {"carry_exit_output":true,"created_at_unix":1792627259,"current":{"number":1,"state":"idle","thread":"d120f1f5-5cda-49c5-a009-64d9f7561eab"},"ended_at_unix":1792627260,"exit":"false","id":"360e7bf0-551e-484f-aa26-12dd73087824","iterations":[],"max_iterations":2,"mode":"auto","model":null,"no_progress_after":5,"prompt":"Try.","reason":"the exit check could not run: the person who started this thread can no longer use the machine (not allowed to machine.ssh)","started_by":"bob","state":"failed","token_budget":100000,"tokens_used":0,"verify":null,"workdir":"/tmp/hearth-control-test-139772-2/work"}
+  left: String("failed")
+ right: "paused"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_check_that_cannot_run_pauses_the_loop_and_resuming_goes_on
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.45s
+
+error: test failed, to rerun pass `-p hearth-control --test loops`

@@ -222,8 +222,9 @@ Still open and why:
     API and the console) was built 2026-10-21;
   - [skills and the review that drafts them](skills.md): waits on the
     [eval harness](eval-harness.md);
-  - [loops](loops.md): one prompt, a fresh thread each time, until a check
-    passes;
+  - [loops](loops.md), phases 2 and 3: the console section and the
+    starting prompt, then a real loop on the local model. Phase 1 (storage,
+    the runner and the API) was built 2026-10-21;
   - [a PDD trial](pdd-trial.md): needs a download approval and a model for
     PDD's own calls.
 - **Mirrored native sessions (C10):** nothing captures the harnesses' own

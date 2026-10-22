@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 21.81s
+     Running tests/loops.rs (/home/cno.guest/hearth-target/release/deps/loops-2a41e392ed6e66a2)
+
+running 1 test
+test the_token_budget_ends_a_loop_as_exhausted ... FAILED
+
+failures:
+
+---- the_token_budget_ends_a_loop_as_exhausted stdout ----
+
+thread 'the_token_budget_ends_a_loop_as_exhausted' (138887) panicked at crates/hearth-control/tests/loops.rs:181:5:
+assertion `left == right` failed: {"carry_exit_output":true,"created_at_unix":1792627166,"current":{"number":1,"state":"idle","thread":"d95ffe93-6d4d-4b86-8295-7eee5cc76c0f"},"ended_at_unix":1792627167,"exit":"false","id":"c294467a-06fa-45aa-9f94-4b60a7aa0c9b","iterations":[{"digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","ended_at_unix":1792627167,"exit_status":1,"number":1,"outcome":"idle","output":"","started_at_unix":1792627166,"thread":"d95ffe93-6d4d-4b86-8295-7eee5cc76c0f","tokens":3010}],"max_iterations":10,"mode":"auto","model":null,"no_progress_after":5,"prompt":"Try.","reason":"iteration 2 could not start: invalid: token_budget must be positive","started_by":"alice","state":"failed","token_budget":2000,"tokens_used":3010,"verify":null,"workdir":"/tmp/hearth-control-test-138886-2/work"}
+  left: String("failed")
+ right: "exhausted"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    the_token_budget_ends_a_loop_as_exhausted
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.91s
+
+error: test failed, to rerun pass `-p hearth-control --test loops`

@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 21.97s
+     Running tests/loops.rs (/home/cno.guest/hearth-target/release/deps/loops-2a41e392ed6e66a2)
+
+running 1 test
+test saying_done_ends_nothing_and_the_check_ends_the_loop ... FAILED
+
+failures:
+
+---- saying_done_ends_nothing_and_the_check_ends_the_loop stdout ----
+
+thread 'saying_done_ends_nothing_and_the_check_ends_the_loop' (138511) panicked at crates/hearth-control/tests/loops.rs:91:5:
+assertion `left == right` failed: {"carry_exit_output":true,"created_at_unix":1792627118,"current":{"number":1,"state":"idle","thread":"06cbd37d-7f9d-4e46-9c2f-1da79e1c020e"},"ended_at_unix":1792627119,"exit":"test -f done.txt","id":"7072d4e8-3315-4327-82e8-c5ac58326e73","iterations":[{"digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","ended_at_unix":1792627119,"exit_status":1,"number":1,"outcome":"idle","output":"","started_at_unix":1792627118,"thread":"06cbd37d-7f9d-4e46-9c2f-1da79e1c020e","tokens":0}],"max_iterations":5,"mode":"auto","model":null,"no_progress_after":3,"prompt":"Make done.txt.","reason":"`test -f done.txt` passed after 1 iteration(s)","started_by":"alice","state":"passed","token_budget":100000,"tokens_used":0,"verify":null,"workdir":"/tmp/hearth-control-test-138510-2/work"}
+  left: 1
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    saying_done_ends_nothing_and_the_check_ends_the_loop
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 1.47s
+
+error: test failed, to rerun pass `-p hearth-control --test loops`

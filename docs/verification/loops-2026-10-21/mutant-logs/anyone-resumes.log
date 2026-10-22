@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 21.20s
+     Running tests/loops.rs (/home/cno.guest/hearth-target/release/deps/loops-2a41e392ed6e66a2)
+
+running 1 test
+test a_check_that_cannot_run_pauses_the_loop_and_resuming_goes_on ... FAILED
+
+failures:
+
+---- a_check_that_cannot_run_pauses_the_loop_and_resuming_goes_on stdout ----
+
+thread 'a_check_that_cannot_run_pauses_the_loop_and_resuming_goes_on' (139877) panicked at crates/hearth-control/tests/loops.rs:308:5:
+assertion `left == right` failed: only its starter: {"carry_exit_output":true,"created_at_unix":1792627281,"current":{"number":2,"state":"running","thread":"3b2b657b-908d-434c-8be9-9d585c936039"},"ended_at_unix":null,"exit":"false","id":"79fc44c6-59cc-4da7-92db-7c2532c2b4aa","iterations":[{"digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","ended_at_unix":1792627282,"exit_status":1,"number":1,"outcome":"idle","output":"","started_at_unix":1792627281,"thread":"4ad23be6-7cbb-4248-946e-fc325aa63f41","tokens":0}],"max_iterations":2,"mode":"auto","model":null,"no_progress_after":5,"prompt":"Try.","reason":null,"started_by":"bob","state":"running","token_budget":100000,"tokens_used":0,"verify":null,"workdir":"/tmp/hearth-control-test-139876-2/work"}
+  left: 200
+ right: 403
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_check_that_cannot_run_pauses_the_loop_and_resuming_goes_on
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.88s
+
+error: test failed, to rerun pass `-p hearth-control --test loops`
