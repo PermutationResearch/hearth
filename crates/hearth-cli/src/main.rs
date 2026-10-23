@@ -11,6 +11,7 @@ mod providers;
 mod routines;
 mod session;
 mod sshcmd;
+mod tasks;
 mod teammates;
 mod threads;
 mod warfare;
@@ -79,6 +80,22 @@ THREADS (the machine's agent; a thread is named by its id)
   thread mode <id> auto|ask
   thread budget <id> <tokens>|none
   thread cancel <id>
+
+TASKS (a machine's task graph; a task is ready when nothing it waits on is open)
+  task list <team>[/<machine>] [--ready | --all] [--json]
+                                        a team's list covers every machine you hold a role on,
+                                        with tasks closed in the last 7 days; --all (one
+                                        machine only) shows every closed task
+  task show <team>/<machine> <id> [--json]
+                                        detail, what it waits on, its claim and its history
+  task add <team>/<machine> '<title>' [--detail TEXT] [--blocked-by 3,4] [--parent 2]
+  task close <team>/<machine> <id> done|dropped '<note>'
+                                        the note says what verified it, or why it was dropped;
+                                        a closed task stays closed
+  task release <team>/<machine> <id>    let go of a stopped or stuck thread's claim
+  task start <team>/<machine> <id> [--mode ask|auto] [--message TEXT] [--attach]
+                                        start a thread that holds the task from its first
+                                        moment; prints the thread id
 
 ROUTINES (scheduled prompts; each firing starts a fresh thread)
   routine list <team>/<machine>
@@ -288,6 +305,7 @@ async fn run(mut args: Vec<String>) -> Result<()> {
         "provider" => providers::provider(args).await,
         "warfare" => warfare::run(args).await,
         "routine" => routines::routine(args).await,
+        "task" => tasks::task(args).await,
         "teammate" => teammates::teammate(args).await,
         "eval" => evals::eval(args).await,
         "inbox" => inbox(args).await,

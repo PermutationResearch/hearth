@@ -1,6 +1,6 @@
 # Tasks for people: add, close, board, graph, history, start a thread
 
-**Status:** approved 2026-10-22 by the owner with the five recommended decisions (TS-D1, TS-D2, no priorities, TS-D6 as written, TS-D8 option (b)). Phases 1 to 3 built 2026-10-22; phases 4 and 5 are not.
+**Status:** approved 2026-10-22 by the owner with the five recommended decisions (TS-D1, TS-D2, no priorities, TS-D6 as written, TS-D8 option (b)). Phases 1 to 4 built 2026-10-22; phase 5 is not.
 
 **Why.** Each machine already keeps a task graph ([T-D11](slice-threads.md)):
 tasks, `blocks` links, parents, claims, and an append-only history. Only
@@ -263,6 +263,20 @@ records. A thread started on a task (TS-D2) would wait to close it.
   per call, since the routes are per machine.
 - **Evidence:** Vitest `tests/team-tasks.test.tsx`, the phase 2 tests
   unchanged, and the console typecheck.
+
+## As built (phase 4, 2026-10-22)
+
+- **`crates/hearth-cli/src/tasks.rs`:** `hearth task list|show|add|close|
+  release|start`, as in TS-D7. `list <team>` reads the team route (with
+  `--ready` as `?state=ready`, and a note on stderr when the list was cut);
+  `list <team>/<machine>` reads the machine's, with `--all` for every closed
+  task. `list` and `show` take `--json`. A task number may be written `#7`.
+  `close` refuses an outcome other than done or dropped before any request.
+  `start` prints the thread id, or follows it with `--attach`.
+- **Output** goes through `output.rs`, so a title's control characters are
+  shown, not obeyed.
+- **Evidence:** `crates/hearth-cli/tests/tasks.rs` (each command's request
+  and output) and clippy.
 
 ## Not in this plan
 
