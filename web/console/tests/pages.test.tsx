@@ -237,6 +237,28 @@ describe("shell", () => {
     const workspace = await screen.findByRole("navigation", { name: "Workspace" });
     expect(within(workspace).queryByRole("link", { name: /^Audit$/ })).toBeNull();
   });
+
+  it("gives every sidebar link its own icon", async () => {
+    const admin = me("owner");
+    serve({
+      "GET /api/v1/me": () => ({ body: { ...admin, user: { ...admin.user, instance_admin: true } } }),
+      "GET /api/v1/teams/acme/members": () => ({ body: members }),
+    });
+    show("/teams/acme");
+    const workspace = await screen.findByRole("navigation", { name: "Workspace" });
+    const account = screen.getByRole("navigation", { name: "Account" });
+    const links = [...within(workspace).getAllByRole("link"), ...within(account).getAllByRole("link")];
+    const icons = links.map((link) => ({
+      label: link.textContent,
+      icon: [...(link.querySelector("svg")?.classList ?? [])].find((c) => c.startsWith("lucide-")),
+    }));
+    expect(icons.map((i) => i.label)).toEqual(expect.arrayContaining(["Tasks", "Notes", "Skills", "Your notes", "Redaction"]));
+    const shared = icons.filter((i) => !i.icon || icons.some((o) => o !== i && o.icon === i.icon));
+    expect(
+      shared.map((i) => `${i.label}: ${i.icon ?? "none"}`),
+      "sidebar links that share an icon",
+    ).toEqual([]);
+  });
 });
 
 describe("overview", () => {

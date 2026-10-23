@@ -6,14 +6,18 @@ import {
   Gauge,
   Inbox as InboxIcon,
   KeyRound,
+  ListChecks,
   LogOut,
   type LucideIcon,
   Menu,
+  NotebookPen,
+  Puzzle,
   ScrollText,
   Scissors,
   Server,
   Shield,
   SquarePen,
+  StickyNote,
   Users,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -33,7 +37,10 @@ const NAV_ICON: Record<string, LucideIcon> = {
   Overview: House,
   Usage: Gauge,
   Machines: Server,
+  Tasks: ListChecks,
   Teammates: Users,
+  Notes: NotebookPen,
+  Skills: Puzzle,
   Teams: Building2,
   Papercuts: Scissors,
   Audit: ScrollText,
@@ -43,6 +50,7 @@ const NAV_ICON: Record<string, LucideIcon> = {
 const ACCOUNT_ICON: Record<string, LucideIcon> = {
   Security: Shield,
   "SSH keys": KeyRound,
+  "Your notes": StickyNote,
 };
 
 const icon = (Icon: LucideIcon, size = 16) => <Icon size={size} strokeWidth={STROKE} aria-hidden="true" />;
