@@ -749,6 +749,7 @@ impl Threads {
                 preamble: Some(preamble),
                 predecessor: None,
                 loop_iteration: None,
+                task: None,
             },
             Some(provider),
         )

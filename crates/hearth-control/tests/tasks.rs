@@ -267,10 +267,19 @@ async fn the_database_keeps_tasks_honest() {
         .await
         .unwrap()
         .get(0);
+    let thread: uuid::Uuid = client
+        .query_one(
+            "SELECT created_by_thread FROM machine_tasks WHERE id = 1",
+            &[],
+        )
+        .await
+        .unwrap()
+        .get(0);
     let two: i64 = client
         .query_one(
-            "INSERT INTO machine_tasks (machine_id, team_id, title) VALUES ($1, $2, 'two') RETURNING id",
-            &[&machine, &team],
+            "INSERT INTO machine_tasks (machine_id, team_id, title, created_by_thread)
+             VALUES ($1, $2, 'two', $3) RETURNING id",
+            &[&machine, &team, &thread],
         )
         .await
         .unwrap()
@@ -286,8 +295,9 @@ async fn the_database_keeps_tasks_honest() {
     // Links and parents stay on one machine.
     let elsewhere: i64 = client
         .query_one(
-            "INSERT INTO machine_tasks (machine_id, team_id, title) VALUES (gen_random_uuid(), $1, 'far') RETURNING id",
-            &[&team],
+            "INSERT INTO machine_tasks (machine_id, team_id, title, created_by_thread)
+             VALUES (gen_random_uuid(), $1, 'far', $2) RETURNING id",
+            &[&team, &thread],
         )
         .await
         .unwrap()
@@ -302,10 +312,414 @@ async fn the_database_keeps_tasks_honest() {
     assert!(format!("{err:?}").contains("different machines"), "{err:?}");
     let err = client
         .execute(
-            "INSERT INTO machine_tasks (machine_id, team_id, title, parent_id) VALUES (gen_random_uuid(), $1, 'x', 1)",
-            &[&team],
+            "INSERT INTO machine_tasks (machine_id, team_id, title, parent_id, created_by_thread)
+             VALUES (gen_random_uuid(), $1, 'x', 1, $2)",
+            &[&team, &thread],
         )
         .await
         .unwrap_err();
     assert!(format!("{err:?}").contains("as its parent"), "{err:?}");
+    // One creator, a thread or a person, and it never changes.
+    let alice: uuid::Uuid = client
+        .query_one("SELECT id FROM users WHERE oidc_subject = 'alice'", &[])
+        .await
+        .unwrap()
+        .get(0);
+    let nobody = client
+        .execute(
+            "INSERT INTO machine_tasks (machine_id, team_id, title) VALUES ($1, $2, 'nobody')",
+            &[&machine, &team],
+        )
+        .await
+        .unwrap_err();
+    let both = client
+        .execute(
+            "INSERT INTO machine_tasks (machine_id, team_id, title, created_by_thread, created_by_user)
+             VALUES ($1, $2, 'both', $3, $4)",
+            &[&machine, &team, &thread, &alice],
+        )
+        .await
+        .unwrap_err();
+    for err in [nobody, both] {
+        assert!(
+            format!("{err:?}").contains("machine_tasks_one_creator"),
+            "{err:?}"
+        );
+    }
+    let err = client
+        .execute(
+            "UPDATE machine_tasks SET created_by_user = $1 WHERE id = $2",
+            &[&alice, &two],
+        )
+        .await
+        .unwrap_err();
+    assert!(
+        format!("{err:?}").contains("only changes its claim and status"),
+        "{err:?}"
+    );
+    // A closed task names exactly one closer.
+    let err = client
+        .execute(
+            "UPDATE machine_tasks SET status = 'done', note = 'n', closed_at = now() WHERE id = $1",
+            &[&two],
+        )
+        .await
+        .unwrap_err();
+    assert!(
+        format!("{err:?}").contains("machine_tasks_one_closer"),
+        "{err:?}"
+    );
+}
+
+/// The id of a person by login, as the database knows them.
+async fn user_id(w: &common::agent::World, login: &str) -> uuid::Uuid {
+    w.h.db
+        .connect()
+        .await
+        .query_one("SELECT id FROM users WHERE oidc_subject = $1", &[&login])
+        .await
+        .unwrap()
+        .get(0)
+}
+
+#[tokio::test]
+async fn people_add_and_close_tasks_with_the_agents_rules() {
+    let w = world(vec![], Duration::from_secs(30)).await;
+    let tasks = "/api/v1/teams/acme/machines/dev/tasks";
+    let (status, build) = w
+        .call(
+            &w.alice,
+            "POST",
+            tasks,
+            Some(json!({"title": "build", "detail": "cargo build"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{build}");
+    let build = build["id"].as_i64().unwrap();
+    let (status, ship) = w
+        .call(
+            &w.alice,
+            "POST",
+            tasks,
+            Some(json!({"title": "ship", "blocked_by": [build], "parent": build})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{ship}");
+    assert_eq!(ship["state"], "blocked", "{ship}");
+    assert_eq!(ship["open_blockers"], json!([build]));
+    let ship = ship["id"].as_i64().unwrap();
+
+    // The graph records the person, and what each task unblocks.
+    let alice = user_id(&w, "alice").await;
+    let (_, one) = w
+        .call(&w.alice, "GET", &format!("{tasks}/{build}"), None)
+        .await;
+    assert_eq!(one["events"][0]["kind"], "created");
+    assert_eq!(one["events"][0]["user"], json!(alice));
+    assert!(one["events"][0]["thread"].is_null(), "{one}");
+    let (_, open) = w.call(&w.alice, "GET", tasks, None).await;
+    let rows: Vec<(i64, &str, i64)> = open
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| {
+            (
+                t["id"].as_i64().unwrap(),
+                t["state"].as_str().unwrap(),
+                t["unblocks"].as_i64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(rows, [(build, "ready", 1), (ship, "blocked", 0)]);
+
+    // A viewer, and a team admin with no role on the machine, cannot write.
+    for who in [&w.bob, &w.carol] {
+        let (status, body) = w
+            .call(who, "POST", tasks, Some(json!({"title": "sneak"})))
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+        let (status, body) = w
+            .call(
+                who,
+                "POST",
+                &format!("{tasks}/{build}/close"),
+                Some(json!({"outcome": "done", "note": "no"})),
+            )
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    }
+
+    // Links stay on one machine.
+    let (status, ci) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/teams/acme/machines",
+            Some(json!({"name": "ci", "image": "ubuntu"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{ci}");
+    let (_, far) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/teams/acme/machines/ci/tasks",
+            Some(json!({"title": "far"})),
+        )
+        .await;
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            tasks,
+            Some(json!({"title": "near", "blocked_by": [far["id"]]})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
+
+    // Closing needs an outcome and a note, and closes once.
+    for bad in [
+        json!({"outcome": "maybe", "note": "x"}),
+        json!({"outcome": "done", "note": " "}),
+    ] {
+        let (status, body) = w
+            .call(
+                &w.alice,
+                "POST",
+                &format!("{tasks}/{build}/close"),
+                Some(bad),
+            )
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    }
+    let close = format!("{tasks}/{build}/close");
+    let done = json!({"outcome": "done", "note": "built by hand"});
+    assert_eq!(
+        w.call(&w.alice, "POST", &close, Some(done.clone())).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        w.call(&w.alice, "POST", &close, Some(done)).await.0,
+        StatusCode::CONFLICT,
+        "a closed task stays closed"
+    );
+    let (_, one) = w
+        .call(&w.alice, "GET", &format!("{tasks}/{build}"), None)
+        .await;
+    let closed = one["events"].as_array().unwrap().last().unwrap().clone();
+    assert_eq!(closed["kind"], "closed");
+    assert_eq!(closed["user"], json!(alice));
+    let (_, now) = w
+        .call(&w.alice, "GET", &format!("{tasks}/{ship}"), None)
+        .await;
+    assert_eq!(now["state"], "ready", "closing build freed ship");
+}
+
+#[tokio::test]
+async fn a_thread_started_on_a_task_holds_it_from_the_first_moment() {
+    let w = world(
+        vec![
+            // The first thread waits on an outside call, so its claim holds.
+            Reply::tool("d1", "deploy", json!({"env": "prod"})).expecting("holds the task's claim"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let tasks = "/api/v1/teams/acme/machines/dev/tasks";
+    let (_, build) = w
+        .call(&w.alice, "POST", tasks, Some(json!({"title": "build"})))
+        .await;
+    let build = build["id"].as_i64().unwrap();
+    let (_, deploy) = w
+        .call(
+            &w.alice,
+            "POST",
+            tasks,
+            Some(json!({"title": "deploy", "detail": "to prod", "blocked_by": [build]})),
+        )
+        .await;
+    let deploy = deploy["id"].as_i64().unwrap();
+    let start = format!("{tasks}/{deploy}/start");
+
+    let (status, body) = w.call(&w.alice, "POST", &start, Some(json!({}))).await;
+    assert_eq!(status, StatusCode::CONFLICT, "a blocked task: {body}");
+    assert_eq!(
+        w.call(&w.bob, "POST", &start, Some(json!({}))).await.0,
+        StatusCode::FORBIDDEN,
+        "a viewer cannot start one"
+    );
+    w.call(
+        &w.alice,
+        "POST",
+        &format!("{tasks}/{build}/close"),
+        Some(json!({"outcome": "done", "note": "built on ci"})),
+    )
+    .await;
+
+    // Two starts of the same task at once: one thread gets it. A lock held on
+    // the task's row lets both get past the early readiness check and meet
+    // at the claim, inside their threads' creating transactions.
+    let mut holder = w.h.db.connect().await;
+    let hold = holder.transaction().await.unwrap();
+    hold.execute(
+        "SELECT 1 FROM machine_tasks WHERE id = $1 FOR UPDATE",
+        &[&deploy],
+    )
+    .await
+    .unwrap();
+    let first = w.call(&w.alice, "POST", &start, Some(json!({"message": "please"})));
+    let second = w.call(&w.alice, "POST", &start, Some(json!({"message": "please"})));
+    let release = async {
+        tokio::time::sleep(Duration::from_millis(700)).await;
+        hold.commit().await.unwrap();
+    };
+    let (first, second, ()) = tokio::join!(first, second, release);
+    let mut outcomes = [first.0, second.0];
+    outcomes.sort();
+    assert_eq!(
+        outcomes,
+        [StatusCode::CREATED, StatusCode::CONFLICT],
+        "one start wins the task and the other is refused: {} {}",
+        first.1,
+        second.1
+    );
+    let thread = if first.0 == StatusCode::CREATED {
+        first.1
+    } else {
+        second.1
+    };
+    let id = thread["id"].as_str().unwrap().to_owned();
+    assert_eq!(thread["mode"], "ask", "a person's thread starts in ask");
+    assert_eq!(thread["title"], format!("#{deploy} deploy"));
+    assert_eq!(w.settled(&id).await["state"], "waiting_approval");
+    let threads =
+        w.h.db
+            .connect()
+            .await
+            .query_one("SELECT count(*) FROM threads WHERE title LIKE '#%'", &[])
+            .await
+            .unwrap()
+            .get::<_, i64>(0);
+    assert_eq!(threads, 1, "the refused start made no thread");
+
+    // The task names the thread, and its brief carried the blocker's note.
+    let (_, task) = w
+        .call(&w.alice, "GET", &format!("{tasks}/{deploy}"), None)
+        .await;
+    assert_eq!(task["claimed_by"], id.as_str());
+    assert_eq!(task["state"], "claimed");
+    let kinds: Vec<&str> = task["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["created", "claimed"]);
+    let first_message = w
+        .events(&id)
+        .await
+        .into_iter()
+        .find(|(kind, _)| kind == "user.message")
+        .unwrap()
+        .1;
+    let text = first_message["text"].as_str().unwrap();
+    assert!(text.starts_with("please\n\n"), "{text}");
+    assert!(
+        text.contains(&format!("Work on task #{deploy}: deploy")),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!("#{build} build (done): built on ci")),
+        "{text}"
+    );
+
+    // While that thread works, no one can start the task again, and a person
+    // cannot close it.
+    let (status, body) = w.call(&w.alice, "POST", &start, Some(json!({}))).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert!(body["error"].as_str().unwrap().contains(&id), "{body}");
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("{tasks}/{deploy}/close"),
+            Some(json!({"outcome": "dropped", "note": "not now"})),
+        )
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::CONFLICT,
+        "a person cannot close a task a working thread holds: {body}"
+    );
+    assert!(body["error"].as_str().unwrap().contains(&id), "{body}");
+}
+
+#[tokio::test]
+async fn the_team_list_shows_tasks_by_machine_role() {
+    let w = world(vec![], Duration::from_secs(30)).await;
+    let tasks = "/api/v1/teams/acme/machines/dev/tasks";
+    let (_, a) = w
+        .call(&w.alice, "POST", tasks, Some(json!({"title": "a"})))
+        .await;
+    let a = a["id"].as_i64().unwrap();
+    let (_, b) = w
+        .call(
+            &w.alice,
+            "POST",
+            tasks,
+            Some(json!({"title": "b", "blocked_by": [a]})),
+        )
+        .await;
+    let b = b["id"].as_i64().unwrap();
+    let listed = |token: String, query: &'static str| {
+        let w = &w;
+        async move {
+            let (status, body) = w
+                .call(
+                    &token,
+                    "GET",
+                    &format!("/api/v1/teams/acme/tasks{query}"),
+                    None,
+                )
+                .await;
+            (status, body)
+        }
+    };
+    let (status, body) = listed(w.alice.clone(), "").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["truncated"], false);
+    let rows: Vec<(i64, &str, &str, i64)> = body["tasks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| {
+            (
+                t["id"].as_i64().unwrap(),
+                t["machine"].as_str().unwrap(),
+                t["state"].as_str().unwrap(),
+                t["unblocks"].as_i64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(rows, [(a, "dev", "ready", 1), (b, "dev", "blocked", 0)]);
+    let (_, blocked) = listed(w.alice.clone(), "?state=blocked").await;
+    assert_eq!(blocked["tasks"].as_array().unwrap().len(), 1);
+    assert_eq!(blocked["tasks"][0]["id"], b);
+    let (status, _) = listed(w.alice.clone(), "?state=soon").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (_, elsewhere) = listed(w.alice.clone(), "?machine=ci").await;
+    assert_eq!(elsewhere["tasks"], json!([]));
+    let (_, viewer) = listed(w.bob.clone(), "").await;
+    assert_eq!(
+        viewer["tasks"].as_array().unwrap().len(),
+        2,
+        "bob views dev"
+    );
+    let (status, admin) = listed(w.carol.clone(), "").await;
+    assert_eq!(status, StatusCode::OK, "{admin}");
+    assert_eq!(
+        admin["tasks"],
+        json!([]),
+        "a team admin with no role on dev sees none of its tasks"
+    );
 }

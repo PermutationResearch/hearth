@@ -2693,6 +2693,102 @@ impl<R: HostRpc> Control<R> {
         .await
     }
 
+    /// A person adds a task to a machine's graph (docs/plans/tasks-surface.md
+    /// TS-D1), with the checks the agent's `task_add` has.
+    pub async fn add_task(
+        &self,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        new: crate::tasks::NewTask<'_>,
+    ) -> Result<Value> {
+        let scope = self.task_scope(who, team, machine, Action::AddTask).await?;
+        let user = who
+            .user_id()
+            .ok_or_else(|| Error::Denied("only people add tasks".into()))?;
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        let id = crate::tasks::add(&*tx, scope, crate::tasks::Actor::Person(user), new).await?;
+        tx.commit().await?;
+        self.record_ok(
+            who,
+            Action::AddTask,
+            Some(scope.team),
+            Some(scope.machine),
+            json!({"task": id}),
+        )
+        .await?;
+        crate::tasks::show(&**client, scope, id).await
+    }
+
+    /// A person closes a task as done or dropped, with a note (TS-D1). A task
+    /// a working thread holds is refused: release it or cancel the thread.
+    pub async fn close_task(
+        &self,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        id: i64,
+        outcome: &str,
+        note: &str,
+    ) -> Result<()> {
+        let scope = self
+            .task_scope(who, team, machine, Action::CloseTask)
+            .await?;
+        let user = who
+            .user_id()
+            .ok_or_else(|| Error::Denied("only people close tasks".into()))?;
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        crate::tasks::close(
+            &*tx,
+            scope,
+            crate::tasks::Actor::Person(user),
+            id,
+            outcome,
+            note,
+        )
+        .await?;
+        tx.commit().await?;
+        self.record_ok(
+            who,
+            Action::CloseTask,
+            Some(scope.team),
+            Some(scope.machine),
+            json!({"task": id, "outcome": outcome}),
+        )
+        .await
+    }
+
+    /// Tasks across a team's machines (TS-D6): open ones and those closed in
+    /// the last 7 days, optionally of one state or one machine, at most 500.
+    pub async fn team_tasks(
+        &self,
+        who: &Principal,
+        team: &str,
+        state: Option<&str>,
+        machine: Option<&str>,
+    ) -> Result<Value> {
+        let machines: Vec<Machine> = self
+            .machines_with_work(who, team)
+            .await?
+            .into_iter()
+            .filter(|m| machine.is_none_or(|name| m.name == name))
+            .collect();
+        let ids: Vec<Uuid> = machines.iter().map(|m| m.id).collect();
+        let client = self.pool.get().await?;
+        let (mut tasks, more) = crate::tasks::across(&**client, &ids, state, 500).await?;
+        let names: HashMap<Uuid, &str> = machines.iter().map(|m| (m.id, m.name.as_str())).collect();
+        for task in &mut tasks {
+            let name = task["machine_id"]
+                .as_str()
+                .and_then(|id| id.parse::<Uuid>().ok())
+                .and_then(|id| names.get(&id).copied());
+            task["machine"] = json!(name);
+        }
+        Ok(json!({"tasks": tasks, "truncated": more}))
+    }
+
     /// A team's machines whose threads and tasks the caller may see: those
     /// they hold a machine role on (explicit grants). A team admin with no
     /// role on a machine sees it in the fleet, but not the work on it.

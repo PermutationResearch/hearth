@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use super::*;
 use crate::sshexec::quote;
-use crate::tasks::{self, NewTask, Scope};
+use crate::tasks::{self, Actor, NewTask, Scope};
 
 /// How deep subagents nest: a thread, its subagents, theirs.
 const MAX_DEPTH: i32 = 2;
@@ -80,7 +80,7 @@ impl Threads {
                 let added = tasks::add(
                     &*tx,
                     scope,
-                    thread.id,
+                    Actor::Thread(thread.id),
                     NewTask {
                         title: args["title"].as_str().unwrap_or(""),
                         detail: args["detail"].as_str().unwrap_or(""),
@@ -111,7 +111,7 @@ impl Threads {
                 tasks::close(
                     &*tx,
                     scope,
-                    thread.id,
+                    Actor::Thread(thread.id),
                     id,
                     outcome,
                     args["note"].as_str().unwrap_or(""),

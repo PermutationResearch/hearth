@@ -1,6 +1,6 @@
 # Tasks for people: add, close, board, graph, history, start a thread
 
-**Status:** plan, 2026-10-22. Nothing is built.
+**Status:** approved 2026-10-22 by the owner with the five recommended decisions (TS-D1, TS-D2, no priorities, TS-D6 as written, TS-D8 option (b)). Phase 1 built 2026-10-22; phases 2 to 5 are not.
 
 **Why.** Each machine already keeps a task graph ([T-D11](slice-threads.md)):
 tasks, `blocks` links, parents, claims, and an append-only history. Only
@@ -207,6 +207,29 @@ records. A thread started on a task (TS-D2) would wait to close it.
 3. **Team Tasks page** and its place in the navigation.
 4. **CLI.**
 5. **TS-D8**, if the owner picks (b).
+
+## As built (phase 1, 2026-10-22)
+
+- **Migration 47** (`0047_people_tasks.sql`): `created_by_user`,
+  `closed_by_user`, the one-creator and one-closer checks, and
+  `machine_tasks_rules` replaced so `created_by_user` never changes.
+- **`tasks.rs`:** `Actor` (a thread or a person) for `add` and `close`;
+  `state` on every row; `unblocks` (a pure count, unit-tested); `across` for
+  the team list; `brief` for a started thread's first message.
+- **Start:** `Threads::start_task` passes the task in `Origin`, and
+  `insert_thread` claims it in the thread's transaction, so a task that is no
+  longer ready refuses the thread.
+- **Routes:** `POST .../tasks`, `.../tasks/{id}/close`, `.../tasks/{id}/start`
+  and `GET /api/v1/teams/{team}/tasks`. Actions `task.add`, `task.close` and
+  `task.start` need `editor`; each write is audited.
+- **Found while building:** the sidebar's team thread list still showed a
+  team admin every machine's threads, though since 2ce0256 viewing a thread
+  needs a machine role. It now follows machine roles through the same helper
+  as the team task list, `Control::machines_with_work` (its own commit).
+- **Evidence:** `tests/tasks.rs` (three new tests, one of them a real race
+  between two starts held at the claim by a row lock), the policy table,
+  and the full hearth-control suite plain and as `hearth_app`. The replays
+  are listed in `tests/mutations/README.md`.
 
 ## Not in this plan
 

@@ -574,8 +574,9 @@ async fn the_memory_is_bounded() {
     for i in 0..22 {
         client
             .execute(
-                "INSERT INTO machine_tasks (machine_id, team_id, title)
-                 SELECT $1, team_id, $2 FROM machines WHERE id = $1",
+                "INSERT INTO machine_tasks (machine_id, team_id, title, created_by_user)
+                 SELECT $1, team_id, $2, (SELECT id FROM users WHERE oidc_subject = 'alice')
+                   FROM machines WHERE id = $1",
                 &[&machine, &format!("task {i}")],
             )
             .await

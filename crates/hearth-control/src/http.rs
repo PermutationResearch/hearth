@@ -34,7 +34,7 @@ use crate::service::{AuditFilter, Control, EmailScope, MachineResize, NewMachine
 use crate::service::{IssuedCertificate, TunnelTicket};
 use crate::threads::{
     Live, MachineAccess, NewAsk, NewLoop, NewRoutine, NewRun, NewTeammate, NewThread,
-    RoutineChange, Successor, TeammateChange, Threads,
+    RoutineChange, StartTask, Successor, TeammateChange, Threads,
 };
 
 pub struct App<R: HostRpc, P: IdentityProvider> {
@@ -345,7 +345,7 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         )
         .route(
             "/api/v1/teams/{team}/machines/{machine}/tasks",
-            get(list_tasks::<R, P>),
+            get(list_tasks::<R, P>).post(add_task::<R, P>),
         )
         .route(
             "/api/v1/teams/{team}/machines/{machine}/tasks/{id}",
@@ -355,6 +355,15 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             "/api/v1/teams/{team}/machines/{machine}/tasks/{id}/release",
             post(release_task::<R, P>),
         )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/tasks/{id}/close",
+            post(close_task::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/tasks/{id}/start",
+            post(start_task::<R, P>),
+        )
+        .route("/api/v1/teams/{team}/tasks", get(team_tasks::<R, P>))
         .route(
             "/api/v1/threads/{id}/changes",
             post(refresh_changes::<R, P>),
@@ -2693,6 +2702,102 @@ async fn release_task<R: HostRpc, P: IdentityProvider>(
     let who = principal(&app, &headers).await?;
     app.control.release_task(&who, &team, &machine, id).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NewTaskBody {
+    title: String,
+    #[serde(default)]
+    detail: String,
+    #[serde(default)]
+    blocked_by: Vec<i64>,
+    #[serde(default)]
+    parent: Option<i64>,
+}
+
+/// A person adds a task (docs/plans/tasks-surface.md TS-D1).
+async fn add_task<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+    Json(body): Json<NewTaskBody>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let task = app
+        .control
+        .add_task(
+            &who,
+            &team,
+            &machine,
+            crate::tasks::NewTask {
+                title: &body.title,
+                detail: &body.detail,
+                blocked_by: &body.blocked_by,
+                parent: body.parent,
+            },
+        )
+        .await?;
+    Ok((StatusCode::CREATED, Json(task)))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CloseTaskBody {
+    outcome: String,
+    note: String,
+}
+
+async fn close_task<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine, id)): Path<(String, String, i64)>,
+    Json(body): Json<CloseTaskBody>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.control
+        .close_task(&who, &team, &machine, id, &body.outcome, &body.note)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Start a thread on a ready task, holding its claim (TS-D2).
+async fn start_task<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine, id)): Path<(String, String, i64)>,
+    Json(body): Json<StartTask>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let thread = app
+        .threads
+        .start_task(&app.control, &who, &team, &machine, id, body)
+        .await?;
+    Ok((StatusCode::CREATED, Json(json!(thread))))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TeamTasksQuery {
+    #[serde(default)]
+    state: Option<String>,
+    #[serde(default)]
+    machine: Option<String>,
+}
+
+/// Tasks across a team's machines (TS-D6).
+async fn team_tasks<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+    Query(q): Query<TeamTasksQuery>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.control
+            .team_tasks(&who, &team, q.state.as_deref(), q.machine.as_deref())
+            .await?,
+    ))
 }
 
 #[derive(Deserialize)]

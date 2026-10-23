@@ -61,6 +61,9 @@ pub enum Action {
     ViewPapercuts,
     ResolvePapercut,
     ReleaseTask,
+    AddTask,
+    CloseTask,
+    StartTask,
     RefreshChanges,
     RemoveWorktree,
     CreateRoutine,
@@ -90,7 +93,7 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Action; 41] = [
+    pub const ALL: [Action; 44] = [
         Action::CreateTeam,
         Action::EnrollHost,
         Action::ViewTeam,
@@ -116,6 +119,9 @@ impl Action {
         Action::ViewPapercuts,
         Action::ResolvePapercut,
         Action::ReleaseTask,
+        Action::AddTask,
+        Action::CloseTask,
+        Action::StartTask,
         Action::RefreshChanges,
         Action::RemoveWorktree,
         Action::CreateRoutine,
@@ -161,6 +167,9 @@ impl Action {
             Action::ViewPapercuts => "papercut.view",
             Action::ResolvePapercut => "papercut.resolve",
             Action::ReleaseTask => "task.release",
+            Action::AddTask => "task.add",
+            Action::CloseTask => "task.close",
+            Action::StartTask => "task.start",
             Action::RefreshChanges => "thread.changes",
             Action::RemoveWorktree => "worktree.remove",
             Action::CreateRoutine => "routine.create",
@@ -237,6 +246,9 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         | Action::DenyTool
         | Action::SetThreadMode
         | Action::ReleaseTask
+        | Action::AddTask
+        | Action::CloseTask
+        | Action::StartTask
         | Action::RefreshChanges
         | Action::RemoveWorktree
         | Action::CreateRoutine

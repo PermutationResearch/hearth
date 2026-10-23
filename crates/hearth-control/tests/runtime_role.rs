@@ -233,9 +233,14 @@ async fn a_redaction_marker_the_serving_role_sets_opens_no_guard() {
         .batch_execute(
             "INSERT INTO teams (id, slug, name)
                  VALUES ('00000000-0000-0000-0000-0000000000a1', 'acme', 'Acme');
-             INSERT INTO machine_tasks (machine_id, team_id, title, status, note, closed_at)
+             INSERT INTO users (id, oidc_issuer, oidc_subject, unix_name, unix_uid)
+                 VALUES ('00000000-0000-0000-0000-0000000000b1', 'test', 'keeper', 'keeper', 2000);
+             INSERT INTO machine_tasks (machine_id, team_id, title, status, note, closed_at,
+                                        created_by_user, closed_by_user)
                  VALUES (gen_random_uuid(), '00000000-0000-0000-0000-0000000000a1',
-                         'rotate the key', 'done', 'rotated', clock_timestamp())",
+                         'rotate the key', 'done', 'rotated', clock_timestamp(),
+                         '00000000-0000-0000-0000-0000000000b1',
+                         '00000000-0000-0000-0000-0000000000b1')",
         )
         .await
         .unwrap();

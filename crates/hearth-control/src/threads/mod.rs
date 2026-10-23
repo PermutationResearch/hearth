@@ -31,7 +31,7 @@ use hearth_agent_transport::{ChatMessage, ChatRole, ProviderToolCall};
 use hearth_optchat::{
     FALLBACK_AFTER_FAILURES, Limits, LogEntry, MessageKind, Part, Tree, Zoom, prompts,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::sync::{broadcast, watch};
@@ -353,7 +353,7 @@ pub struct NewThread {
     pub title: Option<String>,
     pub model: Option<String>,
     pub token_budget: Option<i64>,
-    /// `auto` (default) or `ask` (T-D4).
+    /// `ask` (the default for a thread a person starts) or `auto` (T-D4).
     pub mode: Option<String>,
     /// Where tools run (default: the acting person's home; `~` names it).
     pub workdir: Option<String>,
@@ -399,6 +399,24 @@ pub(super) struct Origin {
     pub predecessor: Option<Uuid>,
     /// The loop it is an iteration of, and its number ([`loops`]).
     pub loop_iteration: Option<(Uuid, i32)>,
+    /// The machine task it was started on; it holds the task's claim from
+    /// its creation (docs/plans/tasks-surface.md TS-D2).
+    pub task: Option<i64>,
+}
+
+/// What a person may set when starting a thread on a task (TS-D2); the
+/// message is added above the task's own brief.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StartTask {
+    #[serde(default)]
+    pub message: Option<String>,
+    #[serde(default)]
+    pub mode: Option<String>,
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub workdir: Option<String>,
 }
 
 /// Terminal journal kinds: a run ends with exactly one.
@@ -867,6 +885,9 @@ impl Threads {
         if let Some(predecessor) = origin.predecessor {
             detail["predecessor"] = json!(predecessor);
         }
+        if let Some(task) = origin.task {
+            detail["task"] = json!(task);
+        }
         control
             .record_ok(
                 who,
@@ -878,6 +899,50 @@ impl Threads {
             .await?;
         self.spawn_run(id, owner).await?;
         self.thread(id).await
+    }
+
+    /// Start a thread on a ready task of the machine, holding the task's
+    /// claim from its creation (docs/plans/tasks-surface.md TS-D2). Its first
+    /// message is the task's brief, below the person's own words if any.
+    pub async fn start_task<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        task: i64,
+        start: StartTask,
+    ) -> Result<Thread> {
+        let (found, _, _) = control
+            .machine_for(who, team, machine, Action::StartTask)
+            .await?;
+        let scope = crate::tasks::Scope {
+            machine: found.id,
+            team: found.team_id,
+        };
+        let (title, brief) =
+            crate::tasks::brief(&**self.inner.pool.get().await?, scope, task).await?;
+        let message = match start.message.as_deref().map(str::trim) {
+            Some(words) if !words.is_empty() => format!("{words}\n\n{brief}"),
+            _ => brief,
+        };
+        let new = NewThread {
+            message,
+            title: Some(format!("#{task} {title}").chars().take(200).collect()),
+            model: start.model,
+            token_budget: None,
+            mode: start.mode,
+            workdir: start.workdir,
+            verify: None,
+            id: None,
+            turn_id: None,
+        };
+        let origin = Origin {
+            task: Some(task),
+            ..Origin::default()
+        };
+        self.create_from_provider(control, who, team, machine, new, origin, None)
+            .await
     }
 
     /// Insert a thread and journal its creation.
@@ -987,6 +1052,16 @@ impl Threads {
         if let Some(handover) = &handover {
             successors::copy_memory(&*tx, handover.from, row.id).await?;
         }
+        // A thread started on a task holds its claim from the start (TS-D2).
+        // A task that is no longer ready refuses the claim, and with it the
+        // thread, since both are in this transaction.
+        if let Some(task) = row.origin.task {
+            let scope = crate::tasks::Scope {
+                machine: row.machine,
+                team: row.team,
+            };
+            crate::tasks::claim(&*tx, scope, row.id, task).await?;
+        }
         if let Some(notes) = &notes {
             tx.execute(
                 "INSERT INTO thread_notes (thread_id, text) VALUES ($1, $2)",
@@ -1020,6 +1095,9 @@ impl Threads {
         }
         if let Some((id, number)) = row.origin.loop_iteration {
             payload["loop"] = json!({"id": id, "iteration": number});
+        }
+        if let Some(task) = row.origin.task {
+            payload["task"] = json!(task);
         }
         if let Some(handover) = &handover {
             payload["predecessor"] = handover.record();
