@@ -498,7 +498,7 @@ Out (later):
   - *Outside*: the effect leaves the machine through something Hearth holds or pays for. Examples: pushing or opening a pull request with a forge credential, sending a message, spending past the thread's budget, starting a clone. These arrive with the Repos and Orbs slices; none exists in this slice, so the tests register one to prove the rule.
 - Each thread has a mode:
   - **`auto`** (the default until 2026-10-22, see below): inside calls run without asking and are recorded; outside calls pause for approval.
-  - **`ask`**: every call that changes something pauses. Reads, `zoom`, `date`, `task_ready` and `task_show` never do.
+  - **`ask`**: every call that changes something pauses. Reads, `zoom`, `date`, `task_ready` and `task_show` never do. Since 2026-10-22 neither do `task_add`, `task_claim` and `task_close`, which write only the machine's task graph ([tasks surface](tasks-surface.md) TS-D8), nor a `bash` command that only reads.
     - **A `bash` command that only reads runs too (2026-10-22, owner: "do what labs do").** `ls`, `cat src/main.rs`, `rg -n x crates` or `cd src && ls` run without waiting, as Claude Code runs its read-only commands in every mode.
     - **The check is `read_only::command`.** A command counts as read-only only if it is plain words joined by `&&`, `||`, `;` or `|`, and every program in it is on a list of programs that only read, with their writing options refused. The parser follows Codex's last word-only check, and the programs follow its last known-safe list (deleted from Codex on 2026-08-19), plus four from Claude Code's documented set.
     - **Anything it cannot prove still pauses.** That covers redirections, substitutions, variables, globs, assignments, backgrounding and unknown programs.

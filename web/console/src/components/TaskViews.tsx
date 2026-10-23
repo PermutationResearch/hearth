@@ -404,7 +404,7 @@ export function StartTask({
         </Field>
         <Field
           label="Mode"
-          hint={mode === "auto" ? "Work inside the machine runs; anything leaving it asks first." : "Every change asks first."}
+          hint={mode === "auto" ? "Work inside the machine runs; anything leaving it asks first." : "Every change asks first, except reads and task updates."}
         >
           <select value={mode} onChange={(e) => setMode(e.target.value as ThreadMode)}>
             <option value="ask">ask</option>

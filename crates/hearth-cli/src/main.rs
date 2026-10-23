@@ -63,7 +63,8 @@ THREADS (the machine's agent; a thread is named by its id)
   thread new <team>/<machine> '<task>' [--mode auto|ask] [--workdir DIR] [--verify CMD]
              [--provider ID] [--model NAME] [--budget TOKENS] [--title T] [--attach]
                                         start the agent; prints the thread id. In `ask`
-                                        (the default) every change waits for a person; in
+                                        (the default) every change but a task update waits
+                                        for a person; in
                                         `auto` work inside the machine runs and anything
                                         that leaves it waits. --verify is a command that
                                         must pass before the agent is done. --provider selects

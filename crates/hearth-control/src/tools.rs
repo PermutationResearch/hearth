@@ -840,10 +840,19 @@ pub fn portable_schema(schema: &Value) -> Value {
 }
 
 /// Does this call wait for a person, in this mode? An outside call always
-/// does; in `ask`, so does a call that changes something.
+/// does; in `ask`, so does a call that changes something, except one that
+/// only writes the machine's task graph ([`TASK_GRAPH`]).
 pub fn needs_approval(spec: &Spec, mode: &str, arguments: &Value) -> bool {
-    spec.class == Class::Outside || (mode == "ask" && changes(spec, arguments))
+    spec.class == Class::Outside
+        || (mode == "ask" && changes(spec, arguments) && !TASK_GRAPH.contains(&spec.name))
 }
+
+/// The tools that write only the machine's task graph (T-D11). In `ask` they
+/// run without waiting (docs/plans/tasks-surface.md TS-D8): a person can
+/// release a claim and drop a task, and every write is journaled. They still
+/// count as changes for [`Spec::replay_on_restart`], so a call cut short by a
+/// restart is never run again.
+pub const TASK_GRAPH: [&str; 3] = ["task_add", "task_claim", "task_close"];
 
 /// Does this call change something? The tool's own `changes`, except that a
 /// `bash` command [`read_only::command`](crate::read_only::command) proves

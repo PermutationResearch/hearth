@@ -1,6 +1,6 @@
 # Tasks for people: add, close, board, graph, history, start a thread
 
-**Status:** approved 2026-10-22 by the owner with the five recommended decisions (TS-D1, TS-D2, no priorities, TS-D6 as written, TS-D8 option (b)). Phases 1 to 4 built 2026-10-22; phase 5 is not.
+**Status:** approved 2026-10-22 by the owner with the five recommended decisions (TS-D1, TS-D2, no priorities, TS-D6 as written, TS-D8 option (b)). All five phases built 2026-10-22.
 
 **Why.** Each machine already keeps a task graph ([T-D11](slice-threads.md)):
 tasks, `blocks` links, parents, claims, and an append-only history. Only
@@ -277,6 +277,17 @@ records. A thread started on a task (TS-D2) would wait to close it.
   shown, not obeyed.
 - **Evidence:** `crates/hearth-cli/tests/tasks.rs` (each command's request
   and output) and clippy.
+
+## As built (phase 5, 2026-10-22)
+
+- **`tools::needs_approval`** no longer holds `task_add`, `task_claim` and
+  `task_close` in `ask` (`tools::TASK_GRAPH`). They keep `changes: true`, so
+  `Spec::replay_on_restart` still never runs one again after a restart: a
+  task added twice would be a real duplicate.
+- **Hints:** the console's mode hints and `hearth --help` say task updates
+  do not wait in `ask`; slice-threads.md T-D4 records it.
+- **Evidence:** `tests/tasks.rs`
+  `in_ask_mode_task_updates_run_and_a_write_still_waits`.
 
 ## Not in this plan
 

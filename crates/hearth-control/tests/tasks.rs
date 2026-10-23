@@ -123,6 +123,51 @@ async fn the_graph_answers_what_is_ready_and_keeps_what_was_done() {
 }
 
 #[tokio::test]
+async fn in_ask_mode_task_updates_run_and_a_write_still_waits() {
+    let w = world(
+        vec![
+            Reply::tool("a1", "task_add", json!({"title": "build"}))
+                .and_tool("c1", "task_claim", json!({"id": 1}))
+                .and_tool(
+                    "x1",
+                    "task_close",
+                    json!({"id": 1, "outcome": "done", "note": "built on ci"}),
+                ),
+            Reply::tool(
+                "w1",
+                "write_file",
+                json!({"path": "out.txt", "content": "1\n"}),
+            ),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("build it", json!({"mode": "ask"})).await;
+    let thread = w.settled(&id).await;
+    assert_eq!(
+        w.call_state(&id, "a1").await,
+        "done",
+        "a task update runs without waiting in ask mode"
+    );
+    assert_eq!(w.call_state(&id, "c1").await, "done");
+    assert_eq!(w.call_state(&id, "x1").await, "done");
+    assert_eq!(
+        outputs(&w.results(&id).await),
+        [
+            "Added task #1.",
+            "You hold task #1.",
+            "Closed task #1 as done."
+        ]
+    );
+    assert_eq!(thread["state"], "waiting_approval", "{thread}");
+    assert_eq!(
+        w.call_state(&id, "w1").await,
+        "pending_approval",
+        "a write to the machine still waits"
+    );
+}
+
+#[tokio::test]
 async fn a_claim_holds_while_its_thread_works_and_then_can_be_taken_over() {
     let w = world(
         vec![
