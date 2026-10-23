@@ -133,7 +133,7 @@ pub(super) fn decode_key(hex: &str) -> Result<[u8; 32]> {
         return Err(Error::Invalid("acceptance key must be 32-byte hex".into()));
     }
     let mut key = [0u8; 32];
-    for (index, pair) in hex.as_bytes().chunks_exact(2).enumerate() {
+    for (index, pair) in hex.as_bytes().as_chunks::<2>().0.iter().enumerate() {
         let digit = |byte: u8| match byte {
             b'0'..=b'9' => Some(byte - b'0'),
             b'a'..=b'f' => Some(byte - b'a' + 10),
