@@ -230,10 +230,8 @@ There are two kinds of red proof:
   repair candidate and caught ([evidence](verification/repair-2026-10-23/README.md)).
   Team approval rules (phase 1) added twelve, `rules-*`; all were run
   on 2026-10-23 and caught. Phase 2 (the console's rules page and the
-  held-by-rule cards) added six, `console-rules-*`; all were caught that
-  day, replayed with the checks' Vitest command run on the Mac, because
-  another session held fcnest. They have not yet run through
-  `lima-dev.sh`.
+  held-by-rule cards) added six, `console-rules-*`; all were run through
+  `regression-mutation-check.sh` in fcnest on 2026-10-23 and caught.
 - **Recorded mutants whose text is gone.** Four of the 168 recorded mutants
   edit text that no longer exists, so they would stop at their own check if
   rerun: drift-check `check-skipped`, edit-hashes `change-not-journaled`,
