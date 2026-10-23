@@ -1,0 +1,13 @@
+diff --git a/web/console/src/queries.ts b/web/console/src/queries.ts
+index 6586aba..570ae9c 100644
+--- a/web/console/src/queries.ts
++++ b/web/console/src/queries.ts
+@@ -528,7 +528,7 @@ export function useTeamTasks(team: string, machine: string) {
+     queryKey: keys.teamTasks(team, machine),
+     queryFn: () =>
+       api.get<{ tasks: Task[]; truncated: boolean }>(
+-        `/api/v1/teams/${p(team)}/tasks${machine ? `?machine=${p(machine)}` : ""}`,
++        `/api/v1/teams/${p(team)}/tasks`,
+       ),
+     refetchInterval: 15_000,
+   });

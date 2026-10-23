@@ -1,0 +1,13 @@
+diff --git a/web/console/src/pages/TeamTasks.tsx b/web/console/src/pages/TeamTasks.tsx
+index 1bc8cd3..e31c9a6 100644
+--- a/web/console/src/pages/TeamTasks.tsx
++++ b/web/console/src/pages/TeamTasks.tsx
+@@ -40,7 +40,7 @@ export function TeamTasks() {
+   const controls: TaskControls = {
+     steer: (t) => can(roles.get(machineOf(t)), "steer"),
+     open: (on, id) => set({ task: String(id), on }),
+-    start: (task) => setPending({ kind: "start", task, machine: machineOf(task) }),
++    start: (task) => setPending({ kind: "start", task, machine: withRole[0]?.name ?? "" }),
+     close: (task) => setPending({ kind: "close", task, machine: machineOf(task) }),
+     release: (task) => release.mutate({ machine: machineOf(task), id: task.id }),
+     machineOf,

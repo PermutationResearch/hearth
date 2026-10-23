@@ -85,6 +85,9 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 | `console-graph-label-plain` | a task title cannot change the Mermaid diagram (Vitest) | VM |
 | `console-close-needs-note` | the console sends no close without a note (Vitest) | VM |
 | `tasks-history-names-the-person` | a task's history names the person who acted | VM |
+| `console-team-actions-follow-machine-role` | on the team Tasks page, actions follow the person's role on each task's machine (Vitest) | VM |
+| `console-team-start-uses-task-machine` | a thread started from the team page goes through the task's own machine (Vitest) | VM |
+| `console-team-filter-asks-server` | the team page's machine filter asks the server for that machine (Vitest) | VM |
 
 Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and
