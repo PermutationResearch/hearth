@@ -347,6 +347,8 @@ td.detail { color: var(--muted); max-width: 28rem; overflow-wrap: anywhere; }
 
 /* A machine's Tasks page (docs/plans/tasks-surface.md, phase 2). */
 .view-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+.team-tasks-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
+.team-tasks-bar .view-tabs { margin-bottom: 0; }
 .link-button { background: none; border: 0; padding: 0; height: auto; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; overflow-wrap: anywhere; }
 .link-button:hover { text-decoration-color: var(--muted); }
 .task-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 14px; }

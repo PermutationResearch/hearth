@@ -70,6 +70,7 @@ export const keys = {
   permissions: (id: string) => ["provider-permissions", id] as const,
   tasks: (team: string, machine: string, all: boolean) => ["tasks", team, machine, all] as const,
   task: (team: string, machine: string, id: number) => ["tasks", team, machine, "task", id] as const,
+  teamTasks: (team: string, machine: string) => ["team-tasks", team, machine] as const,
   papercuts: (team: string, all: boolean) => ["papercuts", team, all] as const,
   worktrees: (team: string, machine: string) => ["worktrees", team, machine] as const,
   routines: (team: string, machine: string) => ["routines", team, machine] as const,
@@ -520,26 +521,55 @@ export function useTask(team: string, machine: string, id: number | null) {
   });
 }
 
-/** What a person does to a machine's tasks (TS-D1, TS-D2): add, close,
- * start a thread on one, and release a thread's claim. */
-export function useTaskActions(team: string, machine: string) {
+/** Tasks across a team's machines the caller holds a role on (TS-D6):
+ * open ones and those closed in the last 7 days, of one machine or all. */
+export function useTeamTasks(team: string, machine: string) {
+  return useQuery({
+    queryKey: keys.teamTasks(team, machine),
+    queryFn: () =>
+      api.get<{ tasks: Task[]; truncated: boolean }>(
+        `/api/v1/teams/${p(team)}/tasks${machine ? `?machine=${p(machine)}` : ""}`,
+      ),
+    refetchInterval: 15_000,
+  });
+}
+
+/** What a person does to a team's tasks (TS-D1, TS-D2): add, close, start a
+ * thread on one, and release a thread's claim, each on the task's machine. */
+export function useTaskActions(team: string) {
   const qc = useQueryClient();
-  const base = `${machinePath(team, machine)}/tasks`;
-  const settle = () => qc.invalidateQueries({ queryKey: ["tasks", team, machine] });
+  const base = (machine: string) => `${machinePath(team, machine)}/tasks`;
+  const settle = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: ["tasks", team] }),
+      qc.invalidateQueries({ queryKey: ["team-tasks", team] }),
+    ]);
   return {
-    add: useMutation({ mutationFn: (t: NewTask) => api.post<Task>(base, t), onSettled: settle }),
+    add: useMutation({
+      mutationFn: ({ machine, ...t }: NewTask & { machine: string }) => api.post<Task>(base(machine), t),
+      onSettled: settle,
+    }),
     close: useMutation({
-      mutationFn: ({ id, outcome, note }: { id: number; outcome: "done" | "dropped"; note: string }) =>
-        api.post(`${base}/${id}/close`, { outcome, note }),
+      mutationFn: ({ machine, id, outcome, note }: TaskRef & { outcome: "done" | "dropped"; note: string }) =>
+        api.post(`${base(machine)}/${id}/close`, { outcome, note }),
       onSettled: settle,
     }),
     start: useMutation({
-      mutationFn: ({ id, message, mode }: { id: number; message?: string; mode: ThreadMode }) =>
-        api.post<Thread>(`${base}/${id}/start`, { ...(message ? { message } : {}), mode }),
+      mutationFn: ({ machine, id, message, mode }: TaskRef & { message?: string; mode: ThreadMode }) =>
+        api.post<Thread>(`${base(machine)}/${id}/start`, { ...(message ? { message } : {}), mode }),
       onSettled: settle,
     }),
-    release: useMutation({ mutationFn: (id: number) => api.act(`${base}/${id}/release`), onSettled: settle }),
+    release: useMutation({
+      mutationFn: ({ machine, id }: TaskRef) => api.act(`${base(machine)}/${id}/release`),
+      onSettled: settle,
+    }),
   };
+}
+
+/** A task by its machine and number: the routes are per machine. */
+export interface TaskRef {
+  machine: string;
+  id: number;
 }
 
 export function usePapercuts(team: string, all: boolean) {

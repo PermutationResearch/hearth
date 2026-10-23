@@ -10,6 +10,7 @@ import { MachinesList } from "./pages/MachinesList";
 import { NotFound } from "./pages/NotFound";
 import { MyNotes, TeamNotes } from "./pages/Notes";
 import { TeamSkills } from "./pages/Skills";
+import { TeamTasks } from "./pages/TeamTasks";
 import { Overview } from "./pages/Overview";
 import { Papercuts } from "./pages/Papercuts";
 import { Redaction } from "./pages/Redaction";
@@ -51,6 +52,7 @@ export const routes: RouteObject[] = [
       { path: "teammates/:team", element: <Teammates /> },
       { path: "notes/:team", element: <TeamNotes /> },
       { path: "skills/:team", element: <TeamSkills /> },
+      { path: "tasks/:team", element: <TeamTasks /> },
       { path: "teammates/:team/:handle", element: <TeammatePage /> },
       { path: "papercuts/:team", element: <Papercuts /> },
       { path: "teams/:team", element: <Team /> },
@@ -82,6 +84,7 @@ export const nav: { label: string; to: (team: string) => string; show: (c: NavCo
   { label: "Overview", to: () => "/", show: () => true },
   { label: "Usage", to: (team) => `/usage${team ? `?team=${encodeURIComponent(team)}` : ""}`, show: () => true },
   { label: "Machines", to: (team) => `/machines/${encodeURIComponent(team)}`, show: (c) => !!c.team },
+  { label: "Tasks", to: (team) => `/tasks/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Teammates", to: (team) => `/teammates/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Notes", to: (team) => `/notes/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Skills", to: (team) => `/skills/${encodeURIComponent(team)}`, show: (c) => !!c.team },
@@ -98,7 +101,7 @@ export const accountNav: { label: string; to: string }[] = [
   { label: "Your notes", to: "/account/notes" },
 ];
 
-const TEAM_SECTIONS = ["machines", "teams", "audit", "papercuts", "teammates", "notes", "skills"];
+const TEAM_SECTIONS = ["machines", "tasks", "teams", "audit", "papercuts", "teammates", "notes", "skills"];
 
 /** Where the team switcher goes: the same section for the other team (a
  * machine's page becomes that team's machine list); from a thread, the

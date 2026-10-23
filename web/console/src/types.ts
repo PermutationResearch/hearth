@@ -273,6 +273,8 @@ export type TaskState = "ready" | "claimed" | "stale" | "blocked" | "done" | "dr
 export interface Task {
   id: number;
   machine_id: string;
+  /** The machine's name, in a team's list (TS-D6). */
+  machine?: string | null;
   title: string;
   detail: string;
   parent: number | null;

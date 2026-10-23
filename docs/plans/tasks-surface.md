@@ -1,6 +1,6 @@
 # Tasks for people: add, close, board, graph, history, start a thread
 
-**Status:** approved 2026-10-22 by the owner with the five recommended decisions (TS-D1, TS-D2, no priorities, TS-D6 as written, TS-D8 option (b)). Phases 1 and 2 built 2026-10-22; phases 3 to 5 are not.
+**Status:** approved 2026-10-22 by the owner with the five recommended decisions (TS-D1, TS-D2, no priorities, TS-D6 as written, TS-D8 option (b)). Phases 1 to 3 built 2026-10-22; phases 4 and 5 are not.
 
 **Why.** Each machine already keeps a task graph ([T-D11](slice-threads.md)):
 tasks, `blocks` links, parents, claims, and an append-only history. Only
@@ -249,6 +249,20 @@ records. A thread started on a task (TS-D2) would wait to close it.
   board, in place of the flat list.
 - **Evidence:** Vitest `tests/tasks.test.tsx`, the console typecheck, and
   `tests/tasks.rs`.
+
+## As built (phase 3, 2026-10-22)
+
+- **`web/console/src/pages/TeamTasks.tsx`** at `/tasks/:team`, in the
+  navigation after Machines. Board and List across the machines the person
+  holds a role on, with each card naming its machine, and a machine filter
+  that asks the server for one machine (`?machine=`). A cut list (over 500)
+  says so. Actions follow the person's role on each task's machine.
+- **Shared views:** the board, the list, the task dialog and the close and
+  start dialogs moved to `src/components/TaskViews.tsx`, so the machine and
+  team pages draw the same thing. `useTaskActions(team)` takes the machine
+  per call, since the routes are per machine.
+- **Evidence:** Vitest `tests/team-tasks.test.tsx`, the phase 2 tests
+  unchanged, and the console typecheck.
 
 ## Not in this plan
 
