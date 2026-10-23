@@ -1,12 +1,12 @@
-diff --git a/web/console/src/pages/MachineTasks.tsx b/web/console/src/pages/MachineTasks.tsx
-index f749271..a6feecd 100644
---- a/web/console/src/pages/MachineTasks.tsx
-+++ b/web/console/src/pages/MachineTasks.tsx
-@@ -508,7 +508,6 @@ function CloseTask({
+diff --git a/web/console/src/components/TaskViews.tsx b/web/console/src/components/TaskViews.tsx
+index 82fae33..ac2a510 100644
+--- a/web/console/src/components/TaskViews.tsx
++++ b/web/console/src/components/TaskViews.tsx
+@@ -336,7 +336,6 @@ export function CloseTask({
    function submit(e: FormEvent) {
      e.preventDefault();
      setTried(true);
 -    if (problem) return;
-     close.mutate({ id: task.id, outcome, note: n }, { onSuccess: onDone });
+     close.mutate({ machine, id: task.id, outcome, note: n }, { onSuccess: onDone });
    }
    return (

@@ -1,8 +1,8 @@
-diff --git a/web/console/src/pages/MachineTasks.tsx b/web/console/src/pages/MachineTasks.tsx
-index f749271..1d5a465 100644
---- a/web/console/src/pages/MachineTasks.tsx
-+++ b/web/console/src/pages/MachineTasks.tsx
-@@ -176,7 +176,7 @@ function Board({ tasks, controls }: { tasks: Task[]; controls: TaskControls }) {
+diff --git a/web/console/src/components/TaskViews.tsx b/web/console/src/components/TaskViews.tsx
+index 82fae33..64504ae 100644
+--- a/web/console/src/components/TaskViews.tsx
++++ b/web/console/src/components/TaskViews.tsx
+@@ -87,7 +87,7 @@ export function Board({
    return (
      <div className="task-board">
        {COLUMNS.map((c) => {
