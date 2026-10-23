@@ -74,8 +74,9 @@ pub(super) async fn insert_event(
     thread: Uuid,
     actor: &Principal,
     kind: &str,
-    payload: Value,
+    mut payload: Value,
 ) -> Result<StoredEvent> {
+    keep_out_nul(&mut payload);
     let (actor_kind, actor_user) = match actor {
         Principal::User { id, .. } => ("user", Some(*id)),
         Principal::System | Principal::LocalAdmin => ("system", None),
@@ -104,6 +105,29 @@ pub(super) async fn insert_event(
         )
         .await?;
     Ok(event_from_row(&row))
+}
+
+/// PostgreSQL's jsonb and text cannot hold U+0000, so one NUL in a command's
+/// output or a model's text would fail the append and end the turn. Each
+/// becomes U+FFFD, as an invalid byte in a command's output already does.
+/// The memory and the model's next request are built from the journal, so
+/// they see the same text.
+fn keep_out_nul(value: &mut Value) {
+    match value {
+        Value::String(text) if text.contains('\0') => *text = text.replace('\0', "\u{FFFD}"),
+        Value::Array(items) => items.iter_mut().for_each(keep_out_nul),
+        Value::Object(fields) if fields.keys().any(|key| key.contains('\0')) => {
+            *fields = std::mem::take(fields)
+                .into_iter()
+                .map(|(key, mut field)| {
+                    keep_out_nul(&mut field);
+                    (key.replace('\0', "\u{FFFD}"), field)
+                })
+                .collect();
+        }
+        Value::Object(fields) => fields.values_mut().for_each(keep_out_nul),
+        _ => {}
+    }
 }
 
 /// Count tokens against the thread and every thread it is a subagent of

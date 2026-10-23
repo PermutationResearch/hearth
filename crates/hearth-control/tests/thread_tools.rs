@@ -970,6 +970,43 @@ async fn an_unknown_tool_fails_without_running_anything() {
     assert_eq!(w.papercut("bad_call").await.unwrap()["category"], "model");
 }
 
+/// PostgreSQL's jsonb and text cannot hold U+0000, so a NUL in a command's
+/// output (`cat` of a binary file, `/proc/self/environ`) once failed the
+/// journal append and ended the turn.
+#[tokio::test]
+async fn a_nul_in_a_commands_output_is_recorded_and_the_turn_goes_on() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "n1",
+                "bash",
+                json!({"command": "printf 'before\\0after\\n'"}),
+            ),
+            Reply::text("it printed two words").expecting("before\u{FFFD}after"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("print a NUL", json!({})).await;
+    let thread = w.settled(&id).await;
+    assert_eq!(thread["state"], "idle", "the turn ended normally: {thread}");
+    assert_eq!(
+        w.call_state(&id, "n1").await,
+        "done",
+        "the command's result was recorded"
+    );
+    let results = w.results(&id).await;
+    assert!(
+        results[0]["output"]
+            .as_str()
+            .unwrap()
+            .contains("before\u{FFFD}after"),
+        "the NUL is kept as U+FFFD: {}",
+        results[0]["output"]
+    );
+    assert_eq!(w.kinds(&id).await.last().unwrap(), "turn.completed");
+}
+
 #[tokio::test]
 async fn a_thread_rejects_a_bad_definition() {
     let w = world(vec![], Duration::from_secs(30)).await;
