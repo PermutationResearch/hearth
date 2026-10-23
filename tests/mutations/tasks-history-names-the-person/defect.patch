@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/tasks.rs b/crates/hearth-control/src/tasks.rs
+index 3e4fb41..22b01a0 100644
+--- a/crates/hearth-control/src/tasks.rs
++++ b/crates/hearth-control/src/tasks.rs
+@@ -272,7 +272,7 @@ pub async fn show(client: &impl GenericClient, scope: Scope, id: i64) -> Result<
+         client
+             .query(
+                 "SELECT e.kind, extract(epoch FROM e.at)::bigint, e.thread_id, e.actor_user, e.detail,
+-                        coalesce(u.display_name, u.email)
++                        NULL::text
+                    FROM task_events e LEFT JOIN users u ON u.id = e.actor_user
+                   WHERE e.task_id = $1 ORDER BY e.id",
+                 &[&id],

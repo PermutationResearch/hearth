@@ -1,0 +1,13 @@
+diff --git a/web/console/src/pages/MachineTasks.tsx b/web/console/src/pages/MachineTasks.tsx
+index f749271..1d5a465 100644
+--- a/web/console/src/pages/MachineTasks.tsx
++++ b/web/console/src/pages/MachineTasks.tsx
+@@ -176,7 +176,7 @@ function Board({ tasks, controls }: { tasks: Task[]; controls: TaskControls }) {
+   return (
+     <div className="task-board">
+       {COLUMNS.map((c) => {
+-        const cards = shown.filter((t) => t.state === c.state);
++        const cards = shown.filter((t) => (t.ready ? "ready" : t.status) === c.state);
+         return (
+           <section key={c.state} className="task-column" aria-labelledby={`column-${c.state}`}>
+             <h2 id={`column-${c.state}`} className="small">

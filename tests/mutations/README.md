@@ -80,6 +80,11 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 | `tasks-one-creator` | migration 47: a task has exactly one creator, a thread or a person | VM |
 | `tasks-board-state` | a task held by a working thread is on the board as claimed, not stale (a lib unit test) | VM |
 | `tasks-unblocks-through-chains` | `unblocks` counts tasks waiting through chains, not only direct waiters (a lib unit test) | VM |
+| `console-board-column-from-state` | the board puts a task in the column of the state the server computed (Vitest) | VM |
+| `console-graph-keeps-what-unblocks-most` | over the cap, the graph draws the tasks that unblock the most (Vitest) | VM |
+| `console-graph-label-plain` | a task title cannot change the Mermaid diagram (Vitest) | VM |
+| `console-close-needs-note` | the console sends no close without a note (Vitest) | VM |
+| `tasks-history-names-the-person` | a task's history names the person who acted | VM |
 
 Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and

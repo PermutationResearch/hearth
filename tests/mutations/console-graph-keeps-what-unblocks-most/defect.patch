@@ -1,0 +1,13 @@
+diff --git a/web/console/src/taskGraph.ts b/web/console/src/taskGraph.ts
+index 34aac6b..fa13d1c 100644
+--- a/web/console/src/taskGraph.ts
++++ b/web/console/src/taskGraph.ts
+@@ -14,7 +14,7 @@ const OPEN_STATES: TaskState[] = ["ready", "claimed", "stale", "blocked"];
+ export function taskGraph(tasks: Task[], cap = GRAPH_CAP): { source: string; shown: Task[]; omitted: number } {
+   const open = tasks.filter((t) => t.status === "open");
+   const shown = [...open]
+-    .sort((a, b) => b.unblocks - a.unblocks || a.id - b.id)
++    .sort((a, b) => a.id - b.id)
+     .slice(0, cap)
+     .sort((a, b) => a.id - b.id);
+   const ids = new Set(shown.map((t) => t.id));

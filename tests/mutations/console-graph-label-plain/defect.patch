@@ -1,0 +1,13 @@
+diff --git a/web/console/src/taskGraph.ts b/web/console/src/taskGraph.ts
+index 34aac6b..6f1b44c 100644
+--- a/web/console/src/taskGraph.ts
++++ b/web/console/src/taskGraph.ts
+@@ -38,7 +38,7 @@ const STYLE: Record<string, string> = {
+  * at most 60 characters. */
+ export function label(title: string): string {
+   const plain = title
+-    .replace(/[^\p{L}\p{N} .,:'/_-]/gu, " ")
++    .replace(/[\n\r]/gu, " ")
+     .replace(/\s+/g, " ")
+     .trim();
+   return plain.length > 60 ? `${plain.slice(0, 59)}…` : plain;
