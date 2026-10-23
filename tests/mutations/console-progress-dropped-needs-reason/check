@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Guard: the console refuses a journaled dropped task without a reason
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first).
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh npm test -- --run tests/telemetry.test.ts -t 'reads dropped tasks with their reason' 2>&1)
+status=$?
+# Vitest colours its output even into a pipe; match the plain text.
+out=$(printf '%s\n' "$out" | perl -pe 's/\e\[[0-9;]*m//g')
+printf '%s\n' "$out"
+grep -Eq 'Tests +[0-9]*[1-9][0-9]* (passed|failed)' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

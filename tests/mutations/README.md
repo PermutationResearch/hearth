@@ -150,6 +150,11 @@ All 96 replays were run on the repair candidate (tree `0f0bec93`, on `622f8a8`),
 | `ask-answer-must-be-an-option` | an answer must pick an offered option or Other | VM |
 | `console-question-waits-for-every-answer` | the question card sends nothing until every question has an answer (Vitest) | VM |
 | `console-question-replaces-approval` | a waiting `ask` call shows the question card, not Approve (Vitest) | VM |
+| `todo-dropped-needs-reason` | the todo tool refuses a dropped task without a reason | VM |
+| `todo-text-counts-characters` | the 80-character task text limit counts characters, not bytes | VM |
+| `todo-added-stays-counted` | a task added after the first list stays counted when a later list repeats it | VM |
+| `console-progress-dropped-needs-reason` | the console refuses a journaled dropped task without a reason (Vitest) | VM |
+| `console-progress-dropped-not-work-left` | a dropped task leaves the done/total count and is counted apart (Vitest) | VM |
 
 Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and
