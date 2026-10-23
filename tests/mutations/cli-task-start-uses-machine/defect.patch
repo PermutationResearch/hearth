@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-cli/src/tasks.rs b/crates/hearth-cli/src/tasks.rs
+index c416932..660f439 100644
+--- a/crates/hearth-cli/src/tasks.rs
++++ b/crates/hearth-cli/src/tasks.rs
+@@ -165,7 +165,7 @@ pub async fn task(mut args: Vec<String>) -> Result<()> {
+             let thread = session
+                 .request(
+                     reqwest::Method::POST,
+-                    &format!("{}/{id}/start", on(&team, &machine)),
++                    &format!("{}/{id}/start", on(&team, "dev")),
+                     Some(body),
+                 )
+                 .await?;

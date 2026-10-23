@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-cli/src/tasks.rs b/crates/hearth-cli/src/tasks.rs
+index c416932..32d53d0 100644
+--- a/crates/hearth-cli/src/tasks.rs
++++ b/crates/hearth-cli/src/tasks.rs
+@@ -52,7 +52,7 @@ pub async fn task(mut args: Vec<String>) -> Result<()> {
+                         .as_array()
+                         .into_iter()
+                         .flatten()
+-                        .filter(|t| !ready || t["state"] == "ready")
++                        .filter(|_| true)
+                         .cloned()
+                         .collect();
+                     (Value::Array(rows), false, false)

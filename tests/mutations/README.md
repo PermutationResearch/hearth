@@ -88,6 +88,9 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 | `console-team-actions-follow-machine-role` | on the team Tasks page, actions follow the person's role on each task's machine (Vitest) | VM |
 | `console-team-start-uses-task-machine` | a thread started from the team page goes through the task's own machine (Vitest) | VM |
 | `console-team-filter-asks-server` | the team page's machine filter asks the server for that machine (Vitest) | VM |
+| `cli-task-close-checks-outcome` | `hearth task close` refuses an outcome other than done or dropped before any request | VM |
+| `cli-task-list-ready-filter` | `hearth task list <team>/<machine> --ready` shows ready tasks only | VM |
+| `cli-task-start-uses-machine` | `hearth task start` goes through the task's machine | VM |
 
 Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and
