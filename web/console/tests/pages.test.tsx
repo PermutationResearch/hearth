@@ -530,6 +530,31 @@ describe("the chat", () => {
     expect(screen.queryByRole("region", { name: "Run deploy?" })).toBeNull();
   });
 
+  it("names the team's rule that holds a call, with its reason and a link to the rules", async () => {
+    await chat("waiting_approval");
+    const rule = { id: 7, decision: "ask", tool: "deploy", command: null, reason: "deploys need a second look" };
+    FakeEventSource.last?.emit("event", journal[0]);
+    FakeEventSource.last?.emit("event", journal[1]);
+    FakeEventSource.last?.emit("event", { ...journal[2], payload: { call_id: "d1", rule } });
+    const panel = await screen.findByRole("region", { name: "Run deploy?" });
+    const line = within(panel).getByText(/Held by the team's/);
+    expect(line.textContent).toBe("Held by the team's rule #7 (ask before every deploy call): deploys need a second look");
+    expect(within(line).getByRole("link", { name: "rule #7" }).getAttribute("href")).toBe("/rules/acme");
+  });
+
+  it("names the team's rule that refused a call", async () => {
+    await chat("idle");
+    const rule = { id: 9, decision: "deny", tool: "bash", command: ["rm", "-rf"], reason: "never delete the tree" };
+    FakeEventSource.last?.emit("event", {
+      seq: 1, kind: "assistant.message", at_unix: 1, actor_kind: "system", actor_user: null,
+      payload: { text: "", tool_calls: [{ id: "r1", name: "bash", arguments: '{"command":"rm -rf build"}' }] },
+    });
+    FakeEventSource.last?.emit("event", { seq: 2, kind: "tool.denied", payload: { call_id: "r1", tool: "bash", rule }, at_unix: 2, actor_kind: "system", actor_user: null });
+    FakeEventSource.last?.emit("event", { seq: 3, kind: "tool.result", payload: { call_id: "r1", tool: "bash", is_error: true, denied: true, rule: 9, output: "Denied by the team's rule #9: never delete the tree. It did not run." }, at_unix: 3, actor_kind: "system", actor_user: null });
+    const line = await screen.findByText(/Refused by the team's/);
+    expect(line.textContent).toBe("Refused by the team's rule #9 (deny rm -rf): never delete the tree");
+  });
+
   it("lets an owner watch and cancel another starter's thread without steering it", async () => {
     await chat("waiting_approval", "owner", {
       "GET /api/v1/threads/th1": () => ({ body: { ...thread("waiting_approval"), started_by: "u2" } }),

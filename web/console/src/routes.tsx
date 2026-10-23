@@ -14,6 +14,7 @@ import { TeamTasks } from "./pages/TeamTasks";
 import { Overview } from "./pages/Overview";
 import { Papercuts } from "./pages/Papercuts";
 import { Redaction } from "./pages/Redaction";
+import { TeamRules } from "./pages/Rules";
 import { RedactionRun } from "./pages/RedactionRun";
 import { Security } from "./pages/Security";
 import { SignedOut } from "./pages/SignedOut";
@@ -52,6 +53,7 @@ export const routes: RouteObject[] = [
       { path: "teammates/:team", element: <Teammates /> },
       { path: "notes/:team", element: <TeamNotes /> },
       { path: "skills/:team", element: <TeamSkills /> },
+      { path: "rules/:team", element: <TeamRules /> },
       { path: "tasks/:team", element: <TeamTasks /> },
       { path: "teammates/:team/:handle", element: <TeammatePage /> },
       { path: "papercuts/:team", element: <Papercuts /> },
@@ -88,6 +90,7 @@ export const nav: { label: string; to: (team: string) => string; show: (c: NavCo
   { label: "Teammates", to: (team) => `/teammates/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Notes", to: (team) => `/notes/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Skills", to: (team) => `/skills/${encodeURIComponent(team)}`, show: (c) => !!c.team },
+  { label: "Rules", to: (team) => `/rules/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Teams", to: (team) => `/teams/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Papercuts", to: (team) => `/papercuts/${encodeURIComponent(team)}`, show: (c) => !!c.team },
   { label: "Audit", to: (team) => `/audit/${encodeURIComponent(team)}`, show: (c) => !!c.team && isTeamAdmin(c.teamRole) },
@@ -101,7 +104,7 @@ export const accountNav: { label: string; to: string }[] = [
   { label: "Your notes", to: "/account/notes" },
 ];
 
-const TEAM_SECTIONS = ["machines", "tasks", "teams", "audit", "papercuts", "teammates", "notes", "skills"];
+const TEAM_SECTIONS = ["machines", "tasks", "teams", "audit", "papercuts", "teammates", "notes", "skills", "rules"];
 
 /** Where the team switcher goes: the same section for the other team (a
  * machine's page becomes that team's machine list); from a thread, the

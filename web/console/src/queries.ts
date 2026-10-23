@@ -17,7 +17,9 @@ import type {
   MachineUsage,
   Me,
   Member,
+  NewRule,
   NotesListing,
+  RulesListing,
   SkillsListing,
   SkillVersion,
   NativePermission,
@@ -82,6 +84,7 @@ export const keys = {
   teamNotes: (team: string) => ["notes", team] as const,
   myNotes: ["notes", "mine"] as const,
   skills: (team: string) => ["skills", team] as const,
+  rules: (team: string) => ["approval-rules", team] as const,
 };
 
 /** The audit endpoint for one page: filters left out when empty, `before`
@@ -350,6 +353,27 @@ export function useNoteActions(team?: string) {
         api.post<NotesListing>(`${base}/proposals/${id}/${verb}`, text === undefined ? {} : { text }),
       onSettled: () => Promise.all([settle(), qc.invalidateQueries({ queryKey: ["inbox"] })]),
     }),
+  };
+}
+
+// ---- approval rules (docs/plans/approval-rules.md) --------------------------
+
+export function useTeamRules(team: string) {
+  return useQuery({
+    queryKey: keys.rules(team),
+    queryFn: () => api.get<RulesListing>(`/api/v1/teams/${p(team)}/approval-rules`),
+  });
+}
+
+/** A team admin's changes to the team's rules: each applies from every
+ * thread's next call. */
+export function useRuleActions(team: string) {
+  const qc = useQueryClient();
+  const base = `/api/v1/teams/${p(team)}/approval-rules`;
+  const settle = () => qc.invalidateQueries({ queryKey: keys.rules(team) });
+  return {
+    add: useMutation({ mutationFn: (rule: NewRule) => api.post<RulesListing>(base, rule), onSettled: settle }),
+    remove: useMutation({ mutationFn: (id: number) => api.del(`${base}/${id}`), onSettled: settle }),
   };
 }
 

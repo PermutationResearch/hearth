@@ -438,6 +438,7 @@ td.detail { color: var(--muted); max-width: 28rem; overflow-wrap: anywhere; }
 .approval-head { display: flex; align-items: center; gap: 6px; color: var(--attention); font-size: 11px; font-weight: 500; margin-bottom: 4px; }
 .approval-count { margin-left: auto; color: var(--muted); }
 .approval h2 { margin: 0 0 6px; font-size: 14px; font-weight: 500; }
+.approval-rule { margin: 0 0 6px; color: var(--muted); }
 .approval-detail {
   font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 8rem; overflow-y: auto;
   margin: 0 0 8px; padding: 8px 10px; border-radius: var(--radius); background: var(--ink); border: 1px solid var(--border);

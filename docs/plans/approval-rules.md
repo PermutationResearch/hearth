@@ -1,7 +1,7 @@
 # Team approval rules: deny, ask and allow
 
-**Status:** phase 1 built 2026-10-23 (branch `feat/approval-rules`); the
-console (phase 2) is not built. See [Phase 1 as built](#phase-1-as-built).
+**Status:** phases 1 and 2 built 2026-10-23 (branch `feat/approval-rules`).
+See [Phase 1 as built](#phase-1-as-built) and [Phase 2 as built](#phase-2-as-built).
 
 **Why.** The labs let people write their own rules on top of a mode:
 - Claude Code has `deny`, `ask` and `allow` rules, evaluated in that order;
@@ -312,3 +312,19 @@ Not covered by phase 1:
   again;
 - provider-native sessions (Claude Code, Codex over ACP) ask for
   permission through their own route, which team rules do not decide.
+
+## Phase 2 as built
+
+- **The rules page** is its own team page, `/rules/<team>` ("Rules" in the
+  sidebar), beside Notes and Skills rather than on the Members page. Every
+  member sees the rules, what each matches and why, who added it and when.
+  Team admins and owners get Remove and an Add form. The form takes a
+  command only for `bash`, as plain words (the CLI's rule), and states
+  what rules do not stop.
+- **A held call** names its rule on the approval card and on its row in the
+  journal: "Held by the team's rule #14 (ask before `git push`): Pushes go
+  through review first." The rule links to the rules page. A subagent's
+  waiting note in its parent names the rule too.
+- **A refused call** says "Refused by the team's rule #12 (deny `rm -rf`):
+  …" on its row. A person's denial of a call a rule held keeps naming that
+  rule.

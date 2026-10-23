@@ -37,6 +37,7 @@ import { useMedia, useOverlay } from "../components/useOverlay";
 import { PixelSpinner, STROKE, StatusGlyph, ToolIcon } from "../components/Glyphs";
 import { HtmlRenderFrame } from "../components/HtmlRenderFrame";
 import { ModeControl } from "../components/ModeControl";
+import { RuleLine } from "../components/RuleLine";
 import { useWorkspace } from "../components/Shell";
 import { statusEntries } from "../diff";
 import { ago } from "../format";
@@ -547,7 +548,7 @@ function ShownItem({ item, ...rest }: { item: Shown } & ItemProps) {
 
 /** One call: its kind's icon (or the spinner while it runs), a verb, what
  * it acts on, and its state; the output opens below it. */
-function CallRow({ item, steer }: { item: CallItem; steer: boolean }) {
+function CallRow({ item, steer, team }: { item: CallItem; steer: boolean; team: string }) {
   const { verb, detail } = callRow(item.tool, item.args);
   const live = item.status === "running" || item.status === "approved";
   const bad = ["failed", "uncertain", "denied"].includes(item.status);
@@ -575,6 +576,9 @@ function CallRow({ item, steer }: { item: CallItem; steer: boolean }) {
         </details>
       ) : (
         <div className="work-row">{head}</div>
+      )}
+      {item.rule && (item.status === "pending" || item.status === "denied") && (
+        <RuleLine rule={item.rule} verb={item.rule.decision === "deny" ? "Refused" : "Held"} team={team} />
       )}
       {item.status === "pending" && !steer && <p className="work-note">Waits for the thread starter.</p>}
     </li>
@@ -625,7 +629,7 @@ function JournalItem({ item, steer, team, onChanges }: { item: Item } & ItemProp
         </li>
       );
     case "call":
-      return <CallRow item={item} steer={steer} />;
+      return <CallRow item={item} steer={steer} team={team} />;
     case "render":
       return (
         <li className="j-render">
@@ -659,6 +663,7 @@ function JournalItem({ item, steer, team, onChanges }: { item: Item } & ItemProp
         <li className="j-note" data-search-key={itemKey(item)}>
           Subagent <Link to={`/threads/${encodeURIComponent(item.agent)}`}>{item.title || "a subagent"}</Link> waits for
           a person: <span className="mono">{item.what}</span>
+          {item.rule && <RuleLine rule={item.rule} verb="Held" team={team} className="small" />}
         </li>
       );
     case "end":
@@ -838,6 +843,7 @@ function Approval({
       <h2 id={id}>
         Run <span className="mono">{call.tool}</span>?
       </h2>
+      {call.rule && <RuleLine rule={call.rule} verb="Held" team={t.team} className="approval-rule small" />}
       <pre className="approval-detail" tabIndex={0} aria-label="What it would run">
         {callDetail(call.tool, call.args)}
       </pre>

@@ -138,6 +138,12 @@ All 96 replays were run on the repair candidate (tree `0f0bec93`, on `622f8a8`),
 | `rules-recheck-at-approval` | a call approved after a deny rule was added is refused before it runs | VM |
 | `rules-members-cannot-add` | only a team's admins and owners add and remove its rules | VM |
 | `rules-changes-are-audited` | adding a rule writes its audit row in the same transaction | VM |
+| `console-rules-held-call-names-its-rule` | the approval card names the team's rule that holds the call, with its reason | VM (Vitest) |
+| `console-rules-refused-call-names-its-rule` | a call a team's deny rule refused names that rule in the thread | VM (Vitest) |
+| `console-rules-person-denial-keeps-held-rule` | a person's denial keeps the rule that held the call | VM (Vitest) |
+| `console-rules-only-admins-write` | the rules page offers Add and Remove to team admins and owners only | VM (Vitest) |
+| `console-rules-command-plain-words` | the rules page sends a command only as plain words | VM (Vitest) |
+| `console-rules-other-tool-sends-no-command` | a rule on a tool other than bash is sent without a command | VM (Vitest) |
 
 Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and
