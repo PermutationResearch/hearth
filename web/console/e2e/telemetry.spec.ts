@@ -43,7 +43,7 @@ test("real scoped usage, request context and reported tasks survive replay", asy
   await expect(meter.getByRole("meter")).toHaveCount(0);
 
   const progress = alice.locator(".thread-progress");
-  await expect(progress.locator("summary")).toHaveText("Tasks · 1/2 reported done", { timeout: 120_000 });
+  await expect(progress.locator(":scope > summary")).toHaveText("Tasks · 1/2 reported done", { timeout: 120_000 });
   await expect(progress.getByText(/Agent-reported progress, not verified completion/)).toBeVisible();
   await expect(progress.getByText("Separate release gate remains pending")).toBeVisible();
   await expect(alice.getByText(/^Live data answer received\./)).toBeVisible();
@@ -59,7 +59,7 @@ test("real scoped usage, request context and reported tasks survive replay", asy
   await context.setOffline(false);
   await expect(progress.getByRole("status")).toHaveCount(0, { timeout: 30_000 });
   await alice.reload();
-  await expect(progress.locator("summary")).toHaveText("Tasks · 1/2 reported done");
+  await expect(progress.locator(":scope > summary")).toHaveText("Tasks · 1/2 reported done");
   await expect(progress.getByText("Observe real usage accounting", { exact: true })).toHaveCount(1);
   await expect(progress.getByText("Separate release gate remains pending")).toBeVisible();
   await expect(meter.locator("summary")).toHaveText("Context · 240 input tokens");

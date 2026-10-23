@@ -1,27 +1,52 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
+import { Check, Circle, CircleAlert, CircleDot, Minus } from "lucide-react";
 import { ago } from "../format";
-import { contextFrom, progressFrom, type ProgressState } from "../telemetry";
+import { contextFrom, progressFrom, type ProgressState, type ProgressTask } from "../telemetry";
 import type { ThreadEvent } from "../types";
 
-const labels: Record<ProgressState, string> = { pending: "Pending", in_progress: "In progress", done: "Reported done", blocked: "Blocked" };
+// After nessa-ui's StatusLabel: a decorative mark carries the colour and the
+// word carries the meaning, so a state never rests on colour alone.
+const states: Record<ProgressState, { label: string; mark: ReactNode }> = {
+  pending: { label: "Pending", mark: <Circle /> },
+  in_progress: { label: "In progress", mark: <CircleDot /> },
+  done: { label: "Reported done", mark: <Check /> },
+  blocked: { label: "Blocked", mark: <CircleAlert /> },
+  dropped: { label: "Dropped", mark: <Minus /> },
+};
 const number = (n: number | null) => n === null ? "Not reported" : n.toLocaleString();
+/** A dropped task is not work left to do; it is counted apart. */
+const workLeft = (tasks: ProgressTask[]) => tasks.filter(t => t.state !== "dropped");
 
 export function ThreadProgress({ events, connected, error }: { events: ThreadEvent[]; connected: boolean; error: string | null }) {
   const result = useMemo(() => progressFrom(events), [events]);
   if (result.error) return <p className="error" role="alert">{result.error}</p>;
   const p = result.progress;
   if (!p) return null;
-  const tasks = p.phases.flatMap(p => p.tasks), done = tasks.filter(t => t.state === "done").length;
+  const tasks = p.phases.flatMap(p => p.tasks), work = workLeft(tasks), added = new Set(p.added);
+  const done = work.filter(t => t.state === "done").length, dropped = tasks.length - work.length;
+  const changes = `${p.added.length ? ` · ${p.added.length} added` : ""}${dropped ? ` · ${dropped} dropped` : ""}`;
   return <details className="thread-progress" open>
-    <summary>Tasks · {done}/{tasks.length} reported done</summary>
+    <summary>{`Tasks · ${done}/${work.length} reported done${changes}`}</summary>
     <p className="small dim">Agent-reported progress, not verified completion. Updated {ago(p.at)}.</p>
     {(!connected || error) && <p className="small error" role="status">Progress may be stale. {error ?? "Reconnecting to the journal…"}</p>}
-    {p.phases.map(phase => <section key={phase.id} aria-label={phase.title}>
-      <h2>{phase.title} <span className="dim small">{phase.tasks.filter(t => t.state === "done").length}/{phase.tasks.length}</span></h2>
-      <ul>{phase.tasks.map(t => <li key={t.id} data-task-state={t.state}>
-        <span className="progress-state">{labels[t.state]}</span><span>{t.text}{t.reason && <span className="progress-reason">{t.reason}</span>}</span>
-      </li>)}</ul>
-    </section>)}
+    {p.phases.map(phase => {
+      const left = workLeft(phase.tasks), finished = left.every(t => t.state === "done");
+      return <section key={phase.id} aria-label={phase.title}>
+        <details className="progress-phase" open={!finished}>
+          <summary>{phase.title} <span className="dim small">{left.filter(t => t.state === "done").length}/{left.length}</span></summary>
+          <ul>{phase.tasks.map(t => {
+            const line = <><span>{t.text}</span>{added.has(t.id) && <span className="progress-added">Added</span>}</>;
+            return <li key={t.id} data-task-state={t.state}>
+              <span className="progress-state"><span className="progress-mark" aria-hidden="true">{states[t.state].mark}</span>{states[t.state].label}</span>
+              <span className="progress-task">
+                {t.detail ? <details className="progress-detail"><summary>{line}</summary><p>{t.detail}</p></details> : line}
+                {t.reason && <span className="progress-reason">{t.reason}</span>}
+              </span>
+            </li>;
+          })}</ul>
+        </details>
+      </section>;
+    })}
   </details>;
 }
 

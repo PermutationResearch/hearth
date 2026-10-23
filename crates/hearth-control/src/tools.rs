@@ -600,13 +600,14 @@ pub fn builtin() -> Vec<Spec> {
         },
         Spec {
             name: "todo",
-            description: "Publish the complete phase/task checklist for this thread while working. Keep stable IDs and every existing task. At most one task is in_progress; blocked tasks require a reason. Done is agent-reported progress, not verified completion or authority to bypass checks.",
+            description: "Publish the complete phase/task checklist for this thread while working. Keep stable IDs and every existing task, in the order you will do them; put a new task where it will run. Task text is one short line, verb first (at most 80 characters); put files and reasons in detail. At most one task is in_progress. Blocked and dropped tasks require a reason; mark a task you no longer need dropped rather than leaving it pending. Done is agent-reported progress, not verified completion or authority to bypass checks.",
             parameters: json!({"type":"object","additionalProperties":false,"required":["phases"],"properties":{
                 "phases":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","additionalProperties":false,"required":["id","title","tasks"],"properties":{
                     "id":{"type":"string","minLength":1,"maxLength":80},"title":{"type":"string","minLength":1,"maxLength":200},
                     "tasks":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","additionalProperties":false,"required":["id","text","state"],"properties":{
-                        "id":{"type":"string","minLength":1,"maxLength":80},"text":{"type":"string","minLength":1,"maxLength":500},
-                        "state":{"type":"string","enum":["pending","in_progress","done","blocked"]},"reason":{"type":"string","minLength":1,"maxLength":2000}
+                        "id":{"type":"string","minLength":1,"maxLength":80},"text":{"type":"string","minLength":1,"maxLength":80},
+                        "state":{"type":"string","enum":["pending","in_progress","done","blocked","dropped"]},"reason":{"type":"string","minLength":1,"maxLength":2000},
+                        "detail":{"type":"string","minLength":1,"maxLength":2000}
                     }}}
                 }}}
             }}),
