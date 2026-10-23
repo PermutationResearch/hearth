@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 33.17s
+     Running tests/thread_tools.rs (/home/cno.guest/hearth-target/release/deps/thread_tools-e3425f38a84840d2)
+
+running 1 test
+test a_read_that_runs_unasked_finds_only_the_systems_programs ... FAILED
+
+failures:
+
+---- a_read_that_runs_unasked_finds_only_the_systems_programs stdout ----
+
+thread 'a_read_that_runs_unasked_finds_only_the_systems_programs' (229268) panicked at crates/hearth-control/tests/thread_tools.rs:442:5:
+the session's variables did not reach it: exit 0
+MAIL=/var/mail/cno USER=cno SSH_CLIENT=127.0.0.1 38536 35137 SHLVL=0 HOME=/home/cno.guest OLDPWD=/home/cno.guest TMPDIR=/tmp LOGNAME=cno _=/tmp/hearth-control-test-229267-2/project-path.sh SSH_ORIGINAL_COMMAND=cd -- '/tmp/hearth-control-test-229267-2/work' && exec /usr/bin/env PATH=/run/current-system/sw/bin:/usr/bin:/bin HOME="$HOME" USER="$USER" LOGNAME="$LOGNAME" TMPDIR="${TMPDIR:-/tmp}" LANG=C.UTF-8 TERM=dumb setsid -w sh -c 'printf "hearth-pgid=%s\n" $$ >&2; : > "${TMPDIR:-/tmp}/$2" 2>/dev/null; sleep 0.02 2>/dev/null || sleep 1; exec sh -c "$1"' sh 'cat /proc/self/environ | tr '\''[:cntrl:]'\'' '\'' '\''' 'hearth-bash-79054cfe0aa04620b654cc66592b86f2' TERM=dumb HEARTH_PROJECT_VAR=set-by-the-session PATH=/run/current-system/sw/bin:/usr/bin:/bin LANG=C.UTF-8 SHELL=/bin/bash PWD=/tmp/hearth-control-test-229267-2/work SSH_CONNECTION=127.0.0.1 38536 127.0.0.1 35137 
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_read_that_runs_unasked_finds_only_the_systems_programs
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 32 filtered out; finished in 1.10s
+
+error: test failed, to rerun pass `-p hearth-control --test thread_tools`

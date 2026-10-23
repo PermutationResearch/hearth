@@ -151,6 +151,8 @@ passes every test. It stays as a second line of defence.
   waits in every mode.
 - **`ps`, `docker`, `printf` and the other commands Claude Code also runs
   read-only are not on the list.** Each would need its own conditions.
-- **A program found on `PATH` is trusted to be the real one.** A command
+- **A program found on `PATH` was trusted to be the real one.** A command
   placed earlier on the machine's `PATH`, for example while the thread ran in
-  `auto`, would run under the listed name.
+  `auto`, would run under the listed name. Closed on 2026-10-23: such a
+  command now runs with only the system's programs
+  ([pinned path](../read-only-commands-pinned-path-2026-10-23/README.md)).

@@ -318,7 +318,7 @@ impl Threads {
             .iter()
             .find(|s| s.name == tool)
             .ok_or_else(|| Error::Internal(format!("no tool {tool}")))?;
-        {
+        let pinned = {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
             lock(&tx, thread.id).await?;
@@ -422,6 +422,8 @@ impl Threads {
                 tracing::Span::current().record("hearth.tool.outcome", "pending_approval");
                 return Ok(Some(Ending::WaitingApproval));
             }
+            // Run without approval only because it reads: run it pinned.
+            let pinned = state != "approved" && tools::reads_unasked(spec, &mode, arguments);
             tx.execute(
                 "UPDATE thread_tool_calls SET state = 'running', started_at = clock_timestamp()
                   WHERE thread_id = $1 AND call_id = $2 AND state IN ('proposed', 'approved')",
@@ -441,8 +443,9 @@ impl Threads {
             .await?;
             tx.commit().await?;
             self.publish(thread.id, Live::Event(event));
-        }
-        self.run_admitted(thread, call_id, tool, arguments, spec, cancelled)
+            pinned
+        };
+        self.run_admitted(thread, call_id, tool, arguments, spec, pinned, cancelled)
             .await
     }
 
@@ -550,7 +553,7 @@ impl Threads {
             },
         )
         .await;
-        self.run_admitted(thread, call_id, tool, arguments, spec, cancelled)
+        self.run_admitted(thread, call_id, tool, arguments, spec, false, cancelled)
             .await
     }
 
@@ -585,7 +588,9 @@ impl Threads {
     }
 
     /// Run a call that is admitted and journaled as started, and record its
-    /// result.
+    /// result. A `pinned` call ([`tools::reads_unasked`]) runs with only the
+    /// system's programs.
+    #[allow(clippy::too_many_arguments)]
     async fn run_admitted(
         &self,
         thread: &Thread,
@@ -593,21 +598,33 @@ impl Threads {
         tool: &str,
         arguments: &Value,
         spec: &Spec,
+        pinned: bool,
         cancelled: &mut watch::Receiver<Option<Principal>>,
     ) -> Result<Option<Ending>> {
         let outcome = if spec.machine {
             match self.reach(thread, call_id, cancelled).await? {
                 Reach::Ready(mut session) => {
-                    let mut outcome = tools::run_machine_tool_with(
-                        &self.inner.tool_setup,
-                        &session.key,
-                        &session.target,
-                        &thread.workdir,
-                        tool,
-                        arguments,
-                        &mut session.flag,
-                    )
-                    .await;
+                    let mut outcome = if pinned {
+                        tools::run_pinned_bash(
+                            &session.key,
+                            &session.target,
+                            &thread.workdir,
+                            arguments,
+                            &mut session.flag,
+                        )
+                        .await
+                    } else {
+                        tools::run_machine_tool_with(
+                            &self.inner.tool_setup,
+                            &session.key,
+                            &session.target,
+                            &thread.workdir,
+                            tool,
+                            arguments,
+                            &mut session.flag,
+                        )
+                        .await
+                    };
                     if session.ticket.require_activity().await.is_err() {
                         outcome.reconciliation_required = true;
                         outcome.is_error = true;

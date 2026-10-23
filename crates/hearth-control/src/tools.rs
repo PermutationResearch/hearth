@@ -21,7 +21,9 @@ use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 
 use crate::approval_rules::{self, Decision as RuleDecision, Rule};
-use crate::sshexec::{AgentKey, Output, SshTarget, group_script, marked_group_script, quote};
+use crate::sshexec::{
+    AgentKey, Output, SshTarget, group_script, marked_group_script, pinned_group_script, quote,
+};
 
 mod dap;
 mod lsp;
@@ -924,11 +926,22 @@ pub const TASK_GRAPH: [&str; 3] = ["task_add", "task_claim", "task_close"];
 /// `bash` command [`read_only::command`](crate::read_only::command) proves
 /// only reads does not.
 pub fn changes(spec: &Spec, arguments: &Value) -> bool {
-    spec.changes
-        && !(spec.name == "bash"
-            && arguments["command"]
-                .as_str()
-                .is_some_and(crate::read_only::command))
+    spec.changes && !read_only_bash(spec, arguments)
+}
+
+/// Does this call run without a person's approval only because
+/// [`read_only::command`](crate::read_only::command) proved it reads? Such a
+/// command runs pinned ([`run_pinned_bash`]).
+pub fn reads_unasked(spec: &Spec, mode: &str, arguments: &Value) -> bool {
+    mode == "ask" && spec.class == Class::Inside && read_only_bash(spec, arguments)
+}
+
+fn read_only_bash(spec: &Spec, arguments: &Value) -> bool {
+    spec.name == "bash"
+        && spec.changes
+        && arguments["command"]
+            .as_str()
+            .is_some_and(crate::read_only::command)
 }
 
 /// Run a machine tool. `workdir` is the thread's working directory.
@@ -963,7 +976,7 @@ pub async fn run_machine_tool_with(
     cancel: &mut watch::Receiver<bool>,
 ) -> Outcome {
     match name {
-        "bash" => bash(key, target, workdir, args, cancel).await,
+        "bash" => bash(key, target, workdir, args, false, cancel).await,
         "read_file" => read_file(key, target, workdir, args, cancel).await,
         "write_file" => write_file(key, target, workdir, args, cancel).await,
         "edit_file" => edit_file(key, target, workdir, args, cancel).await,
@@ -972,6 +985,19 @@ pub async fn run_machine_tool_with(
         "debug" => dap::debug(key, target, workdir, setup, args, cancel).await,
         other => Outcome::error(format!("no machine tool {other}")),
     }
+}
+
+/// Run a `bash` call that [`reads_unasked`]: its programs come only from
+/// the system's directories, with a scrubbed environment
+/// ([`pinned_group_script`](crate::sshexec::pinned_group_script)).
+pub async fn run_pinned_bash(
+    key: &AgentKey,
+    target: &SshTarget,
+    workdir: &str,
+    args: &Value,
+    cancel: &mut watch::Receiver<bool>,
+) -> Outcome {
+    bash(key, target, workdir, args, true, cancel).await
 }
 
 fn text_arg<'a>(args: &'a Value, name: &str) -> Result<&'a str, Outcome> {
@@ -985,6 +1011,7 @@ async fn bash(
     target: &SshTarget,
     workdir: &str,
     args: &Value,
+    pinned: bool,
     cancel: &mut watch::Receiver<bool>,
 ) -> Outcome {
     let command = match text_arg(args, "command") {
@@ -1000,7 +1027,11 @@ async fn bash(
     let output = match key
         .run(
             target,
-            &marked_group_script(workdir, command, &marker),
+            &if pinned {
+                pinned_group_script(workdir, command, &marker)
+            } else {
+                marked_group_script(workdir, command, &marker)
+            },
             None,
             Duration::from_secs(timeout),
             cancel,

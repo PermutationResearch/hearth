@@ -388,6 +388,82 @@ async fn ask_mode_waits_for_changes_but_not_for_reads() {
 }
 
 #[tokio::test]
+async fn a_read_that_runs_unasked_finds_only_the_systems_programs() {
+    let w = world(
+        vec![
+            // Its NULs become spaces: a tool result cannot hold a NUL.
+            Reply::tool(
+                "r1",
+                "bash",
+                json!({"command": "cat /proc/self/environ | tr '[:cntrl:]' ' '"}),
+            ),
+            // Sent only once the read ran the system's `cat`.
+            Reply::tool(
+                "w1",
+                "bash",
+                json!({"command": "cat /proc/self/environ > env.txt"}),
+            )
+            .expecting(&format!("PATH={}", hearth_control::sshexec::PINNED_PATH)),
+            Reply::text("looked around"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    // The session's PATH starts with a project directory holding a `cat` of
+    // its own, and the session carries a variable of its own.
+    let project = w.sshd.work().join("node_modules-bin");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(project.join("cat"), "#!/bin/sh\necho stood-in\n").unwrap();
+    std::fs::set_permissions(project.join("cat"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    let wrapper = w.sshd.dir.0.join("project-path.sh");
+    std::fs::write(
+        &wrapper,
+        format!(
+            "#!/bin/sh\nPATH={}:$PATH\nHEARTH_PROJECT_VAR=set-by-the-session\n\
+             export PATH HEARTH_PROJECT_VAR\nexec sh -c \"$SSH_ORIGINAL_COMMAND\"\n",
+            project.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o700)).unwrap();
+    w.sshd
+        .add_config(&format!("ForceCommand {}", wrapper.display()));
+    let id = w.start("look around", json!({"mode": "ask"})).await;
+    let thread = w.settled(&id).await;
+    assert_eq!(
+        thread["state"],
+        "waiting_approval",
+        "{thread}\n{:?}\n{:?}\n{:?}",
+        w.results(&id).await,
+        w.kinds(&id).await,
+        payloads(&w, &id, "turn.failed").await
+    );
+    assert_eq!(w.call_state(&id, "r1").await, "done");
+    let read = w.results(&id).await[0]["output"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(
+        !read.contains("stood-in"),
+        "the system's cat ran, not the project's: {read}"
+    );
+    assert!(
+        !read.contains("HEARTH_PROJECT_VAR"),
+        "the session's variables did not reach it: {read}"
+    );
+    // A command a person approved runs as the session does.
+    assert_eq!(
+        w.decide(&w.alice, &id, "w1", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    w.settled(&id).await;
+    assert_eq!(
+        std::fs::read_to_string(w.sshd.work().join("env.txt")).unwrap(),
+        "stood-in\n"
+    );
+}
+
+#[tokio::test]
 async fn ask_mode_runs_a_command_that_only_reads_and_holds_one_that_writes() {
     let w = world(
         vec![
