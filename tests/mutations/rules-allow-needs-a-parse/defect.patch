@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/approval_rules.rs b/crates/hearth-control/src/approval_rules.rs
+index e185473..a87219f 100644
+--- a/crates/hearth-control/src/approval_rules.rs
++++ b/crates/hearth-control/src/approval_rules.rs
+@@ -161,7 +161,7 @@ pub fn allows(rules: &[Rule], tool: &str, arguments: &Value) -> bool {
+     if text.chars().count() > ALLOW_MAX_CHARS {
+         return false;
+     }
+-    plain_commands(text).is_some_and(|chain| {
++    Some(simple_commands(text, 0)).is_some_and(|chain| {
+         chain
+             .iter()
+             .all(|argv| prefixes.iter().any(|words| begins_with(argv, words)))

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Guard: a thread is decided with its own team's rules only
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first).
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --release --locked --offline -j 1 \
+  --config profile.release.package.hearth-control.opt-level=0 -p hearth-control --test approval_rules -- --exact another_teams_rules_never_apply --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

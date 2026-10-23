@@ -6,6 +6,7 @@
 //! In `auto`, inside calls run and outside calls wait for a person. Person-
 //! created threads default to `ask`, where every changing call waits too,
 //! apart from a `bash` command that provably only reads ([`changes`]).
+//! A team's approval rules come first ([`decide`]).
 //!
 //! Each tool also declares whether a call cut short by a control plane
 //! restart may run again ([`Replay`]): only tools that read do.
@@ -19,6 +20,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 
+use crate::approval_rules::{self, Decision as RuleDecision, Rule};
 use crate::sshexec::{AgentKey, Output, SshTarget, group_script, marked_group_script, quote};
 
 mod dap;
@@ -845,6 +847,46 @@ pub fn portable_schema(schema: &Value) -> Value {
 pub fn needs_approval(spec: &Spec, mode: &str, arguments: &Value) -> bool {
     spec.class == Class::Outside
         || (mode == "ask" && changes(spec, arguments) && !TASK_GRAPH.contains(&spec.name))
+}
+
+/// What happens to a call, by [`decide`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Admission<'r> {
+    /// It runs now.
+    Run,
+    /// It waits for a person; `Some` names the team's `ask` rule that holds it.
+    Wait(Option<&'r Rule>),
+    /// The team's `deny` rule refuses it; no one can approve it.
+    Refuse(&'r Rule),
+}
+
+/// Decide a call with the team's approval rules
+/// (docs/plans/approval-rules.md). The first step that applies wins:
+/// 1. a matching `deny` refuses it, in every mode;
+/// 2. a matching `ask` holds it, in every mode, `auto` included;
+/// 3. an outside call waits, as it always has: no rule skips that;
+/// 4. a matching `allow` runs it without waiting;
+/// 5. the mode decides ([`needs_approval`]).
+///
+/// With no rules this is exactly [`needs_approval`].
+pub fn decide<'r>(spec: &Spec, mode: &str, arguments: &Value, rules: &'r [Rule]) -> Admission<'r> {
+    if let Some(rule) = approval_rules::first(rules, RuleDecision::Deny, spec.name, arguments) {
+        return Admission::Refuse(rule);
+    }
+    if let Some(rule) = approval_rules::first(rules, RuleDecision::Ask, spec.name, arguments) {
+        return Admission::Wait(Some(rule));
+    }
+    if spec.class == Class::Outside {
+        return Admission::Wait(None);
+    }
+    if approval_rules::allows(rules, spec.name, arguments) {
+        return Admission::Run;
+    }
+    if needs_approval(spec, mode, arguments) {
+        Admission::Wait(None)
+    } else {
+        Admission::Run
+    }
 }
 
 /// The tools that write only the machine's task graph (T-D11). In `ask` they

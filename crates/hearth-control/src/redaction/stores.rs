@@ -258,6 +258,12 @@ pub const STORES: &[Store] = &[
         columns: &[text("text", Some(300))],
         thread: Some("thread_id"),
     },
+    Store {
+        table: "approval_rules",
+        key: &[("id", "bigint")],
+        columns: &[json("command"), text("reason", Some(300))],
+        thread: None,
+    },
 ];
 
 /// The memory stores are redacted with their thread's journal, in one

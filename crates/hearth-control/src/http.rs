@@ -219,6 +219,14 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             delete(remove_team_note::<R, P>),
         )
         .route(
+            "/api/v1/teams/{team}/approval-rules",
+            get(team_approval_rules::<R, P>).post(add_approval_rule::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/approval-rules/{id}",
+            delete(remove_approval_rule::<R, P>),
+        )
+        .route(
             "/api/v1/teams/{team}/skills",
             get(team_skills::<R, P>).post(add_skill_draft::<R, P>),
         )
@@ -3096,6 +3104,42 @@ async fn move_skill<R: HostRpc, P: IdentityProvider>(
         _ => return Err(Error::NotFound(format!("no skill action {verb}")).into()),
     };
     Ok(Json(view))
+}
+
+/// A team's approval rules (docs/plans/approval-rules.md): members list
+/// them, admins add and remove them.
+async fn team_approval_rules<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(app.control.approval_rules(&who, &team).await?))
+}
+
+async fn add_approval_rule<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+    Json(rule): Json<crate::approval_rules::NewRule>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let tools = app.threads.tool_names();
+    let rules = app
+        .control
+        .add_approval_rule(&who, &team, &rule, &tools)
+        .await?;
+    Ok((StatusCode::CREATED, Json(rules)))
+}
+
+async fn remove_approval_rule<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, id)): Path<(String, i64)>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.control.remove_approval_rule(&who, &team, id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn team_notes<R: HostRpc, P: IdentityProvider>(

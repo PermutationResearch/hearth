@@ -244,6 +244,24 @@ impl Projector {
             "tool.approved" | "tool.denied" => {
                 if let Some(turn) = &self.turn {
                     let id = p["call_id"].as_str().unwrap_or_default();
+                    let call = self.calls.entry(id.to_owned()).or_default();
+                    if !call.ready {
+                        // A team's deny rule refused it before it ever waited
+                        // (docs/plans/approval-rules.md): it is made ready to
+                        // confirm first, as a call that waited was.
+                        call.ready = true;
+                        let tool = p["tool"].as_str().unwrap_or_default();
+                        chat.push((
+                            json!({
+                                "type": "chat/toolCallReady",
+                                "turnId": turn.id,
+                                "toolCallId": id,
+                                "invocationMessage": tool,
+                                "confirmationTitle": format!("Allow {tool}?"),
+                            }),
+                            None,
+                        ));
+                    }
                     let action = if event.kind == "tool.approved" {
                         json!({
                             "type": "chat/toolCallConfirmed", "turnId": turn.id, "toolCallId": id,

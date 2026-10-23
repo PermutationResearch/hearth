@@ -335,7 +335,24 @@ impl Threads {
             if let Some(ending) = starter_access(&tx, thread).await? {
                 return Ok(Some(ending));
             }
-            if state != "approved" && tools::needs_approval(spec, &mode, arguments) {
+            // The team's approval rules are read at each call, as the mode is,
+            // so a rule added or removed applies from the next call
+            // (docs/plans/approval-rules.md). A deny is checked again for an
+            // approved call: an approval cannot outrun a later deny.
+            let rules = crate::approval_rules::active(&tx, thread.team_id).await?;
+            let admission = tools::decide(spec, &mode, arguments, &rules);
+            if let tools::Admission::Refuse(rule) = admission {
+                let events = refuse_by_rule(&tx, thread, call_id, tool, rule).await?;
+                tx.commit().await?;
+                for event in events {
+                    self.publish(thread.id, Live::Event(event));
+                }
+                tracing::Span::current().record("hearth.tool.outcome", "denied");
+                return Ok(None);
+            }
+            if state != "approved"
+                && let tools::Admission::Wait(held_by) = admission
+            {
                 tx.execute(
                     "UPDATE thread_tool_calls SET state = 'pending_approval'
                       WHERE thread_id = $1 AND call_id = $2",
@@ -343,17 +360,28 @@ impl Threads {
                 )
                 .await?;
                 self.pause(&tx, thread.id).await?;
-                let event = insert_event(
-                    &tx,
-                    thread.id,
-                    &Principal::System,
-                    "tool.pending",
-                    json!({
-                        "call_id": call_id, "tool": tool, "arguments": arguments,
-                        "class": spec.class.as_str(), "mode": mode,
-                    }),
-                )
-                .await?;
+                let mut pending = json!({
+                    "call_id": call_id, "tool": tool, "arguments": arguments,
+                    "class": spec.class.as_str(), "mode": mode,
+                });
+                let mut waiting = json!({
+                    "agent": thread.id, "title": thread.title, "call_id": call_id,
+                    "tool": tool, "arguments": arguments,
+                });
+                let mut body = format!("{tool}: {arguments}");
+                if let Some(rule) = held_by {
+                    pending["rule"] = rule.to_json();
+                    waiting["rule"] = rule.to_json();
+                    body = format!(
+                        "Held by the team's rule #{} ({}): {}. {body}",
+                        rule.id,
+                        rule.summary(),
+                        rule.reason.trim_end_matches('.')
+                    );
+                }
+                let event =
+                    insert_event(&tx, thread.id, &Principal::System, "tool.pending", pending)
+                        .await?;
                 notifications::notify(
                     &tx,
                     notifications::Note {
@@ -361,7 +389,7 @@ impl Threads {
                         team: Some(thread.team_id),
                         kind: "approval",
                         title: format!("\"{}\" waits for your decision", thread.title),
-                        body: tools::cut(&format!("{tool}: {arguments}"), 300),
+                        body: tools::cut(&body, 300),
                         thread: Some(thread.id),
                         teammate: thread.teammate_id,
                         routine: None,
@@ -372,16 +400,8 @@ impl Threads {
                 self.publish(thread.id, Live::Event(event));
                 // A subagent's approval shows in its parent too (T-D7).
                 if let Some(parent) = thread.parent_thread_id {
-                    self.append(
-                        parent,
-                        &Principal::System,
-                        "agent.waiting",
-                        json!({
-                            "agent": thread.id, "title": thread.title, "call_id": call_id,
-                            "tool": tool, "arguments": arguments,
-                        }),
-                    )
-                    .await?;
+                    self.append(parent, &Principal::System, "agent.waiting", waiting)
+                        .await?;
                 }
                 tracing::Span::current().record("hearth.tool.outcome", "pending_approval");
                 return Ok(Some(Ending::WaitingApproval));
@@ -1369,6 +1389,50 @@ pub(super) enum Verified {
 
 pub(super) fn lost(why: &str) -> String {
     format!("the person who started this thread can no longer use the machine ({why})")
+}
+
+/// Refuse a call by the team's deny rule (docs/plans/approval-rules.md), in
+/// the caller's transaction: it ends as `denied` with no person deciding,
+/// the model is told the rule and its reason, as a person's denial reads,
+/// and the thread goes on.
+async fn refuse_by_rule(
+    tx: &impl GenericClient,
+    thread: &Thread,
+    call_id: &str,
+    tool: &str,
+    rule: &crate::approval_rules::Rule,
+) -> Result<Vec<StoredEvent>> {
+    tx.execute(
+        "UPDATE thread_tool_calls SET state = 'denied', decided_at = clock_timestamp()
+          WHERE thread_id = $1 AND call_id = $2",
+        &[&thread.id, &call_id],
+    )
+    .await?;
+    let denied = insert_event(
+        tx,
+        thread.id,
+        &Principal::System,
+        "tool.denied",
+        json!({"call_id": call_id, "tool": tool, "rule": rule.to_json()}),
+    )
+    .await?;
+    let result = insert_event(
+        tx,
+        thread.id,
+        &Principal::System,
+        "tool.result",
+        json!({
+            "call_id": call_id, "tool": tool, "is_error": true, "denied": true,
+            "rule": rule.id,
+            "output": format!(
+                "Denied by the team's rule #{}: {}. It did not run.",
+                rule.id,
+                rule.reason.trim_end_matches('.')
+            ),
+        }),
+    )
+    .await?;
+    Ok(vec![denied, result])
 }
 
 /// `YYYY-MM-DD HH:MM:SS` for unix seconds (proleptic Gregorian, UTC).

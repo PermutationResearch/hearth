@@ -9,6 +9,7 @@ mod evals;
 mod login;
 mod providers;
 mod routines;
+mod rules;
 mod session;
 mod sshcmd;
 mod tasks;
@@ -98,6 +99,17 @@ TASKS (a machine's task graph; a task is ready when nothing it waits on is open)
   task start <team>/<machine> <id> [--mode ask|auto] [--message TEXT] [--attach]
                                         start a thread that holds the task from its first
                                         moment; prints the thread id
+
+RULES (a team's approval rules, on top of each thread's mode; deny beats ask beats allow)
+  rules list <team> [--json]            any member; shows why a call waited or was refused
+  rules add <team> deny|ask|allow <tool> [--command 'git push'] --reason '<why>'
+                                        team admins; --command (bash only) matches commands
+                                        that begin with these words. deny refuses in every
+                                        mode, ask holds even in auto, allow skips the wait in
+                                        ask; an outside tool always waits. A rule guards
+                                        against mistakes: a script, a variable or another
+                                        interpreter can still run what it names
+  rules remove <team> <id>              team admins; stops applying at each thread's next call
 
 ROUTINES (scheduled prompts; each firing starts a fresh thread)
   routine list <team>/<machine>
@@ -309,6 +321,7 @@ async fn run(mut args: Vec<String>) -> Result<()> {
         "routine" => routines::routine(args).await,
         "task" => tasks::task(args).await,
         "teammate" => teammates::teammate(args).await,
+        "rules" => rules::rules(args).await,
         "eval" => evals::eval(args).await,
         "inbox" => inbox(args).await,
         other => Err(format!("unknown command {other:?} (see hearth --help)")),

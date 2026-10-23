@@ -126,6 +126,18 @@ All 96 replays were run on the repair candidate (tree `0f0bec93`, on `622f8a8`),
 | `connection-keeps-its-statements` | a pooled connection prepares a statement once and keeps it | VM |
 | `transaction-keeps-its-statements` | a transaction prepares a statement once on its connection and keeps it | VM |
 | `library-refuses-uncached-queries` | clippy refuses a library query that prepares its statement on every call | VM (clippy) |
+| `rules-deny-refuses-in-every-mode` | a team's deny rule refuses a matching call in every mode (the decision table) | VM |
+| `rules-ask-holds-in-auto` | a team's ask rule holds a matching call even in auto, and the wait names the rule | VM |
+| `rules-deny-before-allow` | deny is decided before allow, so a deny wins wherever both match | VM |
+| `rules-allow-needs-a-parse` | an allow rule never allows a command that does not parse as plain words | VM |
+| `rules-allow-needs-every-command` | an allow rule lets a chain run only when every command of it matches one | VM |
+| `rules-lenient-reads-substitutions` | deny and ask find a rule's words inside `$( … )` and backticks | VM |
+| `rules-lenient-removes-quotes` | deny and ask match a rule's words through quotes | VM |
+| `rules-other-teams-never-apply` | a thread is decided with its own team's rules only | VM |
+| `rules-removed-rules-stop-applying` | a removed rule stops applying at the next call | VM |
+| `rules-recheck-at-approval` | a call approved after a deny rule was added is refused before it runs | VM |
+| `rules-members-cannot-add` | only a team's admins and owners add and remove its rules | VM |
+| `rules-changes-are-audited` | adding a rule writes its audit row in the same transaction | VM |
 
 Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and

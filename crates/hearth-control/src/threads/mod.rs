@@ -725,6 +725,14 @@ impl Threads {
         specs
     }
 
+    /// Every tool a thread may be offered ([`Self::specs`] and `skill`): the
+    /// names a team's approval rule may name.
+    pub fn tool_names(&self) -> Vec<&'static str> {
+        let mut names: Vec<&'static str> = self.specs().iter().map(|s| s.name).collect();
+        names.push(tools::skill_spec().name);
+        names
+    }
+
     /// The tools one thread is offered: [`Self::specs`], and `skill` when its
     /// frozen block holds a skill index. A thread without skills is offered
     /// exactly what it was before skills existed.

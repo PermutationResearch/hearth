@@ -1,0 +1,15 @@
+diff --git a/crates/hearth-control/src/threads/calls.rs b/crates/hearth-control/src/threads/calls.rs
+index 40c8ade..0eefb9d 100644
+--- a/crates/hearth-control/src/threads/calls.rs
++++ b/crates/hearth-control/src/threads/calls.rs
+@@ -301,7 +301,9 @@ impl Threads {
+             // approved call: an approval cannot outrun a later deny.
+             let rules = crate::approval_rules::active(&tx, thread.team_id).await?;
+             let admission = tools::decide(spec, &mode, arguments, &rules);
+-            if let tools::Admission::Refuse(rule) = admission {
++            if state != "approved"
++                && let tools::Admission::Refuse(rule) = admission
++            {
+                 let events = refuse_by_rule(&tx, thread, call_id, tool, rule).await?;
+                 tx.commit().await?;
+                 for event in events {

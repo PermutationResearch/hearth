@@ -1,6 +1,7 @@
 # Team approval rules: deny, ask and allow
 
-**Status:** plan, 2026-10-22. Nothing is built.
+**Status:** phase 1 built 2026-10-23 (branch `feat/approval-rules`); the
+console (phase 2) is not built. See [Phase 1 as built](#phase-1-as-built).
 
 **Why.** The labs let people write their own rules on top of a mode:
 - Claude Code has `deny`, `ask` and `allow` rules, evaluated in that order;
@@ -275,3 +276,39 @@ directions:
   `time`, `command` and `env`. Claude Code also strips `stdbuf`, a bare
   `xargs` and zsh's `noglob`.
 - **Instance rules** in `control.toml`, phase 3 above, or sooner.
+
+## Phase 1 as built
+
+The owner asked for the work to be done as judged best, so phase 1 takes
+the recommendation on each decision above: an allow rule never skips an
+outside tool; a deny refuses the call and the thread goes on; rules apply
+to every thread of the team, routines, loops, teammates and subagents
+included; instance rules wait for phase 3.
+
+Where the build differs from the text above, and why:
+- **Allow needs an allow rule for every command of the chain.** A
+  read-only command no longer counts as allowed. The repair candidate
+  retires `read_only.rs`, and an argv prefix proves nothing about an
+  executable's effects, so no rule widens into an implicit approval. The
+  word-only parser lives in `approval_rules::plain_commands`.
+- **`command` is `jsonb`** (an array of words), not `text[]`: historical
+  redaction covers `text` and `jsonb` columns only. The API takes words of
+  1–100 characters; the database allows 200, so a redaction marker that
+  lengthens a word still fits.
+- **Wrappers.** The lenient match looks through the six named above and
+  Claude Code's three (`stdbuf`, `xargs`, `noglob`), their options, a
+  duration or priority, and the shell words that come before a command
+  (`if`, `then`, `do`, `{`, `!` …).
+- **A rule's refusal** writes `tool.denied` and `tool.result` by the
+  system. Migration 48 lets a call go from `proposed` or `approved` to
+  `denied`. It records no papercut: the rule is working as meant.
+- **A person outside the team gets 403**, as on every other team route,
+  so a missing team and a forbidden one read the same.
+- **The tests are in `tests/approval_rules.rs`**, not `thread_tools.rs`,
+  so they stay clear of the repair candidate's changes to that file.
+
+Not covered by phase 1:
+- a read-only call run again after a restart (`run_again`) is not decided
+  again;
+- provider-native sessions (Claude Code, Codex over ACP) ask for
+  permission through their own route, which team rules do not decide.
