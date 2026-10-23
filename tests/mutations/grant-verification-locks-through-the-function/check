@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Guard: verifying a gateway grant takes its lock through native_gateway_grant_lock(), as the serving role
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first).
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh shell env HEARTH_TEST_DATABASE_ROLE=hearth_app cargo test --release --locked --offline -j 1 \
+  --config profile.release.package.hearth-control.opt-level=0 -p hearth-control --features synthetic-provider --test gateway_grants -- --exact grants_sign_full_hearth_scope_and_cap_expiry_without_recording_bearer_secrets --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

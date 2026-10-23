@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/gateway_grants.rs b/crates/hearth-control/src/gateway_grants.rs
+index a05b70a..3d70342 100644
+--- a/crates/hearth-control/src/gateway_grants.rs
++++ b/crates/hearth-control/src/gateway_grants.rs
+@@ -278,7 +278,7 @@ impl GatewayGrants {
+         let tx = client.transaction().await?;
+         let row = tx
+             .query_opt(
+-                "SELECT session_id FROM native_gateway_grant_lock($1, true)",
++                "SELECT session_id FROM native_gateway_grants WHERE jti=$1 FOR UPDATE",
+                 &[&jti],
+             )
+             .await?

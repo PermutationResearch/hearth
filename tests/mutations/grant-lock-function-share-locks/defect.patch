@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/migrations/0049_gateway_grant_lock.sql b/crates/hearth-control/migrations/0049_gateway_grant_lock.sql
+index c246fed..c72d4e2 100644
+--- a/crates/hearth-control/migrations/0049_gateway_grant_lock.sql
++++ b/crates/hearth-control/migrations/0049_gateway_grant_lock.sql
+@@ -12,7 +12,7 @@ BEGIN
+     IF p_exclusive THEN
+         RETURN QUERY SELECT * FROM native_gateway_grants WHERE jti = p_jti FOR UPDATE;
+     ELSE
+-        RETURN QUERY SELECT * FROM native_gateway_grants WHERE jti = p_jti FOR SHARE;
++        RETURN QUERY SELECT * FROM native_gateway_grants WHERE jti = p_jti;
+     END IF;
+ END
+ $$;

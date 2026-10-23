@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/db.rs b/crates/hearth-control/src/db.rs
+index cff39a0..f8ed737 100644
+--- a/crates/hearth-control/src/db.rs
++++ b/crates/hearth-control/src/db.rs
+@@ -439,7 +439,7 @@ pub async fn apply_runtime_grants(client: &impl GenericClient) -> Result<bool> {
+     if has_grant_lock {
+         client
+             .batch_execute(&format!(
+-                "GRANT EXECUTE ON FUNCTION native_gateway_grant_lock(uuid, boolean) TO {role}"
++                "REVOKE EXECUTE ON FUNCTION native_gateway_grant_lock(uuid, boolean) FROM {role}"
+             ))
+             .await?;
+     }

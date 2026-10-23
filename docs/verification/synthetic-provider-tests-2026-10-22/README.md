@@ -67,10 +67,12 @@ In the Lima VM `fcnest`, from `2576963` plus these fixes.
 | The same as `hearth_app` | 71 passed, 20 failed, 1 ignored; the four suites changed here pass, and the 20 failures fail identically at `2576963` (below) |
 | `native_runtime` (shares the fixture), plain and as `hearth_app` | 4 passed each |
 
-## Still failing as `hearth_app`: row locks on `native_gateway_grants`
+## Row locks on `native_gateway_grants` as `hearth_app`
 
-Twenty tests fail as the restricted serving role, before and after these
-fixes:
+Fixed the same day by migration 49
+([gateway-grant-lock](../gateway-grant-lock-2026-10-22/README.md)). Before
+that, twenty tests failed as the restricted serving role, before and after
+the fixes above:
 
 - `gateway_grants`: 4;
 - `gateway_proxy`: 14 (`503`s and `db error`);
@@ -82,8 +84,7 @@ native_gateway_grants`, 60 times. Grant verification takes the grant's row
 revocation takes it `FOR UPDATE`. A locking read needs UPDATE privilege,
 which `db::apply_runtime_grants` revokes from `hearth_app` on every table an
 append-only trigger guards. The native gateway is not enabled in any
-deployment yet (C07, C08), so nothing live hits it. Not changed here: how to
-fix it is a choice about the privilege model.
+deployment yet (C07, C08), so nothing live hit it.
 
 ## Red proofs
 

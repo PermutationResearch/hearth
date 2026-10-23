@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/gateway_grants.rs b/crates/hearth-control/src/gateway_grants.rs
+index a05b70a..91511ae 100644
+--- a/crates/hearth-control/src/gateway_grants.rs
++++ b/crates/hearth-control/src/gateway_grants.rs
+@@ -231,7 +231,7 @@ impl GatewayGrants {
+                 "SELECT session_id,claims_digest,
+                     floor(extract(epoch FROM issued_at))::bigint AS issued,
+                     floor(extract(epoch FROM expires_at))::bigint AS expiry
+-             FROM native_gateway_grant_lock($1, false)",
++             FROM native_gateway_grants WHERE jti=$1 FOR SHARE",
+                 &[&claims.jti],
+             )
+             .await?

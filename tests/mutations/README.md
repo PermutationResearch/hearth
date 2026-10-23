@@ -93,6 +93,12 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 | `cli-task-start-uses-machine` | `hearth task start` goes through the task's machine | VM |
 | `upgrade-keeps-legacy-session-rows` | the upgrade from schema 23 leaves every column of a legacy provider session as it was (`--features synthetic-provider`) | VM |
 | `upgrade-invents-no-legacy-launch` | the upgrade from schema 23 gives a legacy provider session no trusted launch pin (`--features synthetic-provider`) | VM |
+| `grant-lock-runs-as-owner` | `native_gateway_grant_lock()` runs with the owner's rights, so the serving role can lock a grant | VM |
+| `serving-role-may-call-the-grant-lock` | `migrate` grants the serving role EXECUTE on `native_gateway_grant_lock()` | VM |
+| `serving-role-never-updates-a-grant` | the serving role holds no UPDATE on gateway grants, the lock function notwithstanding | VM |
+| `grant-verification-locks-through-the-function` | verifying a gateway grant locks it through the function, as `hearth_app` (`--features synthetic-provider`) | VM |
+| `grant-revocation-locks-through-the-function` | revoking a gateway grant locks it through the function, as `hearth_app` (`--features synthetic-provider`) | VM |
+| `grant-lock-function-share-locks` | the function share-locks the grant, so a verifier waits for a revoker's lock (`--features synthetic-provider`) | VM |
 
 Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and

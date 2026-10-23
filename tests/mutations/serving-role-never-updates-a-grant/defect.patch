@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/db.rs b/crates/hearth-control/src/db.rs
+index cff39a0..ceb3d0c 100644
+--- a/crates/hearth-control/src/db.rs
++++ b/crates/hearth-control/src/db.rs
+@@ -477,7 +477,7 @@ pub async fn apply_runtime_grants(client: &impl GenericClient) -> Result<bool> {
+         .await?;
+     for row in guarded {
+         let table = quote_ident(row.get::<_, &str>(0));
+-        if row.get::<_, bool>(1) {
++        if row.get::<_, bool>(1) && table != "\"native_gateway_grants\"" {
+             client
+                 .batch_execute(&format!("REVOKE UPDATE ON {table} FROM {role}"))
+                 .await?;

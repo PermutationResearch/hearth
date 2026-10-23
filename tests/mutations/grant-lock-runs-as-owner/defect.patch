@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/migrations/0049_gateway_grant_lock.sql b/crates/hearth-control/migrations/0049_gateway_grant_lock.sql
+index c246fed..b9dd9ad 100644
+--- a/crates/hearth-control/migrations/0049_gateway_grant_lock.sql
++++ b/crates/hearth-control/migrations/0049_gateway_grant_lock.sql
+@@ -7,7 +7,7 @@
+ -- still cannot update a grant.
+ CREATE FUNCTION native_gateway_grant_lock(p_jti uuid, p_exclusive boolean)
+ RETURNS SETOF native_gateway_grants
+-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
++LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_temp AS $$
+ BEGIN
+     IF p_exclusive THEN
+         RETURN QUERY SELECT * FROM native_gateway_grants WHERE jti = p_jti FOR UPDATE;
