@@ -344,6 +344,22 @@ td.detail { color: var(--muted); max-width: 28rem; overflow-wrap: anywhere; }
 .add-member { margin-top: 1rem; }
 .task-list { list-style: none; margin: 0; padding: 0; }
 .task-list li { padding: 6px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+
+/* A machine's Tasks page (docs/plans/tasks-surface.md, phase 2). */
+.view-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+.link-button { background: none; border: 0; padding: 0; height: auto; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.link-button:hover { text-decoration-color: var(--muted); }
+.task-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.task-column { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px; min-width: 0; }
+.task-column h2 { margin: 0 0 8px; }
+.task-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.task-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; display: grid; gap: 4px; min-width: 0; }
+.task-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.task-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.task-chips button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-detail { white-space: pre-wrap; overflow-wrap: anywhere; }
+.task-history { margin: 0; padding-left: 1.2rem; display: grid; gap: 4px; }
+.task-blockers { border: 0; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; }
 .task-list li:last-child { border-bottom: 0; }
 .routine-form { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin: 0.5rem 0 1rem; }
 .routine-form h3 { margin-top: 0; }

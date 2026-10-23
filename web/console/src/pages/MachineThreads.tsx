@@ -11,7 +11,6 @@ import {
   useCreateRoutine,
   useCreateThread,
   useMachine,
-  useReleaseTask,
   useRemoveWorktree,
   useRoutine,
   useRoutines,
@@ -28,14 +27,13 @@ import type {
   Routine,
   RoutineFields,
   RoutineFiring,
-  Task,
   Thread,
   ThreadMode,
   Worktree,
 } from "../types";
 
-/** A machine's agent: its threads, a form to start one, and the machine's
- * task graph as a plain list. */
+/** A machine's agent: its threads, a form to start one, its routines and
+ * worktrees, and how many tasks it has open. */
 export function MachineThreads() {
   const { team = "", name = "" } = useParams();
   const machine = useMachine(team, name);
@@ -180,58 +178,26 @@ function NewThreadForm({ team, m }: { team: string; m: Machine }) {
   );
 }
 
+/** How many tasks the machine has open, with the way to its Tasks page
+ * (docs/plans/tasks-surface.md TS-D5). */
 function Tasks({ team, m }: { team: string; m: Machine }) {
-  const [all, setAll] = useState(false);
-  const tasks = useTasks(team, m.name, all);
-  const release = useReleaseTask(team, m.name);
-  const steer = can(m.my_role, "steer");
+  const tasks = useTasks(team, m.name, false);
+  const open = tasks.data?.length ?? 0;
+  const ready = tasks.data?.filter((t) => t.state === "ready").length ?? 0;
   return (
     <section aria-labelledby="tasks" className="card">
       <div className="card-head">
         <h2 id="tasks">Tasks</h2>
-        <label className="inline-form small">
-          <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show closed tasks
-        </label>
+        <Link to={`/machines/${encodeURIComponent(team)}/${encodeURIComponent(m.name)}/tasks`}>Open the board</Link>
       </div>
-      <p className="dim small">The machine's task graph, shared by every thread on it. Agents add and close tasks.</p>
       {tasks.error && <ErrorNote error={tasks.error} what="the tasks" />}
-      {release.error && <ErrorNote error={release.error} what="the task" />}
-      {tasks.data && tasks.data.length === 0 && <p className="dim">{all ? "No tasks." : "No open tasks."}</p>}
-      {tasks.data && tasks.data.length > 0 && (
-        <ul className="task-list">
-          {tasks.data.map((t) => (
-            <TaskRow key={t.id} t={t} steer={steer} onRelease={() => release.mutate(t.id)} />
-          ))}
-        </ul>
+      {tasks.data && (
+        <p className="dim">
+          {open === 0 ? "No open tasks." : `${open} open, ${ready} ready.`} The task graph is shared by every thread on
+          this machine.
+        </p>
       )}
     </section>
-  );
-}
-
-function TaskRow({ t, steer, onRelease }: { t: Task; steer: boolean; onRelease: () => void }) {
-  const status =
-    t.status !== "open" ? t.status : t.ready ? "ready" : `blocked by ${t.open_blockers.map((b) => `#${b}`).join(", ")}`;
-  return (
-    <li>
-      <span className="mono">#{t.id}</span> {t.title} <span className="tag">{status}</span>
-      {t.parent != null && <span className="dim small"> · part of #{t.parent}</span>}
-      {t.claimed_by && t.status === "open" && (
-        <span className="small">
-          {" "}
-          · claimed by <Link to={`/threads/${encodeURIComponent(t.claimed_by)}`}>a thread</Link>
-          {t.claim_stale && <span className="dim"> (stale)</span>}
-          {steer && (
-            <>
-              {" "}
-              <button type="button" className="secondary small" onClick={onRelease}>
-                Release
-              </button>
-            </>
-          )}
-        </span>
-      )}
-      {t.note && <div className="dim small">{t.note}</div>}
-    </li>
   );
 }
 

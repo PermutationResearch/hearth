@@ -1,6 +1,6 @@
 # Tasks for people: add, close, board, graph, history, start a thread
 
-**Status:** approved 2026-10-22 by the owner with the five recommended decisions (TS-D1, TS-D2, no priorities, TS-D6 as written, TS-D8 option (b)). Phase 1 built 2026-10-22; phases 2 to 5 are not.
+**Status:** approved 2026-10-22 by the owner with the five recommended decisions (TS-D1, TS-D2, no priorities, TS-D6 as written, TS-D8 option (b)). Phases 1 and 2 built 2026-10-22; phases 3 to 5 are not.
 
 **Why.** Each machine already keeps a task graph ([T-D11](slice-threads.md)):
 tasks, `blocks` links, parents, claims, and an append-only history. Only
@@ -230,6 +230,25 @@ records. A thread started on a task (TS-D2) would wait to close it.
   between two starts held at the claim by a row lock), the policy table,
   and the full hearth-control suite plain and as `hearth_app`. The replays
   are listed in `tests/mutations/README.md`.
+
+## As built (phase 2, 2026-10-22)
+
+- **`web/console/src/pages/MachineTasks.tsx`** at
+  `/machines/:team/:name/tasks`, linked from the machine's header. Board,
+  Graph and List are tabs (`?view=`); a task opens in a dialog (`?task=`)
+  with its history. Editors add, close, release and start from the board
+  and the dialog. Task queries poll every 15 seconds.
+- **The graph** is `src/taskGraph.ts`, a pure function: open tasks and their
+  open blockers, coloured by state, labels reduced to plain characters, at
+  most 150 tasks. Pele draws it as an image, like every diagram in the
+  console, so a node cannot be clicked. The graph's tasks are listed under
+  it as buttons instead (a change from TS-D5's "a click opens the task").
+- **History names people:** the task API's events carry `user_name`, the
+  person's display name or email.
+- **The Threads page** shows the open and ready counts and links to the
+  board, in place of the flat list.
+- **Evidence:** Vitest `tests/tasks.test.tsx`, the console typecheck, and
+  `tests/tasks.rs`.
 
 ## Not in this plan
 

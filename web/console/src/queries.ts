@@ -9,6 +9,7 @@ import type {
   Grant,
   MachineAccount,
   Image,
+  NewTask,
   Template,
   Inbox,
   Machine,
@@ -29,6 +30,7 @@ import type {
   RedactionRunState,
   SessionInfo,
   Task,
+  TaskDetail,
   TeamRole,
   Thread,
   ThreadMode,
@@ -67,6 +69,7 @@ export const keys = {
   toolCalls: (id: string) => ["tool-calls", id] as const,
   permissions: (id: string) => ["provider-permissions", id] as const,
   tasks: (team: string, machine: string, all: boolean) => ["tasks", team, machine, all] as const,
+  task: (team: string, machine: string, id: number) => ["tasks", team, machine, "task", id] as const,
   papercuts: (team: string, all: boolean) => ["papercuts", team, all] as const,
   worktrees: (team: string, machine: string) => ["worktrees", team, machine] as const,
   routines: (team: string, machine: string) => ["routines", team, machine] as const,
@@ -497,19 +500,46 @@ export function useNativePermissionDecision(id: string) {
   });
 }
 
+/** The machine's tasks, refreshed every 15 s while shown: agents change
+ * them as they work. */
 export function useTasks(team: string, machine: string, all: boolean) {
   return useQuery({
     queryKey: keys.tasks(team, machine, all),
     queryFn: () => api.get<Task[]>(`${machinePath(team, machine)}/tasks${all ? "?all=true" : ""}`),
+    refetchInterval: 15_000,
   });
 }
 
-export function useReleaseTask(team: string, machine: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) => api.post(`${machinePath(team, machine)}/tasks/${id}/release`),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["tasks", team, machine] }),
+/** One task with its blockers and history. */
+export function useTask(team: string, machine: string, id: number | null) {
+  return useQuery({
+    queryKey: keys.task(team, machine, id ?? 0),
+    queryFn: () => api.get<TaskDetail>(`${machinePath(team, machine)}/tasks/${id}`),
+    enabled: id != null,
+    refetchInterval: 15_000,
   });
+}
+
+/** What a person does to a machine's tasks (TS-D1, TS-D2): add, close,
+ * start a thread on one, and release a thread's claim. */
+export function useTaskActions(team: string, machine: string) {
+  const qc = useQueryClient();
+  const base = `${machinePath(team, machine)}/tasks`;
+  const settle = () => qc.invalidateQueries({ queryKey: ["tasks", team, machine] });
+  return {
+    add: useMutation({ mutationFn: (t: NewTask) => api.post<Task>(base, t), onSettled: settle }),
+    close: useMutation({
+      mutationFn: ({ id, outcome, note }: { id: number; outcome: "done" | "dropped"; note: string }) =>
+        api.post(`${base}/${id}/close`, { outcome, note }),
+      onSettled: settle,
+    }),
+    start: useMutation({
+      mutationFn: ({ id, message, mode }: { id: number; message?: string; mode: ThreadMode }) =>
+        api.post<Thread>(`${base}/${id}/start`, { ...(message ? { message } : {}), mode }),
+      onSettled: settle,
+    }),
+    release: useMutation({ mutationFn: (id: number) => api.act(`${base}/${id}/release`), onSettled: settle }),
+  };
 }
 
 export function usePapercuts(team: string, all: boolean) {

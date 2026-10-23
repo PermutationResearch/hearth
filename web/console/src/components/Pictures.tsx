@@ -33,7 +33,7 @@ export function Drawing({ source, done }: { source: string; done: boolean }) {
 /** A Mermaid diagram, rendered by Pele in a worker. While it streams it is
  * redrawn as each line completes, keeping the last version that rendered;
  * once done, a diagram that does not render shows its source and why. */
-export function Diagram({ source, done }: { source: string; done: boolean }) {
+export function Diagram({ source, done, label }: { source: string; done: boolean; label?: string }) {
   const text = completeLines(source, done);
   const [good, setGood] = useState<{ svg: string; type: string } | null>(null);
   // Why the current text did not render; an error from an earlier, partial
@@ -73,7 +73,7 @@ export function Diagram({ source, done }: { source: string; done: boolean }) {
       source={source}
       done={done}
       src={good && hasMarks(good.svg) ? svgDataUrl(good.svg) : null}
-      alt={good ? `A ${good.type} by the agent` : "A diagram by the agent"}
+      alt={label ?? (good ? `A ${good.type} by the agent` : "A diagram by the agent")}
     />
   );
 }

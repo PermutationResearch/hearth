@@ -71,6 +71,9 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
           <Link className="button secondary" to={`/machines/${encodeURIComponent(team)}/${encodeURIComponent(m.name)}/threads`}>
             Threads <ArrowUpRight size={15} strokeWidth={STROKE} aria-hidden="true" />
           </Link>
+          <Link className="button secondary" to={`/machines/${encodeURIComponent(team)}/${encodeURIComponent(m.name)}/tasks`}>
+            Tasks <ArrowUpRight size={15} strokeWidth={STROKE} aria-hidden="true" />
+          </Link>
           {can(m.my_role, "ssh") && (
             <Link className="button secondary" to={`/machines/${encodeURIComponent(team)}/${encodeURIComponent(m.name)}/terminal`}>
               <Terminal size={15} strokeWidth={STROKE} aria-hidden="true" /> Terminal

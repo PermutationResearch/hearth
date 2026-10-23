@@ -4,6 +4,7 @@ import { Shell } from "./components/Shell";
 import { Audit } from "./pages/Audit";
 import { InboxPage } from "./pages/InboxPage";
 import { MachineDetail } from "./pages/MachineDetail";
+import { MachineTasks } from "./pages/MachineTasks";
 import { MachineThreads } from "./pages/MachineThreads";
 import { MachinesList } from "./pages/MachinesList";
 import { NotFound } from "./pages/NotFound";
@@ -36,6 +37,7 @@ export const routes: RouteObject[] = [
       { path: "machines/:team", element: <MachinesList /> },
       { path: "machines/:team/:name", element: <MachineDetail /> },
       { path: "machines/:team/:name/threads", element: <MachineThreads /> },
+      { path: "machines/:team/:name/tasks", element: <MachineTasks /> },
       {
         path: "machines/:team/:name/terminal",
         element: (

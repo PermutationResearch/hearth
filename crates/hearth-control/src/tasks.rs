@@ -271,8 +271,10 @@ pub async fn show(client: &impl GenericClient, scope: Scope, id: i64) -> Result<
     task["events"] = json!(
         client
             .query(
-                "SELECT kind, extract(epoch FROM at)::bigint, thread_id, actor_user, detail
-                   FROM task_events WHERE task_id = $1 ORDER BY id",
+                "SELECT e.kind, extract(epoch FROM e.at)::bigint, e.thread_id, e.actor_user, e.detail,
+                        coalesce(u.display_name, u.email)
+                   FROM task_events e LEFT JOIN users u ON u.id = e.actor_user
+                  WHERE e.task_id = $1 ORDER BY e.id",
                 &[&id],
             )
             .await?
@@ -283,6 +285,8 @@ pub async fn show(client: &impl GenericClient, scope: Scope, id: i64) -> Result<
                     "at_unix": r.get::<_, i64>(1),
                     "thread": r.get::<_, Option<Uuid>>(2),
                     "user": r.get::<_, Option<Uuid>>(3),
+                    // A person's name, for the history a team reads.
+                    "user_name": r.get::<_, Option<String>>(5),
                     "detail": r.get::<_, Value>(4),
                 })
             })

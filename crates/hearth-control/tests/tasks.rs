@@ -416,6 +416,12 @@ async fn people_add_and_close_tasks_with_the_agents_rules() {
         .await;
     assert_eq!(one["events"][0]["kind"], "created");
     assert_eq!(one["events"][0]["user"], json!(alice));
+    assert!(
+        one["events"][0]["user_name"]
+            .as_str()
+            .is_some_and(|n| !n.is_empty()),
+        "the history names the person: {one}"
+    );
     assert!(one["events"][0]["thread"].is_null(), "{one}");
     let (_, open) = w.call(&w.alice, "GET", tasks, None).await;
     let rows: Vec<(i64, &str, i64)> = open

@@ -267,19 +267,48 @@ export interface ToolCall {
   created_at_unix: number;
 }
 
+/** Where a task stands, as the server computes it (docs/plans/tasks-surface.md). */
+export type TaskState = "ready" | "claimed" | "stale" | "blocked" | "done" | "dropped";
+
 export interface Task {
   id: number;
+  machine_id: string;
   title: string;
   detail: string;
   parent: number | null;
   status: "open" | "done" | "dropped";
+  state: TaskState;
   ready: boolean;
   claimed_by: string | null;
   claim_stale: boolean;
   open_blockers: number[];
+  /** Open tasks waiting on this one, directly or through others. */
+  unblocks: number;
   note: string | null;
   created_at_unix: number;
   closed_at_unix: number | null;
+}
+
+export interface TaskEvent {
+  kind: "created" | "claimed" | "released" | "closed";
+  at_unix: number;
+  thread: string | null;
+  user: string | null;
+  /** The person's name, when a person acted. */
+  user_name: string | null;
+  detail: Record<string, unknown>;
+}
+
+export interface TaskDetail extends Task {
+  blocked_by: { id: number; status: Task["status"] }[];
+  events: TaskEvent[];
+}
+
+export interface NewTask {
+  title: string;
+  detail?: string;
+  blocked_by?: number[];
+  parent?: number | null;
 }
 
 export interface Papercut {
