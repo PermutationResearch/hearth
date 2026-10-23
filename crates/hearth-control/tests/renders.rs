@@ -181,11 +181,13 @@ async fn the_sidebar_lists_the_team_threads_a_person_may_see() {
     };
     assert_eq!(
         listed(w.carol.clone()).await,
-        vec![
-            (on_box.clone(), json!("box")),
-            (on_dev.clone(), json!("dev"))
-        ],
-        "a team admin sees every machine's threads, newest first, and no subagents"
+        vec![(on_box.clone(), json!("box"))],
+        "a team admin sees the threads of machines they hold a role on, and no subagents"
+    );
+    assert_eq!(
+        listed(w.alice.clone()).await,
+        vec![(on_dev.clone(), json!("dev"))],
+        "alice owns dev only"
     );
     assert_eq!(
         listed(w.bob.clone()).await,

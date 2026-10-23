@@ -1415,7 +1415,7 @@ impl Threads {
         team: &str,
     ) -> Result<Vec<Thread>> {
         let machines: Vec<Uuid> = control
-            .list_machines(who, team)
+            .machines_with_work(who, team)
             .await?
             .iter()
             .map(|m| m.id)

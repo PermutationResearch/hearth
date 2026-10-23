@@ -2693,6 +2693,38 @@ impl<R: HostRpc> Control<R> {
         .await
     }
 
+    /// A team's machines whose threads and tasks the caller may see: those
+    /// they hold a machine role on (explicit grants). A team admin with no
+    /// role on a machine sees it in the fleet, but not the work on it.
+    pub async fn machines_with_work(
+        &self,
+        who: &Principal,
+        team_slug: &str,
+    ) -> Result<Vec<Machine>> {
+        let team = self.visible_team(who, team_slug).await?;
+        let Some(user) = who.user_id() else {
+            return Err(Error::Denied("only users list machines".into()));
+        };
+        let client = self.pool.get().await?;
+        if registry::team_role(&**client, team.id, user)
+            .await?
+            .is_none()
+        {
+            return Err(denied_team(team_slug));
+        }
+        let rows = client
+            .query(
+                &format!(
+                    "SELECT {} FROM machines m JOIN machine_grants g ON g.machine_id = m.id
+                     WHERE m.team_id = $1 AND g.user_id = $2 ORDER BY m.name",
+                    prefixed_columns("m")
+                ),
+                &[&team.id, &user],
+            )
+            .await?;
+        Ok(rows.iter().map(Machine::from_row).collect())
+    }
+
     async fn task_scope(
         &self,
         who: &Principal,
