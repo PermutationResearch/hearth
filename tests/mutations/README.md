@@ -91,6 +91,7 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 | `cli-task-close-checks-outcome` | `hearth task close` refuses an outcome other than done or dropped before any request | VM |
 | `cli-task-list-ready-filter` | `hearth task list <team>/<machine> --ready` shows ready tasks only | VM |
 | `cli-task-start-uses-machine` | `hearth task start` goes through the task's machine | VM |
+| `tasks-updates-run-unasked-in-ask` | in ask mode the agent's task_add, task_claim and task_close run without waiting | VM |
 | `upgrade-keeps-legacy-session-rows` | the upgrade from schema 23 leaves every column of a legacy provider session as it was (`--features synthetic-provider`) | VM |
 | `upgrade-invents-no-legacy-launch` | the upgrade from schema 23 gives a legacy provider session no trusted launch pin (`--features synthetic-provider`) | VM |
 | `grant-lock-runs-as-owner` | `native_gateway_grant_lock()` runs with the owner's rights, so the serving role can lock a grant | VM |

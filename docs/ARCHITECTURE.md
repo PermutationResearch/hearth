@@ -134,7 +134,7 @@ There are two kinds of red proof:
 
 **Known stale proofs** (as of `fc2631f`):
 
-- **Replays.** Sixty-seven are committed. Two had stopped applying after
+- **Replays.** Eighty-one are committed. Two had stopped applying after
   `b04988b` and `7044d9e` and were remade on 2026-10-21
   ([evidence](verification/regression-replays-2026-10-21/README.md)).
   On 2026-10-22, ten were added (explicit machine grants, agent
@@ -159,6 +159,11 @@ There are two kinds of red proof:
   after two checks were fixed: one title held an apostrophe that broke its
   quoting, and one assertion had no message to match.
   Three came with phase 4 (the `hearth task` CLI); all were run and caught.
+  The synthetic-provider and query-cache commits added thirteen more (see
+  their commit messages). Phase 5 added one, run and caught; and
+  `console-board-column-from-state` and `console-close-needs-note`, which
+  had stopped applying once phase 3 moved their code to `TaskViews.tsx`,
+  were remade there, run and caught.
 - **Recorded mutants whose text is gone.** Four of the 168 recorded mutants
   edit text that no longer exists, so they would stop at their own check if
   rerun: drift-check `check-skipped`, edit-hashes `change-not-journaled`,
