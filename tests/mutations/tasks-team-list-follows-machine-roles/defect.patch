@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service.rs b/crates/hearth-control/src/service.rs
+index 76b9e5e..aada237 100644
+--- a/crates/hearth-control/src/service.rs
++++ b/crates/hearth-control/src/service.rs
+@@ -2770,7 +2770,7 @@ impl<R: HostRpc> Control<R> {
+         machine: Option<&str>,
+     ) -> Result<Value> {
+         let machines: Vec<Machine> = self
+-            .machines_with_work(who, team)
++            .list_machines(who, team)
+             .await?
+             .into_iter()
+             .filter(|m| machine.is_none_or(|name| m.name == name))

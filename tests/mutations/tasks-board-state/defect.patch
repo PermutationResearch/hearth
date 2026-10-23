@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/tasks.rs b/crates/hearth-control/src/tasks.rs
+index 3d6ffb8..2281a6a 100644
+--- a/crates/hearth-control/src/tasks.rs
++++ b/crates/hearth-control/src/tasks.rs
+@@ -514,7 +514,7 @@ fn task_json(r: &tokio_postgres::Row) -> Value {
+ /// `ready`.
+ fn state(status: &str, claimed: bool, stale: bool, blocked: bool) -> String {
+     let state = match (status, claimed, stale, blocked) {
+-        ("open", true, false, _) => "claimed",
++        ("open", true, false, _) => "stale",
+         ("open", true, true, _) => "stale",
+         ("open", false, _, true) => "blocked",
+         ("open", false, _, false) => "ready",

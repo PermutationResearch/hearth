@@ -72,6 +72,14 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 | `person-threads-start-in-ask` | a thread a person starts without a mode starts in ask, so a write waits and is not made | VM |
 | `console-machine-form-asks-first` | the machine page's "Start a thread" form starts in ask (Vitest) | VM |
 | `console-home-form-asks-first` | the home page's "Start a thread" form starts in ask (Vitest) | VM |
+| `tasks-person-add-needs-editor` | adding a task needs editor on the machine: a viewer cannot | VM |
+| `tasks-person-cannot-close-held` | a person cannot close a task a working thread holds | VM |
+| `tasks-start-claims-with-the-thread` | a thread started on a task claims it in its creating transaction, so two starts make one thread | VM |
+| `tasks-team-list-follows-machine-roles` | the team task list shows only machines the caller holds a role on | VM |
+| `threads-sidebar-follows-machine-roles` | the team thread list shows only machines the caller holds a role on | VM |
+| `tasks-one-creator` | migration 47: a task has exactly one creator, a thread or a person | VM |
+| `tasks-board-state` | a task held by a working thread is on the board as claimed, not stale (a lib unit test) | VM |
+| `tasks-unblocks-through-chains` | `unblocks` counts tasks waiting through chains, not only direct waiters (a lib unit test) | VM |
 
 Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/mod.rs b/crates/hearth-control/src/threads/mod.rs
+index 14b68d2..9f966ef 100644
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -1060,7 +1060,7 @@ impl Threads {
+                 machine: row.machine,
+                 team: row.team,
+             };
+-            crate::tasks::claim(&*tx, scope, row.id, task).await?;
++            let _ = (scope, task);
+         }
+         if let Some(notes) = &notes {
+             tx.execute(

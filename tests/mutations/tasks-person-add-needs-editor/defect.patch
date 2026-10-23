@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service.rs b/crates/hearth-control/src/service.rs
+index 76b9e5e..d7e9116 100644
+--- a/crates/hearth-control/src/service.rs
++++ b/crates/hearth-control/src/service.rs
+@@ -2702,7 +2702,7 @@ impl<R: HostRpc> Control<R> {
+         machine: &str,
+         new: crate::tasks::NewTask<'_>,
+     ) -> Result<Value> {
+-        let scope = self.task_scope(who, team, machine, Action::AddTask).await?;
++        let scope = self.task_scope(who, team, machine, Action::ViewThread).await?;
+         let user = who
+             .user_id()
+             .ok_or_else(|| Error::Denied("only people add tasks".into()))?;

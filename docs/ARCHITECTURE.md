@@ -134,7 +134,7 @@ There are two kinds of red proof:
 
 **Known stale proofs** (as of `fc2631f`):
 
-- **Replays.** Forty-eight are committed. Two had stopped applying after
+- **Replays.** Fifty-six are committed. Two had stopped applying after
   `b04988b` and `7044d9e` and were remade on 2026-10-21
   ([evidence](verification/regression-replays-2026-10-21/README.md)).
   On 2026-10-22, ten were added (explicit machine grants, agent
@@ -150,6 +150,9 @@ There are two kinds of red proof:
   Later that day the tracing and machine-reach commits added fifteen
   (see their commit messages), and three were added for the ask-mode
   default; those three were run and caught.
+  Eight more came with tasks phase 1 (people's tasks, start on a task, the
+  team list, and the sidebar following machine roles); all were run and
+  caught.
 - **Recorded mutants whose text is gone.** Four of the 168 recorded mutants
   edit text that no longer exists, so they would stop at their own check if
   rerun: drift-check `check-skipped`, edit-hashes `change-not-journaled`,

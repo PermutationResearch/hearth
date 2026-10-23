@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/mod.rs b/crates/hearth-control/src/threads/mod.rs
+index 14b68d2..b697d29 100644
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -1493,7 +1493,7 @@ impl Threads {
+         team: &str,
+     ) -> Result<Vec<Thread>> {
+         let machines: Vec<Uuid> = control
+-            .machines_with_work(who, team)
++            .list_machines(who, team)
+             .await?
+             .iter()
+             .map(|m| m.id)

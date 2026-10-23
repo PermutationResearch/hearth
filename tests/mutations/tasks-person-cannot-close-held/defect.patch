@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/tasks.rs b/crates/hearth-control/src/tasks.rs
+index 3d6ffb8..1ac07b4 100644
+--- a/crates/hearth-control/src/tasks.rs
++++ b/crates/hearth-control/src/tasks.rs
+@@ -207,7 +207,7 @@ pub async fn close(
+             task.status
+         )));
+     }
+-    if task.claimed_by != by.thread()
++    if by.thread().is_some() && task.claimed_by != by.thread()
+         && let Some(holder) = live_holder(tx, &task).await?
+     {
+         return Err(Error::Conflict(format!(

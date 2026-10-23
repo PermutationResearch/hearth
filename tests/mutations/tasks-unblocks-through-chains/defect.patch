@@ -1,0 +1,15 @@
+diff --git a/crates/hearth-control/src/tasks.rs b/crates/hearth-control/src/tasks.rs
+index 3d6ffb8..6e0629a 100644
+--- a/crates/hearth-control/src/tasks.rs
++++ b/crates/hearth-control/src/tasks.rs
+@@ -371,9 +371,7 @@ pub fn unblocks(edges: &[(i64, i64)]) -> HashMap<i64, usize> {
+             let mut next = vec![blocker];
+             while let Some(task) = next.pop() {
+                 for &waiter in waiting.get(&task).into_iter().flatten() {
+-                    if seen.insert(waiter) {
+-                        next.push(waiter);
+-                    }
++                    seen.insert(waiter);
+                 }
+             }
+             (blocker, seen.len())
