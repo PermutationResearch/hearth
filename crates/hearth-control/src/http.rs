@@ -336,6 +336,10 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             post(deny_tool::<R, P>),
         )
         .route(
+            "/api/v1/threads/{id}/tool-calls/{call}/answer",
+            post(answer_tool::<R, P>),
+        )
+        .route(
             "/api/v1/threads/{id}/provider-permissions",
             get(provider_permissions::<R, P>),
         )
@@ -2103,6 +2107,27 @@ async fn deny_tool<R: HostRpc, P: IdentityProvider>(
     let who = principal(&app, &headers).await?;
     app.threads
         .decide(&app.control, &who, id, &call, false)
+        .await?;
+    Ok(StatusCode::ACCEPTED)
+}
+
+/// A person's answers to an `ask` call: `[{id, choices, other}]`, one per
+/// question (`threads::questions`).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolAnswer {
+    answers: Value,
+}
+
+async fn answer_tool<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((id, call)): Path<(uuid::Uuid, String)>,
+    Json(req): Json<ToolAnswer>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.threads
+        .answer(&app.control, &who, id, &call, &req.answers)
         .await?;
     Ok(StatusCode::ACCEPTED)
 }

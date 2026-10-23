@@ -344,7 +344,7 @@ const journal: ThreadEvent[] = [
 ];
 
 describe("thread", () => {
-  async function open(role: MachineRole) {
+  async function open(role: MachineRole, events: ThreadEvent[] = journal) {
     vi.stubGlobal("EventSource", FakeEventSource);
     serve({
       "GET /api/v1/me": () => ({ body: me("member") }),
@@ -352,12 +352,50 @@ describe("thread", () => {
       "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs(role) }),
       "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [thread("waiting_approval")] }),
       "POST /api/v1/threads/th1/tool-calls/d1/approve": () => ({ status: 202 }),
+      "POST /api/v1/threads/th1/tool-calls/q1/answer": () => ({ status: 202 }),
+      "POST /api/v1/threads/th1/tool-calls/q1/deny": () => ({ status: 202 }),
     });
     show("/threads/th1");
     await screen.findByRole("heading", { name: "ship it" });
     await waitFor(() => expect(FakeEventSource.last?.url).toBe("/api/v1/threads/th1/events"));
-    for (const e of journal) FakeEventSource.last?.emit("event", e);
+    for (const e of events) FakeEventSource.last?.emit("event", e);
   }
+
+  /** The agent asks instead of running something. */
+  const asked: ThreadEvent[] = [
+    journal[0],
+    {
+      ...journal[1],
+      payload: { text: "", tool_calls: [{ id: "q1", name: "ask", arguments: JSON.stringify({ questions: [{
+        id: "sudo", header: "Privilege boundary", question: "How should I close the remaining human-sudo boundary?",
+        options: [
+          { label: "Remove guest sudo", description: "Fail closed; human sudo stops working.", recommended: true },
+          { label: "Preserve sudo", description: "Keep the capability; keep the gate blocked." },
+        ] }] }) }] },
+    },
+    { ...journal[2], payload: { call_id: "q1" } },
+  ];
+
+  it("lets an editor answer the agent's question where the composer was", async () => {
+    await open("editor", asked);
+    await screen.findByRole("group", { name: /How should I close the remaining human-sudo boundary\?/ });
+    expect(screen.queryByRole("button", { name: "Approve" }), "a question is answered, not approved").toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: /Remove guest sudo/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() =>
+      expect(requests.find((r) => r.method === "POST" && r.url === "/api/v1/threads/th1/tool-calls/q1/answer")?.body).toEqual({
+        answers: [{ id: "sudo", choices: ["Remove guest sudo"], other: null }],
+      }),
+    );
+  });
+
+  it("lets an editor decline the agent's question", async () => {
+    await open("editor", asked);
+    await userEvent.click(await screen.findByRole("button", { name: "Decline" }));
+    await waitFor(() =>
+      expect(requests.some((r) => r.method === "POST" && r.url === "/api/v1/threads/th1/tool-calls/q1/deny")).toBe(true),
+    );
+  });
 
   it("lets an editor approve the call that waits", async () => {
     await open("editor");

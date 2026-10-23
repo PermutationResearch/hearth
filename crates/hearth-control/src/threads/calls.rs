@@ -269,6 +269,15 @@ impl Threads {
                         .await;
                         continue;
                     }
+                    // A malformed question goes back to the agent at once
+                    // rather than waiting for a person who cannot answer it.
+                    if tool == "ask"
+                        && let Err(why) = super::questions::validate(&arguments)
+                    {
+                        self.call_result(thread, &call_id, &tool, "failed", &Outcome::error(why))
+                            .await?;
+                        continue;
+                    }
                     if let Some(ending) = self
                         .execute(thread, &call_id, &tool, &arguments, specs, cancelled)
                         .await?
@@ -388,8 +397,15 @@ impl Threads {
                         user: thread.started_by,
                         team: Some(thread.team_id),
                         kind: "approval",
-                        title: format!("\"{}\" waits for your decision", thread.title),
-                        body: tools::cut(&body, 300),
+                        title: if tool == "ask" {
+                            format!("\"{}\" has a question for you", thread.title)
+                        } else {
+                            format!("\"{}\" waits for your decision", thread.title)
+                        },
+                        body: match arguments["questions"][0]["question"].as_str() {
+                            Some(question) if tool == "ask" => tools::cut(question, 300),
+                            _ => tools::cut(&body, 300),
+                        },
                         thread: Some(thread.id),
                         teammate: thread.teammate_id,
                         routine: None,

@@ -37,9 +37,11 @@ import { useMedia, useOverlay } from "../components/useOverlay";
 import { PixelSpinner, STROKE, StatusGlyph, ToolIcon } from "../components/Glyphs";
 import { HtmlRenderFrame } from "../components/HtmlRenderFrame";
 import { ModeControl } from "../components/ModeControl";
+import { QuestionCard } from "../components/QuestionCard";
 import { RuleLine } from "../components/RuleLine";
 import { useWorkspace } from "../components/Shell";
 import { statusEntries } from "../diff";
+import { questionsFrom } from "../questions";
 import { ago } from "../format";
 import {
   keys,
@@ -253,7 +255,9 @@ function Loaded({ t, secondary, draft, onDraft, onCompare }: { t: Thread } & Pan
   const s = THREAD_STATE[t.state];
   const running = t.state === "running";
   const liveCall = all.some((i) => i.kind === "call" && (i.status === "running" || i.status === "approved"));
-  const failed = [actions.approve, actions.deny, actions.cancel, actions.mode, actions.send].find((a) => a.error);
+  const failed = [actions.approve, actions.deny, actions.answer, actions.cancel, actions.mode, actions.send].find((a) => a.error);
+  // A question the agent asked (the `ask` tool) is answered, not approved.
+  const questions = waiting[0]?.tool === "ask" ? questionsFrom(waiting[0].args) : null;
   const files = changes?.snapshot.repo ? (changes.snapshot.status ?? []).length : 0;
 
   return (
@@ -393,6 +397,14 @@ function Loaded({ t, secondary, draft, onDraft, onCompare }: { t: Thread } & Pan
                 </button>
               )}
             </div>
+          ) : questions ? (
+            <QuestionCard
+              questions={questions}
+              count={waiting.length}
+              busy={actions.answer.isPending || actions.deny.isPending}
+              onAnswer={(answers) => actions.answer.mutate({ call: waiting[0].id, answers })}
+              onDecline={() => actions.deny.mutate(waiting[0].id)}
+            />
           ) : waiting.length > 0 ? (
             <Approval
               call={waiting[0]}

@@ -576,6 +576,29 @@ pub fn builtin() -> Vec<Spec> {
             replay: Replay::Never,
         },
         Spec {
+            name: "ask",
+            description: "Ask the person this thread works for when a decision is theirs to make and you cannot settle it from the request, the code or a sensible default. Ask 1 to 4 questions, each with a short header, the question, and 2 to 4 options (a short label and a one-line description). Mark the option you recommend. The console always adds an Other answer the person can type, so do not offer one. The thread waits until the person answers or declines; the answer is this call's result.",
+            parameters: json!({"type":"object","additionalProperties":false,"required":["questions"],"properties":{
+                "questions":{"type":"array","minItems":1,"maxItems":4,"items":{"type":"object","additionalProperties":false,"required":["id","header","question","options"],"properties":{
+                    "id":{"type":"string","minLength":1,"maxLength":40},
+                    "header":{"type":"string","minLength":1,"maxLength":24,"description":"A short label shown above the question"},
+                    "question":{"type":"string","minLength":1,"maxLength":300},
+                    "multi":{"type":"boolean","description":"The person may pick more than one option"},
+                    "options":{"type":"array","minItems":2,"maxItems":4,"items":{"type":"object","additionalProperties":false,"required":["label","description"],"properties":{
+                        "label":{"type":"string","minLength":1,"maxLength":60},
+                        "description":{"type":"string","minLength":1,"maxLength":300},
+                        "recommended":{"type":"boolean"}
+                    }}}
+                }}}
+            }}),
+            // Outside, like ask_teammate: it waits for a person in every mode,
+            // and a call cut short by a restart is never asked twice.
+            class: Class::Outside,
+            changes: false,
+            machine: false,
+            replay: Replay::Never,
+        },
+        Spec {
             name: "todo",
             description: "Publish the complete phase/task checklist for this thread while working. Keep stable IDs and every existing task. At most one task is in_progress; blocked tasks require a reason. Done is agent-reported progress, not verified completion or authority to bypass checks.",
             parameters: json!({"type":"object","additionalProperties":false,"required":["phases"],"properties":{

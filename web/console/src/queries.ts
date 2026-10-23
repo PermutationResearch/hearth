@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, p } from "./api";
+import type { Answer } from "./questions";
 import type {
   AuditFilter,
   AuditPage,
@@ -489,6 +490,8 @@ export function useThreadActions(id: string) {
     send: one((text: string) => api.post(`${threadPath(id)}/messages`, { text })),
     approve: one((call: string) => api.post(`${threadPath(id)}/tool-calls/${p(call)}/approve`)),
     deny: one((call: string) => api.post(`${threadPath(id)}/tool-calls/${p(call)}/deny`)),
+    answer: one(({ call, answers }: { call: string; answers: Answer[] }) =>
+      api.post(`${threadPath(id)}/tool-calls/${p(call)}/answer`, { answers })),
     cancel: one((_: void) => api.post(`${threadPath(id)}/cancel`)),
     mode: one((mode: ThreadMode) => api.patch<Thread>(threadPath(id), { mode })),
   };
