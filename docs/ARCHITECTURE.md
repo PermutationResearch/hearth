@@ -192,7 +192,7 @@ There are two kinds of red proof:
 
 **Known stale proofs** (as of `fc2631f`):
 
-- **Replays.** Ninety-six are committed. Two had stopped applying after
+- **Replays.** One hundred and eight are committed. Two had stopped applying after
   `b04988b` and `7044d9e` and were remade on 2026-10-21
   ([evidence](verification/regression-replays-2026-10-21/README.md)).
   On 2026-10-22, ten were added (explicit machine grants, agent
@@ -228,6 +228,8 @@ There are two kinds of red proof:
   The 2026-10-23 repair retired `machine-start-sends-each-sudo` with guest
   sudo, added fourteen and remade seven; all ninety-six were run on the
   repair candidate and caught ([evidence](verification/repair-2026-10-23/README.md)).
+  Team approval rules (phase 1) added twelve, `rules-*`; all were run
+  on 2026-10-23 and caught.
 - **Recorded mutants whose text is gone.** Four of the 168 recorded mutants
   edit text that no longer exists, so they would stop at their own check if
   rerun: drift-check `check-skipped`, edit-hashes `change-not-journaled`,
