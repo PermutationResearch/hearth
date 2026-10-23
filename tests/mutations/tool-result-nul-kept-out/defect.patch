@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/journal.rs b/crates/hearth-control/src/threads/journal.rs
+index 5dba027..ee77495 100644
+--- a/crates/hearth-control/src/threads/journal.rs
++++ b/crates/hearth-control/src/threads/journal.rs
+@@ -76,7 +76,6 @@ pub(super) async fn insert_event(
+     kind: &str,
+     mut payload: Value,
+ ) -> Result<StoredEvent> {
+-    keep_out_nul(&mut payload);
+     let (actor_kind, actor_user) = match actor {
+         Principal::User { id, .. } => ("user", Some(*id)),
+         Principal::System | Principal::LocalAdmin => ("system", None),
