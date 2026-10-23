@@ -145,6 +145,11 @@ All 96 replays were run on the repair candidate (tree `0f0bec93`, on `622f8a8`),
 | `console-rules-only-admins-write` | the rules page offers Add and Remove to team admins and owners only | VM (Vitest) |
 | `console-rules-command-plain-words` | the rules page sends a command only as plain words | VM (Vitest) |
 | `console-rules-other-tool-sends-no-command` | a rule on a tool other than bash is sent without a command | VM (Vitest) |
+| `ask-waits-in-every-mode` | an `ask` call waits for a person even in auto | VM |
+| `ask-cannot-be-approved` | an `ask` call is answered or declined, never approved | VM |
+| `ask-answer-must-be-an-option` | an answer must pick an offered option or Other | VM |
+| `console-question-waits-for-every-answer` | the question card sends nothing until every question has an answer (Vitest) | VM |
+| `console-question-replaces-approval` | a waiting `ask` call shows the question card, not Approve (Vitest) | VM |
 
 Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and
