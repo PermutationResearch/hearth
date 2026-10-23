@@ -1,0 +1,16 @@
+diff --git a/crates/hearth-control/migrations/0024_provider_native_lifecycle.sql b/crates/hearth-control/migrations/0024_provider_native_lifecycle.sql
+index a954610..3c18be5 100644
+--- a/crates/hearth-control/migrations/0024_provider_native_lifecycle.sql
++++ b/crates/hearth-control/migrations/0024_provider_native_lifecycle.sql
+@@ -181,3 +181,11 @@ CREATE TABLE native_gateway_root_nonces (
+ );
+ CREATE TRIGGER native_gateway_root_nonces_append_only BEFORE UPDATE OR DELETE ON native_gateway_root_nonces FOR EACH ROW EXECUTE FUNCTION threads_append_only();
+ CREATE TRIGGER native_gateway_root_nonces_no_truncate BEFORE TRUNCATE ON native_gateway_root_nonces FOR EACH STATEMENT EXECUTE FUNCTION threads_append_only();
++INSERT INTO provider_runtime_launches (session_id, machine_boot_id, root_key_sha256, binding_digest, guest_binding)
++    SELECT id, gen_random_uuid(), repeat('a', 64), binding_digest, jsonb_build_object(
++        'team', team_id, 'person', person_id, 'machine', machine_id, 'thread', thread_id,
++        'run', run_id, 'epoch', epoch, 'uid', uid, 'login', login, 'workspace', workspace,
++        'state_directory', '/home/' || login || '/.local/state/hearth/' || run_id,
++        'artifact', jsonb_build_object('name', 'legacy', 'sha256', repeat('a', 64)),
++        'policy_sha256', repeat('a', 64), 'model_route', model_route)
++      FROM provider_runtime_sessions;

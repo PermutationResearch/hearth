@@ -91,6 +91,8 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 | `cli-task-close-checks-outcome` | `hearth task close` refuses an outcome other than done or dropped before any request | VM |
 | `cli-task-list-ready-filter` | `hearth task list <team>/<machine> --ready` shows ready tasks only | VM |
 | `cli-task-start-uses-machine` | `hearth task start` goes through the task's machine | VM |
+| `upgrade-keeps-legacy-session-rows` | the upgrade from schema 23 leaves every column of a legacy provider session as it was (`--features synthetic-provider`) | VM |
+| `upgrade-invents-no-legacy-launch` | the upgrade from schema 23 gives a legacy provider session no trusted launch pin (`--features synthetic-provider`) | VM |
 
 Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and

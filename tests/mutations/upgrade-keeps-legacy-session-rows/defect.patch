@@ -1,0 +1,9 @@
+diff --git a/crates/hearth-control/migrations/0024_provider_native_lifecycle.sql b/crates/hearth-control/migrations/0024_provider_native_lifecycle.sql
+index a954610..8679238 100644
+--- a/crates/hearth-control/migrations/0024_provider_native_lifecycle.sql
++++ b/crates/hearth-control/migrations/0024_provider_native_lifecycle.sql
+@@ -181,3 +181,4 @@ CREATE TABLE native_gateway_root_nonces (
+ );
+ CREATE TRIGGER native_gateway_root_nonces_append_only BEFORE UPDATE OR DELETE ON native_gateway_root_nonces FOR EACH ROW EXECUTE FUNCTION threads_append_only();
+ CREATE TRIGGER native_gateway_root_nonces_no_truncate BEFORE TRUNCATE ON native_gateway_root_nonces FOR EACH STATEMENT EXECUTE FUNCTION threads_append_only();
++UPDATE provider_runtime_sessions SET expires_at = expires_at + interval '1 hour' WHERE state = 'active';
