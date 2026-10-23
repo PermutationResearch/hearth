@@ -157,6 +157,26 @@ async fn the_runtime_role_works_but_cannot_rewrite_history() {
             Some("P0001"),
             "the serving role may call redact_stored() (here: not a store)",
         ),
+        (
+            "UPDATE native_gateway_grants SET claims_digest = claims_digest",
+            DENIED,
+            "gateway grants are never updated",
+        ),
+        (
+            "SELECT jti FROM native_gateway_grants FOR SHARE",
+            DENIED,
+            "a row lock needs UPDATE, which the serving role does not hold on grants",
+        ),
+        (
+            "SELECT jti FROM native_gateway_grant_lock(gen_random_uuid(), false)",
+            None,
+            "the serving role share-locks a grant through native_gateway_grant_lock()",
+        ),
+        (
+            "SELECT jti FROM native_gateway_grant_lock(gen_random_uuid(), true)",
+            None,
+            "and locks it exclusively there, to revoke it",
+        ),
     ] {
         assert_eq!(
             code(&client, sql).await.as_deref(),

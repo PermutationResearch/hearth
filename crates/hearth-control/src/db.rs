@@ -257,6 +257,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "people_tasks",
         sql: include_str!("../migrations/0047_people_tasks.sql"),
     },
+    Migration {
+        version: 49,
+        name: "gateway_grant_lock",
+        sql: include_str!("../migrations/0049_gateway_grant_lock.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the
@@ -418,6 +423,23 @@ pub async fn apply_runtime_grants(client: &impl GenericClient) -> Result<bool> {
             .batch_execute(&format!(
                 "REVOKE INSERT ON redaction_stores, redaction_records FROM {role};
                  GRANT EXECUTE ON FUNCTION redact_stored(text, jsonb, bytea, jsonb, uuid, uuid, jsonb) TO {role}"
+            ))
+            .await?;
+    }
+    // Gateway grants are append-only, so the serving role lacks the UPDATE
+    // a row lock needs: it locks a grant only through this function
+    // (migration 49), which writes nothing.
+    let has_grant_lock: bool = client
+        .query_one(
+            "SELECT to_regprocedure('native_gateway_grant_lock(uuid, boolean)') IS NOT NULL",
+            &[],
+        )
+        .await?
+        .get(0);
+    if has_grant_lock {
+        client
+            .batch_execute(&format!(
+                "GRANT EXECUTE ON FUNCTION native_gateway_grant_lock(uuid, boolean) TO {role}"
             ))
             .await?;
     }

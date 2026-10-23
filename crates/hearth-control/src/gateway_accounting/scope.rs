@@ -203,8 +203,9 @@ impl GatewayAccounting {
             return Err(Error::Denied("gateway scope was superseded".into()));
         }
         if let Some(proof) = &scope.grant {
+            // The grant's SHARE lock, through native_gateway_grant_lock (migration 49).
             let row=client.query_opt("SELECT session_id,claims_digest,floor(extract(epoch FROM expires_at))::bigint AS expiry
-                FROM native_gateway_grants WHERE jti=$1 FOR SHARE",&[&proof.jti]).await?
+                FROM native_gateway_grant_lock($1, false)",&[&proof.jti]).await?
                 .ok_or_else(||Error::Denied("gateway grant is not recorded".into()))?;
             if row.get::<_, Uuid>("session_id") != scope.scope.session
                 || row.get::<_, String>("claims_digest") != proof.claims_digest

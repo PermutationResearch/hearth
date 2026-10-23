@@ -224,12 +224,14 @@ impl GatewayGrants {
         }
         // Share-lock the mint before checking revocation. The revoker takes an
         // exclusive lock on this same row, preventing a revocation-check race.
+        // Both go through native_gateway_grant_lock: the serving role cannot
+        // lock an append-only row itself (migration 49).
         let row = tx
             .query_opt(
                 "SELECT session_id,claims_digest,
                     floor(extract(epoch FROM issued_at))::bigint AS issued,
                     floor(extract(epoch FROM expires_at))::bigint AS expiry
-             FROM native_gateway_grants WHERE jti=$1 FOR SHARE",
+             FROM native_gateway_grant_lock($1, false)",
                 &[&claims.jti],
             )
             .await?
@@ -276,7 +278,7 @@ impl GatewayGrants {
         let tx = client.transaction().await?;
         let row = tx
             .query_opt(
-                "SELECT session_id FROM native_gateway_grants WHERE jti=$1 FOR UPDATE",
+                "SELECT session_id FROM native_gateway_grant_lock($1, true)",
                 &[&jti],
             )
             .await?

@@ -10,13 +10,22 @@ one by the database owner.
 | Role | Who | Rights |
 | --- | --- | --- |
 | owner (e.g. `hearth`) | `hearth-control migrate` | owns every table, function and trigger |
-| `hearth_app` (`NOLOGIN`) | serving connections | read every table; insert everywhere except `thread_event_redactions`; update and delete only where no append-only trigger guards the table; no TRUNCATE, no DDL, no writes to `schema_migrations` or `audit_chain_head`; may execute `redact_thread_event()` |
+| `hearth_app` (`NOLOGIN`) | serving connections | read every table; insert everywhere except `thread_event_redactions`; update and delete only where no append-only trigger guards the table; no TRUNCATE, no DDL, no writes to `schema_migrations` or `audit_chain_head`; may execute `redact_thread_event()`, `redact_stored()` and `native_gateway_grant_lock()` |
 
 `migrate` grants these rights on every run, pending migrations or not, so a
 table added later is covered. A table guarded by `threads_append_only`,
 `audit_events_append_only` or `ssh_certificates_append_only` loses UPDATE and
 DELETE for the role. If `hearth_app` does not exist, `migrate` grants nothing
 and serving runs as the owner.
+
+A row lock (`SELECT … FOR SHARE` or `FOR UPDATE`) needs UPDATE on the table,
+so the role cannot lock a row of an append-only table either. Where serving
+needs such a lock, a `SECURITY DEFINER` function takes it as the owner and
+writes nothing. The one case so far is gateway grants:
+`native_gateway_grant_lock(jti, exclusive)` (migration 49) share-locks a grant
+to verify it and locks it exclusively to revoke it. Before revoking UPDATE on
+another table, look for locking reads of it in the code and in invoker-rights
+functions.
 
 Create the role once, as a superuser:
 
