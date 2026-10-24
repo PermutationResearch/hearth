@@ -341,12 +341,16 @@ async fn dispatch<W: AsyncWrite + Unpin>(
                 .send(Err(protocol("invalid or expired permission decision")));
             return Ok(());
         }
-        write(
+        if let Err(error) = write(
             writer,
             json!({"jsonrpc":"2.0","id":id,"result":{"outcome":outcome}}),
             limits,
         )
-        .await?;
+        .await
+        {
+            let _ = command.reply.send(Err(error.clone()));
+            return Err(error);
+        }
         state.permissions.remove(&id);
         let _ = command.reply.send(Ok(Value::Null));
         return Ok(());
@@ -363,19 +367,27 @@ async fn dispatch<W: AsyncWrite + Unpin>(
         // Cancel is a notification; any already queued policy replies are invalidated first.
         state.cancelling = true;
         let permission_ids: Vec<_> = state.permissions.drain().map(|(id, _)| id).collect();
-        write(
+        if let Err(error) = write(
             writer,
             json!({"jsonrpc":"2.0","method":method,"params":command.params}),
             limits,
         )
-        .await?;
+        .await
+        {
+            let _ = command.reply.send(Err(error.clone()));
+            return Err(error);
+        }
         for id in permission_ids {
-            write(
+            if let Err(error) = write(
                 writer,
                 json!({"jsonrpc":"2.0","id":id,"result":{"outcome":{"outcome":"cancelled"}}}),
                 limits,
             )
-            .await?;
+            .await
+            {
+                let _ = command.reply.send(Err(error.clone()));
+                return Err(error);
+            }
         }
         let _ = command.reply.send(Ok(Value::Null));
         return Ok(());
@@ -389,12 +401,16 @@ async fn dispatch<W: AsyncWrite + Unpin>(
         .next
         .checked_add(1)
         .ok_or(Error::Limit("request IDs"))?;
-    write(
+    if let Err(error) = write(
         writer,
         json!({"jsonrpc":"2.0","id":id,"method":method,"params":command.params}),
         limits,
     )
-    .await?;
+    .await
+    {
+        let _ = command.reply.send(Err(error.clone()));
+        return Err(error);
+    }
     if command.kind == Kind::Prompt {
         state.prompt = true;
         state.cancelling = false;
