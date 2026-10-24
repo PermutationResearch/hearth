@@ -243,6 +243,11 @@ There are two kinds of red proof:
   run and caught.
   The todo tool's dropped state, one-line text and added count added five
   (`todo-*` and `console-progress-*`); all were run and caught.
+  The integration candidate (`integrate/2026-10-24`) remade three that
+  approval rules had moved (`console-sidebar-icons-distinct`,
+  `skills-manage-needs-a-team-admin`, `tasks-updates-run-unasked-in-ask`).
+  The sixty that patch a file it changes were run on it on 2026-10-24 and
+  caught ([evidence](verification/integrate-2026-10-24/README.md)).
 - **Recorded mutants whose text is gone.** Four of the 168 recorded mutants
   edit text that no longer exists, so they would stop at their own check if
   rerun: drift-check `check-skipped`, edit-hashes `change-not-journaled`,
