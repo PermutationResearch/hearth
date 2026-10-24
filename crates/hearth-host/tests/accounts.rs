@@ -995,7 +995,7 @@ fn legacy_root_principal_records_migrate_without_losing_identity_or_blocking_sto
 
         // Listing and direct reads share the locked on-disk migration.
         let machines = host.list().unwrap();
-        assert_eq!(machines, [original.clone()]);
+        assert_eq!(machines, std::slice::from_ref(&original));
         assert_eq!(host.show("alpha").unwrap(), original);
         let narrowed: serde_json::Value =
             serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();

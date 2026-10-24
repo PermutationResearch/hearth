@@ -232,10 +232,10 @@ impl Sys for RecoverySys {
         if !completed.success() {
             bail!("filesystem helper completion failed: {}", completed.stderr);
         }
-        if self.wrong_policy.get() {
-            if let Reply::Accounts(applied) = &mut reply {
-                applied.policy = "legacy".into();
-            }
+        if self.wrong_policy.get()
+            && let Reply::Accounts(applied) = &mut reply
+        {
+            applied.policy = "legacy".into();
         }
         Ok(reply)
     }

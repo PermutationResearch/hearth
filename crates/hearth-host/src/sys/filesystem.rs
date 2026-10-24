@@ -220,6 +220,7 @@ pub(super) fn execute(
     Ok(reply)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn unit_args(
     config: &FilesystemConfig,
     runtime: &[PathBuf],

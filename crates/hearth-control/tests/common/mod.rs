@@ -367,10 +367,10 @@ impl HostRpc for FakeRpc {
             }
             reply
         };
-        if request["op"] == "start" {
-            if let Some(reply) = self.start_reply.lock().unwrap().take() {
-                return reply.map_err(Error::Host);
-            }
+        if request["op"] == "start"
+            && let Some(reply) = self.start_reply.lock().unwrap().take()
+        {
+            return reply.map_err(Error::Host);
         }
         parse_reply(&reply)
     }

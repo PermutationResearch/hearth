@@ -103,6 +103,7 @@ fn validate_identity(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn write_identity(
     root: &Path,
     machine: &Machine,
