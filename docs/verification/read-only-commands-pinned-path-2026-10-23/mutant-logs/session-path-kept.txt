@@ -1,0 +1,27 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 32.65s
+     Running tests/thread_tools.rs (/home/cno.guest/hearth-target/release/deps/thread_tools-e3425f38a84840d2)
+
+running 1 test
+test a_read_that_runs_unasked_finds_only_the_systems_programs ... FAILED
+
+failures:
+
+---- a_read_that_runs_unasked_finds_only_the_systems_programs stdout ----
+
+thread 'a_read_that_runs_unasked_finds_only_the_systems_programs' (229415) panicked at crates/hearth-control/tests/thread_tools.rs:425:5:
+assertion `left == right` failed: {"created_at_unix":1792733143,"depth":0,"id":"f74836bc-a934-42cd-b902-249c39be2941","last_seq":10,"loop_id":null,"loop_iteration":null,"machine":"dev","machine_id":"dc171c6e-3c18-41a9-85fe-1df03d0b9a89","mode":"ask","model":"chat","parent_thread_id":null,"preamble":null,"predecessor_thread_id":null,"provider":"builtin","provider_binding":{"digest":"sha256:9a0425bed84e9ac5bf1215a69699b38b2f37c687adc268384545140f6a9f44a0","snapshot":{"descriptor":{"adapter_version":null,"artifact":{"kind":"embedded","version":"0.1.0"},"configuration_schema":"hearth-provider-config-v1:no-user-launch-configuration","deployment":{"state":"available"},"display_name":"Hearth","execution":"builtin","id":"builtin","last_successful_probe":null,"model_apis":["openai_responses","openai_chat_completions","anthropic_messages"],"platforms":[{"architecture":"aarch64","os":"linux"},{"architecture":"x86_64","os":"linux"}],"policy_profile_digest":"sha256:3b281264065758c273024df0fd5e184283538b7f43d4fbf5ddeefc78de1df2d5","protocol_version":null,"qualified_capabilities":["text_prompt","stream_text","tool_lifecycle","permission_requests","file_read","file_write","terminal","cancel","model_selection"],"vendor_version":null},"effective_capabilities":["text_prompt","stream_text","tool_lifecycle","permission_requests","file_read","file_write","terminal","cancel","model_selection"],"model_api":"openai_chat_completions","model_route":"chat","platform":{"architecture":"aarch64","os":"linux"},"policy":{"allowed":["text_prompt","stream_text","tool_lifecycle","permission_requests","file_read","file_write","terminal","cancel","load_session","native_checkpoint","model_selection","config_options"],"revision":"hearth-thread-policy-v1"},"registry_version":1,"version":1}},"requires_verify_review":false,"requires_workspace_migration":false,"routine_id":null,"routine_name":null,"started_by":"5a32b212-27d1-4e47-9960-cf2d5d9eb84e","state":"idle","team":"acme","team_id":"a37a951d-e035-4968-a1c7-4e69b64624ed","teammate_handle":null,"teammate_id":null,"title":"look around","token_budget":null,"tokens_used":0,"updated_at_unix":1792733143,"verify":null,"workdir":"/tmp/hearth-control-test-229414-2/work"}
+[Object {"call_id": String("r1"), "is_error": Bool(false), "output": String("exit 0\nstood-in \n"), "reconciliation_required": Bool(false), "state": String("done"), "tool": String("bash")}]
+["thread.created", "user.message", "turn.started", "context.request", "assistant.message", "tool.started", "tool.result", "context.request", "changes.snapshot", "turn.failed"]
+[Object {"error": String("the model call failed: provider rejected request: 400: {\"error\":{\"message\":\"scripted model: reply 1 expected the request to contain \\\"PATH=/run/current-system/sw/bin:/usr/bin:/bin\\\"\",\"type\":\"scripted_model_error\"}}")}]
+  left: String("idle")
+ right: "waiting_approval"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_read_that_runs_unasked_finds_only_the_systems_programs
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 32 filtered out; finished in 1.23s
+
+error: test failed, to rerun pass `-p hearth-control --test thread_tools`

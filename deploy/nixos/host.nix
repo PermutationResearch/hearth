@@ -18,7 +18,41 @@ let
     src = scriptsSrc;
     zfs = config.boot.zfs.package;
   };
+  # Native store paths, not an FHS environment or a view of the entire store.
+  guestfs = pkgs.libguestfs.override { python3 = pkgs.python3; qemu = pkgs.qemu_kvm; };
+  runner = pkgs.writeText "hearth-filesystem-runner.py" ''
+    import sys
+    sys.path.insert(0, "${guestfs}/${pkgs.python3.sitePackages}")
+    ${builtins.readFile (scriptsSrc + "/hearth-filesystem-helper.py")}
+  '';
+  runtime = pkgs.closureInfo {
+    rootPaths = [ pkgs.python3 guestfs pkgs.qemu_kvm ];
+  };
+  checkedWorker = pkgs.runCommand "hearth-static-filesystem-worker" {
+    nativeBuildInputs = [ pkgs.python3 ];
+  } ''
+    worker=${cfg.package}/bin/hearth-fs-worker
+    test -f "$worker" && test -x "$worker"
+    python3 - "$worker" <<'PY'
+    import os, struct, sys
+    with open(sys.argv[1], "rb") as worker:
+        header = worker.read(64)
+        if len(header) != 64 or header[:6] != b"\x7fELF\x02\x01":
+            raise SystemExit("hearth-fs-worker must be a static 64-bit little-endian ELF")
+        offset = struct.unpack_from("<Q", header, 32)[0]
+        size, count = struct.unpack_from("<HH", header, 54)
+        if size < 56 or not 1 <= count <= 4096 or offset + size * count > os.fstat(worker.fileno()).st_size:
+            raise SystemExit("invalid hearth-fs-worker program headers")
+        for index in range(count):
+            worker.seek(offset + index * size)
+            if struct.unpack("<I", worker.read(4))[0] == 3:
+                raise SystemExit("hearth-fs-worker must not use a host dynamic interpreter")
+    PY
+    mkdir -p "$out/bin"
+    cp "$worker" "$out/bin/hearth-fs-worker"
+  '';
   env = {
+    PATH = lib.makeBinPath [ config.boot.zfs.package pkgs.iproute2 pkgs.nftables pkgs.openssh pkgs.util-linux pkgs.coreutils ];
     HEARTH_ROOT = cfg.stateDir;
     HEARTH_POOL = cfg.pool;
     HEARTH_FIRECRACKER = "${cfg.firecracker}/bin/firecracker";
@@ -29,11 +63,16 @@ let
     HEARTH_JAIL_CGROUP_PARENT = "hearth.slice";
     HEARTH_JAIL_MEMORY_OVERHEAD_MIB = toString cfg.jail.memoryOverheadMiB;
     HEARTH_JAIL_PIDS_MAX = toString cfg.jail.pidsMax;
-  }
-  // lib.optionalAttrs (cfg.filesystem != null) {
-    HEARTH_FILESYSTEM_WORKER = cfg.filesystem.worker;
-    HEARTH_FILESYSTEM_RUNNER = cfg.filesystem.runner;
-    HEARTH_FILESYSTEM_APPLIANCE = cfg.filesystem.appliance;
+    HEARTH_FILESYSTEM_SYSTEMD_RUN = "${config.systemd.package}/bin/systemd-run";
+    HEARTH_FILESYSTEM_SYSTEMCTL = "${config.systemd.package}/bin/systemctl";
+    HEARTH_FILESYSTEM_PYTHON = "${pkgs.python3}/bin/python3";
+    HEARTH_FILESYSTEM_HYPERVISOR = "${pkgs.qemu_kvm}/bin/qemu-system-${pkgs.stdenv.hostPlatform.qemuArch}";
+    HEARTH_FILESYSTEM_MKNOD = "${pkgs.coreutils}/bin/mknod";
+    HEARTH_FILESYSTEM_KILL = "${pkgs.coreutils}/bin/kill";
+    HEARTH_FILESYSTEM_RUNTIME = "${runtime}/store-paths";
+    HEARTH_FILESYSTEM_WORKER = "${checkedWorker}/bin/hearth-fs-worker";
+    HEARTH_FILESYSTEM_RUNNER = toString runner;
+    HEARTH_FILESYSTEM_APPLIANCE = if cfg.filesystem.appliance == null then "" else toString cfg.filesystem.appliance;
     HEARTH_FILESYSTEM_UID = toString cfg.filesystem.uid;
     HEARTH_FILESYSTEM_GID = toString cfg.filesystem.gid;
   };
@@ -58,7 +97,7 @@ in
     enable = mkEnableOption "a Hearth host";
     package = mkOption {
       type = types.package;
-      description = "The Hearth binaries; `bin/hearth-host` is used.";
+      description = "The Hearth binaries: bin/hearth-host and a static 64-bit little-endian ELF bin/hearth-fs-worker are required.";
     };
     pool = mkOption {
       type = types.str;
@@ -99,21 +138,22 @@ in
       };
     };
     filesystem = mkOption {
-      type = types.nullOr (
-        types.submodule {
+      type = types.submodule {
           options = {
-            worker = mkOption { type = types.str; };
-            runner = mkOption { type = types.str; };
-            appliance = mkOption { type = types.str; };
-            uid = mkOption { type = types.ints.between 65536 4294900000; };
-            gid = mkOption { type = types.ints.between 65536 4294900000; };
+            appliance = mkOption {
+              type = types.nullOr types.package;
+              default = null;
+              description = "Pinned fixed libguestfs appliance with regular kernel/initrd/root files for this host architecture; mandatory. nixpkgs.libguestfs-appliance supports x86_64 only.";
+            };
+            uid = mkOption { type = types.ints.between 65536 4294900000; default = 800000; };
+            gid = mkOption { type = types.ints.between 65536 4294900000; default = 800000; };
           };
-        }
-      );
-      default = null;
+        };
+      default = { };
       description = ''
-        The libguestfs filesystem appliance (see `hearth-host --help`). Without
-        it, image import, disk growth and account writes refuse to run.
+        Mandatory separate-kernel filesystem runtime. Python/libguestfs/QEMU and
+        their read-only store closure are supplied natively; provide a pinned
+        fixed appliance and a package containing the static trusted worker.
       '';
     };
     controlPlaneKeys = mkOption {
@@ -161,6 +201,19 @@ in
   config = mkIf cfg.enable {
     assertions = [
       {
+        assertion = cfg.filesystem.appliance != null;
+        message = "services.hearth.host: filesystem.appliance must name a pinned fixed libguestfs appliance for this host architecture; no runnable default or host-parser fallback exists.";
+      }
+      {
+        assertion = lib.versionAtLeast config.systemd.package.version "257";
+        message = "services.hearth.host: filesystem isolation requires systemd 257+ and working PrivatePIDs; no sandbox downgrade is supported.";
+      }
+      {
+        assertion = (cfg.filesystem.uid < cfg.jail.uidBase || cfg.filesystem.uid > cfg.jail.uidBase + 65535)
+          && (cfg.filesystem.gid < cfg.jail.gidBase || cfg.filesystem.gid > cfg.jail.gidBase + 65535);
+        message = "services.hearth.host: filesystem UID/GID must not overlap VMM identities.";
+      }
+      {
         assertion = config.networking.hostId != null;
         message = "services.hearth.host: ZFS needs networking.hostId.";
       }
@@ -191,6 +244,7 @@ in
       config.boot.zfs.package
       scripts
     ];
+    environment.etc."hearth/host.env".text = envFile.text;
 
     # Root-owned and not writable by anyone else, as the jailer requires.
     systemd.tmpfiles.rules = [

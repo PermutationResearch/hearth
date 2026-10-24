@@ -241,12 +241,24 @@ async fn receipt_status_reads_only_retained_pending_settled_or_recovered_evidenc
         .await
         .unwrap();
     assert_eq!(f.accounting.finalization(&r).await.unwrap(), Some(settled));
-    let pending = f.reserve(&scope, 60).await;
+    let pending = admitted(
+        f.accounting
+            .reserve(&scope, Uuid::new_v4(), 60, Duration::from_secs(1))
+            .await
+            .unwrap(),
+    );
     let other = GatewayAccounting::new(f.db.pool.clone(), "replacement-control").unwrap();
     assert!(
         other.finalization(&pending).await.is_err(),
         "another owner cannot inspect a receipt as its own"
     );
+    assert_eq!(
+        other.recover().await.unwrap(),
+        0,
+        "a live owner's pending work is not another instance's to recover"
+    );
+    // Its idle deadline ends it whoever recovers; its owner then reads that.
+    tokio::time::sleep(Duration::from_millis(1_100)).await;
     assert_eq!(other.recover().await.unwrap(), 1);
     let recovered = f
         .accounting

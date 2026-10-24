@@ -37,9 +37,12 @@ class Appliance:
 
 
 class ControllerTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(unittest.mock.patch.dict("os.environ"))
+
     def apply(self, req, appliance=None):
         guest = appliance or Appliance()
-        result = helper.apply(req, lambda **_: guest)
+        result = helper.apply(req, lambda **_: guest, "/nix/store/fixture-qemu/bin/qemu-system-x86_64")
         return guest, result
 
     def test_grow_uses_kvm_raw_drive_no_network_and_appliance_fsck(self):
@@ -48,6 +51,7 @@ class ControllerTests(unittest.TestCase):
             ("set_backend", ("direct",), {}),
             ("set_backend_settings", (["force_kvm"],), {}),
             ("set_path", ("/appliance",), {}),
+            ("set_hv", ("/nix/store/fixture-qemu/bin/qemu-system-x86_64",), {}),
             ("set_network", (False,), {}),
             ("add_drive_opts", ("/dev/hearth-disk",), {"format": "raw", "readonly": False, "protocol": "file"}),
             ("e2fsck", ("/dev/sda",), {"correct": True}),
@@ -92,12 +96,13 @@ class ControllerTests(unittest.TestCase):
             self.assertFalse("LIBGUESTFS_DEBUG" in os.environ, "ambient debug setting survived")
             self.assertFalse("LD_PRELOAD" in os.environ, "ambient loader setting survived")
             self.assertEqual("force_kvm", os.environ["LIBGUESTFS_BACKEND_SETTINGS"])
+            self.assertTrue(os.environ["PATH"].startswith("/nix/store/fixture-qemu/bin:"))
 
     def test_wrong_worker_identity_is_failure_and_handle_is_closed(self):
         guest = Appliance()
         guest.output = json.dumps({"version": 1, "token": "b" * 32, "result": {"status": "done"}})
         with self.assertRaises(ValueError):
-            helper.apply(request("personalize"), lambda **_: guest)
+            helper.apply(request("personalize"), lambda **_: guest, "/usr/bin/qemu-system-x86_64")
         self.assertTrue(guest.closed)
         self.assertNotIn("shutdown", [entry[0] for entry in guest.calls])
 
@@ -123,13 +128,31 @@ class ControllerTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     helper.read_request(path)
 
+    def test_account_policy_inputs_cannot_fall_back_to_the_legacy_shape(self):
+        operations = [
+            request("personalize", machine={}, os="ubuntu", operator="fixed-key",
+                    machine_id="fixture", private_key="private", public_key="public"),
+            request("accounts", machine="fixture", os="ubuntu", operator="fixed-key", accounts=[]),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "request.json"
+            for req in operations:
+                path.write_text(json.dumps(req))
+                self.assertEqual(helper.read_request(path), req)
+                for field in ["os", "operator"]:
+                    legacy = {**req, "operation": {k: v for k, v in req["operation"].items() if k != field}}
+                    path.write_text(json.dumps(legacy))
+                    with self.subTest(action=req["operation"]["action"], missing=field):
+                        with self.assertRaises(ValueError):
+                            helper.read_request(path)
+
     def test_library_failure_emits_no_success_and_closes_handle(self):
         guest = Appliance()
         def fail():
             raise RuntimeError("private diagnostic must not escape")
         guest.launch = fail
         with self.assertRaises(RuntimeError):
-            helper.apply(request("grow"), lambda **_: guest)
+            helper.apply(request("grow"), lambda **_: guest, "/usr/bin/qemu-system-x86_64")
         self.assertTrue(guest.closed)
 
 

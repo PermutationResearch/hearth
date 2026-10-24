@@ -18,9 +18,9 @@ const me: Me = {
 };
 
 const accounts: MachineAccount[] = [
-  { email: "alice@example.test", display_name: "Alice", login: "alice", uid: 2000, sudo: true, status: "active" },
-  { email: "bob@example.test", display_name: null, login: "bob", uid: 2001, sudo: false, status: "next_start" },
-  { email: "carol@example.test", display_name: null, login: "carol", uid: 2002, sudo: false, status: "locked" },
+  { email: "alice@example.test", display_name: "Alice", login: "alice", uid: 2000, status: "reprovision_required" },
+  { email: "bob@example.test", display_name: null, login: "bob", uid: 2001, status: "next_start" },
+  { email: "carol@example.test", display_name: null, login: "carol", uid: 2002, status: "locked" },
 ];
 
 const machine = (
@@ -50,8 +50,9 @@ const machine = (
 let requests: { method: string; url: string; body?: unknown }[];
 
 /** Serve the routes the detail page reads; record every request. */
-function serve(m: Machine) {
+function serve(m: Machine, reprovision: () => Promise<string | undefined> = async () => undefined) {
   requests = [];
+  let roster = accounts.map((a) => ({ ...a }));
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const method = init.method ?? "GET";
     requests.push({ method, url, body: init.body ? JSON.parse(String(init.body)) : undefined });
@@ -61,8 +62,14 @@ function serve(m: Machine) {
     if (url === "/api/v1/teams/acme/machines/dev" && method === "GET") return ok(m);
     if (url === "/api/v1/teams/acme/machines/dev" && method === "DELETE") return new Response(null, { status: 204 });
     if (url === "/api/v1/teams/acme/machines") return ok([]);
-    if (url === "/api/v1/teams/acme/machines/dev/accounts") return ok(accounts);
-    if (url === "/api/v1/teams/acme/machines/dev/accounts/bob" && method === "PATCH") return ok({ ...accounts[1], sudo: true });
+    if (url === "/api/v1/teams/acme/machines/dev/accounts") return ok(roster);
+    if (url === "/api/v1/teams/acme/machines/dev/accounts/reprovision" && method === "POST") {
+      const error = await reprovision();
+      if (error) return ok({ error }, 409);
+      m = { ...m, state: "running" };
+      roster = roster.map((a) => a.status === "locked" ? a : { ...a, status: "active" });
+      return ok(m);
+    }
     return ok({ error: `no fake for ${method} ${url}` }, 404);
   });
 }
@@ -98,6 +105,7 @@ describe("machine detail", () => {
     ["grant", "active", "locks_at_next_start"],
     ["membership", "active", "locks_at_next_start"],
     ["start", "next_start", "active"],
+    ["start", "reprovision_required", "reprovision_required"],
   ] as const)("refreshes account eligibility after %s changes", async (operation, initial, result) => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const base = "/api/v1/teams/acme/machines/dev";
@@ -132,11 +140,14 @@ describe("machine detail", () => {
       <Change />
     </MemoryRouter></QueryClientProvider>);
     const panel = await screen.findByRole("region", { name: "Accounts" });
-    await within(panel).findByRole("checkbox");
+    await within(panel).findByRole("row", { name: /bob/ });
     await userEvent.setup().click(screen.getByRole("button", { name: "Apply change" }));
     await waitFor(() => expect(client.getQueryData<MachineAccount[]>(keys.accounts("acme", "dev"))?.[0].status).toBe(result));
     if (result === "locks_at_next_start") {
-      await waitFor(() => expect(within(panel).queryByRole("checkbox")).toBeNull());
+      await within(panel).findByText("locked at next start");
+    }
+    if (result === "reprovision_required") {
+      expect(within(panel).getByText("re-provision required (quarantined)")).toBeTruthy();
     }
   });
 
@@ -208,33 +219,80 @@ describe("machine detail", () => {
     expect(document.activeElement).toBe(screen.getByLabelText("New machine name"));
   });
 
-  it("lets the owner, and only the owner, grant sudo; changes apply at the next start", async () => {
+  it("lets an owner explicitly re-provision a stopped machine, then refreshes accounts and machine state", async () => {
     serve(machine("owner"));
     const user = userEvent.setup();
     show("/machines/acme/dev");
     const section = await screen.findByRole("region", { name: "Accounts" });
-    await waitFor(() => expect(section.textContent).toContain("bob"));
-    expect(section.textContent).toContain("next starts");
+    await within(section).findByText("re-provision required (quarantined)");
+    expect(section.textContent).toContain("starts the stopped machine");
     expect(section.textContent).toContain("created at next start");
     expect(section.textContent).toContain("locked, home kept");
-    expect(screen.queryByRole("checkbox", { name: /carol/ }), "a locked account has no sudo to change").toBeNull();
-    await user.click(screen.getByRole("checkbox", { name: /bob/ }));
-    await waitFor(() =>
-      expect(requests.find((r) => r.method === "PATCH")).toEqual({
-        method: "PATCH",
-        url: "/api/v1/teams/acme/machines/dev/accounts/bob",
-        body: { sudo: true },
-      }),
-    );
+    expect(within(section).queryByRole("checkbox")).toBeNull();
+    expect(requests.some((r) => r.method === "POST")).toBe(false);
+    await user.click(within(section).getByRole("button", { name: "Re-provision accounts and start" }));
+    await waitFor(() => expect(requests.filter((r) => r.method === "POST")).toEqual([{
+      method: "POST",
+      url: "/api/v1/teams/acme/machines/dev/accounts/reprovision",
+      body: undefined,
+    }]));
+    await waitFor(() => expect(within(section).getByRole("row", { name: /alice/ }).textContent).toContain("active"));
+    await waitFor(() => expect(screen.getByRole("status", { name: "Machine state" }).textContent).toContain("Running"));
+    expect(within(section).queryByText("re-provision required (quarantined)")).toBeNull();
+    expect((within(section).getByRole("button") as HTMLButtonElement).disabled).toBe(true);
+    const refreshed = requests.slice(requests.findIndex((r) => r.method === "POST") + 1);
+    for (const url of ["/api/v1/teams/acme/machines/dev", "/api/v1/teams/acme/machines/dev/accounts"]) {
+      expect(refreshed.some((r) => r.method === "GET" && r.url === url), url).toBe(true);
+    }
   });
 
-  it("shows an editor who has sudo without letting them change it", async () => {
-    serve(machine("editor"));
+  it.each(["editor", "viewer", null] as const)("shows quarantine without a re-provision action to %s", async (role) => {
+    serve(machine(role, "stopped", true));
     show("/machines/acme/dev");
     const section = await screen.findByRole("region", { name: "Accounts" });
-    await waitFor(() => expect(section.textContent).toContain("alice"));
-    expect(screen.queryByRole("checkbox")).toBeNull();
-    expect(section.textContent).toContain("The owner grants sudo.");
+    await within(section).findByText("re-provision required (quarantined)");
+    expect(within(section).queryByRole("button")).toBeNull();
+    expect(within(section).queryByRole("checkbox")).toBeNull();
+    expect(requests.some((r) => r.method !== "GET")).toBe(false);
+  });
+
+  it.each(["running", "creating"] as const)("never stops a %s machine to re-provision accounts", async (state) => {
+    serve(machine("owner", state));
+    const user = userEvent.setup();
+    show("/machines/acme/dev");
+    const button = await screen.findByRole("button", { name: "Re-provision accounts and start" });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    await user.click(button);
+    expect(requests.some((r) => r.method === "POST")).toBe(false);
+  });
+
+  it("disables re-provisioning while pending and leaves quarantine visible until success", async () => {
+    let finish!: (error?: string) => void;
+    const pending = new Promise<string | undefined>((resolve) => { finish = resolve; });
+    serve(machine("owner"), () => pending);
+    const user = userEvent.setup();
+    show("/machines/acme/dev");
+    await screen.findByText("re-provision required (quarantined)");
+    await user.click(screen.getByRole("button", { name: "Re-provision accounts and start" }));
+    const button = await screen.findByRole("button", { name: "Re-provisioning accounts…" });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("re-provision required (quarantined)")).toBeTruthy();
+    await user.click(button);
+    await waitFor(() => expect(requests.filter((r) => r.method === "POST")).toHaveLength(1));
+    finish();
+    await waitFor(() => expect(screen.queryByText("re-provision required (quarantined)")).toBeNull());
+  });
+
+  it("shows a failed re-provision receipt without clearing quarantine or starting the machine", async () => {
+    serve(machine("owner"), async () => "Unprivileged account receipt missing; quarantine retained");
+    const user = userEvent.setup();
+    show("/machines/acme/dev");
+    await screen.findByText("re-provision required (quarantined)");
+    await user.click(screen.getByRole("button", { name: "Re-provision accounts and start" }));
+    await screen.findByText(/Unprivileged account receipt missing/);
+    expect(screen.getByText("re-provision required (quarantined)")).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Machine state" }).textContent).toContain("Stopped");
+    await waitFor(() => expect((screen.getByRole("button", { name: "Re-provision accounts and start" }) as HTMLButtonElement).disabled).toBe(false));
   });
 
   it("tells people they log in as themselves, and opens VS Code in their home", async () => {

@@ -191,6 +191,11 @@ pub struct ModelError {
     pub retryable: bool,
     /// How long the provider asked to wait (`Retry-After`).
     pub server_delay: Option<Duration>,
+    /// Whether dispatch was accepted or its outcome is still uncertain.
+    pub boundary: hearth_agent_transport::BoundaryOutcome,
+    /// Measurements received with a reply whose text cannot be used. Boxed so
+    /// that `Result<_, ModelError>` stays small (clippy `result_large_err`).
+    pub usage: Option<Box<Usage>>,
 }
 
 impl ModelError {
@@ -203,6 +208,8 @@ impl ModelError {
             retryable: policy.may_retry(error.boundary),
             server_delay: error.server_delay,
             message: error.message,
+            boundary: error.boundary,
+            usage: None,
         }
     }
 
@@ -211,6 +218,8 @@ impl ModelError {
             message: message.into(),
             retryable: false,
             server_delay: None,
+            boundary: hearth_agent_transport::BoundaryOutcome::Ambiguous,
+            usage: None,
         }
     }
 }
@@ -403,14 +412,15 @@ impl Model {
     /// One model call: `system`, then `user`, streaming the reply's text to
     /// `on_delta` as it arrives. A call is never retried here: the caller
     /// records each attempt in the ledger. A reply the provider interrupted
-    /// or filtered is an error: its text is not a whole answer.
+    /// or filtered is an error: its text is not a whole answer, but its
+    /// measured usage and re-dispatch boundary remain available to accounting.
     pub async fn complete(
         &self,
         system: &str,
         user: &str,
         idempotency_key: &str,
         on_delta: &mut (dyn FnMut(&str) + Send),
-    ) -> std::result::Result<Reply, String> {
+    ) -> std::result::Result<Reply, ModelError> {
         let reply = self
             .converse(
                 vec![
@@ -421,17 +431,20 @@ impl Model {
                 idempotency_key,
                 on_delta,
             )
-            .await
-            .map_err(|e| e.message)?;
-        match &reply.stop {
+            .await?;
+        let message = match &reply.stop {
             Some(hearth_agent_transport::OutputStop::Interrupted(reason)) => {
-                Err(format!("the provider interrupted the reply ({reason})"))
+                format!("the provider interrupted the reply ({reason})")
             }
             Some(hearth_agent_transport::OutputStop::Filtered) => {
-                Err("the provider's content filter withheld part of the reply".into())
+                "the provider's content filter withheld part of the reply".into()
             }
-            None => Ok(reply),
-        }
+            None => return Ok(reply),
+        };
+        Err(ModelError {
+            usage: Some(Box::new(reply.usage)),
+            ..ModelError::fatal(message)
+        })
     }
 
     /// One model call over a whole conversation, with tools on offer. Its

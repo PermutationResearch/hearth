@@ -108,6 +108,62 @@ async fn a_run_records_what_it_changed() {
 }
 
 #[tokio::test]
+async fn automatic_snapshots_do_not_execute_repository_programs() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let w = world(
+        vec![
+            Reply::tool("read", "read_file", json!({"path":"README.md"})),
+            Reply::text("read the file"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let repo = repo(&w);
+    let marker = w.sshd.work().join("snapshot-program-ran");
+    let hook = w.sshd.work().join("snapshot-program");
+    std::fs::write(
+        &hook,
+        format!(
+            "#!/bin/sh\nprintf ran >> {}\ncat\n",
+            hearth_control::sshexec::quote(marker.to_str().unwrap())
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let command = hook.to_str().unwrap();
+    for setting in [
+        "core.fsmonitor",
+        "filter.fixture.clean",
+        "diff.fixture.textconv",
+    ] {
+        git(&repo, &["config", setting, command]);
+    }
+    std::fs::write(
+        repo.join(".gitattributes"),
+        "README.md filter=fixture diff=fixture\n",
+    )
+    .unwrap();
+    std::fs::write(repo.join("README.md"), "hello\nlater\n").unwrap();
+    let id = w
+        .start(
+            "read the file",
+            json!({"mode":"ask","workdir":repo.display().to_string()}),
+        )
+        .await;
+    assert_eq!(w.settled(&id).await["state"], "idle");
+    assert!(
+        !marker.exists(),
+        "read-only snapshots must not execute project programs"
+    );
+    let shots = snapshots(&w, &id).await;
+    assert!(
+        shots[0].2["diff"].as_str().unwrap().contains("+later"),
+        "{shots:?}"
+    );
+}
+
+#[tokio::test]
 async fn no_machine_no_snapshot_and_outside_a_repository_it_says_so() {
     let w = world(
         vec![

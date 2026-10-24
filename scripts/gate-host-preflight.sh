@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Read-only check of a host for the real-stack gate (docs/operations/real-stack-host.md):
+# Generic x86_64 capability preflight, NOT physical NixOS qualification:
 # x86_64, KVM, systemd 257+ with PrivatePIDs=, cgroup v2 delegation, ZFS, the
-# FHS tool paths hearth-host requires, capacity and a free reserved ID range.
+# configured executable paths, capacity and a free reserved ID range.
 #
 #   sudo bash gate-host-preflight.sh [--id-base N]
 #
@@ -19,6 +19,14 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ "$(id -u)" = 0 ] || { echo "run as root (sudo): KVM, cgroup and unit checks need it" >&2; exit 2; }
+echo "Scope: generic x86_64 capability checks only; exit zero is NOT physical NixOS or released-stack qualification."
+echo "Use the generated /etc/hearth/host.env settings for NixOS runtime paths; no FHS links are required."
+SYSTEMD_RUN=${HEARTH_FILESYSTEM_SYSTEMD_RUN:-/usr/bin/systemd-run}
+SYSTEMCTL=${HEARTH_FILESYSTEM_SYSTEMCTL:-/usr/bin/systemctl}
+PYTHON=${HEARTH_FILESYSTEM_PYTHON:-/usr/bin/python3}
+MKNOD=${HEARTH_FILESYSTEM_MKNOD:-/usr/bin/mknod}
+KILL=${HEARTH_FILESYSTEM_KILL:-/usr/bin/kill}
+HYPERVISOR=${HEARTH_FILESYSTEM_HYPERVISOR:-/usr/bin/qemu-system-x86_64}
 
 fails=0 warns=0
 pass() { printf 'PASS  %s\n' "$*"; }
@@ -28,10 +36,10 @@ have() { command -v "$1" >/dev/null 2>&1; }
 
 # Architecture and virtualization.
 arch=$(uname -m)
-if [ "$arch" = x86_64 ]; then pass "architecture x86_64"; else fail "architecture is $arch, the gate needs x86_64"; fi
+if [ "$arch" = x86_64 ]; then pass "architecture x86_64 (this preflight's scope only)"; else fail "architecture is $arch, this generic preflight supports x86_64 only"; fi
 if grep -qwE 'vmx|svm' /proc/cpuinfo; then pass "CPU virtualization flags (vmx/svm)"; else fail "no vmx/svm flag: hardware virtualization is off or not passed through"; fi
 if [ -c /dev/kvm ]; then
-  if python3 - <<'PY'
+  if "$PYTHON" - <<'PY'
 import fcntl, os
 fd = os.open("/dev/kvm", os.O_RDWR)
 version = fcntl.ioctl(fd, 0xAE00)  # KVM_GET_API_VERSION
@@ -43,14 +51,15 @@ else
 fi
 virt=$(systemd-detect-virt 2>/dev/null || true)
 case "$virt" in
-  none|"") pass "bare metal (systemd-detect-virt: none)" ;;
-  *) warn "running under $virt: nested KVM works but guest I/O is slower; record it with the results" ;;
+  none) pass "no virtualization reported (not independent proof of physical hardware)" ;;
+  "") warn "virtualization identity unavailable; physical-host status unknown" ;;
+  *) warn "running under $virt: nested/virtual capability evidence cannot qualify a physical NixOS host" ;;
 esac
 
 # systemd and cgroup v2.
-sd=$(systemctl --version 2>/dev/null | awk 'NR == 1 { print $2 }')
+sd=$("$SYSTEMCTL" --version 2>/dev/null | awk 'NR == 1 { print $2 }')
 if [[ "$sd" =~ ^[0-9]+$ ]] && [ "$sd" -ge 257 ]; then pass "systemd $sd (257+ has PrivatePIDs=)"; else fail "systemd ${sd:-unknown}: PrivatePIDs= needs 257 or later"; fi
-if systemd-run --quiet --wait --collect --property=PrivatePIDs=yes /bin/true 2>/dev/null; then
+if "$SYSTEMD_RUN" --quiet --wait --collect --property=PrivatePIDs=yes "$(dirname "$MKNOD")/true" 2>/dev/null; then
   pass "a transient unit with PrivatePIDs=yes runs"
 else
   fail "systemd-run --property=PrivatePIDs=yes failed (the filesystem appliance cannot start)"
@@ -61,10 +70,10 @@ for c in memory pids; do
   if grep -qw "$c" /sys/fs/cgroup/system.slice/cgroup.subtree_control 2>/dev/null; then pass "system.slice delegates $c"; else fail "system.slice does not delegate $c (the appliance needs it)"; fi
 done
 
-# The fixed paths hearth-host runs, canonicalized, must be root-owned and not
+# The configured paths hearth-host runs, canonicalized, must be root-owned and not
 # group/world-writable all the way up (as sys/filesystem.rs checks).
 trusted() {
-  python3 - "$1" <<'PY'
+  "$PYTHON" - "$1" <<'PY'
 import os, stat, sys
 path = os.path.realpath(sys.argv[1])
 if not os.path.isfile(path):
@@ -73,12 +82,16 @@ current = "/"
 for part in [p for p in path.split("/") if p]:
     current = os.path.join(current, part)
     st = os.lstat(current)
-    if stat.S_ISLNK(st.st_mode) or st.st_uid != 0 or st.st_mode & 0o022:
+    sticky_store = current == "/nix/store" and stat.S_ISDIR(st.st_mode) and st.st_mode & 0o1002 == 0o1000
+    if stat.S_ISLNK(st.st_mode) or st.st_uid != 0 or (st.st_mode & 0o022 and not sticky_store):
         sys.exit(1)
 PY
 }
-for bin in /usr/bin/systemd-run /usr/bin/systemctl /usr/bin/python3 /usr/bin/mknod /usr/bin/kill; do
-  if [ -e "$bin" ] && trusted "$bin"; then pass "$bin present with trusted ancestry"; else fail "$bin missing or not root-owned all the way up (NixOS needs these links)"; fi
+for bin in "$SYSTEMD_RUN" "$SYSTEMCTL" "$PYTHON" "$MKNOD" "$KILL" "$HYPERVISOR"; do
+  if [ -e "$bin" ] && trusted "$bin"; then pass "$bin present with trusted ancestry"; else fail "$bin missing or not root-owned all the way up (configure pinned paths, not compatibility links)"; fi
+done
+for artifact in "${HEARTH_FILESYSTEM_RUNTIME:-/etc/hearth/filesystem-runtime}" "${HEARTH_FILESYSTEM_WORKER:-/usr/libexec/hearth-fs-worker}"; do
+  if [ -f "$artifact" ] && trusted "$artifact"; then pass "filesystem artifact $artifact present"; else fail "mandatory filesystem artifact $artifact unavailable"; fi
 done
 
 # ZFS and the tools the host and the smoke call.
@@ -110,7 +123,7 @@ if [ "$cpus" -ge 4 ]; then pass "$cpus CPUs"; else warn "$cpus CPUs (4 recommend
 
 # A free numeric range for the filesystem helper and jail slots: none of
 # ID_BASE..ID_BASE+65537 may belong to an account, group or subordinate range.
-if python3 - "$ID_BASE" <<'PY'
+if "$PYTHON" - "$ID_BASE" <<'PY'
 import sys
 base = int(sys.argv[1]); end = base + 65537
 if base < 65536:
@@ -140,4 +153,5 @@ done
 . /etc/os-release 2>/dev/null && pass "OS: ${PRETTY_NAME:-unknown}"
 echo "---"
 echo "summary: $fails failed, $warns warnings"
+echo "Qualification: NOT ESTABLISHED. No appliance, VM lifecycle, persistence, crash/reboot recovery or physical NixOS acceptance was exercised."
 [ "$fails" = 0 ]

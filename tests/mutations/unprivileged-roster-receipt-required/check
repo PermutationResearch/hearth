@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Explicit prepared Linux/Postgres only; never starts or syncs a VM.
+set -uo pipefail
+[ "$(uname -s)" = Linux ] || { echo "check: Linux required" >&2; exit 3; }
+[ -n "${HEARTH_TEST_DATABASE_URL:-}" ] || { echo "check: test database required" >&2; exit 3; }
+out=$(cargo test --locked --offline -p hearth-control --test people_accounts -- --exact missing_wrong_partial_duplicate_and_uncertain_receipts_never_release_quarantine --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

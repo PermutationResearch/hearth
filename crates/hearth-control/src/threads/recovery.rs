@@ -2,9 +2,11 @@
 use super::*;
 
 impl Threads {
-    /// Take over runs whose lease expired (their process stopped), mark the
-    /// model calls they left unfinished `abandoned`, and carry each run on
-    /// from its journal. Called on start and then periodically. Returns how
+    /// Take over runs whose lease expired. Expiry fences ownership; it does
+    /// not prove the original process or its upstream operation stopped. Mark the
+    /// model calls they left unfinished `abandoned`, and stop uncertain model
+    /// operations rather than reissuing them. Other runs resume from their
+    /// journal. Called on start and then periodically. Returns how
     /// many runs were taken over.
     pub async fn recover(&self) -> Result<usize> {
         // Background compaction holds no lease: its stopped calls are
@@ -31,7 +33,7 @@ impl Threads {
             let abandoned = tx
                 .query(
                     "UPDATE model_calls SET outcome = 'abandoned', finished_at = clock_timestamp(),
-                        error = 'the control plane stopped during the call'
+                        error = 'the run lease expired while the model outcome was unknown'
                   WHERE thread_id = $1 AND outcome IS NULL AND owner <> $2
                     AND strpos(owner, $3) = 0
                   RETURNING id, purpose",
@@ -40,6 +42,15 @@ impl Threads {
                 .await?;
             let mut published = Vec::new();
             for call in abandoned {
+                let purpose: String = call.get("purpose");
+                if matches!(purpose.as_str(), "turn" | "compress") {
+                    published.push(insert_event(
+                        &tx, id, &Principal::System, "model.uncertain",
+                        json!({"model_call": call.get::<_, i64>("id"),
+                            "reconciliation_required": true,
+                            "reason": "the previous model operation was interrupted; it was not reissued"}),
+                    ).await?);
+                }
                 if call.get::<_, String>("purpose") == "compress" {
                     published.push(insert_event(
                         &tx, id, &Principal::System, "context.compaction",
@@ -47,7 +58,7 @@ impl Threads {
                             "state":"failed", "scope":"memory_part",
                             "model_call":call.get::<_, i64>("id"),
                             "reason":"control_plane_restart", "outcome":"abandoned",
-                            "error":"The control plane stopped during summarization; the previous model outcome is unknown."
+                            "error":"Ownership expired during summarization; the previous model outcome is unknown."
                         }),
                     ).await?);
                 }
@@ -59,7 +70,7 @@ impl Threads {
                         id,
                         &Principal::System,
                         "turn.resumed",
-                        json!({"reason":"the control plane that ran this turn stopped"}),
+                        json!({"reason":"the previous run lease expired"}),
                     )
                     .await?,
                 );

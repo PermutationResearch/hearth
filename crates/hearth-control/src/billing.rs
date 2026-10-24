@@ -168,7 +168,7 @@ pub async fn meter(client: &impl GenericClient, team: Uuid, month: Month) -> Res
             &format!(
                 "SELECT count(*), coalesce(sum(cost_micros), 0)::bigint,
                         count(*) FILTER (WHERE coalesce(cost_micros, 0) = 0)
-                   FROM model_calls
+                   FROM model_calls_accounted
                   WHERE team_id = $1 AND outcome IS NOT NULL
                     AND finished_at >= {start} AND finished_at < {end}"
             ),

@@ -1,0 +1,15 @@
+diff --git a/crates/hearth-control/src/tools.rs b/crates/hearth-control/src/tools.rs
+index 85b1991..c2df415 100644
+--- a/crates/hearth-control/src/tools.rs
++++ b/crates/hearth-control/src/tools.rs
+@@ -873,7 +873,9 @@ pub fn decide<'r>(spec: &Spec, mode: &str, arguments: &Value, rules: &'r [Rule])
+     if let Some(rule) = approval_rules::first(rules, RuleDecision::Deny, spec.name, arguments) {
+         return Admission::Refuse(rule);
+     }
+-    if let Some(rule) = approval_rules::first(rules, RuleDecision::Ask, spec.name, arguments) {
++    if mode != "auto"
++        && let Some(rule) = approval_rules::first(rules, RuleDecision::Ask, spec.name, arguments)
++    {
+         return Admission::Wait(Some(rule));
+     }
+     if spec.class == Class::Outside {

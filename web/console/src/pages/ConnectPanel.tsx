@@ -11,7 +11,7 @@ export function ConnectPanel({ team, name }: { team: string; name: string }) {
       <h2 id="connect">Connect</h2>
       <p>
         With the Hearth CLI signed in to this control plane. You log in as{" "}
-        {login ? <code>{login}</code> : "yourself"}, not root; root is through sudo when the machine's owner grants it.
+        {login ? <code>{login}</code> : "yourself"}, not root. Guest accounts cannot elevate privileges; root work is limited to fixed, audited host helpers.
       </p>
       <Copy value={`hearth ssh ${team}/${name}`} label="hearth ssh command" />
       <p>

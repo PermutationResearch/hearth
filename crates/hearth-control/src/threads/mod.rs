@@ -66,6 +66,7 @@ mod native_runtime;
 mod note_tool;
 mod progress;
 mod providers;
+mod questions;
 mod recovery;
 mod redaction;
 mod routines;
@@ -725,6 +726,14 @@ impl Threads {
         specs
     }
 
+    /// Every tool a thread may be offered ([`Self::specs`] and `skill`): the
+    /// names a team's approval rule may name.
+    pub fn tool_names(&self) -> Vec<&'static str> {
+        let mut names: Vec<&'static str> = self.specs().iter().map(|s| s.name).collect();
+        names.push(tools::skill_spec().name);
+        names
+    }
+
     /// The tools one thread is offered: [`Self::specs`], and `skill` when its
     /// frozen block holds a skill index. A thread without skills is offered
     /// exactly what it was before skills existed.
@@ -1377,6 +1386,13 @@ impl Threads {
                 "tool call {call_id} is not waiting for a decision (it is {call_state})"
             )));
         }
+        // A question is answered (Threads::answer) or declined, never approved:
+        // an approved `ask` would run with nothing to return.
+        if approve && tool == "ask" {
+            return Err(Error::Conflict(format!(
+                "tool call {call_id} is a question; answer it or decline it"
+            )));
+        }
         let decided = if approve { "approved" } else { "denied" };
         tx.execute(
             "UPDATE thread_tool_calls SET state = $3, decided_by = $4, decided_at = clock_timestamp()
@@ -1403,6 +1419,12 @@ impl Threads {
                 .query_opt("SELECT email FROM users WHERE id = $1", &[&user])
                 .await?
                 .and_then(|r| r.get(0));
+            let by = email.unwrap_or_else(|| "a person".into());
+            let output = if tool == "ask" {
+                format!("{by} declined to answer. Go on without the answer, or ask differently.")
+            } else {
+                format!("Denied by {by}. It did not run.")
+            };
             let result = insert_event(
                 &tx,
                 id,
@@ -1410,25 +1432,28 @@ impl Threads {
                 "tool.result",
                 json!({
                     "call_id": call_id, "tool": tool, "is_error": true, "denied": true,
-                    "output": format!("Denied by {}. It did not run.", email.unwrap_or_else(|| "a person".into())),
+                    "output": output,
                 }),
             )
             .await?;
-            papercuts::record(
-                &tx,
-                Sighting {
-                    team: thread.team_id,
-                    machine: Some(thread.machine_id),
-                    thread: Some(id),
-                    seq: Some(result.seq),
-                    kind: "denied",
-                    category: "access",
-                    summary: &format!("a person denied a {tool} call"),
-                    detail: "",
-                    by_agent: false,
-                },
-            )
-            .await?;
+            // A declined question is an answer, not friction.
+            if tool != "ask" {
+                papercuts::record(
+                    &tx,
+                    Sighting {
+                        team: thread.team_id,
+                        machine: Some(thread.machine_id),
+                        thread: Some(id),
+                        seq: Some(result.seq),
+                        kind: "denied",
+                        category: "access",
+                        summary: &format!("a person denied a {tool} call"),
+                        detail: "",
+                        by_agent: false,
+                    },
+                )
+                .await?;
+            }
             events.push(result);
         }
         let owner = self.claim(&tx, id).await?;
@@ -1603,7 +1628,7 @@ impl Threads {
                 "SELECT id, purpose, model, outcome, input_tokens, output_tokens, cache_read_tokens,
                         cache_write_tokens, cost_micros, error,
                         extract(epoch FROM started_at)::bigint
-                   FROM model_calls WHERE thread_id = $1 ORDER BY id",
+                   FROM model_calls_accounted WHERE thread_id = $1 ORDER BY id",
                 &[&id],
             )
             .await?
@@ -1628,17 +1653,36 @@ impl Threads {
 
     // ---- recovery ---------------------------------------------------------
 
-    /// Stop every run of this process without letting go of anything, as
-    /// a crash would. For tests of recovery only.
+    /// Abort every local run without releasing durable authority, as a crash
+    /// would. Aborting is synchronous; await the returned future before recovery
+    /// to join local tasks. This is not proof that guest work or upstream stopped.
     #[doc(hidden)]
-    pub fn crash_for_tests(&self) {
-        for (_, run) in self.inner.runs.lock().unwrap().drain() {
-            if let Some(task) = run.task {
+    pub fn crash_for_tests(&self) -> impl std::future::Future<Output = ()> + '_ {
+        let runs = std::mem::take(&mut *self.inner.runs.lock().unwrap());
+        for run in runs.values() {
+            if let Some(task) = &run.task {
                 task.abort();
             }
         }
-        for (_, task) in self.inner.compactions.lock().unwrap().drain() {
+        let compactions = std::mem::take(&mut *self.inner.compactions.lock().unwrap());
+        for task in compactions.values() {
             task.abort();
+        }
+        async move {
+            for (_, run) in runs {
+                if let Some(task) = run.task {
+                    let _ = task.await;
+                }
+            }
+            // A run completing its last poll could have spawned a compactor
+            // after the synchronous abort pass. No run can do so after joining.
+            let late = std::mem::take(&mut *self.inner.compactions.lock().unwrap());
+            for task in late.values() {
+                task.abort();
+            }
+            for (_, task) in compactions.into_iter().chain(late) {
+                let _ = task.await;
+            }
         }
     }
 
@@ -2142,8 +2186,11 @@ impl Threads {
             other => other,
         };
         let waiting = matches!(ending, Ending::CancelledWaiting(_));
+        // An unresolved operation cannot be retried through idle compaction.
+        let uncertain = matches!(&ending, Ending::Failed(reason) if reason == RECONCILIATION);
         match self.finish(id, ending).await {
-            Ok(()) => self.after_turn(id),
+            Ok(()) if !uncertain => self.after_turn(id),
+            Ok(()) => {}
             // The person's own request ended the pause first.
             Err(Error::Conflict(_)) if waiting => {}
             Err(err) => {

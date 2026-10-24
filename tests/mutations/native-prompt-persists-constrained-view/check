@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Coordinated build-VM check only; uses a local scripted compressor.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --release --locked --offline -j 1 \
+  --config profile.release.package.hearth-control.opt-level=0 -p hearth-control \
+  --features synthetic-provider --test native_runtime -- \
+  --exact native_prompt_constraint_is_persisted_before_compaction_or_transport --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

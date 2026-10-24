@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/mod.rs b/crates/hearth-control/src/threads/mod.rs
+index 0fcc91c..d3ef28f 100644
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -1380,7 +1380,7 @@ impl Threads {
+         }
+         // A question is answered (Threads::answer) or declined, never approved:
+         // an approved `ask` would run with nothing to return.
+-        if approve && tool == "ask" {
++        if approve && tool == "ask_never" {
+             return Err(Error::Conflict(format!(
+                 "tool call {call_id} is a question; answer it or decline it"
+             )));

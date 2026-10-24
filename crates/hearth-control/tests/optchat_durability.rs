@@ -348,7 +348,7 @@ async fn interrupted_summarization_recovers_history_and_reports_the_abandoned_at
         })
         .expect("summary start was not journaled")["payload"]["model_call"]
         .clone();
-    w.h.app.threads.crash_for_tests();
+    w.h.app.threads.crash_for_tests().await;
     let configs = vec![model("chat", &w.chat), model("small", &w.compressor)];
     let next = Threads::new(
         w.h.db.pool.clone(),
@@ -368,6 +368,16 @@ async fn interrupted_summarization_recovers_history_and_reports_the_abandoned_at
         0,
         "recovery must be idempotent"
     );
+    assert_eq!(
+        w.compressor.requests().len(),
+        1,
+        "the interrupted summary is not reissued"
+    );
+    assert_eq!(w.chat.requests().len(), 1);
+    assert_eq!(w.journal(id).await.last().unwrap()["kind"], "turn.failed");
+    w.send(id, "start new work after reviewing the interrupted summary")
+        .await;
+    w.h.app.threads.idle_for_tests().await;
     let after = w.journal(id).await;
     assert_eq!(
         &after[..before.len()],
@@ -493,5 +503,125 @@ async fn summarization_stops_at_the_thread_budget_and_resumes_without_repeating_
             .await
             .unwrap(),
         Some(format!("user: {original}"))
+    );
+}
+
+#[tokio::test]
+async fn rejected_inline_summary_keeps_usage_without_publishing_memory() {
+    let original = "original summary evidence ".repeat(120);
+    let w = World::new(
+        vec![Reply::text("first answer")],
+        vec![
+            Reply::text("user: received summary").with_usage(hearth_testmodel::Usage {
+                input_tokens: 100,
+                output_tokens: 5,
+                cache_read_tokens: 0,
+                cache_write_tokens: 0,
+            }),
+        ],
+    )
+    .await;
+    let id = w.start(&original).await;
+    let db = w.h.db.connect().await;
+    db.batch_execute("CREATE FUNCTION reject_summary() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.model_call IS NOT NULL THEN RAISE EXCEPTION 'injected summary publication failure'; END IF; RETURN NEW; END $$; CREATE TRIGGER reject_summary BEFORE INSERT ON thread_memory_nodes FOR EACH ROW EXECUTE FUNCTION reject_summary();").await.unwrap();
+    w.send(id, "summarize the previous turn").await;
+    w.h.app.threads.idle_for_tests().await;
+    let call = db.query_one("SELECT outcome, input_tokens, output_tokens FROM model_calls WHERE thread_id = $1 AND purpose = 'compress'", &[&id]).await.unwrap();
+    assert_eq!(call.get::<_, String>(0), "error");
+    assert_eq!(call.get::<_, i64>(1), 100);
+    assert_eq!(call.get::<_, i64>(2), 5);
+    assert_eq!(
+        db.query_one("SELECT tokens_used FROM threads WHERE id = $1", &[&id])
+            .await
+            .unwrap()
+            .get::<_, i64>(0),
+        105
+    );
+    assert_eq!(db.query_one("SELECT count(*) FROM thread_memory_nodes WHERE thread_id = $1 AND model_call IS NOT NULL", &[&id]).await.unwrap().get::<_, i64>(0), 0);
+    assert_eq!(w.compressor.requests().len(), 1);
+    assert_eq!(w.chat.requests().len(), 1);
+    assert_eq!(w.journal(id).await.last().unwrap()["kind"], "turn.failed");
+    assert_eq!(
+        memory::message(&db, id, 0).await.unwrap(),
+        Some(format!("user: {original}"))
+    );
+}
+
+#[tokio::test]
+async fn recovery_after_inline_summary_commit_does_not_charge_or_generate_it_twice() {
+    let w = World::new(
+        vec![Reply::text("first answer"), Reply::text("after recovery")],
+        vec![
+            Reply::text("user: durable summary").with_usage(hearth_testmodel::Usage {
+                input_tokens: 100,
+                output_tokens: 5,
+                cache_read_tokens: 0,
+                cache_write_tokens: 0,
+            }),
+        ],
+    )
+    .await;
+    let id = w.start(&"original summary evidence ".repeat(120)).await;
+    let mut blocker = w.h.db.connect().await;
+    let barrier = blocker.transaction().await.unwrap();
+    barrier
+        .execute("SELECT pg_advisory_xact_lock(811029)", &[])
+        .await
+        .unwrap();
+    let db = w.h.db.connect().await;
+    db.batch_execute("CREATE FUNCTION hold_after_summary() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.kind = 'turn.started' AND EXISTS(SELECT 1 FROM model_calls WHERE thread_id = NEW.thread_id AND purpose = 'compress' AND outcome = 'ok') THEN PERFORM pg_advisory_xact_lock(811029); END IF; RETURN NEW; END $$; CREATE TRIGGER hold_after_summary BEFORE INSERT ON thread_events FOR EACH ROW EXECUTE FUNCTION hold_after_summary();").await.unwrap();
+    w.send(id, "continue after summarizing").await;
+    tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            if db.query_one("SELECT EXISTS(SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND objid = 811029 AND NOT granted)", &[]).await.unwrap().get::<_, bool>(0) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }).await.expect("the run never reached the post-summary commit boundary");
+    assert_eq!(
+        db.query_one("SELECT tokens_used FROM threads WHERE id = $1", &[&id])
+            .await
+            .unwrap()
+            .get::<_, i64>(0),
+        105
+    );
+    w.h.app.threads.crash_for_tests().await;
+    barrier.rollback().await.unwrap();
+    db.batch_execute("DROP TRIGGER hold_after_summary ON thread_events")
+        .await
+        .unwrap();
+    db.execute("UPDATE threads SET lease_expires_at = clock_timestamp() - interval '1 second' WHERE id = $1", &[&id]).await.unwrap();
+    let configs = vec![model("chat", &w.chat), model("small", &w.compressor)];
+    let next = Threads::new(
+        w.h.db.pool.clone(),
+        Models::from_config(&configs, Some("chat"), Some("small")).unwrap(),
+        w.lease,
+    );
+    assert_eq!(next.recover().await.unwrap(), 1);
+    next.idle_for_tests().await;
+    assert_eq!(next.recover().await.unwrap(), 0);
+    assert_eq!(w.compressor.requests().len(), 1);
+    assert_eq!(w.chat.requests().len(), 2);
+    assert_eq!(
+        db.query_one("SELECT tokens_used FROM threads WHERE id = $1", &[&id])
+            .await
+            .unwrap()
+            .get::<_, i64>(0),
+        105
+    );
+    assert_eq!(
+        db.query_one(
+            "SELECT count(*) FROM model_calls WHERE thread_id = $1 AND purpose = 'compress'",
+            &[&id]
+        )
+        .await
+        .unwrap()
+        .get::<_, i64>(0),
+        1
+    );
+    assert_eq!(
+        w.journal(id).await.last().unwrap()["kind"],
+        "turn.completed"
     );
 }

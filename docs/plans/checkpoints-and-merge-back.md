@@ -483,10 +483,10 @@ another session at the time of writing.
 
 ## Found while planning
 
-- **`MACHINE_TOOLS` is incomplete.** It (`threads/changes.rs:21`) lists
-  `bash`, `read_file`, `write_file` and `edit_file`, but not `lsp_find`,
-  `lsp_rename` or `debug`. A run whose only machine call was an LSP rename
-  gets no `changes.snapshot`. That fix is separate from this plan.
+- **Historical `MACHINE_TOOLS` gap — fixed in current source.**
+  `threads/changes.rs` now includes `lsp_find`, `lsp_rename` and `debug`
+  alongside shell/read/write/edit calls. This closes snapshot eligibility,
+  not the per-call checkpoint, deletion or backdated-write gaps above.
 - **A `null` hash would break the drift check.** The query reads
   `after_sha256` with `row.get::<_, String>` (`threads/calls.rs`,
   `tree_before_check`), so a `null` would fail it. A1 must change both

@@ -1,0 +1,22 @@
+{
+  "date": "2026-10-24",
+  "baseline": "36393c848350f4afd7d70c8b49e93e788a0b5f65",
+  "state": "uncommitted follow-up",
+  "sha256": {
+    "crates/hearth-control/src/threads/questions.rs": "1e20a9417ba9ac3940f9a4da0e07916dc700bca2b00f0b07f8f9dbd05471fbfa",
+    "crates/hearth-control/src/threads/calls.rs": "e3fc1bfdd88134ef68b125dba5b997811e7575c92be732cf7084440b779f6feb",
+    "crates/hearth-control/tests/questions.rs": "af7a47e474756dcda84e0b44b14d44f419ceb8bd5aae02ca5c3d247ef822a122"
+  },
+  "red": {
+    "exit": 101,
+    "selected_tests": 1,
+    "expected_failure": "done instead of denied"
+  },
+  "green": {
+    "exit": 0,
+    "approval_rules_passed": 20,
+    "questions_passed": 4
+  },
+  "mutation_patches_apply": 125,
+  "all_mutation_checks_rerun": false
+}

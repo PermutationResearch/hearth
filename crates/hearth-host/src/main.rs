@@ -1,8 +1,7 @@
 use hearth_host::jail::JailConfig;
 use std::io::Read;
-use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
-use std::process::{Command, ExitCode};
+use std::process::ExitCode;
 use std::time::Duration;
 
 use hearth_host::cert::CertAccess;
@@ -39,23 +38,23 @@ COMMANDS
   image list
   filesystem reconcile              after host reboot only; retains failed helper evidence
   machine create <name> --image <image> [--vcpus 2] [--mem-mib 1024] [--disk-gib <image size>]
-                 [--user-ca <ca.pub> --principal <p>...]
+                 [--user-ca <ca.pub>]
   machine start <name>              boot it and wait until SSH answers
   machine stop <name>               ask the guest to power off; kill after --stop-timeout-secs
+  machine reconcile <name>          prove interrupted launch quiescent; never kills a live VMM
   machine resize <name> [--vcpus N] [--mem-mib N] [--disk-gib N]   stopped only; disks only grow
-  machine clone <source> <new> [--user-ca <ca.pub> --principal <p>...]
+  machine clone <source> <new> [--user-ca <ca.pub>]
                                     copy-on-write clone of a stopped machine
   machine delete <name>             stopped only; clones of it keep their data
   machine list
   machine show <name>               JSON, including guest_ip, mac and dataset
-  machine ssh <name> [-- command...]
   rpc                               one JSON request on stdin, one JSON response
                                     on stdout (the control plane's interface)
 
 CERTIFICATE ACCESS
-  --user-ca names an OpenSSH CA public key file and --principal (repeatable) the
-  certificate principals that may log in as root. Without them, no certificate
-  is accepted, including on a clone whose source accepted some.
+  --user-ca names an OpenSSH CA public key file. People log in to accounts
+  provisioned at start, never as root. Without it, no certificate is accepted,
+  including on a clone whose source accepted some.
 
 GLOBAL FLAGS (or environment)
   --root <dir>              HEARTH_ROOT         state directory (default /var/lib/hearth)
@@ -69,6 +68,13 @@ GLOBAL FLAGS (or environment)
   --jail-memory-overhead-mib <n> HEARTH_JAIL_MEMORY_OVERHEAD_MIB  VMM headroom (256)
   --jail-pids-max <n>       HEARTH_JAIL_PIDS_MAX  per-VM process limit (128)
   --unsafe-direct-development  explicitly bypass jailer for local development only
+  --filesystem-systemd-run <path> HEARTH_FILESYSTEM_SYSTEMD_RUN (/usr/bin/systemd-run)
+  --filesystem-systemctl <path> HEARTH_FILESYSTEM_SYSTEMCTL (/usr/bin/systemctl)
+  --filesystem-python <path>    HEARTH_FILESYSTEM_PYTHON isolated Python interpreter
+  --filesystem-hypervisor <path> HEARTH_FILESYSTEM_HYPERVISOR pinned native-architecture QEMU executable
+  --filesystem-mknod <path>     HEARTH_FILESYSTEM_MKNOD (/usr/bin/mknod)
+  --filesystem-kill <path>      HEARTH_FILESYSTEM_KILL (/usr/bin/kill)
+  --filesystem-runtime <file>   HEARTH_FILESYSTEM_RUNTIME mandatory read-only runtime path manifest
   --filesystem-worker <path>    HEARTH_FILESYSTEM_WORKER static trusted appliance worker
   --filesystem-runner <path>    HEARTH_FILESYSTEM_RUNNER trusted Python libguestfs runner
   --filesystem-appliance <dir>  HEARTH_FILESYSTEM_APPLIANCE preprovisioned fixed appliance
@@ -93,12 +99,17 @@ FILESYSTEM PREREQUISITES
   binding, static worker, reserved identity and supported systemd sandbox first.
   There is no host-mount fallback, including in unsafe development mode.
   A failed helper blocks disk writers until reboot and explicit reconciliation.
+  The runtime manifest lists one trusted absolute path per line: the exact Nix
+  output closure, or explicitly provisioned conventional /usr, /bin, /sbin,
+  /lib and /lib64 directories. No manifest or missing artifact means refusal.
+  Interrupted VMM launches use machine reconcile: no live writer, populated
+  cgroup, host disk/jail mount or residual TAP/filter may be present afterward.
 
 EXAMPLES
   hearth-host image import ubuntu-24.04 --kernel vmlinux --rootfs-squashfs ubuntu-24.04.squashfs
   hearth-host image import nixos --os nixos --kernel result-1 --rootfs-ext4 result --size-gib 4
   hearth-host machine create dev --image ubuntu-24.04 --disk-gib 8
-  hearth-host machine start dev && hearth-host machine ssh dev -- uname -a
+  hearth-host machine start dev
   hearth-host machine stop dev && hearth-host machine resize dev --vcpus 4 --disk-gib 16
   hearth-host machine clone dev dev-experiment
 
@@ -116,12 +127,10 @@ fn main() -> ExitCode {
     }
 }
 
-/// Flags and positionals of one invocation. Everything after `--` is kept
-/// verbatim for `machine ssh`.
+/// Flags and positionals of one invocation.
 struct Args {
     positional: Vec<String>,
     flags: Vec<(String, String)>,
-    rest: Vec<String>,
 }
 
 const BOOL_FLAGS: &[&str] = &["--help", "-h", "--unsafe-direct-development"];
@@ -130,14 +139,9 @@ fn parse(raw: Vec<String>) -> Result<Args> {
     let mut args = Args {
         positional: Vec::new(),
         flags: Vec::new(),
-        rest: Vec::new(),
     };
     let mut iter = raw.into_iter();
     while let Some(arg) = iter.next() {
-        if arg == "--" {
-            args.rest = iter.collect();
-            break;
-        }
         if BOOL_FLAGS.contains(&arg.as_str()) {
             args.flags.push((arg, String::new()));
         } else if let Some(stripped) = arg.strip_prefix("--") {
@@ -172,28 +176,17 @@ impl Args {
         }
     }
 
-    fn take_all(&mut self, flag: &str) -> Vec<String> {
-        let mut values = Vec::new();
-        while let Some(v) = self.take(flag) {
-            values.push(v);
-        }
-        values
-    }
-
-    /// `--user-ca <file>`, optionally with `--principal`s for root, or neither.
+    /// `--user-ca <file>`, or no certificate access.
     fn cert_access(&mut self) -> Result<Option<CertAccess>> {
-        let principals = self.take_all("--principal");
-        match (self.take("--user-ca"), principals.is_empty()) {
-            (None, true) => Ok(None),
-            (Some(path), _) => {
+        match self.take("--user-ca") {
+            None => Ok(None),
+            Some(path) => {
                 let user_ca = std::fs::read_to_string(&path)
                     .map_err(|e| Error::msg(format!("cannot read --user-ca {path}: {e}")))?;
                 Ok(Some(CertAccess {
                     user_ca: user_ca.trim().to_string(),
-                    principals,
                 }))
             }
-            (None, false) => bail!("--principal needs --user-ca"),
         }
     }
 
@@ -286,6 +279,52 @@ fn run(raw: Vec<String>) -> Result<()> {
         )?,
     };
     let filesystem = hearth_host::filesystem::FilesystemConfig {
+        systemd_run: env_or(
+            args.take("--filesystem-systemd-run"),
+            "HEARTH_FILESYSTEM_SYSTEMD_RUN",
+            "/usr/bin/systemd-run",
+        )
+        .into(),
+        systemctl: env_or(
+            args.take("--filesystem-systemctl"),
+            "HEARTH_FILESYSTEM_SYSTEMCTL",
+            "/usr/bin/systemctl",
+        )
+        .into(),
+        python: env_or(
+            args.take("--filesystem-python"),
+            "HEARTH_FILESYSTEM_PYTHON",
+            "/usr/bin/python3",
+        )
+        .into(),
+        hypervisor: env_or(
+            args.take("--filesystem-hypervisor"),
+            "HEARTH_FILESYSTEM_HYPERVISOR",
+            if cfg!(target_arch = "aarch64") {
+                "/usr/bin/qemu-system-aarch64"
+            } else {
+                "/usr/bin/qemu-system-x86_64"
+            },
+        )
+        .into(),
+        mknod: env_or(
+            args.take("--filesystem-mknod"),
+            "HEARTH_FILESYSTEM_MKNOD",
+            "/usr/bin/mknod",
+        )
+        .into(),
+        kill: env_or(
+            args.take("--filesystem-kill"),
+            "HEARTH_FILESYSTEM_KILL",
+            "/usr/bin/kill",
+        )
+        .into(),
+        runtime: env_or(
+            args.take("--filesystem-runtime"),
+            "HEARTH_FILESYSTEM_RUNTIME",
+            "/etc/hearth/filesystem-runtime",
+        )
+        .into(),
         worker: PathBuf::from(env_or(
             args.take("--filesystem-worker"),
             "HEARTH_FILESYSTEM_WORKER",
@@ -432,6 +471,15 @@ fn run(raw: Vec<String>) -> Result<()> {
             let m = host.start(&name)?;
             println!("started {} at {}", m.name, m.slot.guest_ip());
         }
+        ("machine", "reconcile") => {
+            let name = positional(&pos, 2, "machine name")?;
+            args.finish()?;
+            let machine = host.reconcile_launch(&name)?;
+            println!(
+                "reconciled {} as stopped after proving launch quiescence",
+                machine.name
+            );
+        }
         ("machine", "stop") => {
             let name = positional(&pos, 2, "machine name")?;
             args.finish()?;
@@ -508,13 +556,6 @@ fn run(raw: Vec<String>) -> Result<()> {
             args.finish()?;
             let stream = host.connect(&name, port)?;
             vsock::relay(stream, std::io::stdin(), std::io::stdout())?;
-        }
-        ("machine", "ssh") => {
-            let name = positional(&pos, 2, "machine name")?;
-            args.finish()?;
-            let argv = host.ssh_command(&name, &args.rest)?;
-            let err = Command::new(&argv[0]).args(&argv[1..]).exec();
-            bail!("could not exec ssh: {err}");
         }
         _ => bail!(
             "unknown command {:?} (see hearth-host --help)",

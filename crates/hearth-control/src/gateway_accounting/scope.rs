@@ -42,6 +42,7 @@ impl GatewayAccounting {
         Ok(scope)
     }
     pub async fn revalidate_scope(&self, scope: &AccountingScope) -> Result<()> {
+        self.require_owner().await?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
         self.revalidate_in(&tx, scope).await?;
@@ -128,22 +129,20 @@ impl GatewayAccounting {
         {
             return Err(Error::Denied("gateway provider binding changed".into()));
         }
-        let role = client
+        client
             .query_opt(
                 "SELECT role FROM team_members WHERE team_id=$1 AND user_id=$2 FOR SHARE",
                 &[&team, &person],
             )
             .await?
             .ok_or_else(|| Error::Denied("gateway person is no longer a team member".into()))?;
-        if role.get::<_, String>(0) == "member" {
-            client
-                .query_opt(
-                    "SELECT role FROM machine_grants WHERE machine_id=$1 AND user_id=$2 FOR SHARE",
-                    &[&machine, &person],
-                )
-                .await?
-                .ok_or_else(|| Error::Denied("gateway machine grant was revoked".into()))?;
-        }
+        client
+            .query_opt(
+                "SELECT role FROM machine_grants WHERE machine_id=$1 AND user_id=$2 FOR SHARE",
+                &[&machine, &person],
+            )
+            .await?
+            .ok_or_else(|| Error::Denied("gateway machine grant was revoked".into()))?;
         if client
             .query_opt(
                 &format!("SELECT 1 FROM ({}) a WHERE user_id=$3", people::ALLOWED_SQL),

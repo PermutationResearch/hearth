@@ -54,6 +54,8 @@
             services.hearth.host = {
               enable = true;
               package = hearth;
+              # Evaluation fixture only; not a built/qualified appliance.
+              filesystem.appliance = hearth;
               controlPlaneKeys = [ "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIControlPlaneKeyForEvaluation0000 hearth-control" ];
               controlPlaneAddresses = [ "10.77.0.1" ];
               replication = {

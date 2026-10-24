@@ -7,11 +7,10 @@ use serde_json::json;
 
 /// The reviewed classification: the tools that only read (or wait). Giving
 /// another tool `Replay::Safe` means changing this list, in review.
-const SAFE: [&str; 10] = [
+const SAFE: [&str; 9] = [
     "agent_result",
     "date",
     "list_agents",
-    "lsp_find",
     "read_file",
     "task_ready",
     "task_show",
@@ -42,6 +41,41 @@ fn no_built_in_tool_declares_safe_while_it_changes_something() {
             spec.replay
         );
     }
+}
+
+#[test]
+fn project_program_initialization_needs_approval_and_is_never_replayed() {
+    for (name, arguments) in [
+        ("bash", json!({"command": "make"})),
+        ("lsp_find", json!({})),
+        ("lsp_rename", json!({})),
+        ("debug", json!({})),
+    ] {
+        let spec = tools::builtin()
+            .into_iter()
+            .find(|s| s.name == name)
+            .unwrap();
+        assert!(
+            tools::needs_approval(&spec, "ask", &arguments),
+            "{name} starts a program"
+        );
+        assert_eq!(
+            tools::interrupted(Some("safe"), Some(spec.replay_on_restart()), 0),
+            Interrupted::Uncertain,
+            "even a formerly safe {name} needs reconciliation"
+        );
+    }
+    // A command `read_only::command` accepts runs unasked in `ask`, but the
+    // classifier decides approval only: an interrupted `bash` still never reruns.
+    let bash = tools::builtin()
+        .into_iter()
+        .find(|s| s.name == "bash")
+        .unwrap();
+    assert!(!tools::needs_approval(
+        &bash,
+        "ask",
+        &json!({"command": "cat README.md"})
+    ));
 }
 
 #[test]

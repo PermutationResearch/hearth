@@ -5,11 +5,9 @@
 //! have placed execution in the dedicated libguestfs appliance.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use super::{Operation, Reply};
-use crate::cert::CertAccess;
 use crate::host::accounts;
 use crate::host::{SSHD_DROPIN, real_dir, remove_entry, remove_host_keys, replace_file};
 use crate::model::Machine;
@@ -25,23 +23,34 @@ pub fn apply(root: &Path, operation: &Operation, chown: accounts::Chown<'_>) -> 
     match operation {
         Operation::Personalize {
             machine,
+            os,
             operator,
             machine_id,
             private_key,
             public_key,
         } => {
             validate_identity(machine, operator, machine_id, private_key, public_key)?;
-            write_identity(root, machine, operator, machine_id, private_key, public_key)?;
+            write_identity(
+                root,
+                machine,
+                *os,
+                operator,
+                machine_id,
+                private_key,
+                public_key,
+                chown,
+            )?;
             Ok(Reply::Done)
         }
         Operation::Accounts {
             machine,
             os,
             accounts,
+            operator,
         } => {
             names::validate("machine", machine)?;
             Ok(Reply::Accounts(accounts::apply(
-                root, machine, *os, accounts, chown,
+                root, machine, *os, accounts, operator, chown,
             )?))
         }
         Operation::Grow {} | Operation::ImportSquashfs { .. } => {
@@ -71,12 +80,8 @@ fn validate_identity(
     // Reuse the existing bounded, single-line key validation. Never include
     // supplied key bytes in an error or response.
     for line in [operator, public_key] {
-        CertAccess {
-            user_ca: line.to_owned(),
-            principals: Vec::new(),
-        }
-        .validate()
-        .map_err(|_| crate::Error::msg("invalid supplied SSH public key"))?;
+        crate::cert::validate_public_key(line)
+            .map_err(|_| crate::Error::msg("invalid supplied SSH public key"))?;
     }
     if public_key.split_whitespace().next() != Some("ssh-ed25519") {
         bail!("the supplied host key must be Ed25519");
@@ -98,13 +103,16 @@ fn validate_identity(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn write_identity(
     root: &Path,
     machine: &Machine,
+    os: accounts::GuestOs,
     operator: &str,
     machine_id: &str,
     private_key: &str,
     public_key: &str,
+    chown: accounts::Chown<'_>,
 ) -> Result<()> {
     let etc = real_dir(root, "etc")?;
     replace_file(&etc.join("hostname"), &format!("{}\n", machine.name), 0o644)?;
@@ -125,13 +133,7 @@ fn write_identity(
         &format!("{}\n", public_key.trim_end()),
         0o644,
     )?;
-    let root_ssh = real_dir(root, "root/.ssh")?;
-    fs::set_permissions(&root_ssh, fs::Permissions::from_mode(0o700))?;
-    replace_file(
-        &root_ssh.join("authorized_keys"),
-        &format!("{operator}\n"),
-        0o600,
-    )?;
+    accounts::write_shutdown_access(root, os, operator, chown)?;
     write_cert_access(root, machine)
 }
 
@@ -148,13 +150,6 @@ fn write_cert_access(root: &Path, machine: &Machine) -> Result<()> {
     match &machine.cert_access {
         Some(access) => {
             replace_file(&ca, &format!("{}\n", access.ca_line()), 0o644)?;
-            if !access.principals.is_empty() {
-                replace_file(
-                    &principals,
-                    &format!("{}\n", access.principals.join("\n")),
-                    0o644,
-                )?;
-            }
             replace_file(&dropin, SSHD_DROPIN, 0o644)?;
         }
         None => {
@@ -169,9 +164,11 @@ fn write_cert_access(root: &Path, machine: &Machine) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cert::CertAccess;
     use crate::host::accounts::{Account, GuestOs};
     use crate::model::Power;
     use crate::net::Slot;
+    use std::os::unix::fs::PermissionsExt;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -211,6 +208,7 @@ mod tests {
                 cert_access,
             },
             operator: PUBLIC.into(),
+            os: GuestOs::NixOs,
             machine_id: "0123456789abcdef0123456789abcdef".into(),
             private_key: PRIVATE.into(),
             public_key: PUBLIC.into(),
@@ -233,7 +231,6 @@ mod tests {
         .unwrap();
         let operation = personalize(Some(CertAccess {
             user_ca: PUBLIC.into(),
-            principals: vec!["dev.root".into()],
         }));
         assert!(matches!(
             apply(&fixture.0, &operation, &|_, _, _| Ok(())).unwrap(),
@@ -261,14 +258,13 @@ mod tests {
         );
         assert_eq!(
             fs::read_to_string(fixture.0.join("root/.ssh/authorized_keys")).unwrap(),
-            format!("{PUBLIC}\n")
+            format!(
+                "restrict,command=\"/run/current-system/sw/bin/systemctl poweroff\" {PUBLIC}\n"
+            )
         );
         assert!(!fixture.0.join("etc/ssh/ssh_host_rsa_key").exists());
         assert!(!fixture.0.join("etc/ssh/hearth_principals/alice").exists());
-        assert_eq!(
-            fs::read_to_string(fixture.0.join("etc/ssh/hearth_principals/root")).unwrap(),
-            "dev.root\n"
-        );
+        assert!(!fixture.0.join("etc/ssh/hearth_principals/root").exists());
         assert_eq!(
             fs::read_to_string(fixture.0.join("etc/ssh/sshd_config.d/hearth.conf")).unwrap(),
             SSHD_DROPIN
@@ -311,14 +307,20 @@ mod tests {
     #[test]
     fn accounts_reconcile_and_revoke_without_changing_existing_home_content() {
         let fixture = Fixture::new();
+        fs::create_dir_all(fixture.0.join("etc/sudoers.d")).unwrap();
+        fs::write(
+            fixture.0.join("etc/sudoers.d/hearth"),
+            "alice ALL=(ALL:ALL) NOPASSWD: ALL\n",
+        )
+        .unwrap();
         let operation = Operation::Accounts {
             machine: "dev".into(),
             os: GuestOs::NixOs,
             accounts: vec![Account {
                 name: "alice".into(),
                 uid: 2000,
-                sudo: true,
             }],
+            operator: PUBLIC.into(),
         };
         let Reply::Accounts(applied) = apply(&fixture.0, &operation, &|_, _, _| Ok(())).unwrap()
         else {
@@ -330,15 +332,13 @@ mod tests {
             fs::read_to_string(fixture.0.join("etc/ssh/hearth_principals/alice")).unwrap(),
             "dev.alice\n"
         );
-        assert!(
-            fs::read_to_string(fixture.0.join("etc/sudoers.d/hearth"))
-                .unwrap()
-                .contains("alice")
-        );
+        assert_eq!(applied.policy, accounts::POLICY);
+        assert!(!fixture.0.join("etc/sudoers.d/hearth").exists());
         let revoke = Operation::Accounts {
             machine: "dev".into(),
             os: GuestOs::NixOs,
             accounts: Vec::new(),
+            operator: PUBLIC.into(),
         };
         let Reply::Accounts(applied) = apply(&fixture.0, &revoke, &|_, _, _| Ok(())).unwrap()
         else {

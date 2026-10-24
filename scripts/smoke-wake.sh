@@ -21,7 +21,12 @@ done
 WORK=$(mktemp -d)
 source "$(dirname "$0")/lib/e2e.sh"
 SESSION_PID=""
-trap '[ -n "$SESSION_PID" ] && kill "$SESSION_PID" 2>/dev/null; e2e_cleanup; sudo rm -rf "$WORK"' EXIT
+cleanup() {
+  local status=$?
+  if [ -n "$SESSION_PID" ]; then kill "$SESSION_PID" 2>/dev/null || true; fi
+  e2e_on_exit "$status"
+}
+trap cleanup EXIT
 fails=0
 pass() { echo "PASS  $*"; }
 fail() { echo "FAIL  $*"; fails=$((fails + 1)); }

@@ -473,22 +473,20 @@ impl ProviderSessions {
         let person: Uuid = row.get("started_by");
         // Share-lock the authority rows, then evaluate the established SQL.
         // Revocation commits before this check or waits until this append ends.
-        let role = client
+        client
             .query_opt(
                 "SELECT role FROM team_members WHERE team_id=$1 AND user_id=$2 FOR SHARE",
                 &[&team, &person],
             )
             .await?
             .ok_or_else(|| Error::Denied("provider starter is no longer a team member".into()))?;
-        if role.get::<_, String>(0) == "member" {
-            client
-                .query_opt(
-                    "SELECT role FROM machine_grants WHERE machine_id=$1 AND user_id=$2 FOR SHARE",
-                    &[&machine, &person],
-                )
-                .await?
-                .ok_or_else(|| Error::Denied("provider starter has no machine grant".into()))?;
-        }
+        client
+            .query_opt(
+                "SELECT role FROM machine_grants WHERE machine_id=$1 AND user_id=$2 FOR SHARE",
+                &[&machine, &person],
+            )
+            .await?
+            .ok_or_else(|| Error::Denied("provider starter has no machine grant".into()))?;
         let allowed = client
             .query_opt(
                 &format!(

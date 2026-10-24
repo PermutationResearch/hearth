@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Slice 2 step 4 smoke test, with slice 3 piece 1 accounts: from sign-in to
 # the person's own account on a real machine with a five-minute SSH
-# certificate, sudo as an explicit grant, and access that follows grants.
+# certificate, no guest sudo, and access that follows explicit machine grants.
 # Run as a user with sudo on a Linux host with KVM, ZFS, firecracker,
 # /usr/local/bin/hearth-host, Postgres (CREATEDB role for this user), Dex and
 # the release build of hearth-control/hearth.
@@ -10,11 +10,11 @@
 #     [--nixos-kernel result-1 --nixos-rootfs-ext4 result]
 #
 # The NixOS pair (`nix build ./images/nixos#rootfs ./images/nixos#kernel`) adds
-# a pass that proves sudo itself; the CI Ubuntu image has no sudo binary.
+# a pass that proves sudo denial; the CI Ubuntu image may have no sudo binary.
 #
 # Uses its own host state root and pool (the forced command passes --root
-# and --pool), so a real /var/lib/hearth is never touched. Everything it
-# creates is removed at exit, and root's authorized_keys is restored.
+# and --pool), so a real /var/lib/hearth is never touched. Proven-owned
+# resources are removed at exit; uncertain state and changed SSH keys remain.
 set -euo pipefail
 
 KERNEL="" SQUASH="" NIX_KERNEL="" NIX_EXT4=""
@@ -33,7 +33,7 @@ done
 
 WORK=$(mktemp -d)
 source "$(dirname "$0")/lib/e2e.sh"
-trap 'e2e_cleanup; sudo rm -rf "$WORK"' EXIT
+trap e2e_on_exit EXIT
 HROOT=$E2E_HROOT
 fails=0
 pass() { echo "PASS  $*"; }
@@ -85,22 +85,26 @@ else
   pass "no certificate logs in as root"
 fi
 
-# --- sudo is an explicit grant; grants apply at the next start ---------------------
-# The CI Ubuntu image has no sudo binary: the grant is still recorded and
-# written here, and the NixOS pass proves sudo itself.
-has_sudo=0
-as "$ALICE" ssh acme/dev -- test -x /usr/bin/sudo 2>/dev/null && has_sudo=1
-sudo_works() { as "$1" ssh "$2" -- sudo -n true > /dev/null 2>&1; }
-if [ "$has_sudo" = 1 ]; then
-  if sudo_works "$ALICE" acme/dev; then fail "the owner has sudo without a grant"; else pass "no sudo without a grant, not even for the owner"; fi
-fi
-as "$ALICE" machine sudo acme/dev alice on > /dev/null
-granted=$(as "$ALICE" machine accounts acme/dev | jq -r '.[] | select(.login == "alice") | .sudo')
-[ "$granted" = true ] && pass "the owner's sudo grant is recorded" || fail "alice's sudo: $granted"
-as "$ALICE" team audit acme --limit 200 | grep -q "machine.configure" && pass "the sudo grant is audited" || fail "no audited sudo grant"
-if [ "$has_sudo" = 1 ]; then
-  if sudo_works "$ALICE" acme/dev; then fail "sudo applied before the next start"; else pass "a sudo grant waits for the next start"; fi
-fi
+# --- every managed human lineage is unprivileged -----------------------------
+# Listing permissions is deliberately benign: never run a command as root.
+unprivileged() {
+  local who="$1" machine="$2" label="$3" got
+  got=$(as "$who" ssh "$machine" -- "awk '/^NoNewPrivs:/ {print \$2}' /proc/self/status" 2>&1) || { fail "$label: session failed: $got"; return; }
+  [ "$got" = 1 ] && pass "$label: no_new_privs is set" || fail "$label: NoNewPrivs=$got"
+  if as "$who" ssh "$machine" -- 'command -v sudo >/dev/null' 2>/dev/null; then
+    if as "$who" ssh "$machine" -- sudo -n -l > "$WORK/sudo-list.out" 2>&1; then
+      fail "$label: sudo permission listing succeeded"
+    else
+      pass "$label: sudo permission listing is denied"
+    fi
+  else
+    echo "SKIP  $label: sudo binary absent; no_new_privs checked independently"
+  fi
+}
+unprivileged "$ALICE" acme/dev "owner command session"
+# An ordinary interactive login must not inherit the old human-sudo exception.
+got=$(printf '%s\n' "awk '/^NoNewPrivs:/ {print \$2}' /proc/self/status" 'exit' | plain -T dev.acme.hearth 2>&1) || fail "owner interactive session failed: $got"
+printf '%s\n' "$got" | grep -qx 1 && pass "owner interactive login has no_new_privs" || fail "interactive NoNewPrivs: $got"
 
 if as "$BOB" ssh acme/dev -- true > "$WORK/bob.out" 2>&1; then
   fail "bob got in without a grant"
@@ -116,13 +120,8 @@ fi
 
 as "$ALICE" machine stop acme/dev > /dev/null
 as "$ALICE" machine start acme/dev > /dev/null
-if [ "$has_sudo" = 1 ]; then
-  got=$(as "$ALICE" ssh acme/dev -- sudo -n id -un 2>&1 || true)
-  [ "$got" = root ] && pass "after a restart, alice's granted sudo works" || fail "sudo after grant: $got"
-  if sudo_works "$BOB" acme/dev; then fail "bob has sudo without a grant"; else pass "bob has no sudo"; fi
-else
-  echo "SKIP  sudo itself on this image (no sudo binary); see the NixOS pass"
-fi
+unprivileged "$ALICE" acme/dev "owner after restart"
+unprivileged "$BOB" acme/dev "editor after restart"
 got=$(as "$BOB" ssh acme/dev -- id -un 2>&1 || true)
 [ "$got" = bob ] && pass "after sharing and a restart, bob gets in as bob" || fail "bob after share: $got"
 if as "$BOB" ssh acme/dev -- ls /home/alice > /dev/null 2>&1; then fail "bob can read alice's home"; else pass "bob cannot read alice's home"; fi
@@ -150,23 +149,20 @@ as "$ALICE" machine delete acme/dev > /dev/null
 if [ -n "$NIX_KERNEL" ]; then
   sudo $E2E_HH image import nixos --os nixos --kernel "$NIX_KERNEL" --rootfs-ext4 "$NIX_EXT4" --size-gib 4 > /dev/null
   as "$ALICE" machine create acme/nix --image nixos --mem-mib 1024 > /dev/null
-  as "$ALICE" machine sudo acme/nix alice on > /dev/null
   as "$ALICE" machine start acme/nix > /dev/null
   got=$(as "$ALICE" ssh acme/nix -- id -un 2>&1 || true)
   [ "$got" = alice ] && pass "NixOS: alice logs in to her own account" || fail "NixOS login: $got"
   shell=$(as "$ALICE" ssh acme/nix -- getent passwd alice 2>/dev/null | cut -d: -f7)
-  [ "$shell" = /run/current-system/sw/bin/bash ] && pass "NixOS: her shell is the system profile's bash" || fail "NixOS shell: $shell"
-  got=$(as "$ALICE" ssh acme/nix -- sudo -n id -un 2>&1 || true)
-  [ "$got" = root ] && pass "NixOS: granted sudo works" || fail "NixOS sudo: $got"
+  [ "$shell" = /etc/hearth/login-shell ] && pass "NixOS: her shell is the fixed admission dispatcher" || fail "NixOS shell: $shell"
+  unprivileged "$ALICE" acme/nix "NixOS owner"
   failed=$(as "$ALICE" ssh acme/nix -- systemctl --failed --no-legend --plain 2>/dev/null | wc -l)
   [ "$failed" = 0 ] && pass "NixOS: no failed units with accounts written" || fail "NixOS failed units: $failed"
   as "$ALICE" ssh acme/nix -- 'echo kept > ~/nix-marker && sync' > /dev/null
-  as "$ALICE" machine sudo acme/nix alice off > /dev/null
   as "$ALICE" machine stop acme/nix > /dev/null
   as "$ALICE" machine start acme/nix > /dev/null
   got=$(as "$ALICE" ssh acme/nix -- cat /home/alice/nix-marker 2>&1 || true)
   [ "$got" = kept ] && pass "NixOS: the account and its home survive the next boot's activation" || fail "NixOS after restart: $got"
-  if sudo_works "$ALICE" acme/nix; then fail "NixOS: revoked sudo still works"; else pass "NixOS: revoked sudo is gone after the next start"; fi
+  unprivileged "$ALICE" acme/nix "NixOS owner after restart"
   as "$ALICE" machine stop acme/nix > /dev/null
   as "$ALICE" machine delete acme/nix > /dev/null
 fi

@@ -78,6 +78,13 @@ async fn production_guest_native_approval_accounting_and_recovery() {
         "INSERT INTO machines(id,team_id,name,host_id,host_machine_name,image,vcpus,mem_mib,state,guest_ip,guest_host_key) VALUES($1,$2,'native-guest',$3,$4,'hearth-native-acceptance',2,1100,'running',$5,$6)",
         &[&config.machine, &team, &host, &config.host_machine_name, &config.guest_address, &config.guest_host_key],
     ).await.unwrap();
+    db_client
+        .execute(
+            "INSERT INTO machine_grants(machine_id,user_id,role) VALUES($1,$2,'owner')",
+            &[&config.machine, &person],
+        )
+        .await
+        .unwrap();
     db_client.execute(
         "INSERT INTO machine_accounts(machine_id,user_id,last_written_at) VALUES($1,$2,clock_timestamp())",
         &[&config.machine, &person],
@@ -262,7 +269,7 @@ async fn production_guest_native_approval_accounting_and_recovery() {
         Duration::from_secs(45),
     )
     .await;
-    threads.crash_for_tests();
+    threads.crash_for_tests().await;
     threads.idle_for_tests().await;
     tokio::time::sleep(Duration::from_secs(12)).await;
     let recovery = Threads::new(db.pool.clone(), recovery_models, Duration::from_secs(10))
@@ -322,10 +329,10 @@ async fn production_guest_native_approval_accounting_and_recovery() {
     .catch_unwind()
     .await;
 
-    threads.crash_for_tests();
+    threads.crash_for_tests().await;
     threads.idle_for_tests().await;
     if let Some(recovery) = &recovery_for_cleanup {
-        recovery.crash_for_tests();
+        recovery.crash_for_tests().await;
         recovery.idle_for_tests().await;
     }
     gateway_server.shutdown().await;
@@ -347,7 +354,7 @@ struct AbortRunsOnDrop(Threads);
 
 impl Drop for AbortRunsOnDrop {
     fn drop(&mut self) {
-        self.0.crash_for_tests();
+        std::mem::drop(self.0.crash_for_tests());
     }
 }
 

@@ -558,7 +558,7 @@ async fn a_compressor_that_keeps_failing_leaves_a_fixed_cut() {
             Reply::text("two"),
             Reply::text("three").expecting("[cut: the compressor kept failing]"),
         ],
-        (0..10).map(|_| Reply::error(503, "overloaded")).collect(),
+        (0..10).map(|_| Reply::error(429, "rate limited")).collect(),
         Duration::from_secs(30),
     )
     .await;
@@ -753,7 +753,7 @@ async fn a_thread_stops_at_its_token_budget_until_it_is_raised() {
 }
 
 #[tokio::test]
-async fn a_run_whose_control_plane_stopped_is_resumed_once_and_answers_once() {
+async fn an_interrupted_model_call_waits_for_new_person_work_instead_of_being_reissued() {
     let lease = Duration::from_millis(1500);
     let slow = Reply::text("a slow answer that never arrives ".repeat(10)).slow(150);
     let w = world(
@@ -772,7 +772,7 @@ async fn a_run_whose_control_plane_stopped_is_resumed_once_and_answers_once() {
         }
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    w.h.app.threads.crash_for_tests();
+    w.h.app.threads.crash_for_tests().await;
 
     // Another control plane over the same database.
     let configs = vec![model("chat", &w.chat), model("small", &w.compressor)];
@@ -791,20 +791,30 @@ async fn a_run_whose_control_plane_stopped_is_resumed_once_and_answers_once() {
     next.idle_for_tests().await;
     assert_eq!(next.recover().await.unwrap(), 0, "taken over once");
 
+    let kinds = w.kinds(&id).await;
+    assert!(kinds.iter().any(|kind| kind == "model.uncertain"));
+    assert_eq!(kinds.last().unwrap(), "turn.failed");
+    assert!(!kinds.iter().any(|kind| matches!(
+        kind.as_str(),
+        "assistant.message" | "tool.started" | "tool.result"
+    )));
     assert_eq!(
-        w.kinds(&id).await,
-        [
-            "thread.created",
-            "user.message",
-            "turn.started",
-            "context.request",
-            "turn.resumed",
-            "context.request",
-            "assistant.message",
-            "turn.completed"
-        ],
-        "the resumed run carries on from the view it recorded"
+        w.chat.requests().len(),
+        1,
+        "an interrupted model operation must not be replayed"
     );
+    assert_eq!(w.calls(&id).await[0]["outcome"], "abandoned");
+    assert_eq!(w.settled(&id).await["tokens_used"], 0);
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{id}/messages"),
+            Some(json!({"text":"start new work after reviewing the interruption"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    w.settled(&id).await;
     let outcomes: Vec<Value> = w
         .calls(&id)
         .await
@@ -818,9 +828,9 @@ async fn a_run_whose_control_plane_stopped_is_resumed_once_and_answers_once() {
     );
     let requests = w.chat.requests();
     assert_eq!(requests.len(), 2);
-    assert_eq!(
+    assert_ne!(
         requests[0].body["messages"], requests[1].body["messages"],
-        "the resumed run sends exactly what the first one did"
+        "only the explicit new ask starts another model operation"
     );
     let thread = w
         .call(&w.alice, "GET", &format!("/api/v1/threads/{id}"), None)
@@ -1213,7 +1223,11 @@ async fn initial_message_failure_rolls_back_the_entire_thread() {
 #[tokio::test]
 async fn a_live_runner_losing_ownership_cannot_publish_or_finish_replacement_work() {
     let w = world(
-        vec![Reply::text("old answer ".repeat(20)).slow(30)],
+        vec![
+            Reply::text("old answer ".repeat(20))
+                .with_usage(usage())
+                .slow(30),
+        ],
         vec![],
         Duration::from_secs(30),
     )
@@ -1243,6 +1257,19 @@ async fn a_live_runner_losing_ownership_cannot_publish_or_finish_replacement_wor
         0,
         "stale results must not enter memory"
     );
+    let calls = w.calls(&id).await;
+    assert_eq!(calls[0]["outcome"], "error");
+    assert_eq!(calls[0]["input_tokens"], 1200);
+    assert_eq!(
+        db.query_one(
+            "SELECT tokens_used FROM threads WHERE id = $1::text::uuid",
+            &[&id]
+        )
+        .await
+        .unwrap()
+        .get::<_, i64>(0),
+        1240
+    );
 }
 
 #[tokio::test]
@@ -1250,7 +1277,9 @@ async fn recovery_fences_a_live_old_runner_without_aborting_its_task() {
     let lease = Duration::from_secs(30);
     let w = world(
         vec![
-            Reply::tool("stale", "unknown_stale_tool", json!({})).slow(100),
+            Reply::tool("stale", "unknown_stale_tool", json!({}))
+                .with_usage(usage())
+                .slow(20),
             Reply::text("replacement answer"),
         ],
         vec![],
@@ -1284,14 +1313,13 @@ async fn recovery_fences_a_live_old_runner_without_aborting_its_task() {
             .iter()
             .filter(|kind| kind.as_str() == "turn.completed")
             .count(),
-        1,
+        0,
         "{kinds:?}"
     );
     assert!(
-        !kinds.iter().any(|kind| matches!(
-            kind.as_str(),
-            "turn.failed" | "tool.started" | "tool.result"
-        )),
+        !kinds
+            .iter()
+            .any(|kind| matches!(kind.as_str(), "tool.started" | "tool.result")),
         "a live old runner cannot append calls or terminal state after takeover: {kinds:?}"
     );
     let count: i64 = db
@@ -1303,6 +1331,56 @@ async fn recovery_fences_a_live_old_runner_without_aborting_its_task() {
         .unwrap()
         .get(0);
     assert_eq!(count, 0, "stale proposals cannot enter the replacement run");
+    assert_eq!(
+        w.chat.requests().len(),
+        1,
+        "recovery must not reissue the uncertain operation"
+    );
+    let calls = w.calls(&id).await;
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0]["outcome"], "abandoned");
+    assert_eq!(calls[0]["input_tokens"], 1200);
+    assert_eq!(calls[0]["output_tokens"], 40);
+    assert_eq!(w.settled(&id).await["tokens_used"], 1240);
+    assert_eq!(db.query_one("SELECT count(*) FROM thread_events WHERE thread_id = $1::text::uuid AND kind = 'model.usage_observed'", &[&id]).await.unwrap().get::<_, i64>(0), 1);
+    assert!(db.query_one("SELECT input_tokens IS NULL AND output_tokens IS NULL AND cost_micros IS NULL FROM model_calls WHERE thread_id = $1::text::uuid", &[&id]).await.unwrap().get::<_, bool>(0), "the terminal ledger row stays immutable");
+    let month = db.query_one("SELECT team_id, to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM') FROM threads WHERE id = $1::text::uuid", &[&id]).await.unwrap();
+    let metered = hearth_control::billing::meter(
+        &db,
+        month.get(0),
+        month.get::<_, String>(1).parse().unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(metered.model_calls, 1);
+    assert_eq!(
+        metered.model_micros,
+        calls[0]["cost_micros"].as_i64().unwrap()
+    );
+    assert!(metered.model_micros > 0);
+    let (status, snapshot) = w
+        .call(&w.alice, "GET", "/api/v1/usage?team=acme", None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{snapshot}");
+    assert_eq!(snapshot["calls"][0]["input_tokens"], 1200);
+    assert_eq!(snapshot["calls"][0]["cost_micros"], calls[0]["cost_micros"]);
+    let mut duplicate = w.h.db.connect().await;
+    let duplicate = duplicate.transaction().await.unwrap();
+    duplicate.execute("UPDATE machine_event_counters SET seq = seq + 1 WHERE machine_id = (SELECT machine_id FROM threads WHERE id = $1::text::uuid)", &[&id]).await.unwrap();
+    assert!(duplicate.execute("INSERT INTO thread_events (thread_id, seq, machine_id, machine_seq, actor_kind, kind, payload) SELECT e.thread_id, (SELECT max(seq) + 1 FROM thread_events WHERE thread_id = e.thread_id), e.machine_id, (SELECT seq FROM machine_event_counters WHERE machine_id = e.machine_id), 'system', e.kind, e.payload FROM thread_events e WHERE e.thread_id = $1::text::uuid AND e.kind = 'model.usage_observed'", &[&id]).await.unwrap_err().as_db_error().is_some_and(|error| error.code() == &tokio_postgres::error::SqlState::UNIQUE_VIOLATION));
+    duplicate.rollback().await.unwrap();
+    assert_eq!(
+        db.query_one(
+            "SELECT tokens_used FROM threads WHERE id = $1::text::uuid",
+            &[&id]
+        )
+        .await
+        .unwrap()
+        .get::<_, i64>(0),
+        1240
+    );
+    let integrity = hearth_control::integrity::verify(&db, None).await.unwrap();
+    assert!(integrity.ok(), "{integrity:?}");
     assert_eq!(w.settled(&id).await["state"], "idle");
 }
 
@@ -1377,21 +1455,39 @@ async fn a_late_spawn_cannot_replace_the_recovered_generations_handle() {
 async fn a_failed_reply_transaction_settles_only_its_current_generation_calls() {
     let reply = Reply::tool("duplicate", "date", json!({"id":1}))
         .and_tool("duplicate", "date", json!({"id":2}))
+        .with_usage(usage())
         .slow(100);
     let w = world(vec![reply], vec![], Duration::from_secs(30)).await;
     let id = w.start("reject the duplicate call IDs", json!({})).await;
     let db = w.h.db.connect().await;
     db.execute("INSERT INTO model_calls(thread_id,team_id,machine_id,user_id,purpose,model,owner) SELECT id,team_id,machine_id,started_by,'compress','small','different-generation' FROM threads WHERE id=$1::text::uuid", &[&id]).await.unwrap();
-    assert_eq!(w.settled(&id).await["state"], "idle");
-    assert_eq!(w.kinds(&id).await.last().unwrap(), "turn.failed");
+    let settled = w.settled(&id).await;
+    assert_eq!(settled["state"], "idle");
+    assert_eq!(settled["tokens_used"], 1240);
+    let kinds = w.kinds(&id).await;
+    assert_eq!(kinds.last().unwrap(), "turn.failed");
+    assert!(
+        !kinds
+            .iter()
+            .any(|kind| kind == "assistant.message" || kind == "tool.result")
+    );
+    assert_eq!(
+        db.query_one(
+            "SELECT count(*) FROM thread_tool_calls WHERE thread_id = $1::text::uuid",
+            &[&id]
+        )
+        .await
+        .unwrap()
+        .get::<_, i64>(0),
+        0
+    );
     let rows = w.calls(&id).await;
     assert_eq!(rows.len(), 2);
     let failed = rows.iter().find(|row| row["purpose"] == "turn").unwrap();
-    assert_eq!(
-        failed["outcome"], "abandoned",
-        "a rolled-back reply must not leave its unfinished ledger row on an idle thread: {rows:?}"
-    );
-    assert!(failed["error"].as_str().unwrap().contains("turn ended"));
+    assert_eq!(failed["outcome"], "error");
+    assert_eq!(failed["input_tokens"], 1200);
+    assert_eq!(failed["output_tokens"], 40);
+    assert!(failed["cost_micros"].as_i64().unwrap() > 0);
     assert!(
         rows.iter()
             .find(|row| row["purpose"] == "compress")
@@ -1399,4 +1495,69 @@ async fn a_failed_reply_transaction_settles_only_its_current_generation_calls() 
             .is_null(),
         "terminal cleanup must not settle another generation's call"
     );
+}
+
+#[tokio::test]
+async fn publication_failures_keep_usage_but_counter_failures_roll_back_settlement() {
+    for stage in ["proposal", "final", "counter"] {
+        let reply = if stage == "proposal" {
+            Reply::tool("first", "date", json!({})).and_tool("second", "date", json!({}))
+        } else {
+            Reply::text("the received final answer")
+        }
+        .with_usage(usage());
+        let w = world(vec![reply], vec![], Duration::from_secs(30)).await;
+        let db = w.h.db.connect().await;
+        let injection = match stage {
+            "proposal" => {
+                "CREATE FUNCTION reject_publication() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.position = 1 THEN RAISE EXCEPTION 'injected proposal failure'; END IF; RETURN NEW; END $$; CREATE TRIGGER reject_publication BEFORE INSERT ON thread_tool_calls FOR EACH ROW EXECUTE FUNCTION reject_publication();"
+            }
+            "final" => {
+                "CREATE FUNCTION reject_publication() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.kind = 'turn.completed' THEN RAISE EXCEPTION 'injected completion failure'; END IF; RETURN NEW; END $$; CREATE TRIGGER reject_publication BEFORE INSERT ON thread_events FOR EACH ROW EXECUTE FUNCTION reject_publication();"
+            }
+            "counter" => {
+                "CREATE FUNCTION reject_publication() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.tokens_used > OLD.tokens_used THEN RAISE EXCEPTION 'injected counter failure'; END IF; RETURN NEW; END $$; CREATE TRIGGER reject_publication BEFORE UPDATE ON threads FOR EACH ROW EXECUTE FUNCTION reject_publication();"
+            }
+            _ => unreachable!(),
+        };
+        db.batch_execute(injection).await.unwrap();
+        let id = w.start("settle observed usage", json!({})).await;
+        let thread = w.settled(&id).await;
+        assert_eq!(thread["state"], "idle", "{stage}");
+        assert_eq!(
+            thread["tokens_used"],
+            if stage == "counter" { 0 } else { 1240 },
+            "{stage}"
+        );
+        let calls = w.calls(&id).await;
+        assert_eq!(calls.len(), 1, "{stage}");
+        if stage == "counter" {
+            assert_eq!(calls[0]["outcome"], "abandoned");
+            assert!(calls[0]["input_tokens"].is_null());
+            assert!(calls[0]["cost_micros"].is_null());
+        } else {
+            assert_eq!(calls[0]["outcome"], "error", "{stage}");
+            assert_eq!(calls[0]["input_tokens"], 1200, "{stage}");
+            assert_eq!(calls[0]["output_tokens"], 40, "{stage}");
+        }
+        assert_eq!(
+            db.query_one(
+                "SELECT count(*) FROM thread_tool_calls WHERE thread_id = $1::text::uuid",
+                &[&id]
+            )
+            .await
+            .unwrap()
+            .get::<_, i64>(0),
+            0,
+            "{stage}"
+        );
+        let kinds = w.kinds(&id).await;
+        assert_eq!(kinds.last().unwrap(), "turn.failed", "{stage}");
+        assert!(
+            !kinds.iter().any(|kind| kind == "assistant.message"
+                || kind == "tool.result"
+                || kind == "turn.completed"),
+            "{stage}: {kinds:?}"
+        );
+    }
 }

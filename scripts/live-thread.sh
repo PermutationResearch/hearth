@@ -10,7 +10,7 @@
 # With a self-hosted model (Ollama, vLLM, llama.cpp) no key is needed and the
 # prices are zero. --prices (USD per million tokens) makes the ledger's cost
 # real for a hosted model; --budget caps the thread (default 200000 tokens).
-# Uses the smoke tests' ports and pool; never run beside one.
+# Uses the smoke tests' ports and root SSH enrollment; never run beside one.
 set -euo pipefail
 
 KERNEL="" SQUASH="" BASE_URL="" MODEL="" KEY_FILE="" KIND="openai-compatible" PRICES="0,0,0,0" BUDGET=200000
@@ -31,7 +31,7 @@ done
 
 WORK=$(mktemp -d)
 source "$(dirname "$0")/lib/e2e.sh"
-trap 'e2e_cleanup; sudo rm -rf "$WORK"' EXIT
+trap e2e_on_exit EXIT
 sql() { psql -h /var/run/postgresql -d "$E2E_DB" -tAc "$1"; }
 
 ALICE_ID=08a8684b-db88-4b73-90a9-3cd1661f5466

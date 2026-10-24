@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/service.rs b/crates/hearth-control/src/service.rs
+--- a/crates/hearth-control/src/service.rs
++++ b/crates/hearth-control/src/service.rs
+@@ -2063,7 +2063,7 @@
+                 )));
+             }
+             _ => {
+-                let (request, owners) = self.start_request_in(&guard, &current, false).await?;
++                let (request, owners) = self.start_request_in(&guard, &current, true).await?;
+                 let result = self.rpc.call(&host, &request).await.and_then(|reply| {
+                     validate_accounts_receipt(&owners, &reply)?;
+                     if reply.pointer("/power/state").and_then(Value::as_str) != Some("running") {

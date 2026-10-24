@@ -5,7 +5,7 @@
 # VM verification runs use, so they share one build cache on the VM's disk.
 # A run that executes zero tests is refused, so a filter typo cannot pass.
 set -uo pipefail
-out=$(bash scripts/lima-dev.sh cargo test --release --locked --offline -j 2 \
+out=$(bash scripts/lima-dev.sh cargo test --release --locked --offline -j 1 \
   --config profile.release.package.hearth-control.opt-level=0 -p hearth-control --test threads -- --exact a_thread_stops_at_its_token_budget_until_it_is_raised --test-threads=1 2>&1)
 status=$?
 printf '%s\n' "$out"

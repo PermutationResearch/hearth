@@ -13,7 +13,7 @@ set -euo pipefail
 
 WORK=$(mktemp -d)
 source "$(dirname "$0")/lib/e2e.sh"
-trap 'e2e_cleanup; rm -rf "$WORK"' EXIT
+trap e2e_on_exit EXIT
 fails=0
 pass() { echo "PASS  $*"; }
 fail() { echo "FAIL  $*"; fails=$((fails + 1)); }

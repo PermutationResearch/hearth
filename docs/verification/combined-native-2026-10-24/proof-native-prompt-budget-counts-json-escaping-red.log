@@ -1,0 +1,24 @@
+   Compiling hearth-optchat v0.1.0 (/home/cno.guest/hearth/crates/hearth-optchat)
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 13.10s
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/release/deps/hearth_control-cd7f8e07a01a38ca)
+
+running 1 test
+test threads::native_runtime::prompt::tests::native_budget_accounts_for_json_escaping_and_utf8 ... FAILED
+
+failures:
+
+---- threads::native_runtime::prompt::tests::native_budget_accounts_for_json_escaping_and_utf8 stdout ----
+
+thread 'threads::native_runtime::prompt::tests::native_budget_accounts_for_json_escaping_and_utf8' (572586) panicked at crates/hearth-control/src/threads/native_runtime/prompt.rs:121:13:
+native prompt budget must include JSON escaping
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    threads::native_runtime::prompt::tests::native_budget_accounts_for_json_escaping_and_utf8
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 52 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p hearth-control --lib`
+VERIFICATION_VM_MIN_FREE_BYTES=4308377600

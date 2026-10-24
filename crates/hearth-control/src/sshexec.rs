@@ -8,6 +8,8 @@
 //! whose id it reports on its first stderr line. A timeout or a cancel kills
 //! that group through a second channel authenticated before certificate expiry.
 //! Failed cleanup is reported as uncertain.
+//! Group cleanup does not join descendants that changed sessions. Ticket-bound
+//! guest operations retain durable machine protection until qualified stop.
 
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -79,9 +81,15 @@ impl Output {
 #[derive(Clone, Debug)]
 pub struct AgentKey {
     key: PathBuf,
+    activity: Option<crate::service::GuestActivity>,
 }
 
 impl AgentKey {
+    pub(crate) fn with_activity(mut self, activity: crate::service::GuestActivity) -> Self {
+        self.activity = Some(activity);
+        self
+    }
+
     pub fn ensure(path: &Path) -> Result<AgentKey> {
         if !path.exists() {
             if let Some(dir) = path.parent() {
@@ -104,6 +112,7 @@ impl AgentKey {
         }
         Ok(AgentKey {
             key: path.to_path_buf(),
+            activity: None,
         })
     }
 
@@ -132,6 +141,12 @@ impl AgentKey {
             });
         }
         let scratch = Scratch::new(target)?;
+        // A process-group exit cannot join descendants that changed sessions.
+        // Keep this operation's durable hold even on a normal exit or confirmed
+        // PGID cleanup; only a qualified whole-machine stop can release it.
+        if let Some(activity) = &self.activity {
+            activity.begin().await?;
+        }
         // Authenticate cleanup while the certificate is valid. OpenSSH checks
         // expiry at login; this bounded, owned channel remains usable later.
         let mut cleanup = self
@@ -267,8 +282,34 @@ pub fn group_script(workdir: &str, command: &str) -> String {
 /// coarse clock (a few milliseconds per tick), so the command starts 20 ms
 /// later: a file it writes at once is still strictly newer than the marker.
 pub fn marked_group_script(workdir: &str, command: &str, marker: &str) -> String {
+    marked(workdir, command, marker, "")
+}
+
+/// The only directories a [`pinned_group_script`] command finds programs in:
+/// the system's, which a person's session or project cannot write.
+pub const PINNED_PATH: &str = "/run/current-system/sw/bin:/usr/bin:/bin";
+
+/// [`marked_group_script`] for a command that runs without a person's
+/// approval because it only reads (`read_only::command`). It runs with
+/// [`PINNED_PATH`] and only `HOME`, `USER`, `LOGNAME`, `TMPDIR`, `LANG` and
+/// `TERM`, so nothing earlier on the session's `PATH` (a project's
+/// `node_modules/.bin`, say) can stand in for `ls` or `cat`, and no variable
+/// such as `LD_PRELOAD` reaches it. `setsid` and `sh` are found there too.
+pub fn pinned_group_script(workdir: &str, command: &str, marker: &str) -> String {
+    marked(
+        workdir,
+        command,
+        marker,
+        &format!(
+            "/usr/bin/env -i PATH={PINNED_PATH} HOME=\"$HOME\" USER=\"$USER\" LOGNAME=\"$LOGNAME\" \
+             TMPDIR=\"${{TMPDIR:-/tmp}}\" LANG=C.UTF-8 TERM=dumb "
+        ),
+    )
+}
+
+fn marked(workdir: &str, command: &str, marker: &str, env: &str) -> String {
     format!(
-        "cd -- {} && exec setsid -w sh -c 'printf \"{PGID_PREFIX}%s\\n\" $$ >&2; : > \"${{TMPDIR:-/tmp}}/$2\" 2>/dev/null; sleep 0.02 2>/dev/null || sleep 1; exec sh -c \"$1\"' sh {} {}",
+        "cd -- {} && exec {env}setsid -w sh -c 'printf \"{PGID_PREFIX}%s\\n\" $$ >&2; : > \"${{TMPDIR:-/tmp}}/$2\" 2>/dev/null; sleep 0.02 2>/dev/null || sleep 1; exec sh -c \"$1\"' sh {} {}",
         quote(workdir),
         quote(command),
         quote(marker)

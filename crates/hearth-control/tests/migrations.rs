@@ -593,3 +593,117 @@ async fn verified_email_upgrade_preserves_identity_grants_and_sessions() {
     drop(client);
     db.drop_db().await;
 }
+
+#[tokio::test]
+async fn privilege_cutover_quarantines_all_written_legacy_accounts_and_historical_grants() {
+    let before = MIGRATIONS
+        .iter()
+        .position(|migration| migration.version == 51)
+        .unwrap();
+    let db = TestDb::with_migrations(&MIGRATIONS[..before]).await;
+    let mut c = db.connect().await;
+    let (team, host, machine) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+    c.execute(
+        "INSERT INTO teams(id,slug,name) VALUES($1,'cutover','Cutover')",
+        &[&team],
+    )
+    .await
+    .unwrap();
+    c.execute(
+        "INSERT INTO hosts(id,name,ssh_user,ssh_address,ssh_port,ssh_host_key,region,arch)
+               VALUES($1,'host','operator','localhost',22,'fixture','test','aarch64')",
+        &[&host],
+    )
+    .await
+    .unwrap();
+    c.execute(
+        "INSERT INTO machines(id,team_id,name,host_id,host_machine_name,image,vcpus,mem_mib,state)
+               VALUES($1,$2,'dev',$3,'m-0123456789ab','ubuntu',1,512,'running')",
+        &[&machine, &team, &host],
+    )
+    .await
+    .unwrap();
+    let users = [
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+    ];
+    for (index, person) in users.iter().enumerate() {
+        c.execute(
+            "INSERT INTO users(id,oidc_issuer,oidc_subject) VALUES($1,'test',$2)",
+            &[person, &format!("person-{index}")],
+        )
+        .await
+        .unwrap();
+        // Written grants, written revocations, and written accounts with no
+        // sudo history all lack policy receipts. Historical unwritten grants
+        // are quarantined too; only untouched, never-written rows stay eligible.
+        c.execute(
+            "INSERT INTO machine_accounts(machine_id,user_id,sudo,sudo_changed_at,last_written_at)
+                   VALUES($1,$2,$3,CASE WHEN $4 THEN clock_timestamp() END,
+                          CASE WHEN $5 THEN clock_timestamp() END)",
+            &[
+                &machine,
+                person,
+                &(index == 0),
+                &(index < 2 || index == 3),
+                &(index < 3),
+            ],
+        )
+        .await
+        .unwrap();
+    }
+    migrate(&mut c).await.unwrap();
+    for (index, person) in users.iter().enumerate() {
+        let row = c
+            .query_one(
+                "SELECT reprovision_required, locked_at IS NOT NULL, last_written_at IS NULL
+                                FROM machine_accounts WHERE machine_id=$1 AND user_id=$2",
+                &[&machine, person],
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            (
+                row.get::<_, bool>(0),
+                row.get::<_, bool>(1),
+                row.get::<_, bool>(2)
+            ),
+            if index < 4 {
+                (true, true, true)
+            } else {
+                (false, false, true)
+            }
+        );
+    }
+    assert!(
+        !hearth_control::people::has_live_account(
+            &*db.pool.get().await.unwrap(),
+            machine,
+            users[2]
+        )
+        .await
+        .unwrap(),
+        "even a written account with no sudo history cannot establish unprivileged-v1 authority"
+    );
+    let old_columns: i64 = c.query_one(
+        "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='machine_accounts'
+          AND column_name IN ('sudo','sudo_changed_at','sudo_changed_by')", &[],
+    ).await.unwrap().get(0);
+    assert_eq!(old_columns, 0);
+    // An ordinary account-write acknowledgement never releases a migrated flag.
+    hearth_control::people::written(&*db.pool.get().await.unwrap(), machine, &users)
+        .await
+        .unwrap();
+    let quarantined: i64 = c
+        .query_one(
+            "SELECT count(*) FROM machine_accounts WHERE machine_id=$1 AND reprovision_required",
+            &[&machine],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(quarantined, 4);
+}

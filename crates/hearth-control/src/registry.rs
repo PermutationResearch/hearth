@@ -172,6 +172,7 @@ pub struct MachineLookup {
     pub team_role: Option<TeamRole>,
     pub machine: Option<Machine>,
     pub machine_role: Option<MachineRole>,
+    pub reprovision_required: bool,
     /// The machine's host; `None` also when there is no machine.
     pub host: Option<Host>,
 }
@@ -193,6 +194,8 @@ pub async fn machine_lookup(
     let sql = format!(
         "SELECT t.id AS team_uuid, t.slug AS team_slug, t.name AS team_name,
                 tm.role AS team_role, {}, g.role AS machine_role,
+                EXISTS (SELECT 1 FROM machine_accounts a
+                         WHERE a.machine_id=m.id AND a.reprovision_required) AS reprovision_required,
                 h.id AS h_id, h.name AS h_name, h.ssh_user AS h_ssh_user,
                 h.ssh_address AS h_ssh_address, h.ssh_port AS h_ssh_port,
                 h.ssh_host_key AS h_ssh_host_key, h.region AS h_region, h.arch AS h_arch
@@ -235,6 +238,7 @@ pub async fn machine_lookup(
             .get::<_, Option<String>>("machine_role")
             .as_deref()
             .map(parse_machine_role),
+        reprovision_required: row.get("reprovision_required"),
         host,
     }))
 }

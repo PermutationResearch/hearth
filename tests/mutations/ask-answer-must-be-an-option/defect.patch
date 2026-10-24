@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/questions.rs b/crates/hearth-control/src/threads/questions.rs
+index 3f5364c..ba0a8e7 100644
+--- a/crates/hearth-control/src/threads/questions.rs
++++ b/crates/hearth-control/src/threads/questions.rs
+@@ -117,7 +117,7 @@ pub(super) fn read_answers(
+         let mut answer = given.swap_remove(at);
+         let mut picked = HashSet::new();
+         for choice in &answer.choices {
+-            if !question.options.iter().any(|c| &c.label == choice) {
++            if question.options.is_empty() {
+                 return Err(format!(
+                     "{choice} is not an option of question {}",
+                     question.id

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/tools.rs b/crates/hearth-control/src/tools.rs
+index 1bcea02..9721b70 100644
+--- a/crates/hearth-control/src/tools.rs
++++ b/crates/hearth-control/src/tools.rs
+@@ -591,7 +591,7 @@ pub fn builtin() -> Vec<Spec> {
+             }}),
+             // Outside, like ask_teammate: it waits for a person in every mode,
+             // and a call cut short by a restart is never asked twice.
+-            class: Class::Outside,
++            class: Class::Inside,
+             changes: false,
+             machine: false,
+             replay: Replay::Never,

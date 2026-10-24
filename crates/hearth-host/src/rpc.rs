@@ -7,8 +7,8 @@
 //! ```text
 //! {"op":"start","name":"m-0123456789ab"}
 //! {"ok":true,"result":{ ...machine... }}
-//! {"op":"start","name":"m-0123456789ab","accounts":[{"name":"alice","uid":2000,"sudo":false}]}
-//! {"ok":true,"result":{ ...machine..., "accounts":{"active":["alice"],"locked":[],"homes_created":["alice"]}}}
+//! {"op":"start","name":"m-0123456789ab","accounts":[{"name":"alice","uid":2000}]}
+//! {"ok":true,"result":{ ...machine..., "accounts":{"policy":"unprivileged-v1","active":["alice"],"locked":[],"homes_created":["alice"]}}}
 //! {"ok":false,"error":"machine m-0123456789ab is already running"}
 //! ```
 //!
@@ -49,6 +49,9 @@ pub enum Request {
         /// into the disk before it boots; absent, accounts are left as they are.
         #[serde(default)]
         accounts: Option<Vec<Account>>,
+    },
+    ReconcileLaunch {
+        name: String,
     },
     Stop {
         name: String,
@@ -136,6 +139,7 @@ pub fn handle<S: Sys>(host: &Host<S>, req: Request) -> Result<Value> {
             }
             Ok(result)
         }
+        Request::ReconcileLaunch { name } => view(&host.reconcile_launch(&name)?),
         Request::Stop { name } => {
             let outcome = match host.stop(&name)? {
                 StopOutcome::Clean => "clean",

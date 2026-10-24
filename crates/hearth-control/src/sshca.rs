@@ -22,17 +22,13 @@ pub const VALIDITY: &str = "-1m:+5m";
 pub const VALID_BEFORE_SECS: i64 = 5 * 60;
 pub const VALID_AFTER_SECS: i64 = -60;
 
-/// The command every agent certificate forces: the guest's sshd runs it in
-/// place of the requested command, which it passes in `SSH_ORIGINAL_COMMAND`.
-/// `setpriv --no-new-privs` makes the call and everything it starts unable to
-/// gain privileges, so `sudo` and every other setuid or file-capability
-/// program fail for agent code while the same person keeps sudo in their own
-/// sessions. The requested command then runs as sshd would have run it: in
-/// the person's login shell, with the session's own PATH (the cleanup
-/// channel's `kill -- -group` needs that shell's `kill`). A guest without
-/// `setpriv` refuses the call instead of running it unrestricted.
-pub const AGENT_FORCE_COMMAND: &str =
-    "exec setpriv --no-new-privs -- \"${SHELL:-/bin/sh}\" -c \"$SSH_ORIGINAL_COMMAND\"";
+/// Managed guests enter the root-owned login dispatcher before shell startup;
+/// it recognizes SSH_ORIGINAL_COMMAND (and this marker for empty shell requests)
+/// and applies no_new_privs with a clean environment before executing the command.
+/// The body also works with ordinary Bash test sshd accounts, but does not by
+/// itself protect their pre-command shell startup. Never use SHELL: on a managed
+/// guest it names the dispatcher, and could otherwise select an untrusted shell.
+pub const AGENT_FORCE_COMMAND: &str = "# hearth-agent\ntest -n \"$SSH_ORIGINAL_COMMAND\" && exec /usr/bin/setpriv --no-new-privs -- /usr/bin/env -i HOME=\"$HOME\" USER=\"$USER\" LOGNAME=\"$LOGNAME\" SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin /bin/bash --noprofile --norc -c \"$SSH_ORIGINAL_COMMAND\"";
 
 const KEY_TYPES: &[&str] = &[
     "ssh-ed25519",
@@ -147,6 +143,8 @@ impl SshCa {
             &serial.to_string(),
         ]);
         if let Some(command) = force_command {
+            // Agents need no user rc, PTY, forwarding, or other extensions.
+            keygen.arg("-O").arg("clear");
             keygen.arg("-O").arg(format!("force-command={command}"));
         }
         let out = keygen.arg(&user).output().await?;

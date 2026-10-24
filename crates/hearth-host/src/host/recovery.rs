@@ -23,13 +23,6 @@ impl<S: Sys> Host<S> {
                 machine.power = Power::Running { pid };
                 self.save(&machine)?;
             }
-            let launch = self
-                .layout
-                .machine_dir(&machine.name)
-                .join("launch-incomplete");
-            if launch.exists() {
-                fs::remove_file(launch)?;
-            }
             return Ok(machine);
         }
         if matches!(machine.power, Power::Running { .. }) {
@@ -72,9 +65,14 @@ impl<S: Sys> Host<S> {
             .exists()
         {
             bail!(
-                "machine {name} has an incomplete launch; reconcile process ownership before disk access"
+                "machine {name} has an incomplete launch; run machine reconcile after stopping all writers"
             );
         }
+        self.require_quiescent_disk(machine)
+    }
+
+    pub(super) fn require_quiescent_disk(&self, machine: &Machine) -> Result<()> {
+        let name = &machine.name;
         if !self.sys.matching_processes(&self.marker(name))?.is_empty() {
             bail!("machine {name} still has a VMM writer");
         }
@@ -109,6 +107,31 @@ impl<S: Sys> Host<S> {
             }
         }
         Ok(())
+    }
+
+    /// Explicitly resolve interrupted launch intent, never terminate or adopt a
+    /// live writer. The global host lock fences every supported lifecycle path.
+    pub fn reconcile_launch(&self, name: &str) -> Result<Machine> {
+        let _lock = self.lock()?;
+        let mut machine = self.load(name)?;
+        let marker = self.layout.machine_dir(name).join("launch-incomplete");
+        let metadata = fs::symlink_metadata(&marker)?;
+        if !metadata.is_file() || metadata.file_type().is_symlink() {
+            bail!("invalid interrupted launch marker for {name}");
+        }
+        self.require_complete_filesystem()?;
+        self.require_quiescent_disk(&machine)?;
+        self.tap_down(machine.slot)?;
+        self.ensure_tap_absent(machine.slot)?;
+        self.cleanup_jail(name)?;
+        self.require_quiescent_disk(&machine)?;
+        machine.power = Power::Stopped {
+            last_stop: Some(StopKind::Crashed),
+        };
+        self.save(&machine)?;
+        fs::remove_file(&marker)?;
+        File::open(self.layout.machine_dir(name))?.sync_all()?;
+        Ok(machine)
     }
 
     pub(super) fn require_complete_growth(&self, name: &str) -> Result<()> {

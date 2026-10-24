@@ -1,0 +1,14 @@
+diff --git a/web/console/src/threads.ts b/web/console/src/threads.ts
+index 97bfa0d..6b71e1e 100644
+--- a/web/console/src/threads.ts
++++ b/web/console/src/threads.ts
+@@ -303,9 +303,6 @@ export function timeline(events: ThreadEvent[]): Item[] {
+         const c = call(str(p.call_id));
+         if (c) {
+           c.status = "denied";
+-          // A person's denial names no rule: the one that held the call stays.
+-          const rule = heldRule(p.rule);
+-          if (rule) c.rule = rule;
+         }
+         break;
+       }

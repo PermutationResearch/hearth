@@ -1,0 +1,15 @@
+diff --git a/crates/hearth-control/src/authz.rs b/crates/hearth-control/src/authz.rs
+index d43c97d..0f391b1 100644
+--- a/crates/hearth-control/src/authz.rs
++++ b/crates/hearth-control/src/authz.rs
+@@ -228,8 +228,8 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
+         Action::ViewAudit
+         | Action::ResolvePapercut
+         | Action::ManageNotes
+-        | Action::ManageSkills
+-        | Action::ManageApprovalRules => team_admin(subject),
++        | Action::ManageSkills => team_admin(subject),
++        Action::ManageApprovalRules => subject.team_role.is_some(),
+         Action::DraftSkill => subject.team_role.is_some(),
+         Action::ViewPapercuts => subject.team_role.is_some(),
+         Action::CreateMachine => subject.team_role.is_some(),

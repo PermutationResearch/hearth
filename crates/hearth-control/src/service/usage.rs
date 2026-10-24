@@ -65,10 +65,16 @@ pub fn with_reading(history: &[i32], reading: i32) -> Vec<i32> {
 }
 
 /// Whether a host runs this control plane's build: `same`, `different`, or
-/// `unknown` when either build is.
+/// `unknown` when either build is unknown or has only a dirty-tree label.
+/// A commit plus `-dirty` does not identify the uncommitted contents.
 pub fn skew(control_plane: &str, host: Option<&str>) -> &'static str {
     match host {
-        Some(host) if host != "unknown" && control_plane != "unknown" => {
+        Some(host)
+            if host != "unknown"
+                && control_plane != "unknown"
+                && !host.ends_with("-dirty")
+                && !control_plane.ends_with("-dirty") =>
+        {
             if host == control_plane {
                 "same"
             } else {

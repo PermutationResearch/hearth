@@ -1,0 +1,13 @@
+diff --git a/web/console/src/telemetry.ts b/web/console/src/telemetry.ts
+index fa8098a..8e94686 100644
+--- a/web/console/src/telemetry.ts
++++ b/web/console/src/telemetry.ts
+@@ -48,7 +48,7 @@ export function progressFrom(events: ThreadEvent[]): { progress: ThreadProgress
+       if (record(t) && typeof t.id === "string") taskIds.add(t.id);
+       return record(t) && id(t.id) && text(t.text, 500) && typeof t.state === "string" && states.includes(t.state)
+         && (t.reason == null || text(t.reason, 2000)) && (t.detail == null || text(t.detail, 2000))
+-        && (t.state !== "blocked" && t.state !== "dropped" || text(t.reason, 2000));
++        && (t.state !== "blocked" || text(t.reason, 2000));
+     }));
+   // Lists journaled before the count existed carry none: nothing is reported added.
+   const added = e.payload.added ?? [];

@@ -34,6 +34,32 @@ fn read(w: &World, path: &str) -> String {
     std::fs::read_to_string(w.sshd.work().join(path)).unwrap()
 }
 
+fn commit_sources(w: &World) {
+    for args in [
+        vec!["init", "--quiet"],
+        vec!["add", "."],
+        vec![
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.test",
+            "commit",
+            "--quiet",
+            "-m",
+            "sources",
+        ],
+    ] {
+        assert!(
+            std::process::Command::new("git")
+                .current_dir(w.sshd.work())
+                .args(args)
+                .status()
+                .unwrap()
+                .success()
+        );
+    }
+}
+
 fn of<'a>(events: &'a [(String, Value)], kind: &str) -> Option<&'a Value> {
     events.iter().find(|(k, _)| k == kind).map(|(_, p)| p)
 }
@@ -42,6 +68,7 @@ fn of<'a>(events: &'a [(String, Value)], kind: &str) -> Option<&'a Value> {
 async fn a_thread_renames_through_the_language_server_and_checks_the_renamed_tree() {
     let w = world_tooled(vec![rename(), Reply::text("renamed")], LEASE).await;
     sources(&w);
+    commit_sources(&w);
     let id = w
         .start(
             "rename greet to welcome",
@@ -53,6 +80,9 @@ async fn a_thread_renames_through_the_language_server_and_checks_the_renamed_tre
     assert_eq!(read(&w, "main.txt"), "🙂 é welcome and welcome\n");
     assert_eq!(read(&w, "sub/other.txt"), "call welcome\n");
     let events = w.events(&id).await;
+    let snapshot = of(&events, "changes.snapshot").expect("the machine effect is snapshotted");
+    let diff = snapshot["diff"].as_str().unwrap();
+    assert!(diff.contains("-def greet\n+def welcome"), "{snapshot}");
     let result = of(&events, "tool.result").expect("journaled");
     assert_eq!(result["tool"], "lsp_rename");
     let recorded: Vec<(&str, &str)> = result["changes"]

@@ -76,6 +76,44 @@ export interface NotesListing {
   proposals: NoteProposal[];
 }
 
+/** What a team's approval rule does to a call it matches
+ * (docs/plans/approval-rules.md): refuse it in every mode, hold it even in
+ * auto, or let it run without waiting in ask. */
+export type RuleDecision = "deny" | "ask" | "allow";
+
+/** A rule as a call's events name it: the one that held or refused it. */
+export interface HeldRule {
+  id: number;
+  decision: RuleDecision;
+  tool: string;
+  /** The words a `bash` command begins with; null covers every call of the tool. */
+  command: string[] | null;
+  reason: string;
+}
+
+/** One of a team's active approval rules, as listed. */
+export interface ApprovalRule extends HeldRule {
+  summary: string;
+  created_at_unix: number;
+  /** Who added it; null for the control plane's local admin. */
+  created_by: string | null;
+}
+
+/** A team's approval rules, and how many of the cap they use. */
+export interface RulesListing {
+  cap: number;
+  used: number;
+  rules: ApprovalRule[];
+}
+
+/** A rule as a team admin adds it. */
+export interface NewRule {
+  decision: RuleDecision;
+  tool: string;
+  command?: string[];
+  reason: string;
+}
+
 /** One version of a team skill (docs/plans/skills.md). */
 export interface SkillVersion {
   id: string;
@@ -118,14 +156,13 @@ export interface Template {
   hosts: { host: string; image: string; recorded_at: string }[];
 }
 
-/** One person's account on a machine (people log in as themselves; root only through sudo). */
+/** One person's unprivileged account on a machine. */
 export interface MachineAccount {
   email: string | null;
   display_name: string | null;
   login: string | null;
   uid: number | null;
-  sudo: boolean;
-  status: "active" | "next_start" | "locks_at_next_start" | "locked";
+  status: "active" | "next_start" | "locks_at_next_start" | "locked" | "reprovision_required";
 }
 
 export interface Grant {

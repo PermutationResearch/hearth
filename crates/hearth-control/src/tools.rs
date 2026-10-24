@@ -3,8 +3,10 @@
 //! Each tool is declared *inside* (its effect stays on the thread's machine
 //! or in Hearth's records of the thread) or *outside* (it leaves the machine
 //! through something Hearth holds or pays for), and as *changing* or not.
-//! In the default mode `auto`, inside calls run and outside calls wait for a
-//! person; in `ask`, every changing call waits.
+//! In `auto`, inside calls run and outside calls wait for a person. Person-
+//! created threads default to `ask`, where every changing call waits too,
+//! apart from a `bash` command that provably only reads ([`changes`]).
+//! A team's approval rules come first ([`decide`]).
 //!
 //! Each tool also declares whether a call cut short by a control plane
 //! restart may run again ([`Replay`]): only tools that read do.
@@ -18,7 +20,10 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 
-use crate::sshexec::{AgentKey, Output, SshTarget, group_script, marked_group_script, quote};
+use crate::approval_rules::{self, Decision as RuleDecision, Rule};
+use crate::sshexec::{
+    AgentKey, Output, SshTarget, group_script, marked_group_script, pinned_group_script, quote,
+};
 
 mod dap;
 mod lsp;
@@ -435,11 +440,10 @@ pub fn builtin() -> Vec<Spec> {
                 "additionalProperties": false
             }),
             class: Class::Inside,
-            changes: false,
+            // Starting a server may execute project build scripts.
+            changes: true,
             machine: true,
-            // The server may run the project's build scripts; running the
-            // call again runs them again, as any later lsp_find would.
-            replay: Replay::Safe,
+            replay: Replay::Never,
         },
         Spec {
             name: "lsp_rename",
@@ -574,14 +578,38 @@ pub fn builtin() -> Vec<Spec> {
             replay: Replay::Never,
         },
         Spec {
+            name: "ask",
+            description: "Ask the person this thread works for when a decision is theirs to make and you cannot settle it from the request, the code or a sensible default. Ask 1 to 4 questions, each with a short header, the question, and 2 to 4 options (a short label and a one-line description). Mark the option you recommend. The console always adds an Other answer the person can type, so do not offer one. The thread waits until the person answers or declines; the answer is this call's result.",
+            parameters: json!({"type":"object","additionalProperties":false,"required":["questions"],"properties":{
+                "questions":{"type":"array","minItems":1,"maxItems":4,"items":{"type":"object","additionalProperties":false,"required":["id","header","question","options"],"properties":{
+                    "id":{"type":"string","minLength":1,"maxLength":40},
+                    "header":{"type":"string","minLength":1,"maxLength":24,"description":"A short label shown above the question"},
+                    "question":{"type":"string","minLength":1,"maxLength":300},
+                    "multi":{"type":"boolean","description":"The person may pick more than one option"},
+                    "options":{"type":"array","minItems":2,"maxItems":4,"items":{"type":"object","additionalProperties":false,"required":["label","description"],"properties":{
+                        "label":{"type":"string","minLength":1,"maxLength":60},
+                        "description":{"type":"string","minLength":1,"maxLength":300},
+                        "recommended":{"type":"boolean"}
+                    }}}
+                }}}
+            }}),
+            // Outside, like ask_teammate: it waits for a person in every mode,
+            // and a call cut short by a restart is never asked twice.
+            class: Class::Outside,
+            changes: false,
+            machine: false,
+            replay: Replay::Never,
+        },
+        Spec {
             name: "todo",
-            description: "Publish the complete phase/task checklist for this thread while working. Keep stable IDs and every existing task. At most one task is in_progress; blocked tasks require a reason. Done is agent-reported progress, not verified completion or authority to bypass checks.",
+            description: "Publish the complete phase/task checklist for this thread while working. Keep stable IDs and every existing task, in the order you will do them; put a new task where it will run. Task text is one short line, verb first (at most 80 characters); put files and reasons in detail. At most one task is in_progress. Blocked and dropped tasks require a reason; mark a task you no longer need dropped rather than leaving it pending. Done is agent-reported progress, not verified completion or authority to bypass checks.",
             parameters: json!({"type":"object","additionalProperties":false,"required":["phases"],"properties":{
                 "phases":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","additionalProperties":false,"required":["id","title","tasks"],"properties":{
                     "id":{"type":"string","minLength":1,"maxLength":80},"title":{"type":"string","minLength":1,"maxLength":200},
                     "tasks":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","additionalProperties":false,"required":["id","text","state"],"properties":{
-                        "id":{"type":"string","minLength":1,"maxLength":80},"text":{"type":"string","minLength":1,"maxLength":500},
-                        "state":{"type":"string","enum":["pending","in_progress","done","blocked"]},"reason":{"type":"string","minLength":1,"maxLength":2000}
+                        "id":{"type":"string","minLength":1,"maxLength":80},"text":{"type":"string","minLength":1,"maxLength":80},
+                        "state":{"type":"string","enum":["pending","in_progress","done","blocked","dropped"]},"reason":{"type":"string","minLength":1,"maxLength":2000},
+                        "detail":{"type":"string","minLength":1,"maxLength":2000}
                     }}}
                 }}}
             }}),
@@ -847,6 +875,46 @@ pub fn needs_approval(spec: &Spec, mode: &str, arguments: &Value) -> bool {
         || (mode == "ask" && changes(spec, arguments) && !TASK_GRAPH.contains(&spec.name))
 }
 
+/// What happens to a call, by [`decide`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Admission<'r> {
+    /// It runs now.
+    Run,
+    /// It waits for a person; `Some` names the team's `ask` rule that holds it.
+    Wait(Option<&'r Rule>),
+    /// The team's `deny` rule refuses it; no one can approve it.
+    Refuse(&'r Rule),
+}
+
+/// Decide a call with the team's approval rules
+/// (docs/plans/approval-rules.md). The first step that applies wins:
+/// 1. a matching `deny` refuses it, in every mode;
+/// 2. a matching `ask` holds it, in every mode, `auto` included;
+/// 3. an outside call waits, as it always has: no rule skips that;
+/// 4. a matching `allow` runs it without waiting;
+/// 5. the mode decides ([`needs_approval`]).
+///
+/// With no rules this is exactly [`needs_approval`].
+pub fn decide<'r>(spec: &Spec, mode: &str, arguments: &Value, rules: &'r [Rule]) -> Admission<'r> {
+    if let Some(rule) = approval_rules::first(rules, RuleDecision::Deny, spec.name, arguments) {
+        return Admission::Refuse(rule);
+    }
+    if let Some(rule) = approval_rules::first(rules, RuleDecision::Ask, spec.name, arguments) {
+        return Admission::Wait(Some(rule));
+    }
+    if spec.class == Class::Outside {
+        return Admission::Wait(None);
+    }
+    if approval_rules::allows(rules, spec.name, arguments) {
+        return Admission::Run;
+    }
+    if needs_approval(spec, mode, arguments) {
+        Admission::Wait(None)
+    } else {
+        Admission::Run
+    }
+}
+
 /// The tools that write only the machine's task graph (T-D11). In `ask` they
 /// run without waiting (docs/plans/tasks-surface.md TS-D8): a person can
 /// release a claim and drop a task, and every write is journaled. They still
@@ -858,11 +926,22 @@ pub const TASK_GRAPH: [&str; 3] = ["task_add", "task_claim", "task_close"];
 /// `bash` command [`read_only::command`](crate::read_only::command) proves
 /// only reads does not.
 pub fn changes(spec: &Spec, arguments: &Value) -> bool {
-    spec.changes
-        && !(spec.name == "bash"
-            && arguments["command"]
-                .as_str()
-                .is_some_and(crate::read_only::command))
+    spec.changes && !read_only_bash(spec, arguments)
+}
+
+/// Does this call run without a person's approval only because
+/// [`read_only::command`](crate::read_only::command) proved it reads? Such a
+/// command runs pinned ([`run_pinned_bash`]).
+pub fn reads_unasked(spec: &Spec, mode: &str, arguments: &Value) -> bool {
+    mode == "ask" && spec.class == Class::Inside && read_only_bash(spec, arguments)
+}
+
+fn read_only_bash(spec: &Spec, arguments: &Value) -> bool {
+    spec.name == "bash"
+        && spec.changes
+        && arguments["command"]
+            .as_str()
+            .is_some_and(crate::read_only::command)
 }
 
 /// Run a machine tool. `workdir` is the thread's working directory.
@@ -897,7 +976,7 @@ pub async fn run_machine_tool_with(
     cancel: &mut watch::Receiver<bool>,
 ) -> Outcome {
     match name {
-        "bash" => bash(key, target, workdir, args, cancel).await,
+        "bash" => bash(key, target, workdir, args, false, cancel).await,
         "read_file" => read_file(key, target, workdir, args, cancel).await,
         "write_file" => write_file(key, target, workdir, args, cancel).await,
         "edit_file" => edit_file(key, target, workdir, args, cancel).await,
@@ -906,6 +985,19 @@ pub async fn run_machine_tool_with(
         "debug" => dap::debug(key, target, workdir, setup, args, cancel).await,
         other => Outcome::error(format!("no machine tool {other}")),
     }
+}
+
+/// Run a `bash` call that [`reads_unasked`]: its programs come only from
+/// the system's directories, with a scrubbed environment
+/// ([`pinned_group_script`](crate::sshexec::pinned_group_script)).
+pub async fn run_pinned_bash(
+    key: &AgentKey,
+    target: &SshTarget,
+    workdir: &str,
+    args: &Value,
+    cancel: &mut watch::Receiver<bool>,
+) -> Outcome {
+    bash(key, target, workdir, args, true, cancel).await
 }
 
 fn text_arg<'a>(args: &'a Value, name: &str) -> Result<&'a str, Outcome> {
@@ -919,6 +1011,7 @@ async fn bash(
     target: &SshTarget,
     workdir: &str,
     args: &Value,
+    pinned: bool,
     cancel: &mut watch::Receiver<bool>,
 ) -> Outcome {
     let command = match text_arg(args, "command") {
@@ -934,7 +1027,11 @@ async fn bash(
     let output = match key
         .run(
             target,
-            &marked_group_script(workdir, command, &marker),
+            &if pinned {
+                pinned_group_script(workdir, command, &marker)
+            } else {
+                marked_group_script(workdir, command, &marker)
+            },
             None,
             Duration::from_secs(timeout),
             cancel,

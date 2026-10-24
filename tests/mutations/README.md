@@ -22,21 +22,43 @@ The script refuses to patch a file with uncommitted changes. While Hearth's work
 is uncommitted, replay the mutations in a committed snapshot of the working tree
 instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
+## Repair replay status — 2026-10-23
+
+All 96 replays were run on the repair candidate (tree `0f0bec93`, on `622f8a8`), and every one was caught: the 7 host proofs with `scripts/regression-mutation-check.sh` in a clean clone, the 89 VM proofs in `fcnest`. The [final candidate verification](../../docs/verification/repair-2026-10-23/README.md#final-candidate-verification--omp-fix-2026-10-24) records the harness and its deviations. This is nested-Lima evidence, not production qualification.
+
+The [native prompt repair](../../docs/verification/repair-2026-10-23/README.md#native-prompt-boundary-repair) initially added three retained replays, exercised green/red against actual source in isolated macOS copies. The [combined Linux continuation](../../docs/verification/combined-native-2026-10-24/README.md) now records guarded Cargo-level catches for those three and the runner-persistence replay. The earlier 98-patch applicability check remains historical evidence, not 98 executed red proofs or production qualification.
+
 | Mutation | Guard | Runs on |
 | --- | --- | --- |
 | `authz-owner-actions-need-owner` | `authorize()` keeps resize, clone, share, configure and delete owner-only | VM |
 | `uncertain-call-never-rerun` | a call cut short by a control-plane restart becomes `uncertain` and never runs again | VM |
+| `interrupted-call-replays-only-when-safe` | an interrupted call runs again only when its recorded and current replay classes are both safe (`tools::interrupted`) | VM |
+| `uncertain-wake-start-not-resent` | a wake authorized before an uncertain start's quarantine never sends the start (deterministic: the test holds the machine lock) | VM |
+| `lsp-start-waits-for-approval` | starting a language server is a change: in ask mode it waits for a person | VM |
+| `gateway-recovery-spares-a-live-owner` | another instance recovers a reservation only when its owner's liveness lock is free (`--features synthetic-provider`) | VM |
 | `model-calls-finish-once` | the `model_calls` trigger refuses changes to a finished ledger row | VM |
 | `identity-writes-never-follow-symlinks` | identity files written into a guest disk replace guest symlinks instead of following them | VM |
 | `thread-budget-stops` | a thread that used its token budget stops before the next model call | VM |
+| `native-context-fits-the-prompt-frame` | restored native history is explicitly compacted before the bounded prompt is admitted | guarded Linux green/red; see combined receipt |
+| `native-prompt-budget-counts-json-escaping` | context budget includes JSON escaping, fixed text and the complete human request | guarded Linux green/red; see combined receipt |
+| `native-view-tightens-persisted-batches` | a tighter view budget also tightens the persisted active batch target | guarded Linux green/red; see combined receipt |
+| `native-prompt-persists-constrained-view` | the native runner persists the constrained view under its current lease before compaction or transport | guarded Linux green/red; see combined receipt |
+| `dirty-builds-do-not-prove-equality` | commit-plus-dirty labels cannot establish matching binary contents | VM |
+| `lsp-start-waits-for-approval` | starting a language server waits for exact approval in ask mode | retained source; current-wrapper result pending from OMP fix |
+| `interrupted-call-replays-only-when-safe` | an interrupted call replays only when both recorded and current policy permit it | retained source; current-wrapper result pending from OMP fix |
+| `gateway-recovery-spares-a-live-owner` | a live owner's reservation is not recovered before its idle deadline | retained source; current-wrapper result pending from OMP fix |
+| `uncertain-wake-start-not-resent` | a wake authorized before quarantine rechecks it before sending start | retained lock-synchronized regression; current-wrapper result pending from OMP fix |
 | `ledger-guard-refuses-new-columns` | `scripts/ledger_column_guard.py` refuses a new column on a column-list guarded table | host |
 | `migration-guard-refuses-unlisted-files` | `scripts/migration_number_guard.py` refuses a migration `db.rs` does not list | host |
 | `gitleaks-test-key-allowlist-stays-narrow` | the test-key allowlist in `.gitleaks.toml` hides only private keys | host |
+| `shared-smoke-owner-preserved` | changed ownership prevents shared-smoke resource deletion | host command fixtures |
+| `shared-smoke-helper-intent-preserved` | helper uncertainty appearing during stop prevents pool destruction | host command fixtures |
+| `shared-smoke-key-snapshot-preserved` | concurrent authorized_keys edits are preserved, not overwritten | host command fixtures |
 | `admins-hold-no-machine-role` | `authorize()` gives a team admin or owner no machine role without a grant | VM |
 | `my-roles-report-only-grants` | `my_roles` reports a person's grants only | VM |
 | `team-admins-may-share` | a team admin with no role may still grant roles on the team's machines | VM |
 | `console-share-follows-can-share` | the console offers Share from `can_share` | VM (Vitest) |
-| `agent-certs-force-no-new-privs` | every agent certificate forces the `no_new_privs` command; a person's forces none | VM |
+| `agent-certs-force-no-new-privs` | agent certificates force the agent launcher; human certificates allow interactive dispatch | VM |
 | `agent-calls-cannot-gain-privileges` | an agent tool call through real sshd runs with `NoNewPrivs: 1` | VM |
 | `gateway-grant-revocation-holds` | a revoked gateway grant is refused (built with `--features synthetic-provider`) | VM |
 | `gateway-grant-expiry-after-lock` | a grant that expires while verification waits for its lock is refused | VM |
@@ -68,7 +90,12 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 | `otel-export-is-protobuf-by-default` | spans leave as OTLP protobuf over HTTP when no protocol is named | VM |
 | `reach-stays-within-its-query-budget` | reaching a machine makes at most 33 queries when it wakes it and 25 when it runs | VM |
 | `machine-route-outsider-denial-reads-the-same` | on a machine route an outsider cannot tell a missing team from a forbidden one | VM |
-| `machine-start-sends-each-sudo` | a start sends each account's `sudo` as recorded, from the batched read | VM |
+| `human-logins-deny-privilege-gains` | human startup and interactive/login shells already have `no_new_privs`; refuses an already-restricted parent as mutation evidence | fcnest initial-tree catch reported |
+| `legacy-guest-sudo-is-scrubbed` | account reconciliation removes old grant files without following guest links | current wrapper: macOS file-policy green/red; older script: fcnest initial-tree catch |
+| `operator-key-is-fixed-poweroff-only` | the only root key is forced to the pinned poweroff helper | current wrapper: macOS file-policy green/red; older script: fcnest initial-tree catch |
+| `appliance-policy-inputs-required` | legacy helper requests cannot omit the OS or fixed operator key needed for the policy rewrite | local Python; red/green exercised |
+| `legacy-written-rosters-require-owner-cutover` | migration quarantines written legacy accounts even without sudo history | fcnest initial-tree catch reported |
+| `unprivileged-roster-receipt-required` | missing, wrong, partial, duplicate or lost receipts cannot release quarantine | survived on initial tree; caught on fixed fcnest tree |
 | `person-threads-start-in-ask` | a thread a person starts without a mode starts in ask, so a write waits and is not made | VM |
 | `console-machine-form-asks-first` | the machine page's "Start a thread" form starts in ask (Vitest) | VM |
 | `console-home-form-asks-first` | the home page's "Start a thread" form starts in ask (Vitest) | VM |
@@ -105,8 +132,41 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 | `connection-keeps-its-statements` | a pooled connection prepares a statement once and keeps it | VM |
 | `transaction-keeps-its-statements` | a transaction prepares a statement once on its connection and keeps it | VM |
 | `library-refuses-uncached-queries` | clippy refuses a library query that prepares its statement on every call | VM (clippy) |
+| `rules-deny-refuses-in-every-mode` | a team's deny rule refuses a matching call in every mode (the decision table) | VM |
+| `rules-ask-holds-in-auto` | a team's ask rule holds a matching call even in auto, and the wait names the rule | VM |
+| `rules-deny-before-allow` | deny is decided before allow, so a deny wins wherever both match | VM |
+| `rules-allow-needs-a-parse` | an allow rule never allows a command that does not parse as plain words | VM |
+| `rules-allow-needs-every-command` | an allow rule lets a chain run only when every command of it matches one or only reads | VM |
+| `rules-allow-counts-read-only-commands` | a read-only command in an allowed chain needs no allow rule of its own | VM |
+| `rules-lenient-reads-substitutions` | deny and ask find a rule's words inside `$( … )` and backticks | VM |
+| `rules-lenient-removes-quotes` | deny and ask match a rule's words through quotes | VM |
+| `rules-other-teams-never-apply` | a thread is decided with its own team's rules only | VM |
+| `rules-removed-rules-stop-applying` | a removed rule stops applying at the next call | VM |
+| `rules-recheck-at-approval` | a call approved after a deny rule was added is refused before it runs | VM |
+| `rules-members-cannot-add` | only a team's admins and owners add and remove its rules | VM |
+| `rules-changes-are-audited` | adding a rule writes its audit row in the same transaction | VM |
+| `console-rules-held-call-names-its-rule` | the approval card names the team's rule that holds the call, with its reason | VM (Vitest) |
+| `console-rules-refused-call-names-its-rule` | a call a team's deny rule refused names that rule in the thread | VM (Vitest) |
+| `console-rules-person-denial-keeps-held-rule` | a person's denial keeps the rule that held the call | VM (Vitest) |
+| `console-rules-only-admins-write` | the rules page offers Add and Remove to team admins and owners only | VM (Vitest) |
+| `console-rules-command-plain-words` | the rules page sends a command only as plain words | VM (Vitest) |
+| `console-rules-other-tool-sends-no-command` | a rule on a tool other than bash is sent without a command | VM (Vitest) |
+| `ask-waits-in-every-mode` | an `ask` call waits for a person even in auto | VM |
+| `ask-cannot-be-approved` | an `ask` call is answered or declined, never approved | VM |
+| `ask-answer-must-be-an-option` | an answer must pick an offered option or Other | VM |
+| `console-question-waits-for-every-answer` | the question card sends nothing until every question has an answer (Vitest) | VM |
+| `console-question-replaces-approval` | a waiting `ask` call shows the question card, not Approve (Vitest) | VM |
+| `todo-dropped-needs-reason` | the todo tool refuses a dropped task without a reason | VM |
+| `todo-text-counts-characters` | the 80-character task text limit counts characters, not bytes | VM |
+| `todo-added-stays-counted` | a task added after the first list stays counted when a later list repeats it | VM |
+| `console-progress-dropped-needs-reason` | the console refuses a journaled dropped task without a reason (Vitest) | VM |
+| `console-progress-dropped-not-work-left` | a dropped task leaves the done/total count and is counted apart (Vitest) | VM |
 
 Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and
 run `bash scripts/regression-mutation-check.sh <name>`. A mutation that stops
 applying after a refactor is reported as BROKEN; regenerate it against the new code.
+
+## Combined native-prompt verification — 2026-10-24
+
+The [combined Linux receipt](../../docs/verification/combined-native-2026-10-24/README.md) supersedes the earlier pending behavior checks for `native-context-fits-the-prompt-frame`, `native-prompt-budget-counts-json-escaping`, `native-view-tightens-persisted-batches` and `native-prompt-persists-constrained-view`. All four retained defects were caught at their expected assertions using the exact guarded Cargo selectors; restored native/OptChat checks passed. The coordinator used in-VM commands rather than invoking the Mac outer wrappers. All 129 patches apply; the other 125 mutation checks were not rerun in this continuation.

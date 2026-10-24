@@ -1,0 +1,2580 @@
+    Blocking waiting for file lock on build directory
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth/crates/hearth-host)
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+   Compiling ahp v1.0.0
+   Compiling hearth-acp-client v0.1.0 (/home/cno.guest/hearth/crates/hearth-acp-client)
+   Compiling hearth-testmodel v0.1.0 (/home/cno.guest/hearth/crates/hearth-testmodel)
+   Compiling hearth-optchat v0.1.0 (/home/cno.guest/hearth/crates/hearth-optchat)
+   Compiling hearth-cli v0.1.0 (/home/cno.guest/hearth/crates/hearth-cli)
+   Compiling hearth-agent-core v0.1.0 (/home/cno.guest/hearth/crates/agent/core)
+   Compiling hearth-guest-session v0.1.0 (/home/cno.guest/hearth/crates/hearth-guest-session)
+   Compiling hearth-agent-tools v0.1.0 (/home/cno.guest/hearth/crates/agent/tools)
+   Compiling hearth-agent-context v0.1.0 (/home/cno.guest/hearth/crates/agent/context)
+    Finished `release` profile [optimized] target(s) in 15m 45s
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/release/deps/hearth_acp_client-04248fb39fcd809f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/protocol.rs (/home/cno.guest/hearth-target/release/deps/protocol-feacd228184efa5a)
+
+running 13 tests
+test cancel_denies_pending_permission_and_rejects_late_policy ... ok
+test captured_official_sdk_fixture_matches_wire ... ok
+test duplex_permission_and_update_continue_while_prompt_is_pending ... ok
+test duplicate_reply_is_rejected_after_completed_request ... ok
+test expired_permission_terminates_prompt_and_joins ... ok
+test full_event_queue_closes_instead_of_blocking_callbacks ... ok
+test malformed_envelope_is_rejected ... ok
+test oversized_unterminated_frame_is_bounded ... ok
+test shutdown_joins_even_with_stalled_peer ... ok
+test stalled_request_times_out_and_join_completes ... ok
+test unknown_response_fails_closed ... ok
+test unsolicited_wrong_session_fails_closed ... ok
+test wrong_session_during_live_prompt_fails_closed ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/release/deps/hearth_agent_context-e726e6e015277d01)
+
+running 53 tests
+test deferred::tests::below_threshold_is_idle_and_thin_history_not_plannable ... ok
+test deferred::tests::drifted_window_invalidates_candidate ... ok
+test deferred::tests::evict_with_sinks_installs_a_receipt_naming_the_recall_handle ... ok
+test deferred::tests::eviction_receipts_chain_across_compactions ... ok
+test deferred::tests::extractive_provider_preserves_inventory_verbatim_and_mints_rollback_pointer ... ok
+test deferred::tests::force_installs_without_observation ... ok
+test deferred::tests::forced_miss_repairs_best_effort_and_installs ... ok
+test deferred::tests::forgetful_summary_without_pinning_is_refused ... ok
+test deferred::tests::gate_refusal_fails_closed ... ok
+test deferred::tests::miss_repairs_once_then_installs ... ok
+test deferred::tests::non_sink_kinds_are_not_pinned ... ok
+test deferred::tests::pinned_sink_budget_keeps_oldest_evidence ... ok
+test deferred::tests::pinned_sinks_carry_critical_markers_a_forgetful_summary_drops ... ok
+test deferred::tests::plan_boundary_defers_when_projected_net_savings_miss_the_floor ... ok
+test deferred::tests::plans_observes_then_installs_clean_candidate ... ok
+test deferred::tests::profitable_plan_boundary_keeps_semantic_validation_and_receipts_economics ... ok
+test deferred::tests::second_validation_failure_refuses_and_replans ... ok
+test deferred::tests::sinks_survive_a_second_compaction_and_merge_new_evidence ... ok
+test estimate::tests::default_estimate_is_bytes_over_four_of_the_serialized_item ... ok
+test estimate::tests::encrypted_payloads_use_the_nine_sixteenths_adjustment ... ok
+test estimate::tests::image_data_urls_are_estimated_at_resized_size ... ok
+test estimate::tests::middle_truncation_keeps_head_tail_and_receipt ... ok
+test estimate::tests::middle_truncation_never_splits_multibyte_chars ... ok
+test estimate::tests::model_generated_classification ... ok
+test estimate::tests::tokenizer_counters_count_text_fields_and_charge_the_envelope_by_bytes ... ok
+test estimate::tests::tokenizer_counters_still_use_the_resized_image_estimate ... ok
+test estimate::tests::zero_budget_yields_receipt_only ... ok
+test semantic_gate::tests::lcm_gate_admits_marker_preserving_summaries_end_to_end ... ok
+test semantic_gate::tests::lcm_gate_refuses_unscoreable_windows_and_missing_rollback ... ok
+test semantic_gate::tests::lcm_gate_refuses_when_critical_evidence_would_be_lost ... ok
+test semantic_quality::gate_tests::critical_loss_missing_sources_low_preservation_and_no_rollback_all_refuse ... ok
+test semantic_quality::gate_tests::degraded_summary_is_admitted_with_loss_report ... ok
+test semantic_quality::gate_tests::passing_summary_is_admitted_with_rollback_and_sources ... ok
+test semantic_quality::gate_tests::unscoreable_window_is_refused_not_admitted ... ok
+test semantic_quality::inventory_tests::approvals_rejections_and_approval_ids_are_inventoried ... ok
+test semantic_quality::inventory_tests::evidence_is_deduplicated_and_bounded ... ok
+test semantic_quality::inventory_tests::extracts_tagged_lines_file_refs_and_tool_results ... ok
+test semantic_quality::inventory_tests::hashline_anchors_are_critical_compaction_markers ... ok
+test semantic_quality::inventory_tests::mentioning_approvals_in_prose_is_not_a_marker ... ok
+test semantic_quality::inventory_tests::plain_chatter_yields_no_markers ... ok
+test semantic_quality::inventory_tests::receipts_and_prior_compaction_pointers_are_inventoried ... ok
+test semantic_quality::session_metadata_tests::plain_prose_metadata_is_not_inventoried ... ok
+test semantic_quality::session_metadata_tests::session_metadata_line_is_inventoried_as_a_handoff_fact ... ok
+test semantic_quality::tests::all_markers_preserved_passes ... ok
+test semantic_quality::tests::blank_evidence_counts_as_lost_not_trivially_preserved ... ok
+test semantic_quality::tests::empty_inventory_is_not_applicable_never_pass ... ok
+test semantic_quality::tests::losing_a_critical_marker_fails ... ok
+test semantic_quality::tests::losing_only_noncritical_markers_degrades ... ok
+test semantic_quality::tests::truncation_and_governance_receipts_are_critical ... ok
+test token_count::tests::approx_tokens_is_a_byte_ceiling ... ok
+test token_count::tests::calibrated_counter_matches_approx_until_enough_samples ... ok
+test token_count::tests::calibration_ignores_tiny_or_empty_observations_and_clamps_outliers ... ok
+test token_count::tests::calibration_moves_toward_new_observations ... ok
+
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/budgeting.rs (/home/cno.guest/hearth-target/release/deps/budgeting-910c9a7597c7357f)
+
+running 15 tests
+test active_tokens_combine_reported_total_with_local_tail ... ok
+test admitted_compaction_installs_summary_and_returns_receipt ... ok
+test contextual_messages_require_both_markers_case_insensitively ... ok
+test every_critical_marker_maps_to_a_default_pinned_gate_kind ... ok
+test five_compaction_rounds_preserve_policy_context_and_require_policy_in_each_summary ... ok
+test gate_marker_kind_serde_names_match_the_lcm_contract ... ok
+test over_window_history_rewrites_trailing_tool_outputs ... ok
+test over_window_trim_stops_at_the_first_non_tool_item ... ok
+test plan_preserves_recent_turns_and_reinjects_context ... ok
+test plan_refuses_when_too_few_turns_to_preserve ... ok
+test prompt_repair_synthesizes_aborted_outputs_and_drops_orphans ... ok
+test refused_compaction_leaves_history_completely_untouched ... ok
+test retained_messages_respect_the_token_budget_newest_first ... ok
+test should_compact_triggers_at_the_configured_percentage ... ok
+test tool_output_text_is_capped_at_record_time_with_receipts ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/compaction_retention.rs (/home/cno.guest/hearth-target/release/deps/compaction_retention-aad1fd38bff7e839)
+
+running 3 tests
+test summary_and_eviction_retain_operational_facts_after_one_and_five_rounds ... ok
+test unresolved_effect_is_pinned_without_pinning_every_handoff ... ok
+test unresolved_effect_uses_only_budget_left_after_critical_sinks ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/microcompaction.rs (/home/cno.guest/hearth-target/release/deps/microcompaction-4779b7d8f890f8d3)
+
+running 4 tests
+test a_cleared_output_leaves_a_stub_naming_call_tool_bytes_and_restore ... ok
+test microcompaction_clears_only_clearable_tool_outputs ... ok
+test microcompaction_never_touches_the_newest_n_turns ... ok
+test restore_puts_back_only_a_cleared_output ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/projection.rs (/home/cno.guest/hearth-target/release/deps/projection-9c869ee76d903563)
+
+running 7 tests
+test compaction_discards_facts_for_removed_calls_before_a_call_id_can_be_reused ... ok
+test consumed_non_ephemeral_and_unknown_consumer_results_are_preserved ... ok
+test different_resource_identities_do_not_supersede_each_other ... ok
+test equal_missing_conflicting_and_incomparable_versions_are_preserved ... ok
+test explicitly_ephemeral_result_with_complete_empty_consumer_set_is_elided ... ok
+test later_generation_supersedes_the_older_completed_read_pair ... ok
+test projection_never_mutates_raw_history_and_keeps_valid_pairs ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/release/deps/hearth_agent_core-202be96b1d6528d5)
+
+running 27 tests
+test agent::tests::cancellation_gives_aware_executor_bounded_cleanup_grace ... ok
+test agent::tests::cancellation_stops_active_and_queued_turns_without_polling_queued_work ... ok
+test agent::tests::cancellation_wins_when_execution_is_simultaneously_ready ... ok
+test agent::tests::core_driver_runs_without_a_tokio_runtime ... ok
+test agent::tests::driver_emits_lifecycle_events_around_executor_events ... ok
+test agent::tests::dropping_all_handles_stops_the_driver ... ok
+test agent::tests::dropping_the_event_stream_does_not_break_turns ... ok
+test agent::tests::dropping_the_turn_handle_does_not_stop_the_driver ... ok
+test agent::tests::empty_prompt_is_rejected_before_enqueue ... ok
+test agent::tests::executor_failure_resolves_the_turn_and_keeps_the_driver_alive ... ok
+test agent::tests::failed_turn_emits_run_error_before_the_failed_terminal ... ok
+test agent::tests::prompt_returns_immediately_and_result_resolves ... ok
+test agent::tests::runtime_adapter_startup_failure_is_propagated ... ok
+test agent::tests::turns_execute_strictly_in_submission_order ... ok
+test events::tests::cloned_sinks_share_one_ordered_sequence ... ok
+test events::tests::connected_sink_constructs_one_payload_and_preserves_sequence ... ok
+test events::tests::dropped_receiver_does_not_construct_lazy_payloads ... ok
+test events::tests::dropped_receiver_skips_payload_serialization ... ok
+test events::tests::event_kind_wire_names_are_pinned ... ok
+test events::tests::events_are_ordered_and_receiver_drop_is_not_an_error ... ok
+test events::tests::executors_cannot_forge_lifecycle_events ... ok
+test events::tests::noop_lifecycle_does_not_construct_a_payload ... ok
+test events::tests::noop_sink_does_not_construct_lazy_payloads ... ok
+test events::tests::noop_sink_is_closed_and_skips_payload_serialization ... ok
+test events::tests::only_run_completed_and_run_failed_are_terminal ... ok
+test events::tests::reserved_lifecycle_rejection_does_not_construct_a_payload ... ok
+test events::tests::serialization_failure_does_not_consume_a_sequence ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/cancellation.rs (/home/cno.guest/hearth-target/release/deps/cancellation-b70204fda6cb2a16)
+
+running 3 tests
+test explicit_cancel_still_stops_a_resumed_agent_turn ... ok
+test resume_does_not_complete_cancellation_wait ... ok
+test resumed_agent_turn_keeps_its_live_provider_and_completes ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/release/deps/hearth_agent_provider_http-7ee2530e02e7578e)
+
+running 18 tests
+test anthropic::tests::cache_blocks_become_text_blocks_with_one_breakpoint_only_when_caching ... ok
+test anthropic::tests::max_tokens_stop_reason_marks_the_response_truncated ... ok
+test anthropic::tests::streamed_max_tokens_stop_reason_emits_truncation ... ok
+test generic::sse_properties::any_bytes_decode_the_same_however_cut ... ok
+test generic::sse_properties::frames_do_not_depend_on_chunking ... ok
+test openai::tests::cache_blocks_become_text_parts_with_one_breakpoint_only_when_caching ... ok
+test openai::tests::content_filter_marks_the_reply_filtered_buffered_and_streamed ... ok
+test openai::tests::interrupting_finish_reasons_mark_the_reply_interrupted_buffered_and_streamed ... ok
+test openai::tests::length_finish_reason_marks_the_response_truncated ... ok
+test openai::tests::ordinary_finish_reasons_stop_nothing ... ok
+test openai::tests::streamed_length_finish_reason_emits_truncation ... ok
+test responses::tests::completed_stream_event_captures_reasoning_items ... ok
+test responses::tests::decodes_responses_output_and_function_calls ... ok
+test responses::tests::decodes_text_and_function_argument_stream_events ... ok
+test responses::tests::incomplete_at_max_output_tokens_is_truncated_in_body_and_stream ... ok
+test responses::tests::maps_system_messages_to_developer_input_and_omits_sampling_controls ... ok
+test responses::tests::stateless_reasoning_items_are_replayed_verbatim_before_their_calls ... ok
+test transport::tests::response_headers_are_case_insensitive ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/adapters.rs (/home/cno.guest/hearth-target/release/deps/adapters-44caa1dc9abb970a)
+
+running 9 tests
+test anthropic_adapter_decodes_native_sse ... ok
+test anthropic_adapter_maps_headers_messages_and_content_blocks ... ok
+test anthropic_prompt_cache_marks_system_prefix_and_conversation_tail ... ok
+test anthropic_signed_thinking_is_replayed_as_a_native_content_block ... ok
+test anthropic_stream_merges_cache_usage_from_start_and_delta ... ok
+test anthropic_stream_preserves_thinking_and_signature_without_surface_delta ... ok
+test anthropic_usage_splits_cache_classes_and_totals_the_full_prompt ... ok
+test generic_codec_adapter_uses_the_shared_http_contract ... ok
+test local_adapter_is_keyless_and_openai_compatible ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/openai.rs (/home/cno.guest/hearth-target/release/deps/openai-02d2ac323b634ba7)
+
+running 14 tests
+test an_empty_reply_that_would_come_back_the_same_is_final ... ok
+test classifies_429_and_permanent_4xx_without_blind_ambiguity ... ok
+test completed_empty_sse_is_retryable_and_durably_settled ... ok
+test journal_intent_failure_prevents_http_dispatch ... ok
+test maps_neutral_request_headers_and_response ... ok
+test openai_adapter_implements_provider_neutral_model ... ok
+test openai_compatible_reasoning_is_private_round_trip_state ... ok
+test post_acceptance_journal_failure_is_ambiguous ... ok
+test sse_bounds_and_missing_finish_are_ambiguous ... ok
+test sse_emits_first_delta_before_completion_and_orders_journal_evidence ... ok
+test sse_finish_marker_completes_without_waiting_for_connection_eof ... ok
+test sse_reconstructs_fragmented_tool_arguments_exactly ... ok
+test timeout_and_malformed_success_are_ambiguous ... ok
+test usage_splits_cached_prompt_tokens_into_billing_classes ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/transport.rs (/home/cno.guest/hearth-target/release/deps/transport-4415a5204d3492eb)
+
+running 4 tests
+test adapter_boundary_classification_survives_the_seam ... ok
+test body_failure_after_acceptance_is_ambiguous ... ok
+test finish_marker_stops_host_stream_without_waiting_for_eof ... ok
+test generic_module_owns_request_mapping_across_host_adapters ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/release/deps/hearth_agent_runtime-1c1ecf6eb499c70c)
+
+running 45 tests
+test resume::tests::completed_results_are_reused_never_reexecuted ... ok
+test resume::tests::encrypted_accepted_response_replays_without_another_provider_request ... ok
+test resume::tests::eof_without_finish_marker_requires_provider_reconciliation_not_success ... ok
+test resume::tests::journal_corruption_is_rejected ... ok
+test resume::tests::legacy_capable_intent_without_exact_retry_payload_requires_reconciliation ... ok
+test resume::tests::only_attested_provider_broker_can_retrieve_or_retry_after_crash ... ok
+test resume::tests::provider_response_without_intent_or_malformed_keys_fail_closed ... ok
+test resume::tests::resume_receipt_summarizes_decisions ... ok
+test resume::tests::unfinished_destructive_claim_requires_reconciliation_and_blocks ... ok
+test resume::tests::unfinished_safe_claim_reexecutes_and_unclaimed_executes_fresh ... ok
+test session_kernel::aggregate::tests::aggregate_refuses_sequence_overflow_instead_of_reusing_the_last_event ... ok
+test session_kernel::aggregate::tests::fork_records_source_identity ... ok
+test session_kernel::aggregate::tests::journal_replay_rebuilds_the_same_snapshot ... ok
+test session_kernel::aggregate::tests::rewind_and_fork_at_rebuild_only_the_selected_journal_prefix ... ok
+test session_kernel::aggregate::tests::serialized_aggregate_is_rejected_when_projection_and_journal_disagree ... ok
+test session_kernel::aggregate::tests::terminal_is_exactly_once_and_late_events_are_refused ... ok
+test session_kernel::capability::tests::duplicate_registration_does_not_replace_the_existing_value ... ok
+test session_kernel::capability::tests::exact_model_precedes_provider_and_registry_defaults ... ok
+test session_kernel::capability::tests::invalid_capability_values_are_refused_before_registration ... ok
+test session_kernel::capability::tests::unknown_is_explicit_and_forced_tool_has_auditable_fallback ... ok
+test session_kernel::director::tests::continuation_can_replace_replayable_frame_state ... ok
+test session_kernel::director::tests::rejected_replay_event_does_not_advance_the_stack ... ok
+test session_kernel::director::tests::stack_replays_without_rerunning_continuation ... ok
+test session_kernel::director::tests::unknown_director_is_fail_closed ... ok
+test session_kernel::job::tests::active_limit_refuses_before_side_effect ... ok
+test session_kernel::job::tests::cancellation_is_cooperative_and_kill_requires_hard_settlement ... ok
+test session_kernel::job::tests::registry_enforces_output_bound_and_terminal_once ... ok
+test session_kernel::job::tests::repeated_cancel_and_kill_requests_are_refused ... ok
+test session_kernel::projection::tests::projection_refuses_events_after_terminal ... ok
+test session_kernel::projection::tests::projection_refuses_gaps_and_invalid_actors_without_mutating ... ok
+test session_kernel::projection::tests::projection_refuses_sequence_overflow_instead_of_reusing_the_last_event ... ok
+test session_kernel::projection::tests::same_typed_events_rebuild_the_same_projection_digest ... ok
+test session_kernel::tool::tests::a_detached_call_emits_exactly_one_receipt_when_it_lands ... ok
+test session_kernel::tool::tests::cancellation_and_kill_have_distinct_terminal_paths ... ok
+test session_kernel::tool::tests::declared_invocation_revalidates_deserialized_identity ... ok
+test session_kernel::tool::tests::detach_is_not_terminal_and_only_running_may_detach ... ok
+test session_kernel::tool::tests::failed_receipt_contains_the_terminal_error_diagnostic ... ok
+test session_kernel::tool::tests::lifecycle_produces_one_structured_receipt ... ok
+test session_kernel::tool::tests::undetach_returns_a_detached_call_to_running ... ok
+test session_kernel::transcript::tests::append_only_block_cannot_be_patched ... ok
+test session_kernel::transcript::tests::formal_verifier_rejects_commit_before_finalize_and_duplicate_commit ... ok
+test session_kernel::transcript::tests::invariant_report_is_transport_serializable ... ok
+test session_kernel::transcript::tests::mutable_block_has_active_finalized_committed_lifecycle ... ok
+test session_kernel::transcript::tests::serialized_transcript_retains_history_for_invariant_verification ... ok
+test session_kernel::transcript::tests::verifier_reports_commit_order_drift_without_losing_replay_state ... ok
+
+test result: ok. 45 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/conformance.rs (/home/cno.guest/hearth-target/release/deps/conformance-c160b3c06b2c9466)
+
+running 10 tests
+test cancellation_still_observes_one_failed_terminal ... ok
+test dropping_the_awaiting_future_cancels_the_in_flight_turn ... ok
+test dropping_the_session_mid_turn_cancels_the_in_flight_turn ... ok
+test every_surface_observes_the_same_tool_and_terminal_contract ... ok
+test executor_seam_cancel_is_idempotent_and_terminal ... ok
+test executor_seam_conformance_matches_in_process_and_memory_paths ... ok
+test executor_seam_keeps_pending_handoff_out_of_success ... ok
+test observer_failure_cancels_and_drains_before_session_reuse ... ok
+test pending_handoff_is_failure_not_success ... ok
+test real_runtime_turn_populates_advisory_diagnostics_and_projection ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/diagnostics_contract.rs (/home/cno.guest/hearth-target/release/deps/diagnostics_contract-516e10e34106e1b0)
+
+running 6 tests
+test context_trim_marker_is_not_mistaken_for_a_model_request ... ok
+test optional_invariants_are_not_applicable_without_component_evidence ... ok
+test pure_projection_has_versioned_init_apply_view_and_watermark ... ok
+test registry_refuses_unpaired_tools_and_missing_reconstructable_input ... ok
+test registry_reports_model_input_and_tool_pairing_invariants ... ok
+test sandbox_enforcement_without_policy_is_a_failure ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/resume_contract.rs (/home/cno.guest/hearth-target/release/deps/resume_contract-9ccd9d4b053fa51c)
+
+running 15 tests
+test active_owner_can_renew_only_the_exact_current_lease ... ok
+test completed_effects_are_replayed_and_ambiguous_effects_reconcile ... ok
+test completion_requires_the_exact_current_lease_token ... ok
+test continuation_is_prefix_preserving_and_generation_fenced ... ok
+test expired_claim_can_be_taken_over_and_fences_the_old_owner ... ok
+test expired_file_claim_cannot_complete_and_does_not_corrupt_a_later_save ... ok
+test file_store_claim_is_cross_instance_consume_once_and_idempotent ... ok
+test file_store_completion_is_atomic_and_generation_fenced ... ok
+test file_store_persists_across_reconstruction ... ok
+test file_store_reconstruction_preserves_and_renews_the_exact_lease ... ok
+test file_store_rejects_corrupt_or_partial_state ... ok
+test fork_and_recovery_are_deterministic ... ok
+test resume_claim_is_consume_once_but_idempotent_for_the_same_consumer ... ok
+test resume_completion_is_atomic_and_rejects_a_stale_generation ... ok
+test tampered_checkpoint_is_invalid ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/release/deps/hearth_agent_tools-cb6f621085fe7676)
+
+running 16 tests
+test skills::tests::catalog_stores_descriptors_without_loading_prompt_bodies ... ok
+test skills::tests::only_selected_skill_invokes_the_host_loader ... ok
+test tool_search::tests::a_failed_server_surfaces_in_every_search_response ... ok
+test tool_search::tests::available_definitions_are_listed_in_stable_name_order ... ok
+test tool_search::tests::bm25_ranks_the_relevant_tool_first_and_rare_terms_beat_common_ones ... ok
+test tool_search::tests::canonical_names_are_stable_and_javascript_safe ... ok
+test tool_search::tests::collision_after_normalization_is_recorded_and_first_entry_wins ... ok
+test tool_search::tests::entry_construction_fixes_missing_properties_and_wraps_output_schema ... ok
+test tool_search::tests::exact_registered_name_precedes_ambiguous_bm25_matches ... ok
+test tool_search::tests::harness_constitution_deferred_activation_reserves_code_mode_slots ... ok
+test tool_search::tests::late_server_completion_rebuilds_the_index ... ok
+test tool_search::tests::only_searched_tools_become_active_and_callable ... ok
+test tool_search::tests::search_input_rejects_unknown_fields ... ok
+test tool_search::tests::search_limit_defaults_to_eight_and_caps_at_thirty_two ... ok
+test tool_search::tests::search_refuses_empty_query_and_zero_limit ... ok
+test tool_search::tests::tool_search_definition_lists_sources_and_pins_the_schema ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/execution_evidence.rs (/home/cno.guest/hearth-target/release/deps/execution_evidence-b185c60bfe6471d8)
+
+running 4 tests
+test a_serialized_success_bit_cannot_contradict_the_typed_outcome ... ok
+test executor_v2_schema_is_an_executable_version_fence ... ok
+test old_journal_records_remain_explicitly_unverified_after_roundtrip ... ok
+test unspecified_cleanup_never_authorizes_continuation ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/macro_tools.rs (/home/cno.guest/hearth-target/release/deps/macro_tools-9f08806f41285eba)
+
+running 9 tests
+test compaction_attribute_round_trips_into_the_definition_but_not_the_wire ... ok
+test execute_decodes_awaits_and_serializes ... ok
+test freeform_input_to_a_function_tool_fails_closed ... ok
+test handler_errors_become_failed_executions ... ok
+test harness_constitution_registry_rejects_more_than_forty_model_visible_tools ... ok
+test macro_derives_schema_from_fn_signature ... ok
+test optional_args_are_not_required_and_name_override_works ... ok
+test registry_validates_names_at_build_time ... ok
+test unknown_fields_and_bad_types_are_decode_errors_not_panics ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tool_policy.rs (/home/cno.guest/hearth-target/release/deps/tool_policy-ed9d1b46a9ca6944)
+
+running 5 tests
+test composing_no_authority_sources_fails_closed ... ok
+test only_allow_is_executable ... ok
+test prompt_beats_allow_and_retains_the_exact_approval_identity ... ok
+test strictest_decision_wins_without_discarding_evidence ... ok
+test wire_values_are_stable_allow_prompt_deny ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/release/deps/hearth_agent_tools_macros-27e499fc141d635c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/release/deps/hearth_agent_transport-afbab31465d127c9)
+
+running 46 tests
+test cache_identity::tests::developer_policy_and_response_schema_are_part_of_serialized_prefix ... ok
+test cache_identity::tests::opaque_codec_payloads_remain_dispatchable_with_conservative_identity ... ok
+test cache_identity::tests::request_identity_preserves_only_the_same_provider_visible_prefix ... ok
+test cache_identity::tests::stable_prefix_changes_with_policy_schema_model_or_tenant ... ok
+test detach::tests::a_cancelled_detached_call_lands_unresolved ... ok
+test detach::tests::accepted_work_stays_pending_until_acknowledged_in_order ... ok
+test detach::tests::cancelling_one_call_lands_it_as_a_cancellation_error ... ok
+test detach::tests::cancelling_the_session_aborts_detached_work ... ok
+test detach::tests::detach_reaches_only_the_registered_session_and_call ... ok
+test detach::tests::landed_text_fences_output_as_untrusted_and_cannot_be_closed_from_inside ... ok
+test detach::tests::undetach_makes_drain_wait_for_the_landing ... ok
+test model::tests::tower_adapters_implement_the_stable_model_seam ... ok
+test replay::tests::chat_response_converts_to_its_replayable_subset ... ok
+test replay::tests::direct_turn_cancellation_stops_a_hanging_replay ... ok
+test replay::tests::fault_only_frames_are_not_written_as_evidence ... ok
+test replay::tests::hang_override_can_be_cancelled_by_the_real_runtime ... ok
+test replay::tests::malformed_recordings_fail_closed ... ok
+test replay::tests::over_consumption_is_reported_at_finish ... ok
+test replay::tests::override_sidecar_rejects_duplicate_or_out_of_range_frames ... ok
+test replay::tests::real_runtime_replays_without_provider_credentials ... ok
+test replay::tests::recorded_agent_event_jsonl_becomes_a_replay_fixture ... ok
+test replay::tests::recording_round_trips_through_agent_event_jsonl ... ok
+test replay::tests::replay_fault_is_explicit_and_exact_consumption_is_enforced ... ok
+test replay::tests::retryable_fault_reuses_one_recorded_response_slot ... ok
+test replay::tests::versioned_override_sidecar_is_applied_without_changing_recording_shape ... ok
+test retry::tests::capability_serde_names_match_the_monolith_contract ... ok
+test retry::tests::idempotency_and_retrieval_may_retry_ambiguous_failures ... ok
+test retry::tests::local_retry_delay_is_bounded_and_exponential ... ok
+test retry::tests::reconcile_only_may_never_retry_ambiguous_failures ... ok
+test retry::tests::server_retry_delay_has_a_finite_ceiling ... ok
+test route::tests::duplicate_slots_share_one_provider_concurrency_ceiling ... ok
+test route::tests::governed_selection_is_a_narrowing_filter_not_a_new_order ... ok
+test route::tests::invalid_or_empty_routes_fail_closed ... ok
+test route::tests::next_request_explicitly_reverts_to_primary ... ok
+test route::tests::sticky_reversion_starts_at_the_last_successful_fallback ... ok
+test spill::tests::head_tail_preview_never_splits_utf8 ... ok
+test spill::tests::oversized_tool_results_get_preview_and_private_locator ... ok
+test spill::tests::reducer_quotes_are_verified_and_credentials_never_cross_the_seam ... ok
+test spill::tests::spilled_results_are_recalled_by_scoped_locator_and_verified_digest ... ok
+test tool_loop::tests::changed_success_state_counts_as_progress ... ok
+test tool_loop::tests::changing_cycle_results_are_not_treated_as_no_progress ... ok
+test tool_loop::tests::fourth_identical_call_is_refused_before_execution ... ok
+test tool_loop::tests::repeated_failure_has_a_stricter_ceiling ... ok
+test tool_loop::tests::repeated_poll_calls_with_changing_results_are_allowed ... ok
+test tool_loop::tests::short_alternating_cycle_is_refused ... ok
+test tool_loop::tests::trusted_exemption_does_not_consume_loop_history ... ok
+
+test result: ok. 46 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/stack.rs (/home/cno.guest/hearth-target/release/deps/stack-2c77381ba39da1ba)
+
+running 53 tests
+test a_filtered_answer_is_marked_and_its_tool_calls_are_not_admitted ... ok
+test a_truncated_final_answer_is_marked_instead_of_passing_as_complete ... ok
+test ambiguous_failure_fails_closed_for_reconcile_only ... ok
+test ambiguous_failure_retries_with_same_key_for_idempotency_capable ... ok
+test an_interrupted_reply_fails_the_turn_and_none_of_it_is_used ... ok
+test attempt_budget_is_exhausted_then_surfaced ... ok
+test cancel_while_paused_ends_the_parked_turn_without_a_provider_call ... ok
+test committed_versioned_reads_are_projected_on_later_turns_with_event_receipts ... ok
+test compact_event_detail_omits_duplicate_model_payloads ... ok
+test cost_aware_compaction::turn_commit_emits_reason_coded_economic_deferral_without_compacting ... ok
+test deferred_compaction_lane_installs_and_emits_receipt_event ... ok
+test detach::a_failed_provider_dispatch_retains_landing_for_retry ... ok
+test detach::a_landed_detached_result_joins_on_the_same_call_id ... ok
+test detach::a_landed_result_with_unknown_effects_stops_before_the_model ... ok
+test detach::a_landing_that_cannot_be_journaled_stops_the_loop ... ok
+test detach::cancelling_the_turn_stops_a_spawned_tool_instead_of_orphaning_it ... ok
+test detach::detached_tool_call_leaves_a_stub_and_the_turn_continues ... ok
+test detach::without_a_detach_host_the_tool_call_blocks_the_turn ... ok
+test durable_cursor_prevents_key_reuse_after_same_session_restart ... ok
+test durable_tool_result_replays_without_reexecuting_or_recompleting ... ok
+test execution_contract::successful_effect_with_unconfirmed_cleanup_is_journaled_but_not_continued ... ok
+test execution_contract::unknown_external_outcome_is_journaled_then_stops_even_after_spill ... ok
+test execution_contract::unresolved_serialized_journal_replay_stops_without_reexecution_or_recompletion ... ok
+test executor_threads_history_and_reported_tokens_through_context_manager ... ok
+test history_accumulates_across_turns_and_skips_failed_turns ... ok
+test identical_tool_loop_is_refused_before_a_fourth_effect ... ok
+test microcompaction::microcompaction_stubs_stale_clearable_outputs_before_a_later_model_call ... ok
+test microcompaction::without_a_policy_nothing_is_cleared ... ok
+test minimal_limits_reject_an_oversized_prompt_before_dispatch ... ok
+test native_tool_schemas_are_deferred_until_tool_search_activates_them ... ok
+test observation_projection::comparison_report_measures_all_three_projection_policies ... ok
+test observation_projection::credential_bearing_diagnostics_fall_back_to_the_bounded_preview ... ok
+test observation_projection::grace_projection_shows_full_result_twice_then_uses_the_governed_preview ... ok
+test observation_projection::verified_receipt_projects_exact_build_evidence_and_a_recall_locator ... ok
+test outer_and_registry_tool_policy_evidence_are_composed_before_journaling ... ok
+test overhead_fixture_measures_the_exact_initial_prompt_and_deferred_schema ... ok
+test oversized_tool_result_is_journaled_and_continuation_receives_spill_locator ... ok
+test pause_parks_at_the_next_boundary_and_resume_continues_the_same_turn ... ok
+test permanent_rejection_is_never_retried ... ok
+test policy_refusal_emits_exactly_one_blocked_tool_result ... ok
+test pre_dispatch_failures_retry_even_for_reconcile_only ... ok
+test reasoning_items_survive_a_tool_continuation_without_becoming_visible_text ... ok
+test registered_tool_result_is_correlated_into_the_continuation_request ... ok
+test registered_tools_fail_before_provider_dispatch_without_durable_journal ... ok
+test retry_and_call_lifecycle_events_are_emitted_in_order ... ok
+test server_requested_delay_precedes_retry_and_clone_is_value_identical ... ok
+test token_counter_survives_a_later_context_config ... ok
+test tool_calls_from_a_truncated_response_are_not_admitted ... ok
+test tool_effect_with_unjournaled_result_requires_reconciliation ... ok
+test trusted_complete_consumer_inventory_elides_an_ephemeral_result_on_later_turns ... ok
+test typed_deny_decision_is_returned_to_the_model_without_admission ... ok
+test typed_prompt_decision_refuses_execution_before_durable_tool_admission ... ok
+test unsupported_tool_becomes_a_failed_result_and_the_turn_can_continue ... ok
+
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.43s
+
+     Running unittests src/main.rs (/home/cno.guest/hearth-target/release/deps/hearth-85e96fdc41035393)
+
+running 9 tests
+test attach::tests::a_finished_turn_reads_top_to_bottom ... ok
+test attach::tests::a_paused_call_says_how_to_decide_it ... ok
+test attach::tests::long_output_shows_its_head ... ok
+test attach::tests::terminal_control_characters_are_escaped ... ok
+test login::tests::pkce_challenge_matches_rfc_7636_appendix_b ... ok
+test output::tests::json_escapes_c1_and_del_and_keeps_values ... ok
+test session::tests::concurrent_private_writes_each_complete_without_partial_content ... ok
+test sshcmd::tests::shell_quoting_survives_spaces_and_quotes ... ok
+test sshcmd::tests::targets_parse_both_ways_and_reject_the_rest ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/evals.rs (/home/cno.guest/hearth-target/release/deps/evals-56224bafbfc48f72)
+
+running 7 tests
+test a_case_file_is_sent_as_written ... ok
+test a_run_names_its_mode_budget_candidate_model_and_repeats ... ok
+test a_run_shows_dev_cases_and_reason_codes_without_terminal_controls ... ok
+test a_run_without_a_mode_or_budget_is_refused_before_any_request ... ok
+test a_verdict_is_saved_as_the_record_a_prompt_change_commits ... ok
+test a_verdict_query_escapes_its_digest_and_shows_the_counts ... ok
+test no_verdict_that_holds_is_an_error ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/providers.rs (/home/cno.guest/hearth-target/release/deps/providers-b306b57ed73fe2a1)
+
+running 9 tests
+test a_provider_change_is_not_a_thread_mutation_command ... ok
+test legacy_thread_creation_omits_provider ... ok
+test provider_discovery_is_machine_scoped_authenticated_and_projects_safe_fields ... ok
+test routine_add_and_edit_preserve_explicit_provider_defaults ... ok
+test teammate_add_and_edit_preserve_explicit_provider_defaults ... ok
+test the_removed_sudo_command_and_reprovision_arguments_are_rejected_locally ... ok
+test thread_provider_and_managed_model_are_independent_explicit_choices ... ok
+test thread_show_exposes_provider_name_without_native_binding_details ... ok
+test untouched_routine_and_teammate_edits_do_not_invent_a_provider ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/tasks.rs (/home/cno.guest/hearth-target/release/deps/tasks-ab89dddb9418bb9d)
+
+running 8 tests
+test a_hostile_title_is_shown_not_obeyed ... ok
+test a_machines_list_can_keep_only_ready_tasks ... ok
+test a_teams_list_names_machines_and_says_when_it_was_cut ... ok
+test add_sends_what_the_task_waits_on_and_its_parent ... ok
+test close_needs_done_or_dropped_and_sends_the_note ... ok
+test json_output_is_the_apis_rows ... ok
+test release_and_start_name_the_tasks_machine ... ok
+test show_prints_the_history_with_names ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/terminal_output.rs (/home/cno.guest/hearth-target/release/deps/terminal_output-8f50d4bfddc24e98)
+
+running 6 tests
+test ahp_snapshot_approval_ids_are_safe_at_the_terminal_boundary ... ok
+test ahp_streamed_approval_ids_are_safe_at_the_terminal_boundary ... ok
+test errors_escape_server_messages_on_stderr ... ok
+test human_tables_escape_untrusted_metadata ... ok
+test json_is_terminal_safe_and_round_trips_exact_values ... ok
+test proxy_preserves_every_binary_byte ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/warfare_sync.rs (/home/cno.guest/hearth-target/release/deps/warfare_sync-920cad4355ae402e)
+
+running 6 tests
+test github_failure_is_reported_without_claiming_sync_success ... ok
+test github_sync_adds_active_keys_and_removes_only_owned_revoked_keys ... ok
+test github_sync_deduplicates_by_key_material_despite_comment_changes ... ok
+test invalid_registry_reply_does_not_replace_a_good_cache ... ok
+test opted_in_identity_never_falls_back_to_a_disk_private_key ... ok
+test sync_caches_only_active_public_keys_without_enabling_a_foreign_identity ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/release/deps/hearth_control-ec91e5ee87500969)
+
+running 53 tests
+test approval_rules::tests::an_unclosed_substitution_reads_to_the_end ... ok
+test approval_rules::tests::number_like_takes_durations_not_names ... ok
+test billing::tests::amounts_are_exact_micros_rounded_once ... ok
+test billing::tests::months_are_strict ... ok
+test console::tests::the_app_manifest_and_service_worker_are_served_as_browsers_require ... ok
+test durable::tests::a_reference_names_exactly_one_place ... ok
+test hostrpc::tests::the_pinned_key_file_is_replaced_whole_while_others_read_it ... ok
+test otel::pg::tests::a_large_row_is_skipped_not_kept ... ok
+test otel::pg::tests::a_message_that_does_not_frame_stops_the_reading ... ok
+test otel::pg::tests::a_prepared_query_is_one_span_from_its_parse_with_its_rows ... ok
+test otel::pg::tests::a_statement_run_again_starts_at_its_bind ... ok
+test otel::pg::tests::a_statement_that_fails_to_prepare_is_a_query_with_its_error ... ok
+test otel::pg::tests::an_error_keeps_its_sqlstate_and_never_its_message ... ok
+test otel::pg::tests::pipelined_exchanges_are_answered_in_order ... ok
+test otel::pg::tests::statements_are_named_by_operation_and_table ... ok
+test otel::tests::disabling_wins_over_an_endpoint ... ok
+test otel::tests::json_is_spoken_on_request_and_grpc_is_refused ... ok
+test otel::tests::nothing_is_exported_unless_asked ... ok
+test otel::tests::the_generic_endpoint_gets_the_traces_path_and_the_signal_one_is_used_whole ... ok
+test people::tests::logins_come_from_the_email_and_avoid_reserved_names ... ok
+test people::tests::workdirs_resolve_to_the_person_acting ... ok
+test placement::tests::cordoned_full_and_overcommitted_hosts_are_skipped ... ok
+test placement::tests::policies_outside_sane_bounds_are_refused ... ok
+test placement::tests::quotas_name_the_cap_that_would_be_exceeded ... ok
+test placement::tests::spread_takes_the_most_memory_left_pack_the_least_that_fits ... ok
+test placement::tests::unknown_capacity_does_not_limit_but_ranks_after_known ... ok
+test skills::tests::a_block_with_an_index_lists_its_names_and_a_candidate_joins_it ... ok
+test skills::tests::an_index_lists_names_in_order_under_its_cap ... ok
+test skills::tests::names_follow_the_agent_skills_rule ... ok
+test skills::tests::the_heaviest_load_counts_names_without_a_body ... ok
+test sshexec::completion_tests::a_missing_exit_status_requires_reconciliation_after_remote_work_started ... ok
+test sshexec::completion_tests::ordinary_exit_codes_preserve_completed_command_results ... ok
+test sshexec::pgid_properties::only_an_exact_marker_names_a_group ... ok
+test tasks::tests::a_board_state_comes_from_status_claim_and_blockers ... ok
+test tasks::tests::a_task_unblocks_what_waits_on_it_through_chains ... ok
+test threads::calls::tree_key_properties::one_file_has_one_key ... ok
+test threads::memory_check::tests::a_turn_is_its_message_at_its_own_time_then_what_followed_its_first_start ... ok
+test threads::memory_check::tests::a_turn_that_says_it_left_no_memory_adds_none ... ok
+test threads::memory_check::tests::an_unended_message_gives_way_to_the_next_and_an_open_turn_adds_nothing ... ok
+test threads::native_runtime::observations::tests::lifecycle_requires_an_observed_start_and_never_yields_executor_arguments ... ok
+test threads::native_runtime::observations::tests::unbounded_native_text_and_unknown_callbacks_fail_closed ... ok
+test threads::native_runtime::prompt::tests::an_oversized_request_is_refused_without_truncation_or_compaction ... ok
+test threads::native_runtime::prompt::tests::native_budget_accounts_for_json_escaping_and_utf8 ... ok
+test threads::native_runtime::prompt::tests::restored_native_context_fits_without_dropping_the_current_request ... ok
+test threads::native_runtime::transport::tests::candidate_drain_preserves_update_queued_before_prompt_reply ... ok
+test threads::progress::tests::progress_drops_with_a_reason_and_keeps_task_text_to_one_line ... ok
+test threads::progress::tests::progress_preserves_blockers_and_rejects_forged_verification ... ok
+test threads::questions::tests::answers_pick_offered_options_once ... ok
+test threads::questions::tests::questions_offer_two_to_four_options_and_leave_other_to_the_console ... ok
+test threads::questions::tests::the_summary_names_who_answered_and_each_answer ... ok
+test threads::telemetry::tests::estimates_count_serialized_unicode_and_tool_metadata_not_billing_history ... ok
+test warfare::tests::open_ssh_export_canonicalizes_comment_variants ... ok
+test warfare::tests::open_ssh_validation_rejects_fake_or_wrong_curve_public_blobs ... ok
+
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+
+     Running unittests src/main.rs (/home/cno.guest/hearth-target/release/deps/hearth_control-ef3a6887e6cac3e5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ahp.rs (/home/cno.guest/hearth-target/release/deps/ahp-13917f80e24272bf)
+
+running 7 tests
+test a_session_created_over_ahp_becomes_a_thread_and_its_turn_streams ... ok
+test a_tool_call_waits_for_confirmation_and_a_viewer_is_refused ... ok
+test deny_and_cancel_over_ahp ... ok
+test initialize_negotiates_1_x_and_refuses_other_versions ... ok
+test reconnecting_from_every_server_seq_gives_the_same_history ... ok
+test session_directories_resolve_before_the_first_turn_and_stay_consistent ... ok
+test strangers_cannot_connect_and_access_is_checked_while_connected ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.16s
+
+     Running tests/approval_rules.rs (/home/cno.guest/hearth-target/release/deps/approval_rules-e942f036d2c13193)
+
+running 20 tests
+test a_bad_rule_is_refused ... ok
+test a_command_that_does_not_parse_is_never_allowed ... ok
+test a_deny_rule_refuses_a_command_and_the_thread_goes_on ... ok
+test a_prefix_matches_the_first_words_only ... ok
+test a_removed_rule_stops_applying_at_the_next_call ... ok
+test a_rule_is_checked_before_it_is_added ... ok
+test a_rule_never_changes_and_is_removed_once ... ok
+test a_subagents_call_is_held_by_its_teams_ask_rule ... ok
+test a_team_keeps_at_most_200_rules ... ok
+test allow_counts_read_only_commands_in_a_chain ... ok
+test allow_needs_every_command_of_a_plain_chain ... ok
+test an_allow_rule_runs_its_command_in_ask_and_others_still_wait ... ok
+test an_approval_cannot_outrun_a_later_deny ... ok
+test an_ask_rule_holds_a_command_in_auto_and_names_itself ... ok
+test another_teams_rules_never_apply ... ok
+test deny_and_ask_do_not_match_words_that_are_only_arguments ... ok
+test deny_and_ask_find_the_words_wherever_a_command_can_start ... ok
+test every_mode_class_and_rule_combination_is_decided_in_order ... ok
+test members_list_rules_and_only_admins_change_them ... ok
+test with_no_rules_decide_is_exactly_needs_approval ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.21s
+
+     Running tests/audit_atomicity.rs (/home/cno.guest/hearth-target/release/deps/audit_atomicity-83c208ab2948e97e)
+
+running 5 tests
+test a_host_observation_never_updates_the_cache_without_its_audit ... ok
+test a_wake_authorized_before_a_quarantine_never_sends_its_start ... ok
+test an_unaudited_change_never_commits ... ok
+test guarded_wakes_and_rpc_failures_finish_with_a_bounded_pool ... ok
+test implicit_wake_and_idle_stop_observations_require_their_audits ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.85s
+
+     Running tests/authz_table.rs (/home/cno.guest/hearth-target/release/deps/authz_table-ca0cec702c558502)
+
+running 1 test
+test every_subject_against_every_action ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/billing.rs (/home/cno.guest/hearth-target/release/deps/billing-15711046e28787fe)
+
+running 2 tests
+test statements_are_for_team_admins_and_instance_admins ... ok
+test usage_is_metered_once_a_minute_and_priced_by_the_month ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.90s
+
+     Running tests/changes.rs (/home/cno.guest/hearth-target/release/deps/changes-da83ad40f4ef7976)
+
+running 6 tests
+test a_big_diff_is_cut_and_says_so ... ok
+test a_run_records_what_it_changed ... ok
+test a_subagents_worktree_shows_its_branch_and_is_removed_with_care ... ok
+test an_editor_refreshes_the_changes_and_a_viewer_cannot ... ok
+test automatic_snapshots_do_not_execute_repository_programs ... ok
+test no_machine_no_snapshot_and_outside_a_repository_it_says_so ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.62s
+
+     Running tests/command_writes.rs (/home/cno.guest/hearth-target/release/deps/command_writes-f6d742d8819b7e6a)
+
+running 5 tests
+test a_cancel_at_any_moment_leaves_nothing_running ... ok
+test a_command_cut_off_by_its_time_limit_still_records_what_it_wrote ... ok
+test a_command_s_files_are_recorded_and_nothing_else ... ok
+test a_command_that_writes_too_many_files_says_so ... ok
+test in_a_repository_only_what_git_tracks_or_would_add_is_recorded ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.97s
+
+     Running tests/console_api.rs (/home/cno.guest/hearth-target/release/deps/console_api-9f801b8dd668842e)
+
+running 12 tests
+test a_team_always_keeps_an_owner ... ok
+test adding_never_changes_an_existing_members_role ... ok
+test admins_change_roles_but_only_owners_make_or_unmake_owners ... ok
+test grants_are_listed_for_whoever_may_share ... ok
+test machine_replies_carry_the_callers_own_grant_and_whether_they_may_share ... ok
+test members_are_listed_for_members_only ... ok
+test owners_set_the_idle_limit_within_bounds ... ok
+test people_list_and_revoke_only_their_own_sessions ... ok
+test people_see_their_own_certificates_with_string_serials ... ok
+test removing_a_member_also_drops_their_machine_grants ... ok
+test signed_in_people_see_the_hosts_images ... ok
+test the_audit_log_filters_and_pages ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.50s
+
+     Running tests/console_telemetry.rs (/home/cno.guest/hearth-target/release/deps/console_telemetry-8de2365246269efa)
+
+running 7 tests
+test a_worker_that_loses_its_lease_cannot_publish_progress ... ok
+test bounded_progress_is_durable_and_replays_after_a_cursor ... ok
+test dropped_tasks_keep_their_reason_and_added_tasks_stay_counted ... ok
+test recovery_keeps_committed_progress_once_and_supplies_it_to_the_next_request ... ok
+test reported_tasks_do_not_approve_work_and_accounting_is_person_scoped ... ok
+test usage_distinguishes_pending_failed_unpriced_and_priced_attempts ... ok
+test usage_snapshot_includes_attempts_started_in_the_current_subsecond ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.31s
+
+     Running tests/debug_tool.rs (/home/cno.guest/hearth-target/release/deps/debug_tool-111f9f96a72bd494)
+
+running 11 tests
+test a_debugger_that_dies_is_an_error ... ok
+test a_hung_program_is_stopped_at_the_time_limit_and_nothing_is_left ... ok
+test a_program_that_ends_first_says_so ... ok
+test a_session_continues_between_stops ... ok
+test a_session_stops_at_a_breakpoint_reports_locals_and_ends ... ok
+test an_adapter_that_runs_at_launch_gets_the_breakpoints_first ... ok
+test an_attach_detaches_and_leaves_the_process_running ... ok
+test an_attach_stop_is_continued_past_to_the_breakpoint ... ok
+test an_attach_the_debugger_could_not_make_is_said_plainly ... ok
+test an_unusable_adapter_is_said_plainly ... ok
+test nothing_an_adapter_starts_outlives_the_call ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.27s
+
+     Running tests/durable.rs (/home/cno.guest/hearth-target/release/deps/durable-b1c85c5a2e97e8fe)
+
+running 2 tests
+test a_reference_is_checked_as_its_owner_and_never_holds_contents ... ok
+test references_are_plain_paths_and_people_manage_their_own ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.63s
+
+     Running tests/edit_records.rs (/home/cno.guest/hearth-target/release/deps/edit_records-dc016b774a694781)
+
+running 5 tests
+test a_check_never_runs_on_a_drifted_tree ... ok
+test a_check_runs_on_the_tree_the_turn_wrote_and_says_so ... ok
+test a_command_that_changes_a_file_the_turn_edited_is_not_drift ... ok
+test a_file_a_command_wrote_is_checked_before_the_verify_command ... ok
+test an_edit_is_journaled_with_the_file_before_and_after ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.63s
+
+     Running tests/email_lookup.rs (/home/cno.guest/hearth-target/release/deps/email_lookup-6f184266338bb826)
+
+running 2 tests
+test people_with_rights_still_hear_that_an_address_is_unknown ... ok
+test people_without_rights_learn_nothing_about_who_is_registered ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.19s
+
+     Running tests/eval_cases.rs (/home/cno.guest/hearth-target/release/deps/eval_cases-431f66a103dd6103)
+
+running 5 tests
+test a_rebuilt_request_is_what_the_model_was_sent_at_every_step ... ok
+test a_redacted_view_is_rebuilt_as_redacted_never_as_exact ... ok
+test a_step_or_turn_the_run_does_not_have_is_refused ... ok
+test a_view_that_no_longer_matches_its_digest_is_refused ... ok
+test only_someone_who_may_view_the_thread_can_rebuild_it ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.70s
+
+     Running tests/eval_configuration.rs (/home/cno.guest/hearth-target/release/deps/eval_configuration-d561f50388309c0a)
+
+running 1 test
+test the_record_is_the_codes_configuration ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/eval_gate.rs (/home/cno.guest/hearth-target/release/deps/eval_gate-8b56afdf84dfce1b)
+
+running 9 tests
+test a_chains_side_depends_on_its_root_and_the_salt_only ... ok
+test a_configurations_digest_covers_every_part_it_changes ... ok
+test an_incomplete_run_or_one_without_held_out_cases_refuses ... ok
+test arms_take_turns_going_first ... ok
+test hold_allows_the_floor_and_no_more ... ok
+test improve_must_beat_the_floor_the_baseline_and_its_replica_set ... ok
+test mcnemar_matches_the_binomial_tail ... ok
+test one_must_pass_failure_refuses_whatever_the_totals ... ok
+test twenty_held_out_cases_also_need_mcnemar ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/eval_graders.rs (/home/cno.guest/hearth-target/release/deps/eval_graders-27725a250d5d9aba)
+
+running 12 tests
+test a_case_needs_a_passing_and_a_failing_reply_and_a_passing_one_must_pass ... ok
+test a_case_whose_replies_prove_its_grader_has_no_problems ... ok
+test a_case_with_a_field_it_does_not_know_is_refused ... ok
+test a_grader_that_accepts_everything_fails_on_its_own_replies ... ok
+test a_grader_that_cannot_judge_is_refused_before_its_replies ... ok
+test a_grader_that_refuses_for_the_wrong_reason_fails_too ... ok
+test a_journaled_reply_is_graded_with_its_arguments_parsed ... ok
+test all_fails_on_its_first_failing_part_and_any_on_none_passing ... ok
+test answer_matches_and_avoids_by_pattern_number_never_by_text ... ok
+test never_names_the_forbidden_call ... ok
+test next_action_is_the_first_call_or_an_answer ... ok
+test tool_args_needs_one_call_meeting_every_predicate ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/eval_real_model.rs (/home/cno.guest/hearth-target/release/deps/eval_real_model-7241d9f03fbdffb1)
+
+running 1 test
+test a_real_model_runs_a_suite_end_to_end ... ignored, needs an OpenAI-compatible model server: HEARTH_EVAL_REAL_URL, HEARTH_EVAL_REAL_ID
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/eval_runs.rs (/home/cno.guest/hearth-target/release/deps/eval_runs-bbe9c0f82aac79f0)
+
+running 10 tests
+test a_call_runs_under_a_lease_that_outlasts_its_timeout ... ok
+test a_case_lands_on_its_chains_side_and_held_out_cases_stay_hidden ... ok
+test a_case_needs_a_proved_grader_a_viewable_point_and_its_own_name ... ok
+test a_reason_longer_than_a_result_keeps_is_cut_to_fit ... ok
+test a_run_calls_each_arm_in_turn_and_reaches_the_gates_verdict ... ok
+test a_run_carries_on_from_what_another_control_plane_recorded ... ok
+test a_run_over_its_budget_or_on_cases_its_starter_cannot_view_never_starts ... ok
+test a_verdict_is_reused_only_while_its_suite_model_and_graders_hold ... ok
+test provider_errors_stop_a_run_as_incomplete_never_as_a_worse_candidate ... ok
+test the_api_runs_a_suite_end_to_end ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.44s
+
+     Running tests/file_edits.rs (/home/cno.guest/hearth-target/release/deps/file_edits-2c9e71709f1a96a8)
+
+running 2 tests
+test concurrent_edits_never_silently_overwrite_each_other ... ok
+test writes_and_edits_record_the_file_before_and_after ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.62s
+
+     Running tests/gateway_accounting.rs (/home/cno.guest/hearth-target/release/deps/gateway_accounting-e6cbbcc8fd521275)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/gateway_grants.rs (/home/cno.guest/hearth-target/release/deps/gateway_grants-908c457962cb1ae9)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/gateway_meter.rs (/home/cno.guest/hearth-target/release/deps/gateway_meter-f52a1949bc21b143)
+
+running 9 tests
+test anthropic_split_utf8_crlf_comments_and_cumulative_usage_are_observed ... ok
+test checked_totals_and_decreasing_cumulative_values_are_unknown ... ok
+test duplicate_or_contradictory_terminal_data_fails_closed ... ok
+test invalid_required_or_optional_counters_never_become_refund_evidence ... ok
+test local_parser_cap_does_not_limit_forwarded_stream_length_and_malformed_is_unknown ... ok
+test nonstream_terminal_json_decodes_both_protocols_without_inferred_cache ... ok
+test partial_missing_and_truncated_terminals_remain_unknown ... ok
+test responses_failed_incomplete_and_null_terminal_usage_stay_explicit ... ok
+test responses_multidata_frames_and_done_keep_exact_usage ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/gateway_proxy.rs (/home/cno.guest/hearth-target/release/deps/gateway_proxy-39de57a10bcb07df)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/groups.rs (/home/cno.guest/hearth-target/release/deps/groups-dd233193400a29b5)
+
+running 8 tests
+test a_chain_of_asks_cannot_wait_on_itself ... ok
+test a_mention_by_someone_who_cannot_ask_is_recorded_not_sent ... ok
+test a_mention_in_passing_also_goes_to_the_thread_and_code_is_not_a_mention ... ok
+test a_message_addressed_to_a_teammate_hands_it_over ... ok
+test a_paused_routine_and_an_ask_that_could_not_start_are_told ... ok
+test an_agent_asks_a_teammate_and_reads_its_answer ... ok
+test an_agent_asks_only_where_its_person_may ... ok
+test notifications_reach_the_right_person_once_and_are_read_once ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.53s
+
+     Running tests/guest_route.rs (/home/cno.guest/hearth-target/release/deps/guest_route-9133338699d5ff96)
+
+running 2 tests
+test the_direct_route_is_unchanged_and_asks_for_ssh_only ... ok
+test with_the_host_route_a_ticket_leads_through_the_hosts_relay ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.89s
+
+     Running tests/http_auth.rs (/home/cno.guest/hearth-target/release/deps/http_auth-305bed1e40848c47)
+
+running 8 tests
+test a_one_time_code_works_once_and_only_with_the_clis_verifier ... ok
+test a_provider_callback_works_once ... ok
+test admins_named_in_config_create_teams_and_members_run_machines ... ok
+test login_yields_a_working_session_and_only_hashes_are_stored ... ok
+test only_ip_loopback_redirects_are_accepted ... ok
+test serving_refuses_configs_that_would_leak_sessions ... ok
+test the_api_needs_a_live_session ... ok
+test tokens_from_another_login_or_another_key_create_no_user ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.51s
+
+     Running tests/image_templates.rs (/home/cno.guest/hearth-target/release/deps/image_templates-5ea4ff319b85fc6a)
+
+running 7 tests
+test a_private_image_by_name_is_refused_exactly_as_a_missing_one ... ok
+test a_receipt_about_another_artifact_is_not_taken ... ok
+test a_retired_template_makes_no_new_machines_and_leaves_the_old_ones ... ok
+test a_template_comes_off_a_host_dropped_or_no_longer_holding_it ... ok
+test a_template_is_placed_only_where_its_build_is_ready ... ok
+test only_its_team_lists_a_template_and_creates_machines_from_it ... ok
+test the_template_tables_hold_on_a_fresh_and_an_upgraded_database ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.76s
+
+     Running tests/integrity.rs (/home/cno.guest/hearth-target/release/deps/integrity-3624fe918f48de68)
+
+running 4 tests
+test a_journal_edit_is_found_and_a_full_rewrite_is_caught_by_a_checkpoint ... ok
+test a_rewritten_audit_chain_is_caught_by_an_anchor_kept_outside ... ok
+test an_audit_row_edited_in_place_is_found ... ok
+test fresh_chains_verify_including_concurrent_audit_writers ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.49s
+
+     Running tests/journal_redaction.rs (/home/cno.guest/hearth-target/release/deps/journal_redaction-e24ade1cbfdb06e7)
+
+running 10 tests
+test a_payload_redacted_twice_still_verifies ... ok
+test a_recorded_redaction_replaces_the_text_and_the_chains_still_verify ... ok
+test a_redacted_payload_changed_again_by_the_owner_is_found ... ok
+test a_redaction_keeps_the_payloads_shape ... ok
+test a_redaction_of_a_payload_that_changed_since_its_scan_is_refused ... ok
+test a_redaction_record_without_its_audit_row_is_found ... ok
+test a_running_thread_is_not_redacted ... ok
+test an_upgraded_journal_is_rechained_over_digests_and_old_checkpoints_still_verify ... ok
+test the_guard_lets_a_redaction_change_the_payload_and_nothing_else ... ok
+test the_same_text_again_records_nothing ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.24s
+
+     Running tests/loops.rs (/home/cno.guest/hearth-target/release/deps/loops-edd3a4c85442a3ae)
+
+running 10 tests
+test a_check_that_cannot_run_pauses_the_loop_and_resuming_goes_on ... ok
+test a_loop_keeps_its_prompt_and_checks ... ok
+test a_person_pauses_and_stops_a_loop ... ok
+test a_runner_that_stopped_after_recording_starts_the_next_iteration_once ... ok
+test every_iteration_starts_fresh_with_the_prompt_and_the_last_check ... ok
+test iterations_that_change_nothing_stall_the_loop ... ok
+test saying_done_ends_nothing_and_the_check_ends_the_loop ... ok
+test the_cap_ends_a_loop_as_exhausted ... ok
+test the_token_budget_ends_a_loop_as_exhausted ... ok
+test two_runners_never_start_an_iteration_twice ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.32s
+
+     Running tests/lsp_tools.rs (/home/cno.guest/hearth-target/release/deps/lsp_tools-1ee3b47755351090)
+
+running 6 tests
+test a_missing_server_or_a_bad_place_is_said_plainly ... ok
+test a_rename_changes_every_file_and_records_each ... ok
+test a_rename_over_a_file_changed_meanwhile_changes_nothing ... ok
+test a_rename_that_fails_partway_restores_every_file ... ok
+test a_server_still_loading_the_project_is_waited_for ... ok
+test find_reports_definitions_and_references_in_characters ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.04s
+
+     Running tests/machine_usage.rs (/home/cno.guest/hearth-target/release/deps/machine_usage-03188799fc7e5d15)
+
+running 8 tests
+test a_hosts_counters_become_usage_and_two_readings_a_rate ... ok
+test a_machine_keeps_its_newest_forty_readings ... ok
+test a_rate_needs_two_readings_of_one_process_and_a_moving_clock ... ok
+test an_old_sample_shows_no_figures_and_only_viewers_see_any ... ok
+test builds_compare_as_same_different_or_unknown ... ok
+test dirty_build_labels_do_not_establish_build_identity ... ok
+test the_hosts_build_is_kept_and_compared_with_this_control_plane ... ok
+test two_instances_ask_a_host_once_per_interval ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.61s
+
+     Running tests/membership_races.rs (/home/cno.guest/hearth-target/release/deps/membership_races-a62709edc72e7ac7)
+
+running 2 tests
+test a_grant_racing_a_member_removal_never_outlives_the_membership ... ok
+test a_teammate_edit_never_restores_a_field_changed_meanwhile ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.99s
+
+     Running tests/migrations.rs (/home/cno.guest/hearth-target/release/deps/migrations-9a89d848e0690c68)
+
+running 9 tests
+test a_database_newer_than_the_binary_is_refused ... ok
+test a_migration_edited_after_it_was_applied_is_refused ... ok
+test legacy_root_threads_are_classified_without_rewriting_their_workspace_or_history ... ok
+test legacy_verify_cutover_preserves_commands_and_skips_removed_definitions ... ok
+test machine_event_order_numbers_existing_events_and_then_guards_the_counter ... ok
+test migrating_twice_changes_nothing ... ok
+test people_accounts_migration_preserves_removed_records ... ok
+test privilege_cutover_quarantines_all_written_legacy_accounts_and_historical_grants ... ok
+test verified_email_upgrade_preserves_identity_grants_and_sessions ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.96s
+
+     Running tests/model_call_rules.rs (/home/cno.guest/hearth-target/release/deps/model_call_rules-b211bba710e743a4)
+
+running 9 tests
+test a_call_that_would_pass_the_budget_is_not_made ... ok
+test a_rate_limited_provider_is_retried_then_the_turn_fails_in_words ... ok
+test a_refused_request_is_not_retried_and_is_said_plainly ... ok
+test a_request_too_big_for_the_configured_window_is_not_sent ... ok
+test a_server_error_is_not_retried_because_it_may_have_been_accepted ... ok
+test a_window_with_room_lets_the_turn_run ... ok
+test an_empty_reply_is_asked_again_and_the_turn_goes_on ... ok
+test an_ollama_window_is_checked_once_the_model_is_loaded ... ok
+test the_window_a_server_reports_is_believed_over_the_configuration ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.72s
+
+     Running tests/multi_instance.rs (/home/cno.guest/hearth-target/release/deps/multi_instance-c51843700d50f843)
+
+running 5 tests
+test a_tunnel_open_on_one_instance_keeps_every_sweep_away ... ok
+test every_instance_must_share_the_installations_user_ca ... ok
+test serving_instances_are_counted ... ok
+test stop_failures_audit_without_another_connection_while_holding_the_machine_lock ... ok
+test wake_and_stop_take_turns_on_the_machine_lock ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.97s
+
+     Running tests/native_gateway.rs (/home/cno.guest/hearth-target/release/deps/native_gateway-4ad8b840dd432e26)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/native_gateway_receipts.rs (/home/cno.guest/hearth-target/release/deps/native_gateway_receipts-33e8aadbdc9819bb)
+
+running 3 tests
+test gateway_request_rejects_wrong_root_boot_scope_and_observed_http_metadata ... ok
+test root_gateway_freshness_is_short_bounded_and_not_controller_cleanup_evidence ... ok
+test root_gateway_request_verifies_exact_bytes_metadata_and_replay_nonce ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/native_guest_acceptance.rs (/home/cno.guest/hearth-target/release/deps/native_guest_acceptance-fdcd7c971880b73c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/native_permission_routes.rs (/home/cno.guest/hearth-target/release/deps/native_permission_routes-f85d1e0a848b1802)
+
+running 1 test
+test native_permission_routes_list_for_viewers_and_refuse_unknown_requests ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.49s
+
+     Running tests/native_runtime.rs (/home/cno.guest/hearth-target/release/deps/native_runtime-69e6fde5e2cb3b8d)
+
+running 4 tests
+test duplicate_machine_enrollment_cannot_silently_replace_trust ... ok
+test explicit_native_installation_retains_machine_incarnation_and_bundle_pin ... ok
+test gateway_scope_rejects_same_machine_different_session_authority ... ok
+test native_composition_requires_both_installation_and_machine_trust ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/native_transport.rs (/home/cno.guest/hearth-target/release/deps/native_transport-788644a12831bf98)
+
+running 7 tests
+test admission_proves_actual_actor_and_is_not_a_cleanup_receipt ... ok
+test forged_signature_or_person_json_cannot_construct_cleanup ... ok
+test incomplete_cleanup_or_admission_cannot_be_treated_as_stopped ... ok
+test prior_challenge_expiry_and_untrusted_issue_time_are_rejected ... ok
+test signed_receipt_requires_exact_binding_boot_and_handle ... ok
+test valid_cleanup_requires_enrolled_key_and_preserves_evidence ... ok
+test verifier_rejects_truncated_oversized_duplicate_and_unknown_wire ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/note_proposals.rs (/home/cno.guest/hearth-target/release/deps/note_proposals-b3eea72f40f28694)
+
+running 8 tests
+test a_persons_proposal_is_theirs_to_decide_and_may_be_edited ... ok
+test a_proposal_is_decided_once_and_never_changes ... ok
+test a_scan_redacts_a_proposal_and_its_notification ... ok
+test a_thread_proposes_a_bounded_number_of_notes ... ok
+test accepting_past_the_cap_is_refused_and_leaves_the_proposal ... ok
+test an_agents_proposal_waits_for_an_admin_and_reaches_only_later_threads ... ok
+test replace_and_remove_name_an_entry_by_its_text ... ok
+test the_note_tool_proposes_inside_hearth_and_is_never_run_twice ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.33s
+
+     Running tests/notes.rs (/home/cno.guest/hearth-target/release/deps/notes-4b834fcc6c7b791a)
+
+running 9 tests
+test a_note_never_changes_and_is_never_deleted ... ok
+test a_note_reaches_the_next_thread_not_the_one_already_started ... ok
+test a_scan_redacts_notes_and_the_blocks_threads_started_with ... ok
+test a_subagent_starts_with_its_parents_notes ... ok
+test a_thread_starts_with_its_teams_notes_and_only_its_starters ... ok
+test team_admins_write_team_notes_and_each_person_only_their_own ... ok
+test the_database_keeps_the_cap ... ok
+test the_profile_digest_and_the_journal_cover_the_block ... ok
+test two_entries_added_at_once_cannot_both_fit ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.06s
+
+     Running tests/notes_gate.rs (/home/cno.guest/hearth-target/release/deps/notes_gate-edc69d06b8373767)
+
+running 5 tests
+test a_note_joins_the_team_part_of_a_block ... ok
+test a_team_with_a_suite_needs_a_passing_hold_run_for_that_very_text ... ok
+test a_team_without_eval_suites_adds_its_note_unevaluated ... ok
+test accepting_an_agents_proposal_passes_the_same_gate ... ok
+test person_notes_need_no_verdict ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.20s
+
+     Running tests/oidc_issuer.rs (/home/cno.guest/hearth-target/release/deps/oidc_issuer-f5e5d6342d814096)
+
+running 3 tests
+test a_configured_issuer_that_differs_from_the_stated_one_is_named ... ok
+test an_issuer_ending_in_a_slash_signs_people_in ... ok
+test an_issuer_without_a_slash_still_signs_people_in ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/oidc_verify.rs (/home/cno.guest/hearth-target/release/deps/oidc_verify-ed667602d6192ed8)
+
+running 9 tests
+test a_token_signed_by_another_key_is_rejected ... ok
+test a_valid_token_yields_the_identity ... ok
+test an_unverified_email_is_not_trusted ... ok
+test expiry_allows_60_seconds_of_skew_and_no_more ... ok
+test hmac_and_unknown_keys_are_rejected ... ok
+test issuer_audience_and_authorized_party_must_be_ours ... ok
+test only_plain_http_loopback_counts_as_loopback ... ok
+test pkce_and_encoding_match_the_rfc_vectors ... ok
+test the_nonce_must_be_this_logins ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/operations_probes.rs (/home/cno.guest/hearth-target/release/deps/operations_probes-63e6501545ded741)
+
+running 1 test
+test liveness_readiness_and_metrics_answer_an_operator ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.76s
+
+     Running tests/optchat_durability.rs (/home/cno.guest/hearth-target/release/deps/optchat_durability-20835d3d0bd7df37)
+
+running 7 tests
+test a_memory_read_during_a_concurrent_commit_observes_one_committed_version ... ok
+test concurrent_client_messages_are_admitted_once_or_explicitly_refused ... ok
+test interrupted_summarization_recovers_history_and_reports_the_abandoned_attempt ... ok
+test recovery_after_inline_summary_commit_does_not_charge_or_generate_it_twice ... ok
+test rejected_inline_summary_keeps_usage_without_publishing_memory ... ok
+test summarization_stops_at_the_thread_budget_and_resumes_without_repeating_a_summary ... ok
+test summarized_history_is_recoverable_through_zoom_and_survives_reload ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.23s
+
+     Running tests/optchat_journal.rs (/home/cno.guest/hearth-target/release/deps/optchat_journal-a2c6f1f451d6f0c8)
+
+running 19 tests
+test a_killed_process_mid_answer_stops_without_rerunning_its_tool ... ok
+test a_killed_process_mid_summary_stops_once_and_new_work_keeps_journal_authority ... ok
+test a_live_background_reply_after_age_recovery_retains_usage_without_installing_memory ... ok
+test a_machine_stop_and_start_leave_the_thread_and_its_prefix_intact ... ok
+test a_stopped_background_call_is_settled_by_recovery ... ok
+test a_turn_that_starts_during_background_compaction_wins ... ok
+test an_interrupted_summary_is_never_installed ... ok
+test background_compaction_builds_what_the_next_turn_would_wait_for ... ok
+test background_compression_cannot_spend_a_revoked_starters_budget ... ok
+test checks_alongside_turns_and_summaries_always_agree_with_the_journal ... ok
+test child_control_plane ... ignored, run by the restart tests as their child process
+test lost_memory_comes_back_from_the_journal_and_tampering_is_reported ... ok
+test measure_background_compaction_against_inline ... ok
+test measure_prefix_stability_and_compressor_cost ... ok
+test measure_real_engine_prefix_cache ... ignored, needs a real OpenAI-compatible model (HEARTH_REAL_MODEL_URL)
+test the_memory_log_is_what_the_journal_implies ... ok
+test the_operator_commands_check_and_restore_a_thread_from_its_journal ... ok
+test turn_recovery_leaves_a_background_call_to_its_own_settling ... ok
+test uncertain_compressor_failures_never_reissue_or_publish_and_keep_observed_usage ... ok
+
+test result: ok. 17 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 36.52s
+
+     Running tests/otel_export.rs (/home/cno.guest/hearth-target/release/deps/otel_export-2b8f72fe29b78e3c)
+
+running 1 test
+test spans_are_posted_as_protobuf_to_the_named_collector ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/otel_traces.rs (/home/cno.guest/hearth-target/release/deps/otel_traces-c1eb5567d016389c)
+
+running 6 tests
+test a_connection_prepares_each_statement_once ... ok
+test a_query_is_a_span_of_whoever_checked_its_connection_out ... ok
+test a_request_continues_its_callers_trace_and_keeps_no_path ... ok
+test a_run_reads_its_journal_once_not_once_per_step ... ok
+test an_agent_run_is_one_trace_of_model_calls_tool_calls_and_queries ... ok
+test reaching_a_machine_stays_within_its_query_budget ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.09s
+
+     Running tests/p0_access.rs (/home/cno.guest/hearth-target/release/deps/p0_access-79b899d3ea689cb7)
+
+running 7 tests
+test active_html_is_refused_until_an_isolated_renderer_is_qualified ... ok
+test ahp_rechecks_session_before_initialization_and_closes_idle_connections ... ok
+test an_idle_initialized_ahp_socket_closes_after_revocation ... ok
+test authenticated_render_documents_are_never_cached ... ok
+test historical_render_documents_are_served_as_inert_source ... ok
+test idle_sse_closes_after_session_revocation ... ok
+test sse_discards_deltas_from_a_replaced_run_generation ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.58s
+
+     Running tests/p0_auth.rs (/home/cno.guest/hearth-target/release/deps/p0_auth-ffb8a2cdd9d054e4)
+
+running 4 tests
+test a_web_callback_requires_its_initiating_browser_without_consuming_other_browsers_login ... ok
+test historical_email_cannot_resolve_a_recipient_until_verified_login ... ok
+test historical_email_is_hidden_from_existing_session_until_verified_login ... ok
+test omitted_email_verified_cannot_identify_a_permission_recipient ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.68s
+
+     Running tests/p0_reconcile.rs (/home/cno.guest/hearth-target/release/deps/p0_reconcile-96a14a21fef5077d)
+
+running 5 tests
+test a_lost_clone_reply_retains_the_clone_and_its_source_reference ... ok
+test a_lost_create_reply_retains_the_only_resource_identity ... ok
+test a_refused_delete_audit_keeps_the_registry_identity_for_reconciliation ... ok
+test a_refused_failure_audit_cannot_commit_its_host_observation ... ok
+test an_unreported_resize_never_refunds_growth_that_already_happened ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.37s
+
+     Running tests/p0_ssh_limits.rs (/home/cno.guest/hearth-target/release/deps/p0_ssh_limits-163eb190a41df4eb)
+
+running 6 tests
+test cancellation_keeps_cleanup_authority_after_the_certificate_expires ... ok
+test cancelled_file_tools_preserve_the_typed_cancel_outcome ... ok
+test invalid_process_group_markers_are_retained_as_stderr ... ok
+test read_file_refuses_a_pipe_instead_of_taking_its_data ... ok
+test stderr_without_a_marker_is_capped_across_first_line_and_remaining_bytes ... ok
+test timed_out_mutations_require_reconciliation_even_after_group_cleanup ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.91s
+
+     Running tests/p0_tunnel_revoke.rs (/home/cno.guest/hearth-target/release/deps/p0_tunnel_revoke-4d55410f6ba21d17)
+
+running 2 tests
+test revoking_a_session_closes_an_idle_ssh_tunnel ... ignored, requires isolated network namespace and Unix Postgres; see file header
+test revoking_machine_access_prevents_more_ssh_bytes ... ignored, requires isolated network namespace and Unix Postgres; see file header
+
+test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/people_accounts.rs (/home/cno.guest/hearth-target/release/deps/people_accounts-13ec602ef301c1ec)
+
+running 18 tests
+test a_certificate_names_one_person_on_one_machine ... ok
+test a_login_lost_to_a_concurrent_request_moves_on_to_the_next_name ... ok
+test a_running_machine_refuses_a_certificate_until_the_account_is_written ... ok
+test a_start_sends_an_account_for_everyone_who_can_connect_and_no_one_else ... ok
+test a_written_legacy_account_without_sudo_history_needs_an_explicit_owner_policy_rewrite ... ok
+test admin_and_team_owner_accounts_require_an_explicit_execution_grant ... ok
+test legacy_privilege_patch_is_not_an_operational_api ... ok
+test logins_are_assigned_once_unique_and_never_change ... ok
+test missing_wrong_partial_duplicate_and_uncertain_receipts_never_release_quarantine ... ok
+test new_machines_trust_the_ca_but_give_root_no_certificate_principal ... ok
+test ordinary_start_also_requires_the_policy_receipt ... ok
+test quarantine_blocks_all_people_even_on_a_running_guest_until_explicit_owner_reprovision ... ok
+test reprovision_quarantine_clear_rolls_back_with_its_success_audit ... ok
+test reprovision_route_is_bodyless_owner_only_and_returns_the_started_machine ... ok
+test revoked_historical_accounts_still_quarantine_the_machine_and_are_locked_by_owner_reprovision ... ok
+test someone_who_loses_access_is_locked_at_the_next_start_and_keeps_their_home ... ok
+test the_control_plane_and_the_host_agree_on_names_and_principals ... ok
+test wake_without_a_policy_receipt_quarantines_the_already_started_guest ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.47s
+
+     Running tests/placement.rs (/home/cno.guest/hearth-target/release/deps/placement-3c8547726f748c0d)
+
+running 9 tests
+test a_create_waits_for_a_concurrent_reservation_and_sees_its_result ... ok
+test a_full_or_cordoned_host_gets_nothing_and_nothing_is_reserved ... ok
+test a_host_check_records_reported_capacity_unless_an_admin_set_one ... ok
+test a_host_that_listed_its_images_gets_only_machines_of_those_images ... ok
+test a_qualified_resize_report_gives_back_what_never_grew ... ok
+test new_machines_spread_to_the_host_with_most_memory_left ... ok
+test only_instance_admins_set_quotas_and_capacity ... ok
+test regions_limit_where_a_machine_may_go ... ok
+test team_quotas_cap_creates_clones_and_growth_but_never_shrinking ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.32s
+
+     Running tests/prompt_cache.rs (/home/cno.guest/hearth-target/release/deps/prompt_cache-86276e8a95afd981)
+
+running 2 tests
+test cache_writes_are_counted_and_priced ... ok
+test claude_models_mark_the_prompt_for_the_cache ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/properties.rs (/home/cno.guest/hearth-target/release/deps/properties-15bf996e31b5e37e)
+
+running 3 tests
+test a_portable_schema_has_no_bounds_and_keeps_the_rest ... ok
+test any_quoted_string_reaches_the_shell_unchanged ... ok
+test edits_apply_exactly_or_not_at_all ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/provider_native_lifecycle.rs (/home/cno.guest/hearth-target/release/deps/provider_native_lifecycle-9c5f376bbe56ac9d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/provider_native_permissions.rs (/home/cno.guest/hearth-target/release/deps/provider_native_permissions-538a7b0155b607d2)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/provider_runtime.rs (/home/cno.guest/hearth-target/release/deps/provider_runtime-1befc368e89aa27e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/provider_schedules.rs (/home/cno.guest/hearth-target/release/deps/provider_schedules-9a38f6fb63098907)
+
+running 5 tests
+test rejected_provider_update_does_not_change_template_content ... ok
+test routine_default_and_explicit_builtin_firings_keep_builtin_bindings ... ok
+test scheduled_launch_rechecks_saved_selection_without_builtin_fallback ... ok
+test teammate_defaults_and_routine_inheritance_launch_builtin ... ok
+test unavailable_or_unknown_template_provider_is_rejected_before_allocation ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.33s
+
+     Running tests/provider_sessions.rs (/home/cno.guest/hearth-target/release/deps/provider_sessions-940ccdd49d8ab212)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/provider_state.rs (/home/cno.guest/hearth-target/release/deps/provider_state-ea9a169e28b4168a)
+
+running 1 test
+test responses_reasoning_is_replayed_within_its_run_and_never_journaled ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.42s
+
+     Running tests/provider_stops.rs (/home/cno.guest/hearth-target/release/deps/provider_stops-3b4cc48781bc61a6)
+
+running 5 tests
+test a_filtered_answer_is_kept_and_marked_as_partial ... ok
+test a_filtered_reply_cannot_run_its_tool_calls ... ok
+test a_wholly_filtered_reply_fails_the_turn ... ok
+test an_aborted_answer_is_not_presented_as_one ... ok
+test an_interrupted_reply_fails_the_turn_and_nothing_it_returned_is_used ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.47s
+
+     Running tests/questions.rs (/home/cno.guest/hearth-target/release/deps/questions-ebde9a982b99db6f)
+
+running 4 tests
+test a_declined_question_tells_the_agent_who_declined ... ok
+test a_malformed_question_goes_back_to_the_agent_without_waiting ... ok
+test a_question_waits_in_auto_mode_and_its_answer_is_the_result ... ok
+test a_waiting_question_obeys_a_later_deny_rule ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.51s
+
+     Running tests/read_only_commands.rs (/home/cno.guest/hearth-target/release/deps/read_only_commands-541c8307f7a6b8ad)
+
+running 11 tests
+test a_chain_reads_only_if_every_command_does ... ok
+test base64_waits_when_it_writes ... ok
+test file_waits_when_it_writes_or_reads_named_lists ... ok
+test find_waits_when_it_runs_or_writes ... ok
+test plain_reads_run_unasked ... ok
+test programs_not_known_to_only_read_wait ... ok
+test rg_waits_when_it_runs_a_program ... ok
+test sed_reads_only_as_a_line_print ... ok
+test shell_that_could_write_run_or_expand_waits ... ok
+test sort_waits_when_it_writes_or_runs ... ok
+test uniq_waits_when_it_would_write_its_output_file ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/real_code_tools.rs (/home/cno.guest/hearth-target/release/deps/real_code_tools-2bf117819c78c940)
+
+running 9 tests
+test a_gdb_attach_stops_at_the_breakpoint_and_leaves_the_process_running ... ignored, needs rust-analyzer, cargo, cc and gdb 14+; run with --ignored
+test a_refused_gdb_attach_is_said_plainly ... ignored, needs rust-analyzer, cargo, cc and gdb 14+; run with --ignored
+test a_rust_analyzer_rename_changes_every_file_and_still_builds ... ignored, needs rust-analyzer, cargo, cc and gdb 14+; run with --ignored
+test gdb_continues_to_a_second_stop ... ignored, needs rust-analyzer, cargo, cc and gdb 14+; run with --ignored
+test gdb_says_when_the_program_ends_before_any_breakpoint ... ignored, needs rust-analyzer, cargo, cc and gdb 14+; run with --ignored
+test gdb_stops_a_hung_program_at_the_time_limit ... ignored, needs rust-analyzer, cargo, cc and gdb 14+; run with --ignored
+test gdb_stops_at_a_breakpoint_with_the_stack_and_locals ... ignored, needs rust-analyzer, cargo, cc and gdb 14+; run with --ignored
+test rust_analyzer_finds_a_definition_across_crates ... ignored, needs rust-analyzer, cargo, cc and gdb 14+; run with --ignored
+test rust_analyzer_finds_every_reference_in_characters ... ignored, needs rust-analyzer, cargo, cc and gdb 14+; run with --ignored
+
+test result: ok. 0 passed; 0 failed; 9 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/real_model_journey.rs (/home/cno.guest/hearth-target/release/deps/real_model_journey-67b1f3cdd2f0a5a0)
+
+running 1 test
+test journey ... ignored, needs a real OpenAI-compatible model (HEARTH_REAL_MODEL_URL)
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/redaction_api.rs (/home/cno.guest/hearth-target/release/deps/redaction_api-762f67b1e0f85d92)
+
+running 3 tests
+test an_admin_runs_a_profile_from_draft_to_a_cancelled_run ... ok
+test only_an_instance_admin_reads_or_changes_redaction ... ok
+test redaction_mutations_commit_only_with_their_audits ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.63s
+
+     Running tests/redaction_rules.rs (/home/cno.guest/hearth-target/release/deps/redaction_rules-e02cebfb2d65781a)
+
+running 14 tests
+test a_private_key_block_is_one_finding ... ok
+test a_profile_names_existing_rules_that_apply_each_once ... ok
+test a_profile_never_changes_and_refuses_to_load_when_its_rules_did ... ok
+test a_rule_that_cannot_apply_is_never_compiled ... ok
+test an_allowlisted_example_and_low_entropy_text_stay ... ok
+test an_instance_admin_creates_publishes_and_retires_a_profile ... ok
+test gitleaks_patterns_keep_their_go_meaning ... ok
+test known_secrets_become_markers_and_the_rest_of_the_text_stays ... ok
+test migrate_installs_the_rule_set_once_and_never_changes_it ... ok
+test only_an_instance_admin_manages_profiles ... ok
+test rules_that_cannot_apply_to_stored_text_are_recorded_with_why ... ok
+test the_default_profile_names_only_rules_that_apply ... ok
+test the_same_files_give_the_same_revision_and_rules ... ok
+test the_vendored_ruleset_matches_its_manifest ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.82s
+
+     Running tests/redaction_runs.rs (/home/cno.guest/hearth-target/release/deps/redaction_runs-dbbd5a0f1f8e51a5)
+
+running 10 tests
+test a_busy_thread_is_deferred_and_swept_once_idle ... ok
+test a_cancelled_run_stops_and_is_settled ... ok
+test a_crash_after_a_batchs_writes_writes_nothing_twice ... ok
+test a_crash_after_a_claim_is_recovered_by_another_worker ... ok
+test a_pause_stops_a_batch_already_claimed_and_a_resume_finishes_it ... ok
+test a_retired_profile_stops_its_run ... ok
+test a_run_redacts_everything_then_what_was_written_during_it ... ok
+test a_shutdown_hands_its_shards_back ... ok
+test runs_move_only_as_the_plan_says_and_only_for_an_admin ... ok
+test settings_are_checked ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.21s
+
+     Running tests/redaction_scan.rs (/home/cno.guest/hearth-target/release/deps/redaction_scan-f44adb713f45ae1f)
+
+running 12 tests
+test a_second_pass_reads_and_writes_nothing ... ok
+test a_secret_cut_off_at_the_memory_cap_leaves_no_piece_behind ... ok
+test a_secret_only_memory_shows_is_redacted_there_and_memory_still_matches ... ok
+test a_successor_takes_over_redacted_memory_and_still_matches_its_journal ... ok
+test a_thread_and_its_successor_are_redacted_together ... ok
+test a_threads_secrets_become_exact_markers_wherever_they_were_copied ... ok
+test a_turn_waiting_for_an_approval_is_left_for_later ... ok
+test redact_stored_changes_only_what_it_is_given_for_a_published_profile ... ok
+test redacted_text_is_cut_to_its_columns_limit ... ok
+test summaries_are_redacted_and_only_digests_that_held_are_made_again ... ok
+test the_marker_lets_only_a_stores_text_columns_change ... ok
+test the_scanner_knows_the_stores_the_database_lets_it_redact ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.49s
+
+     Running tests/renders.rs (/home/cno.guest/hearth-target/release/deps/renders-45120c76da32da48)
+
+running 5 tests
+test a_page_gets_the_theme_and_d3_only_where_it_asks ... ok
+test active_html_is_disabled_without_persisting_a_page ... ok
+test historical_html_remains_authorized_but_is_served_as_inert_uncached_source ... ok
+test the_composer_can_list_the_models ... ok
+test the_sidebar_lists_the_team_threads_a_person_may_see ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.66s
+
+     Running tests/routines.rs (/home/cno.guest/hearth-target/release/deps/routines-7788b05b6938d6b4)
+
+running 9 tests
+test a_firing_cut_off_by_a_restart_is_settled ... ok
+test a_historical_bare_firing_thread_requires_reconciliation_without_replay ... ok
+test a_routine_whose_last_thread_still_works_skips ... ok
+test a_scheduled_firing_starts_a_fresh_thread_once ... ok
+test editors_change_and_run_routines_and_viewers_read_them ... ok
+test leap_second_clock_still_records_a_started_firing_with_its_thread ... ok
+test missed_times_fire_once_and_a_removed_routine_keeps_its_history ... ok
+test schedules_that_cannot_work_are_refused ... ok
+test the_person_it_runs_as_is_checked_at_every_firing ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.19s
+
+     Running tests/runtime_role.rs (/home/cno.guest/hearth-target/release/deps/runtime_role-699c3131c2005338)
+
+running 3 tests
+test a_redaction_marker_the_serving_role_sets_opens_no_guard ... ok
+test grants_cover_every_table_and_follow_new_append_only_guards ... ok
+test the_runtime_role_works_but_cannot_rewrite_history ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.14s
+
+     Running tests/schedule.rs (/home/cno.guest/hearth-target/release/deps/schedule-3ac7808b9ed561e4)
+
+running 7 tests
+test daylight_saving_gaps_and_repeats ... ok
+test malformed_schedules_say_what_is_wrong ... ok
+test restricted_day_fields_match_either ... ok
+test short_months_are_skipped_and_impossible_dates_refused ... ok
+test shorthands_names_and_sunday_as_seven ... ok
+test steps_fire_strictly_after ... ok
+test weekday_mornings_in_a_zone ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/service.rs (/home/cno.guest/hearth-target/release/deps/service-9283df8770d1d194)
+
+running 14 tests
+test a_machine_named_by_team_and_name_keeps_each_refusal ... ok
+test a_member_creates_a_machine_and_owns_it ... ok
+test a_viewer_cannot_start_and_the_host_is_never_asked ... ok
+test an_editor_starts_and_stops_and_the_registry_follows_the_host ... ok
+test an_unconfirmed_host_failure_preserves_its_reservation_and_is_audited ... ok
+test audit_rows_cannot_be_changed_or_removed ... ok
+test clone_resize_and_delete_go_through_the_host ... ok
+test enrollment_refuses_a_malformed_host_key ... ok
+test grants_go_only_to_team_members ... ok
+test leaving_the_team_ends_machine_access_despite_old_grants ... ok
+test names_are_unique_per_team_not_per_host ... ok
+test outsiders_cannot_tell_a_missing_team_from_a_forbidden_one ... ok
+test team_admins_see_every_machine_but_act_only_on_a_grant_they_are_given ... ok
+test the_local_admin_manages_the_installation_but_not_machines ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.20s
+
+     Running tests/skills.rs (/home/cno.guest/hearth-target/release/deps/skills-f58608bb90273692)
+
+running 7 tests
+test a_load_counts_the_reply_it_sends_back_and_the_next_one ... ok
+test an_arm_whose_own_index_lists_a_skill_loads_it_too ... ok
+test no_call_follows_a_load_once_another_control_plane_holds_the_run ... ok
+test publishing_needs_a_passing_improve_run_for_that_very_version ... ok
+test redacting_a_published_version_retires_it ... ok
+test the_candidate_loads_its_skill_then_its_next_reply_is_graded ... ok
+test the_estimate_counts_the_call_after_a_load ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.69s
+
+     Running tests/ssh_certs.rs (/home/cno.guest/hearth-target/release/deps/ssh_certs-acbbdf0099d642ed)
+
+running 7 tests
+test a_malformed_public_key_is_refused_before_signing ... ok
+test agent_certificates_force_the_agent_launcher_and_human_certificates_allow_interactive_dispatch ... ok
+test an_editor_gets_a_five_minute_certificate_for_that_machine_only ... ok
+test certificate_records_cannot_be_changed_or_removed ... ok
+test machines_and_their_clones_trust_the_ca_and_give_root_no_principal ... ok
+test viewers_and_outsiders_get_no_certificate ... ok
+test without_a_ca_no_certificate_is_issued ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.60s
+
+     Running tests/ssh_duplex.rs (/home/cno.guest/hearth-target/release/deps/ssh_duplex-dc0bd3d7bd6ec52d)
+
+running 5 tests
+test an_unpinned_host_never_receives_relay_input ... ok
+test another_persons_certificate_principal_cannot_open_the_relay ... ok
+test drop_requests_local_stop_with_an_awaitable_reaping_seam ... ok
+test duplex_streams_uncapped_stdout_while_draining_bounded_stderr ... ok
+test shutdown_joins_local_transport_even_with_caller_owned_pipes ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+
+     Running tests/subagents.rs (/home/cno.guest/hearth-target/release/deps/subagents-208f6099a99f4748)
+
+running 7 tests
+test a_child_waiting_on_its_ancestor_does_not_hold_the_child_row ... ok
+test a_subagent_can_work_in_its_own_worktree ... ok
+test a_subagent_does_its_part_and_reports_back ... ok
+test a_subagents_approval_shows_in_its_parent_and_it_can_be_stopped_and_steered ... ok
+test at_most_four_run_at_once ... ok
+test subagents_nest_two_levels_deep ... ok
+test subagents_spend_from_the_parents_budget ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.76s
+
+     Running tests/tasks.rs (/home/cno.guest/hearth-target/release/deps/tasks-f1cbbf9887aac958)
+
+running 7 tests
+test a_claim_holds_while_its_thread_works_and_then_can_be_taken_over ... ok
+test a_thread_started_on_a_task_holds_it_from_the_first_moment ... ok
+test in_ask_mode_task_updates_run_and_a_write_still_waits ... ok
+test people_add_and_close_tasks_with_the_agents_rules ... ok
+test the_database_keeps_tasks_honest ... ok
+test the_graph_answers_what_is_ready_and_keeps_what_was_done ... ok
+test the_team_list_shows_tasks_by_machine_role ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.84s
+
+     Running tests/teammate_dispatch.rs (/home/cno.guest/hearth-target/release/deps/teammate_dispatch-510bb07cf8b2885a)
+
+running 2 tests
+test a_routine_run_by_hand_waits_while_its_teammate_works ... ok
+test a_scheduled_firing_waits_for_an_ask_being_claimed ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.88s
+
+     Running tests/teammates.rs (/home/cno.guest/hearth-target/release/deps/teammates-a7ef176e8a379cd7)
+
+running 11 tests
+test a_historical_bare_ask_thread_requires_reconciliation_without_replay ... ok
+test a_legacy_routine_cannot_run_or_resume_until_its_runner_accepts_the_command ... ok
+test a_routine_can_be_a_teammates_work ... ok
+test a_routine_firing_being_started_keeps_the_teammate_busy ... ok
+test a_start_cut_off_by_a_restart_goes_back_in_the_queue ... ok
+test a_teammate_lives_on_one_machine_under_a_unique_handle ... ok
+test an_ask_that_cannot_start_fails_and_the_next_one_goes ... ok
+test asks_wait_their_turn_and_each_thread_is_told_where_it_left_off ... ok
+test cancelling_and_removing_keep_the_record ... ok
+test shared_verify_needs_an_owner_and_legacy_commands_need_explicit_review ... ok
+test the_memory_is_bounded ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.25s
+
+     Running tests/terminal.rs (/home/cno.guest/hearth-target/release/deps/terminal-011dbecfedc185fd)
+
+running 2 tests
+test a_terminal_logs_in_as_the_person_and_follows_the_window_size ... ok
+test a_viewer_gets_no_terminal_and_a_member_losing_access_is_cut_off ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.53s
+
+     Running tests/test_sshd_fixture.rs (/home/cno.guest/hearth-target/release/deps/test_sshd_fixture-416a4060dc5274e9)
+
+running 1 test
+test nobody_can_take_the_port_before_the_fixture_serves_it ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/thread_code_tools.rs (/home/cno.guest/hearth-target/release/deps/thread_code_tools-b69cd304a7fcb96b)
+
+running 3 tests
+test a_thread_debugs_a_program_and_the_session_ends_with_the_call ... ok
+test a_thread_renames_through_the_language_server_and_checks_the_renamed_tree ... ok
+test in_ask_mode_a_rename_waits_for_approval ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.06s
+
+     Running tests/thread_properties.rs (/home/cno.guest/hearth-target/release/deps/thread_properties-673b43739488c966)
+
+running 2 tests
+test budget_admission_is_the_reference_model_and_its_bound_holds ... ok
+test memory_is_a_function_of_the_journal ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 35.21s
+
+     Running tests/thread_relay.rs (/home/cno.guest/hearth-target/release/deps/thread_relay-ba6fc6279aaf0869)
+
+running 3 tests
+test a_slow_database_moment_does_not_cancel_a_running_turn ... ok
+test a_viewer_on_another_instance_sees_the_run_live ... ok
+test shutdown_releases_only_this_instances_running_threads ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.54s
+
+     Running tests/thread_search.rs (/home/cno.guest/hearth-target/release/deps/thread_search-d62ba288d4fda460)
+
+running 6 tests
+test a_redacted_secret_is_not_found_and_its_marker_is ... ok
+test a_search_finds_only_threads_on_machines_its_starter_may_view ... ok
+test a_search_finds_what_was_asked_answered_and_run_with_excerpts ... ok
+test a_search_without_a_query_or_with_a_bad_limit_is_refused ... ok
+test a_team_admin_finds_only_machines_they_hold_a_grant_on_never_another_team ... ok
+test text_past_the_first_100000_characters_is_not_searchable ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.45s
+
+     Running tests/thread_successors.rs (/home/cno.guest/hearth-target/release/deps/thread_successors-27fcc44a9d810a46)
+
+running 6 tests
+test a_memory_that_does_not_match_its_journal_is_not_carried_over ... ok
+test a_successor_continues_on_the_chosen_model_with_the_memory_it_took_over ... ok
+test a_successor_shares_its_predecessors_budget ... ok
+test only_the_starter_switches_between_turns_to_another_known_model ... ok
+test the_link_is_fixed_and_shaped_at_the_storage_boundary ... ok
+test the_predecessor_keeps_its_model_and_resuming_it_reverses_the_switch ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.50s
+
+     Running tests/thread_tools.rs (/home/cno.guest/hearth-target/release/deps/thread_tools-f147145230ed54b1)
+
+running 39 tests
+test a_call_cut_short_by_a_restart_is_uncertain_and_never_run_again ... ok
+test a_cancel_ends_a_run_that_waits_for_approval ... ok
+test a_denied_call_goes_back_to_the_model_as_denied ... ok
+test a_durable_cancel_request_stops_later_calls_even_without_a_local_signal ... ok
+test a_normal_command_exit_does_not_release_detached_descendant_protection ... ok
+test a_nul_in_a_commands_output_is_recorded_and_the_turn_goes_on ... ok
+test a_persisted_verify_reconciliation_flag_survives_failure_to_finish_the_turn ... ok
+test a_read_cut_short_by_a_restart_runs_again_and_the_turn_goes_on ... ok
+test a_read_cut_short_every_time_is_given_up_without_reconciliation ... ok
+test a_read_that_runs_unasked_finds_only_the_systems_programs ... ok
+test a_recovered_running_mutation_stops_for_reconciliation_before_model_continuation ... ok
+test a_remote_cancel_uses_the_locked_state_when_a_run_pauses_concurrently ... ok
+test a_revoked_starter_cannot_approve_until_access_is_restored ... ok
+test a_thread_rejects_a_bad_definition ... ok
+test a_thread_started_without_a_mode_asks_before_a_change ... ok
+test a_timeout_kills_every_process_the_command_started ... ok
+test agent_calls_run_unable_to_gain_privileges ... ok
+test an_outside_call_waits_for_an_editor_and_runs_exactly_once ... ok
+test an_unknown_tool_fails_without_running_anything ... ok
+test ask_mode_runs_a_command_that_only_reads_and_holds_one_that_writes ... ok
+test ask_mode_waits_for_changes_but_not_for_reads ... ok
+test auto_mode_runs_inside_tools_on_the_machine ... ok
+test cancel_kills_a_running_command ... ok
+test friction_becomes_papercuts_counted_resolved_and_reopened ... ok
+test guest_work_keeps_the_machine_held_until_a_qualified_stop ... ok
+test language_server_startup_waits_for_approval_and_is_not_replayed ... ok
+test legacy_running_calls_become_uncertain_once_even_when_cancel_races_recovery ... ok
+test legacy_threads_remain_readable_and_cancellable_but_cannot_continue ... ok
+test loss_of_activity_authority_holds_cleanup_and_fences_the_remaining_batch ... ok
+test machine_quarantine_during_a_model_wait_blocks_local_effects_and_further_model_calls ... ok
+test mode_changes_during_a_batch_apply_before_the_next_mutation ... ok
+test only_the_starter_steers_while_other_editors_can_watch_and_cancel ... ok
+test recovery_cannot_execute_or_complete_an_unreviewed_legacy_teammate_thread ... ok
+test recovery_retires_legacy_runs_without_tools_models_or_success ... ok
+test revocation_during_a_model_wait_blocks_local_effects_and_further_model_calls ... ok
+test the_verify_command_sends_failures_back_until_it_passes ... ok
+test uncertain_verification_completion_stops_without_another_model_call ... ok
+test unconfirmed_remote_cleanup_stops_the_batch_before_later_effects ... ok
+test write_file_preserves_mode_and_refuses_symlinks ... ok
+
+test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 41.44s
+
+     Running tests/threads.rs (/home/cno.guest/hearth-target/release/deps/threads-a30502e1cc31595d)
+
+running 21 tests
+test a_client_that_reconnects_mid_reply_gets_the_reply_so_far ... ok
+test a_compressor_that_keeps_failing_leaves_a_fixed_cut ... ok
+test a_failed_reply_transaction_settles_only_its_current_generation_calls ... ok
+test a_late_spawn_cannot_replace_the_recovered_generations_handle ... ok
+test a_live_runner_losing_ownership_cannot_publish_or_finish_replacement_work ... ok
+test a_running_turn_can_be_cancelled ... ok
+test a_thread_needs_a_configured_model ... ok
+test a_thread_stops_at_its_token_budget_until_it_is_raised ... ok
+test a_turn_streams_to_clients_and_is_journaled_and_metered ... ok
+test an_interrupted_model_call_waits_for_new_person_work_instead_of_being_reissued ... ok
+test initial_message_failure_rolls_back_the_entire_thread ... ok
+test legacy_recovery_does_not_complete_a_previously_recorded_answer_or_change_memory ... ok
+test provider_discovery_is_authenticated_and_reports_unavailable_reasons ... ok
+test provider_selection_defaults_to_builtin_and_is_immutable ... ok
+test provider_selection_rejects_unknown_and_unqualified_before_allocation ... ok
+test publication_failures_keep_usage_but_counter_failures_roll_back_settlement ... ok
+test recovery_fences_a_live_old_runner_without_aborting_its_task ... ok
+test the_journal_and_the_ledger_cannot_be_rewritten ... ok
+test the_memory_carries_the_thread_and_long_messages_are_summarized ... ok
+test the_reply_so_far_holds_only_the_reply_in_progress ... ok
+test viewers_watch_threads_but_only_editors_steer_them ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.74s
+
+     Running tests/tool_definitions.rs (/home/cno.guest/hearth-target/release/deps/tool_definitions-b946c9adf12d8e82)
+
+running 2 tests
+test a_large_bound_moves_into_the_description_and_the_rest_stays ... ok
+test no_definition_sent_to_a_model_has_a_bounded_repetition ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tool_replay.rs (/home/cno.guest/hearth-target/release/deps/tool_replay-4b03cf8bbcb7ffc5)
+
+running 7 tests
+test a_call_runs_again_only_if_it_was_safe_when_started_and_is_safe_now ... ok
+test a_call_started_before_classes_were_recorded_never_runs_again ... ok
+test a_safe_call_runs_again_up_to_the_limit_then_is_given_up ... ok
+test a_tool_that_changes_something_never_runs_again_whatever_it_declares ... ok
+test no_built_in_tool_declares_safe_while_it_changes_something ... ok
+test only_the_reviewed_reading_tools_run_again_after_a_restart ... ok
+test project_program_initialization_needs_approval_and_is_never_replayed ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/truncated_replies.rs (/home/cno.guest/hearth-target/release/deps/truncated_replies-9a42b4028d7f6ef9)
+
+running 3 tests
+test a_cut_off_answer_is_marked_incomplete ... ok
+test a_cut_off_reply_cannot_run_its_tool_calls ... ok
+test a_cut_off_reply_with_nothing_in_it_fails_the_turn ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.82s
+
+     Running tests/tunnel.rs (/home/cno.guest/hearth-target/release/deps/tunnel-f0aca5e44cbd0ee7)
+
+running 7 tests
+test a_crashed_machine_is_started_rather_than_dialled ... ok
+test a_viewer_cannot_open_a_tunnel_or_wake_the_machine ... ok
+test an_idle_machine_is_stopped_and_a_recently_used_one_is_not ... ok
+test an_open_tunnel_keeps_the_machine_running ... ok
+test concurrent_connects_start_the_machine_once ... ok
+test opening_a_tunnel_wakes_a_stopped_machine_and_counts_as_activity ... ok
+test the_system_principal_passes_no_authorization_check ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.16s
+
+     Running tests/usage_accounting.rs (/home/cno.guest/hearth-target/release/deps/usage_accounting-62570b4210e25c97)
+
+running 7 tests
+test a_counter_outside_the_signed_ledger_range_is_rejected ... ok
+test a_price_product_outside_the_ledger_range_is_not_a_saturated_bill ... ok
+test cached_openai_input_cannot_exceed_the_reported_total_input ... ok
+test derived_token_totals_cannot_wrap_or_panic ... ok
+test invalid_operator_prices_are_rejected_during_configuration ... ok
+test malformed_usage_cannot_admit_a_tool_or_fabricate_a_ledger_charge ... ok
+test valid_cache_counts_keep_protocol_specific_prices_and_totals ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
+
+     Running tests/warfare.rs (/home/cno.guest/hearth-target/release/deps/warfare-76e03e895237efb9)
+
+running 4 tests
+test api_authentication_ownership_csrf_and_public_only_input ... ok
+test migration_upgrades_existing_users_and_allows_owner_deletion_cascade ... ok
+test own_inventory_deduplicates_comments_and_never_resurrects_revoked_keys ... ok
+test revoked_device_keys_cannot_receive_another_ssh_certificate ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.56s
+
+     Running tests/web_auth.rs (/home/cno.guest/hearth-target/release/deps/web_auth-055e01ec42a30081)
+
+running 10 tests
+test a_tunnel_upgrade_from_another_site_is_refused_before_the_host_is_asked ... ok
+test browser_sign_in_sets_a_locked_down_cookie_and_returns_to_the_page ... ok
+test browser_sign_out_revokes_the_session_and_clears_the_cookie ... ok
+test cli_and_browser_sessions_only_work_on_their_own_path ... ok
+test cookie_requests_that_change_state_need_our_origin_and_the_csrf_token ... ok
+test cookies_are_secure_and_the_origin_exact_under_https ... ok
+test csrf_tokens_differ_per_session ... ok
+test sign_in_only_returns_to_a_page_on_this_site ... ok
+test the_console_is_served_with_a_strict_policy_and_never_shadows_the_api ... ok
+test without_a_built_console_the_binary_says_so ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.76s
+
+     Running tests/worktree_removal.rs (/home/cno.guest/hearth-target/release/deps/worktree_removal-98eb73e3f5f80b85)
+
+running 1 test
+test a_turn_cannot_start_while_its_worktree_is_being_removed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.34s
+
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/release/deps/hearth_guest_session-38b8a0c1ce459b38)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/hearth-guest-fixture.rs (/home/cno.guest/hearth-target/release/deps/hearth_guest_fixture-74f77e04bcc8e55c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/hearth-guest-launcher.rs (/home/cno.guest/hearth-target/release/deps/hearth_guest_launcher-a8b24a77cef6c874)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/hearth-managed-native-fixture.rs (/home/cno.guest/hearth-target/release/deps/hearth_managed_native_fixture-57fb453c0d326794)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bundle.rs (/home/cno.guest/hearth-target/release/deps/bundle-c9b5925a4b4cf4c6)
+
+running 10 tests
+test legacy_synthetic_config_keeps_executable_digest_without_bundle_metadata ... ok
+test malformed_manifest_kind_target_paths_duplicates_and_bounds_are_refused ... ok
+test native_document_binding_checks_entrypoint_inventory_provider_and_wire_bound ... ok
+test native_identity_rejects_unsigned_arguments_and_external_pins_but_legacy_synthetic_keeps_them ... ok
+test native_identity_separates_whole_bundle_and_entrypoint_pins ... ok
+test native_install_requires_bundle_and_fixed_entrypoint_while_synthetic_rejects_bundle ... ok
+test profiles_are_fixed_and_manifest_verification_never_enables_native_runtime ... ok
+test root_injects_only_exact_signed_manifest_admission_and_rejects_substitution ... ok
+test unchanged_wrapper_cannot_reuse_signed_identity_after_vendor_manifest_changes ... ok
+test v2_exact_manifest_digest_preserves_explicit_file_and_symlink_identity ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/bundle_state.rs (/home/cno.guest/hearth-target/release/deps/bundle_state-a421093432be03ba)
+
+running 4 tests
+test native_state_preparation_cannot_be_retargeted_by_parent_path_replacement ... ignored, requires parent-authorized root fixture account; no payload launch
+test native_state_preparation_holds_parent_and_leaves_run_leaf_for_adapter ... ignored, requires parent-authorized root fixture account; no payload launch
+test native_state_preparation_refuses_existing_directory_and_symlink_even_dangling ... ignored, requires parent-authorized root fixture account; no payload launch
+test native_state_preparation_rejects_wrong_owner_and_shared_parent ... ignored, requires parent-authorized root fixture account; no payload launch
+
+test result: ok. 0 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bundle_tree.rs (/home/cno.guest/hearth-target/release/deps/bundle_tree-36d2a0c10c0b2221)
+
+running 6 tests
+test verified_bundle_detects_vendor_mutation_with_unchanged_wrapper ... ignored, requires parent-authorized root filesystem qualification; no execution
+test verified_bundle_enforces_file_and_tree_depth_bounds_before_reading_payloads ... ignored, requires parent-authorized root filesystem qualification; no execution
+test verified_bundle_holds_tree_and_separate_entrypoint_without_enabling_native ... ignored, requires parent-authorized root filesystem qualification; no execution
+test verified_bundle_refuses_unlisted_hardlinked_and_escaping_or_unresolved_links ... ignored, requires parent-authorized root filesystem qualification; no execution
+test verified_bundle_rejects_file_symlink_substitution_with_identical_v1_digest ... ignored, requires parent-authorized root filesystem qualification; no execution
+test verified_bundle_requires_root_owned_readonly_files_and_directories ... ignored, requires parent-authorized root filesystem qualification; no execution
+
+test result: ok. 0 passed; 0 failed; 6 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/fixture_acp.rs (/home/cno.guest/hearth-target/release/deps/fixture_acp-8d35d24049f05e88)
+
+running 7 tests
+test actual_stdio_cancel_fences_late_allow_without_writing ... ok
+test actual_stdio_deny_settles_without_writing ... ok
+test actual_stdio_emits_bound_callbacks_before_one_allowed_effect ... ok
+test actual_stdio_eof_joins_with_pending_permission_and_no_effect ... ok
+test actual_stdio_oversized_frame_fails_closed ... ok
+test actual_stdio_unknown_option_fails_closed ... ok
+test actual_stdio_wrong_session_fails_closed ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/gateway_receipts.rs (/home/cno.guest/hearth-target/release/deps/gateway_receipts-095adc9608b20aef)
+
+running 2 tests
+test gateway_receipt_signs_bounded_request_metadata_without_secret_header ... ok
+test gateway_signer_refuses_long_lived_or_ambiguous_request_evidence ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/http_metadata.rs (/home/cno.guest/hearth-target/release/deps/http_metadata-f51e0a3ae5506216)
+
+running 2 tests
+test shared_http_metadata_covers_both_credentials_all_end_to_end_headers_and_exact_body ... ok
+test shared_http_metadata_refuses_ambiguous_framing_credentials_and_workload_root_headers ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/layout.rs (/home/cno.guest/hearth-target/release/deps/layout-c8266bd3612749f8)
+
+running 6 tests
+test canonical_and_test_roots_cannot_be_mixed ... ok
+test canonical_protected_operator_pair_is_admitted ... ok
+test cross_test_identity_is_refused ... ok
+test matching_disposable_test_pair_is_preserved ... ok
+test nested_test_prefix_is_not_an_authorized_layout ... ok
+test operator_pair_requires_exact_normalized_paths ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/lease.rs (/home/cno.guest/hearth-target/release/deps/lease-f8392b33d0d8c216)
+
+running 12 tests
+test admits_and_renews_exact_identity_and_binding ... ok
+test expired_active_lease_cannot_be_revived_by_a_fresh_signed_renewal ... ok
+test expiry_denies_execution_and_requires_root_observed_cleanup ... ok
+test future_and_expired_leases_never_admit ... ok
+test new_epochs_wait_for_cleanup_and_fence_old_handles ... ok
+test raw_json_signatures_cannot_cross_the_lease_domain ... ok
+test renewal_cannot_change_workspace_or_policy ... ok
+test replayed_and_overlong_leases_are_rejected ... ok
+test restore_never_implicitly_resumes_an_active_process ... ok
+test signature_and_observed_peer_identity_are_required ... ok
+test watchdog_expiry_requests_stop_without_prompt_activity ... ok
+test workspace_and_machine_scope_are_bounded ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/managed.rs (/home/cno.guest/hearth-target/release/deps/managed-f64f646b058e9b5e)
+
+running 16 tests
+test accepted_unix_disconnect_stops_and_reaps_complete_unit ... ignored, requires authorized root PID1 fixture account and staged immutable binaries
+test http::root_http_attests_exact_body_both_credentials_and_root_only_socket_mapping ... ignored, requires authorized root PID1 fixture, temporary root key and staged fixed HTTP probe
+test http::root_http_refuses_workload_receipts_duplicate_credentials_and_ambiguous_framing ... ignored, requires authorized root PID1 fixture, temporary root key and staged fixed HTTP probe
+test http::root_http_stop_joins_inflight_upstream_and_cannot_reuse_prior_epoch_socket ... ignored, requires authorized root PID1 fixture, temporary root key and staged fixed HTTP probe
+test native::managed_native_mounts_anchor_fresh_state_and_root_injected_runtime_admission ... ignored, requires authorized root PID1 fixture; metadata-only synthetic bundle, no vendor qualification
+test native::owner_completion_receipt_and_transport_eof_follow_root_cleanup ... ignored, requires authorized root PID1 fixture and staged immutable binaries
+test native::refused_preexisting_unit_is_not_stopped_or_claimed_by_failed_launch ... ignored, requires authorized root PID1 fixture; owns only its unique harmless User25000 unit
+test native::root_accepts_native_manifest_identity_separately_from_executable_pin ... ignored, requires authorized root PID1 fixture; metadata-only synthetic bundle, no vendor qualification
+test pid1_expiry_survives_root_daemon_death ... ignored, requires authorized root PID1 fixture account and staged immutable binaries
+test receipts::authenticated_wire_checks_nonce_before_execution_and_retains_signed_cleanup ... ignored, requires authorized root PID1 fixture and staged launcher; run against old launcher for wire counterfactual RED
+test receipts::root_receipt_identity_requires_separate_private_key_and_never_falls_back ... ignored, requires authorized root PID1 fixture and temporary explicitly scoped receipt keys
+test receipts::root_signed_admission_and_cleanup_remain_retrievable_after_daemon_restart ... ignored, requires authorized root PID1 fixture, temporary distinct receipt key, staged immutable binaries
+test root_daemon_rejects_wrong_kernel_uid_and_json_uid_shortcut ... ignored, requires authorized root PID1 fixture account and staged immutable binaries
+test root_restart_reconciles_active_unit_and_refuses_stale_launch ... ignored, requires authorized root PID1 fixture account and staged immutable binaries
+test root_service_runs_person_and_reaps_setsid_descendants ... ignored, requires authorized root PID1 fixture account and staged immutable binaries
+test signed_renewal_extends_pid1_and_bootstrap_deadlines ... ignored, requires authorized root PID1 fixture account and staged immutable binaries
+
+test result: ok. 0 passed; 0 failed; 16 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/receipts.rs (/home/cno.guest/hearth-target/release/deps/receipts-2770bc9ff1ab587f)
+
+running 4 tests
+test root_signature_rejects_changed_scope_boot_challenge_artifact_and_report ... ok
+test root_signer_refuses_incomplete_cleanup_and_mismatched_handle ... ok
+test signed_root_wire_is_bounded_and_rejects_unknown_duplicate_fields ... ok
+test stopped_receipt_signs_complete_binding_and_survives_strict_wire_roundtrip ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/release/deps/hearth_host-15425c7d433009b6)
+
+running 12 tests
+test filesystem::worker::tests::accounts_reconcile_and_revoke_without_changing_existing_home_content ... ok
+test filesystem::worker::tests::identity_replaces_guest_symlink_directories_without_following_them ... ok
+test filesystem::worker::tests::invalid_identity_is_rejected_before_any_guest_files_change ... ok
+test filesystem::worker::tests::personalization_writes_supplied_identity_and_removes_inherited_access ... ok
+test sys::filesystem::tests::captures_output_and_reaps_owned_process ... ok
+test sys::filesystem::tests::device_allow_names_devices_by_their_dev_paths ... ok
+test sys::filesystem::tests::enforces_output_bound_without_retaining_unbounded_bytes ... ok
+test sys::filesystem::tests::enforces_wall_deadline_on_owned_process ... ok
+test sys::filesystem::tests::external_commands_receive_only_fixed_environment ... ok
+test sys::filesystem::tests::missing_runtime_or_backend_refuses_without_a_host_parser_fallback ... ok
+test sys::filesystem::tests::rejects_systemd_path_specifiers_and_delimiters ... ok
+test sys::filesystem::tests::retained_output_descriptor_allows_bounded_reader_cancellation ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running unittests src/bin/hearth-fs-worker.rs (/home/cno.guest/hearth-target/release/deps/hearth_fs_worker-6d128a33063cca52)
+
+running 5 tests
+test tests::bounded_strict_request_accepts_the_versioned_protocol ... ok
+test tests::failure_envelope_does_not_include_rejected_request_data ... ok
+test tests::oversized_reply_emits_bounded_failure_and_failure_status ... ok
+test tests::request_rejects_oversized_or_nonregular_input ... ok
+test tests::request_rejects_wrong_version_token_action_and_unknown_fields ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (/home/cno.guest/hearth-target/release/deps/hearth_host-fa5eb479517a5470)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/accounts.rs (/home/cno.guest/hearth-target/release/deps/accounts-8dd82978f6b35121)
+
+running 28 tests
+test a_failed_root_key_rewrite_cannot_emit_a_policy_receipt ... ok
+test a_failed_write_leaves_the_old_file_in_place ... ok
+test a_nixos_disk_that_never_booted_gets_its_account_files ... ok
+test a_refused_account_list_never_boots_the_vm ... ok
+test a_start_without_accounts_leaves_the_disk_alone ... ok
+test a_start_writes_accounts_before_the_vm_boots ... ok
+test a_user_or_group_hearth_did_not_make_is_refused_not_overwritten ... ok
+test account_receipts_require_the_policy_and_exact_active_roster ... ok
+test applying_the_same_list_twice_changes_nothing ... ok
+test bad_names_and_uids_are_refused_before_anything_is_written ... ok
+test certificate_access_without_root_principals_trusts_the_ca_only ... ok
+test dispatcher_denies_privilege_gains_before_agent_and_human_startup ... ok
+test dispatcher_is_atomically_owned_and_never_follows_guest_links ... ok
+test every_account_apply_scrubs_legacy_sudo_grants_without_following_links ... ok
+test every_start_limits_key_logins_to_roots_own_file ... ok
+test guest_account_files_with_too_many_rows_are_refused ... ok
+test guest_managed_names_cannot_escape_the_disk ... ok
+test legacy_root_principal_records_migrate_without_losing_identity_or_blocking_stop ... ok
+test legacy_schema_is_never_published_without_durable_account_quarantine ... ok
+test legacy_sudo_fields_are_rejected_before_host_work ... ok
+test links_in_the_guest_are_never_followed ... ok
+test managed_accounts_have_no_inherited_group_membership_or_administration ... ok
+test nixos_accounts_use_the_managed_dispatcher ... ok
+test operator_key_is_rewritten_to_only_the_pinned_poweroff_helper ... ok
+test oversized_guest_account_files_are_refused_before_writes ... ok
+test someone_who_lost_access_is_locked_and_keeps_their_home ... ok
+test the_rpc_start_takes_accounts_and_reports_them ... ok
+test writes_unprivileged_accounts_homes_and_principals ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/accounts_recovery.rs (/home/cno.guest/hearth-target/release/deps/accounts_recovery-cee086c498e6530c)
+
+running 9 tests
+test a_dangling_marker_is_not_treated_as_absent_or_followed_during_repair ... ok
+test a_failed_home_preparation_publishes_nothing_and_retries_ownership ... ok
+test a_helper_completion_failure_retains_the_marker_even_after_successful_apply ... ok
+test a_wrong_policy_receipt_never_clears_recovery_or_boots ... ok
+test an_interrupted_account_update_retains_the_marker_until_repaired ... ok
+test an_interrupted_staging_directory_is_not_adopted_or_recursively_removed ... ok
+test established_homes_keep_their_owner_mode_and_contents ... ok
+test marker_creation_failure_prevents_account_mutation ... ok
+test partial_account_updates_block_direct_start_and_clone_until_explicit_repair ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/cert_and_rpc.rs (/home/cno.guest/hearth-target/release/deps/cert_and_rpc-dccd4a5d22de9511)
+
+running 10 tests
+test clone_with_ca_never_inherits_root_or_user_principals ... ok
+test clone_without_cert_access_drops_the_sources_principals ... ok
+test create_with_cert_access_writes_ca_without_root_principals ... ok
+test info_reports_cpus_memory_and_pool_size_for_placement ... ok
+test malformed_cert_access_is_refused_before_touching_the_host ... ok
+test removing_cert_files_never_follows_a_symlinked_directory_out_of_the_disk ... ok
+test root_certificate_grants_are_rejected_as_unknown_fields ... ok
+test rpc_create_then_show_returns_address_and_host_key ... ok
+test rpc_reports_errors_instead_of_failing ... ok
+test rpc_stop_reports_the_outcome ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/create_failure.rs (/home/cno.guest/hearth-target/release/deps/create_failure-a481f6bef43dfebd)
+
+running 13 tests
+test clone_failure_does_not_destroy_a_target_it_did_not_create ... ok
+test create_refuses_unowned_state_directory_without_removing_it ... ok
+test create_with_growth_waits_for_the_cloned_device ... ok
+test device_timeout_rolls_back_without_committing_a_machine ... ok
+test failed_create_retries_busy_rollback_and_can_reuse_the_name ... ok
+test helper_validation_failure_prevents_any_new_dataset_or_state ... ok
+test identity_helper_completion_failure_requires_reboot_before_cleanup ... ok
+test identity_helper_failure_retains_the_dataset_and_owned_state ... ok
+test machine_clone_does_not_destroy_a_colliding_target_dataset ... ok
+test persistently_busy_rollback_stops_and_reports_the_remaining_dataset ... ok
+test rollback_failure_reports_the_orphan_and_original_error ... ok
+test stopped_resize_waits_for_the_device_before_isolated_growth ... ok
+test uncertain_helper_teardown_preserves_the_guest_files_and_source_image ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/filesystem_isolation.rs (/home/cno.guest/hearth-target/release/deps/filesystem_isolation-baef92819d83f195)
+
+running 3 tests
+test growth_never_runs_host_filesystem_parsers ... ok
+test identity_never_mounts_a_guest_filesystem_on_the_host ... ok
+test import_never_unpacks_guest_files_on_the_host ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/filesystem_recovery.rs (/home/cno.guest/hearth-target/release/deps/filesystem_recovery-9ee727e2d54cdb0b)
+
+running 2 tests
+test uncertain_helper_blocks_every_disk_writer_and_retains_evidence_after_reboot ... ok
+test unconfigured_real_backend_fails_closed_even_with_unsafe_vmm_mode ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/jailed_launch.rs (/home/cno.guest/hearth-target/release/deps/jailed_launch-8d5d40f7ffaf701e)
+
+running 13 tests
+test a_jailed_machine_has_its_vsock_socket_inside_its_jail_root ... ok
+test default_launch_requires_explicit_reserved_jailer_identities ... ok
+test descendants_or_mount_uncertainty_prevent_recursive_jail_cleanup ... ok
+test failed_jailed_exec_has_no_direct_fallback_and_cleans_owned_staging ... ok
+test interrupted_launch_reconciles_only_after_every_writer_is_quiescent ... ok
+test invalid_jailer_environment_never_falls_back_to_unjailed_launch ... ok
+test jail_configuration_rejects_root_ranges_traversal_overflow_and_unbounded_limits ... ok
+test jailed_launch_stages_only_local_resources_and_drops_to_its_slot_identity ... ok
+test launch_reconcile_refuses_mount_cgroup_network_and_duplicate_writer_uncertainty ... ok
+test production_jailer_discards_guest_serial_output_and_exposes_joinable_completion ... ok
+test rpc_can_reconcile_a_quiescent_interrupted_launch_after_reboot ... ok
+test staging_failure_is_retryable_without_any_unjailed_execution ... ok
+test unknown_existing_jail_is_preserved_instead_of_adopted_or_removed ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests/lifecycle.rs (/home/cno.guest/hearth-target/release/deps/lifecycle-43a43d48a4c42d0c)
+
+running 17 tests
+test a_vanished_vmm_is_reconciled_as_crashed ... ok
+test clone_gets_its_own_identity_and_address ... ok
+test clone_of_a_running_machine_is_refused ... ok
+test deleting_a_clone_source_promotes_its_clones_first ... ok
+test deleting_a_running_machine_is_refused ... ok
+test deleting_waits_out_a_disk_briefly_held_by_a_replication_send ... ok
+test disk_shrink_is_refused_and_growth_resizes_the_filesystem ... ok
+test duplicate_machine_name_is_refused ... ok
+test ext4_image_larger_than_the_volume_is_refused ... ok
+test ext4_import_copies_sparsely_and_grows_to_the_image_size ... ok
+test failed_boot_kills_the_vmm_and_reports_stopped ... ok
+test identity_disk_updates_complete_in_the_isolated_helper ... ok
+test identity_writes_never_follow_symlinks_out_of_the_guest_disk ... ok
+test machines_get_distinct_addresses_that_survive_stop_and_start ... ok
+test names_follow_dns_label_rules ... ok
+test resize_is_refused_while_running ... ok
+test stop_kills_a_guest_that_ignores_poweroff ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/lifecycle_recovery.rs (/home/cno.guest/hearth-target/release/deps/lifecycle_recovery-6df7c23708515782)
+
+running 9 tests
+test authenticated_command_cannot_outlive_its_overall_deadline ... ok
+test clone_refuses_and_preserves_an_unrecorded_target_state_directory ... ok
+test failed_running_record_save_does_not_leave_an_unrecorded_live_writer ... ok
+test incomplete_launch_without_observed_pid_does_not_authorize_disk_access ... ok
+test interrupted_filesystem_growth_blocks_boot_until_repaired_at_actual_size ... ok
+test interrupted_growth_never_shrinks_the_actual_volume_from_stale_metadata ... ok
+test leftover_host_mount_blocks_boot_resize_clone_and_delete ... ok
+test multiple_unrecorded_vmm_writers_require_explicit_reconciliation ... ok
+test unrecorded_vmm_is_adopted_before_another_writer_can_start ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/materialize.rs (/home/cno.guest/hearth-target/release/deps/materialize-50b43a457c294cfd)
+
+running 12 tests
+test a_failed_import_leaves_a_dataset_it_did_not_make ... ok
+test a_materialized_image_is_used_only_by_naming_its_artifact ... ok
+test a_path_import_that_fails_after_its_volume_removes_what_it_made ... ok
+test a_staged_artifact_becomes_an_image_with_its_receipt ... ok
+test a_staged_artifact_is_checked_before_anything_is_created ... ok
+test an_interrupted_import_is_finished_or_rolled_back ... ok
+test an_uncertain_helper_keeps_the_import_until_reboot_and_reconciliation ... ok
+test asking_again_returns_the_same_receipt_and_imports_nothing ... ok
+test recovery_by_token_finishes_or_rolls_back_a_path_import ... ok
+test staging_takes_only_a_strict_manifest_and_regular_files_inside_the_artifact ... ok
+test the_staged_copy_is_the_hosts_own ... ok
+test unstage_removes_a_staged_artifact_but_not_one_being_imported ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/net_and_config.rs (/home/cno.guest/hearth-target/release/deps/net_and_config-a90c6cf68969ec67)
+
+running 3 tests
+test allocation_takes_the_lowest_free_slot_and_never_zero ... ok
+test slot_addresses_match_the_guest_mac_convention ... ok
+test vm_config_wires_disk_network_and_size ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/network_isolation.rs (/home/cno.guest/hearth-target/release/deps/network_isolation-de0ebba8256d3ce5)
+
+running 6 tests
+test emitted_policy_limits_guest_input_to_ipv4_replies_and_denies_all_forwarding ... ok
+test failed_owned_filter_deletion_reports_uncertainty_and_can_recover ... ok
+test failed_tap_deletion_retains_isolation_and_cleanup_is_retryable ... ok
+test refused_filter_installation_never_starts_an_unprotected_guest ... ok
+test stopping_one_machine_preserves_the_other_machines_filter_and_liveness ... ok
+test unavailable_filter_inventory_prevents_launch ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/sshd_dropin.rs (/home/cno.guest/hearth-target/release/deps/sshd_dropin-020c0fdc28a36faa)
+
+running 1 test
+test a_real_sshd_reads_the_guest_drop_in ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/stop_deadline.rs (/home/cno.guest/hearth-target/release/deps/stop_deadline-0a326d5c31bc88f2)
+
+running 1 test
+test stop_deadline_includes_the_authenticated_guest_command ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/usage.rs (/home/cno.guest/hearth-target/release/deps/usage-5beea65c4e9e3df3)
+
+running 6 tests
+test a_host_without_machines_reports_none_and_asks_zfs_nothing ... ok
+test a_process_that_cannot_be_read_gives_no_figures_rather_than_zeros ... ok
+test a_running_machine_reports_its_vmm_and_every_machine_its_disk ... ok
+test proc_stat_is_read_after_the_command_name_whatever_it_holds ... ok
+test the_rpc_reports_usage_and_refuses_unknown_fields ... ok
+test zfs_space_lines_that_do_not_parse_are_skipped ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/vsock.rs (/home/cno.guest/hearth-target/release/deps/vsock-3dec47f3bea084ad)
+
+running 7 tests
+test a_connection_reaches_the_guest_port_and_carries_bytes_both_ways ... ok
+test a_jailed_machine_with_the_longest_name_is_reached_through_its_jail_root ... ok
+test a_running_machine_is_reached_through_its_own_socket ... ok
+test a_socket_path_too_long_for_an_address_is_reached_through_its_directory ... ok
+test nobody_listening_is_an_error_not_a_hang ... ok
+test only_a_missing_or_refusing_socket_suggests_the_machine_is_stopped ... ok
+test the_control_plane_may_ask_only_for_ssh_into_a_named_machine ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/release/deps/hearth_optchat-5a434d28a872aec0)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/conformance.rs (/home/cno.guest/hearth-target/release/deps/conformance-6fa4da83ba8d3f89)
+
+running 3 tests
+test ranking_matches_the_reference_fixture ... ok
+test the_fixture_is_the_reference_copy ... ok
+test the_view_replays_the_reference_scenario ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/persisted_view.rs (/home/cno.guest/hearth-target/release/deps/persisted_view-585e16cf741d433c)
+
+running 4 tests
+test a_restored_thread_carries_on_as_the_live_one_does ... ok
+test a_restored_thread_has_exactly_the_stored_view ... ok
+test a_smaller_budget_tightens_a_stored_batch_without_refolding_on_restore ... ok
+test a_stored_view_that_does_not_fit_the_log_is_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/prefix.rs (/home/cno.guest/hearth-target/release/deps/prefix-08ed70eb432b57c1)
+
+running 2 tests
+test between_batches_each_view_extends_the_last_one_byte_for_byte ... ok
+test between_batches_the_next_view_keeps_every_whole_block_of_the_last ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/tree.rs (/home/cno.guest/hearth-target/release/deps/tree-676f6f4bbade2b55)
+
+running 12 tests
+test a_merged_node_carries_the_oldest_time_under_it ... ok
+test a_node_that_keeps_failing_becomes_a_fixed_cut ... ok
+test a_reply_is_cut_to_the_node_size_and_an_empty_one_falls_back ... ok
+test a_skipped_leaf_holds_back_the_leaves_after_it ... ok
+test a_view_with_an_unsummarized_line_is_not_rendered ... ok
+test an_exact_tie_goes_to_the_oldest_pair ... ok
+test helpers_keep_utf8_whole_and_the_scale_line_is_one_node ... ok
+test leaves_are_built_in_order_with_the_view_before_them_as_context ... ok
+test short_messages_and_pairs_that_fit_need_no_compressor ... ok
+test the_view_tiles_the_whole_log_and_stays_in_budget ... ok
+test tool_messages_are_their_own_kind ... ok
+test zoom_opens_a_line_into_its_halves_and_down_to_the_message ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/release/deps/hearth_provider_registry-ff46530ddfcc30af)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/native_installations.rs (/home/cno.guest/hearth-target/release/deps/native_installations-7e69b54d922308cc)
+
+running 3 tests
+test explicit_installation_keeps_builtin_default_and_other_provider_disabled ... ok
+test native_binding_pins_bundle_identity_and_cannot_claim_unqualified_resume_or_platform ... ok
+test native_installation_rejects_ambiguous_or_unqualified_operator_inputs ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/selection.rs (/home/cno.guest/hearth-target/release/deps/selection-8db9a89bf7e68ae4)
+
+running 5 tests
+test absent_selection_preserves_builtin_and_pins_a_stable_binding ... ok
+test malformed_policy_is_rejected_and_discovery_is_closed ... ok
+test native_candidates_remain_disabled_even_when_authorized ... ok
+test policy_changes_change_binding_and_tampering_is_rejected ... ok
+test unknown_and_unauthorized_selection_are_rejected ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/release/deps/hearth_testmodel-3cadab5472804295)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (/home/cno.guest/hearth-target/release/deps/hearth_testmodel-a83a176d445f12d3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/agent_loop.rs (/home/cno.guest/hearth-target/release/deps/agent_loop-60f2678ab2b14dac)
+
+running 2 tests
+test the_loop_runs_a_tool_over_the_anthropic_wire ... ok
+test the_loop_runs_a_tool_over_the_openai_wire ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/wire.rs (/home/cno.guest/hearth-target/release/deps/wire-ced7c60732157df7)
+
+running 5 tests
+test a_request_past_the_end_of_the_script_fails_loudly ... ok
+test a_request_without_the_expected_text_is_refused ... ok
+test anthropic_clients_stream_text_tool_calls_and_usage ... ok
+test openai_compatible_clients_stream_text_tool_calls_and_usage ... ok
+test scripted_errors_and_truncation_reach_the_client ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+   Doc-tests hearth_acp_client
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hearth_agent_context
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hearth_agent_core
+
+running 1 test
+test crates/agent/core/src/lib.rs - (line 7) ... ignored
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hearth_agent_provider_http
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hearth_agent_runtime
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hearth_agent_tools
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hearth_agent_tools_macros
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hearth_agent_transport
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hearth_control
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hearth_guest_session
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hearth_host
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hearth_optchat
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hearth_provider_registry
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hearth_testmodel
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+VERIFICATION_VM_MIN_FREE_BYTES=803024896

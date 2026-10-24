@@ -30,7 +30,7 @@ CONSOLE="$(cd "$(dirname "$0")/../web/console" && pwd)"
 
 WORK=$(mktemp -d)
 source "$(dirname "$0")/lib/e2e.sh"
-trap 'e2e_cleanup; rm -rf "$WORK"' EXIT
+trap e2e_on_exit EXIT
 
 ALICE_ID=08a8684b-db88-4b73-90a9-3cd1661f5466
 BOB_ID=41331323-6f44-45e6-b3b9-2c4b60c02be5

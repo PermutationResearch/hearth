@@ -1,0 +1,544 @@
+{
+  "status": "local_candidate_verified",
+  "tested_commit": "1b3e347f8bb442e515cf37d2099bf1babba28afb",
+  "tested_tree": "308225a7355c30466c5603a3c3df1d503b46b982",
+  "source_commits": [
+    "453d3d3",
+    "1b3e347"
+  ],
+  "environment": {
+    "vm": "fcnest",
+    "control_opt_level": 0,
+    "cargo_locked": true,
+    "cargo_offline": true,
+    "jobs": 1,
+    "test_threads": 1,
+    "vm_disk_floor_bytes": 629145600,
+    "mac_disk_floor_bytes": 2147483648
+  },
+  "checks": {
+    "console": {
+      "name": "console",
+      "command": [
+        "bash",
+        "-lc",
+        ". ~/.nix-profile/etc/profile.d/nix.sh && cd ~/hearth/web/console && npm run build && npm run typecheck && npm test -- --maxWorkers=1"
+      ],
+      "build": "453d3d3-native-candidate",
+      "started_utc": "2026-10-24T16:43:51.682724+00:00",
+      "finished_utc": "2026-10-24T16:44:30.816693+00:00",
+      "exit": 0,
+      "minimum_mac_free_bytes": 5869309952,
+      "log": "/Users/cno/hyper-stigmergic-morphogenesisII/claudedocs/2026-10-24-hearth-combined-candidate-01a16eac/runs/console.log"
+    },
+    "console-embed": {
+      "name": "console-embed",
+      "command": [
+        "bash",
+        "-lc",
+        ". ~/.nix-profile/etc/profile.d/nix.sh && cd ~/hearth/web/console && npm run build"
+      ],
+      "build": "1b3e347f8bb4",
+      "started_utc": "2026-10-24T16:48:10.749681+00:00",
+      "finished_utc": "2026-10-24T16:48:14.764706+00:00",
+      "exit": 0,
+      "minimum_mac_free_bytes": 5584121856,
+      "log": "/Users/cno/hyper-stigmergic-morphogenesisII/claudedocs/2026-10-24-hearth-combined-candidate-01a16eac/runs/console-embed.log"
+    },
+    "source-match": {
+      "name": "source-match",
+      "command": [
+        "python3",
+        "-c",
+        "from pathlib import Path; import json,hashlib; m=json.loads(Path(\"/tmp/hearth-candidate-01a16eac.json\").read_text()); r=Path.home()/\"hearth\"; bad=[p for p,h in m[\"source_sha256\"].items() if not (r/p).is_file() or hashlib.sha256((r/p).read_bytes()).hexdigest()!=h]; print(json.dumps({\"checked\":len(m[\"source_sha256\"]),\"mismatches\":bad})); assert not bad"
+      ],
+      "build": "1b3e347f8bb4",
+      "started_utc": "2026-10-24T16:48:42.890708+00:00",
+      "finished_utc": "2026-10-24T16:48:44.903183+00:00",
+      "exit": 0,
+      "minimum_mac_free_bytes": 5586538496,
+      "log": "/Users/cno/hyper-stigmergic-morphogenesisII/claudedocs/2026-10-24-hearth-combined-candidate-01a16eac/runs/source-match.log"
+    },
+    "source-during-workspace": {
+      "name": "source-during-workspace",
+      "command": [
+        "python3",
+        "-c",
+        "from pathlib import Path; import json,hashlib; m=json.loads(Path(\"/tmp/hearth-candidate-01a16eac.json\").read_text()); r=Path.home()/\"hearth\"; bad=[p for p,h in m[\"source_sha256\"].items() if not (r/p).is_file() or hashlib.sha256((r/p).read_bytes()).hexdigest()!=h]; extras=[str(p.relative_to(r)) for p in (r/\"crates\").rglob(\"*.rs\") if str(p.relative_to(r)) not in m[\"source_sha256\"]]; print(json.dumps({\"checked\":len(m[\"source_sha256\"]),\"mismatches\":bad,\"extra_rust_sources\":extras})); assert not bad and not extras"
+      ],
+      "build": "1b3e347f8bb4",
+      "started_utc": "2026-10-24T17:11:56.711155+00:00",
+      "finished_utc": "2026-10-24T17:11:58.718187+00:00",
+      "exit": 0,
+      "minimum_mac_free_bytes": 6324133888,
+      "log": "/Users/cno/hyper-stigmergic-morphogenesisII/claudedocs/2026-10-24-hearth-combined-candidate-01a16eac/runs/source-during-workspace.log"
+    },
+    "synthetic-native": {
+      "name": "synthetic-native",
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "--locked",
+        "--offline",
+        "-j",
+        "1",
+        "--config",
+        "profile.release.package.hearth-control.opt-level=0",
+        "-p",
+        "hearth-control",
+        "--features",
+        "synthetic-provider",
+        "--lib",
+        "--test",
+        "gateway_grants",
+        "--test",
+        "gateway_accounting",
+        "--test",
+        "gateway_proxy",
+        "--test",
+        "native_gateway",
+        "--test",
+        "native_guest_acceptance",
+        "--test",
+        "provider_native_permissions",
+        "--test",
+        "provider_sessions",
+        "--test",
+        "provider_runtime",
+        "--test",
+        "provider_native_lifecycle",
+        "--test",
+        "native_runtime",
+        "--",
+        "--test-threads=1"
+      ],
+      "build": "1b3e347f8bb4",
+      "started_utc": "2026-10-24T16:49:22.091053+00:00",
+      "finished_utc": "2026-10-24T16:53:47.946174+00:00",
+      "exit": 0,
+      "minimum_mac_free_bytes": 5639544832,
+      "log": "/Users/cno/hyper-stigmergic-morphogenesisII/claudedocs/2026-10-24-hearth-combined-candidate-01a16eac/runs/synthetic-native.log",
+      "tests": {
+        "passed": 159,
+        "failed": 0,
+        "ignored": 1,
+        "nonzero_targets": 11,
+        "ignored_names": [
+          "production_guest_native_approval_accounting_and_recovery"
+        ]
+      }
+    },
+    "workspace-retry": {
+      "name": "workspace-retry",
+      "command": [
+        "cargo",
+        "test",
+        "--workspace",
+        "--release",
+        "--locked",
+        "--offline",
+        "-j",
+        "1",
+        "--config",
+        "profile.release.package.hearth-control.opt-level=0",
+        "--no-fail-fast",
+        "--",
+        "--test-threads=1"
+      ],
+      "build": "1b3e347f8bb4",
+      "started_utc": "2026-10-24T16:58:53.029288+00:00",
+      "finished_utc": "2026-10-24T17:22:40.953571+00:00",
+      "exit": 0,
+      "minimum_mac_free_bytes": 5769826304,
+      "log": "/Users/cno/hyper-stigmergic-morphogenesisII/claudedocs/2026-10-24-hearth-combined-candidate-01a16eac/runs/workspace-retry.log",
+      "tests": {
+        "passed": 1342,
+        "failed": 0,
+        "ignored": 42,
+        "nonzero_targets": 163,
+        "ignored_names": [
+          "a_real_model_runs_a_suite_end_to_end",
+          "child_control_plane",
+          "measure_real_engine_prefix_cache",
+          "revoking_a_session_closes_an_idle_ssh_tunnel",
+          "revoking_machine_access_prevents_more_ssh_bytes",
+          "a_gdb_attach_stops_at_the_breakpoint_and_leaves_the_process_running",
+          "a_refused_gdb_attach_is_said_plainly",
+          "a_rust_analyzer_rename_changes_every_file_and_still_builds",
+          "gdb_continues_to_a_second_stop",
+          "gdb_says_when_the_program_ends_before_any_breakpoint",
+          "gdb_stops_a_hung_program_at_the_time_limit",
+          "gdb_stops_at_a_breakpoint_with_the_stack_and_locals",
+          "rust_analyzer_finds_a_definition_across_crates",
+          "rust_analyzer_finds_every_reference_in_characters",
+          "journey",
+          "native_state_preparation_cannot_be_retargeted_by_parent_path_replacement",
+          "native_state_preparation_holds_parent_and_leaves_run_leaf_for_adapter",
+          "native_state_preparation_refuses_existing_directory_and_symlink_even_dangling",
+          "native_state_preparation_rejects_wrong_owner_and_shared_parent",
+          "verified_bundle_detects_vendor_mutation_with_unchanged_wrapper",
+          "verified_bundle_enforces_file_and_tree_depth_bounds_before_reading_payloads",
+          "verified_bundle_holds_tree_and_separate_entrypoint_without_enabling_native",
+          "verified_bundle_refuses_unlisted_hardlinked_and_escaping_or_unresolved_links",
+          "verified_bundle_rejects_file_symlink_substitution_with_identical_v1_digest",
+          "verified_bundle_requires_root_owned_readonly_files_and_directories",
+          "accepted_unix_disconnect_stops_and_reaps_complete_unit",
+          "http::root_http_attests_exact_body_both_credentials_and_root_only_socket_mapping",
+          "http::root_http_refuses_workload_receipts_duplicate_credentials_and_ambiguous_framing",
+          "http::root_http_stop_joins_inflight_upstream_and_cannot_reuse_prior_epoch_socket",
+          "native::managed_native_mounts_anchor_fresh_state_and_root_injected_runtime_admission",
+          "native::owner_completion_receipt_and_transport_eof_follow_root_cleanup",
+          "native::refused_preexisting_unit_is_not_stopped_or_claimed_by_failed_launch",
+          "native::root_accepts_native_manifest_identity_separately_from_executable_pin",
+          "pid1_expiry_survives_root_daemon_death",
+          "receipts::authenticated_wire_checks_nonce_before_execution_and_retains_signed_cleanup",
+          "receipts::root_receipt_identity_requires_separate_private_key_and_never_falls_back",
+          "receipts::root_signed_admission_and_cleanup_remain_retrievable_after_daemon_restart",
+          "root_daemon_rejects_wrong_kernel_uid_and_json_uid_shortcut",
+          "root_restart_reconciles_active_unit_and_refuses_stale_launch",
+          "root_service_runs_person_and_reaps_setsid_descendants",
+          "signed_renewal_extends_pid1_and_bootstrap_deadlines"
+        ]
+      }
+    },
+    "clippy": {
+      "name": "clippy",
+      "command": [
+        "cargo",
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--release",
+        "--locked",
+        "--offline",
+        "-j",
+        "1",
+        "--config",
+        "profile.release.package.hearth-control.opt-level=0",
+        "--features",
+        "hearth-control/synthetic-provider",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "build": "1b3e347f8bb4",
+      "started_utc": "2026-10-24T17:24:11.169392+00:00",
+      "finished_utc": "2026-10-24T17:25:16.554472+00:00",
+      "exit": 0,
+      "minimum_mac_free_bytes": 9502228480,
+      "log": "/Users/cno/hyper-stigmergic-morphogenesisII/claudedocs/2026-10-24-hearth-combined-candidate-01a16eac/runs/clippy.log"
+    },
+    "native-restored": {
+      "name": "native-restored",
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "--locked",
+        "--offline",
+        "-j",
+        "1",
+        "--config",
+        "profile.release.package.hearth-control.opt-level=0",
+        "-p",
+        "hearth-control",
+        "--features",
+        "synthetic-provider",
+        "--lib",
+        "--test",
+        "native_runtime",
+        "--",
+        "--test-threads=1"
+      ],
+      "build": "1b3e347f8bb4",
+      "started_utc": "2026-10-24T17:27:48.223056+00:00",
+      "finished_utc": "2026-10-24T17:28:56.633232+00:00",
+      "exit": 0,
+      "minimum_mac_free_bytes": 9186242560,
+      "log": "/Users/cno/hyper-stigmergic-morphogenesisII/claudedocs/2026-10-24-hearth-combined-candidate-01a16eac/runs/native-restored.log",
+      "tests": {
+        "passed": 61,
+        "failed": 0,
+        "ignored": 0,
+        "nonzero_targets": 2,
+        "ignored_names": []
+      }
+    },
+    "optchat-restored": {
+      "name": "optchat-restored",
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "--locked",
+        "--offline",
+        "-j",
+        "1",
+        "--config",
+        "profile.release.package.hearth-control.opt-level=0",
+        "-p",
+        "hearth-optchat",
+        "--",
+        "--test-threads=1"
+      ],
+      "build": "1b3e347f8bb4",
+      "started_utc": "2026-10-24T17:28:56.755270+00:00",
+      "finished_utc": "2026-10-24T17:29:00.781450+00:00",
+      "exit": 0,
+      "minimum_mac_free_bytes": 9307996160,
+      "log": "/Users/cno/hyper-stigmergic-morphogenesisII/claudedocs/2026-10-24-hearth-combined-candidate-01a16eac/runs/optchat-restored.log",
+      "tests": {
+        "passed": 21,
+        "failed": 0,
+        "ignored": 0,
+        "nonzero_targets": 4,
+        "ignored_names": []
+      }
+    },
+    "source-after-proofs": {
+      "name": "source-after-proofs",
+      "command": [
+        "python3",
+        "-c",
+        "from pathlib import Path; import json,hashlib; m=json.loads(Path(\"/tmp/hearth-candidate-01a16eac.json\").read_text()); r=Path.home()/\"hearth\"; bad=[p for p,h in m[\"source_sha256\"].items() if not (r/p).is_file() or hashlib.sha256((r/p).read_bytes()).hexdigest()!=h]; extras=[str(p.relative_to(r)) for p in (r/\"crates\").rglob(\"*.rs\") if str(p.relative_to(r)) not in m[\"source_sha256\"]]; print(json.dumps({\"checked\":len(m[\"source_sha256\"]),\"mismatches\":bad,\"extra_rust_sources\":extras})); assert not bad and not extras"
+      ],
+      "build": "1b3e347f8bb4",
+      "started_utc": "2026-10-24T17:29:31.291378+00:00",
+      "finished_utc": "2026-10-24T17:29:33.306792+00:00",
+      "exit": 0,
+      "minimum_mac_free_bytes": 9305489408,
+      "log": "/Users/cno/hyper-stigmergic-morphogenesisII/claudedocs/2026-10-24-hearth-combined-candidate-01a16eac/runs/source-after-proofs.log"
+    }
+  },
+  "console_tests": {
+    "files_passed": 36,
+    "tests_passed": 307
+  },
+  "expected_red_proofs": [
+    {
+      "mutation": "native-context-fits-the-prompt-frame",
+      "patch_sha256": "7a7a44355bf6fcd0a185839fcd63fe81656505bc2ccf5d05ecf658e557974d9c",
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "--locked",
+        "--offline",
+        "-j",
+        "1",
+        "--config",
+        "profile.release.package.hearth-control.opt-level=0",
+        "-p",
+        "hearth-control",
+        "--lib",
+        "--",
+        "--exact",
+        "threads::native_runtime::prompt::tests::restored_native_context_fits_without_dropping_the_current_request",
+        "--test-threads=1"
+      ],
+      "exit": 101,
+      "nonzero_tests": true,
+      "expected_assertion": true,
+      "failed_test_summary": true,
+      "caught": true,
+      "restored_source_sha256": {
+        "crates/hearth-optchat/src/lib.rs": "d0a667b189c168ef89e06e9d8bdce510ef4f2f43373264f0c309f657a133d961"
+      }
+    },
+    {
+      "mutation": "native-prompt-budget-counts-json-escaping",
+      "patch_sha256": "33365dc43ae8782a0a4b54c7de04b7dc4641810de571a642d0de0a70c065e6c8",
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "--locked",
+        "--offline",
+        "-j",
+        "1",
+        "--config",
+        "profile.release.package.hearth-control.opt-level=0",
+        "-p",
+        "hearth-control",
+        "--lib",
+        "--",
+        "--exact",
+        "threads::native_runtime::prompt::tests::native_budget_accounts_for_json_escaping_and_utf8",
+        "--test-threads=1"
+      ],
+      "exit": 101,
+      "nonzero_tests": true,
+      "expected_assertion": true,
+      "failed_test_summary": true,
+      "caught": true,
+      "restored_source_sha256": {
+        "crates/hearth-control/src/threads/native_runtime/prompt.rs": "a53428ca0b2f6bbcf5e6341c62dfd402d4e63cbb6a7c99aeb407a92c5152e806"
+      }
+    },
+    {
+      "mutation": "native-view-tightens-persisted-batches",
+      "patch_sha256": "50e6f171493b54003fc9866fee69a8cdf74ecdf76ea8a8f55554c0db263bd7dc",
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "--locked",
+        "--offline",
+        "-j",
+        "1",
+        "--config",
+        "profile.release.package.hearth-control.opt-level=0",
+        "-p",
+        "hearth-optchat",
+        "--test",
+        "persisted_view",
+        "--",
+        "--exact",
+        "a_smaller_budget_tightens_a_stored_batch_without_refolding_on_restore",
+        "--test-threads=1"
+      ],
+      "exit": 101,
+      "nonzero_tests": true,
+      "expected_assertion": true,
+      "failed_test_summary": true,
+      "caught": true,
+      "restored_source_sha256": {
+        "crates/hearth-optchat/src/lib.rs": "d0a667b189c168ef89e06e9d8bdce510ef4f2f43373264f0c309f657a133d961"
+      }
+    },
+    {
+      "mutation": "native-prompt-persists-constrained-view",
+      "patch_sha256": "3ac5452d6a977146728d39fc7e16ee787d31169b912d77cef325bdb8b74ce051",
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "--locked",
+        "--offline",
+        "-j",
+        "1",
+        "--config",
+        "profile.release.package.hearth-control.opt-level=0",
+        "-p",
+        "hearth-control",
+        "--features",
+        "synthetic-provider",
+        "--test",
+        "native_runtime",
+        "--",
+        "--exact",
+        "native_prompt_constraint_is_persisted_before_compaction_or_transport",
+        "--test-threads=1"
+      ],
+      "exit": 101,
+      "nonzero_tests": true,
+      "expected_assertion": true,
+      "failed_test_summary": true,
+      "caught": true,
+      "restored_source_sha256": {
+        "crates/hearth-control/src/threads/native_runtime/runner.rs": "fcacf48eac20677e3f48757602bdcc0d3dd1bef265224f85296d4433d5bebb16"
+      }
+    }
+  ],
+  "retained_patch_applicability": {
+    "checked": 129,
+    "failed": 0,
+    "all_129_checks_rerun": false
+  },
+  "aborted_attempt": {
+    "name": "workspace",
+    "command": [
+      "cargo",
+      "test",
+      "--workspace",
+      "--release",
+      "--locked",
+      "--offline",
+      "-j",
+      "1",
+      "--config",
+      "profile.release.package.hearth-control.opt-level=0",
+      "--no-fail-fast",
+      "--",
+      "--test-threads=1"
+    ],
+    "build": "1b3e347f8bb4",
+    "started_utc": "2026-10-24T16:53:59.339861+00:00",
+    "finished_utc": "2026-10-24T16:57:56.086192+00:00",
+    "exit": 90,
+    "minimum_mac_free_bytes": 5655375872,
+    "log": "/Users/cno/hyper-stigmergic-morphogenesisII/claudedocs/2026-10-24-hearth-combined-candidate-01a16eac/runs/workspace.log"
+  },
+  "source_archive_sha256": "7d893e8c0106e61323dfc8a2e39d328673ffbf3b49ebfbfc3fda82892aa85d35",
+  "source_manifest_sha256": "e3e4e0025fdced6b4e815521e42e9b209169204f80cf4b618243e1615db23fbf",
+  "source_hooks": {
+    "passed": [
+      "merge-conflict",
+      "case-conflict",
+      "added-large-files",
+      "gitleaks-staged",
+      "rustfmt",
+      "shellcheck"
+    ],
+    "skipped": [
+      "yaml",
+      "toml",
+      "json-on-native-source-commit",
+      "ledger-column",
+      "migration-number",
+      "eval-record-hook"
+    ]
+  },
+  "limits": [
+    "42 workspace tests ignored; names preserved in checks",
+    "real provisioned native guest test ignored in synthetic run",
+    "no physical host, installed appliance/jailer or real provider run",
+    "control opt-level=0; no optimized control qualification",
+    "live NUL provider acceptance not run",
+    "no push or deployment",
+    "Mac outer mutation wrapper not invoked; exact retained Cargo selectors executed under disk guard"
+  ],
+  "diagnostics": {
+    "whole_diff_whitespace": {
+      "exit": 2,
+      "status": "byte_preserved_artifact_whitespace",
+      "findings": [
+        "ask-answer green.log: blank line at EOF",
+        "console-embed.log and console.log: raw Vite reporter trailing space",
+        "native-prompt-budget-counts-json-escaping/defect.patch: blank context-line prefix"
+      ]
+    },
+    "source_and_document_whitespace": {
+      "exit": 0,
+      "status": "passed",
+      "excluded_types": [
+        "verbatim verification .log files",
+        "retained defect.patch context"
+      ]
+    },
+    "workspace_red_squigglies": "passed",
+    "workspace_shared_tree_doctor": {
+      "fatal": 0,
+      "warning": 0
+    }
+  },
+  "evidence_hooks": {
+    "passed": [
+      "merge-conflict",
+      "case-conflict",
+      "added-large-files",
+      "json",
+      "gitleaks-staged"
+    ],
+    "skipped": [
+      "yaml",
+      "toml",
+      "shellcheck",
+      "rustfmt",
+      "ledger-column",
+      "migration-number",
+      "eval-record-hook"
+    ]
+  }
+}

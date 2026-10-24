@@ -1,0 +1,13 @@
+diff --git a/web/console/src/components/ThreadTelemetry.tsx b/web/console/src/components/ThreadTelemetry.tsx
+index 630b53a..ea6b6bc 100644
+--- a/web/console/src/components/ThreadTelemetry.tsx
++++ b/web/console/src/components/ThreadTelemetry.tsx
+@@ -15,7 +15,7 @@ const states: Record<ProgressState, { label: string; mark: ReactNode }> = {
+ };
+ const number = (n: number | null) => n === null ? "Not reported" : n.toLocaleString();
+ /** A dropped task is not work left to do; it is counted apart. */
+-const workLeft = (tasks: ProgressTask[]) => tasks.filter(t => t.state !== "dropped");
++const workLeft = (tasks: ProgressTask[]) => tasks;
+ 
+ export function ThreadProgress({ events, connected, error }: { events: ThreadEvent[]; connected: boolean; error: string | null }) {
+   const result = useMemo(() => progressFrom(events), [events]);

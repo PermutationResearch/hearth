@@ -39,7 +39,7 @@ pub fn command(command: &str) -> bool {
 /// The commands of a plain chain, each as its words; `None` for anything
 /// else: redirections, substitutions, expansions, globs, assignments,
 /// grouping, control flow, backgrounding, or an empty command.
-fn commands(text: &str) -> Option<Vec<Vec<String>>> {
+pub(crate) fn commands(text: &str) -> Option<Vec<Vec<String>>> {
     let mut commands = vec![Vec::new()];
     let mut word: Option<String> = None;
     let mut chars = text.chars().peekable();
@@ -113,7 +113,7 @@ fn plain(c: char) -> bool {
 }
 
 /// Does this one command only read?
-fn program(argv: &[String]) -> bool {
+pub(crate) fn program(argv: &[String]) -> bool {
     let name = argv[0].as_str();
     let args = &argv[1..];
     let any = |bad: &[&str]| args.iter().any(|a| bad.contains(&a.as_str()));

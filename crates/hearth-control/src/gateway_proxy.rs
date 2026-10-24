@@ -251,6 +251,7 @@ async fn dispatch(State(proxy): State<GatewayProxy>, request: Request<Body>) -> 
 /// Errors stop admission rather than silently leaving an unobserved orphan.
 async fn recover_all(accounting: &GatewayAccounting) -> Result<u64> {
     tokio::time::timeout(OP_TIMEOUT, async {
+        accounting.require_owner().await?;
         let mut recovered = 0_u64;
         for _ in 0..32 {
             let count = accounting.recover().await?;

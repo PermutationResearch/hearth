@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Guard: native prompt budget must include JSON escaping
+# Coordinated build-VM check only; default scripts/lima-dev.sh target is fcnest.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --release --locked --offline -j 1 \
+  --config profile.release.package.hearth-control.opt-level=0 -p hearth-control --lib -- --exact threads::native_runtime::prompt::tests::native_budget_accounts_for_json_escaping_and_utf8 --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

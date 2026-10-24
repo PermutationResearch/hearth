@@ -22,6 +22,7 @@ pub const BUILD: &str = match option_env!("HEARTH_BUILD") {
 };
 
 pub mod ahp_host;
+pub mod approval_rules;
 pub mod audit;
 pub mod auth;
 pub mod authz;

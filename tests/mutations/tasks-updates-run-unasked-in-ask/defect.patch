@@ -1,8 +1,8 @@
 diff --git a/crates/hearth-control/src/tools.rs b/crates/hearth-control/src/tools.rs
-index 92877b9..6548e7b 100644
+index af29946..1d80a51 100644
 --- a/crates/hearth-control/src/tools.rs
 +++ b/crates/hearth-control/src/tools.rs
-@@ -844,7 +844,7 @@ pub fn portable_schema(schema: &Value) -> Value {
+@@ -870,7 +870,7 @@ pub fn portable_schema(schema: &Value) -> Value {
  /// only writes the machine's task graph ([`TASK_GRAPH`]).
  pub fn needs_approval(spec: &Spec, mode: &str, arguments: &Value) -> bool {
      spec.class == Class::Outside
@@ -10,4 +10,4 @@ index 92877b9..6548e7b 100644
 +        || (mode == "ask" && changes(spec, arguments))
  }
  
- /// The tools that write only the machine's task graph (T-D11). In `ask` they
+ /// What happens to a call, by [`decide`].

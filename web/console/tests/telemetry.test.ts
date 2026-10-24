@@ -16,6 +16,24 @@ describe("thread telemetry", () => {
     expect(result.progress).toBeNull();
     expect(result.error).toMatch(/no completion is inferred/i);
   });
+  it("reads dropped tasks with their reason, task details, and tasks added after the first list", () => {
+    const tasks = [
+      { id: "fix", text: "Fix the lease check", state: "done", reason: null },
+      { id: "old", text: "Rerun the old smoke", state: "dropped", reason: "Replaced by the new smoke" },
+      { id: "new", text: "Run the new smoke", state: "pending", reason: null, detail: "scripts/smoke-slice2.sh on fcnest" },
+    ];
+    const payload = { source: "agent_report", phases: [{ id: "verify", title: "Verify", tasks }], added: ["new"] };
+    const read = progressFrom([event(2, "todo.updated", payload)]).progress;
+    expect(read?.added).toEqual(["new"]);
+    expect(read?.phases[0].tasks).toEqual(tasks);
+    // Events journaled before the count existed carry no list: nothing was added.
+    const older: Record<string, unknown> = { ...payload };
+    delete older.added;
+    expect(progressFrom([event(2, "todo.updated", older)]).progress?.added).toEqual([]);
+    const unexplained = tasks.map(t => t.id === "old" ? { ...t, reason: null } : t);
+    expect(progressFrom([event(3, "todo.updated", { ...payload, phases: [{ id: "verify", title: "Verify", tasks: unexplained }] })]).progress).toBeNull();
+    expect(progressFrom([event(3, "todo.updated", { ...payload, added: ["missing"] })]).progress).toBeNull();
+  });
   it("correlates the active request, counts cache once, and keeps unknown capacity unknown", () => {
     const ctx = event(1, "context.request", { model_call: 7, model: "chat", capacity: null, input_estimate: 100, output_reserve: null, input_includes_cache: true,
       source: "Estimated bytes / 4", categories: { system: 10, tools: 20, memory: 30, messages: 40, skills: null }, compaction_threshold: null, compaction_policy: "Between turns" });

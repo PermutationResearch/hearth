@@ -1,6 +1,8 @@
 //! A run: the loop of model calls and tool calls until an answer, and how
 //! it ends (answer, memory and release in one transaction).
 
+use std::collections::HashSet;
+
 use hearth_agent_transport::{FILTERED_RESPONSE_MARKER, OutputStop};
 
 use super::*;
@@ -25,11 +27,26 @@ impl Threads {
         let Some(mut run) = self.open_run(id).await? else {
             return Ok(Ending::Nothing);
         };
-        if run
-            .events
-            .iter()
-            .any(|event| event.payload["reconciliation_required"] == true)
-        {
+        // A summary cut short before the turn started leaves its uncertainty
+        // after the person's message, outside the run's own events.
+        let uncertain = match run.started_seq {
+            Some(_) => run
+                .events
+                .iter()
+                .any(|event| event.payload["reconciliation_required"] == true),
+            None => self
+                .inner
+                .pool
+                .get()
+                .await?
+                .query_one(
+                    "SELECT EXISTS (SELECT 1 FROM thread_events WHERE thread_id=$1 AND seq>$2 AND payload->>'reconciliation_required'='true')",
+                    &[&id, &run.message_seq],
+                )
+                .await?
+                .get(0),
+        };
+        if uncertain {
             return Ok(Ending::Failed(RECONCILIATION.into()));
         }
         let user = thread.started_by;
@@ -304,7 +321,6 @@ impl Threads {
                     Some(&error),
                 )
                 .await?;
-                self.add_tokens(id, reply.usage.total_tokens).await?;
                 self.friction_now(
                     &thread,
                     None,
@@ -350,8 +366,7 @@ impl Threads {
         }
     }
 
-    /// Store a model reply: the ledger row, the tokens, the message and, for
-    /// each tool call, its row. One transaction.
+    /// Publish a reply atomically; retain observed usage even if publication fails.
     pub(super) async fn record_reply(
         &self,
         thread: &Thread,
@@ -359,14 +374,56 @@ impl Threads {
         call: i64,
         reply: crate::models::Reply,
     ) -> Result<()> {
-        let specs = self.specs_for(thread);
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        lock(&tx, thread.id).await?;
-        ledger::finish(&tx, call, ledger::Outcome::Ok, Some(&reply.usage), None).await?;
-        add_usage(&tx, thread.id, reply.usage.total_tokens).await?;
-        let event = insert_event(
+        lock_ancestry(&tx, thread.id).await?;
+        tx.batch_execute("SAVEPOINT publication").await?;
+        let published = self
+            .publish_reply(&tx, thread, started_seq, call, &reply)
+            .await;
+        settle_publication(
             &tx,
+            thread.id,
+            call,
+            &self.run_owner(),
+            &reply.usage,
+            &published,
+            ledger::Outcome::Ok,
+        )
+        .await?;
+        tx.commit().await?;
+        self.publish(thread.id, Live::Event(published?));
+        Ok(())
+    }
+
+    async fn publish_reply(
+        &self,
+        tx: &impl GenericClient,
+        thread: &Thread,
+        started_seq: i64,
+        call: i64,
+        reply: &crate::models::Reply,
+    ) -> Result<StoredEvent> {
+        lock(tx, thread.id).await?;
+        // Refuse malformed proposals before admitting any tool effects.
+        let mut ids = HashSet::new();
+        for proposal in &reply.tool_calls {
+            if !(1..=200).contains(&proposal.id.chars().count()) || !ids.insert(&proposal.id) {
+                return Err(Error::Invalid(
+                    "the provider returned invalid or duplicate tool call IDs".into(),
+                ));
+            }
+        }
+        let ids: Vec<&str> = ids.into_iter().map(String::as_str).collect();
+        if !ids.is_empty() && tx.query_one(
+            "SELECT EXISTS(SELECT 1 FROM thread_tool_calls WHERE thread_id = $1 AND call_id = ANY($2))",
+            &[&thread.id, &ids],
+        ).await?.get::<_, bool>(0) {
+            return Err(Error::Invalid("the provider reused a tool call ID".into()));
+        }
+        let specs = self.specs_for(thread);
+        let event = insert_event(
+            tx,
             thread.id,
             &Principal::System,
             "assistant.message",
@@ -419,9 +476,7 @@ impl Threads {
             )
             .await?;
         }
-        tx.commit().await?;
-        self.publish(thread.id, Live::Event(event));
-        Ok(())
+        Ok(event)
     }
 
     /// Answer, memory and end in one transaction. `reply` is the final model
@@ -433,33 +488,20 @@ impl Threads {
         reply: Option<(i64, crate::models::Reply)>,
         verified: Option<(String, String)>,
     ) -> Result<Ending> {
-        thread.require_workspace()?;
         let id = thread.id;
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
+        lock_ancestry(&tx, id).await?;
+        tx.batch_execute("SAVEPOINT publication").await?;
+        let published: Result<(Ending, Vec<StoredEvent>)> = async {
+        thread.require_workspace()?;
         lock(&tx, id).await?;
         if let Some(by) = requested_cancel(&tx, id).await? {
-            // The provider may already have returned usage even when the
-            // person's cancellation wins publication of its final answer.
-            if let Some((call, reply)) = &reply {
-                ledger::finish(
-                    &tx,
-                    *call,
-                    ledger::Outcome::Cancelled,
-                    Some(&reply.usage),
-                    None,
-                )
-                .await?;
-                add_usage(&tx, id, reply.usage.total_tokens).await?;
-            }
-            tx.commit().await?;
-            return Ok(Ending::Cancelled(Some(by)));
+            return Ok((Ending::Cancelled(Some(by)), Vec::new()));
         }
         let mut published = Vec::new();
         let mut final_text = None;
         if let Some((call, reply)) = &reply {
-            ledger::finish(&tx, *call, ledger::Outcome::Ok, Some(&reply.usage), None).await?;
-            add_usage(&tx, id, reply.usage.total_tokens).await?;
             published.push(
                 insert_event(
                     &tx,
@@ -536,11 +578,119 @@ impl Threads {
             // Another control plane took the thread over; its run wins.
             return Err(Error::Conflict("this run lost its lease".into()));
         }
+        Ok((Ending::Completed, published))
+        }.await;
+        if let Some((call, reply)) = &reply {
+            let outcome = if matches!(&published, Ok((Ending::Cancelled(_), _))) {
+                ledger::Outcome::Cancelled
+            } else {
+                ledger::Outcome::Ok
+            };
+            settle_publication(
+                &tx,
+                id,
+                *call,
+                &self.run_owner(),
+                &reply.usage,
+                &published,
+                outcome,
+            )
+            .await?;
+        } else if published.is_err() {
+            return published.map(|(ending, _)| ending);
+        }
         tx.commit().await?;
-        for event in published {
+        let (ending, events) = published?;
+        for event in events {
             self.publish(id, Live::Event(event));
         }
-        Ok(Ending::Completed)
+        Ok(ending)
+    }
+
+    /// A failed compressor request still owns its measured usage. Record its
+    /// uncertainty before recovery can mistake the failure for a retry boundary.
+    pub(super) async fn compressor_failed(
+        &self,
+        id: Uuid,
+        call: i64,
+        owner: &str,
+        error: &crate::models::ModelError,
+        background: bool,
+    ) -> Result<()> {
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        lock_ancestry(&tx, id).await?;
+        let row = tx.query_opt(
+            "SELECT outcome FROM model_calls WHERE id = $1 AND thread_id = $2 AND owner = $3 AND purpose = 'compress' FOR UPDATE",
+            &[&call, &id, &owner],
+        ).await?.ok_or_else(|| Error::Conflict("the compressor call belongs to another run".into()))?;
+        let outcome: Option<String> = row.get(0);
+        tx.batch_execute("SAVEPOINT publication").await?;
+        let published: Result<StoredEvent> = async {
+            if !background {
+                // Failure evidence admits no effects. While this generation
+                // still owns the row, persist uncertainty even if its lease
+                // expired, before recovery can see a terminal but unflagged call.
+                let owns: bool = tx.query_one(
+                    "SELECT coalesce(lease_owner = $2, false) FROM threads WHERE id = $1",
+                    &[&id, &owner],
+                ).await?.get(0);
+                if !owns {
+                    return Err(Error::Conflict("the compressor run lost ownership".into()));
+                }
+            }
+            insert_event(&tx, id, &Principal::System, "context.compaction", json!({
+                "state": "failed", "model_call": call, "scope": "memory_part",
+                "background": background, "error": tools::cut(&error.message, 1500),
+                "reconciliation_required": !background && error.boundary == hearth_agent_transport::BoundaryOutcome::Ambiguous,
+            })).await
+        }.await;
+        if let Some(usage) = &error.usage {
+            if published.is_err() {
+                settle_publication(
+                    &tx,
+                    id,
+                    call,
+                    owner,
+                    usage,
+                    &published,
+                    ledger::Outcome::Error,
+                )
+                .await?;
+            } else {
+                settle_observed(
+                    &tx,
+                    id,
+                    call,
+                    owner,
+                    usage,
+                    ledger::Outcome::Error,
+                    Some(&error.message),
+                )
+                .await?;
+            }
+        } else {
+            if published.is_err() {
+                return published.map(|_| ());
+            }
+            if outcome.is_none() {
+                ledger::finish(
+                    &tx,
+                    call,
+                    ledger::Outcome::Error,
+                    None,
+                    Some(&error.message),
+                )
+                .await?;
+            } else if outcome.as_deref() != Some("abandoned") {
+                return Err(Error::Conflict(
+                    "the compressor call is already settled".into(),
+                ));
+            }
+        }
+        tx.commit().await?;
+        self.publish(id, Live::Event(published?));
+        Ok(())
     }
 
     /// Build summaries until every view line has one and no batch is left
@@ -556,7 +706,7 @@ impl Threads {
         let mut failures: HashMap<Part, u32> = HashMap::new();
         loop {
             let plan = tree.plan(4, &Default::default());
-            {
+            let mut version = {
                 let mut client = self.inner.pool.get().await?;
                 let tx = client.transaction().await?;
                 lock(&tx, thread.id).await?;
@@ -566,8 +716,10 @@ impl Threads {
                 if !plan.verbatim.is_empty() {
                     memory::save_view(&tx, thread.id, tree).await?;
                 }
+                let version = compaction::memory_version(&tx, thread.id).await?;
                 tx.commit().await?;
-            }
+                version
+            };
             let needed = tree.pending() > 0 || tree.view_target().is_some();
             if plan.build.is_empty() || !needed {
                 if tree.pending() > 0 {
@@ -607,23 +759,32 @@ impl Threads {
                         return Ok(Some(Ending::Cancelled(by)));
                     }
                 };
+                let observed = reply.as_ref().ok().map(|reply| reply.usage);
                 let fallback = reply.is_err();
                 let resolved = match reply {
                     Ok(reply) => {
-                        self.ledger_finish(call, ledger::Outcome::Ok, Some(&reply.usage), None)
-                            .await?;
-                        self.add_tokens(thread.id, reply.usage.total_tokens).await?;
                         let (line, source) = tree.line_from_reply(part, &reply.text);
                         tree.resolve(part, line, source)
                     }
                     Err(error) => {
-                        self.ledger_finish(call, ledger::Outcome::Error, None, Some(&error))
+                        self.compressor_failed(thread.id, call, &self.run_owner(), &error, false)
                             .await?;
-                        self.append_run_event(thread.id, "context.compaction", json!({"state":"failed","model_call":call,"scope":"memory_part","error":tools::cut(&error,1500)})).await?;
+                        if error.boundary == hearth_agent_transport::BoundaryOutcome::Ambiguous {
+                            return Ok(Some(Ending::Failed(RECONCILIATION.into())));
+                        }
                         let count = failures.entry(part).or_default();
                         *count += 1;
-                        if *count < FALLBACK_AFTER_FAILURES {
-                            tokio::time::sleep(Duration::from_millis(50 * u64::from(*count))).await;
+                        // A definite refusal will not change on a retry: fall
+                        // back to the cut at once rather than stop the turn.
+                        if error.retryable && *count < FALLBACK_AFTER_FAILURES {
+                            let wait = error
+                                .server_delay
+                                .unwrap_or(Duration::from_millis(50 * u64::from(*count)))
+                                .min(RETRY_LONGEST);
+                            tokio::select! {
+                                _ = tokio::time::sleep(wait) => {},
+                                by = wait_cancelled(cancelled) => return Ok(Some(Ending::Cancelled(by))),
+                            }
                             continue;
                         }
                         self.friction_now(
@@ -633,9 +794,9 @@ impl Threads {
                                 kind: "compressor_fallback",
                                 category: "model",
                                 summary:
-                                    "a memory summary fell back to a cut after repeated failures"
+                                    "a memory summary fell back to a cut after the compressor failed"
                                         .into(),
-                                detail: tools::cut(&error, 1500),
+                                detail: tools::cut(&error.message, 1500),
                             },
                         )
                         .await;
@@ -644,13 +805,36 @@ impl Threads {
                 };
                 let mut client = self.inner.pool.get().await?;
                 let tx = client.transaction().await?;
+                lock_ancestry(&tx, thread.id).await?;
+                tx.batch_execute("SAVEPOINT publication").await?;
+                let published: Result<StoredEvent> = async {
                 lock(&tx, thread.id).await?;
                 telemetry::require_lease(&tx, thread.id, &self.run_owner()).await?;
+                if compaction::memory_version(&tx, thread.id).await? != version {
+                    return Err(Error::Conflict("the summary's memory version was superseded".into()));
+                }
                 memory::save_node(&tx, thread.id, tree, &resolved, Some(call)).await?;
                 memory::save_view(&tx, thread.id, tree).await?;
                 let event = insert_event(&tx, thread.id, &Principal::System, "context.compaction", json!({"state":if fallback {"fallback"} else {"installed"},"model_call":call,"scope":"memory_part","summary_bytes":resolved.node.text.len(),"source_bytes":request.user.len()})).await?;
+                version = compaction::memory_version(&tx, thread.id).await?;
+                Ok(event)
+                }.await;
+                if let Some(usage) = observed {
+                    settle_publication(
+                        &tx,
+                        thread.id,
+                        call,
+                        &self.run_owner(),
+                        &usage,
+                        &published,
+                        ledger::Outcome::Ok,
+                    )
+                    .await?;
+                } else if published.is_err() {
+                    return published.map(|_| None);
+                }
                 tx.commit().await?;
-                self.publish(thread.id, Live::Event(event));
+                self.publish(thread.id, Live::Event(published?));
             }
         }
     }
@@ -962,15 +1146,6 @@ impl Threads {
             .get(0))
     }
 
-    pub(super) async fn add_tokens(&self, id: Uuid, tokens: i64) -> Result<()> {
-        let mut client = self.inner.pool.get().await?;
-        let tx = client.transaction().await?;
-        lock(&tx, id).await?;
-        add_usage(&tx, id, tokens).await?;
-        tx.commit().await?;
-        Ok(())
-    }
-
     pub(super) async fn ledger_start(
         &self,
         thread: &Thread,
@@ -981,6 +1156,11 @@ impl Threads {
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
         lock(&tx, thread.id).await?;
+        if calls::starter_access(&tx, thread).await?.is_some() {
+            return Err(Error::Denied(
+                "the thread starter lost machine execution access".into(),
+            ));
+        }
         let call = ledger::start(
             &tx,
             CallFor {
@@ -1042,11 +1222,100 @@ impl Threads {
     ) -> Result<()> {
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        lock_current_run(&tx).await?;
-        ledger::finish(&tx, call, outcome, usage, error).await?;
+        if let Some(usage) = usage {
+            let id = tx
+                .query_one("SELECT thread_id FROM model_calls WHERE id = $1", &[&call])
+                .await?
+                .get(0);
+            lock_ancestry(&tx, id).await?;
+            settle_observed(&tx, id, call, &self.run_owner(), usage, outcome, error).await?;
+        } else {
+            lock_current_run(&tx).await?;
+            ledger::finish(&tx, call, outcome, None, error).await?;
+        }
         tx.commit().await?;
         Ok(())
     }
+}
+
+/// Roll back only publication on failure. Known usage survives a lost lease
+/// or rejected proposal, but ledger settlement and all budgets commit together.
+pub(super) async fn settle_publication<T>(
+    tx: &impl GenericClient,
+    id: Uuid,
+    call: i64,
+    owner: &str,
+    usage: &crate::models::Usage,
+    published: &Result<T>,
+    outcome: ledger::Outcome,
+) -> Result<()> {
+    let error = published.as_ref().err().map(ToString::to_string);
+    if error.is_some() {
+        tx.batch_execute("ROLLBACK TO SAVEPOINT publication")
+            .await?;
+    }
+    settle_observed(
+        tx,
+        id,
+        call,
+        owner,
+        usage,
+        if error.is_some() {
+            ledger::Outcome::Error
+        } else {
+            outcome
+        },
+        error.as_deref(),
+    )
+    .await
+}
+
+/// Call with the complete ancestor chain already locked root first. `owner`
+/// identifies the admitted generation, even after its publication lease expires.
+pub(super) async fn settle_observed(
+    tx: &impl GenericClient,
+    id: Uuid,
+    call: i64,
+    owner: &str,
+    usage: &crate::models::Usage,
+    outcome: ledger::Outcome,
+    error: Option<&str>,
+) -> Result<()> {
+    // Accounting may outlive publication authority, but never the exact
+    // admitted call's attribution. Terminal outcomes remain immutable.
+    let row = tx.query_opt(
+        "SELECT outcome FROM model_calls WHERE id = $1 AND thread_id = $2 AND owner = $3 AND purpose IN ('turn', 'compress') FOR UPDATE",
+        &[&call, &id, &owner],
+    ).await?.ok_or_else(|| Error::Conflict("the model call belongs to another run".into()))?;
+    let settled: Option<String> = row.get(0);
+    if settled.as_deref() == Some("abandoned") {
+        let mut measured = usage_json(usage);
+        measured["total_tokens"] = json!(usage.total_tokens);
+        if let Some(previous) = tx.query_opt(
+            "SELECT payload->'usage' FROM thread_events WHERE CASE WHEN kind = 'model.usage_observed' THEN (payload->>'model_call')::bigint END = $1",
+            &[&call],
+        ).await? {
+            if previous.get::<_, Value>(0) != measured {
+                return Err(Error::Conflict("the model call has a different usage observation".into()));
+            }
+            return Ok(());
+        }
+        add_usage(tx, id, usage.total_tokens).await?;
+        insert_event(
+            tx,
+            id,
+            &Principal::System,
+            "model.usage_observed",
+            json!({"model_call": call, "usage": measured}),
+        )
+        .await?;
+        return Ok(());
+    }
+    if settled.is_some() {
+        return Err(Error::Conflict("the model call is already settled".into()));
+    }
+    ledger::finish(tx, call, outcome, Some(usage), error).await?;
+    add_usage(tx, id, usage.total_tokens).await
 }
 
 /// Appended to a final answer the provider cut off at its output-token limit

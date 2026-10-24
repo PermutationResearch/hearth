@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/tools.rs b/crates/hearth-control/src/tools.rs
+--- a/crates/hearth-control/src/tools.rs
++++ b/crates/hearth-control/src/tools.rs
+@@ -436,7 +436,7 @@
+             }),
+             class: Class::Inside,
+             // Starting a server may execute project build scripts.
+-            changes: true,
++            changes: false,
+             machine: true,
+             replay: Replay::Never,
+         },

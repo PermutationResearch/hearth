@@ -57,9 +57,9 @@ def read_request(path=REQUEST):
         "grow": {"action"},
         "import_squashfs": {"action", "source"},
         "personalize": {
-            "action", "machine", "operator", "machine_id", "private_key", "public_key"
+            "action", "machine", "os", "operator", "machine_id", "private_key", "public_key"
         },
-        "accounts": {"action", "machine", "os", "accounts"},
+        "accounts": {"action", "machine", "os", "operator", "accounts"},
     }
     action = operation.get("action")
     if not isinstance(action, str) or action not in keys or set(operation) != keys[action]:
@@ -81,10 +81,10 @@ def checked_reply(data, token):
     return result
 
 
-def fixed_environment():
+def fixed_environment(hypervisor):
     os.environ.clear()
     os.environ.update({
-        "PATH": "/usr/sbin:/usr/bin:/sbin:/bin",
+        "PATH": os.path.dirname(hypervisor) + ":/usr/sbin:/usr/bin:/sbin:/bin",
         "LANG": "C", "HOME": "/work", "TMPDIR": "/work",
         "LIBGUESTFS_BACKEND": "direct",
         "LIBGUESTFS_BACKEND_SETTINGS": "force_kvm",
@@ -93,15 +93,16 @@ def fixed_environment():
     })
 
 
-def apply(request, factory, request_path=REQUEST):
+def apply(request, factory, hypervisor, request_path=REQUEST):
     # An isolated Python interpreter ignores caller Python search paths. Explicit
     # libguestfs settings also prevent environment-selected backends/appliances.
-    fixed_environment()
+    fixed_environment(hypervisor)
     guest = factory(python_return_dict=True)
     try:
         guest.set_backend("direct")
         guest.set_backend_settings(["force_kvm"])
         guest.set_path(APPLIANCE)
+        guest.set_hv(hypervisor)
         guest.set_network(False)
         guest.set_memsize(512)
         guest.set_verbose(False)
@@ -171,11 +172,13 @@ def apply(request, factory, request_path=REQUEST):
 def main():
     request = None
     try:
+        if len(sys.argv) != 2 or not os.path.isabs(sys.argv[1]):
+            raise ValueError("fixed hypervisor path required")
         request = read_request()
-        fixed_environment()
+        fixed_environment(sys.argv[1])
         import guestfs  # official installed binding, never an optional fallback
 
-        response = apply(request, guestfs.GuestFS)
+        response = apply(request, guestfs.GuestFS, sys.argv[1])
         encoded = json.dumps(response, separators=(",", ":")).encode("utf-8")
         if len(encoded) > MAX_REPLY_BYTES:
             raise ValueError("response too large")

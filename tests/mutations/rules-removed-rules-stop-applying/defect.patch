@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/approval_rules.rs b/crates/hearth-control/src/approval_rules.rs
+index e185473..51f695c 100644
+--- a/crates/hearth-control/src/approval_rules.rs
++++ b/crates/hearth-control/src/approval_rules.rs
+@@ -654,7 +654,7 @@ pub async fn active(client: &impl GenericClient, team: Uuid) -> Result<Vec<Rule>
+     client
+         .query(
+             "SELECT id, decision, tool, command, reason FROM approval_rules
+-              WHERE team_id = $1 AND removed_at IS NULL ORDER BY id",
++              WHERE team_id = $1 ORDER BY id",
+             &[&team],
+         )
+         .await?

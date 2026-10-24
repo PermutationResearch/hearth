@@ -1,0 +1,14 @@
+diff --git a/crates/hearth-control/src/tools.rs b/crates/hearth-control/src/tools.rs
+index 85b1991..bfd7a2d 100644
+--- a/crates/hearth-control/src/tools.rs
++++ b/crates/hearth-control/src/tools.rs
+@@ -870,6 +870,9 @@ pub enum Admission<'r> {
+ ///
+ /// With no rules this is exactly [`needs_approval`].
+ pub fn decide<'r>(spec: &Spec, mode: &str, arguments: &Value, rules: &'r [Rule]) -> Admission<'r> {
++    if approval_rules::allows(rules, spec.name, arguments) {
++        return Admission::Run;
++    }
+     if let Some(rule) = approval_rules::first(rules, RuleDecision::Deny, spec.name, arguments) {
+         return Admission::Refuse(rule);
+     }

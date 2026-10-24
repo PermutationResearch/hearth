@@ -238,18 +238,22 @@ async fn migrate_installs_the_rule_set_once_and_never_changes_it() {
 
 #[tokio::test]
 async fn an_instance_admin_creates_publishes_and_retires_a_profile() {
-    let (db, client) = installed().await;
+    let (db, mut client) = installed().await;
     let admin = Principal::LocalAdmin;
-    let draft = profiles::create_default(&client, &admin).await.unwrap();
+    let draft = profiles::create_default(&mut client, &admin).await.unwrap();
     assert_eq!(draft.status, "draft");
     assert_eq!(draft.rules.len(), default_profile().unwrap().1.len());
-    let published = profiles::publish(&client, &admin, draft.id).await.unwrap();
+    let published = profiles::publish(&mut client, &admin, draft.id)
+        .await
+        .unwrap();
     assert_eq!(published.status, "published");
     assert!(matches!(
-        profiles::publish(&client, &admin, draft.id).await,
+        profiles::publish(&mut client, &admin, draft.id).await,
         Err(Error::Conflict(_))
     ));
-    let retired = profiles::retire(&client, &admin, draft.id).await.unwrap();
+    let retired = profiles::retire(&mut client, &admin, draft.id)
+        .await
+        .unwrap();
     assert_eq!(retired.status, "retired");
     let actions: Vec<String> = client
         .query(
@@ -275,20 +279,20 @@ async fn an_instance_admin_creates_publishes_and_retires_a_profile() {
 
 #[tokio::test]
 async fn only_an_instance_admin_manages_profiles() {
-    let (db, client) = installed().await;
+    let (db, mut client) = installed().await;
     let member = Principal::User {
         id: Uuid::new_v4(),
         instance_admin: false,
     };
     assert!(matches!(
-        profiles::create_default(&client, &member).await,
+        profiles::create_default(&mut client, &member).await,
         Err(Error::Denied(_))
     ));
-    let draft = profiles::create_default(&client, &Principal::LocalAdmin)
+    let draft = profiles::create_default(&mut client, &Principal::LocalAdmin)
         .await
         .unwrap();
     assert!(matches!(
-        profiles::publish(&client, &member, draft.id).await,
+        profiles::publish(&mut client, &member, draft.id).await,
         Err(Error::Denied(_))
     ));
     drop(client);
@@ -297,7 +301,7 @@ async fn only_an_instance_admin_manages_profiles() {
 
 #[tokio::test]
 async fn a_profile_names_existing_rules_that_apply_each_once() {
-    let (db, client) = installed().await;
+    let (db, mut client) = installed().await;
     let admin = Principal::LocalAdmin;
     for (rules, why) in [
         (vec!["no-such-rule".to_owned()], "no rule"),
@@ -305,7 +309,7 @@ async fn a_profile_names_existing_rules_that_apply_each_once() {
         (vec!["jwt".to_owned(), "jwt".to_owned()], "each rule once"),
         (vec![], "at least one rule"),
     ] {
-        let err = profiles::create(&client, &admin, "custom", &rules)
+        let err = profiles::create(&mut client, &admin, "custom", &rules)
             .await
             .unwrap_err();
         assert!(err.to_string().contains(why), "{rules:?}: {err}");
@@ -333,9 +337,9 @@ async fn a_profile_names_existing_rules_that_apply_each_once() {
 
 #[tokio::test]
 async fn a_profile_never_changes_and_refuses_to_load_when_its_rules_did() {
-    let (db, client) = installed().await;
+    let (db, mut client) = installed().await;
     let admin = Principal::LocalAdmin;
-    let draft = profiles::create_default(&client, &admin).await.unwrap();
+    let draft = profiles::create_default(&mut client, &admin).await.unwrap();
     let (loaded, matcher) = profiles::load(&client, draft.id).await.unwrap();
     assert_eq!(loaded, draft);
     let github = format!("ghp_{}", noise(5, 36, ALNUM));

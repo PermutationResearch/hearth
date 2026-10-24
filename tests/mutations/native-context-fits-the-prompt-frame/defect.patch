@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-optchat/src/lib.rs b/crates/hearth-optchat/src/lib.rs
+--- a/crates/hearth-optchat/src/lib.rs
++++ b/crates/hearth-optchat/src/lib.rs
+@@ -396,7 +396,7 @@
+     /// may still exceed the budget, so callers retain their final size check.
+     pub fn constrain_view(&mut self, bytes: usize) -> bool {
+         let before = (self.view.len(), self.view_target);
+-        self.limits.view_bytes = self.limits.view_bytes.min(bytes);
++        let _ = bytes;
+         if let Some(target) = &mut self.view_target {
+             *target = (*target).min(self.limits.view_bytes / 2);
+         }

@@ -261,9 +261,24 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../migrations/0047_people_tasks.sql"),
     },
     Migration {
+        version: 48,
+        name: "approval_rules",
+        sql: include_str!("../migrations/0048_approval_rules.sql"),
+    },
+    Migration {
         version: 49,
         name: "gateway_grant_lock",
         sql: include_str!("../migrations/0049_gateway_grant_lock.sql"),
+    },
+    Migration {
+        version: 50,
+        name: "late_model_usage",
+        sql: include_str!("../migrations/0050_late_model_usage.sql"),
+    },
+    Migration {
+        version: 51,
+        name: "unprivileged_accounts",
+        sql: include_str!("../migrations/0051_unprivileged_accounts.sql"),
     },
 ];
 

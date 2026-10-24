@@ -16,13 +16,8 @@ use crate::{Result, bail};
 pub struct CertAccess {
     /// OpenSSH public key line of the user CA, e.g. `ssh-ed25519 AAAA… hearth-user-ca`.
     pub user_ca: String,
-    /// Certificate principals allowed to log in as root. Hearth sends none:
-    /// people log in to their own accounts, and root only through sudo.
-    #[serde(default)]
-    pub principals: Vec<String>,
 }
 
-pub const MAX_PRINCIPALS: usize = 16;
 const MAX_KEY_LEN: usize = 8192;
 const KEY_TYPES: &[&str] = &[
     "ssh-ed25519",
@@ -36,14 +31,7 @@ const KEY_TYPES: &[&str] = &[
 
 impl CertAccess {
     pub fn validate(&self) -> Result<()> {
-        validate_public_key(&self.user_ca)?;
-        if self.principals.len() > MAX_PRINCIPALS {
-            bail!("at most {MAX_PRINCIPALS} principals");
-        }
-        for principal in &self.principals {
-            validate_principal(principal)?;
-        }
-        Ok(())
+        validate_public_key(&self.user_ca)
     }
 
     /// The CA key line as written to the guest: type and key, comment dropped.
@@ -55,7 +43,7 @@ impl CertAccess {
     }
 }
 
-fn validate_public_key(line: &str) -> Result<()> {
+pub(crate) fn validate_public_key(line: &str) -> Result<()> {
     if line.len() > MAX_KEY_LEN || line.chars().any(|c| c.is_control()) {
         bail!("user CA must be a single-line OpenSSH public key");
     }
@@ -71,18 +59,6 @@ fn validate_public_key(line: &str) -> Result<()> {
         .all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/' || b == b'=');
     if key.len() < 16 || !base64 {
         bail!("user CA key material is not base64");
-    }
-    Ok(())
-}
-
-fn validate_principal(principal: &str) -> Result<()> {
-    let ok = !principal.is_empty()
-        && principal.len() <= 64
-        && principal
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'@'));
-    if !ok {
-        bail!("invalid principal {principal:?}: use 1-64 of A-Z, a-z, 0-9, '-', '_', '.', '@'");
     }
     Ok(())
 }

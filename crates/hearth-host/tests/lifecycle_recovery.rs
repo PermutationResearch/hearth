@@ -240,4 +240,6 @@ fn failed_running_record_save_does_not_leave_an_unrecorded_live_writer() {
         host.start("alpha").is_err(),
         "uncertain launch cleanup requires explicit reconciliation"
     );
+    host.reconcile_launch("alpha").unwrap();
+    assert!(host.start("alpha").unwrap().is_running());
 }

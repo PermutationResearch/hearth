@@ -169,8 +169,8 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             get(list_accounts::<R, P>),
         )
         .route(
-            "/api/v1/teams/{team}/machines/{machine}/accounts/{login}",
-            patch(set_account::<R, P>),
+            "/api/v1/teams/{team}/machines/{machine}/accounts/reprovision",
+            post(reprovision_accounts::<R, P>),
         )
         .route(
             "/api/v1/me/sessions",
@@ -217,6 +217,14 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .route(
             "/api/v1/teams/{team}/notes/{id}",
             delete(remove_team_note::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/approval-rules",
+            get(team_approval_rules::<R, P>).post(add_approval_rule::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/approval-rules/{id}",
+            delete(remove_approval_rule::<R, P>),
         )
         .route(
             "/api/v1/teams/{team}/skills",
@@ -326,6 +334,10 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .route(
             "/api/v1/threads/{id}/tool-calls/{call}/deny",
             post(deny_tool::<R, P>),
+        )
+        .route(
+            "/api/v1/threads/{id}/tool-calls/{call}/answer",
+            post(answer_tool::<R, P>),
         )
         .route(
             "/api/v1/threads/{id}/provider-permissions",
@@ -1581,10 +1593,14 @@ async fn create_redaction_profile<R: HostRpc, P: IdentityProvider>(
     Json(req): Json<NewRedactionProfile>,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
     let who = principal(&app, &headers).await?;
-    let client = app.control.pool.get().await.map_err(Error::from)?;
-    let created =
-        crate::redaction::admin::create(&*client, &who, req.name.as_deref(), req.rules.as_deref())
-            .await?;
+    let mut client = app.control.pool.get().await.map_err(Error::from)?;
+    let created = crate::redaction::admin::create(
+        &mut client,
+        &who,
+        req.name.as_deref(),
+        req.rules.as_deref(),
+    )
+    .await?;
     Ok((StatusCode::CREATED, Json(json!(created))))
 }
 
@@ -1597,7 +1613,7 @@ async fn change_redaction_profile<R: HostRpc, P: IdentityProvider>(
     let mut client = app.control.pool.get().await.map_err(Error::from)?;
     let changed = match action.as_str() {
         "publish" => crate::redaction::admin::publish(&mut client, &who, id).await?,
-        "retire" => crate::redaction::admin::retire(&*client, &who, id).await?,
+        "retire" => crate::redaction::admin::retire(&mut client, &who, id).await?,
         _ => return Err(Error::NotFound(format!("no profile action {action}")).into()),
     };
     Ok(Json(json!(changed)))
@@ -1615,8 +1631,8 @@ async fn start_redaction_run<R: HostRpc, P: IdentityProvider>(
     Json(req): Json<NewRedactionRun>,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
     let who = principal(&app, &headers).await?;
-    let client = app.control.pool.get().await.map_err(Error::from)?;
-    let run = crate::redaction::runs::start(&*client, &who, req.profile).await?;
+    let mut client = app.control.pool.get().await.map_err(Error::from)?;
+    let run = crate::redaction::runs::start(&mut client, &who, req.profile).await?;
     Ok((StatusCode::CREATED, Json(json!(run))))
 }
 
@@ -1638,11 +1654,11 @@ async fn change_redaction_run<R: HostRpc, P: IdentityProvider>(
     Path((id, action)): Path<(uuid::Uuid, String)>,
 ) -> ApiResult<Json<Value>> {
     let who = principal(&app, &headers).await?;
-    let client = app.control.pool.get().await.map_err(Error::from)?;
+    let mut client = app.control.pool.get().await.map_err(Error::from)?;
     let run = match action.as_str() {
-        "pause" => crate::redaction::runs::pause(&*client, &who, id).await?,
-        "resume" => crate::redaction::runs::resume(&*client, &who, id).await?,
-        "cancel" => crate::redaction::runs::cancel(&*client, &who, id).await?,
+        "pause" => crate::redaction::runs::pause(&mut client, &who, id).await?,
+        "resume" => crate::redaction::runs::resume(&mut client, &who, id).await?,
+        "cancel" => crate::redaction::runs::cancel(&mut client, &who, id).await?,
         _ => return Err(Error::NotFound(format!("no run action {action}")).into()),
     };
     Ok(Json(json!(run)))
@@ -1720,22 +1736,15 @@ async fn list_accounts<R: HostRpc, P: IdentityProvider>(
     )))
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct AccountChange {
-    sudo: bool,
-}
-
-async fn set_account<R: HostRpc, P: IdentityProvider>(
+async fn reprovision_accounts<R: HostRpc, P: IdentityProvider>(
     State(app): Shared<R, P>,
     headers: HeaderMap,
-    Path((team, machine, login)): Path<(String, String, String)>,
-    Json(req): Json<AccountChange>,
+    Path((team, machine)): Path<(String, String)>,
 ) -> ApiResult<Json<Value>> {
     let who = principal(&app, &headers).await?;
     Ok(Json(json!(
         app.control
-            .set_account_sudo(&who, &team, &machine, &login, req.sudo)
+            .reprovision_accounts(&who, &team, &machine)
             .await?
     )))
 }
@@ -2098,6 +2107,27 @@ async fn deny_tool<R: HostRpc, P: IdentityProvider>(
     let who = principal(&app, &headers).await?;
     app.threads
         .decide(&app.control, &who, id, &call, false)
+        .await?;
+    Ok(StatusCode::ACCEPTED)
+}
+
+/// A person's answers to an `ask` call: `[{id, choices, other}]`, one per
+/// question (`threads::questions`).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolAnswer {
+    answers: Value,
+}
+
+async fn answer_tool<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((id, call)): Path<(uuid::Uuid, String)>,
+    Json(req): Json<ToolAnswer>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.threads
+        .answer(&app.control, &who, id, &call, &req.answers)
         .await?;
     Ok(StatusCode::ACCEPTED)
 }
@@ -3099,6 +3129,42 @@ async fn move_skill<R: HostRpc, P: IdentityProvider>(
         _ => return Err(Error::NotFound(format!("no skill action {verb}")).into()),
     };
     Ok(Json(view))
+}
+
+/// A team's approval rules (docs/plans/approval-rules.md): members list
+/// them, admins add and remove them.
+async fn team_approval_rules<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(app.control.approval_rules(&who, &team).await?))
+}
+
+async fn add_approval_rule<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+    Json(rule): Json<crate::approval_rules::NewRule>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let tools = app.threads.tool_names();
+    let rules = app
+        .control
+        .add_approval_rule(&who, &team, &rule, &tools)
+        .await?;
+    Ok((StatusCode::CREATED, Json(rules)))
+}
+
+async fn remove_approval_rule<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, id)): Path<(String, i64)>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.control.remove_approval_rule(&who, &team, id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn team_notes<R: HostRpc, P: IdentityProvider>(

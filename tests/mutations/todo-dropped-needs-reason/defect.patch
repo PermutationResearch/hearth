@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/progress.rs b/crates/hearth-control/src/threads/progress.rs
+index 6c6f788..51d092f 100644
+--- a/crates/hearth-control/src/threads/progress.rs
++++ b/crates/hearth-control/src/threads/progress.rs
+@@ -86,7 +86,7 @@ fn validate(value: &Value) -> std::result::Result<Progress, String> {
+                 return Err("task detail must be nonempty (at most 2000 bytes)".into());
+             }
+             if task.reason.as_ref().is_some_and(|s| !text(s, 2000))
+-                || (matches!(task.state, TaskState::Blocked | TaskState::Dropped)
++                || (matches!(task.state, TaskState::Blocked)
+                     && task.reason.is_none())
+             {
+                 return Err("blocked and dropped tasks need a reason (at most 2000 bytes)".into());

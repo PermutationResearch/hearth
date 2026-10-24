@@ -16,12 +16,12 @@ use hearth_host::sys::{FakeSys, Output, Sys};
 use hearth_host::{Result, bail};
 
 const PASSWD: &str = "root:x:0:0:root:/root:/bin/bash\n";
+const OPERATOR: &str = "ssh-ed25519 QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE= fixture";
 
 fn alice() -> Account {
     Account {
         name: "alice".into(),
         uid: 2000,
-        sudo: false,
     }
 }
 
@@ -55,12 +55,15 @@ fn a_failed_home_preparation_publishes_nothing_and_retries_ownership() {
         Ok(())
     };
     let list = [alice()];
-    let error = accounts::apply(&tmp.0, "alpha", GuestOs::Ubuntu, &list, &prepare).unwrap_err();
+    let error =
+        accounts::apply(&tmp.0, "alpha", GuestOs::Ubuntu, &list, OPERATOR, &prepare).unwrap_err();
     assert!(error.to_string().contains("ownership failure"), "{error}");
     assert!(fs::symlink_metadata(&home).is_err());
     assert_eq!(fs::read_dir(tmp.0.join("home")).unwrap().count(), 0);
 
-    let applied = accounts::apply(&tmp.0, "alpha", GuestOs::Ubuntu, &list, &prepare).unwrap();
+    let applied =
+        accounts::apply(&tmp.0, "alpha", GuestOs::Ubuntu, &list, OPERATOR, &prepare).unwrap();
+    assert_eq!(applied.policy, accounts::POLICY);
     assert_eq!(attempts.get(), 2);
     assert_eq!(applied.homes_created, ["alice"]);
     assert_eq!(fs::metadata(&home).unwrap().mode() & 0o777, 0o700);
@@ -79,7 +82,14 @@ fn an_interrupted_staging_directory_is_not_adopted_or_recursively_removed() {
     };
     assert!(
         catch_unwind(AssertUnwindSafe(|| {
-            accounts::apply(&tmp.0, "alpha", GuestOs::Ubuntu, &[alice()], &interrupted)
+            accounts::apply(
+                &tmp.0,
+                "alpha",
+                GuestOs::Ubuntu,
+                &[alice()],
+                OPERATOR,
+                &interrupted,
+            )
         }))
         .is_err()
     );
@@ -100,7 +110,15 @@ fn an_interrupted_staging_directory_is_not_adopted_or_recursively_removed() {
         }
         Ok(())
     };
-    let applied = accounts::apply(&tmp.0, "alpha", GuestOs::Ubuntu, &[alice()], &prepare).unwrap();
+    let applied = accounts::apply(
+        &tmp.0,
+        "alpha",
+        GuestOs::Ubuntu,
+        &[alice()],
+        OPERATOR,
+        &prepare,
+    )
+    .unwrap();
     assert!(owned.get());
     assert_eq!(applied.homes_created, ["alice"]);
     assert_eq!(fs::read_dir(tmp.0.join("home/alice")).unwrap().count(), 0);
@@ -131,7 +149,15 @@ fn established_homes_keep_their_owner_mode_and_contents() {
         assert!(!path.starts_with(&home));
         Ok(())
     };
-    let applied = accounts::apply(&tmp.0, "alpha", GuestOs::Ubuntu, &[alice()], &prepare).unwrap();
+    let applied = accounts::apply(
+        &tmp.0,
+        "alpha",
+        GuestOs::Ubuntu,
+        &[alice()],
+        OPERATOR,
+        &prepare,
+    )
+    .unwrap();
     assert!(applied.homes_created.is_empty());
     let after = fs::metadata(&home).unwrap();
     assert_eq!(
@@ -154,6 +180,8 @@ struct RecoverySys {
     workspaces: RefCell<Vec<PathBuf>>,
     fail_home: Cell<bool>,
     interrupt_home: Cell<bool>,
+    wrong_policy: Cell<bool>,
+    applying_accounts: Cell<bool>,
 }
 
 impl Sys for RecoverySys {
@@ -182,7 +210,8 @@ impl Sys for RecoverySys {
         if !started.success() {
             bail!("filesystem helper failed: {}", started.stderr);
         }
-        let reply = match &request.operation {
+        self.applying_accounts.set(request.action() == "accounts");
+        let mut reply = match &request.operation {
             Operation::Grow {} | Operation::ImportSquashfs { .. } => Reply::Done,
             operation => {
                 // This is a trusted fixture tree, never a host mount. Clone
@@ -202,6 +231,11 @@ impl Sys for RecoverySys {
         let completed = self.other.run("guestfs", &["complete", device])?;
         if !completed.success() {
             bail!("filesystem helper completion failed: {}", completed.stderr);
+        }
+        if self.wrong_policy.get()
+            && let Reply::Accounts(applied) = &mut reply
+        {
+            applied.policy = "legacy".into();
         }
         Ok(reply)
     }
@@ -241,11 +275,13 @@ impl Sys for RecoverySys {
     }
 
     fn chown(&self, path: &Path, uid: u32, gid: u32) -> Result<()> {
-        assert!(
-            fs::symlink_metadata(&self.marker).is_ok(),
-            "account mutation without marker"
-        );
-        if fs::symlink_metadata(path)?.is_dir() {
+        if self.applying_accounts.get() {
+            assert!(
+                fs::symlink_metadata(&self.marker).is_ok(),
+                "account mutation without marker"
+            );
+        }
+        if fs::symlink_metadata(path)?.is_dir() && uid == 2000 {
             assert_eq!((uid, gid), (2000, 2000));
             assert!(!path.parent().unwrap().join("alice").exists());
             if self.interrupt_home.replace(false) {
@@ -277,6 +313,8 @@ fn setup(tmp: &TempDir) -> Host<RecoverySys> {
             workspaces: RefCell::new(Vec::new()),
             fail_home: Cell::new(false),
             interrupt_home: Cell::new(false),
+            wrong_policy: Cell::new(false),
+            applying_accounts: Cell::new(false),
         },
     )
     .unsafe_direct_development()
@@ -339,7 +377,9 @@ fn partial_account_updates_block_direct_start_and_clone_until_explicit_repair() 
 
     reboot_for_repair(&host);
     let (_, applied) = host.start_with("alpha", Some(&[alice()])).unwrap();
-    assert_eq!(applied.unwrap().homes_created, ["alice"]);
+    let applied = applied.unwrap();
+    assert_eq!(applied.policy, accounts::POLICY);
+    assert_eq!(applied.homes_created, ["alice"]);
     assert!(!host.layout().accounts_incomplete("alpha").exists());
     host.stop("alpha").unwrap();
     host.start("alpha")
@@ -401,6 +441,7 @@ fn a_helper_completion_failure_retains_the_marker_even_after_successful_apply() 
     let applied = applied.unwrap();
     assert!(applied.active.is_empty());
     assert_eq!(applied.locked, ["alice"]);
+    assert_eq!(applied.policy, accounts::POLICY);
     assert!(!host.layout().accounts_incomplete("alpha").exists());
 }
 
@@ -464,4 +505,34 @@ fn reboot_for_repair(host: &Host<RecoverySys>) {
         host.layout().accounts_incomplete("alpha").exists(),
         "reboot alone must not claim account repair completed"
     );
+}
+
+#[test]
+fn a_wrong_policy_receipt_never_clears_recovery_or_boots() {
+    let tmp = TempDir::new();
+    let host = setup(&tmp);
+    host.sys().wrong_policy.set(true);
+    let error = host.start_with("alpha", Some(&[alice()])).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("invalid filesystem account response"),
+        "{error}"
+    );
+    assert!(host.layout().accounts_incomplete("alpha").exists());
+    assert!(host.layout().filesystem_incomplete().exists());
+    assert!(
+        !host
+            .sys()
+            .other
+            .calls()
+            .iter()
+            .any(|call| call.starts_with("spawn firecracker"))
+    );
+    assert_blocked(&host);
+    reboot_for_repair(&host);
+    host.sys().wrong_policy.set(false);
+    let (_, applied) = host.start_with("alpha", Some(&[alice()])).unwrap();
+    assert_eq!(applied.unwrap().policy, accounts::POLICY);
+    assert!(!host.layout().accounts_incomplete("alpha").exists());
 }

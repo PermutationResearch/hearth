@@ -6,8 +6,8 @@
 #   scripts/smoke-threads.sh --kernel vmlinux --rootfs-squashfs ubuntu.squashfs
 #
 # Needs what smoke-ssh.sh needs plus the release build of hearth-testmodel
-# (scripts/lima-dev.sh install builds everything). Uses ports 8080 and 5556 and
-# the smoke tests' throwaway pool, so never run it beside another smoke test.
+# (scripts/lima-dev.sh install builds everything). Shares ports 8080 and 5556
+# and root SSH enrollment, so never run it beside another smoke test.
 # The guest image has no git, so subagent worktrees are covered by
 # crates/hearth-control/tests/subagents.rs (a real sshd and real git) instead.
 set -euo pipefail
@@ -28,11 +28,11 @@ FAULT_TAP=""
 cleanup() {
   local status=$?
   if [ -n "$FAULT_TAP" ]; then
-    sudo ip link set dev "$FAULT_TAP" up || status=1
+    if ! sudo ip link set dev "$FAULT_TAP" up; then
+      [ "$status" != 0 ] || status=1
+    fi
   fi
-  e2e_cleanup
-  sudo rm -rf "$WORK"
-  exit "$status"
+  e2e_on_exit "$status"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -193,7 +193,7 @@ until_true 60 bash -c "XDG_CONFIG_HOME='$ALICE' '$HEARTH' ssh acme/dev -- test -
 kill -9 "$CONTROL_PID"
 "$HC" --config "$WORK/control.toml" serve >> "$WORK/control.log" 2>&1 &
 CONTROL_PID=$!
-E2E_PIDS+=($CONTROL_PID)
+E2E_PIDS+=("$CONTROL_PID")
 e2e_wait_http "$E2E_SERVER/api/v1/me" 401
 wait_state "$T3" idle 60 || true
 check "after a restart the run carried on to its answer" test "$(sql "SELECT kind FROM thread_events WHERE thread_id = '$T3' ORDER BY seq DESC LIMIT 1")" = turn.completed
@@ -268,7 +268,7 @@ as "$ALICE" thread new acme/dev "find the kernel" --attach > "$WORK/t8.out" 2> "
 T8=$(sed -n 's/^thread //p' "$WORK/t8.err")
 check "the parent read its subagent's result" grep -q "the subagent reported the kernel" "$WORK/t8.out"
 child=$(sql "SELECT id FROM threads WHERE parent_thread_id = '$T8'")
-check "the subagent ran a command on the machine" test "$(sql "SELECT state FROM thread_tool_calls WHERE thread_id = '$child' AND call_id = 'c19'")" = done
+check "the subagent ran a command on the machine" test "$(sql "SELECT state FROM thread_tool_calls WHERE thread_id = '$child' AND call_id = 'c19'")" = "done"
 
 # --- the record ------------------------------------------------------------------------------------
 calls=$(sql "SELECT count(*) FROM model_calls")

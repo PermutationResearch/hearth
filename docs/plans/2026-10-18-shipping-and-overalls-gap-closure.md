@@ -1,5 +1,7 @@
 # Hearth shipping and Overalls gap-closure plan
 
+**Superseding authority decision:** guest sudo is retired, including owner grants. The historical K-D1 sudo choice below is not current policy. Root work is limited to fixed audited lifecycle/filesystem helpers; all managed human and agent sessions must enter `no_new_privs` before user startup. Previously sudo-enabled accounts require explicit owner re-provisioning on a stopped machine; ordinary start or wake must not clear quarantine. Source and verification status: [architecture repair candidate](../ARCHITECTURE.md#working-tree-repair-status).
+
 Date: 2026-10-18. Status: P0 implementation in progress; release blocked. Current finding dispositions and verification limits are recorded in [release readiness](../releases/readiness.md).
 
 Goal: ship a reliable, installable self-hosted developer workspace, then close the Overalls gaps that improve adoption and fleet operation.

@@ -1,7 +1,8 @@
 //! The token ledger: one `model_calls` row per model call, written before
 //! the call and finished once (the table's trigger enforces both). A row
-//! left unfinished by a control plane that stopped is marked `abandoned` by
-//! the next one, so every attempt stays on the record.
+//! left unfinished when ownership expires is marked `abandoned`, not retried.
+//! Late measured usage is appended to the journal and exposed through
+//! `model_calls_accounted`; the original outcome is never rewritten.
 
 use uuid::Uuid;
 
@@ -105,17 +106,4 @@ pub async fn finish(
         )
         .await?;
     Ok(())
-}
-
-/// Mark every unfinished row of other instances `abandoned`. One control
-/// plane per installation (DESIGN D3), so on start those are all dead.
-pub async fn abandon_others(client: &impl GenericClient, owner: &str) -> Result<u64> {
-    Ok(client
-        .execute(
-            "UPDATE model_calls SET outcome = 'abandoned', finished_at = clock_timestamp(),
-                    error = 'the control plane stopped during the call'
-              WHERE outcome IS NULL AND owner <> $1 AND purpose <> 'gateway'",
-            &[&owner],
-        )
-        .await?)
 }

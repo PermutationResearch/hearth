@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 39.13s
+     Running tests/thread_tools.rs (/home/cno.guest/hearth-target/release/deps/thread_tools-e3425f38a84840d2)
+
+running 1 test
+test a_read_that_runs_unasked_finds_only_the_systems_programs ... FAILED
+
+failures:
+
+---- a_read_that_runs_unasked_finds_only_the_systems_programs stdout ----
+
+thread 'a_read_that_runs_unasked_finds_only_the_systems_programs' (229074) panicked at crates/hearth-control/tests/thread_tools.rs:452:5:
+assertion `left == right` failed
+  left: "USER=cno\0HOME=/home/cno.guest\0TMPDIR=/tmp\0LOGNAME=cno\0TERM=dumb\0PATH=/run/current-system/sw/bin:/usr/bin:/bin\0LANG=C.UTF-8\0PWD=/tmp/hearth-control-test-229073-2/work\0"
+ right: "stood-in\n"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_read_that_runs_unasked_finds_only_the_systems_programs
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 32 filtered out; finished in 1.64s
+
+error: test failed, to rerun pass `-p hearth-control --test thread_tools`

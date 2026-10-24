@@ -6,7 +6,7 @@
 #
 # Run on the dedicated receiver after installing current release binaries,
 # the embedded console, node_modules and Playwright Chromium. Uses the shared
-# e2e ports, throwaway ZFS pool and authorized_keys backup: serialize all smokes.
+# e2e ports and root SSH enrollment: serialize all smokes.
 # Do not run while the account-cutover smoke or another e2e harness is active.
 set -euo pipefail
 
@@ -33,8 +33,7 @@ cleanup() {
     cp "$WORK/testmodel.log" "$OUT/testmodel.log" 2>/dev/null || true
     cp "$WORK/compressor.log" "$OUT/compressor.log" 2>/dev/null || true
   fi
-  e2e_cleanup
-  sudo rm -rf "$WORK"
+  e2e_on_exit "$status"
 }
 trap cleanup EXIT
 

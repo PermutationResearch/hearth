@@ -438,11 +438,30 @@ td.detail { color: var(--muted); max-width: 28rem; overflow-wrap: anywhere; }
 .approval-head { display: flex; align-items: center; gap: 6px; color: var(--attention); font-size: 11px; font-weight: 500; margin-bottom: 4px; }
 .approval-count { margin-left: auto; color: var(--muted); }
 .approval h2 { margin: 0 0 6px; font-size: 14px; font-weight: 500; }
+.approval-rule { margin: 0 0 6px; color: var(--muted); }
 .approval-detail {
   font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 8rem; overflow-y: auto;
   margin: 0 0 8px; padding: 8px 10px; border-radius: var(--radius); background: var(--ink); border: 1px solid var(--border);
 }
 .approval-actions { display: flex; justify-content: flex-end; gap: 6px; }
+/* A question the agent asked (the `ask` tool) waits in the approval panel's place. */
+/* The questions scroll; the header and Decline/Submit stay in view. */
+.question-list { max-height: min(50dvh, 480px); overflow-y: auto; margin-bottom: 8px; }
+.question { border: 0; margin: 4px 0 10px; padding: 0; min-width: 0; }
+.question legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 500; }
+.question-header { display: block; color: var(--muted); font-size: 11px; font-weight: 500; margin-bottom: 2px; }
+.question-option { display: flex; align-items: flex-start; gap: 10px; padding: 7px 10px; border-radius: var(--radius); cursor: pointer; }
+.question-option:hover { background: var(--hover); }
+.question-option:has(input:checked) { background: var(--selected); }
+.question-option input { flex: none; margin: 3px 0 0; accent-color: var(--accent); }
+.question-option-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.question-option-label { font-weight: 500; }
+.question-option-description { color: var(--muted); font-size: 12px; }
+/* Two classes: the composer's own textarea rule would otherwise win. */
+.question-card .question-other {
+  display: block; width: 100%; box-sizing: border-box; min-height: 5.5rem; margin: 6px 0 0; padding: 8px 10px;
+  font: inherit; color: var(--text); background: var(--input); border: 1px solid var(--border); border-radius: var(--radius); resize: vertical;
+}
 .home { max-width: 46rem; margin: 9vh auto 40px; }
 .home h1 { font-size: 28px; line-height: 36px; font-weight: 500; text-align: center; margin-bottom: 20px; letter-spacing: -0.01em; }
 .home > p { text-align: center; }
@@ -710,14 +729,23 @@ pre.code code span { color: var(--d, var(--text)); }
 .telemetry-facts dd { margin: 0; overflow-wrap: anywhere; }
 .thread-progress { flex: none; max-height: 28%; overflow-y: auto; border-bottom: 1px solid var(--border); padding: 8px 16px; font-size: 13px; }
 .thread-progress > summary { cursor: pointer; font-weight: 500; }
-.thread-progress h2 { margin: 12px 0 6px; font-size: 13px; }
-.thread-progress h2 span { float: right; }
+.progress-phase > summary { cursor: pointer; margin: 12px 0 6px; font-weight: 500; }
+.progress-phase > summary span { float: right; font-weight: 400; font-variant-numeric: tabular-nums; }
 .thread-progress ul { list-style: none; padding: 0; margin: 0; }
-.thread-progress li { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 8px; padding: 4px 0; overflow-wrap: anywhere; }
-.progress-state { color: var(--muted); }
-[data-task-state="in_progress"] .progress-state { color: var(--accent); }
-[data-task-state="blocked"] .progress-state, .progress-reason { color: var(--attention); }
+.thread-progress li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 8px; padding: 4px 0; overflow-wrap: anywhere; }
+/* As nessa-ui's status labels: no pill or fill. The mark takes the hue, the word
+   stays at full strength, and only the quiet states (pending, dropped) step back. */
+.progress-state { display: inline-flex; align-items: center; gap: 6px; align-self: start; white-space: nowrap; }
+.progress-mark { display: flex; flex: none; }
+.progress-mark svg { width: 12px; height: 12px; }
+[data-task-state="pending"] .progress-state, [data-task-state="dropped"] :is(.progress-state, .progress-task) { color: var(--muted); }
+[data-task-state="in_progress"] .progress-mark { color: var(--working); }
+[data-task-state="done"] .progress-mark { color: var(--success); }
+[data-task-state="blocked"] .progress-mark { color: var(--attention); }
 .progress-reason { display: block; margin-top: 3px; }
+.progress-added { margin-left: 8px; color: var(--muted); font-size: 12px; }
+.progress-detail > summary { cursor: pointer; }
+.progress-detail p { margin: 4px 0 0; color: var(--muted); white-space: pre-wrap; }
 .usage-filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; }
 .usage-filters label { display: flex; flex-direction: column; gap: 4px; }
 .usage-overview { display: flex; flex-wrap: wrap; gap: 16px 32px; padding: 16px 0; border-block: 1px solid var(--border); }

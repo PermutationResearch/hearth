@@ -75,8 +75,21 @@ impl Threads {
         }
         // Existing Hearth memory supplies continuity; native checkpoints and
         // adapter-specific load remain unsupported in this bounded profile.
-        let mut tree =
-            memory::load(&*self.inner.pool.get().await?, thread.id, self.inner.limits).await?;
+        let view_budget = prompt::view_budget(&run.text)?.ok_or_else(|| {
+            Error::Invalid("native human request leaves no room for bounded thread context".into())
+        })?;
+        let mut tree = {
+            let mut client = self.inner.pool.get().await?;
+            let tx = client.transaction().await?;
+            lock(&tx, thread.id).await?;
+            telemetry::require_lease(&tx, thread.id, &self.run_owner()).await?;
+            let mut tree = memory::load(&tx, thread.id, self.inner.limits).await?;
+            if tree.constrain_view(view_budget) {
+                memory::save_view(&tx, thread.id, &tree).await?;
+            }
+            tx.commit().await?;
+            tree
+        };
         if let Some(ending) = self
             .summarize(thread, thread.started_by, &mut tree, cancelled)
             .await?
@@ -84,12 +97,8 @@ impl Threads {
             return Ok(ending);
         }
         let view = crate::threads::run::render(&tree)?;
-        let prompt = format!(
-            "Hearth-owned durable thread context:\n{view}\n\nCurrent human request:\n{}",
-            run.text
-        );
-        if serde_json::to_vec(&json!({"prompt":[{"type":"text","text":prompt}]}))?.len() > 60 * 1024
-        {
+        let prompt = prompt::render(&view, &run.text);
+        if !prompt::fits(&prompt)? {
             return Err(Error::Invalid(
                 "native first-profile prompt exceeds its bounded ACP frame".into(),
             ));
@@ -184,6 +193,7 @@ impl Threads {
                     "native gateway credential has no valid bounded lifetime".into(),
                 ));
             }
+            machine.ticket.require_activity().await?;
             store.renew(&lease).await?;
             let document = launch_document(thread, &binding, &model.config.model, &token);
             let signed = signed_lease(&binding, &services.issuer, 1)?;
@@ -306,6 +316,8 @@ impl Threads {
             Ok(receipt) => store.record_cleanup(&receipt).await,
             Err(error) => Err(error),
         };
+        // Transport lifetime is not cleanup authority: unresolved durable
+        // provider sessions keep every idle sweeper away even after close.
         machine.ticket.close().await;
         recorded?;
         self.native_recovered_ending(
@@ -436,6 +448,8 @@ impl Threads {
                 Err(error)
             }
         };
+        // Failure leaves the session active/cleanup_uncertain. Closing its
+        // local ticket cannot release that database-backed machine hold.
         cleanup?;
         ingress?;
         local?;
@@ -650,6 +664,8 @@ impl Attempt<'_> {
         if let Some(ending) = self.threads.native_gate(self.thread, cancelled).await? {
             return Ok(Some(ending));
         }
+        // Do not issue a new root lease after losing the machine hold.
+        self.machine.ticket.require_activity().await?;
         self.store.renew(self.lease).await?;
         if self.renewed.elapsed() >= Duration::from_secs(10) {
             self.sequence = self

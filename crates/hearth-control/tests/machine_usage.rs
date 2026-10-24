@@ -130,6 +130,18 @@ fn builds_compare_as_same_different_or_unknown() {
     );
 }
 
+#[test]
+fn dirty_build_labels_do_not_establish_build_identity() {
+    for (control, host) in [
+        ("abc-dirty", "abc-dirty"),
+        ("abc", "abc-dirty"),
+        ("abc-dirty", "abc"),
+        ("abc-dirty", "def-dirty"),
+    ] {
+        assert_eq!(skew(control, Some(host)), "unknown", "{control} vs {host}");
+    }
+}
+
 #[tokio::test]
 async fn a_hosts_counters_become_usage_and_two_readings_a_rate() {
     let w = World::new().await;

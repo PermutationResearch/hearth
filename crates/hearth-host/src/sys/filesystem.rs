@@ -26,8 +26,6 @@ use crate::{Error, Result, bail};
 const WALL: Duration = Duration::from_secs(120);
 const CONTROL_WALL: Duration = Duration::from_secs(5);
 const IO_POLL: Duration = Duration::from_millis(100);
-const SYSTEMD_RUN: &str = "/usr/bin/systemd-run";
-const SYSTEMCTL: &str = "/usr/bin/systemctl";
 
 pub(super) fn validate(config: &FilesystemConfig) -> Result<()> {
     if !cfg!(target_os = "linux") {
@@ -41,21 +39,23 @@ pub(super) fn validate(config: &FilesystemConfig) -> Result<()> {
         bail!("filesystem appliance requires reserved numeric UID/GID >= 65536");
     }
     for binary in [
-        SYSTEMD_RUN,
-        SYSTEMCTL,
-        "/usr/bin/python3",
-        "/usr/bin/mknod",
-        "/usr/bin/kill",
+        &config.systemd_run,
+        &config.systemctl,
+        &config.python,
+        &config.hypervisor,
+        &config.mknod,
+        &config.kill,
     ] {
         // Distribution tool symlinks are canonicalized; their resolved ancestry
         // must still be trusted. Configuration paths themselves reject links.
         trusted_path(&fs::canonicalize(binary)?, Kind::Executable)?;
     }
-    validate_hierarchy()?;
     trusted_path(&config.worker, Kind::Executable)?;
     static_elf(&config.worker)?;
     trusted_path(&config.runner, Kind::File)?;
     trusted_path(&config.appliance, Kind::Directory)?;
+    runtime_paths(config)?;
+    validate_hierarchy()?;
     for name in ["kernel", "initrd", "root"] {
         trusted_path(&config.appliance.join(name), Kind::File)?;
     }
@@ -70,6 +70,45 @@ pub(super) fn validate(config: &FilesystemConfig) -> Result<()> {
         trusted_path(&config.appliance.join(name), Kind::File)?;
     }
     Ok(())
+}
+
+fn runtime_paths(config: &FilesystemConfig) -> Result<Vec<PathBuf>> {
+    trusted_path(&config.runtime, Kind::File)?;
+    let text = fs::read_to_string(&config.runtime)?;
+    let paths: Vec<PathBuf> = text.lines().map(PathBuf::from).collect();
+    if paths.is_empty() {
+        bail!("filesystem runtime manifest must supply the Python/QEMU runtime closure");
+    }
+    for path in &paths {
+        let resolved = fs::canonicalize(path)?;
+        let kind = if fs::metadata(&resolved)?.is_dir() {
+            Kind::Directory
+        } else {
+            Kind::File
+        };
+        trusted_path(&resolved, kind)?;
+        if path == Path::new("/nix/store")
+            || (!path.starts_with("/nix/store")
+                && !["/usr", "/bin", "/sbin", "/lib", "/lib64"]
+                    .iter()
+                    .any(|allowed| path == Path::new(allowed)))
+        {
+            bail!(
+                "filesystem runtime must enumerate Nix store outputs or conventional runtime directories"
+            );
+        }
+    }
+    let visible = paths
+        .iter()
+        .map(fs::canonicalize)
+        .collect::<std::io::Result<Vec<_>>>()?;
+    for binary in [&config.python, &config.hypervisor] {
+        let resolved = fs::canonicalize(binary)?;
+        if !visible.iter().any(|path| resolved.starts_with(path)) {
+            bail!("filesystem executable is outside the configured runtime closure");
+        }
+    }
+    Ok(paths)
 }
 
 pub(super) fn execute(
@@ -94,6 +133,8 @@ pub(super) fn execute(
     fs::set_permissions(&root, fs::Permissions::from_mode(0o755))?;
     for path in [
         "usr",
+        "nix",
+        "nix/store",
         "bin",
         "sbin",
         "lib",
@@ -121,15 +162,44 @@ pub(super) fn execute(
     file.sync_all()?;
     std::os::unix::fs::lchown(&request_file, Some(config.uid), Some(config.gid))?;
     let disk = workspace.join("disk");
-    stage_device(&request.device, &disk, false, config.uid, config.gid)?;
+    stage_device(
+        config,
+        &request.device,
+        &disk,
+        false,
+        config.uid,
+        config.gid,
+    )?;
     let kvm = workspace.join("kvm");
-    stage_device(Path::new("/dev/kvm"), &kvm, true, config.uid, config.gid)?;
+    stage_device(
+        config,
+        Path::new("/dev/kvm"),
+        &kvm,
+        true,
+        config.uid,
+        config.gid,
+    )?;
     let unit = format!("hearth-fs-{}.service", request.token);
-    let args = unit_args(config, request, &root, &request_file, &disk, &kvm, &unit)?;
+    let args = unit_args(
+        config,
+        &runtime_paths(config)?,
+        request,
+        &root,
+        &request_file,
+        &disk,
+        &kvm,
+        &unit,
+    )?;
     // A launched unit may outlive systemd-run on any error. Always stop/kill and
     // prove its cgroup empty before accepting a response, including exit zero.
-    let output = capture(SYSTEMD_RUN, &args, WALL, MAX_REPLY_BYTES);
-    let cleanup = finish_unit(&unit);
+    let output = capture(
+        safe_path(&config.systemd_run)?,
+        &args,
+        WALL,
+        MAX_REPLY_BYTES,
+        &config.kill,
+    );
+    let cleanup = finish_unit(config, &unit);
     let output = output?;
     cleanup?;
     if !output.success || output.overflow {
@@ -150,8 +220,10 @@ pub(super) fn execute(
     Ok(reply)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn unit_args(
     config: &FilesystemConfig,
+    runtime: &[PathBuf],
     request: &Request,
     root: &Path,
     request_file: &Path,
@@ -221,16 +293,8 @@ fn unit_args(
         "TemporaryFileSystem=/work:rw,nosuid,nodev,size=256M,mode=0700,uid={},gid={}",
         config.uid, config.gid
     ));
-    for path in ["/usr", "/bin", "/sbin", "/lib", "/lib64"] {
-        if Path::new(path).exists() {
-            let resolved = fs::canonicalize(path)?;
-            trusted_path(&resolved, Kind::Directory)?;
-            property(format!(
-                "BindReadOnlyPaths={}:{}",
-                safe_path(&resolved)?,
-                path
-            ));
-        }
+    for path in runtime {
+        property(format!("BindReadOnlyPaths={}", safe_path(path)?));
     }
     for (source, target) in [
         (&config.runner, "/runner.py"),
@@ -262,11 +326,23 @@ fn unit_args(
             safe_path(source)?
         ));
     }
-    args.extend(["/usr/bin/python3".into(), "-I".into(), "/runner.py".into()]);
+    args.extend([
+        safe_path(&config.python)?.into(),
+        "-I".into(),
+        "/runner.py".into(),
+        safe_path(&config.hypervisor)?.into(),
+    ]);
     Ok(args)
 }
 
-fn stage_device(source: &Path, target: &Path, character: bool, uid: u32, gid: u32) -> Result<()> {
+fn stage_device(
+    config: &FilesystemConfig,
+    source: &Path,
+    target: &Path,
+    character: bool,
+    uid: u32,
+    gid: u32,
+) -> Result<()> {
     let meta = fs::metadata(source)?;
     if !(if character {
         meta.file_type().is_char_device()
@@ -286,7 +362,13 @@ fn stage_device(source: &Path, target: &Path, character: bool, uid: u32, gid: u3
         major.to_string(),
         minor.to_string(),
     ];
-    let out = capture("/usr/bin/mknod", &args, CONTROL_WALL, 4096)?;
+    let out = capture(
+        safe_path(&config.mknod)?,
+        &args,
+        CONTROL_WALL,
+        4096,
+        &config.kill,
+    )?;
     if !out.success || out.overflow || fs::symlink_metadata(target)?.rdev() != rdev {
         bail!("cannot stage exact filesystem appliance device");
     }
@@ -312,12 +394,12 @@ fn validate_hierarchy() -> Result<()> {
     Ok(())
 }
 
-fn finish_unit(unit: &str) -> Result<()> {
+fn finish_unit(config: &FilesystemConfig, unit: &str) -> Result<()> {
     validate_hierarchy()?;
     // Even an apparently successful main process could have left a descendant.
     // Kill before stop; never treat a missing/failed show command as proof.
     let killed = capture(
-        SYSTEMCTL,
+        safe_path(&config.systemctl)?,
         &[
             "kill".into(),
             "--kill-whom=all".into(),
@@ -326,10 +408,17 @@ fn finish_unit(unit: &str) -> Result<()> {
         ],
         CONTROL_WALL,
         8192,
+        &config.kill,
     );
-    let stopped = capture(SYSTEMCTL, &["stop".into(), unit.into()], CONTROL_WALL, 8192);
+    let stopped = capture(
+        safe_path(&config.systemctl)?,
+        &["stop".into(), unit.into()],
+        CONTROL_WALL,
+        8192,
+        &config.kill,
+    );
     let shown = capture(
-        SYSTEMCTL,
+        safe_path(&config.systemctl)?,
         &[
             "show".into(),
             "--all".into(),
@@ -339,6 +428,7 @@ fn finish_unit(unit: &str) -> Result<()> {
         ],
         CONTROL_WALL,
         8192,
+        &config.kill,
     )?;
     let _ = killed; // stop plus explicit inventory proves absence even if kill raced exit.
     let text = std::str::from_utf8(&shown.stdout)
@@ -380,7 +470,13 @@ struct Captured {
     overflow: bool,
 }
 
-fn capture(program: &str, args: &[String], limit: Duration, cap: usize) -> Result<Captured> {
+fn capture(
+    program: &str,
+    args: &[String],
+    limit: Duration,
+    cap: usize,
+    kill: &Path,
+) -> Result<Captured> {
     let (stdout, stdout_child) = UnixStream::pair()?;
     let (stderr, stderr_child) = UnixStream::pair()?;
     stdout.set_read_timeout(Some(IO_POLL))?;
@@ -413,7 +509,7 @@ fn capture(program: &str, args: &[String], limit: Duration, cap: usize) -> Resul
                 thread::sleep(Duration::from_millis(10))
             }
             Ok(None) => {
-                kill_group(child.id());
+                kill_group(child.id(), kill);
                 let _ = child.kill();
                 let reap = Instant::now() + CONTROL_WALL;
                 while Instant::now() < reap {
@@ -492,8 +588,8 @@ fn drain(
     Ok(bytes)
 }
 
-fn kill_group(pid: u32) {
-    if let Ok(mut command) = Command::new("/usr/bin/kill")
+fn kill_group(pid: u32, kill: &Path) {
+    if let Ok(mut command) = Command::new(kill)
         .env_clear()
         .env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")
         .env("LANG", "C")
@@ -529,7 +625,7 @@ fn safe_path(path: &Path) -> Result<&str> {
     if !path.is_absolute()
         || !value
             .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"/._-".contains(&b))
+            .all(|b| b.is_ascii_alphanumeric() || b"/._-+".contains(&b))
         || path
             .components()
             .any(|c| matches!(c, Component::ParentDir | Component::CurDir))
@@ -547,7 +643,14 @@ fn trusted_path(path: &Path, kind: Kind) -> Result<()> {
     for component in path.components() {
         current.push(component);
         let meta = fs::symlink_metadata(&current)?;
-        if meta.uid() != 0 || meta.mode() & 0o022 != 0 || meta.file_type().is_symlink() {
+        // The multi-user Nix store is group-writable but sticky: existing
+        // root-owned outputs cannot be replaced by the build group.
+        let sticky_store =
+            current == Path::new("/nix/store") && meta.is_dir() && meta.mode() & 0o1002 == 0o1000;
+        if meta.uid() != 0
+            || (meta.mode() & 0o022 != 0 && !sticky_store)
+            || meta.file_type().is_symlink()
+        {
             bail!("filesystem appliance paths require root-owned non-writable ancestry");
         }
     }
@@ -597,15 +700,40 @@ fn static_elf(path: &Path) -> Result<()> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn device_allow_names_devices_by_their_dev_paths() {
-        let config = FilesystemConfig {
+    fn config() -> FilesystemConfig {
+        FilesystemConfig {
+            systemd_run: "/usr/bin/systemd-run".into(),
+            systemctl: "/usr/bin/systemctl".into(),
+            python: "/nix/store/python/bin/python3".into(),
+            hypervisor: "/nix/store/qemu/bin/qemu-system-x86_64".into(),
+            mknod: "/usr/bin/mknod".into(),
+            kill: "/usr/bin/kill".into(),
+            runtime: "/etc/hearth/filesystem-runtime".into(),
             worker: "/usr/local/libexec/hearth/hearth-fs-worker".into(),
             runner: "/usr/local/libexec/hearth/hearth-filesystem-helper.py".into(),
             appliance: "/usr/local/lib/hearth/appliance".into(),
             uid: 1_999_999,
             gid: 1_999_999,
-        };
+        }
+    }
+
+    #[test]
+    fn missing_runtime_or_backend_refuses_without_a_host_parser_fallback() {
+        use crate::sys::Sys;
+        let mut config = config();
+        config.runtime = "/nonexistent-hearth-filesystem-runtime/manifest".into();
+        assert!(runtime_paths(&config).is_err());
+        assert!(crate::sys::RealSys.validate_filesystem(None).is_err());
+        assert!(
+            crate::sys::RealSys
+                .validate_filesystem(Some(&config))
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn device_allow_names_devices_by_their_dev_paths() {
+        let config = config();
         let request = Request {
             version: VERSION,
             token: "0".repeat(32),
@@ -615,6 +743,7 @@ mod tests {
         let workspace = Path::new("/var/lib/hearth/tmp/filesystem-test");
         let args = unit_args(
             &config,
+            &["/nix/store/python".into(), "/nix/store/qemu".into()],
             &request,
             &workspace.join("sandbox"),
             &workspace.join("request.json"),
@@ -623,6 +752,25 @@ mod tests {
             "hearth-fs-test.service",
         )
         .unwrap();
+        let allowed: Vec<&str> = args
+            .iter()
+            .filter_map(|arg| arg.strip_prefix("BindReadOnlyPaths="))
+            .collect();
+        assert!(allowed.contains(&"/nix/store/python"));
+        assert!(allowed.contains(&"/nix/store/qemu"));
+        assert!(!allowed.contains(&"/usr"));
+        assert_eq!(
+            &args[args.len() - 4..],
+            &[
+                config.python.to_str().unwrap(),
+                "-I",
+                "/runner.py",
+                config.hypervisor.to_str().unwrap()
+            ]
+        );
+        assert!(args.contains(&"PrivatePIDs=yes".into()));
+        assert!(args.contains(&"SupplementaryGroups=".into()));
+        assert!(args.contains(&"CapabilityBoundingSet=".into()));
         let allowed: Vec<&str> = args
             .iter()
             .filter_map(|arg| arg.strip_prefix("DeviceAllow="))
@@ -651,6 +799,7 @@ mod tests {
             ],
             Duration::from_secs(2),
             100,
+            Path::new("/usr/bin/kill"),
         )
         .unwrap();
         assert!(out.success);
@@ -665,6 +814,7 @@ mod tests {
             &["-c".into(), "printf 123456789".into()],
             Duration::from_secs(2),
             4,
+            Path::new("/usr/bin/kill"),
         );
         assert!(match out.as_ref() {
             Err(_) => true,
@@ -680,6 +830,7 @@ mod tests {
             &["-c".into(), "exec sleep 20".into()],
             Duration::from_millis(50),
             100,
+            Path::new("/usr/bin/kill"),
         );
         assert!(result.is_err());
         assert!(start.elapsed() < Duration::from_secs(3));
@@ -701,7 +852,14 @@ mod tests {
 
     #[test]
     fn external_commands_receive_only_fixed_environment() {
-        let output = capture("/usr/bin/env", &[], Duration::from_secs(2), 1024).unwrap();
+        let output = capture(
+            "/usr/bin/env",
+            &[],
+            Duration::from_secs(2),
+            1024,
+            Path::new("/usr/bin/kill"),
+        )
+        .unwrap();
         assert!(output.success);
         let text = std::str::from_utf8(&output.stdout).unwrap();
         assert_eq!(text.lines().count(), 2);

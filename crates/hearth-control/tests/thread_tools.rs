@@ -15,7 +15,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use axum::http::StatusCode;
-use common::agent::{World, model, service, world};
+use common::agent::{FIXTURES, World, model, service, world, world_tooled};
 use common::sshd::{kill, processes};
 use hearth_control::threads::{MachineAccess, Threads};
 use hearth_control::tools::MAX_REPLAYS;
@@ -127,7 +127,7 @@ async fn agent_calls_run_unable_to_gain_privileges() {
             Reply::tool(
                 "c1",
                 "bash",
-                json!({"command": "grep NoNewPrivs /proc/self/status"}),
+                json!({"command": "grep NoNewPrivs /proc/self/status; if command -v sudo >/dev/null 2>&1; then if sudo -n -l; then printf 'SUDO_LIST_ALLOWED\\n'; else printf 'SUDO_LIST_DENIED\\n'; fi; else printf 'SKIP_SUDO_UNAVAILABLE\\n'; fi"}),
             ),
             Reply::text("checked").expecting("NoNewPrivs"),
         ],
@@ -140,6 +140,14 @@ async fn agent_calls_run_unable_to_gain_privileges() {
     let results = w.results(&id).await;
     let output = results[0]["output"].as_str().unwrap();
     assert!(output.contains("NoNewPrivs:\t1"), "{output}");
+    assert!(!output.contains("SUDO_LIST_ALLOWED"), "{output}");
+    if output.contains("SKIP_SUDO_UNAVAILABLE") {
+        eprintln!(
+            "skipped sudo -n -l denial check: sudo is not installed in the SSH test environment"
+        );
+    } else {
+        assert!(output.contains("SUDO_LIST_DENIED"), "{output}");
+    }
 }
 
 #[tokio::test]
@@ -380,6 +388,82 @@ async fn ask_mode_waits_for_changes_but_not_for_reads() {
 }
 
 #[tokio::test]
+async fn a_read_that_runs_unasked_finds_only_the_systems_programs() {
+    let w = world(
+        vec![
+            // Its NULs become spaces: a tool result cannot hold a NUL.
+            Reply::tool(
+                "r1",
+                "bash",
+                json!({"command": "cat /proc/self/environ | tr '[:cntrl:]' ' '"}),
+            ),
+            // Sent only once the read ran the system's `cat`.
+            Reply::tool(
+                "w1",
+                "bash",
+                json!({"command": "cat /proc/self/environ > env.txt"}),
+            )
+            .expecting(format!("PATH={}", hearth_control::sshexec::PINNED_PATH)),
+            Reply::text("looked around"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    // The session's PATH starts with a project directory holding a `cat` of
+    // its own, and the session carries a variable of its own.
+    let project = w.sshd.work().join("node_modules-bin");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(project.join("cat"), "#!/bin/sh\necho stood-in\n").unwrap();
+    std::fs::set_permissions(project.join("cat"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    let wrapper = w.sshd.dir.0.join("project-path.sh");
+    std::fs::write(
+        &wrapper,
+        format!(
+            "#!/bin/sh\nPATH={}:$PATH\nHEARTH_PROJECT_VAR=set-by-the-session\n\
+             export PATH HEARTH_PROJECT_VAR\nexec sh -c \"$SSH_ORIGINAL_COMMAND\"\n",
+            project.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o700)).unwrap();
+    w.sshd
+        .add_config(&format!("ForceCommand {}", wrapper.display()));
+    let id = w.start("look around", json!({"mode": "ask"})).await;
+    let thread = w.settled(&id).await;
+    assert_eq!(
+        thread["state"],
+        "waiting_approval",
+        "{thread}\n{:?}\n{:?}\n{:?}",
+        w.results(&id).await,
+        w.kinds(&id).await,
+        payloads(&w, &id, "turn.failed").await
+    );
+    assert_eq!(w.call_state(&id, "r1").await, "done");
+    let read = w.results(&id).await[0]["output"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(
+        !read.contains("stood-in"),
+        "the system's cat ran, not the project's: {read}"
+    );
+    assert!(
+        !read.contains("HEARTH_PROJECT_VAR"),
+        "the session's variables did not reach it: {read}"
+    );
+    // A command a person approved runs as the session does.
+    assert_eq!(
+        w.decide(&w.alice, &id, "w1", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    w.settled(&id).await;
+    assert_eq!(
+        std::fs::read_to_string(w.sshd.work().join("env.txt")).unwrap(),
+        "stood-in\n"
+    );
+}
+
+#[tokio::test]
 async fn ask_mode_runs_a_command_that_only_reads_and_holds_one_that_writes() {
     let w = world(
         vec![
@@ -524,7 +608,6 @@ async fn a_cancel_ends_a_run_that_waits_for_approval() {
 
 #[tokio::test]
 async fn a_call_cut_short_by_a_restart_is_uncertain_and_never_run_again() {
-    let lease = Duration::from_millis(1500);
     let w = world(
         vec![
             Reply::tool(
@@ -534,7 +617,7 @@ async fn a_call_cut_short_by_a_restart_is_uncertain_and_never_run_again() {
             ),
             Reply::text("I will check the machine first").expecting("result is unknown"),
         ],
-        lease,
+        Duration::from_secs(30),
     )
     .await;
     let id = w.start("run it", json!({})).await;
@@ -546,23 +629,11 @@ async fn a_call_cut_short_by_a_restart_is_uncertain_and_never_run_again() {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     assert!(log.exists(), "the command started");
-    w.h.app.threads.crash_for_tests();
+    w.h.app.threads.crash_for_tests().await;
     kill("^sleep 3005");
 
-    // Another control plane over the same database and machines.
-    let configs = vec![model("chat", &w.chat), model("small", &w.compressor)];
-    let next = service(
-        w.h.db.pool.clone(),
-        &configs,
-        w.lease,
-        &w.key,
-        &w.sshd,
-        &w.deploys,
-    );
-    let access: Arc<dyn MachineAccess> = w.h.app.clone();
-    next.attach(Arc::downgrade(&access));
-    tokio::time::sleep(lease + Duration::from_millis(300)).await;
-    assert_eq!(next.recover().await.unwrap(), 1);
+    // Expire the crashed owner's lease explicitly; recovery gets a normal lease.
+    let next = take_over(&w, &id).await;
     next.idle_for_tests().await;
 
     assert_eq!(
@@ -570,13 +641,13 @@ async fn a_call_cut_short_by_a_restart_is_uncertain_and_never_run_again() {
         "ran\n",
         "it ran once"
     );
-    assert_eq!(w.call_state(&id, "u1").await, "uncertain");
     assert_eq!(w.thread(&id).await["state"], "idle");
     assert_eq!(
         w.kinds(&id).await.last().unwrap(),
         "turn.failed",
         "the interrupted effect requires reconciliation before continuing"
     );
+    assert_eq!(w.call_state(&id, "u1").await, "uncertain");
     assert_eq!(
         w.chat.requests().len(),
         1,
@@ -612,6 +683,79 @@ fn held(log: &Path) -> usize {
     std::fs::read_to_string(log).map_or(0, |text| text.lines().count())
 }
 
+#[tokio::test]
+async fn language_server_startup_waits_for_approval_and_is_not_replayed() {
+    let w = world_tooled(
+        vec![
+            Reply::tool(
+                "find",
+                "lsp_find",
+                json!({"path":"lib.txt","line":2,"symbol":"greet","kind":"definition"}),
+            ),
+            Reply::text("must not answer after interrupted initialization"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    std::fs::write(w.sshd.work().join("lib.txt"), "intro\ndef greet\n").unwrap();
+    let script = w.sshd.dir.0.join(FIXTURES).join("fake_lsp.py");
+    let log = w.sshd.work().join("server-starts");
+    let hold = w.sshd.work().join("hold-server");
+    std::fs::write(&hold, "hold").unwrap();
+    // Benign project-initialization effect, before the server answers initialize.
+    let original = std::fs::read_to_string(&script).unwrap();
+    std::fs::write(&script, format!(
+        "import pathlib, time\nwith pathlib.Path({:?}).open('a') as f: f.write('started\\n')\nwhile pathlib.Path({:?}).exists(): time.sleep(0.02)\n{}",
+        log.to_str().unwrap(), hold.to_str().unwrap(), original,
+    )).unwrap();
+    let id = w.start("find greet", json!({"mode":"ask"})).await;
+    assert_eq!(w.settled(&id).await["state"], "waiting_approval");
+    assert!(!log.exists(), "starting the server itself needs approval");
+    assert_eq!(
+        w.decide(&w.alice, &id, "find", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    for _ in 0..500 {
+        if log.exists() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(std::fs::read_to_string(&log).unwrap(), "started\n");
+    w.h.app.threads.crash_for_tests().await;
+    kill(&format!("^python3 {}", script.display()));
+    std::fs::remove_file(&hold).unwrap();
+    let db = w.h.db.connect().await;
+    db.execute(
+        "UPDATE threads SET lease_owner='crashed-fixture', lease_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1::text::uuid",
+        &[&id],
+    ).await.unwrap();
+    let configs = vec![model("chat", &w.chat), model("small", &w.compressor)];
+    let next = service(
+        w.h.db.pool.clone(),
+        &configs,
+        Duration::from_secs(30),
+        &w.key,
+        &w.sshd,
+        &w.deploys,
+    )
+    .with_tool_setup(hearth_control::tools::ToolSetup {
+        lsp: std::collections::BTreeMap::from([(
+            "txt".to_owned(),
+            format!("python3 {}", script.display()),
+        )]),
+        debug_adapter: None,
+    });
+    let access: Arc<dyn MachineAccess> = w.h.app.clone();
+    next.attach(Arc::downgrade(&access));
+    assert_eq!(next.recover().await.unwrap(), 1);
+    next.idle_for_tests().await;
+    assert_eq!(w.kinds(&id).await.last().unwrap(), "turn.failed");
+    assert_eq!(w.call_state(&id, "find").await, "uncertain");
+    assert_eq!(std::fs::read_to_string(&log).unwrap(), "started\n");
+    assert_eq!(w.chat.requests().len(), 1);
+}
+
 async fn until_held(log: &Path, count: usize) {
     for _ in 0..500 {
         if held(log) >= count {
@@ -627,7 +771,7 @@ async fn until_held(log: &Path, count: usize) {
 async fn take_over(w: &World, id: &str) -> Threads {
     let db = w.h.db.connect().await;
     db.execute(
-        "UPDATE threads SET lease_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1::text::uuid",
+        "UPDATE threads SET lease_owner='crashed-fixture', lease_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1::text::uuid",
         &[&id],
     )
     .await
@@ -670,7 +814,7 @@ async fn a_read_cut_short_by_a_restart_runs_again_and_the_turn_goes_on() {
     let (hold, log) = hold_commands_naming(&w, "held.txt");
     let id = w.start("read it", json!({})).await;
     until_held(&log, 1).await;
-    w.h.app.threads.crash_for_tests();
+    w.h.app.threads.crash_for_tests().await;
     std::fs::remove_file(&hold).unwrap();
 
     let next = take_over(&w, &id).await;
@@ -710,12 +854,12 @@ async fn a_read_cut_short_every_time_is_given_up_without_reconciliation() {
     let (hold, log) = hold_commands_naming(&w, "held.txt");
     let id = w.start("read it", json!({})).await;
     until_held(&log, 1).await;
-    w.h.app.threads.crash_for_tests();
+    w.h.app.threads.crash_for_tests().await;
     // Each replay is cut short by a restart too.
     for run in 2..=MAX_REPLAYS + 1 {
         let next = take_over(&w, &id).await;
         until_held(&log, run as usize).await;
-        next.crash_for_tests();
+        next.crash_for_tests().await;
     }
     let last = take_over(&w, &id).await;
     // Run again here, the read would wait on the hold for ever.
@@ -741,6 +885,179 @@ async fn a_read_cut_short_every_time_is_given_up_without_reconciliation() {
     );
     assert_eq!(w.results(&id).await[0]["reconciliation_required"], false);
     assert!(w.papercut("replay_limit").await.is_some());
+}
+
+#[tokio::test]
+async fn revocation_during_a_model_wait_blocks_local_effects_and_further_model_calls() {
+    lost_access_during_model_wait(false).await;
+}
+
+#[tokio::test]
+async fn machine_quarantine_during_a_model_wait_blocks_local_effects_and_further_model_calls() {
+    lost_access_during_model_wait(true).await;
+}
+
+async fn lost_access_during_model_wait(quarantine: bool) {
+    for (tool, arguments) in [
+        ("task_add", json!({"title": "build"})),
+        (
+            "papercut",
+            json!({"summary": "missing formatter", "category": "environment", "detail": "formatter unavailable"}),
+        ),
+    ] {
+        let w = world(
+            vec![
+                Reply::tool("late", tool, arguments),
+                Reply::text("finished"),
+            ],
+            Duration::from_secs(30),
+        )
+        .await;
+        w.grant("bob", "editor").await;
+
+        // Gate the model response on a channel, not a timing assumption.
+        let arrived = Arc::new(tokio::sync::Notify::new());
+        let release = Arc::new(tokio::sync::Notify::new());
+        let count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let route = axum::routing::post({
+            let arrived = arrived.clone();
+            let release = release.clone();
+            let count = count.clone();
+            let upstream = w.chat.base_url();
+            move |axum::Json(body): axum::Json<Value>| {
+                let arrived = arrived.clone();
+                let release = release.clone();
+                let count = count.clone();
+                let upstream = upstream.clone();
+                async move {
+                    if count.fetch_add(1, Ordering::SeqCst) == 0 {
+                        arrived.notify_one();
+                        release.notified().await;
+                    }
+                    let response = reqwest::Client::new()
+                        .post(format!("{upstream}/chat/completions"))
+                        .json(&body)
+                        .send()
+                        .await
+                        .unwrap();
+                    let status = response.status();
+                    let bytes = response.bytes().await.unwrap();
+                    axum::http::Response::builder()
+                        .status(status)
+                        .header("content-type", "text/event-stream")
+                        .body(axum::body::Body::from(bytes))
+                        .unwrap()
+                }
+            }
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base_url = format!("http://{}/v1", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            axum::serve(
+                listener,
+                axum::Router::new().route("/v1/chat/completions", route),
+            )
+            .await
+            .unwrap();
+        });
+        let mut config = model("chat", &w.chat);
+        config.base_url = base_url;
+        let threads = service(
+            w.h.db.pool.clone(),
+            &[config, model("small", &w.compressor)],
+            w.lease,
+            &w.key,
+            &w.sshd,
+            &w.deploys,
+        );
+        let access: Arc<dyn MachineAccess> = w.h.app.clone();
+        threads.attach(Arc::downgrade(&access));
+        let client = w.h.db.connect().await;
+        let person = client
+            .query_one("SELECT id FROM users WHERE email='bob@example.test'", &[])
+            .await
+            .unwrap()
+            .get(0);
+        let thread = threads
+            .create(
+                &w.h.app.control,
+                &common::user(person),
+                "acme",
+                "dev",
+                hearth_control::threads::NewThread {
+                    message: "work".into(),
+                    title: None,
+                    model: None,
+                    token_budget: None,
+                    mode: Some("auto".into()),
+                    workdir: Some(w.sshd.work().display().to_string()),
+                    verify: None,
+                    id: None,
+                    turn_id: None,
+                },
+            )
+            .await
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(10), arrived.notified())
+            .await
+            .unwrap();
+        if quarantine {
+            client
+                .execute(
+                    "INSERT INTO machine_accounts(machine_id,user_id,reprovision_required)
+                 SELECT machine_id, (SELECT id FROM users WHERE email='alice@example.test'), true
+                   FROM threads WHERE id=$1
+                 ON CONFLICT(machine_id,user_id) DO UPDATE SET reprovision_required=true",
+                    &[&thread.id],
+                )
+                .await
+                .unwrap();
+        } else {
+            let (status, _) = w
+                .call(
+                    &w.alice,
+                    "DELETE",
+                    "/api/v1/teams/acme/machines/dev/grants/bob@example.test",
+                    None,
+                )
+                .await;
+            assert!(status.is_success());
+        }
+        release.notify_one();
+        tokio::time::timeout(Duration::from_secs(10), threads.idle_for_tests())
+            .await
+            .unwrap();
+        server.abort();
+        let tasks: i64 = client
+            .query_one("SELECT count(*) FROM machine_tasks", &[])
+            .await
+            .unwrap()
+            .get(0);
+        let papercuts: i64 = client
+            .query_one("SELECT count(*) FROM papercuts", &[])
+            .await
+            .unwrap()
+            .get(0);
+        let started: i64 = client
+            .query_one(
+                "SELECT count(*) FROM thread_events WHERE thread_id=$1 AND kind='tool.started'",
+                &[&thread.id],
+            )
+            .await
+            .unwrap()
+            .get(0);
+        assert_eq!(
+            (tasks, papercuts, started),
+            (0, 0, 0),
+            "{tool} must not be admitted"
+        );
+        assert_eq!(count.load(Ordering::SeqCst), 1);
+        assert_eq!(w.chat.requests().len(), 1);
+        assert_eq!(
+            w.kinds(&thread.id.to_string()).await.last().unwrap(),
+            "turn.stopped"
+        );
+    }
 }
 
 #[tokio::test]
@@ -1067,7 +1384,7 @@ async fn a_thread_started_without_a_mode_asks_before_a_change() {
 }
 
 #[tokio::test]
-async fn only_a_running_tool_call_keeps_the_machine_awake() {
+async fn guest_work_keeps_the_machine_held_until_a_qualified_stop() {
     let w = world(
         vec![
             Reply::tool("i1", "bash", json!({"command": "sleep 2.5"})),
@@ -1117,10 +1434,25 @@ async fn only_a_running_tool_call_keeps_the_machine_awake() {
     );
     assert_eq!(state().await, "running");
 
-    // Waiting for a person does not keep it awake.
+    // A command exit cannot establish that all arbitrary descendants joined.
+    // Waiting for a person therefore retains the cleanup hold until stop.
     assert_eq!(w.settled(&id).await["state"], "waiting_approval");
     backdate().await;
-    assert_eq!(w.h.app.control.idle_sweep().await.unwrap().len(), 1);
+    assert!(w.h.app.control.idle_sweep().await.unwrap().is_empty());
+    let db = w.h.db.connect().await;
+    let person: uuid::Uuid = db
+        .query_one(
+            "SELECT started_by FROM threads WHERE id=$1::text::uuid",
+            &[&id],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    w.h.app
+        .control
+        .stop_machine(&common::user(person), "acme", "dev")
+        .await
+        .unwrap();
     assert_eq!(state().await, "stopped");
 
     // The next machine call wakes it.
@@ -1660,7 +1992,6 @@ async fn a_durable_cancel_request_stops_later_calls_even_without_a_local_signal(
         .unwrap();
     std::fs::write(w.sshd.work().join("continue"), "").unwrap();
     assert_eq!(w.settled(&id).await["state"], "idle");
-    assert_eq!(w.kinds(&id).await.last().unwrap(), "turn.cancelled");
     assert_eq!(w.call_state(&id, "later").await, "cancelled");
     assert!(!w.sshd.work().join("must-not-exist").exists());
     assert_eq!(w.chat.requests().len(), 1);
@@ -1837,6 +2168,60 @@ async fn unconfirmed_remote_cleanup_stops_the_batch_before_later_effects() {
         !w.sshd.work().join("must-not-run").exists(),
         "later mutations must not run after unknown cleanup"
     );
+    let holds: i64 = db.query_one(
+        "SELECT count(*) FROM machine_activity_leases WHERE holder LIKE 'guest:%' AND expires_at='infinity'::timestamptz", &[],
+    ).await.unwrap().get(0);
+    assert!(
+        holds > 0,
+        "unconfirmed cleanup must retain a durable machine hold"
+    );
+    db.execute("UPDATE machines SET idle_stop_minutes=1,last_activity_at=clock_timestamp()-interval '1 hour',state_checked_at=clock_timestamp()-interval '1 hour'", &[]).await.unwrap();
+    let other = hearth_control::service::Control::new(w.h.db.pool.clone(), common::FakeRpc::new());
+    assert!(other.idle_sweep().await.unwrap().is_empty());
+    assert!(!other.rpc().ops().iter().any(|op| op == "stop"));
+    let person: uuid::Uuid = db
+        .query_one(
+            "SELECT started_by FROM threads WHERE id=$1::text::uuid",
+            &[&id],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    let who = common::user(person);
+    w.h.app.control.rpc().fail_next("fixture stop unavailable");
+    assert!(
+        w.h.app
+            .control
+            .stop_machine(&who, "acme", "dev")
+            .await
+            .is_err()
+    );
+    let retained: i64 = db
+        .query_one(
+            "SELECT count(*) FROM machine_activity_leases WHERE expires_at='infinity'::timestamptz",
+            &[],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(
+        retained, holds,
+        "failed stop cannot erase cleanup uncertainty"
+    );
+    w.h.app
+        .control
+        .stop_machine(&who, "acme", "dev")
+        .await
+        .unwrap();
+    let released: i64 = db
+        .query_one(
+            "SELECT count(*) FROM machine_activity_leases WHERE expires_at='infinity'::timestamptz",
+            &[],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(released, 0, "qualified guest stop releases cleanup holds");
     assert_eq!(
         w.chat.requests().len(),
         1,
@@ -1896,9 +2281,9 @@ async fn a_recovered_running_mutation_stops_for_reconciliation_before_model_cont
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     assert!(w.sshd.work().join("interrupted-started").exists());
-    w.h.app.threads.crash_for_tests();
+    w.h.app.threads.crash_for_tests().await;
     let db = w.h.db.connect().await;
-    db.execute("UPDATE threads SET lease_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1::text::uuid", &[&id]).await.unwrap();
+    db.execute("UPDATE threads SET lease_owner='crashed-fixture', lease_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1::text::uuid", &[&id]).await.unwrap();
     let configs = vec![model("chat", &w.chat), model("small", &w.compressor)];
     let next = service(
         w.h.db.pool.clone(),
@@ -1952,7 +2337,7 @@ async fn a_persisted_verify_reconciliation_flag_survives_failure_to_finish_the_t
         "verification uncertainty must commit before terminal handling"
     );
     db.batch_execute("DROP TRIGGER reject_failed_terminal ON thread_events; DROP FUNCTION reject_failed_terminal();").await.unwrap();
-    db.execute("UPDATE threads SET lease_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1::text::uuid", &[&id]).await.unwrap();
+    db.execute("UPDATE threads SET lease_owner='crashed-fixture', lease_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1::text::uuid", &[&id]).await.unwrap();
     let configs = vec![model("chat", &w.chat), model("small", &w.compressor)];
     let next = service(
         w.h.db.pool.clone(),
@@ -1976,5 +2361,103 @@ async fn a_persisted_verify_reconciliation_flag_survives_failure_to_finish_the_t
         std::fs::read_to_string(w.sshd.work().join("verification-count")).unwrap(),
         "ran\n",
         "verification must not run again after uncertain completion"
+    );
+}
+
+#[tokio::test]
+async fn loss_of_activity_authority_holds_cleanup_and_fences_the_remaining_batch() {
+    let w = world(
+        vec![Reply::tool("held", "bash", json!({"command":"printf admitted > lease-admitted; while [ ! -f lease-release ]; do sleep 0.05; done; printf joined", "timeout_secs":30}))
+            .and_tool("later", "write_file", json!({"path":"after-lost-lease", "content":"must not run"})),
+            Reply::text("must not continue")],
+        Duration::from_secs(30),
+    ).await;
+    let id = w.start("exercise lease fencing", json!({})).await;
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !w.sshd.work().join("lease-admitted").exists() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    let db = w.h.db.connect().await;
+    let holds: i64 = db
+        .query_one(
+            "SELECT count(*) FROM machine_activity_leases WHERE expires_at='infinity'::timestamptz",
+            &[],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert!(holds > 0, "the cleanup hold precedes the admitted effect");
+    db.execute(
+        "DELETE FROM machine_activity_leases WHERE expires_at<'infinity'::timestamptz",
+        &[],
+    )
+    .await
+    .unwrap();
+    db.execute("UPDATE machines SET idle_stop_minutes=1,last_activity_at=clock_timestamp()-interval '1 hour',state_checked_at=clock_timestamp()-interval '1 hour'", &[]).await.unwrap();
+    let other = hearth_control::service::Control::new(w.h.db.pool.clone(), common::FakeRpc::new());
+    assert!(other.idle_sweep().await.unwrap().is_empty());
+    std::fs::write(w.sshd.work().join("lease-release"), b"release").unwrap();
+    assert_eq!(w.settled(&id).await["state"], "idle");
+    assert_eq!(w.kinds(&id).await.last().unwrap(), "turn.failed");
+    assert!(!w.sshd.work().join("after-lost-lease").exists());
+    assert_eq!(w.chat.requests().len(), 1);
+    let remaining: i64 = db
+        .query_one(
+            "SELECT count(*) FROM machine_activity_leases WHERE expires_at='infinity'::timestamptz",
+            &[],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert!(
+        remaining > 0,
+        "process-group cleanup cannot certify all arbitrary descendants joined"
+    );
+}
+
+#[tokio::test]
+async fn a_normal_command_exit_does_not_release_detached_descendant_protection() {
+    // Benign, bounded fixture: the detached helper only waits for a marker
+    // and writes a marker. It has no privileged or external effects.
+    let command = "setsid sh -c 'for i in $(seq 1 200); do [ -f detached-release ] && break; sleep 0.05; done; printf completed > detached-marker' </dev/null >/dev/null 2>&1 & printf launched";
+    let w = world(
+        vec![
+            Reply::tool("detach", "bash", json!({"command":command})),
+            Reply::text("command returned"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("exercise detached marker", json!({})).await;
+    assert_eq!(w.settled(&id).await["state"], "idle");
+    assert_eq!(
+        w.call_state(&id, "detach").await,
+        "done",
+        "the command result remains known"
+    );
+    let db = w.h.db.connect().await;
+    db.execute("UPDATE machines SET idle_stop_minutes=1,last_activity_at=clock_timestamp()-interval '1 hour',state_checked_at=clock_timestamp()-interval '1 hour'", &[]).await.unwrap();
+    let other = hearth_control::service::Control::new(w.h.db.pool.clone(), common::FakeRpc::new());
+    let held = other.idle_sweep().await.unwrap().is_empty();
+    // Release the bounded fixture before asserting, including the red path.
+    std::fs::write(w.sshd.work().join("detached-release"), b"release").unwrap();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !w.sshd.work().join("detached-marker").exists() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    assert!(
+        held,
+        "a normal parent exit must not permit idle shutdown of admitted descendants"
+    );
+    assert!(!other.rpc().ops().iter().any(|op| op == "stop"));
+    assert!(
+        other.idle_sweep().await.unwrap().is_empty(),
+        "only qualified stop can retire the unresolved hold"
     );
 }

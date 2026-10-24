@@ -212,6 +212,91 @@ async fn revocation_blocks_events_and_lease_renewal() {
     assert!(f.store.observe(&l, "late", text("late")).await.is_err());
 }
 #[tokio::test]
+async fn every_team_role_needs_a_live_editor_or_owner_machine_grant() {
+    for role in ["member", "admin", "owner"] {
+        let f = fixture().await;
+        let c = f.db.connect().await;
+        c.execute(
+            "UPDATE team_members SET role=$3 WHERE team_id=$1 AND user_id=$2",
+            &[&f.team, &f.person, &role],
+        )
+        .await
+        .unwrap();
+        c.execute(
+            "DELETE FROM machine_grants WHERE machine_id=$1 AND user_id=$2",
+            &[&f.machine, &f.person],
+        )
+        .await
+        .unwrap();
+        assert!(
+            f.store.begin(f.thread).await.is_err(),
+            "{role} without a grant"
+        );
+        c.execute(
+            "INSERT INTO machine_grants(machine_id,user_id,role) VALUES($1,$2,'viewer')",
+            &[&f.machine, &f.person],
+        )
+        .await
+        .unwrap();
+        assert!(
+            f.store.begin(f.thread).await.is_err(),
+            "{role} with only viewer"
+        );
+        c.execute(
+            "UPDATE machine_grants SET role='editor' WHERE machine_id=$1 AND user_id=$2",
+            &[&f.machine, &f.person],
+        )
+        .await
+        .unwrap();
+        let lease = f.store.begin(f.thread).await.unwrap();
+        f.store
+            .observe(&lease, "before", text("authorized"))
+            .await
+            .unwrap();
+        c.execute(
+            "DELETE FROM machine_grants WHERE machine_id=$1 AND user_id=$2",
+            &[&f.machine, &f.person],
+        )
+        .await
+        .unwrap();
+        assert!(f.store.renew(&lease).await.is_err(), "revoked {role}");
+        assert!(
+            f.store
+                .observe(&lease, "after", text("late"))
+                .await
+                .is_err()
+        );
+        let count: i64 = c.query_one(
+            "SELECT count(*) FROM thread_events WHERE thread_id=$1 AND kind='assistant.message'",
+            &[&f.thread],
+        ).await.unwrap().get(0);
+        assert_eq!(count, 1);
+    }
+}
+
+#[tokio::test]
+async fn another_quarantined_account_blocks_new_and_existing_provider_sessions() {
+    let f = fixture().await;
+    let lease = f.store.begin(f.thread).await.unwrap();
+    let c = f.db.connect().await;
+    let other = common::insert_user(&f.db.pool, "historical@test").await;
+    c.execute(
+        "INSERT INTO machine_accounts(machine_id,user_id,reprovision_required) VALUES($1,$2,true)",
+        &[&f.machine, &other],
+    )
+    .await
+    .unwrap();
+    assert!(f.store.begin(f.thread).await.is_err());
+    assert!(f.store.renew(&lease).await.is_err());
+    assert!(
+        f.store
+            .observe(&lease, "late", text("late output"))
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
 async fn malformed_or_oversized_observations_are_not_journaled() {
     let f = fixture().await;
     let l = f.store.begin(f.thread).await.unwrap();

@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 # Shared setup for the end-to-end smoke tests: a real OpenID provider (Dex),
 # Postgres, hearth-control on loopback, and `hearth login` driven through
 # Dex's login form with curl. Source it; it expects WORK (a scratch dir) and
@@ -25,46 +26,312 @@ TARGET="${CARGO_TARGET_DIR:-$HOME/hearth-target}"
 HC="$TARGET/release/hearth-control"
 HEARTH="$TARGET/release/hearth"
 
-E2E_HROOT=/var/lib/hearth-e2e
-E2E_HPOOL=hearthe2e
-E2E_HPOOL_FILE=/var/lib/hearthe2e.img
+E2E_TOKEN=$(python3 -c 'import secrets; print(secrets.token_hex(12))')
+E2E_HROOT="${HEARTH_E2E_ROOT:-/var/lib/hearth-e2e-$E2E_TOKEN}"
+E2E_HPOOL="${HEARTH_E2E_POOL:-hearthe2e$E2E_TOKEN}"
+E2E_HPOOL_FILE="${HEARTH_E2E_POOL_FILE:-/var/lib/hearthe2e-$E2E_TOKEN.img}"
 # An isolated proof can use its own built binary without replacing the host install.
 E2E_HH="${HEARTH_E2E_HOST_BIN:-/usr/local/bin/hearth-host} --root $E2E_HROOT --pool $E2E_HPOOL"
 E2E_AK=/root/.ssh/authorized_keys
-E2E_HOST_READY=0
+E2E_ROOT_ATTEMPTED=0 E2E_FILE_ATTEMPTED=0 E2E_FILE_CREATED=0
+E2E_POOL_ATTEMPTED=0 E2E_POOL_CREATED=0
+E2E_ROOT_ID="" E2E_FILE_ID="" E2E_POOL_GUID=""
+E2E_KEY_ATTEMPTED=0
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 e2e_cleanup() {
-  [ "$E2E_HOST_READY" = 1 ] && e2e_cleanup_host
-  for pid in "${E2E_PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done
+  local status=0 pid
+  if ! e2e_cleanup_host; then status=1; fi
+  for pid in ${E2E_PIDS[@]+"${E2E_PIDS[@]}"}; do kill "$pid" 2>/dev/null || true; done
   dropdb --if-exists "$E2E_DB" 2>/dev/null || true
+  return "$status"
+}
+
+e2e_on_exit() {
+  local status="${1:-$?}"
+  trap - EXIT
+  trap '' INT TERM HUP
+  if e2e_cleanup; then
+    if ! rm -rf -- "$WORK"; then
+      [ "$status" != 0 ] || status=1
+    fi
+  else
+    echo "e2e cleanup incomplete; preserving evidence in $WORK" >&2
+    [ "$status" != 0 ] || status=1
+  fi
+  exit "$status"
+}
+
+e2e_allocate_host() {
+  local pools resource parent report free_kib
+  [ "$E2E_ROOT_ATTEMPTED" = 0 ] || { echo "e2e allocation already attempted" >&2; return 2; }
+  if ! python3 - "$E2E_HROOT" "$E2E_HPOOL_FILE" "$E2E_HPOOL" <<'PY'
+import os, re, sys
+for path in sys.argv[1:3]:
+    if not os.path.isabs(path) or os.path.normpath(path) != path or path == "/" or re.search(r"\s", path):
+        sys.exit("refusing invalid e2e resource path")
+    if os.path.lexists(path):
+        sys.exit("refusing pre-existing e2e resource: " + path)
+if sys.argv[1] == sys.argv[2] or not re.fullmatch(r"[a-z][a-z0-9_-]{0,62}", sys.argv[3]):
+    sys.exit("refusing invalid e2e resource identity")
+PY
+  then return 2; fi
+  if ! pools=$(sudo zpool list -H -o name); then
+    echo "cannot inventory ZFS pools; refusing e2e allocation" >&2
+    return 2
+  fi
+  case $'\n'"$pools"$'\n' in
+    *$'\n'"$E2E_HPOOL"$'\n'*) echo "refusing pre-existing e2e pool: $E2E_HPOOL" >&2; return 2 ;;
+  esac
+  # Same admission budget as smoke-slice1: 8 GiB pool plus 8 GiB reserve.
+  for resource in "$E2E_HROOT" "$E2E_HPOOL_FILE"; do
+    parent=${resource%/*}
+    report=$(df -Pk "${parent:-/}") || return 2
+    free_kib=$(awk 'NR == 2 { print $4 }' <<< "$report")
+    if [[ ! "$free_kib" =~ ^[0-9]{1,15}$ ]] || (( 10#$free_kib < 16 * 1024 * 1024 )); then
+      echo "insufficient or unknown e2e capacity at $parent: need 16 GiB" >&2
+      return 2
+    fi
+  done
+  # Record attempted allocations before commands: a lost reply is not proof
+  # that the command failed without allocating anything.
+  E2E_ROOT_ATTEMPTED=1
+  E2E_ROOT_ID=$(sudo python3 - "$E2E_HROOT" "$E2E_TOKEN" <<'PY'
+import os, sys
+root, token = sys.argv[1:]
+os.mkdir(root, 0o700)
+fd = os.open(root + "/.hearth-smoke-owner", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+with os.fdopen(fd, "w") as stream:
+    stream.write(token + "\n")
+st = os.lstat(root)
+print(f"{st.st_dev}:{st.st_ino}")
+PY
+  ) || return
+  E2E_FILE_ATTEMPTED=1
+  E2E_FILE_ID=$(sudo python3 - "$E2E_HPOOL_FILE" <<'PY'
+import os, sys
+fd = os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+try:
+    os.ftruncate(fd, 8 * 1024**3)
+    st = os.fstat(fd)
+    print(f"{st.st_dev}:{st.st_ino}")
+finally:
+    os.close(fd)
+PY
+  ) || return
+  E2E_FILE_CREATED=1
+  E2E_POOL_ATTEMPTED=1
+  sudo zpool create "$E2E_HPOOL" "$E2E_HPOOL_FILE" || return
+  E2E_POOL_CREATED=1
+  E2E_POOL_GUID=$(sudo zpool get -H -o value guid "$E2E_HPOOL") || return
+  [ -n "$E2E_POOL_GUID" ] || { echo "missing e2e pool GUID" >&2; return 1; }
 }
 
 e2e_setup_host() { # e2e_setup_host <kernel> <rootfs.squashfs>
-  E2E_HOST_READY=1
-  sudo truncate -s 8G "$E2E_HPOOL_FILE"
-  sudo zpool create -f "$E2E_HPOOL" "$E2E_HPOOL_FILE"
-  sudo $E2E_HH image import ubuntu --kernel "$1" --rootfs-squashfs "$2" --size-gib 2 >/dev/null
+  e2e_allocate_host || return
+  sudo $E2E_HH image import ubuntu --kernel "$1" --rootfs-squashfs "$2" --size-gib 2 >/dev/null || return
 }
 
-e2e_enroll_host() { # after e2e_start_control
-  if sudo test -e "$E2E_AK"; then sudo cp "$E2E_AK" "$WORK/authorized_keys.orig"; else sudo touch "$WORK/authorized_keys.absent"; fi
-  sudo cat /etc/ssh/ssh_host_ed25519_key.pub > "$WORK/host.pub"
-  "$HC" --config "$WORK/control.toml" host enroll local --ssh root@127.0.0.1 --host-key-file "$WORK/host.pub" \
-    | tail -1 | sudo tee -a "$E2E_AK" >/dev/null
-  sudo chmod 600 "$E2E_AK"
+e2e_owned_resources() {
+  sudo python3 - "$E2E_HROOT" "$E2E_ROOT_ID" "$E2E_HPOOL_FILE" "$E2E_FILE_ID" "$E2E_FILE_CREATED" "$E2E_TOKEN" <<'PY'
+import os, stat, sys
+root, root_id, backing, file_id, file_created, token = sys.argv[1:]
+def identity(path, expected, directory):
+    st = os.lstat(path)
+    kind = stat.S_ISDIR(st.st_mode) if directory else stat.S_ISREG(st.st_mode)
+    return kind and st.st_uid == os.geteuid() and not st.st_mode & 0o022 and f"{st.st_dev}:{st.st_ino}" == expected
+try:
+    try:
+        os.lstat(root + "/filesystem-incomplete.json")
+    except FileNotFoundError:
+        pass
+    else:
+        sys.exit(1)
+    marker = root + "/.hearth-smoke-owner"
+    st = os.lstat(marker)
+    valid = identity(root, root_id, True) and stat.S_ISREG(st.st_mode) and st.st_nlink == 1 and st.st_uid == os.geteuid() and not st.st_mode & 0o077
+    if valid:
+        with open(marker, "rb") as stream:
+            valid = stream.read(65) == (token + "\n").encode()
+    if file_created == "1":
+        valid = valid and identity(backing, file_id, False)
+    sys.exit(0 if valid else 1)
+except OSError:
+    sys.exit(1)
+PY
 }
 
 e2e_cleanup_host() {
-  set +e
-  for m in $(sudo ls "$E2E_HROOT/machines" 2>/dev/null); do
-    sudo $E2E_HH machine stop "$m" >/dev/null 2>&1
-    sudo $E2E_HH machine delete "$m" >/dev/null 2>&1
-  done
-  sudo zpool destroy "$E2E_HPOOL" 2>/dev/null
-  sudo rm -rf "$E2E_HROOT" "$E2E_HPOOL_FILE"
-  if sudo test -e "$WORK/authorized_keys.orig"; then sudo cp "$WORK/authorized_keys.orig" "$E2E_AK"
-  elif sudo test -e "$WORK/authorized_keys.absent"; then sudo rm -f "$E2E_AK"; fi
-  E2E_HOST_READY=0
+  local safe=1 guid="" machines="" machine
+  if [ "$E2E_KEY_ATTEMPTED" = 1 ]; then
+    if e2e_authorized_keys cleanup; then
+      E2E_KEY_ATTEMPTED=0
+    else
+      echo "e2e authorized_keys cleanup uncertain; preserving keys and evidence" >&2
+      safe=0
+    fi
+  fi
+  if [ "$E2E_ROOT_ATTEMPTED" = 1 ]; then
+    if [ "$safe" != 1 ] || ! e2e_owned_resources; then
+      echo "e2e cleanup ownership or filesystem-helper state uncertain; preserving resources" >&2
+      safe=0
+    elif { [ "$E2E_FILE_ATTEMPTED" = 1 ] && [ "$E2E_FILE_CREATED" != 1 ]; } ||
+         { [ "$E2E_POOL_ATTEMPTED" = 1 ] && { [ "$E2E_POOL_CREATED" != 1 ] || [ -z "$E2E_POOL_GUID" ]; }; }; then
+      echo "e2e allocation identity uncertain; preserving resources" >&2
+      safe=0
+    fi
+    if [ "$safe" = 1 ]; then
+      machines=$(sudo python3 - "$E2E_HROOT" <<'PY'
+import os, stat, sys
+path = sys.argv[1] + "/machines"
+try:
+    st = os.lstat(path)
+except FileNotFoundError:
+    sys.exit(0)
+if not stat.S_ISDIR(st.st_mode):
+    sys.exit(1)
+for name in os.listdir(path):
+    if "\n" in name or not stat.S_ISDIR(os.lstat(path + "/" + name).st_mode):
+        sys.exit(1)
+    print(name)
+PY
+      ) || safe=0
+    fi
+    if [ "$safe" = 1 ] && [ -n "$machines" ]; then
+      while IFS= read -r machine; do
+        if ! sudo $E2E_HH machine stop "$machine" >/dev/null 2>&1; then
+          echo "e2e guest stop is uncertain; preserving resources" >&2
+          safe=0
+        fi
+      done <<< "$machines"
+    fi
+    if [ "$safe" = 1 ] && [ "$E2E_POOL_CREATED" = 1 ]; then
+      guid=$(sudo zpool get -H -o value guid "$E2E_HPOOL") || safe=0
+      if [ "$guid" != "$E2E_POOL_GUID" ]; then
+        echo "e2e pool GUID changed; preserving resources" >&2
+        safe=0
+      elif [ "$safe" = 1 ]; then
+        if e2e_owned_resources; then
+          sudo zpool destroy "$E2E_HPOOL" || safe=0
+        else
+          echo "e2e ownership or filesystem-helper state changed during stop; preserving resources" >&2
+          safe=0
+        fi
+      fi
+    fi
+    if [ "$safe" = 1 ] && e2e_owned_resources; then
+      if [ "$E2E_FILE_CREATED" = 1 ]; then sudo rm -- "$E2E_HPOOL_FILE" || safe=0; fi
+      if [ "$safe" = 1 ]; then sudo rm -rf -- "$E2E_HROOT" || safe=0; fi
+    else
+      safe=0
+    fi
+    if [ "$safe" = 1 ]; then
+      E2E_ROOT_ATTEMPTED=0
+    else
+      echo "e2e cleanup incomplete; owned state retained for reconciliation" >&2
+    fi
+  fi
+  [ "$safe" = 1 ]
+}
+
+e2e_enroll_host() { # after e2e_start_control
+  local host_key
+  host_key=$(sudo cat /etc/ssh/ssh_host_ed25519_key.pub) || return
+  printf '%s\n' "$host_key" > "$WORK/host.pub" || return
+  "$HC" --config "$WORK/control.toml" host enroll local --ssh root@127.0.0.1 --host-key-file "$WORK/host.pub" > "$WORK/enrollment.out" || return
+  tail -1 "$WORK/enrollment.out" > "$WORK/enrollment.key" || return
+  E2E_KEY_ATTEMPTED=1
+  e2e_authorized_keys install
+}
+
+e2e_authorized_keys() {
+  sudo python3 - "$1" "$E2E_AK" "$WORK/authorized_keys.json" "$WORK/enrollment.key" <<'PY'
+import base64, fcntl, json, os, stat, sys, tempfile
+action, path, receipt, key = sys.argv[1:]
+def checked(st):
+    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_uid != os.geteuid() or st.st_mode & 0o022:
+        raise ValueError("unsafe authorized_keys identity")
+def identity(st):
+    return [st.st_dev, st.st_ino]
+def current(expected):
+    st = os.lstat(path)
+    checked(st)
+    if identity(st) != expected:
+        raise ValueError("authorized_keys identity changed")
+def encode(data):
+    return base64.b64encode(data).decode()
+# A stable sidecar lock survives atomic replacement. Other editors must use
+# this same cooperative lock; changes observed outside it are never restored.
+lock = os.open(path + ".hearth-e2e.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+checked(os.fstat(lock))
+fcntl.flock(lock, fcntl.LOCK_EX)
+if identity(os.fstat(lock)) != identity(os.lstat(path + ".hearth-e2e.lock")):
+    sys.exit("authorized_keys lock changed")
+if action == "install":
+    with open(key, "rb") as stream:
+        line = stream.read()
+    if not line.endswith(b"\n") or line.count(b"\n") != 1 or not line.strip():
+        sys.exit("invalid enrollment key")
+    existed = os.path.lexists(path)
+    flags = os.O_RDWR | os.O_NOFOLLOW
+    if not existed:
+        flags |= os.O_CREAT | os.O_EXCL
+    fd = os.open(path, flags, 0o600)
+    with os.fdopen(fd, "r+b") as stream:
+        st = os.fstat(stream.fileno())
+        checked(st)
+        before = stream.read()
+        after = before + (b"\n" if before and not before.endswith(b"\n") else b"") + line
+        record = dict(identity=identity(st), before=encode(before), after=encode(after), existed=existed, mode=stat.S_IMODE(st.st_mode))
+        out = os.open(receipt, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(out, "w") as saved:
+            json.dump(record, saved)
+            saved.flush()
+            os.fsync(saved.fileno())
+        current(record["identity"])
+        stream.seek(0)
+        if stream.read() != before:
+            sys.exit("authorized_keys changed during enrollment")
+        stream.seek(0, os.SEEK_END)
+        stream.write(after[len(before):])
+        stream.flush()
+        os.fsync(stream.fileno())
+else:
+    with open(receipt) as saved:
+        record = json.load(saved)
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, "rb") as stream:
+        checked(os.fstat(stream.fileno()))
+        if identity(os.fstat(stream.fileno())) != record["identity"]:
+            sys.exit("authorized_keys open file identity changed")
+        current(record["identity"])
+        after = base64.b64decode(record["after"])
+        if stream.read() != after:
+            sys.exit("authorized_keys changed; refusing snapshot restoration")
+        temporary = None
+        try:
+            if record["existed"]:
+                out, temporary = tempfile.mkstemp(prefix=".hearth-e2e-keys-", dir=os.path.dirname(path))
+                with os.fdopen(out, "wb") as target:
+                    os.fchmod(target.fileno(), record["mode"])
+                    target.write(base64.b64decode(record["before"]))
+                    target.flush()
+                    os.fsync(target.fileno())
+            current(record["identity"])
+            stream.seek(0)
+            if stream.read() != after:
+                sys.exit("authorized_keys changed during cleanup")
+            if temporary is None:
+                os.unlink(path)
+            else:
+                os.replace(temporary, path)
+                temporary = None
+        finally:
+            if temporary is not None:
+                os.unlink(temporary)
+PY
 }
 
 e2e_seed_team() {
@@ -136,7 +403,7 @@ state_dir = "$WORK/state"
 database_url = "host=/var/run/postgresql dbname=$E2E_DB"
 listen = "127.0.0.1:8080"
 public_url = "$E2E_SERVER"
-hearth_host_bin = "${2:-/usr/local/bin/hearth-host}"
+hearth_host_bin = "${2:-${HEARTH_E2E_HOST_BIN:-/usr/local/bin/hearth-host}}"
 idle_sweep_secs = ${E2E_IDLE_SWEEP_SECS:-60}
 ${E2E_EXTRA_CONFIG:-}
 

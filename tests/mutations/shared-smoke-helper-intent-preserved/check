@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Benign command fixtures only; never ZFS, sudo, a guest or the real key file.
+set -uo pipefail
+out=$(PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=scripts python3 -m unittest test_shared_smoke_resources.SharedSmokeOwnershipTests.test_helper_intent_appearing_during_stop_blocks_destroy 2>&1)
+status=$?
+printf '%s\n' "$out"
+[[ "$out" == *'Ran 1 test'* ]] || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"
