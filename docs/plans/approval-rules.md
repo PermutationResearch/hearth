@@ -291,6 +291,10 @@ Where the build differs from the text above, and why:
   retired `read_only.rs`, and an argv prefix proves nothing about an
   executable's effects, so no rule widens into an implicit approval. The
   word-only parser lives in `approval_rules::plain_commands`.
+  **Decided 2026-10-24, pending:** the owner is restoring `read_only.rs` on
+  `fix/repair-2026-10-23`. Once that lands, allow follows the original
+  text: each command of a chain must match an allow rule *or* be
+  read-only, and then the chain runs without waiting in `ask`.
 - **`command` is `jsonb`** (an array of words), not `text[]`: historical
   redaction covers `text` and `jsonb` columns only. The API takes words of
   1–100 characters; the database allows 200, so a redaction marker that
