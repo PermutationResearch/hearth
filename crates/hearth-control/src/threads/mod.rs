@@ -1603,7 +1603,7 @@ impl Threads {
                 "SELECT id, purpose, model, outcome, input_tokens, output_tokens, cache_read_tokens,
                         cache_write_tokens, cost_micros, error,
                         extract(epoch FROM started_at)::bigint
-                   FROM model_calls WHERE thread_id = $1 ORDER BY id",
+                   FROM model_calls_accounted WHERE thread_id = $1 ORDER BY id",
                 &[&id],
             )
             .await?
@@ -1628,17 +1628,36 @@ impl Threads {
 
     // ---- recovery ---------------------------------------------------------
 
-    /// Stop every run of this process without letting go of anything, as
-    /// a crash would. For tests of recovery only.
+    /// Abort every local run without releasing durable authority, as a crash
+    /// would. Aborting is synchronous; await the returned future before recovery
+    /// to join local tasks. This is not proof that guest work or upstream stopped.
     #[doc(hidden)]
-    pub fn crash_for_tests(&self) {
-        for (_, run) in self.inner.runs.lock().unwrap().drain() {
-            if let Some(task) = run.task {
+    pub fn crash_for_tests(&self) -> impl std::future::Future<Output = ()> + '_ {
+        let runs = std::mem::take(&mut *self.inner.runs.lock().unwrap());
+        for run in runs.values() {
+            if let Some(task) = &run.task {
                 task.abort();
             }
         }
-        for (_, task) in self.inner.compactions.lock().unwrap().drain() {
+        let compactions = std::mem::take(&mut *self.inner.compactions.lock().unwrap());
+        for task in compactions.values() {
             task.abort();
+        }
+        async move {
+            for (_, run) in runs {
+                if let Some(task) = run.task {
+                    let _ = task.await;
+                }
+            }
+            // A run completing its last poll could have spawned a compactor
+            // after the synchronous abort pass. No run can do so after joining.
+            let late = std::mem::take(&mut *self.inner.compactions.lock().unwrap());
+            for task in late.values() {
+                task.abort();
+            }
+            for (_, task) in compactions.into_iter().chain(late) {
+                let _ = task.await;
+            }
         }
     }
 
@@ -2142,8 +2161,11 @@ impl Threads {
             other => other,
         };
         let waiting = matches!(ending, Ending::CancelledWaiting(_));
+        // An unresolved operation cannot be retried through idle compaction.
+        let uncertain = matches!(&ending, Ending::Failed(reason) if reason == RECONCILIATION);
         match self.finish(id, ending).await {
-            Ok(()) => self.after_turn(id),
+            Ok(()) if !uncertain => self.after_turn(id),
+            Ok(()) => {}
             // The person's own request ended the pause first.
             Err(Error::Conflict(_)) if waiting => {}
             Err(err) => {

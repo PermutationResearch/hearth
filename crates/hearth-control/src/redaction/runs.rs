@@ -314,7 +314,7 @@ async fn audit(
 /// Queue a run of `profile`, unless it has a run that has not finished.
 /// Returns the new run's id. Publishing a profile calls this.
 pub(crate) async fn enqueue(
-    client: &impl GenericClient,
+    client: &deadpool_postgres::Transaction<'_>,
     who: &Principal,
     profile: Uuid,
 ) -> Result<Option<Uuid>> {
@@ -343,9 +343,14 @@ pub(crate) async fn enqueue(
 
 /// Start a run of a published profile (an instance admin or the local
 /// admin). Refused while the profile has a run that has not finished.
-pub async fn start(client: &impl GenericClient, who: &Principal, profile: Uuid) -> Result<Run> {
+pub async fn start(
+    client: &mut deadpool_postgres::ClientWrapper,
+    who: &Principal,
+    profile: Uuid,
+) -> Result<Run> {
     profiles::may_manage(who)?;
-    let status: Option<String> = client
+    let tx = client.transaction().await?;
+    let status: Option<String> = tx
         .query_opt(
             "SELECT status FROM redaction_profiles WHERE id = $1",
             &[&profile],
@@ -361,16 +366,18 @@ pub async fn start(client: &impl GenericClient, who: &Principal, profile: Uuid) 
             )));
         }
     }
-    let id = enqueue(client, who, profile).await?.ok_or_else(|| {
+    let id = enqueue(&tx, who, profile).await?.ok_or_else(|| {
         Error::Conflict(format!("profile {profile} has a run that has not finished"))
     })?;
-    one(client, id).await
+    let run = one(&tx, id).await?;
+    tx.commit().await?;
+    Ok(run)
 }
 
 /// Move a run from one of `from` to `to`, bumping its generation, and
 /// record who did it.
 async fn change(
-    client: &impl GenericClient,
+    client: &mut deadpool_postgres::ClientWrapper,
     who: &Principal,
     id: Uuid,
     from: &[&str],
@@ -378,7 +385,8 @@ async fn change(
     action: &'static str,
 ) -> Result<Run> {
     profiles::may_manage(who)?;
-    let moved = client
+    let tx = client.transaction().await?;
+    let moved = tx
         .execute(
             "UPDATE redaction_runs SET state = $3, generation = generation + 1
               WHERE id = $1 AND state = ANY($2)",
@@ -386,19 +394,25 @@ async fn change(
         )
         .await?;
     if moved == 0 {
-        let run = one(client, id).await?;
+        let run = one(&tx, id).await?;
         return Err(Error::Conflict(format!(
             "redaction run {id} is {}; it cannot be {}",
             run.state,
             action.trim_start_matches("redaction.run.")
         )));
     }
-    audit(client, who, action, json!({"run": id, "state": to})).await?;
-    one(client, id).await
+    audit(&tx, who, action, json!({"run": id, "state": to})).await?;
+    let run = one(&tx, id).await?;
+    tx.commit().await?;
+    Ok(run)
 }
 
 /// Pause a running run: workers stop at their next write.
-pub async fn pause(client: &impl GenericClient, who: &Principal, id: Uuid) -> Result<Run> {
+pub async fn pause(
+    client: &mut deadpool_postgres::ClientWrapper,
+    who: &Principal,
+    id: Uuid,
+) -> Result<Run> {
     change(
         client,
         who,
@@ -411,7 +425,11 @@ pub async fn pause(client: &impl GenericClient, who: &Principal, id: Uuid) -> Re
 }
 
 /// Resume a paused run.
-pub async fn resume(client: &impl GenericClient, who: &Principal, id: Uuid) -> Result<Run> {
+pub async fn resume(
+    client: &mut deadpool_postgres::ClientWrapper,
+    who: &Principal,
+    id: Uuid,
+) -> Result<Run> {
     change(
         client,
         who,
@@ -425,7 +443,11 @@ pub async fn resume(client: &impl GenericClient, who: &Principal, id: Uuid) -> R
 
 /// Cancel a run that has not finished: workers stop at their next write,
 /// and a worker settles it.
-pub async fn cancel(client: &impl GenericClient, who: &Principal, id: Uuid) -> Result<Run> {
+pub async fn cancel(
+    client: &mut deadpool_postgres::ClientWrapper,
+    who: &Principal,
+    id: Uuid,
+) -> Result<Run> {
     change(
         client,
         who,

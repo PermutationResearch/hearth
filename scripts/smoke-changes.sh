@@ -31,7 +31,7 @@ CONSOLE="$(cd "$(dirname "$0")/../web/console" && pwd)"
 
 WORK=$(mktemp -d)
 source "$(dirname "$0")/lib/e2e.sh"
-trap 'e2e_cleanup; sudo rm -rf "$WORK"' EXIT
+trap e2e_on_exit EXIT
 fails=0
 pass() { echo "PASS  $*"; }
 fail() { echo "FAIL  $*"; fails=$((fails + 1)); }
@@ -64,9 +64,7 @@ GIT='git -c user.name=t -c user.email=t@example.test'
 E2E_PIDS+=($!)
 
 # The host, with the NixOS image only.
-E2E_HOST_READY=1
-sudo truncate -s 8G "$E2E_HPOOL_FILE"
-sudo zpool create -f "$E2E_HPOOL" "$E2E_HPOOL_FILE"
+e2e_allocate_host
 sudo $E2E_HH image import nixos --os nixos --kernel "$KERNEL" --rootfs-ext4 "$EXT4" --size-gib 4 >/dev/null
 
 ALICE_ID=08a8684b-db88-4b73-90a9-3cd1661f5466

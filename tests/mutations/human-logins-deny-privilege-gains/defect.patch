@@ -1,0 +1,14 @@
+--- a/crates/hearth-host/src/host/accounts.rs
++++ b/crates/hearth-host/src/host/accounts.rs
+@@ -206,9 +206,9 @@
+ # Human sessions keep ordinary shell startup, after privilege gains are denied.
+ export SHELL={shell}
+ if [ "$#" -eq 0 ]; then
+-    exec {setpriv} --no-new-privs -- {shell} --login
++    exec {shell} --login
+ fi
+-exec {setpriv} --no-new-privs -- {shell} "$@"
++exec {shell} "$@"
+ "##
+     )
+ }

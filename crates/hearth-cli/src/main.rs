@@ -52,9 +52,10 @@ MACHINES (named <team>/<machine>)
   machine delete <team>/<name>
   machine share <team>/<name> <email> --role viewer|editor|owner
   machine unshare <team>/<name> <email>
-  machine accounts <team>/<name>        who has an account on it, and who has sudo
-  machine sudo <team>/<name> <login> on|off
-                                        owner only; takes effect at the machine's next start
+  machine accounts <team>/<name>        account status, including required re-provisioning
+  machine reprovision-accounts <team>/<name>
+                                        owner-only; requires a stopped machine; rewrites
+                                        unprivileged accounts and starts the guest
 
 PROVIDERS (availability on a machine, as the signed-in person)
   provider list <team>/<machine>
@@ -584,26 +585,15 @@ async fn machine(mut args: Vec<String>) -> Result<()> {
                 .request(reqwest::Method::GET, &format!("{this}/accounts"), None)
                 .await?
         }
-        "sudo" => {
-            let login = positional(&mut args, "login")?;
-            let sudo = match positional(&mut args, "on|off")?.as_str() {
-                "on" => true,
-                "off" => false,
-                other => return Err(format!("expected on or off, not {other:?}")),
-            };
+        "reprovision-accounts" => {
             done(&args)?;
             session
                 .request(
-                    reqwest::Method::PATCH,
-                    &format!("{this}/accounts/{}", seg(&login)),
-                    Some(json!({"sudo": sudo})),
+                    reqwest::Method::POST,
+                    &format!("{this}/accounts/reprovision"),
+                    None,
                 )
-                .await?;
-            outln!(
-                "{login} {} sudo on {team}/{name} from its next start",
-                if sudo { "gets" } else { "loses" }
-            );
-            return Ok(());
+                .await?
         }
         other => return Err(format!("unknown machine command {other:?}")),
     };

@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/tools.rs b/crates/hearth-control/src/tools.rs
+--- a/crates/hearth-control/src/tools.rs
++++ b/crates/hearth-control/src/tools.rs
+@@ -203,7 +203,7 @@
+ /// ran again. It runs again only when it was safe then and is safe now.
+ pub fn interrupted(recorded: Option<&str>, now: Option<Replay>, replayed: i64) -> Interrupted {
+     match (Replay::recorded(recorded), now) {
+-        (Replay::Safe, Some(Replay::Safe)) if replayed < MAX_REPLAYS => {
++        (_, Some(_)) if replayed < MAX_REPLAYS => {
+             Interrupted::RunAgain(replayed + 1)
+         }
+         (Replay::Safe, Some(Replay::Safe)) => Interrupted::GiveUp,

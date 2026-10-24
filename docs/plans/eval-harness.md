@@ -1,14 +1,16 @@
 # Trace-replay eval harness
 
-**Status:** phases 1 and 2 built 2026-10-21, phase 3 and the notes part of
-phase 4 built 2026-10-22 (evidence:
+**Status — Implemented components:** phases 1 and 2 built 2026-10-21;
+phase 3 and phase 4 notes/skill integration built 2026-10-22 (evidence:
 [phase 1](../verification/eval-phase1-2026-10-21/README.md),
 [phase 2](../verification/eval-phase2-2026-10-21/README.md),
-[phase 3](../verification/eval-phase3-2026-10-22/README.md)). Skills and
-outcome cases are plan.
+[phase 3](../verification/eval-phase3-2026-10-22/README.md),
+[skills as built](skills.md#as-built-phases-1-and-2-2026-10-22)).
+**Planned:** optional whole-task outcome cases, skill review and import/export.
+These component results are not production or real-provider effectiveness qualification.
 
-**Why.** Prompts, skills and notes change what the model does, and nothing in
-Hearth measures that today. Red proofs test code; they cannot tell whether a
+**Why.** Prompts, skills and notes change what the model does. Red proofs test
+code; they cannot tell whether a
 new sentence in the system prompt helps or hurts. This harness replays real
 decision points from thread journals under two configurations, a fixed
 baseline and a candidate, and gives a pass/fail verdict on the difference.
@@ -209,7 +211,9 @@ description and parameters.
    re-check in `.githooks/pre-push`.
 4. **Skills and notes,** as they are built. Notes were built 2026-10-22
    with phase 3: a configuration's `team_note`, and the gate on team notes.
-   Skills wait for [skills](skills.md).
+   Skill candidates, the load-then-grade follow-up in every arm, its budget
+   estimate and the publication gate are also implemented; see
+   [skills as built](skills.md#as-built-phases-1-and-2-2026-10-22).
 5. **Outcome cases, optional.** A whole task is run again on a clone of its
    machine, and its `verify` command is the grader. These are slower and less
    deterministic, and kept few.

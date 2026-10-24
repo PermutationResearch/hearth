@@ -87,16 +87,9 @@ impl<S: Sys> Host<S> {
 
     pub(super) fn ensure_jail_idle(&self, name: &str) -> Result<()> {
         if let LaunchMode::Jailed(config) = &self.launch {
-            let entry = config.entry(&self.cfg.firecracker, name)?;
-            match fs::symlink_metadata(entry) {
-                Ok(_) => {
-                    config.validate(&self.cfg.firecracker)?;
-                    self.sys
-                        .jail_quiescent(config, &self.cfg.firecracker, name)?;
-                }
-                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-                Err(err) => return Err(err.into()),
-            }
+            config.validate(&self.cfg.firecracker)?;
+            self.sys
+                .jail_quiescent(config, &self.cfg.firecracker, name)?;
         }
         Ok(())
     }

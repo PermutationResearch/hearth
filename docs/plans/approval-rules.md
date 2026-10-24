@@ -2,6 +2,12 @@
 
 **Status:** plan, 2026-10-22. Nothing is built.
 
+**Planned, not implemented.** The shell-classifier dependency below is retired:
+the current repair candidate holds every shell invocation in `ask` and removes
+`read_only.rs`. An argv prefix is not proof of an executable's effects. This
+plan must not restore implicit shell approvals or describe its proposed parser
+as an existing implementation.
+
 **Why.** The labs let people write their own rules on top of a mode:
 - Claude Code has `deny`, `ask` and `allow` rules, evaluated in that order;
 - Codex has `.rules` files with `forbidden`, `prompt` and `allow`, where
@@ -53,8 +59,8 @@ Every call is decided in this order. The first step that applies wins.
 4. **A matching `allow`** runs the call without waiting. It only changes
    anything in `ask`, since in `auto` an inside call runs anyway.
 5. **The mode decides:**
-   - in `ask`, a change waits, while a call that only reads (including a
-     `bash` command `read_only::command` accepts) runs;
+   - in `ask`, changing tools and every shell invocation wait; native read tools
+     run, with the existing task-graph exceptions;
    - in `auto`, an inside call runs.
 
 **Deny beats allow wherever both match**, as in both labs.
@@ -77,9 +83,9 @@ outrun a later deny.
 Commands are parsed in two ways, because allow and deny fail in opposite
 directions:
 
-- **Allow is strict.** It uses `read_only.rs`'s word-only parser: plain
-  words joined by `&&`, `||`, `;` and `|`.
-  - Each command in the chain must match an allow rule or be read-only;
+- **Allow parsing is not implemented.** The former `read_only.rs` parser was
+  removed. The original word-only parser proposal below is not a security proof.
+  - Each command in the chain would need an explicit allow rule;
     otherwise the chain goes to step 5.
   - A command the parser refuses is never allowed by a rule.
   - Claude Code works the same way: an allow rule must match every
@@ -197,7 +203,7 @@ directions:
   - allow:
     - every command in a chain must match;
     - a refused parse is never allowed;
-    - a read-only command plus an allowed one runs;
+    - an unmatched command in a chain remains held;
   - deny and ask find the words:
     - in a chain;
     - in `( … )`, `$( … )` and backticks;

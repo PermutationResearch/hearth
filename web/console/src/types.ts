@@ -118,14 +118,13 @@ export interface Template {
   hosts: { host: string; image: string; recorded_at: string }[];
 }
 
-/** One person's account on a machine (people log in as themselves; root only through sudo). */
+/** One person's unprivileged account on a machine. */
 export interface MachineAccount {
   email: string | null;
   display_name: string | null;
   login: string | null;
   uid: number | null;
-  sudo: boolean;
-  status: "active" | "next_start" | "locks_at_next_start" | "locked";
+  status: "active" | "next_start" | "locks_at_next_start" | "locked" | "reprovision_required";
 }
 
 export interface Grant {

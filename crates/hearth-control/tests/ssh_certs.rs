@@ -121,7 +121,8 @@ async fn an_editor_gets_a_five_minute_certificate_for_that_machine_only() {
 }
 
 #[tokio::test]
-async fn an_agent_certificate_forces_no_new_privs_and_a_persons_does_not() {
+async fn agent_certificates_force_the_agent_launcher_and_human_certificates_allow_interactive_dispatch()
+ {
     let w = World::new().await;
     let tmp = TempDir::new();
     w.control
@@ -140,17 +141,26 @@ async fn an_agent_certificate_forces_no_new_privs_and_a_persons_does_not() {
         .await
         .unwrap();
     let text = inspect_certificate(&tmp, &agent.certificate);
-    assert!(
-        text.contains(&format!(
-            "force-command {}",
-            hearth_control::sshca::AGENT_FORCE_COMMAND
-        )),
+    let critical = text.split_once("Critical Options:").unwrap().1;
+    let (critical, extensions) = critical.split_once("Extensions:").unwrap();
+    assert_eq!(
+        critical
+            .lines()
+            .filter(|line| line.trim_start().starts_with("force-command "))
+            .count(),
+        1,
         "{text}"
     );
-    assert!(text.contains("setpriv --no-new-privs"), "{text}");
+    // Inspect signed certificate semantics, not the source spelling of the
+    // launcher. In particular user-rc, PTY and forwarding must all be absent.
+    assert_eq!(
+        extensions.split_whitespace().collect::<Vec<_>>(),
+        ["(none)"],
+        "{text}"
+    );
 
-    // The same person's own certificate stays unrestricted: they keep sudo in
-    // their own sessions.
+    // Human certificates permit interactive sessions. The guest's fixed human
+    // dispatcher, not a certificate option, enforces no_new_privs for that lineage.
     let person = w
         .control
         .issue_ssh_certificate(&w.bob, "acme", "dev", &key)
@@ -158,6 +168,19 @@ async fn an_agent_certificate_forces_no_new_privs_and_a_persons_does_not() {
         .unwrap();
     let text = inspect_certificate(&tmp, &person.certificate);
     assert!(text.contains("Critical Options: (none)"), "{text}");
+    let extensions = text.split_once("Extensions:").unwrap().1;
+    assert!(
+        extensions
+            .split_whitespace()
+            .any(|extension| extension == "permit-pty"),
+        "{text}"
+    );
+    assert!(
+        extensions
+            .split_whitespace()
+            .any(|extension| extension == "permit-user-rc"),
+        "{text}"
+    );
     w.db.drop_db().await;
 }
 
@@ -240,10 +263,10 @@ async fn machines_and_their_clones_trust_the_ca_and_give_root_no_principal() {
     assert_eq!(create["cert_access"]["user_ca"], w.ca_public.as_str());
     // People's principals come with their accounts at every start; no
     // certificate logs in as root.
-    assert_eq!(create["cert_access"]["principals"], serde_json::json!([]));
+    assert!(create["cert_access"].get("principals").is_none());
     let clone = calls.iter().find(|c| c["op"] == "clone").unwrap();
     assert_eq!(clone["cert_access"]["user_ca"], w.ca_public.as_str());
-    assert_eq!(clone["cert_access"]["principals"], serde_json::json!([]));
+    assert!(clone["cert_access"].get("principals").is_none());
     assert_ne!(m.host_machine_name, copy.host_machine_name);
     w.db.drop_db().await;
 }

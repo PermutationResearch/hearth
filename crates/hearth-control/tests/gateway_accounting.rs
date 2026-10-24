@@ -52,6 +52,12 @@ async fn fixture_for_api(api: ModelApi) -> Fixture {
     .unwrap();
     c.execute("INSERT INTO hosts(id,name,ssh_user,ssh_address,ssh_port,ssh_host_key,region,arch) VALUES($1,'host','operator','localhost',22,'fixture','test','aarch64')",&[&host]).await.unwrap();
     c.execute("INSERT INTO machines(id,team_id,name,host_id,host_machine_name,image,vcpus,mem_mib,state) VALUES($1,$2,'dev',$3,'m-0123456789ab','ubuntu',1,512,'running')",&[&machine,&team,&host]).await.unwrap();
+    c.execute(
+        "INSERT INTO machine_grants(machine_id,user_id,role) VALUES($1,$2,'owner')",
+        &[&machine, &person],
+    )
+    .await
+    .unwrap();
     c.execute("INSERT INTO machine_accounts(machine_id,user_id,last_written_at) VALUES($1,$2,clock_timestamp())",&[&machine,&person]).await.unwrap();
     let registry = ProviderRegistry::synthetic_fixture_for_api(api);
     let binding = registry
@@ -220,6 +226,100 @@ fn usage(cost: i64) -> Usage {
         total_tokens: 30,
         cost_micros: Some(cost),
     }
+}
+
+#[tokio::test]
+async fn gateway_requires_an_explicit_execution_grant_for_every_team_role() {
+    for role in ["member", "admin", "owner"] {
+        let f = fixture().await;
+        let c = f.db.connect().await;
+        c.execute(
+            "UPDATE team_members SET role=$3 WHERE team_id=$1 AND user_id=$2",
+            &[&f.team, &f.person, &role],
+        )
+        .await
+        .unwrap();
+        // An existing session and installed account cannot replace a grant.
+        c.execute(
+            "DELETE FROM machine_grants WHERE machine_id=$1 AND user_id=$2",
+            &[&f.machine, &f.person],
+        )
+        .await
+        .unwrap();
+        assert!(
+            f.accounting
+                .authorize_scope(&f.lease, f.machine)
+                .await
+                .is_err(),
+            "{role} without a grant"
+        );
+        c.execute(
+            "INSERT INTO machine_grants(machine_id,user_id,role) VALUES($1,$2,'viewer')",
+            &[&f.machine, &f.person],
+        )
+        .await
+        .unwrap();
+        assert!(
+            f.accounting
+                .authorize_scope(&f.lease, f.machine)
+                .await
+                .is_err(),
+            "{role} with viewer"
+        );
+        c.execute(
+            "UPDATE machine_grants SET role='editor' WHERE machine_id=$1 AND user_id=$2",
+            &[&f.machine, &f.person],
+        )
+        .await
+        .unwrap();
+        let scope = f.scope().await;
+        c.execute(
+            "DELETE FROM machine_grants WHERE machine_id=$1 AND user_id=$2",
+            &[&f.machine, &f.person],
+        )
+        .await
+        .unwrap();
+        assert!(
+            f.accounting
+                .authorize_scope(&f.lease, f.machine)
+                .await
+                .is_err(),
+            "revoked {role}"
+        );
+        assert!(
+            f.accounting
+                .reserve(&scope, Uuid::new_v4(), 1, Duration::from_secs(30))
+                .await
+                .is_err()
+        );
+    }
+}
+
+#[tokio::test]
+async fn another_quarantined_account_blocks_existing_gateway_sessions_and_new_reservations() {
+    let f = fixture().await;
+    let scope = f.scope().await;
+    let c = f.db.connect().await;
+    let other = common::insert_user(&f.db.pool, "historical@test").await;
+    c.execute(
+        "INSERT INTO machine_accounts(machine_id,user_id,reprovision_required) VALUES($1,$2,true)",
+        &[&f.machine, &other],
+    )
+    .await
+    .unwrap();
+    assert!(
+        f.accounting
+            .authorize_scope(&f.lease, f.machine)
+            .await
+            .is_err()
+    );
+    assert!(f.accounting.revalidate_scope(&scope).await.is_err());
+    assert!(
+        f.accounting
+            .reserve(&scope, Uuid::new_v4(), 1, Duration::from_secs(30))
+            .await
+            .is_err()
+    );
 }
 
 #[tokio::test]
@@ -465,7 +565,7 @@ async fn unknown_usage_retains_estimate_without_fabricating_ledger_tokens_or_cos
 }
 
 #[tokio::test]
-async fn recovery_abandons_other_owner_once_and_never_refunds_late_evidence() {
+async fn recovery_fences_a_dead_owner_without_abandoning_a_live_owner() {
     let f = fixture().await;
     f.limits(100, 100).await;
     let scope = f.scope().await;
@@ -476,6 +576,43 @@ async fn recovery_abandons_other_owner_once_and_never_refunds_late_evidence() {
         "current live attempts remain pending"
     );
     let replacement = GatewayAccounting::new(f.db.pool.clone(), "replacement").unwrap();
+    assert_eq!(
+        replacement.recover().await.unwrap(),
+        0,
+        "another live owner is not dead"
+    );
+    let owner: String =
+        f.db.connect()
+            .await
+            .query_one(
+                "SELECT owner FROM gateway_reservations WHERE id=$1",
+                &[&r.id()],
+            )
+            .await
+            .unwrap()
+            .get(0);
+    // Terminate only the dedicated connection that owns this fixture's
+    // advisory lock; the accounting object must not reconnect and resume it.
+    let terminated: bool =
+        f.db.connect()
+            .await
+            .query_one(
+                "SELECT pg_terminate_backend(l.pid) FROM pg_locks l
+         WHERE l.locktype='advisory' AND l.granted AND l.objsubid=1
+           AND l.classid=((hashtextextended($1,484541525448)>>32)&4294967295)::oid
+           AND l.objid=(hashtextextended($1,484541525448)&4294967295)::oid",
+                &[&owner],
+            )
+            .await
+            .unwrap()
+            .get(0);
+    assert!(terminated);
+    assert!(
+        f.accounting
+            .reserve(&scope, Uuid::new_v4(), 1, Duration::from_secs(30))
+            .await
+            .is_err()
+    );
     assert_eq!(replacement.recover().await.unwrap(), 1);
     assert_eq!(replacement.recover().await.unwrap(), 0);
     assert!(

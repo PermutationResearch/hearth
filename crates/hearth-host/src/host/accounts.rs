@@ -1,8 +1,8 @@
 //! People's accounts in a stopped guest's disk (slice 3, K-D1 B).
 //!
 //! The control plane sends, with every start, the people who may currently
-//! reach the machine: a login name, a uid, and whether the machine's owner
-//! granted them sudo. Before the VM boots, this writes into the mounted disk:
+//! reach the machine: a login name and a uid. Before the VM boots, this writes
+//! into the mounted disk:
 //!
 //! - `/etc/passwd`, `/etc/group`, `/etc/shadow` (and `/etc/gshadow` if the
 //!   guest has one): one account and one same-named group per person, marked
@@ -10,16 +10,19 @@
 //!   their five-minute certificate only. A NixOS disk that has never booted
 //!   has none of these yet; they are created, and NixOS adds its own users at
 //!   first activation.
+//!   Managed names are removed from supplementary groups and group admins.
+//! - `/etc/hearth/login-shell`: root-owned passwd-shell dispatcher. Every
+//!   session enters no_new_privs before actual Bash or user startup; agents
+//!   also receive a clean environment. Human Bash startup remains unchanged.
 //! - `/home/<name>`, created once (mode 0700, owned by the person). An
 //!   existing home is never changed.
 //! - `/etc/ssh/hearth_principals/<name>`: the one certificate principal,
 //!   `<machine>.<name>`, that logs in as this account. Root's principals file
 //!   is removed: no certificate logs in as root.
-//! - `/etc/sudoers.d/hearth`: `NOPASSWD` sudo for the people the machine's
-//!   owner granted it, and nobody else.
-//! - `/etc/ssh/sshd_config.d/00-hearth-keys.conf`: key logins read root's
-//!   file only, so a key added to a home's `~/.ssh/authorized_keys` cannot
-//!   bypass certificates (NixOS guests set the same in `guest.nix`).
+//! - `/etc/sudoers.d/hearth`: removed, including legacy grants.
+//! - `/root/.ssh/authorized_keys`: only the host's fixed poweroff command.
+//! - `/etc/ssh/sshd_config.d/00-hearth-keys.conf`: root accepts forced commands
+//!   only; personal key files cannot bypass certificates.
 //!
 //! An account Hearth made earlier for someone no longer on the list is
 //! locked (no shell, expired, no principals file, no sudo); its home stays.
@@ -51,6 +54,12 @@ pub const MARKER: &str = "hearth-managed";
 pub const MIN_UID: u32 = 2000;
 pub const MAX_UID: u32 = 59_999;
 pub const MAX_ACCOUNTS: usize = 256;
+
+/// sshd must enter this dispatcher before any person-controlled shell startup.
+pub const LOGIN_SHELL: &str = "/etc/hearth/login-shell";
+
+/// Receipt contract: the fixed helper completed the unprivileged rewrite.
+pub const POLICY: &str = "unprivileged-v1";
 
 /// Names a guest image may already use for its own purposes.
 pub const RESERVED: &[&str] = &[
@@ -101,14 +110,14 @@ pub const RESERVED: &[&str] = &[
 pub struct Account {
     pub name: String,
     pub uid: u32,
-    #[serde(default)]
-    pub sudo: bool,
 }
 
 /// What a start wrote.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Applied {
+    /// Required policy implemented by the completed account rewrite.
+    pub policy: String,
     /// Accounts that may log in, in name order.
     pub active: Vec<String>,
     /// Accounts Hearth made earlier that are now locked, in name order.
@@ -140,12 +149,68 @@ impl GuestOs {
         }
     }
 
+    fn setpriv(self) -> &'static str {
+        match self {
+            GuestOs::Ubuntu => "/usr/bin/setpriv",
+            GuestOs::NixOs => "/run/current-system/sw/bin/setpriv",
+        }
+    }
+
+    fn systemctl(self) -> &'static str {
+        match self {
+            GuestOs::Ubuntu => "/usr/bin/systemctl",
+            GuestOs::NixOs => "/run/current-system/sw/bin/systemctl",
+        }
+    }
+
+    fn env(self) -> &'static str {
+        match self {
+            GuestOs::Ubuntu => "/usr/bin/env",
+            GuestOs::NixOs => "/run/current-system/sw/bin/env",
+        }
+    }
+
+    fn path(self) -> &'static str {
+        match self {
+            GuestOs::Ubuntu => "/usr/local/bin:/usr/bin:/bin",
+            GuestOs::NixOs => "/run/current-system/sw/bin:/usr/bin:/bin",
+        }
+    }
+
     fn nologin(self) -> &'static str {
         match self {
             GuestOs::Ubuntu => "/usr/sbin/nologin",
             GuestOs::NixOs => "/run/current-system/sw/bin/nologin",
         }
     }
+}
+
+/// `-p` prevents Bash from importing functions or reading BASH_ENV before the
+/// dispatcher can apply no_new_privs. SHELL names the actual Bash, not this file.
+fn login_dispatcher(os: GuestOs) -> String {
+    let shell = os.shell();
+    let setpriv = os.setpriv();
+    let env = os.env();
+    let path = os.path();
+    format!(
+        r##"#!{shell} -p
+# Written by hearth-host. No person-controlled startup before admission.
+if [ "${{SSH_ORIGINAL_COMMAND+x}}" = x ] || [[ "${{2-}}" = '# hearth-agent'* ]]; then
+    [ -n "${{SSH_ORIGINAL_COMMAND-}}" ] || exit 126
+    exec {setpriv} --no-new-privs -- {env} -i \
+        HOME="$HOME" USER="$USER" LOGNAME="$LOGNAME" \
+        SHELL={shell} PATH={path} \
+        {shell} --noprofile --norc -c "$SSH_ORIGINAL_COMMAND"
+    exit 126
+fi
+# Human sessions keep ordinary shell startup, after privilege gains are denied.
+export SHELL={shell}
+if [ "$#" -eq 0 ]; then
+    exec {setpriv} --no-new-privs -- {shell} --login
+fi
+exec {setpriv} --no-new-privs -- {shell} "$@"
+"##
+    )
 }
 
 /// The one certificate principal that logs in as `name` on `machine`. The
@@ -205,9 +270,11 @@ pub fn apply(
     machine: &str,
     os: GuestOs,
     accounts: &[Account],
+    operator: &str,
     chown: Chown,
 ) -> Result<Applied> {
     validate(accounts)?;
+    crate::cert::validate_public_key(operator)?;
     let etc = real_dir(root, "etc")?;
     let desired: BTreeMap<&str, &Account> = accounts.iter().map(|a| (a.name.as_str(), a)).collect();
     let by_uid: BTreeMap<u32, &str> = accounts.iter().map(|a| (a.uid, a.name.as_str())).collect();
@@ -281,6 +348,24 @@ pub fn apply(
         .cloned()
         .collect();
 
+    // Repair dispatcher ancestors without following links. Publish the owned
+    // executable before pointing passwd at it; the guest is stopped throughout.
+    let dispatcher_dir = real_dir(root, "etc/hearth")?;
+    for directory in [root, etc.as_path(), dispatcher_dir.as_path()] {
+        chown(directory, 0, 0)?;
+        fs::set_permissions(directory, fs::Permissions::from_mode(0o755))?;
+    }
+    super::replace_file_before_commit(
+        &dispatcher_dir.join("login-shell"),
+        &login_dispatcher(os),
+        0o755,
+        |temporary| chown(temporary, 0, 0),
+    )?;
+    let managed: BTreeSet<String> = managed
+        .into_iter()
+        .chain(accounts.iter().map(|account| account.name.clone()))
+        .collect();
+
     let mut rows: Vec<Vec<String>> = Vec::new();
     for row in &passwd.rows {
         if desired.contains_key(field(row, 0)) {
@@ -300,7 +385,7 @@ pub fn apply(
             a.uid.to_string(),
             MARKER.into(),
             format!("/home/{}", a.name),
-            os.shell().into(),
+            LOGIN_SHELL.into(),
         ]);
     }
     passwd.write(&rows, chown)?;
@@ -308,13 +393,20 @@ pub fn apply(
     if let Some(group) = &group {
         let mut rows = group.without(&desired);
         for a in accounts {
+            let members = group
+                .rows
+                .iter()
+                .find(|row| field(row, 0) == a.name)
+                .map(|row| field(row, 3))
+                .unwrap_or("");
             rows.push(vec![
                 a.name.clone(),
                 "x".into(),
                 a.uid.to_string(),
-                String::new(),
+                members.to_string(),
             ]);
         }
+        remove_members(&mut rows, &[3], &managed);
         group.write(&rows, chown)?;
     }
 
@@ -337,13 +429,15 @@ pub fn apply(
     if let Some(gshadow) = &gshadow {
         let mut rows = gshadow.without(&desired);
         for a in accounts {
+            let existing = gshadow.rows.iter().find(|row| field(row, 0) == a.name);
             rows.push(vec![
                 a.name.clone(),
                 "!".into(),
-                String::new(),
-                String::new(),
+                existing.map(|row| field(row, 2)).unwrap_or("").to_string(),
+                existing.map(|row| field(row, 3)).unwrap_or("").to_string(),
             ]);
         }
+        remove_members(&mut rows, &[2, 3], &managed);
         gshadow.write(&rows, chown)?;
     }
 
@@ -369,36 +463,57 @@ pub fn apply(
         )?;
     }
 
-    replace_file(
-        &real_dir(root, "etc/ssh/sshd_config.d")?.join(super::SSHD_KEYS_DROPIN_NAME),
-        super::SSHD_KEYS_DROPIN,
-        0o644,
-    )?;
+    write_shutdown_access(root, os, operator, chown)?;
 
-    let sudoers = real_dir(root, "etc/sudoers.d")?.join("hearth");
-    let lines: String = accounts
-        .iter()
-        .filter(|a| a.sudo)
-        .map(|a| format!("{} ALL=(ALL:ALL) NOPASSWD: ALL\n", a.name))
-        .collect();
-    if lines.is_empty() {
-        remove_entry(&sudoers)?;
-    } else {
-        replace_file(
-            &sudoers,
-            &format!(
-                "# Written by hearth-host at start: sudo granted by the machine's owner.\n{lines}"
-            ),
-            0o440,
-        )?;
-        chown(&sudoers, 0, 0)?;
-    }
+    let sudoers_dir = real_dir(root, "etc/sudoers.d")?;
+    remove_entry(&sudoers_dir.join("hearth"))?;
+    fs::File::open(&sudoers_dir)?.sync_all()?;
 
     Ok(Applied {
+        policy: POLICY.into(),
         active: desired.keys().map(|s| s.to_string()).collect(),
         locked,
         homes_created,
     })
+}
+
+/// The only root login: a host key forced to the image's pinned poweroff binary.
+pub(crate) fn write_shutdown_access(
+    root: &Path,
+    os: GuestOs,
+    operator: &str,
+    chown: Chown,
+) -> Result<()> {
+    for relative in [
+        "etc/ssh",
+        "etc/ssh/hearth_principals",
+        "etc/ssh/sshd_config.d",
+    ] {
+        let directory = real_dir(root, relative)?;
+        chown(&directory, 0, 0)?;
+        fs::set_permissions(&directory, fs::Permissions::from_mode(0o755))?;
+    }
+    let root_home = real_dir(root, "root")?;
+    let root_ssh = real_dir(root, "root/.ssh")?;
+    for directory in [&root_home, &root_ssh] {
+        chown(directory, 0, 0)?;
+        fs::set_permissions(directory, fs::Permissions::from_mode(0o700))?;
+    }
+    super::replace_file_before_commit(
+        &root_ssh.join("authorized_keys"),
+        &format!(
+            "restrict,command=\"{} poweroff\" {}\n",
+            os.systemctl(),
+            operator.trim()
+        ),
+        0o600,
+        |temporary| chown(temporary, 0, 0),
+    )?;
+    replace_file(
+        &real_dir(root, "etc/ssh/sshd_config.d")?.join(super::SSHD_KEYS_DROPIN_NAME),
+        super::SSHD_KEYS_DROPIN,
+        0o644,
+    )
 }
 
 /// Publish only a fully prepared home. A crash may leave a staging directory,
@@ -442,6 +557,27 @@ fn create_home(parent: &Path, account: &Account, chown: Chown) -> Result<bool> {
         let _ = fs::remove_dir(&temporary);
     }
     prepared
+}
+
+/// Strip managed members and group administrators, preserving unrelated users.
+fn remove_members(rows: &mut [Vec<String>], fields: &[usize], managed: &BTreeSet<String>) {
+    for row in rows {
+        for &index in fields {
+            if let Some(members) = row.get_mut(index) {
+                if !members.split(',').any(|name| managed.contains(name)) {
+                    continue;
+                }
+                let mut retained = String::with_capacity(members.len());
+                for name in members.split(',').filter(|name| !managed.contains(*name)) {
+                    if !retained.is_empty() {
+                        retained.push(',');
+                    }
+                    retained.push_str(name);
+                }
+                *members = retained;
+            }
+        }
+    }
 }
 
 fn field(row: &[String], i: usize) -> &str {

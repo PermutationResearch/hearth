@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Requires an explicitly prepared Linux checkout; never starts or syncs a VM.
+set -uo pipefail
+[ "$(uname -s)" = Linux ] || { echo "check: Linux required" >&2; exit 3; }
+# Otherwise removing the guard could inherit the very flag being tested.
+while read -r key value; do
+  if [ "$key" = NoNewPrivs: ] && [ "$value" != 0 ]; then
+    echo "check: parent already has no_new_privs; cannot prove guard removal" >&2
+    exit 3
+  fi
+done < /proc/self/status
+out=$(cargo test --locked --offline -p hearth-host --test accounts -- --exact dispatcher_denies_privilege_gains_before_agent_and_human_startup --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

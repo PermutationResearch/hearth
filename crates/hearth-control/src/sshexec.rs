@@ -8,6 +8,8 @@
 //! whose id it reports on its first stderr line. A timeout or a cancel kills
 //! that group through a second channel authenticated before certificate expiry.
 //! Failed cleanup is reported as uncertain.
+//! Group cleanup does not join descendants that changed sessions. Ticket-bound
+//! guest operations retain durable machine protection until qualified stop.
 
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -79,9 +81,15 @@ impl Output {
 #[derive(Clone, Debug)]
 pub struct AgentKey {
     key: PathBuf,
+    activity: Option<crate::service::GuestActivity>,
 }
 
 impl AgentKey {
+    pub(crate) fn with_activity(mut self, activity: crate::service::GuestActivity) -> Self {
+        self.activity = Some(activity);
+        self
+    }
+
     pub fn ensure(path: &Path) -> Result<AgentKey> {
         if !path.exists() {
             if let Some(dir) = path.parent() {
@@ -104,6 +112,7 @@ impl AgentKey {
         }
         Ok(AgentKey {
             key: path.to_path_buf(),
+            activity: None,
         })
     }
 
@@ -132,6 +141,12 @@ impl AgentKey {
             });
         }
         let scratch = Scratch::new(target)?;
+        // A process-group exit cannot join descendants that changed sessions.
+        // Keep this operation's durable hold even on a normal exit or confirmed
+        // PGID cleanup; only a qualified whole-machine stop can release it.
+        if let Some(activity) = &self.activity {
+            activity.begin().await?;
+        }
         // Authenticate cleanup while the certificate is valid. OpenSSH checks
         // expiry at login; this bounded, owned channel remains usable later.
         let mut cleanup = self

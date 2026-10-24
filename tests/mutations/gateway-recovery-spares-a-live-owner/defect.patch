@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/gateway_accounting.rs b/crates/hearth-control/src/gateway_accounting.rs
+--- a/crates/hearth-control/src/gateway_accounting.rs
++++ b/crates/hearth-control/src/gateway_accounting.rs
+@@ -472,7 +472,7 @@
+         let rows=tx.query("SELECT r.id,r.model_call_id,r.reserved_micros FROM gateway_reservations r
+             LEFT JOIN gateway_finalizations f ON f.reservation_id=r.id WHERE f.reservation_id IS NULL
+               AND (r.last_activity_at+make_interval(secs=>r.idle_timeout_secs)<=clock_timestamp()
+-                   OR (r.owner<>$1 AND pg_try_advisory_xact_lock(hashtextextended(r.owner, 484541525448))))
++                   OR r.owner<>$1)
+             ORDER BY r.id LIMIT 1000 FOR UPDATE OF r SKIP LOCKED",&[&self.owner]).await?;
+         for r in &rows {
+             let id: Uuid = r.get(0);

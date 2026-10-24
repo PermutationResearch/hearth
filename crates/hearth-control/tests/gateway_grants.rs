@@ -48,6 +48,12 @@ async fn fixture() -> Fixture {
     .unwrap();
     c.execute("INSERT INTO hosts(id,name,ssh_user,ssh_address,ssh_port,ssh_host_key,region,arch) VALUES($1,'host','operator','localhost',22,'fixture-key','test','aarch64')",&[&host]).await.unwrap();
     c.execute("INSERT INTO machines(id,team_id,name,host_id,host_machine_name,image,vcpus,mem_mib,state) VALUES($1,$2,'dev',$3,'m-0123456789ab','ubuntu',1,512,'running')",&[&machine,&team,&host]).await.unwrap();
+    c.execute(
+        "INSERT INTO machine_grants(machine_id,user_id,role) VALUES($1,$2,'owner')",
+        &[&machine, &person],
+    )
+    .await
+    .unwrap();
     c.execute("INSERT INTO machine_accounts(machine_id,user_id,last_written_at) VALUES($1,$2,clock_timestamp())",&[&machine,&person]).await.unwrap();
     let registry = ProviderRegistry::synthetic_fixture();
     let binding = registry

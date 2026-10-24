@@ -8,7 +8,7 @@ use common::{TempDir, create, host_with_image};
 use hearth_host::host::{Host, HostConfig, Resize, StopOutcome};
 use hearth_host::jail::JailConfig;
 use hearth_host::model::Power;
-use hearth_host::sys::FakeSys;
+use hearth_host::sys::{FakeSys, Sys};
 
 fn config(tmp: &TempDir) -> HostConfig {
     HostConfig {
@@ -149,6 +149,8 @@ fn failed_jailed_exec_has_no_direct_fallback_and_cleans_owned_staging() {
             .unwrap()
             .exists()
     );
+    assert!(host.start("alpha").is_err());
+    host.reconcile_launch("alpha").unwrap();
     host.start("alpha").unwrap();
 }
 
@@ -276,4 +278,89 @@ fn a_jailed_machine_has_its_vsock_socket_inside_its_jail_root() {
         host.vsock_socket("alpha").unwrap(),
         entry.join("root").join(inside.strip_prefix("/").unwrap())
     );
+}
+
+#[test]
+fn interrupted_launch_reconciles_only_after_every_writer_is_quiescent() {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    for step in ["launch-intent", "launch-network-ready", "launch-spawned"] {
+        let tmp = TempDir::new();
+        let host = setup(&tmp);
+        host.sys().crash_at(step);
+        assert!(catch_unwind(AssertUnwindSafe(|| host.start("alpha"))).is_err());
+        let marker = host.layout().machine_dir("alpha").join("launch-incomplete");
+        assert!(marker.exists());
+        assert!(host.start("alpha").is_err());
+        if step == "launch-spawned" {
+            assert!(host.reconcile_launch("alpha").is_err());
+            assert!(marker.exists(), "a live writer keeps launch intent");
+            host.sys().kill_process(1001);
+        }
+        host.reconcile_launch("alpha").unwrap();
+        assert!(!marker.exists());
+        assert!(!host.show("alpha").unwrap().is_running());
+        assert!(host.start("alpha").unwrap().is_running());
+    }
+}
+
+#[test]
+fn launch_reconcile_refuses_mount_cgroup_network_and_duplicate_writer_uncertainty() {
+    for obstruction in ["mount", "cgroup", "network", "duplicate"] {
+        let tmp = TempDir::new();
+        let host = setup(&tmp);
+        let marker = host.layout().machine_dir("alpha").join("launch-incomplete");
+        fs::write(&marker, b"interrupted launch\n").unwrap();
+        match obstruction {
+            "mount" => host
+                .sys()
+                .set_output("findmnt --noheadings --output TARGET --source", "/active\n"),
+            "cgroup" => host
+                .sys()
+                .fail_next("jail-quiescent", "populated cgroup", 1),
+            "network" => host
+                .sys()
+                .fail_next("ip -j link show", "cannot inventory network", 1),
+            "duplicate" => {
+                for _ in 0..2 {
+                    host.sys()
+                        .spawn_firecracker(
+                            &PathBuf::from("firecracker"),
+                            &host.layout().api_socket("alpha"),
+                            &host.layout().vm_config("alpha"),
+                            &host.layout().serial_log("alpha"),
+                        )
+                        .unwrap();
+                }
+            }
+            _ => unreachable!(),
+        }
+        assert!(host.reconcile_launch("alpha").is_err(), "{obstruction}");
+        assert!(marker.exists());
+        assert!(host.start("alpha").is_err());
+    }
+}
+
+#[test]
+fn rpc_can_reconcile_a_quiescent_interrupted_launch_after_reboot() {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    let tmp = TempDir::new();
+    let host = setup(&tmp);
+    host.sys().crash_at("launch-spawned");
+    assert!(catch_unwind(AssertUnwindSafe(|| host.start("alpha"))).is_err());
+    host.sys().kill_process(1001);
+    host.sys().simulate_reboot();
+    let reply: serde_json::Value = serde_json::from_str(&hearth_host::rpc::handle_json(
+        &host,
+        r#"{"op":"reconcile_launch","name":"alpha"}"#,
+    ))
+    .unwrap();
+    assert_eq!(reply["ok"], true);
+    assert!(
+        !host
+            .layout()
+            .machine_dir("alpha")
+            .join("launch-incomplete")
+            .exists()
+    );
+    assert!(host.start("alpha").unwrap().is_running());
 }

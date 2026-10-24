@@ -184,6 +184,7 @@ impl Threads {
                     "native gateway credential has no valid bounded lifetime".into(),
                 ));
             }
+            machine.ticket.require_activity().await?;
             store.renew(&lease).await?;
             let document = launch_document(thread, &binding, &model.config.model, &token);
             let signed = signed_lease(&binding, &services.issuer, 1)?;
@@ -306,6 +307,8 @@ impl Threads {
             Ok(receipt) => store.record_cleanup(&receipt).await,
             Err(error) => Err(error),
         };
+        // Transport lifetime is not cleanup authority: unresolved durable
+        // provider sessions keep every idle sweeper away even after close.
         machine.ticket.close().await;
         recorded?;
         self.native_recovered_ending(
@@ -436,6 +439,8 @@ impl Threads {
                 Err(error)
             }
         };
+        // Failure leaves the session active/cleanup_uncertain. Closing its
+        // local ticket cannot release that database-backed machine hold.
         cleanup?;
         ingress?;
         local?;
@@ -650,6 +655,8 @@ impl Attempt<'_> {
         if let Some(ending) = self.threads.native_gate(self.thread, cancelled).await? {
             return Ok(Some(ending));
         }
+        // Do not issue a new root lease after losing the machine hold.
+        self.machine.ticket.require_activity().await?;
         self.store.renew(self.lease).await?;
         if self.renewed.elapsed() >= Duration::from_secs(10) {
             self.sequence = self

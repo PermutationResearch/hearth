@@ -1,10 +1,11 @@
 //! What a thread changed in its repository (T-D14), and the worktrees
 //! subagents work in (T-D7). A snapshot is a fixed, read-only git script run
-//! in the thread's working directory and stored in the journal as
+//! in a config-free metadata view of the thread's repository and stored as
 //! `changes.snapshot`: at the end of every run that used the machine (as the
 //! thread's starter), or when an editor asks for one (as that editor).
 //! Viewers read snapshots from the journal, so looking never opens SSH on
 //! their behalf or wakes a stopped machine.
+//! Submodule commit pointers are included; nested worktrees are not inspected.
 
 use super::*;
 use crate::sshexec::quote;
@@ -18,26 +19,62 @@ pub(crate) const DIFF_BYTES: usize = 200_000;
 const STATUS_LINES: usize = 500;
 const COMMITS: usize = 50;
 /// Tools whose calls mean a run used the machine.
-const MACHINE_TOOLS: [&str; 4] = ["bash", "read_file", "write_file", "edit_file"];
+const MACHINE_TOOLS: [&str; 7] = [
+    "bash",
+    "read_file",
+    "write_file",
+    "edit_file",
+    "lsp_find",
+    "lsp_rename",
+    "debug",
+];
 
 /// Prints the snapshot as sections, each after a line `\x1e<name>`; the diff
 /// comes last. `WD` and `BASE` (empty when none) are set before it.
 const SNAPSHOT: &str = r#"
-export GIT_OPTIONAL_LOCKS=0 GIT_PAGER=cat
+export GIT_OPTIONAL_LOCKS=0 GIT_PAGER=cat GIT_CONFIG_NOSYSTEM=1
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 cd -- "$WD" 2>/dev/null || { printf '\036error\nno directory %s\n' "$WD"; exit 0; }
 top=$(git rev-parse --show-toplevel 2>/dev/null) || { printf '\036norepo\n'; exit 0; }
+# A read-only snapshot must not start fsmonitor, clean filters, textconv,
+# signing programs or nested worktree scans from repository configuration.
+# Read through a private metadata view with no inherited repository config.
+failed() { printf 'could not safely read repository metadata\n' >&2; exit 1; }
+dir=$(git rev-parse --absolute-git-dir) || failed
+common=$(git rev-parse --path-format=absolute --git-common-dir) || failed
+index=$(git rev-parse --path-format=absolute --git-path index) || failed
+format=$(git rev-parse --show-object-format) || failed
+case "$format" in sha1|sha256) ;; *) failed ;; esac
 [ -n "$BASE" ] || BASE=$(git rev-parse --verify -q '@{upstream}' 2>/dev/null || true)
+view=$(mktemp -d) || failed
+trap 'rm -rf -- "$view"' EXIT
+git --git-dir="$view" init --bare --template= --object-format="$format" >/dev/null 2>&1 || failed
+rm -rf -- "$view/objects" "$view/refs" || failed
+ln -s -- "$common/objects" "$view/objects" || failed
+ln -s -- "$common/refs" "$view/refs" || failed
+cp -- "$dir/HEAD" "$view/HEAD" || failed
+for file in packed-refs shallow; do
+  if [ -f "$common/$file" ]; then cp -- "$common/$file" "$view/$file" || failed; fi
+done
+if [ -f "$index" ]; then cp -- "$index" "$view/index" || failed; fi
+for file in "$dir"/sharedindex.*; do
+  if [ -f "$file" ]; then cp -- "$file" "$view/" || failed; fi
+done
+export GIT_DIR="$view" GIT_WORK_TREE="$top"
+git() { command git --no-replace-objects -c core.bare=false -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.attributesFile=/dev/null "$@"; }
 printf '\036top\n%s\n' "$top"
 printf '\036branch\n%s\n' "$(git rev-parse --abbrev-ref HEAD 2>/dev/null)"
 printf '\036head\n%s\n' "$(git rev-parse HEAD 2>/dev/null)"
 printf '\036base\n%s\n' "$BASE"
 printf '\036commits\n'
-[ -n "$BASE" ] && git log --no-color --format='%H %s' -n COMMITS "$BASE..HEAD" 2>/dev/null
+[ -n "$BASE" ] && git log --no-color --no-show-signature --format='%H %s' -n COMMITS "$BASE..HEAD" 2>/dev/null
 printf '\036status\n'
-git status --porcelain=v1 2>/dev/null | head -n STATUS_LINES
+git status --porcelain=v1 --ignore-submodules=dirty 2>/dev/null | head -n STATUS_LINES
+case "${PIPESTATUS[0]}" in 0|141) ;; *) failed ;; esac
 printf '\036diff\n'
-if [ -n "$BASE" ]; then git diff --no-color --no-ext-diff "$BASE" 2>/dev/null
-else git diff --no-color --no-ext-diff HEAD 2>/dev/null; fi | head -c DIFF_PLUS_ONE
+if [ -n "$BASE" ]; then git diff --no-color --no-ext-diff --no-textconv --ignore-submodules=dirty "$BASE" 2>/dev/null
+else git diff --no-color --no-ext-diff --no-textconv --ignore-submodules=dirty HEAD 2>/dev/null; fi | head -c DIFF_PLUS_ONE
+case "${PIPESTATUS[0]}" in 0|141) ;; *) failed ;; esac
 "#;
 
 /// Removes a worktree with git, so the repository forgets it too. `REPO`,
@@ -173,7 +210,7 @@ impl Threads {
             .await;
         session.close().await;
         let output = ran?;
-        if output.ssh_failed() || output.timed_out {
+        if output.status != Some(0) || output.timed_out || output.cancelled {
             return Err(Error::Host(format!(
                 "could not read the changes: {}",
                 tools::cut(String::from_utf8_lossy(&output.stderr).trim(), 500)
@@ -461,6 +498,7 @@ pub(super) fn parse_snapshot(stdout: &[u8]) -> Value {
     }
     json!({
         "repo": true,
+        "submodule_worktrees": "not_inspected",
         "top": one("top"),
         "branch": one("branch"),
         "head": one("head"),

@@ -69,8 +69,10 @@ async fn publish(w: &World) -> (Uuid, Uuid) {
     install(&mut client, &RuleSet::embedded().unwrap())
         .await
         .unwrap();
-    let draft = profiles::create_default(&client, &ADMIN).await.unwrap();
-    profiles::publish(&client, &ADMIN, draft.id).await.unwrap();
+    let draft = profiles::create_default(&mut client, &ADMIN).await.unwrap();
+    profiles::publish(&mut client, &ADMIN, draft.id)
+        .await
+        .unwrap();
     let run: Uuid = client
         .query_one(
             "SELECT id FROM redaction_runs WHERE profile_id = $1",
@@ -355,8 +357,8 @@ async fn a_pause_stops_a_batch_already_claimed_and_a_resume_finishes_it() {
     let a = runner(&w, "a");
     a.start_queued().await.unwrap();
     let claim = a.claim().await.unwrap().expect("a shard");
-    let client = w.h.db.connect().await;
-    runs::pause(&client, &ADMIN, run).await.unwrap();
+    let mut client = w.h.db.connect().await;
+    runs::pause(&mut client, &ADMIN, run).await.unwrap();
 
     assert_eq!(a.work(&claim).await.unwrap(), Worked::Fenced(run));
     assert_eq!(each_item_once(&w).await, 0, "nothing was written");
@@ -369,10 +371,10 @@ async fn a_pause_stops_a_batch_already_claimed_and_a_resume_finishes_it() {
 
     // A claim taken before a pause stays fenced after the resume: the run is
     // running again, but at a later generation.
-    runs::resume(&client, &ADMIN, run).await.unwrap();
+    runs::resume(&mut client, &ADMIN, run).await.unwrap();
     let stale = a.claim().await.unwrap().expect("a shard");
-    runs::pause(&client, &ADMIN, run).await.unwrap();
-    runs::resume(&client, &ADMIN, run).await.unwrap();
+    runs::pause(&mut client, &ADMIN, run).await.unwrap();
+    runs::resume(&mut client, &ADMIN, run).await.unwrap();
     assert_eq!(a.work(&stale).await.unwrap(), Worked::Fenced(run));
     assert_eq!(each_item_once(&w).await, 0, "nothing was written");
 
@@ -408,8 +410,10 @@ async fn a_retired_profile_stops_its_run() {
     let written = each_item_once(&w).await;
     assert!(written > 0);
     let other = a.claim().await.unwrap().expect("a shard");
-    let client = w.h.db.connect().await;
-    profiles::retire(&client, &ADMIN, profile).await.unwrap();
+    let mut client = w.h.db.connect().await;
+    profiles::retire(&mut client, &ADMIN, profile)
+        .await
+        .unwrap();
 
     // The worker still holds the profile as published; the fence refuses.
     assert_eq!(a.work(&other).await.unwrap(), Worked::Fenced(run));
@@ -441,8 +445,8 @@ async fn a_cancelled_run_stops_and_is_settled() {
     let a = runner(&w, "a");
     a.start_queued().await.unwrap();
     let claim = a.claim().await.unwrap().expect("a shard");
-    let client = w.h.db.connect().await;
-    runs::cancel(&client, &ADMIN, run).await.unwrap();
+    let mut client = w.h.db.connect().await;
+    runs::cancel(&mut client, &ADMIN, run).await.unwrap();
     assert_eq!(a.work(&claim).await.unwrap(), Worked::Fenced(run));
     a.drain_for_tests().await.unwrap();
     let detail = runs::detail(&client, &ADMIN, run).await.unwrap();
@@ -527,7 +531,7 @@ async fn a_busy_thread_is_deferred_and_swept_once_idle() {
 async fn runs_move_only_as_the_plan_says_and_only_for_an_admin() {
     let w = world(vec![], LEASE).await;
     let (profile, run) = publish(&w).await;
-    let client = w.h.db.connect().await;
+    let mut client = w.h.db.connect().await;
     let member = Principal::User {
         id: Uuid::new_v4(),
         instance_admin: false,
@@ -537,29 +541,29 @@ async fn runs_move_only_as_the_plan_says_and_only_for_an_admin() {
         Err(Error::Denied(_))
     ));
     assert!(matches!(
-        runs::pause(&client, &member, run).await,
+        runs::pause(&mut client, &member, run).await,
         Err(Error::Denied(_))
     ));
 
     // One unfinished run per profile.
     assert!(matches!(
-        runs::start(&client, &ADMIN, profile).await,
+        runs::start(&mut client, &ADMIN, profile).await,
         Err(Error::Conflict(_))
     ));
     assert!(matches!(
-        runs::pause(&client, &ADMIN, run).await,
+        runs::pause(&mut client, &ADMIN, run).await,
         Err(Error::Conflict(_))
     ));
     assert!(matches!(
-        runs::resume(&client, &ADMIN, run).await,
+        runs::resume(&mut client, &ADMIN, run).await,
         Err(Error::Conflict(_))
     ));
-    let cancelled = runs::cancel(&client, &ADMIN, run).await.unwrap();
+    let cancelled = runs::cancel(&mut client, &ADMIN, run).await.unwrap();
     assert_eq!(cancelled.state, "cancelling");
     runner(&w, "a").drain_for_tests().await.unwrap();
     assert_eq!(state(&w, run).await.0, "cancelled");
     assert!(matches!(
-        runs::cancel(&client, &ADMIN, run).await,
+        runs::cancel(&mut client, &ADMIN, run).await,
         Err(Error::Conflict(_))
     ));
     // The database refuses a move the plan does not have, and a run that
@@ -576,7 +580,7 @@ async fn runs_move_only_as_the_plan_says_and_only_for_an_admin() {
         );
     }
     // A new run once the last one finished.
-    let again = runs::start(&client, &ADMIN, profile).await.unwrap();
+    let again = runs::start(&mut client, &ADMIN, profile).await.unwrap();
     assert_eq!(again.state, "queued");
     let actions: Vec<String> = client
         .query(

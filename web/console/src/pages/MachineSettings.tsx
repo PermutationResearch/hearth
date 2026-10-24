@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { Dialog } from "../components/Dialog";
 import { ErrorNote } from "../components/ErrorNote";
 import { nameProblem, whole } from "../format";
-import { useAccounts, useMachineActions, useSetSudo } from "../queries";
+import { useAccounts, useMachineActions } from "../queries";
 import type { Machine, MachineAccount } from "../types";
 import { Field } from "../components/Field";
 
@@ -45,21 +45,37 @@ const ACCOUNT_STATUS: Record<MachineAccount["status"], string> = {
   next_start: "created at next start",
   locks_at_next_start: "locked at next start",
   locked: "locked, home kept",
+  reprovision_required: "re-provision required (quarantined)",
 };
 
-/** Who logs in to the machine as themselves, and who has sudo. Everyone
- * who can connect gets an account; sudo is off until the owner grants it, and
- * changes apply when the machine next starts. */
+/** Account eligibility and the explicit owner-only unprivileged cutover. */
 export function Accounts({ team, m, owner }: { team: string; m: Machine; owner: boolean }) {
   const accounts = useAccounts(team, m.name, true);
-  const setSudo = useSetSudo(team, m.name);
+  const { reprovisionAccounts } = useMachineActions(team, m.name);
+  const quarantined = accounts.data?.some((a) => a.status === "reprovision_required");
   return (
     <section aria-labelledby="accounts" className="card">
       <h2 id="accounts">Accounts</h2>
       <p className="dim">
-        People log in as themselves, not root. {owner ? "Grant sudo only to people who need root." : "The owner grants sudo."}{" "}
-        Changes take effect when {m.name} next starts.
+        People log in as themselves, not root. Accounts are unprivileged; ordinary account changes take effect when {m.name} next starts.
       </p>
+      {quarantined && <p role="status">Machine access is quarantined until an owner explicitly re-provisions its accounts. A normal start does not clear quarantine.</p>}
+      <p className="dim">Only the owner can re-provision accounts. This rewrites the complete account roster and starts the stopped machine.</p>
+      {owner && (
+        <>
+          {m.state !== "stopped" && <p className="dim">Stop {m.name} before re-provisioning accounts. This action never stops it for you.</p>}
+          <button
+            type="button"
+            className="secondary"
+            disabled={m.state !== "stopped" || reprovisionAccounts.isPending}
+            onClick={() => {
+              if (m.state === "stopped" && !reprovisionAccounts.isPending) reprovisionAccounts.mutate();
+            }}
+          >
+            {reprovisionAccounts.isPending ? "Re-provisioning accounts…" : "Re-provision accounts and start"}
+          </button>
+        </>
+      )}
       {accounts.error && <ErrorNote error={accounts.error} what={`${m.name} accounts`} />}
       {accounts.data && accounts.data.length === 0 && <p className="dim">Nobody can connect yet.</p>}
       {accounts.data && accounts.data.length > 0 && (
@@ -70,7 +86,6 @@ export function Accounts({ team, m, owner }: { team: string; m: Machine; owner: 
                 <th scope="col">Login</th>
                 <th scope="col">Person</th>
                 <th scope="col">Account</th>
-                <th scope="col">Sudo</th>
               </tr>
             </thead>
             <tbody>
@@ -79,31 +94,13 @@ export function Accounts({ team, m, owner }: { team: string; m: Machine; owner: 
                   <td className="mono">{a.login ?? "—"}</td>
                   <td>{a.display_name ?? a.email ?? "—"}</td>
                   <td>{ACCOUNT_STATUS[a.status]}</td>
-                  <td>
-                    {owner && a.login && a.status !== "locked" && a.status !== "locks_at_next_start" ? (
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={a.sudo}
-                          disabled={setSudo.isPending}
-                          onChange={(e) => setSudo.mutate({ login: a.login!, sudo: e.target.checked })}
-                        />{" "}
-                        <span className="visually-hidden">Sudo for {a.login}</span>
-                        {a.sudo ? "yes" : "no"}
-                      </label>
-                    ) : a.sudo ? (
-                      "yes"
-                    ) : (
-                      "no"
-                    )}
-                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      {setSudo.error && <ErrorNote error={setSudo.error} what="sudo" />}
+      {reprovisionAccounts.error && <ErrorNote error={reprovisionAccounts.error} what="account re-provisioning" />}
     </section>
   );
 }

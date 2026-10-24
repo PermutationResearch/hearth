@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service/usage.rs b/crates/hearth-control/src/service/usage.rs
+--- a/crates/hearth-control/src/service/usage.rs
++++ b/crates/hearth-control/src/service/usage.rs
+@@ -72,8 +72,7 @@
+         Some(host)
+             if host != "unknown"
+                 && control_plane != "unknown"
+-                && !host.ends_with("-dirty")
+-                && !control_plane.ends_with("-dirty") =>
++                =>
+         {
+             if host == control_plane {
+                 "same"

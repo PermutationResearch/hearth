@@ -1,8 +1,7 @@
 diff --git a/crates/hearth-control/src/service.rs b/crates/hearth-control/src/service.rs
-index 7ec141b..070c3ef 100644
 --- a/crates/hearth-control/src/service.rs
 +++ b/crates/hearth-control/src/service.rs
-@@ -1612,7 +1612,7 @@ impl<R: HostRpc> Control<R> {
+@@ -1844,7 +1844,7 @@
              name,
              public_key,
              Some(&note),

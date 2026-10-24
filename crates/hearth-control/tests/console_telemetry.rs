@@ -417,7 +417,7 @@ async fn recovery_keeps_committed_progress_once_and_supplies_it_to_the_next_requ
     })
     .await
     .expect("the request following committed progress never began");
-    w.h.app.threads.crash_for_tests();
+    w.h.app.threads.crash_for_tests().await;
     let configs = vec![
         common::agent::model("chat", &w.chat),
         common::agent::model("small", &w.compressor),
@@ -443,6 +443,22 @@ async fn recovery_keeps_committed_progress_once_and_supplies_it_to_the_next_requ
         0,
         "the recovered run is claimed once"
     );
+    assert_eq!(
+        w.chat.requests().len(),
+        2,
+        "the interrupted answer must not be reissued"
+    );
+    assert_eq!(w.events(&id).await.last().unwrap().0, "turn.failed");
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{id}/messages"),
+            Some(json!({"text":"start new work after reviewing the interrupted answer"})),
+        )
+        .await;
+    assert_eq!(status, axum::http::StatusCode::ACCEPTED, "{body}");
+    w.settled(&id).await;
     let events = w.events(&id).await;
     let updates: Vec<_> = events
         .iter()
@@ -581,6 +597,12 @@ async fn usage_proves_paired_gateway_zero_without_calling_legacy_zero_or_partial
     .unwrap();
     c.execute("INSERT INTO hosts(id,name,ssh_user,ssh_address,ssh_port,ssh_host_key,region,arch) VALUES($1,'host','operator','localhost',22,'fixture','test','aarch64')",&[&host]).await.unwrap();
     c.execute("INSERT INTO machines(id,team_id,name,host_id,host_machine_name,image,vcpus,mem_mib,state) VALUES($1,$2,'dev',$3,'m-0123456789ab','ubuntu',1,512,'running')",&[&machine,&team,&host]).await.unwrap();
+    c.execute(
+        "INSERT INTO machine_grants(machine_id,user_id,role) VALUES($1,$2,'owner')",
+        &[&machine, &person],
+    )
+    .await
+    .unwrap();
     c.execute("INSERT INTO machine_accounts(machine_id,user_id,last_written_at) VALUES($1,$2,clock_timestamp())",&[&machine,&person]).await.unwrap();
     let registry = ProviderRegistry::synthetic_fixture();
     let binding = registry

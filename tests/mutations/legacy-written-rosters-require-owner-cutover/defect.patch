@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/migrations/0051_unprivileged_accounts.sql
++++ b/crates/hearth-control/migrations/0051_unprivileged_accounts.sql
+@@ -11,7 +11,7 @@
+    SET reprovision_required = true,
+        last_written_at = NULL,
+        locked_at = COALESCE(locked_at, clock_timestamp())
+- WHERE last_written_at IS NOT NULL OR sudo OR sudo_changed_at IS NOT NULL;
++ WHERE sudo OR sudo_changed_at IS NOT NULL;
+ 
+ ALTER TABLE machine_accounts
+     DROP COLUMN sudo,

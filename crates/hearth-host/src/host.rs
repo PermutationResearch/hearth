@@ -256,6 +256,7 @@ impl<S: Sys> Host<S> {
                         machine: name.into(),
                         os,
                         accounts: list.to_vec(),
+                        operator: self.operator_public_key()?,
                     },
                     &self.layout.mount_point(name),
                 )?;
@@ -290,14 +291,15 @@ impl<S: Sys> Host<S> {
         // was saved. An unresolved intent never authorizes a new disk writer.
         let launch = self.layout.machine_dir(name).join("launch-incomplete");
         replace_file(&launch, "launch reconciliation required\n", 0o600)?;
+        self.sys.checkpoint("launch-intent");
         if let Err(err) = self.tap_up(machine.slot) {
             let cleanup = self.cleanup_jail(name);
-            fs::remove_file(&launch)?;
             return Err(match cleanup {
                 Ok(()) => err,
                 Err(cleanup) => Error::msg(format!("{err}; jail cleanup incomplete: {cleanup}")),
             });
         }
+        self.sys.checkpoint("launch-network-ready");
         let spawned = match &jailed {
             Some(spec) => self.sys.spawn_jailed(spec, &self.layout.serial_log(name)),
             None => self.sys.spawn_firecracker(
@@ -313,7 +315,6 @@ impl<S: Sys> Host<S> {
                 let cleanup = self
                     .tap_down(machine.slot)
                     .and_then(|_| self.cleanup_jail(name));
-                fs::remove_file(&launch)?;
                 return Err(match cleanup {
                     Ok(()) => err,
                     Err(cleanup) => {
@@ -322,6 +323,7 @@ impl<S: Sys> Host<S> {
                 });
             }
         };
+        self.sys.checkpoint("launch-spawned");
         // Record the pid before waiting, so a crash during boot is reconciled
         // by the next command instead of leaving an orphan VMM.
         machine.power = Power::Running { pid };
@@ -420,7 +422,11 @@ impl<S: Sys> Host<S> {
         self.save(&machine)?;
         let launch = self.layout.machine_dir(name).join("launch-incomplete");
         if launch.exists() {
+            self.require_complete_filesystem()?;
+            self.require_quiescent_disk(&machine)?;
+            self.ensure_tap_absent(machine.slot)?;
             fs::remove_file(launch)?;
+            File::open(self.layout.machine_dir(name))?.sync_all()?;
         }
         Ok(outcome)
     }
@@ -605,18 +611,6 @@ impl<S: Sys> Host<S> {
         }
     }
 
-    /// Full `ssh` argv for an interactive session or a remote command.
-    pub fn ssh_command(&self, name: &str, command: &[String]) -> Result<Vec<String>> {
-        let machine = self.show(name)?;
-        if !machine.is_running() {
-            bail!("machine {name} is stopped; start it first");
-        }
-        let mut argv = vec!["ssh".to_string()];
-        argv.extend(self.ssh_args(&machine)?);
-        argv.extend(command.iter().cloned());
-        Ok(argv)
-    }
-
     // ---- internals --------------------------------------------------------
 
     fn lock(&self) -> Result<File> {
@@ -697,13 +691,48 @@ impl<S: Sys> Host<S> {
             .collect())
     }
 
+    /// Callers hold the host lock, including readers: old root-principal
+    /// records are narrowed once, with durable account quarantine first.
     fn load(&self, name: &str) -> Result<Machine> {
         names::validate("machine", name)?;
         let path = self.layout.machine_json(name);
-        if !path.exists() {
-            bail!("no machine named {name}");
+        let metadata = match fs::symlink_metadata(&path) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                bail!("no machine named {name}");
+            }
+            Err(error) => return Err(error.into()),
+        };
+        if !metadata.is_file() || metadata.file_type().is_symlink() {
+            bail!("machine record {} is not a regular file", path.display());
         }
-        read_json(&path)
+        let bytes = fs::read(&path)?;
+        let error = match serde_json::from_slice::<Machine>(&bytes) {
+            Ok(machine) => return Ok(machine),
+            Err(error) => error,
+        };
+        // This is only an on-disk data migration. RPC keeps rejecting the
+        // removed field, and no legacy principal ever becomes login authority.
+        let mut record: serde_json::Value = serde_json::from_slice(&bytes)?;
+        let removed = record
+            .get_mut("cert_access")
+            .and_then(serde_json::Value::as_object_mut)
+            .and_then(|access| access.remove("principals"));
+        if removed.is_none() {
+            return Err(error.into());
+        }
+        let contents = format!("{}\n", serde_json::to_string_pretty(&record)?);
+        let machine: Machine = serde_json::from_str(&contents)?;
+        if machine.name != name {
+            bail!("machine record name does not match {name}");
+        }
+        replace_file(
+            &self.layout.accounts_incomplete(name),
+            "legacy root access requires explicit account reconciliation\n",
+            0o600,
+        )?;
+        replace_file(&path, &contents, metadata.permissions().mode() & 0o777)?;
+        Ok(machine)
     }
 
     fn save(&self, machine: &Machine) -> Result<()> {
@@ -716,9 +745,14 @@ impl<S: Sys> Host<S> {
             return Ok(machines);
         };
         for entry in entries {
-            let path = entry?.path().join("machine.json");
+            let entry = entry?;
+            let path = entry.path().join("machine.json");
             if path.exists() {
-                machines.push(read_json(&path)?);
+                let name = entry.file_name();
+                let name = name
+                    .to_str()
+                    .ok_or_else(|| Error::msg("invalid machine directory name"))?;
+                machines.push(self.load(name)?);
             }
         }
         machines.sort_by(|a: &Machine, b| a.name.cmp(&b.name));
@@ -893,16 +927,14 @@ MaxStartups 64:30:128
 /// keeps the first value it reads for a setting.
 pub const SSHD_KEYS_DROPIN_NAME: &str = "00-hearth-keys.conf";
 
-/// Written at every start (see `accounts::apply`). Only root's own key file
-/// authorizes a key login, so the operator key keeps working while a key a
-/// person, or an agent running as them, adds to `~/.ssh/authorized_keys` is
-/// never read: people sign in only with five-minute certificates. sshd opens
-/// the file as the user logging in, so for anyone but root it is unreadable.
+/// People require certificates. The host's root key is restricted to the fixed
+/// poweroff command and cannot open a shell, tunnel, or arbitrary command.
 pub const SSHD_KEYS_DROPIN: &str = "\
-# Written by hearth-host at every start. Key logins use root's file only (the
-# operator key); people sign in with Hearth certificates, never with a key they
-# add to ~/.ssh/authorized_keys.
+# Written by hearth-host. Root accepts only the fixed forced poweroff key.
 AuthorizedKeysFile /root/.ssh/authorized_keys
+PermitRootLogin forced-commands-only
+PermitUserEnvironment no
+PermitUserRC no
 ";
 
 /// Remove a file or symlink if present. The parent must already be a real

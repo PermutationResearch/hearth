@@ -1,6 +1,6 @@
 # NixOS as a Hearth machine. hearth-host owns the per-machine identity it
 # writes into the disk at create/clone time (/etc/hostname, /etc/machine-id,
-# SSH host keys, root's authorized_keys), so this module must not manage those.
+# SSH host keys, root's forced poweroff key), so this module must not manage those.
 {
   config,
   lib,
@@ -72,9 +72,13 @@
   services.openssh = {
     enable = true;
     settings = {
-      PermitRootLogin = "prohibit-password";
+      PermitRootLogin = "forced-commands-only";
       PasswordAuthentication = false;
       KbdInteractiveAuthentication = false;
+      # Nothing from a person's SSH environment or rc may run before the
+      # managed login dispatcher has denied privilege gains for every session.
+      PermitUserEnvironment = false;
+      PermitUserRC = false;
       # Certificate login, same as hearth-host's sshd_config.d drop-in for other
       # guests (NixOS does not read that directory). hearth-host writes or
       # removes both files per machine; when they are absent no certificate is
@@ -86,7 +90,7 @@
       # at once (hearth-host's SSHD_DROPIN has the same line and the reason).
       MaxStartups = "64:30:128";
     };
-    # Key logins read root's file only (the operator key hearth-host writes),
+    # Key logins read root's file only (the fixed poweroff key hearth-host writes),
     # never a home's ~/.ssh/authorized_keys: people sign in with certificates.
     # Same as hearth-host's 00-hearth-keys.conf drop-in for other guests.
     authorizedKeysInHomedir = false;
@@ -112,18 +116,15 @@
   };
 
   # People log in to their own accounts, which hearth-host writes into
-  # /etc/passwd at every start (docs/plans/slice-3-keyless-models.md K-D1 B), so
-  # users stay mutable. Their sudo is the file hearth-host writes in
-  # /etc/sudoers.d, which NixOS's generated sudoers must include.
+  # /etc/passwd at every start, so users stay mutable. Guest logins have no
+  # privilege-escalation service; root work belongs to fixed host helpers.
   users.mutableUsers = true;
-  security.sudo.enable = true;
-  security.sudo.extraConfig = ''
-    @includedir /etc/sudoers.d
-  '';
+  users.users.root.hashedPassword = "!";
+  security.sudo.enable = false;
 
   # A development machine: the agent's worktrees and its changes snapshots
   # need git (docs/plans/slice-threads.md T-D7, T-D14).
-  environment.systemPackages = [ pkgs.git ];
+  environment.systemPackages = [ pkgs.git pkgs.bash pkgs.coreutils pkgs.util-linux ];
 
   nix.settings.experimental-features = [
     "nix-command"

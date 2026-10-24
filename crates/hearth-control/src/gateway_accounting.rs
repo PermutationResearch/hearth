@@ -9,7 +9,7 @@ use crate::{
 };
 use deadpool_postgres::Pool;
 use serde_json::{Value, json};
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 use uuid::Uuid;
 mod scope;
 mod status;
@@ -18,6 +18,9 @@ mod status;
 pub struct GatewayAccounting {
     pool: Pool,
     owner: String,
+    // A dedicated connection owns this object's liveness lock. Clones share it;
+    // dropping a pooled connection would leak its session lock to the pool.
+    ownership: Arc<tokio::sync::OnceCell<deadpool_postgres::ClientWrapper>>,
 }
 #[derive(Clone, Debug)]
 pub struct AccountingScope {
@@ -120,15 +123,49 @@ pub struct Finalization {
 }
 
 impl GatewayAccounting {
+    /// `owner` labels this instance; a fresh database-fenced identity prevents
+    /// separately constructed components (even with the same label) from
+    /// taking one another's reservations. Clone to share ownership.
     pub fn new(pool: Pool, owner: &str) -> Result<Self> {
         if owner.is_empty() || owner.len() > 128 || owner.chars().any(char::is_control) {
             return Err(Error::Invalid("invalid gateway accounting owner".into()));
         }
         Ok(Self {
             pool,
-            owner: owner.into(),
+            owner: format!(
+                "{}:{}",
+                owner.chars().take(22).collect::<String>(),
+                Uuid::new_v4()
+            ),
+            ownership: Arc::new(tokio::sync::OnceCell::new()),
         })
     }
+    pub(crate) async fn require_owner(&self) -> Result<()> {
+        let client = self
+            .ownership
+            .get_or_try_init(|| async {
+                let client = deadpool_postgres::Object::take(self.pool.get().await?);
+                let held: bool = client
+                    .query_one(
+                        "SELECT pg_try_advisory_lock(hashtextextended($1, 484541525448))",
+                        &[&self.owner],
+                    )
+                    .await?
+                    .get(0);
+                if !held {
+                    return Err(Error::Conflict(
+                        "gateway accounting ownership is unavailable".into(),
+                    ));
+                }
+                Ok(client)
+            })
+            .await?;
+        // Never reconnect this owner after losing its lock: recovery may
+        // already have classified its reservations as abandoned.
+        client.query_one("SELECT 1", &[]).await?;
+        Ok(())
+    }
+
     /// Team owners configure this UTC month's team or person limit.
     pub async fn set_limit(
         &self,
@@ -204,6 +241,7 @@ impl GatewayAccounting {
         }
         let idle = i32::try_from(idle.as_secs())
             .map_err(|_| Error::Invalid("gateway idle limit".into()))?;
+        self.require_owner().await?;
         let mut c = self.pool.get().await?;
         let tx = c.transaction().await?;
         self.revalidate_in(&tx, scope).await?;
@@ -315,6 +353,7 @@ impl GatewayAccounting {
     /// Only real stream activity may extend an idle deadline. The current
     /// session is rechecked; this never renews execution authority itself.
     pub async fn touch(&self, reservation: &Reservation, scope: &AccountingScope) -> Result<()> {
+        self.require_owner().await?;
         let mut c = self.pool.get().await?;
         let tx = c.transaction().await?;
         self.revalidate_in(&tx, scope).await?;
@@ -425,13 +464,15 @@ impl GatewayAccounting {
         })
     }
     /// At most 1000 attempts per transaction; startup callers loop to zero.
-    /// Other owners are dead under Hearth's single-control-process model.
+    /// A different owner is dead only when its database liveness lock is free.
+    /// An idle deadline remains independently terminal, including for this owner.
     pub async fn recover(&self) -> Result<u64> {
         let mut c = self.pool.get().await?;
         let tx = c.transaction().await?;
         let rows=tx.query("SELECT r.id,r.model_call_id,r.reserved_micros FROM gateway_reservations r
             LEFT JOIN gateway_finalizations f ON f.reservation_id=r.id WHERE f.reservation_id IS NULL
-              AND (r.owner<>$1 OR r.last_activity_at+make_interval(secs=>r.idle_timeout_secs)<=clock_timestamp())
+              AND (r.last_activity_at+make_interval(secs=>r.idle_timeout_secs)<=clock_timestamp()
+                   OR (r.owner<>$1 AND pg_try_advisory_xact_lock(hashtextextended(r.owner, 484541525448))))
             ORDER BY r.id LIMIT 1000 FOR UPDATE OF r SKIP LOCKED",&[&self.owner]).await?;
         for r in &rows {
             let id: Uuid = r.get(0);
@@ -561,11 +602,11 @@ async fn spending(
     month: &str,
 ) -> Result<(i128, bool)> {
     let row=client.query_one("SELECT (
-        coalesce((SELECT sum(c.cost_micros) FROM model_calls c WHERE c.team_id=$1 AND ($2::uuid IS NULL OR c.user_id=$2)
+        coalesce((SELECT sum(c.cost_micros) FROM model_calls_accounted c WHERE c.team_id=$1 AND ($2::uuid IS NULL OR c.user_id=$2)
           AND c.started_at>=($3::text::date::timestamp AT TIME ZONE 'UTC') AND c.started_at< (($3::text::date+interval '1 month') AT TIME ZONE 'UTC')),0)
         +coalesce((SELECT sum(coalesce(f.charged_micros,r.reserved_micros)) FROM gateway_reservations r LEFT JOIN gateway_finalizations f ON f.reservation_id=r.id
           WHERE r.team_id=$1 AND r.month=$3::text::date AND ($2::uuid IS NULL OR r.person_id=$2) AND (f.reservation_id IS NULL OR f.kind<>'exact')),0))::text,
-        EXISTS(SELECT 1 FROM model_calls c WHERE c.team_id=$1 AND ($2::uuid IS NULL OR c.user_id=$2)
+        EXISTS(SELECT 1 FROM model_calls_accounted c WHERE c.team_id=$1 AND ($2::uuid IS NULL OR c.user_id=$2)
           AND (c.cost_micros IS NULL OR c.cost_micros<=0 OR c.input_tokens IS NULL OR c.output_tokens IS NULL)
           AND c.started_at>=($3::text::date::timestamp AT TIME ZONE 'UTC') AND c.started_at< (($3::text::date+interval '1 month') AT TIME ZONE 'UTC')
           AND NOT EXISTS(SELECT 1 FROM gateway_reservations r WHERE r.model_call_id=c.id))",&[&team,&person,&month]).await?;

@@ -1,0 +1,15 @@
+--- a/crates/hearth-host/src/host/accounts.rs
++++ b/crates/hearth-host/src/host/accounts.rs
+@@ -501,11 +501,7 @@
+     }
+     super::replace_file_before_commit(
+         &root_ssh.join("authorized_keys"),
+-        &format!(
+-            "restrict,command=\"{} poweroff\" {}\n",
+-            os.systemctl(),
+-            operator.trim()
+-        ),
++        &format!("{}\n", operator.trim()),
+         0o600,
+         |temporary| chown(temporary, 0, 0),
+     )?;

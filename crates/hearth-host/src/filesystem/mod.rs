@@ -13,6 +13,14 @@ pub const MAX_REPLY_BYTES: usize = 65_536;
 
 #[derive(Clone, Debug)]
 pub struct FilesystemConfig {
+    pub systemd_run: PathBuf,
+    pub systemctl: PathBuf,
+    pub python: PathBuf,
+    pub hypervisor: PathBuf,
+    pub mknod: PathBuf,
+    pub kill: PathBuf,
+    /// Root-owned manifest of read-only runtime paths, one absolute path per line.
+    pub runtime: PathBuf,
     pub worker: PathBuf,
     pub runner: PathBuf,
     pub appliance: PathBuf,
@@ -39,6 +47,7 @@ pub enum Operation {
     },
     Personalize {
         machine: Machine,
+        os: GuestOs,
         operator: String,
         machine_id: String,
         private_key: String,
@@ -48,6 +57,7 @@ pub enum Operation {
         machine: String,
         os: GuestOs,
         accounts: Vec<Account>,
+        operator: String,
     },
 }
 
@@ -91,7 +101,8 @@ impl Request {
             (Operation::Accounts { accounts, .. }, Reply::Accounts(applied)) => {
                 let mut expected: Vec<_> = accounts.iter().map(|a| a.name.clone()).collect();
                 expected.sort();
-                if applied.active != expected
+                if applied.policy != crate::host::accounts::POLICY
+                    || applied.active != expected
                     || applied.homes_created.iter().any(|n| !expected.contains(n))
                     || applied.locked.iter().any(|n| {
                         !crate::host::accounts::valid_name(n)

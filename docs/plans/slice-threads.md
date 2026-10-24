@@ -498,11 +498,9 @@ Out (later):
   - *Outside*: the effect leaves the machine through something Hearth holds or pays for. Examples: pushing or opening a pull request with a forge credential, sending a message, spending past the thread's budget, starting a clone. These arrive with the Repos and Orbs slices; none exists in this slice, so the tests register one to prove the rule.
 - Each thread has a mode:
   - **`auto`** (the default until 2026-10-22, see below): inside calls run without asking and are recorded; outside calls pause for approval.
-  - **`ask`**: every call that changes something pauses. Reads, `zoom`, `date`, `task_ready` and `task_show` never do. Since 2026-10-22 neither do `task_add`, `task_claim` and `task_close`, which write only the machine's task graph ([tasks surface](tasks-surface.md) TS-D8), nor a `bash` command that only reads.
-    - **A `bash` command that only reads runs too (2026-10-22, owner: "do what labs do").** `ls`, `cat src/main.rs`, `rg -n x crates` or `cd src && ls` run without waiting, as Claude Code runs its read-only commands in every mode.
-    - **The check is `read_only::command`.** A command counts as read-only only if it is plain words joined by `&&`, `||`, `;` or `|`, and every program in it is on a list of programs that only read, with their writing options refused. The parser follows Codex's last word-only check, and the programs follow its last known-safe list (deleted from Codex on 2026-08-19), plus four from Claude Code's documented set.
-    - **Anything it cannot prove still pauses.** That covers redirections, substitutions, variables, globs, assignments, backgrounding and unknown programs.
-    - **`git` always pauses.** Repository configuration can make even `git status` run a program, which is why Codex dropped it.
+  - **`ask`**: changing tools pause, except `task_add`, `task_claim` and `task_close`, which write only the machine's task graph ([tasks surface](tasks-surface.md) TS-D8). Native file reads, `zoom`, `date`, `task_ready` and `task_show` do not pause.
+    - **Prototype repair:** every `bash` command pauses, including `cat` and `ls`. Command spelling cannot prove which executable or project configuration runs. The shell classifier and its exemptions have been removed; the historical 2026-10-22 evidence does not qualify this replacement.
+    - **Prototype repair:** `lsp_find`, `lsp_rename` and `debug` pause because starting their programs may execute project code. None is replayed after interruption. Linux regressions are present but unexecuted for this repair candidate.
   - Only a person with `editor` on the machine changes the mode; the agent cannot.
   - **New default, 2026-10-22 (owner).** A thread a person starts, through the API, the console or the CLI, now starts in `ask`. Switching it to `auto` stays one step and is journaled as `thread.mode`. Routines, loops and teammates keep their own mode, `auto` by default, since nobody is there to approve their calls. Successors and subagents take their thread's mode. Why: a new thread has no established trust, so `auto` should be a visible choice, not the starting state. The `threads.mode` column default is still `auto`, but every insert names the mode, so it is never used.
 - Why the default changed:
@@ -541,6 +539,7 @@ Out (later):
 - Tools for the agent: `spawn_agent(task, worktree)`, `agent_result(id)`, `steer_agent(id, message)`, `stop_agent(id)`, `list_agents()` (from companyos-durable's design).
 - A child is a full thread with its own journal and memory, `parent_thread_id` and `depth`. Limits: four children running at once per parent, depth two, and children's tokens count against the parent's budget. Children inherit the parent's mode; their approvals show in both threads.
 - **Worktree** (logic of `subagent-worktrees.mjs`): path `/root/.hearth/worktrees/<sha256(child id)[:24]>`, branch `hearth/agent-<key>`, created with `git worktree add -b … HEAD`; idempotent; refuses a path inside the checkout; checks the branch belongs to this child. The child's working directory is the worktree.
+- **Steering a working child:** proposed in T-D18 (needs your OK). Today `steer_agent` refuses while the child's run is open.
 
 **T-D8. Models are configured in the control plane; the ledger starts now.**
 - `[[models]]` in `hearth-control.toml`: name, kind (`anthropic`, `openai-responses`, `openai-compatible`), base URL, key file (mode 0600, like the OIDC client secret), price table. A self-hosted model (vLLM, llama.cpp, Ollama) is `openai-compatible` with no key.
@@ -652,6 +651,50 @@ Out (later):
 - **Sources:** no primary description of T3 Chat's incremental SVG was found. The nearest open implementation is Simon Willison's CORS Chat (Apache-2.0: tag-closing, throttling, sandboxed iframes), which this follows in idea, not code. Hearth's parser handles quoted `>` in attribute values, and shows pictures as images rather than iframes.
 - **Elsewhere:** the CLI and AHP clients see the reply's text as written.
 
+**T-D18 (needs your OK, proposed 2026-10-22). Amends T-D7: `steer_agent` queues a message for a working child.**
+- **Why:** `steer_agent` starts a new run through `start_run`, which refuses while one is open. So a child that is `running` or `waiting_approval` answers "wait for it with agent_result first".
+  - A parent that learns something mid-task that the child needs (a sibling's work merged, a check the host reported) must wait for the child to finish, up to 600 s per `agent_result` call, or stop it and steer it again.
+  - What prompted this: on 2026-10-22, omp's agent swarm working on this repository sent exactly such a message to a busy child (omp reports it as `injected`).
+  - Nobody has measured how often Hearth parents hit the refusal.
+- **What changes:** when the child's run is open, the message waits instead of being refused, and the tool answers "Queued; subagent X reads it before its next model call." An idle child is steered as today: the message starts a new run.
+- **Where it is delivered:** at the step boundary in `drive` (`run.rs`). That is after the reply's tool calls have their results (`resolve_calls`) and before the next request is built.
+  - The loop moves the message into the child's journal as a `parent.message` event, in one transaction under the thread lock.
+  - It never interrupts a model call or a tool call in progress.
+  - Appending the event when the parent sends it would be simpler. But it could land between one reply's tool results, and an eval rebuild would then include a message the real request did not have.
+- **The journal stays the record:**
+  - `run_messages` renders a `parent.message` as a user message after the step's tool results. The eval rebuild uses the same function, so a rebuilt request is still the one the run sent.
+  - `turn_entries` writes it to memory, so the log is still a function of the journal (`memory_check::rebuild_entries`).
+  - The cached prefix does not change: the message comes after it, as `verify.failed` does today.
+- **Exactly once:**
+  - Waiting messages are rows in a new table: child, parent, the parent's tool call, text, state. A row and its `parent.message` event change in one transaction, so a message is delivered once or not at all.
+  - An answer does not end the run while a message waits. The loop treats a `parent.message` after the answer as more work. `complete` checks the table inside its transaction, so a message that arrived during the last model call gets one more call.
+  - A restarted control plane (T-D10) finds the row still waiting, and the recovered run delivers it at its next boundary.
+  - If the run ends any other way (cancelled, failed, out of budget, stopped), the message is not delivered and nothing starts on its own. The row is marked undelivered and `agent_result` reports it, so the parent decides whether to steer again.
+- **Limits:**
+  - One waiting message per child. A second `steer_agent` while one waits is refused and names the waiting one. To change course, a parent uses `stop_agent`.
+  - The extra model call counts toward the child's step limit and, through T-D7, the parent's budget.
+  - Only the built-in loop. `drive_native` and `drive_external` have no step boundary Hearth controls, so a child on those runtimes keeps today's refusal.
+- **Unchanged:**
+  - Only a parent steers its child (`child()` checks `parent_thread_id`).
+  - The tool's class, and its pause in `ask` mode.
+  - The lock order: under the parent's run, `lock()` takes both ancestries root first, as parent tools do today.
+- **What the change touches:**
+  - `threads/agents.rs` (`steer_agent`) and `threads/run.rs` (the boundary, `complete`, `run_messages`, `turn_entries`).
+  - A new migration for the table, and for the `parent.message` kind in thread search (0038 names the searchable kinds).
+  - The console's thread view (`web/console/src/threads.ts`), the AHP projection (`ahp_host/project.rs`), and the tool's description in `tools.rs`.
+- **Tests, each with a red proof:**
+  - A message sent while the child runs a tool call reaches the next request after that call's result (scripted server).
+  - A message sent during the final model call keeps the run going for one more call, and `agent_result` returns the later answer.
+  - A restart between queueing and delivery delivers it once.
+  - A child cancelled with a message waiting reports it undelivered and starts nothing.
+  - A second message while one waits is refused.
+  - Memory rebuilt from the journal equals the runtime's, and an eval rebuild of the request after delivery is byte-identical.
+  - A child on a native runtime is refused as today.
+- **Not proposed:**
+  - Messages between siblings, or to all children at once. Worktrees (T-D7) and task claims (T-D11) already answer "are we colliding" and "who is doing what", as data.
+  - A child asking its parent a question mid-run. Wait until runs show children ending early only to ask.
+  - People sending a message into a running thread. `start_run` still refuses; the same table could serve it later.
+
 ## Data model (Postgres, migration 0006)
 
 - `threads`: id, team, machine, started_by, parent_thread_id, depth, title, model, mode (`ask`/`auto`), state (`idle`, `running`, `waiting_approval`, `waiting_budget`, `paused_access`, `failed`, `stopped`), working directory, worktree branch, token budget, profile digest, lease owner and expiry, created and updated times.
@@ -725,6 +768,7 @@ Then one **live run** against a real provider or a self-hosted model, recording 
 ## Needs from you
 
 1. Changes, if any, to T-D13 (the spawn payload as the definition, `verify`, no YAML), which piece 3 built from your notes.
+2. An OK, changes or a no for T-D18 (`steer_agent` queues a message for a working child), which amends T-D7. Nothing of it is built.
 
 ## After this slice: learning skills from a team's own repo (not built here)
 

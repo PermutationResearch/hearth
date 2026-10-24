@@ -38,7 +38,10 @@ fn config(server: &ScriptedModel, kind: ModelKind) -> (ModelConfig, common::Temp
     )
 }
 
-async fn complete(kind: ModelKind, usage: Usage) -> Result<hearth_control::models::Reply, String> {
+async fn complete(
+    kind: ModelKind,
+    usage: Usage,
+) -> Result<hearth_control::models::Reply, hearth_control::models::ModelError> {
     let server = ScriptedModel::start(vec![Reply::text("answer").with_usage(usage)])
         .await
         .unwrap();
@@ -57,13 +60,16 @@ async fn complete(kind: ModelKind, usage: Usage) -> Result<hearth_control::model
     result
 }
 
-fn assert_invalid(result: Result<hearth_control::models::Reply, String>, context: &str) {
+fn assert_invalid(
+    result: Result<hearth_control::models::Reply, hearth_control::models::ModelError>,
+    context: &str,
+) {
     assert!(
         result.is_err(),
         "malformed usage was accepted: {context}: {result:?}"
     );
     assert!(
-        result.unwrap_err().contains("usage"),
+        result.unwrap_err().message.contains("usage"),
         "the error must identify usage, not an unrelated transport failure"
     );
 }

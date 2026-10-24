@@ -219,6 +219,7 @@ pub struct FakeRpc {
     calls: Mutex<Vec<Value>>,
     fail_next: Mutex<Option<String>>,
     reply_next: Mutex<Option<Value>>,
+    start_reply: Mutex<Option<std::result::Result<Value, String>>>,
     /// Where `connect` (the host's vsock relay) leads, when set.
     relay_to: Mutex<Option<std::net::SocketAddr>>,
     _dir: TempDir,
@@ -261,6 +262,7 @@ impl FakeRpc {
             calls: Mutex::new(Vec::new()),
             fail_next: Mutex::new(None),
             reply_next: Mutex::new(None),
+            start_reply: Mutex::new(None),
             relay_to: Mutex::new(None),
             _dir: dir,
         }
@@ -285,6 +287,11 @@ impl FakeRpc {
     /// that misbehaves.
     pub fn reply_next(&self, reply: Value) {
         *self.reply_next.lock().unwrap() = Some(reply);
+    }
+
+    /// Replace a start's reply only after the real in-process host acted.
+    pub fn override_start_reply(&self, reply: std::result::Result<Value, String>) {
+        *self.start_reply.lock().unwrap() = Some(reply);
     }
 
     pub fn fail_next(&self, error: &str) {
@@ -360,6 +367,11 @@ impl HostRpc for FakeRpc {
             }
             reply
         };
+        if request["op"] == "start" {
+            if let Some(reply) = self.start_reply.lock().unwrap().take() {
+                return reply.map_err(Error::Host);
+            }
+        }
         parse_reply(&reply)
     }
 }

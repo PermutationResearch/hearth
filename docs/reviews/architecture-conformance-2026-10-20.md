@@ -1,5 +1,22 @@
 # Hearth.sh architecture conformance review (2026-10-20)
 
+## Superseding working-tree repair note
+
+This dated review describes its original candidate, not the later working tree.
+For repairs based on `3e1e62822b08df4b0faad7b9156e4c21f9cc77f9`, use the
+[current architecture status](../ARCHITECTURE.md#working-tree-repair-status).
+**Prototype:** explicit-grant, pre-startup agent admission, conservative tool replay,
+durable work-hold, accounting/audit and host prerequisite repairs are present.
+The owner's [2026-10-23 fcnest evidence](../verification/repair-2026-10-23/README.md)
+records scoped Linux suites and mutation catches, including the remade role and
+certificate proofs. Defect 3 has an explicit-grant source fix.
+Defect 2 has a **Prototype** source cutover under the owner's explicit decision to remove guest sudo: no grant API, no human exception to `no_new_privs`, and only fixed operator poweroff authority. Migration 51 quarantines all previously written legacy rosters, not just current sudo grants; only explicit owner re-provisioning with a qualified receipt releases them. Linux human/agent and migration catches have scoped reported evidence; final current-tree coverage and physical-host execution remain open. Human and agent files still share the person's UID; this is not filesystem isolation from that person's own credentials. Existing sessions require an explicit stop, not a claim of instant migration-time revocation.
+
+**Production-verified:** none. Historical failed root admission, unqualified
+jailer/appliance/vsock composition and missing physical x86_64 evidence are not
+cleared by source changes, Nix evaluation or nested Lima tests. Gateway/native
+construction by `hearth-control serve` remains **Planned, not implemented**.
+
 Checks the owner's architecture specification ("Hearth.sh — Complete Architecture &
 Technical Specification", sections 1–6 and the start of 7, plus the system diagram)
 against the working tree on `slice-2/control-plane` at `6c2267a` plus all

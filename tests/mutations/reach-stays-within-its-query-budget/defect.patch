@@ -1,12 +1,11 @@
-diff --git a/crates/hearth-control/src/service.rs b/crates/hearth-control/src/service.rs
-index 4a05ed5..d2436f1 100644
 --- a/crates/hearth-control/src/service.rs
 +++ b/crates/hearth-control/src/service.rs
-@@ -2774,7 +2774,8 @@ impl<R: HostRpc> Control<R> {
+@@ -3173,8 +3173,8 @@
                  subject.machine_role = found.machine_role;
              }
          }
--        self.decide(who, action, target, &subject).await?;
+-        self.decide(who, action, target, &subject, found.reprovision_required)
+-            .await?;
 +        let _ = &subject;
 +        self.require(who, action, target).await?;
          let host = found

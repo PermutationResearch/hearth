@@ -98,11 +98,84 @@ async fn same_process_recovery_preserves_both_live_runs_and_their_manager_reserv
         f.db.connect()
             .await
             .query_one(
-                "SELECT count(*) FROM gateway_reservations WHERE owner='one-control-process'",
-                &[],
+                "SELECT count(*) FROM gateway_reservations WHERE id=ANY($1)",
+                &[&vec![ra.id(), rb.id()]],
             )
             .await
             .unwrap()
             .get(0);
     assert_eq!(count, 2);
+}
+
+#[tokio::test]
+async fn independent_live_managers_preserve_each_others_reservations() {
+    let f = fixture().await;
+    f.limits(100, 100).await;
+    // Equal diagnostic labels do not confer shared process ownership.
+    let other = GatewayAccounting::new(f.db.pool.clone(), "gateway-tests").unwrap();
+    let scope = f.scope().await;
+    let first = f.reserve(&scope, 30).await;
+    let second = admitted(
+        other
+            .reserve(&scope, Uuid::new_v4(), 30, Duration::from_secs(30))
+            .await
+            .unwrap(),
+    );
+    assert_eq!(other.recover().await.unwrap(), 0);
+    assert_eq!(f.accounting.recover().await.unwrap(), 0);
+    f.accounting
+        .settle(&first, CallOutcome::Ok, Some(usage(1)))
+        .await
+        .unwrap();
+    other
+        .settle(&second, CallOutcome::Ok, Some(usage(2)))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn dropping_the_last_accounting_owner_makes_its_pending_work_recoverable() {
+    let f = fixture().await;
+    f.limits(100, 100).await;
+    let scope = f.scope().await;
+    let owner = GatewayAccounting::new(f.db.pool.clone(), "short-lived").unwrap();
+    let reservation = admitted(
+        owner
+            .reserve(&scope, Uuid::new_v4(), 30, Duration::from_secs(30))
+            .await
+            .unwrap(),
+    );
+    let clone = owner.clone();
+    drop(owner);
+    assert_eq!(
+        f.accounting.recover().await.unwrap(),
+        0,
+        "a surviving clone still owns its work"
+    );
+    drop(clone);
+    let recovered = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            if f.accounting.recover().await.unwrap() == 1 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    assert!(
+        recovered.is_ok(),
+        "dropping the dedicated client must release its database lock"
+    );
+    assert_eq!(f.accounting.recover().await.unwrap(), 0);
+    let kind: String =
+        f.db.connect()
+            .await
+            .query_one(
+                "SELECT kind FROM gateway_finalizations WHERE reservation_id=$1",
+                &[&reservation.id()],
+            )
+            .await
+            .unwrap()
+            .get(0);
+    assert_eq!(kind, "abandoned");
 }

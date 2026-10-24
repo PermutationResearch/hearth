@@ -13,8 +13,8 @@
 #
 # Needs what smoke-ssh.sh needs, release builds with the console embedded
 # (scripts/lima-dev.sh install), node_modules in web/console and Playwright's
-# Chromium (npx playwright install chromium). Uses ports 8080 and 5556 and the
-# smoke tests' throwaway pool, so never run it beside another smoke test.
+# Chromium (npx playwright install chromium). Uses ports 8080 and 5556 and
+# root SSH enrollment, so never run it beside another smoke test.
 # Screenshots land in DIR/screens/<desktop|phone>/ (default: a new directory
 # under ~/hearth-console-e2e), kept whether it passes or fails.
 set -euo pipefail
@@ -39,7 +39,7 @@ CONSOLE="$(cd "$(dirname "$0")/../web/console" && pwd)"
 
 WORK=$(mktemp -d)
 source "$(dirname "$0")/lib/e2e.sh"
-trap 'e2e_cleanup; sudo rm -rf "$WORK"' EXIT
+trap e2e_on_exit EXIT
 
 ALICE_ID=08a8684b-db88-4b73-90a9-3cd1661f5466
 BOB_ID=41331323-6f44-45e6-b3b9-2c4b60c02be5

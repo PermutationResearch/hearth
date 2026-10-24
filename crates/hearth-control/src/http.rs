@@ -169,8 +169,8 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             get(list_accounts::<R, P>),
         )
         .route(
-            "/api/v1/teams/{team}/machines/{machine}/accounts/{login}",
-            patch(set_account::<R, P>),
+            "/api/v1/teams/{team}/machines/{machine}/accounts/reprovision",
+            post(reprovision_accounts::<R, P>),
         )
         .route(
             "/api/v1/me/sessions",
@@ -1581,10 +1581,14 @@ async fn create_redaction_profile<R: HostRpc, P: IdentityProvider>(
     Json(req): Json<NewRedactionProfile>,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
     let who = principal(&app, &headers).await?;
-    let client = app.control.pool.get().await.map_err(Error::from)?;
-    let created =
-        crate::redaction::admin::create(&*client, &who, req.name.as_deref(), req.rules.as_deref())
-            .await?;
+    let mut client = app.control.pool.get().await.map_err(Error::from)?;
+    let created = crate::redaction::admin::create(
+        &mut client,
+        &who,
+        req.name.as_deref(),
+        req.rules.as_deref(),
+    )
+    .await?;
     Ok((StatusCode::CREATED, Json(json!(created))))
 }
 
@@ -1597,7 +1601,7 @@ async fn change_redaction_profile<R: HostRpc, P: IdentityProvider>(
     let mut client = app.control.pool.get().await.map_err(Error::from)?;
     let changed = match action.as_str() {
         "publish" => crate::redaction::admin::publish(&mut client, &who, id).await?,
-        "retire" => crate::redaction::admin::retire(&*client, &who, id).await?,
+        "retire" => crate::redaction::admin::retire(&mut client, &who, id).await?,
         _ => return Err(Error::NotFound(format!("no profile action {action}")).into()),
     };
     Ok(Json(json!(changed)))
@@ -1615,8 +1619,8 @@ async fn start_redaction_run<R: HostRpc, P: IdentityProvider>(
     Json(req): Json<NewRedactionRun>,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
     let who = principal(&app, &headers).await?;
-    let client = app.control.pool.get().await.map_err(Error::from)?;
-    let run = crate::redaction::runs::start(&*client, &who, req.profile).await?;
+    let mut client = app.control.pool.get().await.map_err(Error::from)?;
+    let run = crate::redaction::runs::start(&mut client, &who, req.profile).await?;
     Ok((StatusCode::CREATED, Json(json!(run))))
 }
 
@@ -1638,11 +1642,11 @@ async fn change_redaction_run<R: HostRpc, P: IdentityProvider>(
     Path((id, action)): Path<(uuid::Uuid, String)>,
 ) -> ApiResult<Json<Value>> {
     let who = principal(&app, &headers).await?;
-    let client = app.control.pool.get().await.map_err(Error::from)?;
+    let mut client = app.control.pool.get().await.map_err(Error::from)?;
     let run = match action.as_str() {
-        "pause" => crate::redaction::runs::pause(&*client, &who, id).await?,
-        "resume" => crate::redaction::runs::resume(&*client, &who, id).await?,
-        "cancel" => crate::redaction::runs::cancel(&*client, &who, id).await?,
+        "pause" => crate::redaction::runs::pause(&mut client, &who, id).await?,
+        "resume" => crate::redaction::runs::resume(&mut client, &who, id).await?,
+        "cancel" => crate::redaction::runs::cancel(&mut client, &who, id).await?,
         _ => return Err(Error::NotFound(format!("no run action {action}")).into()),
     };
     Ok(Json(json!(run)))
@@ -1720,22 +1724,15 @@ async fn list_accounts<R: HostRpc, P: IdentityProvider>(
     )))
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct AccountChange {
-    sudo: bool,
-}
-
-async fn set_account<R: HostRpc, P: IdentityProvider>(
+async fn reprovision_accounts<R: HostRpc, P: IdentityProvider>(
     State(app): Shared<R, P>,
     headers: HeaderMap,
-    Path((team, machine, login)): Path<(String, String, String)>,
-    Json(req): Json<AccountChange>,
+    Path((team, machine)): Path<(String, String)>,
 ) -> ApiResult<Json<Value>> {
     let who = principal(&app, &headers).await?;
     Ok(Json(json!(
         app.control
-            .set_account_sudo(&who, &team, &machine, &login, req.sudo)
+            .reprovision_accounts(&who, &team, &machine)
             .await?
     )))
 }

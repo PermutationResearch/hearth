@@ -182,3 +182,56 @@ async fn serving_instances_are_counted() {
     let metrics = w.control.metrics_text().await.unwrap();
     assert!(metrics.contains("hearth_control_instances 2"), "{metrics}");
 }
+
+#[tokio::test]
+async fn stop_failures_audit_without_another_connection_while_holding_the_machine_lock() {
+    let w = World::new().await;
+    let machine = w
+        .control
+        .create_machine(&w.alice, "acme", &dev())
+        .await
+        .unwrap();
+    w.control
+        .start_machine(&w.alice, "acme", "dev")
+        .await
+        .unwrap();
+
+    // The guarded explicit stop owns the only pool slot. Failure auditing
+    // must use that transaction, not wait for a second checkout.
+    w.db.pool.resize(1);
+    w.control
+        .rpc()
+        .fail_next("fixture explicit stop unavailable");
+    let failed = tokio::time::timeout(
+        Duration::from_secs(5),
+        w.control.stop_machine(&w.alice, "acme", "dev"),
+    )
+    .await
+    .expect("explicit stop failure must not deadlock on its own pool");
+    assert!(failed.is_err());
+
+    // A sweep must reuse its enumeration connection for the guard and audit,
+    // so the same one-slot pool also permits the complete failure path.
+    backdate(&w).await;
+    w.control.rpc().fail_next("fixture idle stop unavailable");
+    let swept = tokio::time::timeout(Duration::from_secs(5), w.control.idle_sweep())
+        .await
+        .expect("idle stop failure must not deadlock on its own pool")
+        .unwrap();
+    assert!(swept.is_empty());
+    let c = w.db.connect().await;
+    let failures: i64 = c.query_one(
+        "SELECT count(*) FROM audit_events WHERE machine_id=$1 AND action='machine.stop' AND outcome='failed'",
+        &[&machine.id],
+    ).await.unwrap().get(0);
+    assert_eq!(
+        failures, 2,
+        "both failure audits must commit before returning"
+    );
+    let state: String = c
+        .query_one("SELECT state FROM machines WHERE id=$1", &[&machine.id])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(state, "running", "failed stop is not cleanup proof");
+}

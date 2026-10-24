@@ -30,11 +30,11 @@ fn seed_inherited_cert_files(
 }
 
 #[test]
-fn create_with_cert_access_writes_ca_principals_and_sshd_settings() {
+fn create_with_cert_access_writes_ca_without_root_principals() {
     let tmp = TempDir::new();
     let host = host_with_image(&tmp);
-    let machine = create_with(&host, "alpha", Some(access("m-alpha"))).unwrap();
-    assert_eq!(machine.cert_access, Some(access("m-alpha")));
+    let machine = create_with(&host, "alpha", Some(access())).unwrap();
+    assert_eq!(machine.cert_access, Some(access()));
 
     let ssh = host.layout().mount_point("alpha").join("etc/ssh");
     // The comment is dropped; only type and key reach the guest.
@@ -42,7 +42,7 @@ fn create_with_cert_access_writes_ca_principals_and_sshd_settings() {
         read(ssh.join("hearth_user_ca.pub")),
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeCaKeyForTestsOnly0123456789\n"
     );
-    assert_eq!(read(ssh.join("hearth_principals/root")), "m-alpha\n");
+    assert!(!ssh.join("hearth_principals/root").exists());
     assert_eq!(read(ssh.join("sshd_config.d/hearth.conf")), SSHD_DROPIN);
     assert!(SSHD_DROPIN.contains("TrustedUserCAKeys /etc/ssh/hearth_user_ca.pub"));
     assert!(SSHD_DROPIN.contains("AuthorizedPrincipalsFile /etc/ssh/hearth_principals/%u"));
@@ -52,7 +52,7 @@ fn create_with_cert_access_writes_ca_principals_and_sshd_settings() {
 fn clone_without_cert_access_drops_the_sources_principals() {
     let tmp = TempDir::new();
     let host = host_with_image(&tmp);
-    create_with(&host, "alpha", Some(access("m-source"))).unwrap();
+    create_with(&host, "alpha", Some(access())).unwrap();
     seed_inherited_cert_files(&host, "beta");
 
     let beta = clone_with(&host, "alpha", "beta", None).unwrap();
@@ -75,21 +75,21 @@ fn clone_without_cert_access_drops_the_sources_principals() {
 }
 
 #[test]
-fn clone_with_its_own_principal_replaces_the_sources() {
+fn clone_with_ca_never_inherits_root_or_user_principals() {
     let tmp = TempDir::new();
     let host = host_with_image(&tmp);
-    create_with(&host, "alpha", Some(access("m-source"))).unwrap();
+    create_with(&host, "alpha", Some(access())).unwrap();
     seed_inherited_cert_files(&host, "beta");
 
-    clone_with(&host, "alpha", "beta", Some(access("m-beta"))).unwrap();
+    clone_with(&host, "alpha", "beta", Some(access())).unwrap();
 
-    let principals = read(
-        host.layout()
+    assert!(
+        !host
+            .layout()
             .mount_point("beta")
-            .join("etc/ssh/hearth_principals/root"),
+            .join("etc/ssh/hearth_principals/root")
+            .exists()
     );
-    assert_eq!(principals, "m-beta\n");
-    assert_eq!(principals, "m-beta\n");
     assert!(
         fs::symlink_metadata(
             host.layout()
@@ -127,19 +127,15 @@ fn malformed_cert_access_is_refused_before_touching_the_host() {
     let cases = [
         CertAccess {
             user_ca: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIabc\nPermitRootLogin yes".into(),
-            principals: vec!["m-a".into()],
         },
         CertAccess {
             user_ca: "ssh-dss AAAAB3NzaC1kc3MAAACBAP1abcdefgh".into(),
-            principals: vec!["m-a".into()],
         },
         CertAccess {
-            user_ca: access("x").user_ca,
-            principals: vec!["m-a,m-b".into()],
+            user_ca: "ssh-ed25519 too-short".into(),
         },
         CertAccess {
-            user_ca: access("x").user_ca,
-            principals: vec!["m-a m-b".into()],
+            user_ca: "ssh-ed25519 invalid!base64material".into(),
         },
     ];
     for (i, bad) in cases.into_iter().enumerate() {
@@ -170,14 +166,11 @@ fn rpc_create_then_show_returns_address_and_host_key() {
     let created = rpc(
         &host,
         r#"{"op":"create","name":"m-0123456789ab","image":"ubuntu","vcpus":2,"mem_mib":512,
-            "cert_access":{"user_ca":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeCaKeyForTestsOnly0123456789","principals":["m-0123456789ab"]}}"#,
+            "cert_access":{"user_ca":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeCaKeyForTestsOnly0123456789"}}"#,
     );
     assert_eq!(created["ok"], true, "{created}");
     assert_eq!(created["result"]["guest_ip"], "172.30.0.6");
-    assert_eq!(
-        created["result"]["cert_access"]["principals"][0],
-        "m-0123456789ab"
-    );
+    assert!(created["result"]["cert_access"].get("principals").is_none());
 
     let shown = rpc(&host, r#"{"op":"show","name":"m-0123456789ab"}"#);
     assert_eq!(shown["ok"], true, "{shown}");
@@ -262,4 +255,28 @@ fn info_reports_cpus_memory_and_pool_size_for_placement() {
     host.sys().set_output("nproc", "\n");
     let reply: Value = serde_json::from_str(&handle_json(&host, r#"{"op":"info"}"#)).unwrap();
     assert_eq!(reply["ok"], false, "{reply}");
+}
+
+#[test]
+fn root_certificate_grants_are_rejected_as_unknown_fields() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    let response = rpc(
+        &host,
+        r#"{"op":"create","name":"alpha","image":"ubuntu","vcpus":2,"mem_mib":512,"cert_access":{"user_ca":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeCaKeyForTestsOnly0123456789","principals":["root"]}}"#,
+    );
+    assert_eq!(response["ok"], false, "{response}");
+    assert!(
+        response["error"]
+            .as_str()
+            .unwrap()
+            .contains("unknown field"),
+        "{response}"
+    );
+    assert!(
+        host.sys()
+            .calls()
+            .iter()
+            .all(|call| !call.starts_with("zfs clone"))
+    );
 }

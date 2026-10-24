@@ -71,6 +71,20 @@ impl<S: Sys> Host<S> {
         Ok(())
     }
 
+    pub(super) fn ensure_tap_absent(&self, slot: Slot) -> Result<()> {
+        let listing = self.sh("ip", &["-j", "link", "show"])?;
+        let links: Vec<serde_json::Value> = serde_json::from_str(&listing)?;
+        let tap = slot.tap();
+        if links
+            .iter()
+            .any(|link| link.get("ifname").and_then(|v| v.as_str()) == Some(tap.as_str()))
+            || self.owns_tap_table(&table_name(slot))?
+        {
+            bail!("machine network is not quiescent: {tap}");
+        }
+        Ok(())
+    }
+
     fn install_tap_filter(&self, slot: Slot) -> Result<()> {
         let table = table_name(slot);
         let existing = self.owns_tap_table(&table)?;

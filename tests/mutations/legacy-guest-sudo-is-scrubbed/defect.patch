@@ -1,0 +1,10 @@
+--- a/crates/hearth-host/src/host/accounts.rs
++++ b/crates/hearth-host/src/host/accounts.rs
+@@ -466,7 +466,6 @@
+     write_shutdown_access(root, os, operator, chown)?;
+ 
+     let sudoers_dir = real_dir(root, "etc/sudoers.d")?;
+-    remove_entry(&sudoers_dir.join("hearth"))?;
+     fs::File::open(&sudoers_dir)?.sync_all()?;
+ 
+     Ok(Applied {

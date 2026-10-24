@@ -1,10 +1,12 @@
 # Hearth
 
-Self-hosted dev machines: persistent Firecracker microVMs that keep their disk, name and address across stop, start, resize and clone, with a durable agent built in (later slices). The design is in [docs/DESIGN.md](docs/DESIGN.md).
+Self-hosted dev machines: persistent Firecracker microVMs with host lifecycle management and a journal-backed built-in agent. The design is in [docs/DESIGN.md](docs/DESIGN.md); current qualification limits are below.
 
 [Warfare](docs/WARFARE.md) provides per-Mac Secure Enclave SSH identities and public-key sync across devices, with optional GitHub registration. Private keys stay on their originating Macs. Local macOS use needs no Apple Developer account, paid membership, or provisioning profile; see the linked setup and verification instructions.
 
-**Status: slices 1 and 2 done** ([control plane plan](docs/plans/slice-2-control-plane.md)); the web console is next ([console plan](docs/plans/console-c1.md)). Acceptance for slice 2: `scripts/smoke-slice2.sh`. `hearth-host` manages machines on a single host. `hearth-control` keeps the registry (Postgres), decides every action in one `authorize` function, audits everything, and drives hosts over SSH. People sign in through the organisation's own OIDC provider, either with `hearth login` (PKCE, loopback redirect) for the CLI or in a browser at `/auth/web/login`. The browser gets an HttpOnly cookie session, and every change it makes needs a matching Origin and CSRF token. Access is by SSH certificate: the control plane's CA signs a five-minute certificate for one machine for anyone allowed `machine.ssh`, and `hearth ssh <team>/<machine>` or plain `ssh <machine>.<team>.hearth` (after `hearth config ssh --install`) uses it. Nothing is copied onto machines when people join or leave. Connections go through the control plane as a WebSocket tunnel: connecting to a stopped machine starts it, and a machine with no open connection for its `idle_stop_minutes` (default 30) is stopped again. Its disk is kept either way. There is no agent, model gateway or browser access yet.
+**Prototype repair candidate, not production-verified.** Host lifecycle, the PostgreSQL control plane, built-in agent threads, CLI and web console exist. Gateway components exist, but gateway/native construction by `hearth-control serve` is not implemented and native providers remain disabled. Current changes, executed checks and external gates are recorded in [the architecture status](docs/ARCHITECTURE.md#working-tree-repair-status); historical slice passes do not qualify the current jailer/appliance or physical host.
+
+People sign in through their OIDC provider and connect with a short-lived certificate bound to their person and machine. Team administration grants no implicit machine role. Guest sudo is removed: both human and agent logins are unprivileged, and root authority is limited to fixed host helpers. Migration 51 quarantines all previously written legacy rosters and historical sudo changes. After stopping a quarantined guest, its explicit owner uses `hearth machine reprovision-accounts <team>/<name>` (or the console Accounts action) to rewrite the roster and start it; ordinary start/wake cannot clear quarantine. Existing sessions are not retroactively killed by a database migration.
 
 ## What works in slice 1
 
@@ -13,15 +15,15 @@ Self-hosted dev machines: persistent Firecracker microVMs that keep their disk, 
 | Command | What it does |
 |---|---|
 | `image import` | Turns a rootfs into a sparse ext4 zvol with an `@base` snapshot. Takes either a squashfs tree (`--rootfs-squashfs`, e.g. Ubuntu) or a bare ext4 image (`--rootfs-ext4`, e.g. the NixOS flake). Baked-in SSH host keys are never used. |
-| `machine create` | Makes a ZFS clone of the image, gives it a fixed /30 address (encoded in the guest MAC), new SSH host keys, a new machine-id and the operator key for root |
+| `machine create` | Makes a ZFS clone of the image, gives it a fixed /30 address (encoded in the guest MAC), new SSH host keys, a new machine-id and an operator key forced to the pinned poweroff helper |
 | `machine start` / `stop` | Starts: TAP device, Firecracker, waits until SSH answers. Stops: guest `poweroff` over SSH, then SIGKILL after a timeout (recorded as `forced`) |
 | `machine resize` | Stopped machines only. vCPU and memory apply on the next boot. Disks grow only (`volsize` + `e2fsck` + `resize2fs`). |
 | `machine clone` | Copy-on-write clone of a stopped machine, with its own name, address and identity |
 | `machine delete` | Stopped machines only. Clones of the machine are promoted first so they keep their data. |
-| `machine list` / `show` / `ssh` | Inspect, and SSH with a pinned host key |
+| `machine list` / `show` | Inspect; arbitrary operator `machine ssh` is removed |
 | `rpc` | One JSON request on stdin, one JSON response on stdout. This is the control plane's interface (slice 2), run as an SSH forced command. Unknown operations and fields are refused. |
 
-**Certificate access.** `machine create` and `machine clone` take `--user-ca <ca.pub>` and `--principal <p>` (repeatable). The guest then accepts OpenSSH certificates signed by that CA that carry one of those principals, as root. Without them no certificate is accepted. A clone never keeps its source's principals, so a certificate for one machine does not open its clones.
+**Certificate access.** `machine create` and `machine clone` take `--user-ca <ca.pub>`. Account reconciliation at start installs `<machine>.<login>` principals for the complete explicitly authorized roster; root certificate principals and `--principal` are removed. A clone never inherits its source's account principals. Legacy on-disk root-principal records are narrowed under the host lock with a durable incomplete-account marker before publication; stop/show remain available, but starting requires a complete account rewrite.
 
 A VMM that dies on its own shows up as `stopped` with `last_stop: crashed`, and its TAP device is removed.
 
@@ -77,5 +79,4 @@ Hearth's own code is licensed under the [MIT License with an OpenAI/Anthropic ri
 
 Third-party code keeps its own license, and the rider covers only Hearth's changes to it:
 - files derived from [nanocodex](https://github.com/gakonst/nanocodex) in `crates/agent/` (MIT OR Apache-2.0; see `crates/agent/PROVENANCE.md`);
-- `crates/hearth-control/src/read_only.rs`, derived from Codex (Apache-2.0);
 - the vendored gitleaks rules and d3, under the license files beside them.

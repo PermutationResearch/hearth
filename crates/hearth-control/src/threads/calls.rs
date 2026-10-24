@@ -2,6 +2,36 @@
 //! here, for the memory tools), the verify check, and friction capture.
 
 use super::*;
+use crate::authz::{self, Decision, Subject};
+use crate::registry;
+
+/// Keep membership and the explicit grant stable until admission commits.
+pub(super) async fn starter_access(
+    client: &impl GenericClient,
+    thread: &Thread,
+) -> Result<Option<Ending>> {
+    let row = client
+        .query_opt(
+            "SELECT tm.role, g.role FROM team_members tm
+               JOIN machine_grants g ON g.user_id=tm.user_id AND g.machine_id=$2
+               JOIN machines m ON m.id=g.machine_id AND m.team_id=tm.team_id
+              WHERE tm.team_id=$1 AND tm.user_id=$3
+                AND NOT EXISTS (SELECT 1 FROM machine_accounts a
+                                 WHERE a.machine_id=$2 AND a.reprovision_required)
+              FOR SHARE OF tm, g",
+            &[&thread.team_id, &thread.machine_id, &thread.started_by],
+        )
+        .await?;
+    let allowed = row.is_some_and(|row| {
+        let subject = Subject {
+            team_role: Some(registry::parse_team_role(row.get(0))),
+            machine_role: Some(registry::parse_machine_role(row.get(1))),
+            ..Subject::default()
+        };
+        authz::authorize(&subject, Action::MessageThread) == Decision::Allow
+    });
+    Ok((!allowed).then(|| Ending::AccessLost(lost("machine execution access was revoked"))))
+}
 
 impl Threads {
     /// Work through the run's tool calls that are not finished, in order.
@@ -15,15 +45,20 @@ impl Threads {
         cancelled: &mut watch::Receiver<Option<Principal>>,
     ) -> Result<Option<Ending>> {
         let calls = {
-            let client = self.inner.pool.get().await?;
-            let uncertain: bool = client.query_one(
+            let mut client = self.inner.pool.get().await?;
+            let tx = client.transaction().await?;
+            lock(&tx, thread.id).await?;
+            if let Some(ending) = starter_access(&tx, thread).await? {
+                return Ok(Some(ending));
+            }
+            let uncertain: bool = tx.query_one(
                 "SELECT EXISTS (SELECT 1 FROM thread_events WHERE thread_id=$1 AND seq>$2 AND kind='tool.result' AND payload->>'reconciliation_required'='true')",
                 &[&thread.id, &started_seq],
             ).await?.get(0);
             if uncertain {
                 return Ok(Some(Ending::Failed(RECONCILIATION.into())));
             }
-            client
+            let calls = tx
                 .query(
                     "SELECT c.call_id, c.tool, c.arguments, c.state,
                             coalesce(e.payload->>'truncated' = 'true', false),
@@ -35,7 +70,9 @@ impl Threads {
                       ORDER BY c.reply_seq, c.position",
                     &[&thread.id, &started_seq],
                 )
-                .await?
+                .await?;
+            tx.commit().await?;
+            calls
         };
         for row in calls {
             let client = self.inner.pool.get().await?;
@@ -295,7 +332,10 @@ impl Threads {
                     "this tool call is no longer admissible".into(),
                 ));
             }
-            if state != "approved" && tools::needs_approval(spec, &mode, arguments) {
+            if let Some(ending) = starter_access(&tx, thread).await? {
+                return Ok(Some(ending));
+            }
+            if state != "approved" && tools::needs_approval(spec, &mode) {
                 tx.execute(
                     "UPDATE thread_tool_calls SET state = 'pending_approval'
                       WHERE thread_id = $1 AND call_id = $2",
@@ -422,6 +462,9 @@ impl Threads {
                     "this tool call is no longer admissible".into(),
                 ));
             }
+            if let Some(ending) = starter_access(&tx, thread).await? {
+                return Ok(Some(ending));
+            }
             tx.execute(
                 "UPDATE thread_tool_calls SET started_at = clock_timestamp()
                   WHERE thread_id = $1 AND call_id = $2",
@@ -519,7 +562,7 @@ impl Threads {
         let outcome = if spec.machine {
             match self.reach(thread, call_id, cancelled).await? {
                 Reach::Ready(mut session) => {
-                    let outcome = tools::run_machine_tool_with(
+                    let mut outcome = tools::run_machine_tool_with(
                         &self.inner.tool_setup,
                         &session.key,
                         &session.target,
@@ -529,6 +572,10 @@ impl Threads {
                         &mut session.flag,
                     )
                     .await;
+                    if session.ticket.require_activity().await.is_err() {
+                        outcome.reconciliation_required = true;
+                        outcome.is_error = true;
+                    }
                     session.close().await;
                     outcome
                 }
@@ -630,6 +677,7 @@ impl Threads {
             }
             Err(err) => return Ok(Reach::Unreachable(tools::runner_failed(&err.to_string()))),
         };
+        let key = key.with_activity(ticket.guest_activity(thread.id));
         let public_key = key.public_key()?;
         let certificate = match access
             .certificate(&starter, &team, &machine, &public_key, thread.id, call)
@@ -691,11 +739,19 @@ impl Threads {
             }
             Ok(None) => {}
         }
-        // The tools take a plain flag; a person's cancel sets it.
+        // The tools take a plain flag; cancellation or renewal loss sets it.
         let (flag_tx, flag) = watch::channel(false);
         let mut watcher = cancelled.clone();
+        let mut activity_lost = ticket.activity_lost();
         let bridge = AbortOnDrop(tokio::spawn(async move {
-            wait_cancelled(&mut watcher).await;
+            tokio::select! {
+                _ = wait_cancelled(&mut watcher) => {},
+                _ = async {
+                    while !*activity_lost.borrow_and_update() {
+                        if activity_lost.changed().await.is_err() { break; }
+                    }
+                } => {},
+            }
             let _ = flag_tx.send(true);
         }));
         Ok(Reach::Ready(Box::new(Session {
@@ -993,10 +1049,13 @@ impl Threads {
         } else {
             VERIFY_TIMEOUT
         };
-        let ran = session
+        let mut ran = session
             .key
             .run(&session.target, &script, None, timeout, &mut session.flag)
             .await;
+        if let Err(error) = session.ticket.require_activity().await {
+            ran = Err(error);
+        }
         session.close().await;
         let output = match ran {
             Ok(output) => output,

@@ -572,3 +572,47 @@ async fn populated_schema23_uncertain_upgrade_preserves_history_and_refuses_retr
         &retained_observation(&f, scope.session, "legacy-uncertain").await
     ));
 }
+
+#[tokio::test]
+async fn unresolved_native_work_holds_every_sweeper_until_verified_cleanup() {
+    use hearth_control::service::Control;
+    let f = native_fixture().await;
+    let lease = f.store.begin(f.thread).await.unwrap();
+    let b = binding(&lease);
+    let boot = Uuid::new_v4();
+    f.store
+        .record_launch(&lease, &b, boot, &fingerprint())
+        .await
+        .unwrap();
+    let ticket = Uuid::new_v4();
+    let c = f.db.connect().await;
+    c.execute("UPDATE machines SET idle_stop_minutes=1,last_activity_at=clock_timestamp()-interval '1 hour',state_checked_at=clock_timestamp()-interval '1 hour' WHERE id=$1", &[&f.machine]).await.unwrap();
+    c.execute("INSERT INTO machine_activity_leases(id,machine_id,holder,expires_at) VALUES($1,$2,'old-control',clock_timestamp()-interval '1 second')", &[&ticket,&f.machine]).await.unwrap();
+    let first = Control::new(f.db.pool.clone(), common::FakeRpc::new());
+    let second = Control::new(f.db.pool.clone(), common::FakeRpc::new());
+    assert!(first.idle_sweep().await.unwrap().is_empty());
+    assert!(second.idle_sweep().await.unwrap().is_empty());
+    // Neither expiry nor deletion of a transport ticket is cleanup evidence.
+    c.execute(
+        "DELETE FROM machine_activity_leases WHERE id=$1",
+        &[&ticket],
+    )
+    .await
+    .unwrap();
+    c.execute("UPDATE provider_runtime_sessions SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1", &[&lease.scope().session]).await.unwrap();
+    assert!(second.idle_sweep().await.unwrap().is_empty());
+    f.store
+        .interrupt(&lease, "fixture transport lost")
+        .await
+        .unwrap();
+    drop(first);
+    let restarted = Control::new(f.db.pool.clone(), common::FakeRpc::new());
+    assert!(restarted.idle_sweep().await.unwrap().is_empty());
+    assert!(second.idle_sweep().await.unwrap().is_empty());
+    assert!(!restarted.rpc().ops().iter().any(|op| op == "stop"));
+    f.store.record_cleanup(&cleanup(&b, boot)).await.unwrap();
+    second
+        .rpc()
+        .reply_next(json!({"machine":{"power":{"state":"stopped","last_stop":"clean"}}}));
+    assert_eq!(second.idle_sweep().await.unwrap(), vec![f.machine]);
+}

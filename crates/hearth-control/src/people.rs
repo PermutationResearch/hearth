@@ -60,7 +60,6 @@ pub const RESERVED: &[&str] = &[
 pub struct Account {
     pub name: String,
     pub uid: i32,
-    pub sudo: bool,
 }
 
 /// The certificate principal that logs in as `login` on the machine whose
@@ -112,19 +111,25 @@ pub fn base_login(email: Option<&str>, id: Uuid) -> String {
 /// transaction: a name lost to a concurrent request is a unique violation,
 /// which would abort the transaction instead of moving on to the next name.
 pub async fn identity(client: &impl GenericClient, user: Uuid) -> Result<(String, i32)> {
-    let (name, uid, _email) = identity_and_email(client, user).await?;
+    let (name, uid, _email, _) = identity_and_email(client, user, None).await?;
     Ok((name, uid))
 }
 
-/// [`identity`], and the person's email from the same read.
+/// [`identity`], email, and the installed account on `machine`, in one read.
 pub async fn identity_and_email(
     client: &impl GenericClient,
     user: Uuid,
-) -> Result<(String, i32, Option<String>)> {
+    machine: Option<Uuid>,
+) -> Result<(String, i32, Option<String>, bool)> {
     let row = client
         .query_one(
-            "SELECT unix_name, unix_uid, email FROM users WHERE id = $1",
-            &[&user],
+            "SELECT unix_name, unix_uid, email,
+                    EXISTS (SELECT 1 FROM machine_accounts a WHERE a.user_id=$1 AND a.machine_id=$2
+                             AND a.last_written_at IS NOT NULL AND a.locked_at IS NULL
+                             AND NOT EXISTS (SELECT 1 FROM machine_accounts q
+                                              WHERE q.machine_id=$2 AND q.reprovision_required))
+               FROM users WHERE id=$1",
+            &[&user, &machine],
         )
         .await?;
     let email: Option<String> = row.get(2);
@@ -135,7 +140,7 @@ pub async fn identity_and_email(
         (Some(name), Some(uid)) => (name, uid),
         _ => assign_login(client, user, email.as_deref()).await?,
     };
-    Ok((name, uid, email))
+    Ok((name, uid, email, row.get(3)))
 }
 
 /// Give a person with no login yet their login and uid ([`identity`]).
@@ -197,30 +202,51 @@ async fn assign_login(
     )))
 }
 
-/// The people allowed `machine.ssh` on a machine: team admins and owners, and
-/// members with an editor or owner grant on it. Mirrors [`crate::authz`].
+/// The people allowed `machine.ssh` on a machine: team members with an
+/// explicit editor or owner grant on it. Mirrors [`crate::authz`].
+pub const PROVISION_SQL: &str = "SELECT tm.user_id FROM team_members tm
+      WHERE tm.team_id = $1
+        AND EXISTS (SELECT 1 FROM machine_grants g
+                         WHERE g.machine_id = $2 AND g.user_id = tm.user_id
+                           AND g.role IN ('editor', 'owner'))";
+
+/// Execution requires the whole machine to have completed the privilege cutover.
 pub const ALLOWED_SQL: &str = "SELECT tm.user_id FROM team_members tm
       WHERE tm.team_id = $1
-        AND (tm.role IN ('admin', 'owner')
-             OR EXISTS (SELECT 1 FROM machine_grants g
+        AND EXISTS (SELECT 1 FROM machine_grants g
                          WHERE g.machine_id = $2 AND g.user_id = tm.user_id
-                           AND g.role IN ('editor', 'owner')))";
+                           AND g.role IN ('editor', 'owner'))
+        AND NOT EXISTS (SELECT 1 FROM machine_accounts a
+                         WHERE a.machine_id = $2 AND a.reprovision_required)";
+
+pub fn require_unprivileged(quarantined: bool) -> Result<()> {
+    if quarantined {
+        return Err(crate::Error::Conflict(
+            "machine accounts require explicit owner reprovisioning while stopped".into(),
+        ));
+    }
+    Ok(())
+}
 
 /// The accounts a start of this machine writes, assigning identities and
-/// recording a row (sudo off) for anyone new. Locks are recorded after the
+/// recording a row for anyone new. Locks are recorded after the
 /// host wrote them ([`written`]). The same few statements however many
 /// people the team has; only a person with no login yet costs more.
 pub async fn for_start(
     client: &impl GenericClient,
     team: Uuid,
     machine: Uuid,
+    reprovision: bool,
 ) -> Result<Vec<(Uuid, Account)>> {
-    let users: Vec<Uuid> = client
-        .query(ALLOWED_SQL, &[&team, &machine])
-        .await?
-        .iter()
-        .map(|r| r.get(0))
-        .collect();
+    let roster = client.query_one(
+        &format!("SELECT ARRAY({PROVISION_SQL}),
+                          EXISTS (SELECT 1 FROM machine_accounts WHERE machine_id=$2 AND reprovision_required)"),
+        &[&team, &machine],
+    ).await?;
+    if !reprovision {
+        require_unprivileged(roster.get(1))?;
+    }
+    let users: Vec<Uuid> = roster.get(0);
     client
         .execute(
             "INSERT INTO machine_accounts (machine_id, user_id)
@@ -231,7 +257,7 @@ pub async fn for_start(
         .await?;
     let rows = client
         .query(
-            "SELECT a.user_id, u.unix_name, u.unix_uid, u.email, a.sudo
+            "SELECT a.user_id, u.unix_name, u.unix_uid, u.email
                FROM machine_accounts a JOIN users u ON u.id = a.user_id
               WHERE a.machine_id = $1 AND a.user_id = ANY($2)",
             &[&machine, &users],
@@ -247,17 +273,23 @@ pub async fn for_start(
             (Some(name), Some(uid)) => (name, uid),
             _ => assign_login(client, user, row.get::<_, Option<String>>(3).as_deref()).await?,
         };
-        out.push((
-            user,
-            Account {
-                name,
-                uid,
-                sudo: row.get(4),
-            },
-        ));
+        out.push((user, Account { name, uid }));
     }
     out.sort_by(|a, b| a.1.name.cmp(&b.1.name));
     Ok(out)
+}
+
+/// A failed or unqualified start may have changed the disk. Only an explicit
+/// stopped-machine owner rewrite can make that machine reachable again.
+pub async fn quarantine(client: &impl GenericClient, machine: Uuid) -> Result<()> {
+    client
+        .execute(
+            "UPDATE machine_accounts SET reprovision_required=true, last_written_at=NULL,
+                locked_at=COALESCE(locked_at, clock_timestamp()) WHERE machine_id=$1",
+            &[&machine],
+        )
+        .await?;
+    Ok(())
 }
 
 /// After the host wrote `active` accounts: mark them written and unlocked,
@@ -267,7 +299,7 @@ pub async fn written(client: &impl GenericClient, machine: Uuid, active: &[Uuid]
         .execute(
             "UPDATE machine_accounts
                 SET last_written_at = clock_timestamp(),
-                    locked_at = CASE WHEN user_id = ANY($2) THEN NULL
+                    locked_at = CASE WHEN user_id = ANY($2) AND NOT reprovision_required THEN NULL
                                      ELSE COALESCE(locked_at, clock_timestamp()) END
               WHERE machine_id = $1",
             &[&machine, &active],
@@ -287,7 +319,9 @@ pub async fn has_live_account(
         .query_opt(
             "SELECT 1 FROM machine_accounts
               WHERE machine_id = $1 AND user_id = $2
-                AND last_written_at IS NOT NULL AND locked_at IS NULL",
+                AND last_written_at IS NOT NULL AND locked_at IS NULL
+                AND NOT EXISTS (SELECT 1 FROM machine_accounts q
+                                 WHERE q.machine_id=$1 AND q.reprovision_required)",
             &[&machine, &user],
         )
         .await?

@@ -1,8 +1,7 @@
 diff --git a/crates/hearth-control/src/service.rs b/crates/hearth-control/src/service.rs
-index 7ec141b..c2f5de0 100644
 --- a/crates/hearth-control/src/service.rs
 +++ b/crates/hearth-control/src/service.rs
-@@ -2203,6 +2203,17 @@ impl<R: HostRpc> Control<R> {
+@@ -2441,6 +2441,17 @@
                  roles.insert(row.get(0), registry::parse_machine_role(row.get(1)));
              }
          }
@@ -11,7 +10,7 @@ index 7ec141b..c2f5de0 100644
 +            .map(|m| m.team_id)
 +            .collect::<std::collections::HashSet<_>>()
 +        {
-+            if registry::team_role(&**client, team, user).await? >= Some(TeamRole::Admin) {
++            if registry::team_role(&*client, team, user).await? >= Some(TeamRole::Admin) {
 +                for m in machines.iter().filter(|m| m.team_id == team) {
 +                    roles.insert(m.id, MachineRole::Owner);
 +                }

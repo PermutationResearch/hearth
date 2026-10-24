@@ -7,11 +7,10 @@ use serde_json::json;
 
 /// The reviewed classification: the tools that only read (or wait). Giving
 /// another tool `Replay::Safe` means changing this list, in review.
-const SAFE: [&str; 10] = [
+const SAFE: [&str; 9] = [
     "agent_result",
     "date",
     "list_agents",
-    "lsp_find",
     "read_file",
     "task_ready",
     "task_show",
@@ -40,6 +39,25 @@ fn no_built_in_tool_declares_safe_while_it_changes_something() {
             "{} declares {:?} but changes something or leaves the machine",
             spec.name,
             spec.replay
+        );
+    }
+}
+
+#[test]
+fn project_program_initialization_needs_approval_and_is_never_replayed() {
+    for name in ["bash", "lsp_find", "lsp_rename", "debug"] {
+        let spec = tools::builtin()
+            .into_iter()
+            .find(|s| s.name == name)
+            .unwrap();
+        assert!(
+            tools::needs_approval(&spec, "ask"),
+            "{name} starts a program"
+        );
+        assert_eq!(
+            tools::interrupted(Some("safe"), Some(spec.replay_on_restart()), 0),
+            Interrupted::Uncertain,
+            "even a formerly safe {name} needs reconciliation"
         );
     }
 }

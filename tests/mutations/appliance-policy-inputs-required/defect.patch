@@ -1,0 +1,11 @@
+--- a/scripts/hearth-filesystem-helper.py
++++ b/scripts/hearth-filesystem-helper.py
+@@ -62,7 +62,7 @@
+         "accounts": {"action", "machine", "os", "operator", "accounts"},
+     }
+     action = operation.get("action")
+-    if not isinstance(action, str) or action not in keys or set(operation) != keys[action]:
++    if not isinstance(action, str) or action not in keys or not set(operation).issubset(keys[action]):
+         raise ValueError("invalid operation")
+     return request
+ 

@@ -66,10 +66,10 @@ async fn published(w: &World) -> (Profile, Matcher) {
     install(&mut client, &RuleSet::embedded().unwrap())
         .await
         .unwrap();
-    let draft = profiles::create_default(&client, &Principal::LocalAdmin)
+    let draft = profiles::create_default(&mut client, &Principal::LocalAdmin)
         .await
         .unwrap();
-    profiles::publish(&client, &Principal::LocalAdmin, draft.id)
+    profiles::publish(&mut client, &Principal::LocalAdmin, draft.id)
         .await
         .unwrap();
     profiles::load(&client, draft.id).await.unwrap()
@@ -885,9 +885,10 @@ async fn redact_stored_changes_only_what_it_is_given_for_a_published_profile() {
     let key_of = json!({"id": thread});
     let mut redacted = content.clone();
     redacted["title"] = json!(format!("keep {AWS}"));
+    let call_client = w.h.db.connect().await;
     let call =
         |table: &'static str, key: Value, expected: Vec<u8>, content: Value, profile: Uuid| {
-            let client = &client;
+            let client = &call_client;
             async move {
                 client
                     .query_one(
@@ -900,7 +901,7 @@ async fn redact_stored_changes_only_what_it_is_given_for_a_published_profile() {
             }
         };
 
-    let draft = profiles::create_default(&client, &Principal::LocalAdmin)
+    let draft = profiles::create_default(&mut client, &Principal::LocalAdmin)
         .await
         .unwrap();
     let refused = call(
@@ -913,7 +914,7 @@ async fn redact_stored_changes_only_what_it_is_given_for_a_published_profile() {
     .await
     .unwrap_err();
     assert!(refused.contains("published"), "{refused}");
-    profiles::publish(&client, &Principal::LocalAdmin, draft.id)
+    profiles::publish(&mut client, &Principal::LocalAdmin, draft.id)
         .await
         .unwrap();
     let profile = draft.id;

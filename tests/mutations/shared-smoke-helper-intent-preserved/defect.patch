@@ -1,0 +1,12 @@
+diff --git a/scripts/lib/e2e.sh b/scripts/lib/e2e.sh
+--- a/scripts/lib/e2e.sh
++++ b/scripts/lib/e2e.sh
+@@ -213,7 +213,7 @@
+         echo "e2e pool GUID changed; preserving resources" >&2
+         safe=0
+       elif [ "$safe" = 1 ]; then
+-        if e2e_owned_resources; then
++        if true; then
+           sudo zpool destroy "$E2E_HPOOL" || safe=0
+         else
+           echo "e2e ownership or filesystem-helper state changed during stop; preserving resources" >&2

@@ -13,8 +13,9 @@
 //! - Its summary carries the same provenance (migration 32).
 //! - A pass touches no tool call, grant or approval.
 //!
-//! Turn recovery leaves these calls alone. [`Threads::recover`] settles one
-//! whose process stopped once it is older than the compressor's timeout.
+//! Turn recovery leaves these calls alone. [`Threads::recover`] marks one
+//! abandoned by age, without proving its process or upstream stopped. Late
+//! observed usage is retained, but that response cannot publish a summary.
 //! Opt-in: `background_compaction` in the config.
 
 use super::*;
@@ -24,7 +25,7 @@ use super::*;
 pub enum CompactionEnd {
     /// Nothing is left that the next turn would wait for.
     Done,
-    /// A turn started, or memory changed, before a summary could be stored.
+    /// A turn started, memory changed, or recovery settled the call before publication.
     Superseded,
     /// The thread is not idle, cannot run, or used its budget.
     Stopped,
@@ -36,7 +37,10 @@ pub enum CompactionEnd {
 pub(super) const COMPACT_OWNER: &str = ":compact:";
 
 /// What a thread's memory is at: its log length and its view.
-async fn memory_version(client: &impl GenericClient, id: Uuid) -> Result<(i64, Option<String>)> {
+pub(super) async fn memory_version(
+    client: &impl GenericClient,
+    id: Uuid,
+) -> Result<(i64, Option<String>)> {
     let row = client
         .query_one(
             "SELECT (SELECT count(*) FROM thread_memory_log WHERE thread_id = $1),
@@ -131,6 +135,9 @@ impl Threads {
                     if !idle(&tx, id).await? || memory_version(&tx, id).await? != version {
                         return Ok(CompactionEnd::Superseded);
                     }
+                    if calls::starter_access(&tx, &thread).await?.is_some() {
+                        return Ok(CompactionEnd::Stopped);
+                    }
                     let call = ledger::start(
                         &tx,
                         CallFor {
@@ -162,34 +169,30 @@ impl Threads {
                 let reply = compressor
                     .complete(request.system, &request.user, &key, &mut ignore)
                     .await;
-                let mut client = self.inner.pool.get().await?;
-                let tx = client.transaction().await?;
-                lock(&tx, id).await?;
                 let reply = match reply {
                     Ok(reply) => reply,
                     Err(error) => {
-                        ledger::finish(&tx, call, ledger::Outcome::Error, None, Some(&error))
+                        self.compressor_failed(id, call, &owner, &error, true)
                             .await?;
-                        let event = insert_event(
-                            &tx,
-                            id,
-                            &Principal::System,
-                            "context.compaction",
-                            json!({"state": "failed", "model_call": call, "scope": "memory_part",
-                                   "background": true, "error": tools::cut(&error, 1500)}),
-                        )
-                        .await?;
-                        tx.commit().await?;
-                        self.publish(id, Live::Event(event));
                         return Ok(CompactionEnd::Failed);
                     }
                 };
-                ledger::finish(&tx, call, ledger::Outcome::Ok, Some(&reply.usage), None).await?;
-                add_usage(&tx, id, reply.usage.total_tokens).await?;
-                // Stored only on the version it was planned from, while no
-                // turn runs: a turn that started meanwhile builds its own.
-                if !idle(&tx, id).await? || memory_version(&tx, id).await? != version {
-                    let event = insert_event(
+                let mut client = self.inner.pool.get().await?;
+                let tx = client.transaction().await?;
+                lock(&tx, id).await?;
+                tx.batch_execute("SAVEPOINT publication").await?;
+                let published: Result<(bool, StoredEvent)> = async {
+                    // Stored only on the version it was planned from, while no
+                    // turn runs: a turn that started meanwhile builds its own.
+                    let open: bool = tx
+                        .query_one(
+                            "SELECT outcome IS NULL FROM model_calls WHERE id = $1",
+                            &[&call],
+                        )
+                        .await?
+                        .get(0);
+                    if !open || !idle(&tx, id).await? || memory_version(&tx, id).await? != version {
+                        let event = insert_event(
                         &tx,
                         id,
                         &Principal::System,
@@ -198,32 +201,47 @@ impl Threads {
                                "background": true}),
                     )
                     .await?;
-                    tx.commit().await?;
-                    self.publish(id, Live::Event(event));
-                    return Ok(CompactionEnd::Superseded);
-                }
-                let (line, source) = tree.line_from_reply(part, &reply.text);
-                let resolved = tree.resolve(part, line, source);
-                memory::save_node(&tx, id, &tree, &resolved, Some(call)).await?;
-                memory::save_view(&tx, id, &tree).await?;
-                let event = insert_event(
-                    &tx,
-                    id,
-                    &Principal::System,
-                    "context.compaction",
-                    json!({"state": "installed", "model_call": call, "scope": "memory_part",
+                        return Ok((true, event));
+                    }
+                    let (line, source) = tree.line_from_reply(part, &reply.text);
+                    let resolved = tree.resolve(part, line, source);
+                    memory::save_node(&tx, id, &tree, &resolved, Some(call)).await?;
+                    memory::save_view(&tx, id, &tree).await?;
+                    let event = insert_event(
+                        &tx,
+                        id,
+                        &Principal::System,
+                        "context.compaction",
+                        json!({"state": "installed", "model_call": call, "scope": "memory_part",
                            "background": true, "summary_bytes": resolved.node.text.len(),
                            "source_bytes": request.user.len()}),
+                    )
+                    .await?;
+                    version = memory_version(&tx, id).await?;
+                    Ok((false, event))
+                }
+                .await;
+                run::settle_publication(
+                    &tx,
+                    id,
+                    call,
+                    &owner,
+                    &reply.usage,
+                    &published,
+                    ledger::Outcome::Ok,
                 )
                 .await?;
-                version = memory_version(&tx, id).await?;
                 tx.commit().await?;
+                let (superseded, event) = published?;
                 self.publish(id, Live::Event(event));
+                if superseded {
+                    return Ok(CompactionEnd::Superseded);
+                }
             }
         }
     }
 
-    /// Settle background compaction calls whose process stopped. No lease
+    /// Fence background calls by age, not proof their process stopped. No lease
     /// covers them, so a call still open past the compressor's timeout and
     /// one lease is marked `abandoned`, and its thread's journal says so.
     /// Part of [`Threads::recover`]. Returns how many were settled.
@@ -250,7 +268,7 @@ impl Threads {
             let finished = tx
                 .execute(
                     "UPDATE model_calls SET outcome = 'abandoned', finished_at = clock_timestamp(),
-                            error = 'the control plane stopped during background compaction'
+                            error = 'the background model call exceeded its recovery deadline; outcome unknown'
                       WHERE id = $1 AND outcome IS NULL",
                     &[&call],
                 )

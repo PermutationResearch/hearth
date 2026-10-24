@@ -158,6 +158,9 @@ impl<S: Sys> Host<S> {
             &dev,
             Operation::Personalize {
                 machine: machine.clone(),
+                os: crate::host::accounts::GuestOs::from_image(
+                    &self.load_image(&machine.image)?.os,
+                ),
                 operator,
                 machine_id: self.sys.random_hex(16)?,
                 private_key,

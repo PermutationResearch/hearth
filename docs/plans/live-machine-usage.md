@@ -89,7 +89,12 @@ older than three intervals shows "no recent sample", never a stale number.
   keeps it in `hosts.build`. `info` and `control_plane_instances.version` are
   unchanged.
 - **Skew per machine:** `same`, `different` or `unknown`, comparing its
-  host's build with the serving instance's. There is no "older" or "newer":
+  host's build with the serving instance's. Either `unknown` or a label
+  ending in `-dirty` yields `unknown`: equal dirty labels do not identify
+  equal uncommitted contents. Clean identifying labels retain same/different
+  comparison. The readiness repair and actual-function red/green smoke are
+  recorded in [repair evidence](../verification/repair-2026-10-23/README.md#readiness-continuation--selected-repairreadiness-scope).
+  There is no "older" or "newer":
   revisions have no order without the repository.
 - **Who sees what.** A team member sees only the status, for the machines
   the machine list already shows them, never a host's build or name. Showing

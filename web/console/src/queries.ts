@@ -172,20 +172,6 @@ export function useAccounts(team: string, name: string, enabled: boolean) {
   });
 }
 
-/** Owner-only: grant or take away sudo; applies at the machine's next start. */
-export function useSetSudo(team: string, name: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ login, sudo }: { login: string; sudo: boolean }) =>
-      api.patch<MachineAccount>(`${machinePath(team, name)}/accounts/${p(login)}`, { sudo }),
-    onSettled: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: keys.accounts(team, name) }),
-        qc.invalidateQueries({ queryKey: keys.audit(team, name) }),
-      ]),
-  });
-}
-
 export function useMachineAudit(team: string, name: string, enabled: boolean) {
   return useQuery({
     queryKey: keys.audit(team, name),
@@ -210,6 +196,7 @@ export function useMachineActions(team: string, name: string) {
   const one = <V,>(fn: (v: V) => Promise<unknown>) => useMutation({ mutationFn: fn, onSettled: settle });
   return {
     start: one((_: void) => api.post<Machine>(`${path}/start`)),
+    reprovisionAccounts: one((_: void) => api.act<Machine>(`${path}/accounts/reprovision`)),
     stop: one((_: void) => api.post<Machine>(`${path}/stop`)),
     resize: one((body: { vcpus?: number; mem_mib?: number; disk_gib?: number }) =>
       api.post<Machine>(`${path}/resize`, body),

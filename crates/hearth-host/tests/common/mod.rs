@@ -109,11 +109,10 @@ pub fn clone(host: &Host<FakeSys>, src: &str, dst: &str) -> hearth_host::Result<
     clone_with(host, src, dst, None)
 }
 
-pub fn access(principal: &str) -> CertAccess {
+pub fn access() -> CertAccess {
     CertAccess {
         user_ca:
             "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeCaKeyForTestsOnly0123456789 hearth-user-ca"
                 .into(),
-        principals: vec![principal.into()],
     }
 }

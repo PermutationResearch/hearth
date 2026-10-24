@@ -265,6 +265,16 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "gateway_grant_lock",
         sql: include_str!("../migrations/0049_gateway_grant_lock.sql"),
     },
+    Migration {
+        version: 50,
+        name: "late_model_usage",
+        sql: include_str!("../migrations/0050_late_model_usage.sql"),
+    },
+    Migration {
+        version: 51,
+        name: "unprivileged_accounts",
+        sql: include_str!("../migrations/0051_unprivileged_accounts.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the

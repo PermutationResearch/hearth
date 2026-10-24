@@ -1,5 +1,24 @@
 # Hearth complete implementation and remaining work
 
+## Working-tree repair candidate
+
+**Prototype:** source repairs based on `3e1e62822b08df4b0faad7b9156e4c21f9cc77f9`
+and their executed checks are tracked in the
+[architecture repair status](../ARCHITECTURE.md#working-tree-repair-status).
+
+**Current execution scope:** the owner selected repair and readiness gates first. Final current-tree Linux checks remain owned by the separate OMP fix session. Broader product/Cloud implementation and physical-host acceptance are not implicitly authorized by local repair work. The [readiness continuation](../verification/repair-2026-10-23/README.md#readiness-continuation--selected-repairreadiness-scope) records later source updates without inheriting older tree hashes.
+
+**Implemented — scoped local verification:** the console's missing locked dependencies are installed from integrity-verified artifacts; app/scenario type checks, a source-matched production build and all 279 console tests pass. The complete local smoke/controller fixture suite passes 61/61. Native macOS results are recorded separately in the architecture table: host, agent core/context, OptChat and CLI targets compile and have executed checks; five host vsock cases remain failed under socket denial/Linux-only fixture assumptions. Six scoped guard-removal proofs have passed intact and failed mutated, including two real file-policy tests; none is substituted for Linux `no_new_privs` or physical-host evidence.
+
+**Prototype — focused Linux verification received:** the owner supplied completed `fcnest` results from the "OMP fix" Claude session: full control and selected synthetic-provider suites passed after corrections; audit repeat runs and selected mutation catches are recorded with source hashes in the [2026-10-23 evidence](../verification/repair-2026-10-23/README.md). The 19:03 addendum closes both initially stale proofs with remade green/red catches. This closes the blocked focused Rust-check task, not current whole-workspace or production qualification. Post-fix host/current Linux CLI coverage and other fixed-tree mutation replays remain open. The local extraction denial is historical; do not request access to the live `hearth` VM, its socket or `/Volumes/HearthVM/staging`.
+
+**Prototype — owner-approved sudo retirement:** API/CLI/console grants and host sudo provisioning are removed. Migration 51 quarantines all previously written legacy account rosters and historical sudo changes; only an explicit machine owner may re-provision the stopped disk and start it after the fixed helper returns the exact roster and `unprivileged-v1`. Ordinary start/wake cannot clear quarantine. Existing sessions require a stop. Initial-tree Linux migration and human/agent privilege mutations reportedly caught; the receipt proof survived initially and caught on the fixed tree. The certificate proof was remade and caught at the 19:03 tree; the Linux file-policy results still cover older scripts. Current native file-policy and console evidence remain separately scoped. None qualifies a physical host.
+
+**Not production-verified:** physical C02/C03 remains open. Built-in SSH work now
+requires explicit host-confirmed stop before its durable cleanup hold clears;
+normal parent exit cannot prove detached children ended. Gateway/native serving
+composition is not implemented, and failed root-admission records remain open.
+
 As of 2026-10-19. This is the consolidated completion checklist for the [canonical architecture](../ARCHITECTURE.md), not a claim that the product is production-verified. The [shipping roadmap](2026-10-18-shipping-and-overalls-gap-closure.md), [release finding register](../releases/readiness.md), [provider plan](provider-registry-acp.md) and [Nix build plan](nix-grpc-builds.md) retain their detailed contracts and evidence.
 
 ## What complete means
@@ -63,7 +82,7 @@ Statuses describe implementation plus proof. **Partial** means some real source 
 | C13 Client/developer journey | CLI/web/AHP and live-data/account flows have bounded passes; 2026-10-20: native console projections, permission routes and approval panel built (190/190 console tests), CLI terminal escaping (A24), modal mobile sheets (A20) | Complete actual native journal projections, supported SSH/VS Code/browser terminal and scoped app-preview journey; real-browser qualification of newer auth/revocation/render/mobile changes | Login -> create/open repo -> connect -> agent edit -> exact approval -> independent verify -> reconnect/share/revoke -> stop/start, on claimed desktop/phone/client matrix |
 | C14 Recovery, audit, backup and operations | Recovery components and append-only audit exist; 2026-10-20: encrypted, hash-checked backup and empty-target restore scripts with a 16-check round trip on disposable pools ([runbook](../operations/backup-and-restore.md)); scheduling, off-host transfer, monitoring and physical-host drills unqualified | Off-host encrypted backups, PostgreSQL/ZFS consistent references, key/config recovery, clean-host restore, monitoring/alerts and install/upgrade/rollback/incident runbooks | Inject host/control/guest failures, audit-integrity checks under declared threat model, restore names/identities/permissions/files/threads/ledger on clean host, measured recovery and resource bounds |
 | C15 Security backlog and final qualification | R1–R17 verified in scoped fixtures; 2026-10-20: A01–A08, A16, A17, A20–A25 and L01–L03 fixed or verified with RED/GREEN evidence, strict workspace Clippy clean, full workspace tests run; final-candidate and real-browser qualification remain | Disposition every applicable finding/advisory on the final source; complete safe editing/worktree/dispatch/identity/model/CLI boundaries; preserve or disable unsupported paths explicitly | Whole intended optimized Linux workspace, lint, console/adapter checks, fresh/populated upgrade DBs, real guest/browser failure matrix; no applicable unresolved release blocker |
-| C16 Installable OSS distribution | Component binaries/images/scripts exist; full distribution incomplete | Product license decision, notices/provenance, pinned artifacts/signatures, supported version matrix, operator-friendly deployment and updates; coherent migration/rollback safeguards | Independent operator clean install, populated upgrade and restore, end-to-end pilot and evidence packet; separate explicit release authorization |
+| C16 Installable self-hosted distribution | Component binaries/images/scripts exist; full distribution incomplete | Existing Hearth license is MIT with an OpenAI/Anthropic rider, not OSI-approved; review compatibility and notices/provenance, pinned artifacts/signatures, supported versions and deployment/updates; coherent migration/rollback safeguards | Independent operator clean install, populated upgrade and restore, end-to-end pilot and evidence packet; separate explicit release authorization |
 | C17 Managed Cloud and fleet | Multi-host records/design exist; fleet/commercial completeness not established | Secure host enrollment, placement/capacity reservations, drain/maintenance, verified stopped-disk relocation, one writable owner, HA/failover; resource metering/quotas and commercial operations | Multi-host disconnect/failure/DB failover drills, coherent backup recovery, measured CPU/RAM/I/O/storage/egress unit economics, billing correctness and capacity limits before any price promise |
 | C18 Optional device keys and broader features | Warfare code/software tests/package exist; other expansion varies | Hardware Secure Enclave signing/persistence/authentication/cancel/locked-device/SSH-forwarding qualification; demand-led extra guests, browser editor, public app ingress, package/forge caches, launcher extension and checkpoint branches | Separate hardware/platform/feature matrices; no inference from boot-only, software-signer or one-platform tests |
 
@@ -87,7 +106,7 @@ An internal priority label is not a waiver of an applicable authorization, isola
 
 Environment/candidate preparation enables the work; it is not an alternative to the user's sequential architecture gates:
 
-1. **Prepare evidence and capacity (C01).** Coordinate shared resources and freeze the intended candidate. Do not allocate under the operating floors.
+1. **Prepare evidence and capacity (C01).** Coordinate shared resources and freeze the intended candidate. Prove current authority, privilege-entry and uncertainty regressions before admitting guest/native work. Do not allocate under the operating floors.
 2. **Prove physical infrastructure (C02), then the full supervisor/isolation contract (C03).** Actual NixOS + KVM + Firecracker + persistent ZFS is the next architecture milestone. Its early crash tests do not substitute for later whole-stack recovery/restore.
 3. **Finish identity (C04), then durable AHP/vsock execution and PostgreSQL/ZFS reconciliation (C05–C06).** Keep the initiating person and one authoritative journal throughout.
 4. **Prove the attributed gateway (C07), then complete Codex, Claude and installed recovery/packaging (C08–C10).** Leaf/source diagnostics can continue with appropriate resources; no higher architecture gate is claimed passed before its prerequisites.
@@ -95,7 +114,7 @@ Environment/candidate preparation enables the work; it is not an alternative to 
 6. **Finish images, repository/prebuild launch, clients and OSS distribution (C11–C13, C16)** as their dependencies permit; run the whole user/operator journey on the final candidate. Native-complete and built-in-only previews must advertise their actual support boundary.
 7. **Deliver managed fleet/cloud operations (C17), then optional expansion (C18).** Price decisions follow measured economics in a separate business document.
 
-The exact next runnable architecture proof requires an approved physical NixOS/KVM/ZFS host and scoped access, sufficient capacity, the intended compatible image and installed filesystem-appliance prerequisites. The dedicated Nix builder is a separate role and access gate; do not assume that authorizing the runtime host authorizes builder use, or vice versa. No fcnest builder fallback is allowed.
+The exact next runnable architecture proof requires an approved physical NixOS/KVM/ZFS host and scoped access, sufficient capacity, the intended compatible image and installed filesystem-appliance prerequisites. The dedicated Nix builder is a separate role and access gate; do not assume that authorizing the runtime host authorizes builder use, or vice versa. The owner-authorized fcnest repair test runs are component evidence, not a fallback for physical-host qualification or authorization to use the dedicated Nix builder.
 
 Current read-only environment observation during this consolidation: Mac available storage was1,268,609,024 bytes (1.18GiB), below the4GiB operating floor. No build, guest, installation, reboot, cleanup or paid call was started. Last native-attempt failures and cleanup remain recorded, not cleared by this planning pass.
 
@@ -211,7 +230,7 @@ Still open and why:
   - **A hosted provider's prompt-cache reads** (Anthropic block caching).
     These need a key, and none is in a documented location. A real
     self-hosted engine was measured instead (M3).
-- **Needs an owner decision:** C16 license; C08 bundle verification strategy if the physical host still misses the admission bounds ([assessment](../experiments/provider-registry-verification-2026-10-18/production-acceptance/2026-10-19/guest-composition/README.md#assessment-2026-10-20-no-new-attempt)); hosted pricing (C17).
+- **Needs an owner decision:** C08 bundle verification strategy if the physical host still misses the admission bounds ([assessment](../experiments/provider-registry-verification-2026-10-18/production-acceptance/2026-10-19/guest-composition/README.md#assessment-2026-10-20-no-new-attempt)); hosted pricing (C17). Guest sudo retirement is decided and present in the repair candidate, not production-verified. C16 has a license, not an undecided license: compatibility and distribution qualification remain open.
 - **Needs real providers:** C08/C09 end-to-end runs (provider credentials, a guest that admits within bounds).
 - **Other language servers and debuggers.** The LSP and debug tools ran
   against a real rust-analyzer and gdb 15 on 2026-10-21 (see the table
@@ -229,18 +248,20 @@ Still open and why:
   - scanning `audit_events` (a decision for later);
   - a `hearth-control redaction` CLI for the local admin;
   - a drill of two control planes sharing a run's shards on a real host.
-- **Planned, not built (2026-10-21):**
-  - [skills and the review that drafts them](skills.md): waits on the
-    [eval harness](eval-harness.md);
+- **Remaining planned work (updated against later implementation):**
+  - [skills](skills.md), phases 3 and 4: automated review/drafting and
+    import/export. Phases 1 and 2 already implement storage, publication
+    gating, frozen thread loading, console and skill-aware evals; do not
+    rebuild them from the older checklist.
   - [loops](loops.md), phases 2 and 3: the console section and the
     starting prompt, then a real loop on the local model. Phase 1 (storage,
     the runner and the API) was built 2026-10-21;
   - [a PDD trial](pdd-trial.md): needs a download approval and a model for
     PDD's own calls;
-  - [the eval harness](eval-harness.md): skills (phase 4) and outcome
-    cases (phase 5). Phase 3 and the notes gate were built 2026-10-22,
-    with the check at commit and before a push. A verdict on a production
-    model needs a hosted provider key, and none is in a documented place;
+  - [the eval harness](eval-harness.md): optional outcome cases (phase 5)
+    and real-provider effectiveness qualification. Phase 3, the notes gate
+    and skill-aware configuration/load-then-grade integration were built
+    2026-10-22. Skill review and import/export remain separate planned work;
   - [checkpoints and merge-back](checkpoints-and-merge-back.md), proposed:
     a git checkpoint of the tree after each writing call, and merging a
     subagent's branch back. Nothing is built.

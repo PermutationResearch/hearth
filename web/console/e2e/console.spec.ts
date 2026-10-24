@@ -39,17 +39,26 @@ test("the done-means flow", async ({ browser, playwright }) => {
   await alice.getByRole("button", { name: "Start", exact: true }).click();
   await expect(alice.getByRole("status", { name: "Machine state" }).getByText("Running")).toBeVisible({ timeout: BOOT });
 
-  // --- she logs in as herself; sudo is the owner's explicit grant ------------
+  // --- she logs in as herself; only an owner may re-provision and start -----
   const connect = alice.getByRole("region", { name: "Connect" });
   await expect(connect.locator("code", { hasText: /^alice$/ }), "the login is hers, not root").toBeVisible();
   await expect(connect.getByRole("link", { name: "Open in VS Code" })).toHaveAttribute("href", /\/home\/alice$/);
   const aliceRow = alice.getByRole("region", { name: "Accounts" }).getByRole("row").filter({ hasText: "alice" });
   await expect(aliceRow).toContainText("active");
-  const sudo = aliceRow.getByRole("checkbox", { name: "Sudo for alice" });
-  await expect(sudo, "no sudo until the owner grants it").not.toBeChecked();
-  // Checked state comes back from the server; the assertion below awaits it.
-  await sudo.click();
-  await expect(sudo).toBeChecked();
+  await expect(aliceRow.getByRole("checkbox"), "guest accounts have no privilege grant control").toHaveCount(0);
+  const reprovision = alice.getByRole("button", { name: "Re-provision accounts and start" });
+  await expect(reprovision, "re-provisioning must never stop a running guest").toBeDisabled();
+  await alice.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(alice.getByRole("status", { name: "Machine state" }).getByText("Stopped")).toBeVisible({ timeout: BOOT });
+  await expect(reprovision).toBeEnabled();
+  const reconfigured = alice.waitForResponse((r) => r.url().endsWith(`/machines/${machine}/accounts/reprovision`) && r.request().method() === "POST");
+  await reprovision.click();
+  const response = await reconfigured;
+  expect(response.ok()).toBe(true);
+  expect(response.request().postData(), "the explicit action has no request body").toBeNull();
+  await expect(alice.getByRole("status", { name: "Machine state" }).getByText("Running")).toBeVisible({ timeout: BOOT });
+  await expect(aliceRow).toContainText("active");
+  await expect(reprovision).toBeDisabled();
   await check(alice, "machine-detail");
 
   // --- alice shares it with bob, then stops it so bob can start it ---------
@@ -76,8 +85,9 @@ test("the done-means flow", async ({ browser, playwright }) => {
   await expect(bob.getByRole("status", { name: "Machine state" }).getByText("Running")).toBeVisible({ timeout: BOOT });
   const accounts = bob.getByRole("region", { name: "Accounts" });
   await expect(accounts.getByRole("row").filter({ hasText: "bob" }), "bob's account was written at his start").toContainText("active");
-  await expect(accounts.getByRole("row").filter({ hasText: "alice" }), "alice's grant applied at that start").toContainText("yes");
-  await expect(accounts.getByRole("checkbox"), "only the owner changes sudo").toHaveCount(0);
+  await expect(accounts.getByRole("row").filter({ hasText: "alice" })).toContainText("active");
+  await expect(accounts.getByRole("checkbox"), "no guest privilege grants exist").toHaveCount(0);
+  await expect(accounts.getByRole("button", { name: "Re-provision accounts and start" }), "an editor cannot re-provision").toHaveCount(0);
   await check(bob, "bob-machine-detail");
   await bob.goto("/machines/acme");
   await expect(bob.getByRole("article", { name: machine, exact: true })).toBeVisible();

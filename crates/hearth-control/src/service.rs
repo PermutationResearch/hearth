@@ -121,6 +121,7 @@ pub fn machine_lock_key(machine: Uuid) -> i64 {
 
 /// One open tunnel. It counts as activity, on every instance, until
 /// [`TunnelTicket::close`] (or drop), which also records the time it closed.
+/// Guest cleanup holds are separate and survive both ticket close and restart.
 pub struct TunnelTicket {
     pub machine_id: Uuid,
     pub guest_addr: std::net::SocketAddr,
@@ -128,12 +129,82 @@ pub struct TunnelTicket {
     pool: Pool,
     lease: Uuid,
     renewal: Option<tokio::task::JoinHandle<()>>,
+    lost: tokio::sync::watch::Receiver<bool>,
     /// With the host route: the loopback forwarder behind `guest_addr`.
     forwarder: Option<tokio::task::JoinHandle<()>>,
     closed: bool,
 }
 
+/// Bound to one admitted machine ticket, not a renewable execution grant.
+#[derive(Clone, Debug)]
+pub(crate) struct GuestActivity {
+    pool: Pool,
+    machine: Uuid,
+    lease: Uuid,
+    holder: String,
+    lost: tokio::sync::watch::Receiver<bool>,
+}
+
+impl GuestActivity {
+    pub(crate) async fn begin(&self) -> Result<()> {
+        if *self.lost.borrow() {
+            return Err(Error::Conflict("machine activity renewal failed".into()));
+        }
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        tx.execute(
+            "SELECT pg_advisory_xact_lock($1)",
+            &[&machine_lock_key(self.machine)],
+        )
+        .await?;
+        let hold = Uuid::new_v4();
+        let inserted = tx.execute(
+            "INSERT INTO machine_activity_leases(id,machine_id,holder,expires_at)
+             SELECT $1,$2,$3,'infinity'::timestamptz FROM machine_activity_leases l
+             JOIN machines m ON m.id=l.machine_id
+             WHERE l.id=$4 AND l.machine_id=$2 AND l.expires_at>clock_timestamp() AND m.state='running'",
+            &[&hold, &self.machine, &self.holder, &self.lease],
+        ).await?;
+        if inserted != 1 {
+            return Err(Error::Conflict(
+                "guest work lost its machine activity lease".into(),
+            ));
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+}
+
 impl TunnelTicket {
+    pub(crate) fn guest_activity(&self, thread: Uuid) -> GuestActivity {
+        GuestActivity {
+            pool: self.pool.clone(),
+            machine: self.machine_id,
+            lease: self.lease,
+            holder: format!("guest:{thread}:{}", self.lease),
+            lost: self.lost.clone(),
+        }
+    }
+
+    /// Loss is terminal: a failed renewal never silently restores authority.
+    pub(crate) fn activity_lost(&self) -> tokio::sync::watch::Receiver<bool> {
+        self.lost.clone()
+    }
+
+    pub(crate) async fn require_activity(&self) -> Result<()> {
+        if *self.lost.borrow() {
+            return Err(Error::Conflict("machine activity lease was lost".into()));
+        }
+        let live: bool = self.pool.get().await?.query_one(
+            "SELECT EXISTS (SELECT 1 FROM machine_activity_leases WHERE id=$1 AND expires_at>clock_timestamp())",
+            &[&self.lease],
+        ).await?.get(0);
+        if !live {
+            return Err(Error::Conflict("machine activity lease expired".into()));
+        }
+        Ok(())
+    }
+
     pub async fn close(mut self) {
         self.closed = true;
         self.activity.closed(self.machine_id);
@@ -184,6 +255,7 @@ async fn forward_to_guest<R: HostRpc + 'static>(
     rpc: Arc<R>,
     host: Host,
     machine: String,
+    mut lost: tokio::sync::watch::Receiver<bool>,
 ) -> Result<(std::net::SocketAddr, tokio::task::JoinHandle<()>)> {
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await?;
     let addr = listener.local_addr()?;
@@ -201,6 +273,11 @@ async fn forward_to_guest<R: HostRpc + 'static>(
                     });
                 }
                 Some(_) = connections.join_next() => {}
+                _ = async {
+                    while !*lost.borrow_and_update() {
+                        if lost.changed().await.is_err() { break; }
+                    }
+                } => break,
             }
         }
     });
@@ -208,18 +285,29 @@ async fn forward_to_guest<R: HostRpc + 'static>(
 }
 
 /// Keep a tunnel's activity lease alive until the ticket ends.
-async fn renew_activity(pool: Pool, lease: Uuid) {
+async fn renew_activity(pool: Pool, lease: Uuid, lost: tokio::sync::watch::Sender<bool>) {
     loop {
         tokio::time::sleep(ACTIVITY_RENEW).await;
-        if let Ok(client) = pool.get().await {
-            let _ = client
-                .execute(
-                    "UPDATE machine_activity_leases
-                        SET expires_at = clock_timestamp() + make_interval(secs => $2)
-                      WHERE id = $1",
-                    &[&lease, &(ACTIVITY_LEASE.as_secs_f64())],
-                )
-                .await;
+        let renewed = tokio::time::timeout(ACTIVITY_RENEW, async {
+            let renewed: Result<u64> = async {
+                Ok(pool
+                    .get()
+                    .await?
+                    .execute(
+                        "UPDATE machine_activity_leases
+                    SET expires_at = clock_timestamp() + make_interval(secs => $2)
+                  WHERE id = $1 AND expires_at > clock_timestamp()",
+                        &[&lease, &(ACTIVITY_LEASE.as_secs_f64())],
+                    )
+                    .await?)
+            }
+            .await;
+            renewed
+        })
+        .await;
+        if !matches!(renewed, Ok(Ok(1))) {
+            let _ = lost.send(true);
+            return;
         }
     }
 }
@@ -251,9 +339,9 @@ pub struct MachineAccount {
     /// Assigned the first time the person needs an account anywhere.
     pub login: Option<String>,
     pub uid: Option<i32>,
-    pub sudo: bool,
     /// `active` (written at the last start), `next_start` (allowed; written
-    /// at the next start), `locks_at_next_start`, or `locked` (home kept).
+    /// at the next start), `locks_at_next_start`, `locked` (home kept), or
+    /// `reprovision_required` (legacy privileged account quarantined).
     pub status: String,
 }
 
@@ -459,16 +547,20 @@ impl<R: HostRpc> Control<R> {
     /// every start ([`people`]).
     fn cert_access(&self) -> Value {
         match &self.ssh_ca {
-            Some(ca) => json!({"user_ca": ca.public_key(), "principals": []}),
+            Some(ca) => json!({"user_ca": ca.public_key()}),
             None => Value::Null,
         }
     }
 
     /// The `start` request for `machine`: the accounts of everyone allowed to
     /// reach it now, and whose accounts they are.
-    async fn start_request(&self, machine: &Machine) -> Result<(Value, Vec<(Uuid, String)>)> {
-        let client = self.pool.get().await?;
-        let accounts = people::for_start(&*client, machine.team_id, machine.id).await?;
+    async fn start_request_in(
+        &self,
+        client: &impl GenericClient,
+        machine: &Machine,
+        reprovision: bool,
+    ) -> Result<(Value, Vec<(Uuid, String)>)> {
+        let accounts = people::for_start(client, machine.team_id, machine.id, reprovision).await?;
         let owners = accounts
             .iter()
             .map(|(user, a)| (*user, a.name.clone()))
@@ -480,26 +572,17 @@ impl<R: HostRpc> Control<R> {
         ))
     }
 
-    /// Record the accounts a start's host reply says it wrote. A host that
-    /// wrote none (an older `hearth-host`) records nothing, so certificates
-    /// for the machine are refused until it does.
-    async fn record_accounts(
+    /// Only an exact, policy-qualified host receipt proves the roster was written.
+    async fn record_accounts_in(
         &self,
+        client: &impl GenericClient,
         machine: Uuid,
         owners: &[(Uuid, String)],
         reply: &Value,
     ) -> Result<()> {
-        let Some(active) = reply.pointer("/accounts/active").and_then(Value::as_array) else {
-            return Ok(());
-        };
-        let active: Vec<&str> = active.iter().filter_map(Value::as_str).collect();
-        let users: Vec<Uuid> = owners
-            .iter()
-            .filter(|(_, name)| active.contains(&name.as_str()))
-            .map(|(user, _)| *user)
-            .collect();
-        let client = self.pool.get().await?;
-        people::written(&*client, machine, &users).await
+        validate_accounts_receipt(owners, reply)?;
+        let users: Vec<Uuid> = owners.iter().map(|(user, _)| *user).collect();
+        people::written(client, machine, &users).await
     }
 
     pub fn rpc(&self) -> &R {
@@ -926,10 +1009,11 @@ impl<R: HostRpc> Control<R> {
         validate_host_key(req.ssh_host_key.trim())?;
         self.require(who, Action::EnrollHost, Target::default())
             .await?;
-        let client = self.pool.get().await?;
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
         let id = Uuid::new_v4();
         let port = i32::from(req.ssh_port);
-        client
+        tx
             .execute(
                 "INSERT INTO hosts (id, name, ssh_user, ssh_address, ssh_port, ssh_host_key, region, arch)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
@@ -946,7 +1030,8 @@ impl<R: HostRpc> Control<R> {
             host: Some(id),
             ..Target::default()
         };
-        self.audit(
+        self.audit_in(
+            &tx,
             who,
             Action::EnrollHost,
             Outcome::Ok,
@@ -954,9 +1039,11 @@ impl<R: HostRpc> Control<R> {
             json!({"name": req.name, "address": req.ssh_address}),
         )
         .await?;
-        registry::host_by_id(&*client, id)
+        let host = registry::host_by_id(&tx, id)
             .await?
-            .ok_or_else(|| Error::Internal("host vanished after insert".into()))
+            .ok_or_else(|| Error::Internal("host vanished after insert".into()))?;
+        tx.commit().await?;
+        Ok(host)
     }
 
     /// Round-trip to the host (list its images), record that it answered,
@@ -1287,32 +1374,30 @@ impl<R: HostRpc> Control<R> {
         }
         match self.rpc.call(&host, &request).await {
             Ok(view) => {
-                let machine = self.write_back(&client, id, &view).await?;
-                self.audit(
-                    who,
-                    Action::CreateMachine,
-                    Outcome::Ok,
-                    target,
-                    json!({"name": req.name, "image": req.image, "template": template}),
-                )
-                .await?;
+                let tx = client.transaction().await?;
+                let machine = self
+                    .finish_in(
+                        &tx,
+                        who,
+                        Action::CreateMachine,
+                        target,
+                        id,
+                        &view,
+                        json!({"name": req.name, "image": req.image, "template": template}),
+                    )
+                    .await?;
+                tx.commit().await?;
                 Ok(machine)
             }
             Err(err) => {
                 // A lost reply is not proof that the host did nothing. Keep
                 // the reserved identity and reconcile that exact host name.
-                if let Ok(view) = self
+                let report = self
                     .rpc
                     .call(&host, &json!({"op": "show", "name": host_name}))
-                    .await
-                {
-                    let _ = self.write_back(&client, id, &view).await;
-                }
-                self.audit(
-                    who,
-                    Action::CreateMachine,
-                    Outcome::Failed,
-                    target,
+                    .await;
+                self.record_uncertain_machine(
+                    &mut client, who, Action::CreateMachine, target, report,
                     json!({"name": req.name, "error": err.message(), "reconciliation_required": true}),
                 )
                 .await?;
@@ -1322,30 +1407,187 @@ impl<R: HostRpc> Control<R> {
     }
 
     pub async fn start_machine(&self, who: &Principal, team: &str, name: &str) -> Result<Machine> {
-        let (machine, host, target) = self.machine_for(who, team, name, Action::Start).await?;
-        let (request, owners) = self.start_request(&machine).await?;
-        let reply = self
-            .host_call(who, Action::Start, target, &host, request)
+        self.start_accounts(who, team, name, false).await
+    }
+
+    /// Explicit machine-owner cutover. Never stops a guest on the owner's behalf.
+    pub async fn reprovision_accounts(
+        &self,
+        who: &Principal,
+        team: &str,
+        name: &str,
+    ) -> Result<Machine> {
+        self.start_accounts(who, team, name, true).await
+    }
+
+    async fn start_accounts(
+        &self,
+        who: &Principal,
+        team: &str,
+        name: &str,
+        reprovision: bool,
+    ) -> Result<Machine> {
+        let action = if reprovision {
+            Action::Configure
+        } else {
+            Action::Start
+        };
+        let (machine, host, target) = self.machine_for(who, team, name, action).await?;
+        if reprovision && machine.state != "stopped" {
+            return Err(Error::Conflict(
+                "stop the machine before reprovisioning its accounts".into(),
+            ));
+        }
+        if reprovision {
+            self.audit(
+                who,
+                action,
+                Outcome::Ok,
+                target,
+                json!({"accounts_reprovision": "intent", "policy": "unprivileged-v1"}),
+            )
             .await?;
-        self.record_accounts(machine.id, &owners, &reply).await?;
-        self.finish(who, Action::Start, target, machine.id, &reply)
-            .await
+        }
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        tx.execute(
+            "SELECT pg_advisory_xact_lock($1)",
+            &[&machine_lock_key(machine.id)],
+        )
+        .await?;
+        // Recheck the explicit grant under lock; team/instance administration is not ownership.
+        if reprovision {
+            let owner = tx
+                .query_opt(
+                    "SELECT 1 FROM machine_grants g JOIN team_members tm ON tm.user_id=g.user_id
+                  WHERE g.machine_id=$1 AND tm.team_id=$2 AND g.user_id=$3 AND g.role='owner'
+                  FOR SHARE OF g, tm",
+                    &[&machine.id, &machine.team_id, &who.user_id()],
+                )
+                .await?;
+            if owner.is_none() {
+                return Err(Error::Denied(
+                    "only an explicit machine owner may reprovision accounts".into(),
+                ));
+            }
+            let shown = match self
+                .rpc
+                .call(
+                    &host,
+                    &json!({"op": "show", "name": machine.host_machine_name}),
+                )
+                .await
+            {
+                Ok(shown) => shown,
+                Err(error) => {
+                    self.audit_in(&tx, who, action, Outcome::Failed, target,
+                        json!({"accounts_reprovision": true, "error": error.message(), "reconciliation_required": true})).await?;
+                    tx.commit().await?;
+                    return Err(error);
+                }
+            };
+            if shown.pointer("/power/state").and_then(Value::as_str) != Some("stopped") {
+                return Err(Error::Conflict(
+                    "the host must confirm the machine is stopped before reprovisioning".into(),
+                ));
+            }
+        }
+        let (request, owners) = self.start_request_in(&tx, &machine, reprovision).await?;
+        let result = self.rpc.call(&host, &request).await.and_then(|reply| {
+            validate_accounts_receipt(&owners, &reply)?;
+            if reply.pointer("/power/state").and_then(Value::as_str) != Some("running") {
+                return Err(Error::Host(
+                    "start did not confirm a running machine".into(),
+                ));
+            }
+            Ok(reply)
+        });
+        let reply = match result {
+            Ok(reply) => reply,
+            Err(error) => {
+                people::quarantine(&tx, machine.id).await?;
+                self.audit_in(&tx, who, action, Outcome::Failed, target,
+                    json!({"accounts_reprovision": reprovision, "error": error.message(), "reconciliation_required": true})).await?;
+                tx.commit().await?;
+                return Err(error);
+            }
+        };
+        if reprovision {
+            tx.execute(
+                "UPDATE machine_accounts SET reprovision_required=false WHERE machine_id=$1",
+                &[&machine.id],
+            )
+            .await?;
+        }
+        self.record_accounts_in(&tx, machine.id, &owners, &reply)
+            .await?;
+        let started = self.finish_in(&tx, who, action, target, machine.id, &reply,
+            json!({"accounts_reprovision": reprovision, "policy": "unprivileged-v1", "accounts": request["accounts"]})).await?;
+        tx.commit().await?;
+        Ok(started)
     }
 
     pub async fn stop_machine(&self, who: &Principal, team: &str, name: &str) -> Result<Machine> {
         let (machine, host, target) = self.machine_for(who, team, name, Action::Stop).await?;
-        let reply = self
-            .host_call(
+        let mut client = self.pool.get().await?;
+        let guard = client.transaction().await?;
+        guard
+            .execute(
+                "SELECT pg_advisory_xact_lock($1)",
+                &[&machine_lock_key(machine.id)],
+            )
+            .await?;
+        let reply = match self
+            .rpc
+            .call(
+                &host,
+                &json!({"op": "stop", "name": machine.host_machine_name}),
+            )
+            .await
+        {
+            Ok(reply) => reply,
+            Err(error) => {
+                self.audit_in(
+                    &guard,
+                    who,
+                    Action::Stop,
+                    Outcome::Failed,
+                    target,
+                    json!({"error": error.message()}),
+                )
+                .await?;
+                guard.commit().await?;
+                return Err(error);
+            }
+        };
+        let view = reply.get("machine").cloned().unwrap_or(Value::Null);
+        let stopped = self
+            .finish_in(
+                &guard,
                 who,
                 Action::Stop,
                 target,
-                &host,
-                json!({"op": "stop", "name": machine.host_machine_name}),
+                machine.id,
+                &view,
+                json!({}),
             )
             .await?;
-        let view = reply.get("machine").cloned().unwrap_or(Value::Null);
-        self.finish(who, Action::Stop, target, machine.id, &view)
-            .await
+        // A successful RPC is not by itself stop proof. Retain all uncertain
+        // guest holds unless the authenticated host confirms the guest stopped.
+        if view.pointer("/power/state").and_then(Value::as_str) == Some("stopped") {
+            guard
+                .execute(
+                    "DELETE FROM machine_activity_leases l WHERE l.machine_id=$1 AND (
+                   (l.holder LIKE 'guest:%' AND l.expires_at='infinity'::timestamptz)
+                   OR EXISTS (SELECT 1 FROM machine_activity_leases h WHERE h.machine_id=$1
+                     AND h.holder LIKE 'guest:%' AND h.expires_at='infinity'::timestamptz
+                     AND right(h.holder,36)=l.id::text))",
+                    &[&machine.id],
+                )
+                .await?;
+        }
+        guard.commit().await?;
+        Ok(stopped)
     }
 
     pub async fn resize_machine(
@@ -1359,7 +1601,7 @@ impl<R: HostRpc> Control<R> {
             return Err(Error::Invalid("nothing to resize".into()));
         }
         let (machine, host, target) = self.machine_for(who, team, name, Action::Resize).await?;
-        let grows = self.reserve_resize(team, &machine, &resize).await?;
+        self.reserve_resize(team, &machine, &resize).await?;
         let request = json!({
             "op": "resize",
             "name": machine.host_machine_name,
@@ -1367,26 +1609,23 @@ impl<R: HostRpc> Control<R> {
             "mem_mib": resize.mem_mib,
             "disk_gib": resize.disk_gib,
         });
-        let reply = match self
-            .host_call(who, Action::Resize, target, &host, request)
-            .await
-        {
+        let reply = match self.rpc.call(&host, &request).await {
             Ok(reply) => reply,
             Err(err) => {
-                // What the host holds now is the truth; without an answer,
-                // give back what was reserved.
-                let client = self.pool.get().await?;
+                // No report can refund a reservation: growth may already have
+                // happened. Keep it until qualified reconciliation.
                 let show = json!({"op": "show", "name": machine.host_machine_name});
-                if let Ok(view) = self.rpc.call(&host, &show).await {
-                    let _ = self.write_back(&client, machine.id, &view).await;
-                } else if grows {
-                    client
-                        .execute(
-                            "UPDATE machines SET vcpus = $2, mem_mib = $3, disk_gib = $4 WHERE id = $1",
-                            &[&machine.id, &machine.vcpus, &machine.mem_mib, &machine.disk_gib],
-                        )
-                        .await?;
-                }
+                let report = self.rpc.call(&host, &show).await;
+                let mut client = self.pool.get().await?;
+                self.record_uncertain_machine(
+                    &mut client,
+                    who,
+                    Action::Resize,
+                    target,
+                    report,
+                    json!({"error": err.message(), "reconciliation_required": true}),
+                )
+                .await?;
                 return Err(err);
             }
         };
@@ -1396,13 +1635,13 @@ impl<R: HostRpc> Control<R> {
 
     /// Hold a resize's new size against the team's quota and its host's
     /// capacity, recording it before the host is asked. A resize that only
-    /// shrinks is never refused. Returns whether anything grew.
+    /// shrinks is never refused.
     async fn reserve_resize(
         &self,
         team: &str,
         machine: &Machine,
         resize: &MachineResize,
-    ) -> Result<bool> {
+    ) -> Result<()> {
         let policy = &self.placement;
         let old_disk = i64::from(
             machine
@@ -1418,7 +1657,7 @@ impl<R: HostRpc> Control<R> {
             || want.mem_mib > i64::from(machine.mem_mib)
             || want.disk_gib > old_disk;
         if !grows {
-            return Ok(false);
+            return Ok(());
         }
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
@@ -1453,7 +1692,7 @@ impl<R: HostRpc> Control<R> {
         )
         .await?;
         tx.commit().await?;
-        Ok(true)
+        Ok(())
     }
 
     /// The clone lands on the source's host (it is a ZFS clone there).
@@ -1507,32 +1746,30 @@ impl<R: HostRpc> Control<R> {
         });
         match self.rpc.call(&host, &request).await {
             Ok(view) => {
-                let machine = self.write_back(&client, id, &view).await?;
-                self.audit(
-                    who,
-                    Action::Clone,
-                    Outcome::Ok,
-                    target,
-                    json!({"source": source, "name": new_name}),
-                )
-                .await?;
+                let tx = client.transaction().await?;
+                let machine = self
+                    .finish_in(
+                        &tx,
+                        who,
+                        Action::Clone,
+                        target,
+                        id,
+                        &view,
+                        json!({"source": source, "name": new_name}),
+                    )
+                    .await?;
+                tx.commit().await?;
                 Ok(machine)
             }
             Err(err) => {
                 // A lost reply is not proof that the host did nothing. Keep
                 // the reserved identity and reconcile that exact host name.
-                if let Ok(view) = self
+                let report = self
                     .rpc
                     .call(&host, &json!({"op": "show", "name": host_name}))
-                    .await
-                {
-                    let _ = self.write_back(&client, id, &view).await;
-                }
-                self.audit(
-                    who,
-                    Action::Clone,
-                    Outcome::Failed,
-                    target,
+                    .await;
+                self.record_uncertain_machine(
+                    &mut client, who, Action::Clone, target, report,
                     json!({"source": source, "name": new_name, "error": err.message(), "reconciliation_required": true}),
                 )
                 .await?;
@@ -1551,18 +1788,21 @@ impl<R: HostRpc> Control<R> {
             json!({"op": "delete", "name": machine.host_machine_name}),
         )
         .await?;
-        let client = self.pool.get().await?;
-        client
-            .execute("DELETE FROM machines WHERE id = $1", &[&machine.id])
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        tx.execute("DELETE FROM machines WHERE id = $1", &[&machine.id])
             .await?;
-        self.audit(
+        self.audit_in(
+            &tx,
             who,
             Action::Delete,
             Outcome::Ok,
             target,
             json!({"name": name}),
         )
-        .await
+        .await?;
+        tx.commit().await?;
+        Ok(())
     }
 
     /// Sign `public_key` for one machine, for five minutes. Needs
@@ -1582,7 +1822,7 @@ impl<R: HostRpc> Control<R> {
     /// thread: the same checks and record as a person's, with the thread and
     /// call in its key id so sshd logs and the record show which call it was.
     /// It forces [`crate::sshca::AGENT_FORCE_COMMAND`], so agent code runs with
-    /// `no_new_privs` and cannot use the person's sudo.
+    /// `no_new_privs`; the guest dispatcher also confines human login lineages.
     pub async fn issue_agent_certificate(
         &self,
         who: &Principal,
@@ -1664,12 +1904,11 @@ impl<R: HostRpc> Control<R> {
             .user_id()
             .ok_or_else(|| Error::Denied("only users receive SSH certificates".into()))?;
         let mut client = self.pool.get().await?;
-        let (login, _uid, email) = people::identity_and_email(&*client, user).await?;
+        let (login, _uid, email, live) =
+            people::identity_and_email(&*client, user, Some(machine.id)).await?;
         // A running machine has the accounts its last start wrote; someone
         // granted since then gets theirs at the next start.
-        if machine.state == "running"
-            && !people::has_live_account(&*client, machine.id, user).await?
-        {
+        if machine.state == "running" && !live {
             return Err(Error::Conflict(format!(
                 "your account on {team}/{name} is created when it next starts: stop and start it, then connect again"
             )));
@@ -1750,6 +1989,7 @@ impl<R: HostRpc> Control<R> {
         self.activity.opened(machine.id);
         // Visible to every instance's idle sweep before anything else.
         let lease = Uuid::new_v4();
+        let (lost_tx, lost) = tokio::sync::watch::channel(false);
         let mut ticket = TunnelTicket {
             machine_id: machine.id,
             guest_addr: std::net::SocketAddr::from(([0, 0, 0, 0], 22)),
@@ -1757,6 +1997,7 @@ impl<R: HostRpc> Control<R> {
             pool: self.pool.clone(),
             lease,
             renewal: None,
+            lost,
             forwarder: None,
             closed: false,
         };
@@ -1773,7 +2014,12 @@ impl<R: HostRpc> Control<R> {
                 ],
             )
             .await?;
-        ticket.renewal = Some(tokio::spawn(renew_activity(self.pool.clone(), lease)));
+        ticket.renewal = Some(tokio::spawn(renew_activity(
+            self.pool.clone(),
+            lease,
+            lost_tx,
+        )));
+        drop(client);
         // Wake against a stop by any instance's sweep.
         let mut guard_client = self.pool.get().await?;
         let guard = guard_client.transaction().await?;
@@ -1785,16 +2031,30 @@ impl<R: HostRpc> Control<R> {
             .await?;
         // Ask the host, not the cache: a VMM that crashed shows as stopped
         // there, and gets started instead of dialled.
-        let shown = self
-            .host_call(
-                who,
-                Action::Ssh,
-                target,
+        let shown = match self
+            .rpc
+            .call(
                 &host,
-                json!({"op": "show", "name": machine.host_machine_name}),
+                &json!({"op": "show", "name": machine.host_machine_name}),
             )
-            .await?;
-        let current = self.write_back(&client, machine.id, &shown).await?;
+            .await
+        {
+            Ok(reply) => reply,
+            Err(err) => {
+                self.audit_in(
+                    &guard,
+                    who,
+                    Action::Ssh,
+                    Outcome::Failed,
+                    target,
+                    json!({"error": err.message()}),
+                )
+                .await?;
+                guard.commit().await?;
+                return Err(err);
+            }
+        };
+        let current = self.write_back(&guard, machine.id, &shown).await?;
         let running = match current.state.as_str() {
             "running" => current,
             "creating" => {
@@ -1803,23 +2063,53 @@ impl<R: HostRpc> Control<R> {
                 )));
             }
             _ => {
-                let (request, owners) = self.start_request(&current).await?;
-                let reply = self
-                    .host_call(who, Action::Start, target, &host, request)
+                let (request, owners) = self.start_request_in(&guard, &current, false).await?;
+                let result = self.rpc.call(&host, &request).await.and_then(|reply| {
+                    validate_accounts_receipt(&owners, &reply)?;
+                    if reply.pointer("/power/state").and_then(Value::as_str) != Some("running") {
+                        return Err(Error::Host("wake did not confirm a running machine".into()));
+                    }
+                    Ok(reply)
+                });
+                let reply = match result {
+                    Ok(reply) => reply,
+                    Err(err) => {
+                        people::quarantine(&guard, current.id).await?;
+                        self.audit_in(
+                            &guard,
+                            who,
+                            Action::Start,
+                            Outcome::Failed,
+                            target,
+                            json!({"error": err.message(), "reconciliation_required": true}),
+                        )
+                        .await?;
+                        guard.commit().await?;
+                        return Err(err);
+                    }
+                };
+                self.record_accounts_in(&guard, current.id, &owners, &reply)
                     .await?;
-                self.record_accounts(current.id, &owners, &reply).await?;
-                let woken = self.write_back(&client, current.id, &reply).await?;
-                self.audit(
+                self.finish_in(
+                    &guard,
                     who,
                     Action::Start,
-                    Outcome::Ok,
                     target,
+                    current.id,
+                    &reply,
                     json!({"reason": "wake"}),
                 )
-                .await?;
-                woken
+                .await?
             }
         };
+        let user = who
+            .user_id()
+            .ok_or_else(|| Error::Denied("only users reach guest accounts".into()))?;
+        if !people::has_live_account(&guard, running.id, user).await? {
+            return Err(Error::Conflict(
+                "your guest account has no committed unprivileged provisioning receipt; stop and reprovision the machine".into(),
+            ));
+        }
         ticket.guest_addr = match self.guest_route {
             crate::config::GuestRoute::Direct => {
                 let ip: std::net::Ipv4Addr = running
@@ -1836,20 +2126,21 @@ impl<R: HostRpc> Control<R> {
                     self.rpc.clone(),
                     host.clone(),
                     running.host_machine_name.clone(),
+                    ticket.activity_lost(),
                 )
                 .await?;
                 ticket.forwarder = Some(task);
                 addr
             }
         };
-        guard.commit().await?;
-        client
+        guard
             .execute(
                 "UPDATE machines SET last_activity_at = clock_timestamp() WHERE id = $1",
                 &[&machine.id],
             )
             .await?;
-        self.audit(
+        self.audit_in(
+            &guard,
             who,
             Action::Ssh,
             Outcome::Ok,
@@ -1857,6 +2148,7 @@ impl<R: HostRpc> Control<R> {
             json!({"tunnel": "open"}),
         )
         .await?;
+        guard.commit().await?;
         Ok(ticket)
     }
 
@@ -1864,7 +2156,7 @@ impl<R: HostRpc> Control<R> {
     /// their last tunnel activity and their last state change older than
     /// their `idle_stop_minutes`. Returns the machines stopped.
     pub async fn idle_sweep(&self) -> Result<Vec<Uuid>> {
-        let client = self.pool.get().await?;
+        let mut client = self.pool.get().await?;
         let idle = |extra: &str| {
             format!(
                 "SELECT {MACHINE_COLUMNS} FROM machines
@@ -1873,6 +2165,8 @@ impl<R: HostRpc> Control<R> {
                        < clock_timestamp() - make_interval(mins => idle_stop_minutes)
                    AND NOT EXISTS (SELECT 1 FROM machine_activity_leases l
                                     WHERE l.machine_id = machines.id AND l.expires_at > clock_timestamp())
+                   AND NOT EXISTS (SELECT 1 FROM provider_runtime_sessions s
+                                    WHERE s.machine_id = machines.id AND s.state IN ('active','cleanup_uncertain'))
                    {extra}"
             )
         };
@@ -1892,8 +2186,7 @@ impl<R: HostRpc> Control<R> {
                 continue;
             }
             // Another instance may be waking it, or sweeping it: leave it.
-            let mut guard_client = self.pool.get().await?;
-            let guard = guard_client.transaction().await?;
+            let guard = client.transaction().await?;
             let locked: bool = guard
                 .query_one(
                     "SELECT pg_try_advisory_xact_lock($1)",
@@ -1904,14 +2197,14 @@ impl<R: HostRpc> Control<R> {
             if !locked {
                 continue;
             }
-            let still_idle = client
+            let still_idle = guard
                 .query_opt(&idle("AND id = $1"), &[&candidate.id])
                 .await?
                 .is_some();
             if !still_idle {
                 continue;
             }
-            let Some(host) = registry::host_by_id(&*client, candidate.host_id).await? else {
+            let Some(host) = registry::host_by_id(&guard, candidate.host_id).await? else {
                 continue;
             };
             let target = Target {
@@ -1919,23 +2212,37 @@ impl<R: HostRpc> Control<R> {
                 machine: Some(candidate.id),
                 host: Some(host.id),
             };
-            let reply = self
-                .host_call(
-                    &Principal::System,
-                    Action::Stop,
-                    target,
+            let reply = match self
+                .rpc
+                .call(
                     &host,
-                    json!({"op": "stop", "name": candidate.host_machine_name}),
+                    &json!({"op": "stop", "name": candidate.host_machine_name}),
                 )
-                .await;
-            let Ok(reply) = reply else { continue };
+                .await
+            {
+                Ok(reply) => reply,
+                Err(error) => {
+                    self.audit_in(
+                        &guard,
+                        &Principal::System,
+                        Action::Stop,
+                        Outcome::Failed,
+                        target,
+                        json!({"error": error.message(), "reason": "idle"}),
+                    )
+                    .await?;
+                    guard.commit().await?;
+                    continue;
+                }
+            };
             let view = reply.get("machine").cloned().unwrap_or(Value::Null);
-            self.write_back(&client, candidate.id, &view).await?;
-            self.audit(
+            self.finish_in(
+                &guard,
                 &Principal::System,
                 Action::Stop,
-                Outcome::Ok,
                 target,
+                candidate.id,
+                &view,
                 json!({"reason": "idle", "idle_stop_minutes": candidate.idle_stop_minutes}),
             )
             .await?;
@@ -2036,14 +2343,14 @@ impl<R: HostRpc> Control<R> {
             .query(
                 &format!(
                     "WITH allowed AS ({allowed})
-                     SELECT u.email, u.display_name, u.unix_name, u.unix_uid, COALESCE(a.sudo, false),
+                     SELECT u.email, u.display_name, u.unix_name, u.unix_uid, COALESCE(a.reprovision_required, false),
                             a.last_written_at IS NOT NULL, a.locked_at IS NOT NULL,
                             u.id IN (SELECT user_id FROM allowed)
                        FROM users u
                        LEFT JOIN machine_accounts a ON a.machine_id = $2 AND a.user_id = u.id
                       WHERE u.id IN (SELECT user_id FROM allowed) OR a.machine_id IS NOT NULL
                       ORDER BY u.unix_name NULLS LAST, lower(u.email)",
-                    allowed = people::ALLOWED_SQL
+                    allowed = people::PROVISION_SQL
                 ),
                 &[&machine.team_id, &machine.id],
             )
@@ -2057,74 +2364,17 @@ impl<R: HostRpc> Control<R> {
                     display_name: r.get(1),
                     login: r.get(2),
                     uid: r.get(3),
-                    sudo: r.get(4),
-                    status: match (allowed, written && !locked, locked) {
-                        (true, true, _) => "active",
-                        (true, false, _) => "next_start",
-                        (false, _, true) => "locked",
-                        (false, _, false) => "locks_at_next_start",
+                    status: match (r.get::<_, bool>(4), allowed, written && !locked, locked) {
+                        (true, _, _, _) => "reprovision_required",
+                        (false, true, true, _) => "active",
+                        (false, true, false, _) => "next_start",
+                        (false, false, _, true) => "locked",
+                        (false, false, _, false) => "locks_at_next_start",
                     }
                     .into(),
                 }
             })
             .collect())
-    }
-
-    /// Grant or take away sudo for one person on the machine. Only the
-    /// machine's owner may (`machine.configure`), it is audited, and it takes
-    /// effect when the machine next starts.
-    pub async fn set_account_sudo(
-        &self,
-        who: &Principal,
-        team: &str,
-        name: &str,
-        login: &str,
-        sudo: bool,
-    ) -> Result<MachineAccount> {
-        let (machine, _, target) = self.machine_for(who, team, name, Action::Configure).await?;
-        let mut client = self.pool.get().await?;
-        let tx = client.transaction().await?;
-        let person = tx
-            .query_opt(
-                &format!(
-                    "SELECT u.id FROM users u WHERE u.unix_name = $3
-                        AND u.id IN ({allowed})",
-                    allowed = people::ALLOWED_SQL
-                ),
-                &[&machine.team_id, &machine.id, &login],
-            )
-            .await?
-            .map(|r| r.get::<_, Uuid>(0))
-            .ok_or_else(|| Error::NotFound(format!("{login} has no account on {team}/{name}")))?;
-        tx
-            .execute(
-                "INSERT INTO machine_accounts (machine_id, user_id, sudo, sudo_changed_at, sudo_changed_by)
-                 VALUES ($1, $2, $3, clock_timestamp(), $4)
-                 ON CONFLICT (machine_id, user_id) DO UPDATE
-                    SET sudo = $3, sudo_changed_at = clock_timestamp(), sudo_changed_by = $4",
-                &[&machine.id, &person, &sudo, &who.user_id()],
-            )
-            .await?;
-        audit::record(
-            &tx,
-            Event {
-                actor: who,
-                action: Action::Configure.name(),
-                outcome: Outcome::Ok,
-                team: target.team,
-                machine: target.machine,
-                host: target.host,
-                detail: json!({"account": login, "sudo": sudo, "applies": "next start"}),
-            },
-        )
-        .await?;
-        tx.commit().await?;
-        drop(client);
-        self.machine_accounts(who, team, name)
-            .await?
-            .into_iter()
-            .find(|a| a.login.as_deref() == Some(login))
-            .ok_or_else(|| Error::Internal(format!("{login} vanished from {team}/{name}")))
     }
 
     /// Certificates issued to the caller, newest first. Serials are strings:
@@ -2421,7 +2671,7 @@ impl<R: HostRpc> Control<R> {
         let since_micros = snapshot_micros - days * 86_400_000_000;
         let snapshot = snapshot_micros / 1_000_000;
         let since = since_micros / 1_000_000;
-        let filter = "FROM model_calls WHERE started_at >= to_timestamp($1::bigint::double precision / 1000000.0) AND started_at <= to_timestamp($2::bigint::double precision / 1000000.0) AND ($3::uuid IS NULL OR team_id = $3) AND ($4::boolean OR user_id = $5)";
+        let filter = "FROM model_calls_accounted AS model_calls WHERE started_at >= to_timestamp($1::bigint::double precision / 1000000.0) AND started_at <= to_timestamp($2::bigint::double precision / 1000000.0) AND ($3::uuid IS NULL OR team_id = $3) AND ($4::boolean OR user_id = $5)";
         // Historical zero prices remain uncertain. Only a gateway's paired,
         // append-only exact finalization proves that zero is a measured charge.
         let known_cost = "input_tokens IS NOT NULL AND output_tokens IS NOT NULL AND
@@ -2472,8 +2722,9 @@ impl<R: HostRpc> Control<R> {
         client: &impl GenericClient,
         who: &Principal,
         target: Target,
-    ) -> Result<Subject> {
+    ) -> Result<(Subject, bool)> {
         let mut subject = Subject::default();
+        let mut quarantined = false;
         match who {
             Principal::LocalAdmin => subject.local_admin = true,
             // No roles at all: authorize() denies System everything.
@@ -2483,12 +2734,21 @@ impl<R: HostRpc> Control<R> {
                 if let Some(team) = target.team {
                     subject.team_role = registry::team_role(client, team, *id).await?;
                 }
-                if let Some(machine) = target.machine {
-                    subject.machine_role = registry::machine_role(client, machine, *id).await?;
-                }
             }
         }
-        Ok(subject)
+        if let Some(machine) = target.machine {
+            let row = client.query_one(
+                "SELECT (SELECT role FROM machine_grants WHERE machine_id=$1 AND user_id=$2),
+                        EXISTS (SELECT 1 FROM machine_accounts WHERE machine_id=$1 AND reprovision_required)",
+                &[&machine, &who.user_id()],
+            ).await?;
+            subject.machine_role = row
+                .get::<_, Option<String>>(0)
+                .as_deref()
+                .map(registry::parse_machine_role);
+            quarantined = row.get(1);
+        }
+        Ok((subject, quarantined))
     }
 
     /// Authorize, and audit a denial. Nothing past this point runs when it
@@ -2502,14 +2762,16 @@ impl<R: HostRpc> Control<R> {
         target: Target,
     ) -> Result<bool> {
         let client = self.pool.get().await?;
-        let subject = self.subject(&*client, who, target).await?;
+        let (subject, _) = self.subject(&*client, who, target).await?;
         Ok(authorize(&subject, action) == Decision::Allow)
     }
 
     async fn require(&self, who: &Principal, action: Action, target: Target) -> Result<()> {
         let client = self.pool.get().await?;
-        let subject = self.subject(&*client, who, target).await?;
-        self.decide(who, action, target, &subject).await
+        let (subject, quarantined) = self.subject(&*client, who, target).await?;
+        drop(client);
+        self.decide(who, action, target, &subject, quarantined)
+            .await
     }
 
     /// [`Self::require`] for a subject already known.
@@ -2519,9 +2781,30 @@ impl<R: HostRpc> Control<R> {
         action: Action,
         target: Target,
         subject: &Subject,
+        quarantined: bool,
     ) -> Result<()> {
         match authorize(subject, action) {
-            Decision::Allow => Ok(()),
+            Decision::Allow => {
+                if target.machine.is_some()
+                    && !matches!(
+                        action,
+                        Action::ViewMachine
+                            | Action::ViewThread
+                            | Action::Stop
+                            | Action::Delete
+                            | Action::Resize
+                            | Action::Share
+                            | Action::Configure
+                            | Action::CancelThread
+                            | Action::DenyTool
+                            | Action::RemoveRoutine
+                            | Action::RemoveTeammate
+                    )
+                {
+                    people::require_unprivileged(quarantined)?;
+                }
+                Ok(())
+            }
             Decision::Deny => {
                 self.audit(who, action, Outcome::Denied, target, json!({}))
                     .await?;
@@ -2890,7 +3173,8 @@ impl<R: HostRpc> Control<R> {
                 subject.machine_role = found.machine_role;
             }
         }
-        self.decide(who, action, target, &subject).await?;
+        self.decide(who, action, target, &subject, found.reprovision_required)
+            .await?;
         let host = found
             .host
             .ok_or_else(|| Error::Internal(format!("machine {name} points at a missing host")))?;
@@ -2929,17 +3213,66 @@ impl<R: HostRpc> Control<R> {
         id: Uuid,
         view: &Value,
     ) -> Result<Machine> {
-        let client = self.pool.get().await?;
-        let machine = self.write_back(&client, id, view).await?;
-        self.audit(
-            who,
-            action,
-            Outcome::Ok,
-            target,
-            json!({"state": machine.state}),
-        )
-        .await?;
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        let machine = self
+            .finish_in(&tx, who, action, target, id, view, json!({}))
+            .await?;
+        tx.commit().await?;
         Ok(machine)
+    }
+
+    /// Commit a cached host observation with its audit in the caller's transaction.
+    /// The RPC already happened: rollback cannot undo it and is no reason to replay it.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) async fn finish_in(
+        &self,
+        client: &deadpool_postgres::Transaction<'_>,
+        who: &Principal,
+        action: Action,
+        target: Target,
+        id: Uuid,
+        view: &Value,
+        mut detail: Value,
+    ) -> Result<Machine> {
+        let machine = self.write_back(client, id, view).await?;
+        detail["state"] = json!(machine.state);
+        self.audit_in(client, who, action, Outcome::Ok, target, detail)
+            .await?;
+        Ok(machine)
+    }
+
+    /// A failed RPC remains uncertain. Commit its observation and audit
+    /// together, retaining report errors instead of silently discarding them.
+    async fn record_uncertain_machine(
+        &self,
+        client: &mut deadpool_postgres::ClientWrapper,
+        who: &Principal,
+        action: Action,
+        target: Target,
+        report: Result<Value>,
+        mut detail: Value,
+    ) -> Result<()> {
+        let id = target
+            .machine
+            .ok_or_else(|| Error::Internal("machine report has no target".into()))?;
+        let tx = client.transaction().await?;
+        detail["reconciliation_required"] = json!(true);
+        match report {
+            Ok(view) => {
+                tx.batch_execute("SAVEPOINT machine_observation").await?;
+                if let Err(error) = self.write_back(&tx, id, &view).await {
+                    tx.batch_execute("ROLLBACK TO SAVEPOINT machine_observation")
+                        .await?;
+                    detail["observation_error"] = json!(error.message());
+                }
+            }
+            Err(error) => detail["observation_error"] = json!(error.message()),
+        }
+        self.audit_in(&tx, who, action, Outcome::Failed, target, detail)
+            .await?;
+        tx.commit().await?;
+        Ok(())
     }
 
     /// Choose the host (a clone's is its source's), check the team's quota
@@ -3081,7 +3414,7 @@ impl<R: HostRpc> Control<R> {
     /// cache of the host's answer, never the other way round.
     async fn write_back(
         &self,
-        client: &deadpool_postgres::Object,
+        client: &deadpool_postgres::Transaction<'_>,
         id: Uuid,
         view: &Value,
     ) -> Result<Machine> {
@@ -3096,8 +3429,8 @@ impl<R: HostRpc> Control<R> {
                 .and_then(Value::as_i64)
                 .and_then(|v| i32::try_from(v).ok())
         };
-        let row = client
-            .query_one(
+        let row = GenericClient::query_one(
+                client,
                 &format!(
                     "UPDATE machines SET state = $2, last_stop = $3, guest_ip = $4, guest_host_key = $5,
                          vcpus = COALESCE($6, vcpus), mem_mib = COALESCE($7, mem_mib),
@@ -3173,6 +3506,29 @@ fn conflict_as(err: Error, message: String) -> Error {
         Error::Conflict(_) => Error::Conflict(message),
         other => other,
     }
+}
+
+fn validate_accounts_receipt(owners: &[(Uuid, String)], reply: &Value) -> Result<()> {
+    let active = reply
+        .pointer("/accounts/active")
+        .and_then(Value::as_array)
+        .ok_or_else(|| Error::Host("missing unprivileged account receipt".into()))?;
+    if reply.pointer("/accounts/policy").and_then(Value::as_str) != Some("unprivileged-v1")
+        || active.len() != owners.len()
+        || active.iter().any(|name| name.as_str().is_none())
+        || owners.iter().any(|(_, name)| {
+            active
+                .iter()
+                .filter(|value| value.as_str() == Some(name.as_str()))
+                .count()
+                != 1
+        })
+    {
+        return Err(Error::Host(
+            "account receipt does not prove the exact unprivileged roster".into(),
+        ));
+    }
+    Ok(())
 }
 
 fn prefixed_columns(alias: &str) -> String {

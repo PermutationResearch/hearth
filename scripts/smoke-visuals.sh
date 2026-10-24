@@ -9,8 +9,8 @@
 #
 #   scripts/smoke-visuals.sh --kernel vmlinux --rootfs-squashfs ubuntu.squashfs [--out DIR]
 #
-# Needs what smoke-console.sh needs. Uses ports 8080 and 5556 and the smoke
-# tests' throwaway pool, so never run it beside another smoke test.
+# Needs what smoke-console.sh needs. Shares ports 8080 and 5556 and root SSH
+# enrollment, so never run it beside another smoke test.
 set -euo pipefail
 
 KERNEL="" SQUASH="" OUT=""
@@ -30,7 +30,7 @@ CONSOLE="$(cd "$(dirname "$0")/../web/console" && pwd)"
 
 WORK=$(mktemp -d)
 source "$(dirname "$0")/lib/e2e.sh"
-trap 'e2e_cleanup; sudo rm -rf "$WORK"' EXIT
+trap e2e_on_exit EXIT
 fails=0
 pass() { echo "PASS  $*"; }
 fail() { echo "FAIL  $*"; fails=$((fails + 1)); }

@@ -312,7 +312,7 @@ async fn team_quotas_cap_creates_clones_and_growth_but_never_shrinking() {
 }
 
 #[tokio::test]
-async fn a_failed_resize_gives_back_what_it_reserved() {
+async fn a_qualified_resize_report_gives_back_what_never_grew() {
     let w = World::new().await;
     w.control
         .create_machine(&w.alice, "acme", &spec("a", 1, 512))

@@ -185,3 +185,24 @@ fn a_provider_change_is_not_a_thread_mutation_command() {
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("unknown thread command"));
 }
+
+#[test]
+fn the_removed_sudo_command_and_reprovision_arguments_are_rejected_locally() {
+    let config = Config::new("http://127.0.0.1:9");
+    for args in [
+        vec!["machine", "sudo", "acme/dev", "alice", "on"],
+        vec!["machine", "reprovision-accounts", "acme/dev", "alice"],
+    ] {
+        let output = config.run(&args);
+        assert!(!output.status.success());
+        let error = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            error.contains("unknown machine command") || error.contains("unexpected"),
+            "{error}"
+        );
+        assert!(
+            !error.contains("error sending request"),
+            "invalid input must not send a request"
+        );
+    }
+}

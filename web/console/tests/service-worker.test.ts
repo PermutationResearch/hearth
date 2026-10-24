@@ -1,11 +1,11 @@
+// @vitest-environment node
 // public/sw.js run against fake service-worker globals: it may keep the
 // console's own files, and must never touch API, sign-in or probe requests.
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { URL } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// Vitest runs from the console directory.
-const source = readFileSync(resolve(process.cwd(), "public/sw.js"), "utf8");
+const source = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
 const ORIGIN = "https://hearth.example.org";
 
 type Listener = (event: FakeEvent) => void;

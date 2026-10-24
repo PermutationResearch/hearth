@@ -22,21 +22,37 @@ The script refuses to patch a file with uncommitted changes. While Hearth's work
 is uncommitted, replay the mutations in a committed snapshot of the working tree
 instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
+## Repair replay status — 2026-10-23
+
+All 96 replays were run on the repair candidate (tree `0f0bec93`, on `622f8a8`), and every one was caught: the 7 host proofs with `scripts/regression-mutation-check.sh` in a clean clone, the 89 VM proofs in `fcnest`. The [final candidate verification](../../docs/verification/repair-2026-10-23/README.md#final-candidate-verification--omp-fix-2026-10-24) records the harness and its deviations. This is nested-Lima evidence, not production qualification.
+
 | Mutation | Guard | Runs on |
 | --- | --- | --- |
 | `authz-owner-actions-need-owner` | `authorize()` keeps resize, clone, share, configure and delete owner-only | VM |
 | `uncertain-call-never-rerun` | a call cut short by a control-plane restart becomes `uncertain` and never runs again | VM |
+| `interrupted-call-replays-only-when-safe` | an interrupted call runs again only when its recorded and current replay classes are both safe (`tools::interrupted`) | VM |
+| `uncertain-wake-start-not-resent` | a wake authorized before an uncertain start's quarantine never sends the start (deterministic: the test holds the machine lock) | VM |
+| `lsp-start-waits-for-approval` | starting a language server is a change: in ask mode it waits for a person | VM |
+| `gateway-recovery-spares-a-live-owner` | another instance recovers a reservation only when its owner's liveness lock is free (`--features synthetic-provider`) | VM |
 | `model-calls-finish-once` | the `model_calls` trigger refuses changes to a finished ledger row | VM |
 | `identity-writes-never-follow-symlinks` | identity files written into a guest disk replace guest symlinks instead of following them | VM |
 | `thread-budget-stops` | a thread that used its token budget stops before the next model call | VM |
+| `dirty-builds-do-not-prove-equality` | commit-plus-dirty labels cannot establish matching binary contents | VM |
+| `lsp-start-waits-for-approval` | starting a language server waits for exact approval in ask mode | retained source; current-wrapper result pending from OMP fix |
+| `interrupted-call-replays-only-when-safe` | an interrupted call replays only when both recorded and current policy permit it | retained source; current-wrapper result pending from OMP fix |
+| `gateway-recovery-spares-a-live-owner` | a live owner's reservation is not recovered before its idle deadline | retained source; current-wrapper result pending from OMP fix |
+| `uncertain-wake-start-not-resent` | a wake authorized before quarantine rechecks it before sending start | retained lock-synchronized regression; current-wrapper result pending from OMP fix |
 | `ledger-guard-refuses-new-columns` | `scripts/ledger_column_guard.py` refuses a new column on a column-list guarded table | host |
 | `migration-guard-refuses-unlisted-files` | `scripts/migration_number_guard.py` refuses a migration `db.rs` does not list | host |
 | `gitleaks-test-key-allowlist-stays-narrow` | the test-key allowlist in `.gitleaks.toml` hides only private keys | host |
+| `shared-smoke-owner-preserved` | changed ownership prevents shared-smoke resource deletion | host command fixtures |
+| `shared-smoke-helper-intent-preserved` | helper uncertainty appearing during stop prevents pool destruction | host command fixtures |
+| `shared-smoke-key-snapshot-preserved` | concurrent authorized_keys edits are preserved, not overwritten | host command fixtures |
 | `admins-hold-no-machine-role` | `authorize()` gives a team admin or owner no machine role without a grant | VM |
 | `my-roles-report-only-grants` | `my_roles` reports a person's grants only | VM |
 | `team-admins-may-share` | a team admin with no role may still grant roles on the team's machines | VM |
 | `console-share-follows-can-share` | the console offers Share from `can_share` | VM (Vitest) |
-| `agent-certs-force-no-new-privs` | every agent certificate forces the `no_new_privs` command; a person's forces none | VM |
+| `agent-certs-force-no-new-privs` | agent certificates force the agent launcher; human certificates allow interactive dispatch | VM |
 | `agent-calls-cannot-gain-privileges` | an agent tool call through real sshd runs with `NoNewPrivs: 1` | VM |
 | `gateway-grant-revocation-holds` | a revoked gateway grant is refused (built with `--features synthetic-provider`) | VM |
 | `gateway-grant-expiry-after-lock` | a grant that expires while verification waits for its lock is refused | VM |
@@ -68,7 +84,12 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 | `otel-export-is-protobuf-by-default` | spans leave as OTLP protobuf over HTTP when no protocol is named | VM |
 | `reach-stays-within-its-query-budget` | reaching a machine makes at most 33 queries when it wakes it and 25 when it runs | VM |
 | `machine-route-outsider-denial-reads-the-same` | on a machine route an outsider cannot tell a missing team from a forbidden one | VM |
-| `machine-start-sends-each-sudo` | a start sends each account's `sudo` as recorded, from the batched read | VM |
+| `human-logins-deny-privilege-gains` | human startup and interactive/login shells already have `no_new_privs`; refuses an already-restricted parent as mutation evidence | fcnest initial-tree catch reported |
+| `legacy-guest-sudo-is-scrubbed` | account reconciliation removes old grant files without following guest links | current wrapper: macOS file-policy green/red; older script: fcnest initial-tree catch |
+| `operator-key-is-fixed-poweroff-only` | the only root key is forced to the pinned poweroff helper | current wrapper: macOS file-policy green/red; older script: fcnest initial-tree catch |
+| `appliance-policy-inputs-required` | legacy helper requests cannot omit the OS or fixed operator key needed for the policy rewrite | local Python; red/green exercised |
+| `legacy-written-rosters-require-owner-cutover` | migration quarantines written legacy accounts even without sudo history | fcnest initial-tree catch reported |
+| `unprivileged-roster-receipt-required` | missing, wrong, partial, duplicate or lost receipts cannot release quarantine | survived on initial tree; caught on fixed fcnest tree |
 | `person-threads-start-in-ask` | a thread a person starts without a mode starts in ask, so a write waits and is not made | VM |
 | `console-machine-form-asks-first` | the machine page's "Start a thread" form starts in ask (Vitest) | VM |
 | `console-home-form-asks-first` | the home page's "Start a thread" form starts in ask (Vitest) | VM |

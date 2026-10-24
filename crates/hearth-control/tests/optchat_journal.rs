@@ -20,7 +20,7 @@ use hearth_control::models::{ModelConfig, ModelKind, Models};
 use hearth_control::principal::Principal;
 use hearth_control::threads::{MemoryCheck, Threads};
 use hearth_optchat::Limits;
-use hearth_testmodel::{Reply, ScriptedModel};
+use hearth_testmodel::{Reply, ScriptedModel, Usage};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -545,9 +545,9 @@ async fn checks_alongside_turns_and_summaries_always_agree_with_the_journal() {
 }
 
 /// F3: a real control-plane process holding the run is SIGKILLed during a
-/// summary. Two instances then recover together; one resumes the turn, once.
+/// summary. Two instances recover together; one stops the uncertain turn.
 #[tokio::test]
-async fn a_killed_process_mid_summary_recovers_once_and_the_tree_matches_the_journal() {
+async fn a_killed_process_mid_summary_stops_once_and_new_work_keeps_journal_authority() {
     let original = format!(
         "original-before-kill {} kill-tail-signature",
         "detailed evidence ".repeat(120)
@@ -584,6 +584,14 @@ async fn a_killed_process_mid_summary_recovers_once_and_the_tree_matches_the_jou
     );
     one.idle_for_tests().await;
     two.idle_for_tests().await;
+    assert_eq!(
+        w.compressor.requests().len(),
+        1,
+        "an interrupted summary is not reissued"
+    );
+    assert_eq!(w.kinds(id, "turn.failed").await, 1);
+    w.turn(id, "start new work after reviewing the interrupted summary")
+        .await;
     let after = w.journal(id).await;
     assert_eq!(
         &after[..before.len()],
@@ -616,9 +624,9 @@ async fn a_killed_process_mid_summary_recovers_once_and_the_tree_matches_the_jou
 }
 
 /// F4: killed during the main model call, after a tool already ran. The
-/// turn completes once, and the tool is not run again.
+/// turn stops; new person work can continue without rerunning the tool.
 #[tokio::test]
-async fn a_killed_process_mid_answer_resumes_once_without_rerunning_its_tool() {
+async fn a_killed_process_mid_answer_stops_without_rerunning_its_tool() {
     let w = World::new(
         vec![
             Reply::text("first answer"),
@@ -636,6 +644,14 @@ async fn a_killed_process_mid_answer_resumes_once_without_rerunning_its_tool() {
     tokio::time::sleep(LEASE + Duration::from_millis(300)).await;
     assert_eq!(next.recover().await.unwrap(), 1);
     next.idle_for_tests().await;
+    assert_eq!(
+        w.chat.requests().len(),
+        3,
+        "the interrupted answer is not reissued"
+    );
+    assert_eq!(w.kinds(id, "turn.failed").await, 1);
+    w.turn(id, "start new work after reviewing the interrupted answer")
+        .await;
     assert_eq!(w.kinds(id, "turn.completed").await, 2);
     assert_eq!(
         w.outcomes(id, "turn").await,
@@ -993,15 +1009,26 @@ async fn lost_memory_comes_back_from_the_journal_and_tampering_is_reported() {
 }
 
 /// A summary the provider interrupted is never installed: the attempt counts
-/// as failed, and the next attempt's line is the one memory keeps.
+/// as failed and is billed. Only explicit new person work admits another attempt.
 #[tokio::test]
 async fn an_interrupted_summary_is_never_installed() {
     let w = World::new(
         vec![Reply::text("first answer"), Reply::text("second answer")],
         vec![
             Reply::text("user: a summary the provider cut short")
-                .finishing("insufficient_system_resource"),
-            Reply::text("user: the summary that stands"),
+                .finishing("insufficient_system_resource")
+                .with_usage(Usage {
+                    input_tokens: 100,
+                    output_tokens: 5,
+                    cache_read_tokens: 0,
+                    cache_write_tokens: 0,
+                }),
+            Reply::text("user: the summary that stands").with_usage(Usage {
+                input_tokens: 200,
+                output_tokens: 7,
+                cache_read_tokens: 0,
+                cache_write_tokens: 0,
+            }),
         ],
     )
     .await;
@@ -1012,7 +1039,39 @@ async fn an_interrupted_summary_is_never_installed() {
         ))
         .await;
     w.turn(id, "go on").await;
+    assert_eq!(w.outcomes(id, "compress").await, ["error"]);
+    assert_eq!(
+        w.compressor.requests().len(),
+        1,
+        "the interrupted request is not automatically repeated"
+    );
+    assert_eq!(w.chat.requests().len(), 1);
+    let db = w.h.db.connect().await;
+    assert_eq!(
+        db.query_one("SELECT tokens_used FROM threads WHERE id = $1", &[&id])
+            .await
+            .unwrap()
+            .get::<_, i64>(0),
+        105
+    );
+    assert_eq!(db.query_one("SELECT count(*) FROM thread_memory_nodes WHERE thread_id = $1 AND model_call IS NOT NULL", &[&id]).await.unwrap().get::<_, i64>(0), 0);
+    w.turn(
+        id,
+        "start new work after reviewing the interrupted compressor request",
+    )
+    .await;
     assert_eq!(w.outcomes(id, "compress").await, ["error", "ok"]);
+    assert_eq!(w.compressor.requests().len(), 2);
+    assert_eq!(
+        db.query_one("SELECT tokens_used FROM threads WHERE id = $1", &[&id])
+            .await
+            .unwrap()
+            .get::<_, i64>(0),
+        312
+    );
+    let measured = db.query_one("SELECT sum(input_tokens)::bigint, sum(output_tokens)::bigint FROM model_calls WHERE thread_id = $1 AND purpose = 'compress'", &[&id]).await.unwrap();
+    assert_eq!(measured.get::<_, i64>(0), 300);
+    assert_eq!(measured.get::<_, i64>(1), 12);
     let lines: Vec<String> = w
         .h
         .db
@@ -1103,6 +1162,53 @@ async fn background_compaction_builds_what_the_next_turn_would_wait_for() {
             .get(0);
     assert!(owner.contains(":compact:"), "{owner}");
     assert_journal_authority(&w.check(id).await);
+}
+
+#[tokio::test]
+async fn background_compression_cannot_spend_a_revoked_starters_budget() {
+    let w = World::new(
+        vec![Reply::text("first answer")],
+        vec![Reply::text("user: an explicitly admitted summary")],
+    )
+    .await;
+    let id = w
+        .start(&format!(
+            "a long first message {}",
+            "detailed evidence ".repeat(120)
+        ))
+        .await;
+    let db = w.h.db.connect().await;
+    db.execute(
+        "UPDATE machine_grants SET role='viewer' WHERE machine_id=(SELECT machine_id FROM threads WHERE id=$1) AND user_id=(SELECT started_by FROM threads WHERE id=$1)",
+        &[&id],
+    ).await.unwrap();
+    assert_eq!(
+        w.h.app.threads.compact_idle(id).await.unwrap(),
+        hearth_control::threads::CompactionEnd::Stopped
+    );
+    assert_eq!(
+        w.compressor.requests().len(),
+        0,
+        "revocation must prevent a new paid request"
+    );
+    assert!(
+        w.outcomes(id, "compress").await.is_empty(),
+        "no model intent was admitted"
+    );
+    db.execute(
+        "UPDATE machine_grants SET role='owner' WHERE machine_id=(SELECT machine_id FROM threads WHERE id=$1) AND user_id=(SELECT started_by FROM threads WHERE id=$1)",
+        &[&id],
+    ).await.unwrap();
+    assert_eq!(
+        w.h.app.threads.compact_idle(id).await.unwrap(),
+        hearth_control::threads::CompactionEnd::Done
+    );
+    assert_eq!(
+        w.compressor.requests().len(),
+        1,
+        "explicit restored authority admits the pending summary"
+    );
+    assert_eq!(w.outcomes(id, "compress").await, ["ok"]);
 }
 
 /// A turn that starts while a background summary is still being written
@@ -1201,7 +1307,7 @@ async fn a_stopped_background_call_is_settled_by_recovery() {
         !w.compressor.requests().is_empty()
     })
     .await;
-    w.h.app.threads.crash_for_tests();
+    w.h.app.threads.crash_for_tests().await;
     let next = w.instance();
     assert_eq!(next.recover().await.unwrap(), 0, "no turn is running");
     let open: i64 =
@@ -1264,7 +1370,7 @@ async fn turn_recovery_leaves_a_background_call_to_its_own_settling() {
         w.compressor.requests().len() >= 2
     })
     .await;
-    w.h.app.threads.crash_for_tests();
+    w.h.app.threads.crash_for_tests().await;
     let next = w.instance();
     tokio::time::sleep(LEASE + Duration::from_millis(300)).await;
     assert_eq!(next.recover().await.unwrap(), 1, "the stopped turn resumes");
@@ -1284,15 +1390,20 @@ async fn turn_recovery_leaves_a_background_call_to_its_own_settling() {
         .iter()
         .map(|row| (row.get(0), row.get(1)))
         .collect();
-    assert_eq!(rows.len(), 3, "{rows:?}");
+    assert_eq!(rows.len(), 2, "{rows:?}");
     assert!(rows[0].0.contains(":compact:"), "{rows:?}");
     assert_eq!(
         rows[0].1, None,
         "turn recovery must not claim the background call's outcome: {rows:?}"
     );
     assert_eq!(rows[1].1.as_deref(), Some("abandoned"), "{rows:?}");
-    assert_eq!(rows[2].1.as_deref(), Some("ok"), "{rows:?}");
-    assert_eq!(w.chat.remaining(), 0);
+    assert_eq!(
+        w.compressor.requests().len(),
+        2,
+        "recovery must not reissue the uncertain summary through foreground or background work"
+    );
+    assert_eq!(w.chat.remaining(), 1);
+    assert_eq!(w.kinds(id, "turn.failed").await, 1);
 }
 
 /// M2: compressor calls a person waits for at the start of a turn, inline
@@ -1681,4 +1792,151 @@ async fn measure_prefix_stability_and_compressor_cost() {
         missed.is_empty(),
         "a turn that kept its view must reuse the previous request's view blocks: {missed:?}"
     );
+}
+
+#[tokio::test]
+async fn a_live_background_reply_after_age_recovery_retains_usage_without_installing_memory() {
+    let w = World::with_options(
+        vec![Reply::text("first answer")],
+        vec![
+            Reply::text("user: measured background")
+                .with_usage(Usage {
+                    input_tokens: 100,
+                    output_tokens: 5,
+                    cache_read_tokens: 0,
+                    cache_write_tokens: 0,
+                })
+                .slow(1_000),
+        ],
+        background(),
+    )
+    .await;
+    let db = w.h.db.connect().await;
+    // Advance only the fixture call's admission age so recovery can run while
+    // its benign scripted response is still arriving; do not mutate a ledger row.
+    db.batch_execute("CREATE FUNCTION age_background_fixture() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.purpose = 'compress' AND strpos(NEW.owner, ':compact:') > 0 THEN NEW.started_at := clock_timestamp() - interval '1 hour'; END IF; RETURN NEW; END $$; CREATE TRIGGER age_background_fixture BEFORE INSERT ON model_calls FOR EACH ROW EXECUTE FUNCTION age_background_fixture();").await.unwrap();
+    let id = w
+        .start_only(&"original background evidence ".repeat(120))
+        .await;
+    w.wait_for("the aged background model call", async |w: &World| {
+        !w.compressor.requests().is_empty()
+    })
+    .await;
+    let next = w.instance();
+    assert_eq!(
+        next.recover().await.unwrap(),
+        0,
+        "the thread is idle; only background recovery applies"
+    );
+    assert_eq!(w.outcomes(id, "compress").await, ["abandoned"]);
+    w.h.app.threads.idle_for_tests().await;
+    assert_eq!(w.compressor.requests().len(), 1);
+    assert_eq!(w.chat.requests().len(), 1);
+    assert_eq!(
+        db.query_one("SELECT tokens_used FROM threads WHERE id = $1", &[&id])
+            .await
+            .unwrap()
+            .get::<_, i64>(0),
+        105
+    );
+    let measured = db.query_one("SELECT outcome, input_tokens, output_tokens, cost_micros FROM model_calls_accounted WHERE thread_id = $1 AND purpose = 'compress'", &[&id]).await.unwrap();
+    assert_eq!(measured.get::<_, String>(0), "abandoned");
+    assert_eq!(measured.get::<_, i64>(1), 100);
+    assert_eq!(measured.get::<_, i64>(2), 5);
+    assert!(measured.get::<_, i64>(3) > 0);
+    assert!(db.query_one("SELECT input_tokens IS NULL AND cost_micros IS NULL FROM model_calls WHERE thread_id = $1 AND purpose = 'compress'", &[&id]).await.unwrap().get::<_, bool>(0));
+    assert_eq!(db.query_one("SELECT count(*) FROM thread_memory_nodes WHERE thread_id = $1 AND model_call IS NOT NULL", &[&id]).await.unwrap().get::<_, i64>(0), 0);
+    assert_eq!(next.recover().await.unwrap(), 0);
+    assert_eq!(db.query_one("SELECT count(*) FROM thread_events WHERE thread_id = $1 AND kind = 'model.usage_observed'", &[&id]).await.unwrap().get::<_, i64>(0), 1);
+    assert_eq!(
+        db.query_one("SELECT tokens_used FROM threads WHERE id = $1", &[&id])
+            .await
+            .unwrap()
+            .get::<_, i64>(0),
+        105
+    );
+    assert_journal_authority(&w.check(id).await);
+}
+
+#[tokio::test]
+async fn uncertain_compressor_failures_never_reissue_or_publish_and_keep_observed_usage() {
+    for background_pass in [false, true] {
+        for failure in ["ambiguous", "interrupted", "filtered"] {
+            let measured = Usage {
+                input_tokens: 100,
+                output_tokens: 5,
+                cache_read_tokens: 0,
+                cache_write_tokens: 0,
+            };
+            let reply = match failure {
+                "ambiguous" => Reply::error(503, "the upstream outcome is unknown"),
+                "interrupted" => Reply::text("user: rejected summary")
+                    .finishing("aborted")
+                    .with_usage(measured),
+                "filtered" => Reply::text("user: rejected summary")
+                    .finishing("content_filter")
+                    .with_usage(measured),
+                _ => unreachable!(),
+            };
+            let w = World::with_options(
+                vec![Reply::text("first answer")],
+                vec![reply, Reply::text("user: must not be requested")],
+                Options {
+                    background: background_pass,
+                    ..Options::default()
+                },
+            )
+            .await;
+            let id = w
+                .start_only(&"original compressor evidence ".repeat(120))
+                .await;
+            w.h.app.threads.idle_for_tests().await;
+            if !background_pass {
+                w.turn(id, "summarize the previous history").await;
+                assert_eq!(w.kinds(id, "turn.failed").await, 1, "{failure}");
+            }
+            assert_eq!(
+                w.compressor.requests().len(),
+                1,
+                "{failure}, background={background_pass}"
+            );
+            assert_eq!(
+                w.chat.requests().len(),
+                1,
+                "no downstream model request after a failed summary"
+            );
+            assert_eq!(w.outcomes(id, "compress").await, ["error"]);
+            let db = w.h.db.connect().await;
+            assert_eq!(db.query_one("SELECT count(*) FROM thread_memory_nodes WHERE thread_id = $1 AND model_call IS NOT NULL", &[&id]).await.unwrap().get::<_, i64>(0), 0);
+            assert_eq!(
+                db.query_one(
+                    "SELECT count(*) FROM thread_tool_calls WHERE thread_id = $1",
+                    &[&id]
+                )
+                .await
+                .unwrap()
+                .get::<_, i64>(0),
+                0
+            );
+            assert_eq!(
+                db.query_one("SELECT tokens_used FROM threads WHERE id = $1", &[&id])
+                    .await
+                    .unwrap()
+                    .get::<_, i64>(0),
+                if failure == "ambiguous" { 0 } else { 105 }
+            );
+            let usage = db.query_one("SELECT input_tokens, output_tokens, cost_micros FROM model_calls WHERE thread_id = $1 AND purpose = 'compress'", &[&id]).await.unwrap();
+            if failure == "ambiguous" {
+                assert!(usage.get::<_, Option<i64>>(0).is_none());
+                assert!(usage.get::<_, Option<i64>>(2).is_none());
+            } else {
+                assert_eq!(usage.get::<_, i64>(0), 100);
+                assert_eq!(usage.get::<_, i64>(1), 5);
+                assert!(usage.get::<_, i64>(2) > 0);
+            }
+            assert_eq!(w.instance().recover().await.unwrap(), 0);
+            assert_eq!(w.compressor.requests().len(), 1);
+            assert_journal_authority(&w.check(id).await);
+        }
+    }
 }

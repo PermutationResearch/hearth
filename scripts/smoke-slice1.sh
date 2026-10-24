@@ -10,7 +10,8 @@
 #
 # It reserves a fresh state root and file-backed pool for each invocation.
 # Without --keep, proven-owned resources are removed; uncertain state is retained.
-# This legacy root-login smoke does not qualify the per-person identity contract.
+# Guest commands use a per-person certificate and the fixed unprivileged dispatcher.
+# Physical-host identity qualification still requires the complete acceptance gate.
 set -euo pipefail
 
 HH="" KERNEL="" SQUASH="" NIX_KERNEL="" NIX_EXT4="" KEEP=0
@@ -87,7 +88,18 @@ expect() { # expect <description> <expected> <actual>
   if [ "$2" = "$3" ]; then pass "$1"; else fail "$1: expected [$2], got [$3]"; fi
 }
 field() { hh machine show "$1" | jq -r "$2"; }
-on() { local m="$1"; shift; hh machine ssh "$m" -- "$@"; }
+on() {
+  local m="$1" command; shift
+  if [ "$#" = 1 ]; then command="$1"; else printf -v command '%q ' "$@"; fi
+  cert_ssh "$m" "for-$m" "$command"
+}
+start() {
+  local reply
+  reply=$(jq -nc --arg name "$1" '{op:"start",name:$name,accounts:[{name:"alice",uid:2000}]}' | hh rpc)
+  jq -e '.ok == true and .result.accounts.policy == "unprivileged-v1" and .result.accounts.active == ["alice"]' <<< "$reply" >/dev/null || {
+    echo "unqualified account start: $reply" >&2; return 1;
+  }
+}
 hostname_of() { on "$1" cat /proc/sys/kernel/hostname; }
 
 owned_resources() {
@@ -215,24 +227,23 @@ mkcert() { # mkcert <keyname> <principal>
 cert_ssh() { # cert_ssh <machine> <keyname> <command>
   ssh -i "$CERTS/$2" -o CertificateFile="$CERTS/$2-cert.pub" -o IdentitiesOnly=yes \
     -o UserKnownHostsFile="$HEARTH_ROOT/machines/$1/known_hosts" -o StrictHostKeyChecking=yes \
-    -o BatchMode=yes -o ConnectTimeout=5 -o LogLevel=ERROR "root@$(field "$1" .guest_ip)" "$3" 2>/dev/null
+    -o BatchMode=yes -o ConnectTimeout=5 -o LogLevel=ERROR "alice@$(field "$1" .guest_ip)" "$3" 2>/dev/null
 }
-mkcert for-alpha m-alpha
-mkcert for-other m-other
-mkcert for-nix1 m-nix1
+for machine in alpha beta nix1 nix2; do mkcert "for-$machine" "$machine.alice"; done
+mkcert for-other other.alice
 
 echo "== image"
 hh image import ubuntu --kernel "$KERNEL" --rootfs-squashfs "$SQUASH" --size-gib 2
 
 echo "== create, start, write"
-hh machine create alpha --image ubuntu --vcpus 2 --mem-mib 512 --user-ca "$CERTS/ca.pub" --principal m-alpha
+hh machine create alpha --image ubuntu --vcpus 2 --mem-mib 512 --user-ca "$CERTS/ca.pub"
 ip_before=$(field alpha .guest_ip)
-hh machine start alpha
+start alpha
 expect "hostname is the machine name" alpha "$(hostname_of alpha)"
-on alpha 'echo persisted > /root/marker && sync'
+on alpha 'echo persisted > /home/alice/marker && sync'
 
 echo "== certificate login"
-expect "cert with the machine's principal logs in" alpha "$(cert_ssh alpha for-alpha 'cat /proc/sys/kernel/hostname')"
+expect "cert with the machine-person principal logs in" alpha "$(cert_ssh alpha for-alpha 'cat /proc/sys/kernel/hostname')"
 expect "cert for another principal is refused" refused "$(cert_ssh alpha for-other true && echo accepted || echo refused)"
 expect "rpc show reports the address" "$ip_before" "$(echo '{"op":"show","name":"alpha"}' | hh rpc | jq -r .result.guest_ip)"
 expect "rpc refuses unknown fields" false "$(echo '{"op":"show","name":"alpha","x":1}' | hh rpc | jq -r .ok)"
@@ -240,34 +251,34 @@ expect "rpc refuses unknown fields" false "$(echo '{"op":"show","name":"alpha","
 echo "== stop and start keep disk, name and address"
 expect "stop is clean" "stopped alpha" "$(hh machine stop alpha)"
 expect "state after stop" stopped "$(field alpha .power.state)"
-hh machine start alpha
+start alpha
 expect "address unchanged" "$ip_before" "$(field alpha .guest_ip)"
-expect "marker survived stop/start" persisted "$(on alpha cat /root/marker)"
+expect "marker survived stop/start" persisted "$(on alpha cat /home/alice/marker)"
 hh machine stop alpha >/dev/null
 
 echo "== resize while stopped"
 hh machine resize alpha --vcpus 4 --mem-mib 1024 --disk-gib 3
-hh machine start alpha
+start alpha
 expect "vcpus after resize" 4 "$(on alpha nproc)"
 mem_kib=$(on alpha "awk '/MemTotal/ {print \$2}' /proc/meminfo")
 [ "$mem_kib" -gt 900000 ] && pass "memory after resize (${mem_kib} KiB)" || fail "memory after resize: ${mem_kib} KiB"
 root_kib=$(on alpha "df -k --output=size / | tail -1 | tr -d ' '")
 [ "$root_kib" -gt 2900000 ] && pass "root filesystem grew (${root_kib} KiB)" || fail "root filesystem size ${root_kib} KiB"
-expect "marker survived resize" persisted "$(on alpha cat /root/marker)"
+expect "marker survived resize" persisted "$(on alpha cat /home/alice/marker)"
 refused=$(hh machine resize alpha --vcpus 2 2>&1 || true)
 case "$refused" in *"stop it before resizing"*) pass "resize refused while running" ;; *) fail "resize while running: $refused" ;; esac
 hh machine stop alpha >/dev/null
 
 echo "== clone diverges and gets its own identity"
-hh machine clone alpha beta
-hh machine start alpha
-hh machine start beta
+hh machine clone alpha beta --user-ca "$CERTS/ca.pub"
+start alpha
+start beta
 expect "clone hostname" beta "$(hostname_of beta)"
 expect "source's cert does not open the clone" refused "$(cert_ssh beta for-alpha true && echo accepted || echo refused)"
 expect "source's cert still opens the source" alpha "$(cert_ssh alpha for-alpha 'cat /proc/sys/kernel/hostname')"
-expect "clone inherited data" persisted "$(on beta cat /root/marker)"
-on beta 'echo beta-only > /root/beta-only && sync'
-expect "source does not see clone writes" absent "$(on alpha 'cat /root/beta-only 2>/dev/null || echo absent')"
+expect "clone inherited data" persisted "$(on beta cat /home/alice/marker)"
+on beta 'echo beta-only > /home/alice/beta-only && sync'
+expect "source does not see clone writes" absent "$(on alpha 'cat /home/alice/beta-only 2>/dev/null || echo absent')"
 [ "$(field alpha .guest_ip)" != "$(field beta .guest_ip)" ] && pass "distinct addresses" || fail "clone shares an address"
 [ "$(on alpha cat /etc/machine-id)" != "$(on beta cat /etc/machine-id)" ] && pass "distinct machine-id" || fail "clone shares machine-id"
 [ "$(awk '{print $3}' "$HEARTH_ROOT/machines/alpha/known_hosts")" != "$(awk '{print $3}' "$HEARTH_ROOT/machines/beta/known_hosts")" ] \
@@ -283,8 +294,8 @@ ip link show "hth$(field beta .slot)" >/dev/null 2>&1 && fail "tap left behind a
 echo "== delete a clone source; the clone keeps its data"
 hh machine stop alpha >/dev/null
 hh machine delete alpha
-hh machine start beta
-expect "clone data after source deletion" beta-only "$(on beta cat /root/beta-only)"
+start beta
+expect "clone data after source deletion" beta-only "$(on beta cat /home/alice/beta-only)"
 hh machine stop beta >/dev/null
 hh machine delete beta
 expect "no machines left" "" "$(ls "$HEARTH_ROOT/machines")"
@@ -293,8 +304,8 @@ if [ -n "$NIX_KERNEL$NIX_EXT4" ]; then
   [ -n "$NIX_KERNEL" ] && [ -n "$NIX_EXT4" ] || { echo "--nixos-kernel and --nixos-rootfs-ext4 go together" >&2; exit 2; }
   echo "== NixOS image from the flake"
   hh image import nixos --os nixos --kernel "$NIX_KERNEL" --rootfs-ext4 "$NIX_EXT4" --size-gib 4
-  hh machine create nix1 --image nixos --vcpus 2 --mem-mib 1024 --user-ca "$CERTS/ca.pub" --principal m-nix1
-  hh machine start nix1
+  hh machine create nix1 --image nixos --vcpus 2 --mem-mib 1024 --user-ca "$CERTS/ca.pub"
+  start nix1
   expect "NixOS hostname is the machine name" nix1 "$(hostname_of nix1)"
   expect "NixOS accepts its cert" nix1 "$(cert_ssh nix1 for-nix1 'cat /proc/sys/kernel/hostname')"
   expect "NixOS refuses another principal" refused "$(cert_ssh nix1 for-other true && echo accepted || echo refused)"
@@ -303,15 +314,15 @@ if [ -n "$NIX_KERNEL$NIX_EXT4" ]; then
   expect "store registered on first boot" ok "$(on nix1 'nix-store --verify-path /run/current-system >/dev/null 2>&1 && echo ok')"
   root_kib=$(on nix1 "df -k --output=size / | tail -1 | tr -d ' '")
   [ "$root_kib" -gt 3800000 ] && pass "root filesystem fills the 4 GiB volume (${root_kib} KiB)" || fail "root filesystem ${root_kib} KiB"
-  on nix1 'echo nix-persisted > /root/marker && sync'
+  on nix1 'echo nix-persisted > /home/alice/marker && sync'
   expect "NixOS stop is clean" "stopped nix1" "$(hh machine stop nix1)"
-  hh machine start nix1
-  expect "NixOS marker survived stop/start" nix-persisted "$(on nix1 cat /root/marker)"
+  start nix1
+  expect "NixOS marker survived stop/start" nix-persisted "$(on nix1 cat /home/alice/marker)"
   hh machine stop nix1 >/dev/null
-  hh machine clone nix1 nix2
-  hh machine start nix2
+  hh machine clone nix1 nix2 --user-ca "$CERTS/ca.pub"
+  start nix2
   expect "NixOS clone hostname" nix2 "$(hostname_of nix2)"
-  expect "NixOS clone inherited data" nix-persisted "$(on nix2 cat /root/marker)"
+  expect "NixOS clone inherited data" nix-persisted "$(on nix2 cat /home/alice/marker)"
   hh machine stop nix2 >/dev/null
   hh machine delete nix1
   hh machine delete nix2

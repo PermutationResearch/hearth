@@ -272,13 +272,13 @@ async fn a_redaction_marker_the_serving_role_sets_opens_no_guard() {
     .await
     .unwrap();
     let draft = hearth_control::redaction::profiles::create_default(
-        &owner,
+        &mut owner,
         &hearth_control::principal::Principal::LocalAdmin,
     )
     .await
     .unwrap();
     hearth_control::redaction::profiles::publish(
-        &owner,
+        &mut owner,
         &hearth_control::principal::Principal::LocalAdmin,
         draft.id,
     )

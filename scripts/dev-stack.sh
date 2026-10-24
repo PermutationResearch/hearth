@@ -7,14 +7,15 @@
 #   scripts/dev-stack.sh [--console-dir web/console/dist]
 #                        [--kernel vmlinux --rootfs-squashfs ubuntu.squashfs]
 #
-# With --kernel and --rootfs-squashfs it also sets up a real host (the same
-# throwaway ZFS pool and hearth-host root as the smoke tests, so never run it
-# beside one), enrolls it with image "ubuntu", and makes team "acme" owned by
+# With --kernel and --rootfs-squashfs it also sets up a real host with a fresh
+# throwaway ZFS pool and hearth-host root. Shared ports still forbid running
+# beside a smoke. It enrolls image "ubuntu", and makes team "acme" owned by
 # alice with bob as a member, so machines can be created, started and shared
 # from the browser. Needs the release builds and an installed hearth-host.
 #
 # Stop it with Ctrl-C, or `kill -TERM` when started in the background (background
-# jobs ignore SIGINT); either way it removes the host, pool and database.
+# jobs ignore SIGINT); proven-owned host resources are removed on exit.
+# Uncertain cleanup preserves resources and evidence and returns failure.
 #
 # Prints the sign-in URL. The throwaway password for alice@example.test and
 # bob@example.test is written to $WORK/password (mode 0600); the path is printed.
@@ -35,7 +36,7 @@ fi
 
 WORK=$(mktemp -d)
 source "$(dirname "$0")/lib/e2e.sh"
-trap 'e2e_cleanup; sudo rm -rf "$WORK"' EXIT INT TERM
+trap e2e_on_exit EXIT
 
 ALICE_ID=08a8684b-db88-4b73-90a9-3cd1661f5466
 BOB_ID=41331323-6f44-45e6-b3b9-2c4b60c02be5

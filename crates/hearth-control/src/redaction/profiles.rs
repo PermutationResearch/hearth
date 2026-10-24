@@ -132,9 +132,9 @@ async fn record(
 }
 
 /// Create a draft profile of the installed rule set built into this binary,
-/// enabling exactly `rules`.
+/// enabling exactly `rules`. Its audit commits in the same transaction.
 pub async fn create(
-    client: &impl GenericClient,
+    client: &mut deadpool_postgres::ClientWrapper,
     who: &Principal,
     name: &str,
     rules: &[String],
@@ -155,9 +155,10 @@ pub async fn create(
         return Err(Error::Invalid("a profile names each rule once".into()));
     }
     let revision = RuleSet::embedded()?.revision;
-    let (specs, global) = stored_rules(client, &revision, &ids).await?;
+    let tx = client.transaction().await?;
+    let (specs, global) = stored_rules(&tx, &revision, &ids).await?;
     let compiled = digest(&revision, &global, &specs);
-    let row = client
+    let row = tx
         .query_one(
             &format!(
                 "INSERT INTO redaction_profiles (name, revision, rule_ids, compiled_sha256, created_by)
@@ -168,7 +169,7 @@ pub async fn create(
         .await?;
     let created = profile(&row)?;
     record(
-        client,
+        &tx,
         who,
         "redaction.profile.created",
         json!({
@@ -177,17 +178,21 @@ pub async fn create(
         }),
     )
     .await?;
+    tx.commit().await?;
     Ok(created)
 }
 
 /// Create a draft of the default profile (`redaction-rules/default-profile.toml`).
-pub async fn create_default(client: &impl GenericClient, who: &Principal) -> Result<Profile> {
+pub async fn create_default(
+    client: &mut deadpool_postgres::ClientWrapper,
+    who: &Principal,
+) -> Result<Profile> {
     let (name, rules) = super::rules::default_profile()?;
     create(client, who, &name, &rules).await
 }
 
 async fn advance(
-    client: &impl GenericClient,
+    client: &deadpool_postgres::Transaction<'_>,
     who: &Principal,
     id: Uuid,
     from: &str,
@@ -222,11 +227,25 @@ async fn advance(
 }
 
 /// Publish a draft: from now on runs may apply it, and it never changes.
-/// Publishing queues a run of it (`redaction_runs`); pass a transaction to
-/// do both or neither.
-pub async fn publish(client: &impl GenericClient, who: &Principal, id: Uuid) -> Result<Profile> {
+/// Publishing, its run request and their audits commit together.
+pub async fn publish(
+    client: &mut deadpool_postgres::ClientWrapper,
+    who: &Principal,
+    id: Uuid,
+) -> Result<Profile> {
+    let tx = client.transaction().await?;
+    let published = publish_in(&tx, who, id).await?;
+    tx.commit().await?;
+    Ok(published)
+}
+
+pub(super) async fn publish_in(
+    tx: &deadpool_postgres::Transaction<'_>,
+    who: &Principal,
+    id: Uuid,
+) -> Result<Profile> {
     let published = advance(
-        client,
+        tx,
         who,
         id,
         "draft",
@@ -234,21 +253,28 @@ pub async fn publish(client: &impl GenericClient, who: &Principal, id: Uuid) -> 
         "redaction.profile.published",
     )
     .await?;
-    super::runs::enqueue(client, who, id).await?;
+    super::runs::enqueue(tx, who, id).await?;
     Ok(published)
 }
 
 /// Retire a published profile: no new run applies it.
-pub async fn retire(client: &impl GenericClient, who: &Principal, id: Uuid) -> Result<Profile> {
-    advance(
-        client,
+pub async fn retire(
+    client: &mut deadpool_postgres::ClientWrapper,
+    who: &Principal,
+    id: Uuid,
+) -> Result<Profile> {
+    let tx = client.transaction().await?;
+    let retired = advance(
+        &tx,
         who,
         id,
         "published",
         "retired",
         "redaction.profile.retired",
     )
-    .await
+    .await?;
+    tx.commit().await?;
+    Ok(retired)
 }
 
 /// A profile and its rules ready to match text. Refuses a profile whose

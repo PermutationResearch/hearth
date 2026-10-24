@@ -11,10 +11,24 @@ let
   has = sub: s: lib.hasInfix sub s;
   failedAssertions = cfg: map (a: a.message) (lib.filter (a: !a.assertion) cfg.assertions);
   rootKey = builtins.head host.users.users.root.openssh.authorizedKeys.keys;
+  hostEnv = host.environment.etc."hearth/host.env".text;
   wg = host.networking.wireguard.interfaces.hearth0;
   pgSettings = control.services.postgresql.settings;
   checks = {
     "host: no failed assertions" = failedAssertions host == [ ];
+    "host: mandatory filesystem runtime supplied with pinned store paths" =
+      host.services.hearth.host.filesystem.appliance != null
+      && lib.all (name: has "${name}=/nix/store/" hostEnv) [
+        "HEARTH_FILESYSTEM_SYSTEMD_RUN" "HEARTH_FILESYSTEM_SYSTEMCTL"
+        "HEARTH_FILESYSTEM_PYTHON" "HEARTH_FILESYSTEM_HYPERVISOR"
+        "HEARTH_FILESYSTEM_MKNOD" "HEARTH_FILESYSTEM_KILL"
+        "HEARTH_FILESYSTEM_RUNTIME" "HEARTH_FILESYSTEM_RUNNER"
+        "HEARTH_FILESYSTEM_WORKER" "HEARTH_FILESYSTEM_APPLIANCE"
+      ]
+      && has "/store-paths\n" hostEnv
+      && host.services.hearth.host.filesystem.uid >= 65536;
+    "broken host: missing appliance refuses configuration" =
+      lib.any (has "filesystem.appliance") (failedAssertions broken);
     "host: ZFS and the jail slice" =
       lib.elem "zfs" (lib.attrNames (lib.filterAttrs (_: v: v) host.boot.supportedFilesystems))
       && host.systemd.slices ? hearth;

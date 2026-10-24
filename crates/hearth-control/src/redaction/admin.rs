@@ -112,7 +112,7 @@ pub async fn overview(client: &impl GenericClient, who: &Principal) -> Result<Ov
 
 /// Create a draft profile: the default one, or `name` with `rules`.
 pub async fn create(
-    client: &impl GenericClient,
+    client: &mut deadpool_postgres::ClientWrapper,
     who: &Principal,
     name: Option<&str>,
     rules: Option<&[String]>,
@@ -136,14 +136,18 @@ pub async fn publish(
     id: Uuid,
 ) -> Result<ProfileView> {
     let tx = client.transaction().await?;
-    profiles::publish(&tx, who, id).await?;
+    profiles::publish_in(&tx, who, id).await?;
     let published = one(&tx, id).await?;
     tx.commit().await?;
     Ok(published)
 }
 
 /// Retire a published profile: its run stops at its next write.
-pub async fn retire(client: &impl GenericClient, who: &Principal, id: Uuid) -> Result<ProfileView> {
+pub async fn retire(
+    client: &mut deadpool_postgres::ClientWrapper,
+    who: &Principal,
+    id: Uuid,
+) -> Result<ProfileView> {
     profiles::retire(client, who, id).await?;
     one(client, id).await
 }

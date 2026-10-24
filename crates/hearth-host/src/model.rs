@@ -50,7 +50,7 @@ pub struct Machine {
     pub cloned_from: Option<String>,
     pub created_at_unix: u64,
     /// Who may log in with a certificate. `None` means no certificate is
-    /// accepted; only the host's operator key works.
+    /// accepted; the host key only authorizes the fixed poweroff helper.
     #[serde(default)]
     pub cert_access: Option<CertAccess>,
 }

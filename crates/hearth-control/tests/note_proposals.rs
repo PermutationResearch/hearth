@@ -466,10 +466,10 @@ async fn a_scan_redacts_a_proposal_and_its_notification() {
     install(&mut client, &RuleSet::embedded().unwrap())
         .await
         .unwrap();
-    let draft = profiles::create_default(&client, &Principal::LocalAdmin)
+    let draft = profiles::create_default(&mut client, &Principal::LocalAdmin)
         .await
         .unwrap();
-    profiles::publish(&client, &Principal::LocalAdmin, draft.id)
+    profiles::publish(&mut client, &Principal::LocalAdmin, draft.id)
         .await
         .unwrap();
     let (profile, matcher) = profiles::load(&client, draft.id).await.unwrap();

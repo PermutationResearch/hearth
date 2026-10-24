@@ -182,7 +182,12 @@ fn trusted_path(path: &Path, directory: bool) -> Result<()> {
     for component in path.components() {
         current.push(component);
         let meta = fs::symlink_metadata(&current)?;
-        if meta.file_type().is_symlink() || meta.uid() != 0 || meta.mode() & 0o022 != 0 {
+        let sticky_store =
+            current == Path::new("/nix/store") && meta.is_dir() && meta.mode() & 0o1002 == 0o1000;
+        if meta.file_type().is_symlink()
+            || meta.uid() != 0
+            || (meta.mode() & 0o022 != 0 && !sticky_store)
+        {
             bail!(
                 "jailer paths must have root-owned, non-writable ancestry: {}",
                 current.display()
