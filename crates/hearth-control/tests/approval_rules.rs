@@ -49,7 +49,13 @@ fn bash(command: &str) -> Value {
 }
 
 /// What `decide` gives, as a word and the rule's id.
-fn verdict(a: Admission<'_>) -> (&'static str, Option<i64>) {
+type Verdict = (&'static str, Option<i64>);
+
+/// One row of the decision table: its label, the call (tool, mode,
+/// arguments), the team's rules, and the verdict it should get.
+type Case = (&'static str, Spec, &'static str, Value, Vec<Rule>, Verdict);
+
+fn verdict(a: Admission<'_>) -> Verdict {
     match a {
         Admission::Run => ("run", None),
         Admission::Wait(rule) => ("wait", rule.map(|r| r.id)),
@@ -61,7 +67,7 @@ fn verdict(a: Admission<'_>) -> (&'static str, Option<i64>) {
 fn every_mode_class_and_rule_combination_is_decided_in_order() {
     use Decision::*;
     let touch = || bash("touch made.txt");
-    let cases: Vec<(&str, Spec, &str, Value, Vec<Rule>, (&str, Option<i64>))> = vec![
+    let cases: Vec<Case> = vec![
         // No rules at all: today's behaviour.
         (
             "no rules, auto, inside",
