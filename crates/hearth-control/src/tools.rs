@@ -4,7 +4,8 @@
 //! or in Hearth's records of the thread) or *outside* (it leaves the machine
 //! through something Hearth holds or pays for), and as *changing* or not.
 //! In `auto`, inside calls run and outside calls wait for a person. Person-
-//! created threads default to `ask`, which holds machine changes and programs.
+//! created threads default to `ask`, where every changing call waits too,
+//! apart from a `bash` command that provably only reads ([`changes`]).
 //!
 //! Each tool also declares whether a call cut short by a control plane
 //! restart may run again ([`Replay`]): only tools that read do.
@@ -841,9 +842,9 @@ pub fn portable_schema(schema: &Value) -> Value {
 /// Does this call wait for a person, in this mode? An outside call always
 /// does; in `ask`, so does a call that changes something, except one that
 /// only writes the machine's task graph ([`TASK_GRAPH`]).
-pub fn needs_approval(spec: &Spec, mode: &str) -> bool {
+pub fn needs_approval(spec: &Spec, mode: &str, arguments: &Value) -> bool {
     spec.class == Class::Outside
-        || (mode == "ask" && spec.changes && !TASK_GRAPH.contains(&spec.name))
+        || (mode == "ask" && changes(spec, arguments) && !TASK_GRAPH.contains(&spec.name))
 }
 
 /// The tools that write only the machine's task graph (T-D11). In `ask` they
@@ -852,6 +853,17 @@ pub fn needs_approval(spec: &Spec, mode: &str) -> bool {
 /// count as changes for [`Spec::replay_on_restart`], so a call cut short by a
 /// restart is never run again.
 pub const TASK_GRAPH: [&str; 3] = ["task_add", "task_claim", "task_close"];
+
+/// Does this call change something? The tool's own `changes`, except that a
+/// `bash` command [`read_only::command`](crate::read_only::command) proves
+/// only reads does not.
+pub fn changes(spec: &Spec, arguments: &Value) -> bool {
+    spec.changes
+        && !(spec.name == "bash"
+            && arguments["command"]
+                .as_str()
+                .is_some_and(crate::read_only::command))
+}
 
 /// Run a machine tool. `workdir` is the thread's working directory.
 pub async fn run_machine_tool(

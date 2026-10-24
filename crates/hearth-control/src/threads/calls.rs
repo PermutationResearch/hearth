@@ -335,7 +335,7 @@ impl Threads {
             if let Some(ending) = starter_access(&tx, thread).await? {
                 return Ok(Some(ending));
             }
-            if state != "approved" && tools::needs_approval(spec, &mode) {
+            if state != "approved" && tools::needs_approval(spec, &mode, arguments) {
                 tx.execute(
                     "UPDATE thread_tool_calls SET state = 'pending_approval'
                       WHERE thread_id = $1 AND call_id = $2",

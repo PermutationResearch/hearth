@@ -388,12 +388,11 @@ async fn ask_mode_waits_for_changes_but_not_for_reads() {
 }
 
 #[tokio::test]
-async fn ask_mode_reads_files_but_holds_every_shell_command() {
+async fn ask_mode_runs_a_command_that_only_reads_and_holds_one_that_writes() {
     let w = world(
         vec![
-            Reply::tool("native", "read_file", json!({"path": "plan.txt"})),
-            Reply::tool("r1", "bash", json!({"command": "cat plan.txt"}))
-                .expecting("zebra-plan-42"),
+            Reply::tool("r1", "bash", json!({"command": "cat plan.txt"})),
+            // Sent only once the read has run: its output is in the request.
             Reply::tool("w1", "bash", json!({"command": "cat plan.txt > copy.txt"}))
                 .expecting("zebra-plan-42"),
             Reply::text("copied the plan"),
@@ -406,17 +405,10 @@ async fn ask_mode_reads_files_but_holds_every_shell_command() {
     let thread = w.settled(&id).await;
     assert_eq!(thread["state"], "waiting_approval", "{thread}");
     assert_eq!(
-        w.call_state(&id, "native").await,
+        w.call_state(&id, "r1").await,
         "done",
-        "the native file reader needs no approval"
+        "a command that only reads runs in ask mode"
     );
-    assert_eq!(w.call_state(&id, "r1").await, "pending_approval");
-    assert_eq!(w.chat.requests().len(), 2);
-    assert_eq!(
-        w.decide(&w.alice, &id, "r1", "approve").await,
-        StatusCode::ACCEPTED
-    );
-    assert_eq!(w.settled(&id).await["state"], "waiting_approval");
     assert_eq!(w.call_state(&id, "w1").await, "pending_approval");
     assert!(!w.sshd.work().join("copy.txt").exists());
     assert_eq!(

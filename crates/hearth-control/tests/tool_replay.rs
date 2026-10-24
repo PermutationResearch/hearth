@@ -45,13 +45,18 @@ fn no_built_in_tool_declares_safe_while_it_changes_something() {
 
 #[test]
 fn project_program_initialization_needs_approval_and_is_never_replayed() {
-    for name in ["bash", "lsp_find", "lsp_rename", "debug"] {
+    for (name, arguments) in [
+        ("bash", json!({"command": "make"})),
+        ("lsp_find", json!({})),
+        ("lsp_rename", json!({})),
+        ("debug", json!({})),
+    ] {
         let spec = tools::builtin()
             .into_iter()
             .find(|s| s.name == name)
             .unwrap();
         assert!(
-            tools::needs_approval(&spec, "ask"),
+            tools::needs_approval(&spec, "ask", &arguments),
             "{name} starts a program"
         );
         assert_eq!(
@@ -60,6 +65,17 @@ fn project_program_initialization_needs_approval_and_is_never_replayed() {
             "even a formerly safe {name} needs reconciliation"
         );
     }
+    // A command `read_only::command` accepts runs unasked in `ask`, but the
+    // classifier decides approval only: an interrupted `bash` still never reruns.
+    let bash = tools::builtin()
+        .into_iter()
+        .find(|s| s.name == "bash")
+        .unwrap();
+    assert!(!tools::needs_approval(
+        &bash,
+        "ask",
+        &json!({"command": "cat README.md"})
+    ));
 }
 
 #[test]

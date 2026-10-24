@@ -4,10 +4,10 @@ index 92877b9..6548e7b 100644
 +++ b/crates/hearth-control/src/tools.rs
 @@ -844,7 +844,7 @@ pub fn portable_schema(schema: &Value) -> Value {
  /// only writes the machine's task graph ([`TASK_GRAPH`]).
- pub fn needs_approval(spec: &Spec, mode: &str) -> bool {
+ pub fn needs_approval(spec: &Spec, mode: &str, arguments: &Value) -> bool {
      spec.class == Class::Outside
--        || (mode == "ask" && spec.changes && !TASK_GRAPH.contains(&spec.name))
-+        || (mode == "ask" && spec.changes)
+-        || (mode == "ask" && changes(spec, arguments) && !TASK_GRAPH.contains(&spec.name))
++        || (mode == "ask" && changes(spec, arguments))
  }
  
  /// The tools that write only the machine's task graph (T-D11). In `ask` they
