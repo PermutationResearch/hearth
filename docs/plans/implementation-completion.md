@@ -14,6 +14,14 @@ and their executed checks are tracked in the
 
 **Prototype — owner-approved sudo retirement:** API/CLI/console grants and host sudo provisioning are removed. Migration 51 quarantines all previously written legacy account rosters and historical sudo changes; only an explicit machine owner may re-provision the stopped disk and start it after the fixed helper returns the exact roster and `unprivileged-v1`. Ordinary start/wake cannot clear quarantine. Existing sessions require a stop. Initial-tree Linux migration and human/agent privilege mutations reportedly caught; the receipt proof survived initially and caught on the fixed tree. The certificate proof was remade and caught at the 19:03 tree; the Linux file-policy results still cover older scripts. Current native file-policy and console evidence remain separately scoped. None qualifies a physical host.
 
+**Prototype — native prompt readiness repair:** the former default-view/native
+frame mismatch now has a source fix: reserve the entire current request and JSON
+escaping, explicitly constrain the persisted view under its thread lock/run lease,
+and retain the existing summarizer and final size refusal. Focused actual-source
+macOS tests and three isolated red proofs passed; full control/native transaction
+coverage remains assigned to OMP fix. See the
+[native prompt evidence](../verification/repair-2026-10-23/README.md#native-prompt-boundary-repair).
+
 **Not production-verified:** physical C02/C03 remains open. Built-in SSH work now
 requires explicit host-confirmed stop before its durable cleanup hold clears;
 normal parent exit cannot prove detached children ended. Gateway/native serving

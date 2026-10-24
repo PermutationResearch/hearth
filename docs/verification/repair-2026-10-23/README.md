@@ -205,3 +205,67 @@ Documentation reconciliation preserves dated failures while correcting current s
 **Gates.** All 12 `.pre-commit-config.yaml` hooks passed over every file (`scripts/check-before-commit.sh --all`), and `gitleaks git` over the candidate's commits found nothing. Two gate fixes were needed on the way: a fixture token in `crates/hearth-host/tests/accounts.rs` that gitleaks reported as `generic-api-key`, now built with `"0".repeat(32)`; and the library's clippy `-D warnings` errors (`result_large_err` on `ModelError`, `collapsible_if` in `decide()`), fixed without changing behaviour.
 
 **Not covered.** No physical host, and no real guest: `hearth-host` tests use fixtures inside a nested VM. No optimized build (`hearth-control` ran at `opt-level=0`). Clippy was checked for the `hearth-control` library only, not `--all-targets`. Providers stay disabled. Logs: `/Volumes/HearthVM/staging/hearth-final-evidence-20261023T191933/`.
+
+## Native prompt boundary repair
+
+**Prototype — native runner integration; Implemented — pure sizing/view components with scoped checks. Production-verified: no.** This continuation fixes conformance finding 6 without enabling native providers, raising frame/time/lease bounds or changing uncertain-call recovery.
+
+### Reproduction and implementation
+
+A dependency-free executable using the actual pre-fix `hearth-optchat` source reproduced the mismatch: its default view was fully summarized and below the ordinary view budget, so the old native preparation would not request more compaction.
+
+| Reproduced quantity | Bytes |
+|---|---:|
+| Rendered default context view | 102,962 |
+| Raw native prompt before JSON escaping | 103,044 |
+| Existing serialized native prompt-body limit | 61,440 |
+
+The executable failed at `complete default context exceeds native prompt admission before serialization`. Its commands used `rustc --edition=2024 --crate-name hearth_optchat --crate-type rlib` on the actual library, then compiled and ran the disposable reproduction against that library.
+
+The source repair:
+
+- `threads/native_runtime/prompt.rs` measures JSON-escaped string bytes through serde's serializer and a non-allocating byte counter. It reserves the fixed prompt text and the entire current human request before assigning space to history. JSON escaping has a worst case of six output bytes per input byte; the conservative view budget uses that bound. This may compact ordinary text more than necessary, but does not truncate the human request or delete history.
+- `Tree::constrain_view` explicitly tightens the view budget and any active batch target, then merges only through the existing OptChat fit machinery. `Tree::restore` itself remains byte-preserving; ordinary loads are not silently re-folded. The returned change flag covers persisted parts/target changes.
+- The native runner loads and saves this requested view change under its thread lock and current run lease, then uses the existing foreground summarizer, budget checks, summary provenance and uncertainty handling. It retains the final serialized-size refusal before native launch/admission. A request that cannot fit even with empty context is refused before compaction; an irreducible view that still cannot fit is refused, never sliced.
+- The 60 KiB prompt-body limit and ACP transport's existing outbound frame checks remain unchanged. The transport still checks the actual session-bearing request/envelope after the guest session ID is known; the early body budget is not an assertion about an arbitrary untrusted session ID. No provider, gateway listener or guest was enabled or started.
+
+### Exercised checks and retained red proofs
+
+An isolated offline Cargo smoke loaded the actual private `prompt.rs` module and the actual `hearth-optchat` library and its four integration-test files. Its registry packages resolved to the same versions/checksums as canonical `Cargo.lock`; 26 archives were copied only after SHA-256 verification against that lock, and the resolved smoke graph used 21 matching registry packages. Canonical manifests/locks and the source archive cache were unchanged. No fake service, stub implementation or paid model was used.
+
+The final command was `cargo test --locked --offline -j1 --manifest-path <owned-smoke>/Cargo.toml -- --test-threads=1`, with a private Cargo home/target, incremental/debug data disabled and the installed compiler queue wrapper retained.
+
+| Actual source checks | Passed | Failed |
+|---|---:|---:|
+| Native prompt tests: restored long context, escaping/UTF-8, exact request limit/overflow | 3 | 0 |
+| OptChat conformance, tree, prefix and persisted-view tests, including the new stored-batch constraint test | 21 | 0 |
+
+Strict `cargo clippy --all-targets --locked --offline -j1 --manifest-path <owned-smoke>/Cargo.toml -- -D warnings` passed for this same focused graph. This is not full-workspace lint or a full `hearth-control` compilation.
+
+Each of these retained mutations was also executed in a separate disposable source copy: the selected test passed intact, failed with the defect at its `expect` assertion, then its copied source was restored. The shared checkout was not mutated for red runs.
+
+| Retained replay | Intended failure observed |
+|---|---|
+| `native-context-fits-the-prompt-frame` | `compacted native prompt exceeds its frame` |
+| `native-prompt-budget-counts-json-escaping` | `native prompt budget must include JSON escaping` |
+| `native-view-tightens-persisted-batches` | `the old batch must honor the tighter budget` |
+
+The isolated checks executed the actual module/core tests, not the full fcnest wrapper scripts. Those wrappers are retained under `tests/mutations/` with exact nonzero test selectors and serial release-profile commands for OMP fix. ShellCheck's warning/error gate passed for all three. Read-only rustfmt check passed for all five changed Rust files. The initial formatter write was refused for two files; its reported whitespace changes were applied through the file-edit tool, not an unsandboxed formatter.
+
+The compiler queue wrapper warned that its queue directory was inaccessible and fell back unqueued; global build serialization is not claimed. Builds were locally serial and did not evict caches. A private compiler helper reused the existing LLVM-library lookup pattern after an initial rust-objcopy lookup warning; no global configuration was changed.
+
+All **98 retained mutation patches** applied at the final applicability check. This is not 98 executed proofs.
+
+### Source identity and remaining handoff
+
+Selected Rust-source SHA-256: `392dbd9b948c8d25816fdebc9478bcab5ea6171d022a436743d5125bbeeebe36`. This digest hashes the sorted UTF-8 lines `path<TAB>file_sha256<LF>` below. It identifies these five source files only, not the entire working tree or a released artifact.
+
+| Selected source path | SHA-256 |
+|---|---|
+| `crates/hearth-control/src/threads/native_runtime.rs` | `e60e8bc91fe51a5767519215d96e1b3b8490a0a816af0d0ce06cdaafa148f2a2` |
+| `crates/hearth-control/src/threads/native_runtime/prompt.rs` | `a53428ca0b2f6bbcf5e6341c62dfd402d4e63cbb6a7c99aeb407a92c5152e806` |
+| `crates/hearth-control/src/threads/native_runtime/runner.rs` | `fcacf48eac20677e3f48757602bdcc0d3dd1bef265224f85296d4433d5bebb16` |
+| `crates/hearth-optchat/src/lib.rs` | `d0a667b189c168ef89e06e9d8bdce510ef4f2f43373264f0c309f657a133d961` |
+| `crates/hearth-optchat/tests/persisted_view.rs` | `694f48fb01ea09b31c90539912afd0ec2331be718f83bd48f1f6e9437fe57259` |
+
+OMP fix still owns current-tree Linux acceptance. Include the new `threads::native_runtime::prompt::tests` library tests, `hearth-optchat` persisted-view regression, all three retained replays and the full native/control integration suite in its next source-bound results. This session did not compile or execute the changed runner's PostgreSQL transaction/full native path. The earlier source hashes do not cover this repair. Physical-host/appliance/jailer/vsock qualification, actual provider admission and production serving composition remain open; native providers remain disabled. Owned smoke caches, copies and binaries are disposable and removed after recording results.

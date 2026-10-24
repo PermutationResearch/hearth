@@ -12,6 +12,13 @@ records scoped Linux suites and mutation catches, including the remade role and
 certificate proofs. Defect 3 has an explicit-grant source fix.
 Defect 2 has a **Prototype** source cutover under the owner's explicit decision to remove guest sudo: no grant API, no human exception to `no_new_privs`, and only fixed operator poweroff authority. Migration 51 quarantines all previously written legacy rosters, not just current sudo grants; only explicit owner re-provisioning with a qualified receipt releases them. Linux human/agent and migration catches have scoped reported evidence; final current-tree coverage and physical-host execution remain open. Human and agent files still share the person's UID; this is not filesystem isolation from that person's own credentials. Existing sessions require an explicit stop, not a claim of instant migration-time revocation.
 
+**Prototype — native prompt finding 6:** later source now constrains and persists
+the OptChat view for the existing 60 KiB prompt-body bound, reserves the complete
+human request and JSON escaping, and retains final transport refusal. The
+[native prompt repair evidence](../verification/repair-2026-10-23/README.md#native-prompt-boundary-repair)
+records a pre-fix reproduction, focused component tests and three guard-removal
+proofs. Full runner/PostgreSQL/native composition remains unqualified.
+
 **Production-verified:** none. Historical failed root admission, unqualified
 jailer/appliance/vsock composition and missing physical x86_64 evidence are not
 cleared by source changes, Nix evaluation or nested Lima tests. Gateway/native
@@ -123,7 +130,7 @@ on a physical host.
 | 3 | Medium | Team admins/owners are owners of every machine; the spec wants machine roles independent of team roles. | `hearth-control/src/authz.rs` `machine_at_least` | Owner decision (slice 2 design) |
 | 4 | Medium | Audit rows for grant, revoke, membership, configure and certificate issue are written after the change commits, on a separate connection, so they can be lost. | `service.rs` `audit()` | **Fixed** for database-only changes (team, membership, configure, grant, revoke, certificates); RED on the original, GREEN after ([evidence](../verification/audit-atomicity-2026-10-20/README.md)) |
 | 5 | Medium | One database role; append-only rests on triggers its owner can bypass; no tamper-evidence chain. | migrations, `config.rs` | **Fixed**: runtime role `hearth_app` (or a separate serving login) and audit and journal hash chains with external anchors; 5 mutants red, role suite green ([evidence](../verification/integrity-and-roles-2026-10-20/README.md)) |
-| 6 | Medium | The native runner refuses prompts over 60 KiB, but the default view budget is 128,000 bytes, so a long native thread would fail before compacting. Read from code, not executed. | `threads/native_runtime/runner.rs`, `Limits::default` | Open (C08/C10, native disabled) |
+| 6 | Medium | The native runner refuses prompts over 60 KiB, but the default view budget is 128,000 bytes, so a long native thread would fail before compacting. Read from code, not executed at this original review. | `threads/native_runtime/runner.rs`, `Limits::default` | Prototype source fix with later reproduction, scoped tests and three red proofs; see the superseding note. Full native integration still open; providers remain disabled. |
 | 7 | Medium | No machine started with the current host binary; smokes set neither jailer nor appliance. | `scripts/smoke-*.sh`, `hearth-host` defaults | Open: provision jailer + libguestfs in a test host, or on C02 hardware |
 | 8 | Low | Host RPCs carry no operation id; a delete retried after a lost reply errors. | `hearth-host/src/rpc.rs`, `host.rs` | Open |
 | 9 | Low | Revocation is pull-based: in-flight agent commands continue; account locks wait for the next start. | `calls.rs`, `accounts.rs` | Open; documented |

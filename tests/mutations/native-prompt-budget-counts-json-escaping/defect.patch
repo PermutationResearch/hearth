@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/native_runtime/prompt.rs b/crates/hearth-control/src/threads/native_runtime/prompt.rs
+--- a/crates/hearth-control/src/threads/native_runtime/prompt.rs
++++ b/crates/hearth-control/src/threads/native_runtime/prompt.rs
+@@ -36,7 +36,7 @@
+     }
+     // ponytail: worst-case JSON escaping reserves six bytes per view byte;
+     // use exact escaped-view fitting if native context density becomes limiting.
+-    Ok(Some(room / 6))
++    Ok(Some(room))
+ }
+ 
+ pub(super) fn render(view: &str, request: &str) -> String {

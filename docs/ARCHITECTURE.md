@@ -113,6 +113,16 @@ Other dated evidence remains historical unless explicitly scoped to a repair sta
 | Prototype | NixOS config requires an architecture-matched fixed appliance and static worker, supplies pinned native runtime paths, and refuses unsupported isolation. Interrupted launch intent has an explicit quiescence reconciliation path. | NixOS evaluation passed 16 checks per architecture on `aarch64-linux` and `x86_64-linux`; no NixOS image build, appliance launch, jailed boot or physical-host proof. Native host builds/tests do not qualify that composition. |
 | Implemented | Shared smoke resources have fresh identities, collision refusal and failure-preserving cleanup. Observed SSH key-file changes refuse restoration; writers must cooperate on `.hearth-e2e.lock`. | Refreshed combined run: all 61 checks passed (28 shared smoke, 22 public smoke, 11 filesystem-controller fixtures). Four isolated green/red runs caught ownership, post-stop helper uncertainty, key-snapshot and appliance required-field guard removals. Noncooperating root editors are outside the lock guarantee. No privileged resources were used. |
 
+**Prototype — native prompt boundary repair:** the native runner now reserves the
+entire current human request plus JSON escaping before explicitly constraining
+the OptChat view. Changed view parts/targets are persisted under the thread lock
+and current run lease; ordinary `Tree::restore` remains byte-preserving. Existing
+summary budget/uncertainty handling and the final 60 KiB body/transport refusals
+remain. The [source-bound evidence](verification/repair-2026-10-23/README.md#native-prompt-boundary-repair)
+records the pre-fix reproduction, actual prompt/core checks and three isolated
+guard-removal proofs. Full changed-runner/PostgreSQL/native coverage remains
+assigned to OMP fix; providers remain disabled and exact native resume unsupported.
+
 **Production-verified:** none of these repairs. No physical NixOS/KVM/ZFS host,
 current jailed/vsock boot, fixed-appliance execution or known-hash file survival
 across stop/start/reboot/crash has been exercised here. Native providers remain
@@ -192,7 +202,7 @@ There are two kinds of red proof:
 
 **Known stale proofs** (as of `fc2631f`):
 
-- **Replays.** One hundred and twenty-five are committed. Two had stopped applying after
+- **Replays.** One hundred and twenty-nine are committed. Two had stopped applying after
   `b04988b` and `7044d9e` and were remade on 2026-10-21
   ([evidence](verification/regression-replays-2026-10-21/README.md)).
   On 2026-10-22, ten were added (explicit machine grants, agent

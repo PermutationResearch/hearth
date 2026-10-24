@@ -5,6 +5,7 @@ use hearth_provider_registry::{NativeInstallation, ProviderRegistry};
 use std::collections::BTreeMap;
 mod gateway;
 mod observations;
+mod prompt;
 mod runner;
 mod transport;
 pub use gateway::{NativeGatewayFactory, NativeGatewaySession, validate_gateway_scope};
