@@ -403,7 +403,7 @@ async fn a_read_that_runs_unasked_finds_only_the_systems_programs() {
                 "bash",
                 json!({"command": "cat /proc/self/environ > env.txt"}),
             )
-            .expecting(&format!("PATH={}", hearth_control::sshexec::PINNED_PATH)),
+            .expecting(format!("PATH={}", hearth_control::sshexec::PINNED_PATH)),
             Reply::text("looked around"),
         ],
         Duration::from_secs(30),
