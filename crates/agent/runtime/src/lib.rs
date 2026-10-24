@@ -8,6 +8,10 @@
 use std::{
     future::{pending, Future},
     pin::Pin,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
 };
 
 use hearth_agent_core::{
@@ -309,20 +313,26 @@ struct ActiveExecution {
     turn: Turn,
     terminal: Option<AgentEventKind>,
     last_seq: u64,
+    // Shared with the awaiting future's drop guard so settlement can be retried.
+    abandoned: Arc<AtomicBool>,
 }
 
-/// Cancels a turn when dropped unless disarmed after its terminal event.
-struct CancelTurnOnDrop(Option<TurnCancellation>);
+/// Cancels an abandoned convenience call and leaves its execution recoverable.
+struct CancelTurnOnDrop {
+    cancellation: Option<TurnCancellation>,
+    abandoned: Arc<AtomicBool>,
+}
 
 impl CancelTurnOnDrop {
     fn disarm(&mut self) {
-        self.0 = None;
+        self.cancellation = None;
     }
 }
 
 impl Drop for CancelTurnOnDrop {
     fn drop(&mut self) {
-        if let Some(cancellation) = self.0.take() {
+        if let Some(cancellation) = self.cancellation.take() {
+            self.abandoned.store(true, Ordering::Release);
             cancellation.cancel();
         }
     }
@@ -421,7 +431,9 @@ impl RuntimeSession {
 
     /// Runs one turn and requests kernel cancellation when `cancel` resolves.
     /// Event observation continues through the driver-owned terminal so every
-    /// accepted turn has one visible final state.
+    /// accepted turn has one visible final state. Dropping the awaiting future
+    /// cancels its turn; the next submission settles that abandoned execution
+    /// before accepting new work.
     pub async fn run_turn_with_cancel<C>(
         &mut self,
         prompt: impl Into<String>,
@@ -435,14 +447,16 @@ impl RuntimeSession {
             .await
             .map_err(runtime_error_from_executor)?;
         // If this future is dropped before the terminal event (for example
-        // the HTTP request that awaits it goes away), nobody can observe or
-        // settle the turn any more, so it must not keep running unobserved.
-        let mut abandon_guard = CancelTurnOnDrop(
-            self.active_execution
-                .as_ref()
-                .filter(|active| active.id == execution)
-                .map(|active| active.turn.cancellation()),
-        );
+        // the HTTP request that awaits it goes away), cancel the unobserved
+        // work and leave its settlement to the next submission.
+        let active = self
+            .active_execution
+            .as_ref()
+            .expect("submitted execution is active");
+        let mut abandon_guard = CancelTurnOnDrop {
+            cancellation: Some(active.turn.cancellation()),
+            abandoned: Arc::clone(&active.abandoned),
+        };
         tokio::pin!(cancel);
         let mut cancellation_requested = false;
         let mut observer_error = None;
@@ -476,10 +490,10 @@ impl RuntimeSession {
                 }
             }
         }
-        abandon_guard.disarm();
         let result = Executor::terminal_result(self, execution)
             .await
             .map_err(runtime_error_from_executor)?;
+        abandon_guard.disarm();
         if let Some(observed_events) = observed_events {
             self.last_invariant_reports = runtime_invariants().evaluate(&observed_events);
             self.last_projection = fold_projection(&RunSummaryProjection, &observed_events).ok();
@@ -505,6 +519,21 @@ impl Executor for RuntimeSession {
         request: ExecutionRequest,
     ) -> ExecutorFuture<'_, Result<ExecutionId, ExecutorError>> {
         Box::pin(async move {
+            let abandoned = self
+                .active_execution
+                .as_ref()
+                .filter(|active| active.abandoned.load(Ordering::Acquire))
+                .map(|active| active.id);
+            if let Some(execution) = abandoned {
+                // Keep the execution record across awaits: dropping this submission
+                // must leave the next caller able to finish the same settlement.
+                while let ExecutionObservation::Event(event) = self.observe(execution).await? {
+                    if event.kind.is_terminal() {
+                        break;
+                    }
+                }
+                self.terminal_result(execution).await?;
+            }
             if let Some(active) = self.active_execution.as_ref() {
                 return Err(ExecutorError::Busy {
                     execution: active.id,
@@ -522,6 +551,7 @@ impl Executor for RuntimeSession {
                 turn,
                 terminal: None,
                 last_seq: 0,
+                abandoned: Arc::new(AtomicBool::new(false)),
             });
             Ok(id)
         })

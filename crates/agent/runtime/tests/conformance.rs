@@ -234,10 +234,13 @@ impl Drop for NotifyOnDrop {
 impl TurnExecutor for CancelObserving {
     async fn execute(
         &mut self,
-        _prompt: Prompt,
+        prompt: Prompt,
         _events: &EventSink,
         _cancellation: TurnCancellation,
     ) -> Result<String, AgentError> {
+        if prompt.instruction == "next" {
+            return Ok("next complete".to_owned());
+        }
         let _stopped = NotifyOnDrop(Arc::clone(&self.cancelled));
         self.started.notify_one();
         std::future::pending::<()>().await;
@@ -270,6 +273,48 @@ async fn dropping_the_awaiting_future_cancels_the_in_flight_turn() {
     tokio::time::timeout(std::time::Duration::from_secs(5), cancelled.notified())
         .await
         .expect("an abandoned turn must be cancelled, not left running unobserved");
+}
+
+#[tokio::test]
+async fn reusing_a_session_settles_an_abandoned_turn() {
+    let started = Arc::new(Notify::new());
+    let cancelled = Arc::new(Notify::new());
+    let mut runtime = RuntimeSession::new(
+        RuntimeSurface::Console,
+        "reused-after-abandonment",
+        CancelObserving {
+            started: Arc::clone(&started),
+            cancelled: Arc::clone(&cancelled),
+        },
+    )
+    .unwrap();
+    {
+        let turn = runtime.run_turn("work", |_| Ok(()));
+        tokio::select! {
+            _ = turn => panic!("first turn must wait until abandoned"),
+            () = started.notified() => {}
+        }
+    }
+    let mut kinds = Vec::new();
+    let terminal = tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        runtime.run_turn("next", |event| {
+            kinds.push(event.kind);
+            Ok(())
+        }),
+    )
+    .await
+    .expect("the abandoned execution must settle before the next turn")
+    .expect("an abandoned convenience turn must not leave the session busy");
+    assert!(
+        matches!(terminal, RuntimeTerminal::Completed(result) if result.final_message == "next complete")
+    );
+    assert_eq!(
+        kinds,
+        [AgentEventKind::RunStarted, AgentEventKind::RunCompleted],
+        "the next observer must receive only the new turn's events"
+    );
+    cancelled.notified().await;
 }
 
 #[tokio::test]
@@ -558,6 +603,13 @@ async fn executor_seam_cancel_is_idempotent_and_terminal() {
     started.notified().await;
     assert!(real.cancel(execution).unwrap());
     assert!(!real.cancel(execution).unwrap());
+    assert!(
+        matches!(
+            real.submit(ExecutionRequest::from("next")).await,
+            Err(ExecutorError::Busy { execution: busy }) if busy == execution
+        ),
+        "a low-level cancelled execution still owns its result"
+    );
     let (_, terminal) = collect_observed_after_submit(&mut real, execution).await;
     assert!(matches!(
         terminal,
@@ -593,4 +645,75 @@ async fn collect_observed_after_submit<E: Executor>(
         }
     }
     (kinds, executor.terminal_result(execution).await.unwrap())
+}
+
+struct GatedCancellation {
+    started: Arc<Notify>,
+    cleanup_started: Arc<Notify>,
+    release_cleanup: Arc<Notify>,
+}
+
+impl TurnExecutor for GatedCancellation {
+    async fn execute(
+        &mut self,
+        prompt: Prompt,
+        _events: &EventSink,
+        cancellation: TurnCancellation,
+    ) -> Result<String, AgentError> {
+        if prompt.instruction == "next" {
+            return Ok("next complete".to_owned());
+        }
+        self.started.notify_one();
+        cancellation.cancelled().await;
+        self.cleanup_started.notify_one();
+        self.release_cleanup.notified().await;
+        Err(AgentError::Cancelled)
+    }
+
+    fn cancellation_drain_timeout(&self) -> std::time::Duration {
+        std::time::Duration::from_secs(5)
+    }
+}
+
+#[tokio::test]
+async fn interrupted_abandoned_turn_settlement_can_be_retried() {
+    let started = Arc::new(Notify::new());
+    let cleanup_started = Arc::new(Notify::new());
+    let release_cleanup = Arc::new(Notify::new());
+    let mut runtime = RuntimeSession::new(
+        RuntimeSurface::Console,
+        "interrupted-settlement",
+        GatedCancellation {
+            started: Arc::clone(&started),
+            cleanup_started: Arc::clone(&cleanup_started),
+            release_cleanup: Arc::clone(&release_cleanup),
+        },
+    )
+    .unwrap();
+    {
+        let first = runtime.run_turn("work", |_| Ok(()));
+        tokio::select! {
+            _ = first => panic!("first turn must wait until abandoned"),
+            () = started.notified() => {}
+        }
+    }
+    {
+        let recovering = runtime.run_turn("next", |_| Ok(()));
+        tokio::select! {
+            biased;
+            result = recovering => panic!("reuse must wait for cancellation cleanup, got {result:?}"),
+            () = cleanup_started.notified() => {}
+        }
+    }
+    release_cleanup.notify_one();
+    let terminal = tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        runtime.run_turn("next", |_| Ok(())),
+    )
+    .await
+    .expect("retry must settle the abandoned turn")
+    .expect("dropping settlement must not leave the session busy");
+    assert!(
+        matches!(terminal, RuntimeTerminal::Completed(result) if result.final_message == "next complete")
+    );
 }

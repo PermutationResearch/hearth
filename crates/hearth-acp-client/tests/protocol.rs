@@ -300,3 +300,193 @@ async fn wrong_session_during_live_prompt_fails_closed() {
     assert!(matches!(prompt.await.unwrap(), Err(Error::Protocol(_))));
     assert!(matches!(connection.join().await, Err(Error::Protocol(_))));
 }
+
+#[derive(Clone, Copy)]
+enum WriteFault {
+    BrokenPipe = 1,
+    Stalled = 2,
+}
+
+struct FaultWriter<W> {
+    inner: W,
+    fault: std::sync::Arc<std::sync::atomic::AtomicU8>,
+    writes_before_fault: usize,
+}
+
+impl<W: tokio::io::AsyncWrite + Unpin> tokio::io::AsyncWrite for FaultWriter<W> {
+    fn poll_write(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        bytes: &[u8],
+    ) -> std::task::Poll<std::io::Result<usize>> {
+        let fault = self.fault.load(std::sync::atomic::Ordering::Relaxed);
+        if fault != 0 && self.writes_before_fault > 0 {
+            let result = std::pin::Pin::new(&mut self.inner).poll_write(cx, bytes);
+            if matches!(result, std::task::Poll::Ready(Ok(n)) if n > 0) {
+                self.writes_before_fault -= 1;
+            }
+            return result;
+        }
+        match fault {
+            1 => std::task::Poll::Ready(Err(std::io::Error::new(
+                std::io::ErrorKind::BrokenPipe,
+                "injected transport write failure",
+            ))),
+            2 => std::task::Poll::Pending,
+            _ => std::pin::Pin::new(&mut self.inner).poll_write(cx, bytes),
+        }
+    }
+
+    fn poll_flush(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.inner).poll_flush(cx)
+    }
+
+    fn poll_shutdown(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.inner).poll_shutdown(cx)
+    }
+}
+
+#[derive(Clone, Copy)]
+enum WriteOperation {
+    Initialize,
+    Permission,
+    Cancel,
+    CancelPendingPermission,
+}
+
+async fn assert_write_failure_reaches_caller(fault: WriteFault, operation: WriteOperation) {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicU8, Ordering},
+    };
+    let (transport, peer) = tokio::io::duplex(131072);
+    let (reader, writer) = tokio::io::split(transport);
+    let mode = Arc::new(AtomicU8::new(0));
+    let (client, mut events, connection) = Client::connect(
+        reader,
+        FaultWriter {
+            inner: writer,
+            fault: Arc::clone(&mode),
+            // Let the cancellation notification through, then fail its policy reply.
+            writes_before_fault: usize::from(matches!(
+                operation,
+                WriteOperation::CancelPendingPermission
+            )),
+        },
+        Limits {
+            write_timeout: Duration::from_millis(20),
+            ..Limits::default()
+        },
+    );
+    let mut peer = BufReader::new(peer);
+    let expected = match fault {
+        WriteFault::BrokenPipe => Error::Io("injected transport write failure".to_owned()),
+        WriteFault::Stalled => Error::Timeout,
+    };
+    let mut pending_prompt = None;
+    let result = match operation {
+        WriteOperation::Initialize => {
+            mode.store(fault as u8, Ordering::Relaxed);
+            client.initialize().await.map(|_| ())
+        }
+        WriteOperation::Permission | WriteOperation::CancelPendingPermission => {
+            let session = ready(&client, &mut peer).await;
+            let prompt = client.prompt(&session, "write");
+            let permission_reply = async {
+                receive(&mut peer).await;
+                send(
+                    &mut peer,
+                    permission(json!("write-permission"), "qualification-session"),
+                )
+                .await;
+                let Some(Event::Permission { id, .. }) = events.recv().await else {
+                    panic!("permission request must reach the caller");
+                };
+                mode.store(fault as u8, Ordering::Relaxed);
+                if matches!(operation, WriteOperation::CancelPendingPermission) {
+                    client.cancel(&session).await
+                } else {
+                    client
+                        .answer_permission(id, PermissionOutcome::Cancelled)
+                        .await
+                }
+            };
+            let (prompt_result, answer_result) = tokio::join!(prompt, permission_reply);
+            pending_prompt = Some(prompt_result);
+            answer_result
+        }
+        WriteOperation::Cancel => {
+            let session = ready(&client, &mut peer).await;
+            mode.store(fault as u8, Ordering::Relaxed);
+            client.cancel(&session).await
+        }
+    };
+    // Join before asserting so a failed regression still owns task completion.
+    let joined = connection.join().await;
+    if let Some(prompt) = pending_prompt {
+        assert_eq!(
+            prompt.unwrap_err(),
+            expected,
+            "pending prompt keeps the connection failure"
+        );
+    }
+    assert_eq!(
+        result.unwrap_err(),
+        expected,
+        "initiating caller must retain the write failure"
+    );
+    assert_eq!(
+        joined.unwrap_err(),
+        expected,
+        "join and initiating caller must agree"
+    );
+}
+
+#[tokio::test]
+async fn request_write_io_error_reaches_its_caller() {
+    assert_write_failure_reaches_caller(WriteFault::BrokenPipe, WriteOperation::Initialize).await;
+}
+#[tokio::test]
+async fn request_write_timeout_reaches_its_caller() {
+    assert_write_failure_reaches_caller(WriteFault::Stalled, WriteOperation::Initialize).await;
+}
+#[tokio::test]
+async fn permission_write_io_error_reaches_its_caller() {
+    assert_write_failure_reaches_caller(WriteFault::BrokenPipe, WriteOperation::Permission).await;
+}
+#[tokio::test]
+async fn permission_write_timeout_reaches_its_caller() {
+    assert_write_failure_reaches_caller(WriteFault::Stalled, WriteOperation::Permission).await;
+}
+#[tokio::test]
+async fn cancel_write_io_error_reaches_its_caller() {
+    assert_write_failure_reaches_caller(WriteFault::BrokenPipe, WriteOperation::Cancel).await;
+}
+#[tokio::test]
+async fn cancel_write_timeout_reaches_its_caller() {
+    assert_write_failure_reaches_caller(WriteFault::Stalled, WriteOperation::Cancel).await;
+}
+
+#[tokio::test]
+async fn cancel_permission_reply_io_error_reaches_its_caller() {
+    assert_write_failure_reaches_caller(
+        WriteFault::BrokenPipe,
+        WriteOperation::CancelPendingPermission,
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn cancel_permission_reply_timeout_reaches_its_caller() {
+    assert_write_failure_reaches_caller(
+        WriteFault::Stalled,
+        WriteOperation::CancelPendingPermission,
+    )
+    .await;
+}
