@@ -237,7 +237,8 @@ There are two kinds of red proof:
   When allow began counting read-only commands (after the read-only
   restore, `fa365ce`), `rules-allow-needs-a-parse` and
   `rules-allow-needs-every-command` were remade on the new code and
-  `rules-allow-counts-read-only-commands` was added.
+  `rules-allow-counts-read-only-commands` was added. All nineteen were run
+  on `fa365ce` on 2026-10-24 and caught.
 - **Recorded mutants whose text is gone.** Four of the 168 recorded mutants
   edit text that no longer exists, so they would stop at their own check if
   rerun: drift-check `check-skipped`, edit-hashes `change-not-journaled`,
