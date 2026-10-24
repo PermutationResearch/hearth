@@ -498,5 +498,47 @@
     "live NUL provider acceptance not run",
     "no push or deployment",
     "Mac outer mutation wrapper not invoked; exact retained Cargo selectors executed under disk guard"
-  ]
+  ],
+  "diagnostics": {
+    "whole_diff_whitespace": {
+      "exit": 2,
+      "status": "byte_preserved_artifact_whitespace",
+      "findings": [
+        "ask-answer green.log: blank line at EOF",
+        "console-embed.log and console.log: raw Vite reporter trailing space",
+        "native-prompt-budget-counts-json-escaping/defect.patch: blank context-line prefix"
+      ]
+    },
+    "source_and_document_whitespace": {
+      "exit": 0,
+      "status": "passed",
+      "excluded_types": [
+        "verbatim verification .log files",
+        "retained defect.patch context"
+      ]
+    },
+    "workspace_red_squigglies": "passed",
+    "workspace_shared_tree_doctor": {
+      "fatal": 0,
+      "warning": 0
+    }
+  },
+  "evidence_hooks": {
+    "passed": [
+      "merge-conflict",
+      "case-conflict",
+      "added-large-files",
+      "json",
+      "gitleaks-staged"
+    ],
+    "skipped": [
+      "yaml",
+      "toml",
+      "shellcheck",
+      "rustfmt",
+      "ledger-column",
+      "migration-number",
+      "eval-record-hook"
+    ]
+  }
 }

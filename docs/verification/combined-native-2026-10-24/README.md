@@ -1,6 +1,6 @@
 # Combined Hearth candidate — 2026-10-24
 
-**Result:** local Linux fixture verification passed for source commit `1b3e347f8bb442e515cf37d2099bf1babba28afb`, Git tree `308225a7355c30466c5603a3c3df1d503b46b982`. The later receipt commit changes documentation and evidence only. Nothing was pushed or deployed.
+**Result:** local Linux fixture verification passed for source commit `1b3e347f8bb442e515cf37d2099bf1babba28afb`, Git tree `308225a7355c30466c5603a3c3df1d503b46b982`. Later receipt commits change documentation and evidence only. Nothing was pushed or deployed.
 
 ## Changes included
 
@@ -45,6 +45,10 @@ The coordinator executed the exact Cargo arguments and nonzero selectors from ea
 The first full-workspace attempt stopped at the 600 MiB VM guard with exit 90 before any tests executed ([aborted build](workspace.log)). It is not a test pass. Cleaning regenerable control compilation output recovered 4.7 GiB, and the complete retry passed. Only completed test executables named by that successful run were later reclaimed for Clippy/proof headroom. Source, databases and verification records were preserved. No hook or test gate was weakened.
 
 A second Cargo job used a separate private worktree. Source hashes were checked while it was queued; no unexpected source changes were observed.
+
+## Artifact whitespace diagnostic
+
+The whole-diff `git diff --check` returned exit 2 for a blank line at the end of the original question-check log, trailing space emitted by the raw Vite reporter, and a required blank context-line prefix inside a retained defect patch. These are byte-preserved evidence artifacts, not changed Rust/TypeScript source. The source/document check passed with only verbatim `.log` files and `defect.patch` data excluded from that diagnostic. No hook configuration was changed. The exact diagnostic status is retained in the receipt.
 
 ## Checks and remaining scope
 
