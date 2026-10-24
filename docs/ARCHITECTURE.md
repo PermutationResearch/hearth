@@ -232,6 +232,8 @@ There are two kinds of red proof:
   on 2026-10-23 and caught. Phase 2 (the console's rules page and the
   held-by-rule cards) added six, `console-rules-*`; all were run through
   `regression-mutation-check.sh` in fcnest on 2026-10-23 and caught.
+  After the branch was rebased onto the repair (`4a4a029`), all eighteen
+  still applied and were run again on 2026-10-24; all were caught.
 - **Recorded mutants whose text is gone.** Four of the 168 recorded mutants
   edit text that no longer exists, so they would stop at their own check if
   rerun: drift-check `check-skipped`, edit-hashes `change-not-journaled`,

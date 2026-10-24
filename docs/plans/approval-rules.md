@@ -287,8 +287,8 @@ included; instance rules wait for phase 3.
 
 Where the build differs from the text above, and why:
 - **Allow needs an allow rule for every command of the chain.** A
-  read-only command no longer counts as allowed. The repair candidate
-  retires `read_only.rs`, and an argv prefix proves nothing about an
+  read-only command no longer counts as allowed. The repair (`4a4a029`)
+  retired `read_only.rs`, and an argv prefix proves nothing about an
   executable's effects, so no rule widens into an implicit approval. The
   word-only parser lives in `approval_rules::plain_commands`.
 - **`command` is `jsonb`** (an array of words), not `text[]`: historical
@@ -305,7 +305,8 @@ Where the build differs from the text above, and why:
 - **A person outside the team gets 403**, as on every other team route,
   so a missing team and a forbidden one read the same.
 - **The tests are in `tests/approval_rules.rs`**, not `thread_tools.rs`,
-  so they stay clear of the repair candidate's changes to that file.
+  so they stayed clear of the repair's changes to that file. The branch
+  was rebased onto the repair on 2026-10-24.
 
 Not covered by phase 1:
 - a read-only call run again after a restart (`run_again`) is not decided
