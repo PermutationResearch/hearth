@@ -205,6 +205,23 @@ fn every_mode_class_and_rule_combination_is_decided_in_order() {
             vec![rule(1, Allow, "bash", Some("touch"))],
             ("wait", None),
         ),
+        // A read-only command needs no rule of its own in an allowed chain.
+        (
+            "an allowed chain with a command that only reads",
+            builtin("bash"),
+            "ask",
+            bash("make check && cat build.log"),
+            vec![rule(1, Allow, "bash", Some("make check"))],
+            ("run", None),
+        ),
+        (
+            "an allowed chain with a change no rule allows",
+            builtin("bash"),
+            "ask",
+            bash("make check && mkdir out"),
+            vec![rule(1, Allow, "bash", Some("make check"))],
+            ("wait", None),
+        ),
         // Whole-tool rules cover every call of their tool.
         (
             "deny a tool",
@@ -302,6 +319,26 @@ fn allow_needs_every_command_of_a_plain_chain() {
         "an unmatched command in the chain stays held"
     );
     assert!(!allowed(&["touch"], "touch a | rm -rf b"));
+}
+
+#[test]
+fn allow_counts_read_only_commands_in_a_chain() {
+    assert!(
+        allowed(&["make check"], "make check && cat build.log"),
+        "a read-only command in the chain does not need a rule"
+    );
+    assert!(
+        allowed(&["make check"], "ls build; make check | wc -l"),
+        "read-only commands before and after it do not need a rule"
+    );
+    assert!(
+        !allowed(&["make check"], "make check && rm -rf build"),
+        "a change in the chain still needs a rule"
+    );
+    assert!(
+        !allowed(&["make check"], "make check && git status"),
+        "git is never read-only"
+    );
 }
 
 #[test]

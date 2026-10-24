@@ -130,7 +130,8 @@ All 96 replays were run on the repair candidate (tree `0f0bec93`, on `622f8a8`),
 | `rules-ask-holds-in-auto` | a team's ask rule holds a matching call even in auto, and the wait names the rule | VM |
 | `rules-deny-before-allow` | deny is decided before allow, so a deny wins wherever both match | VM |
 | `rules-allow-needs-a-parse` | an allow rule never allows a command that does not parse as plain words | VM |
-| `rules-allow-needs-every-command` | an allow rule lets a chain run only when every command of it matches one | VM |
+| `rules-allow-needs-every-command` | an allow rule lets a chain run only when every command of it matches one or only reads | VM |
+| `rules-allow-counts-read-only-commands` | a read-only command in an allowed chain needs no allow rule of its own | VM |
 | `rules-lenient-reads-substitutions` | deny and ask find a rule's words inside `$( … )` and backticks | VM |
 | `rules-lenient-removes-quotes` | deny and ask match a rule's words through quotes | VM |
 | `rules-other-teams-never-apply` | a thread is decided with its own team's rules only | VM |

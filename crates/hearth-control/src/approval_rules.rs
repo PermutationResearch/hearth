@@ -7,10 +7,11 @@
 //!
 //! Commands are matched two ways, because allow and deny fail in opposite
 //! directions:
-//! - **Allow is strict** ([`plain_commands`]). Only plain words joined by
-//!   `&&`, `||`, `;` and `|` parse, and every command of the chain must begin
-//!   with an allow rule's words. A command that does not parse is never
-//!   allowed by a rule.
+//! - **Allow is strict.** It uses [`read_only`](crate::read_only)'s
+//!   word-only parser: only plain words joined by `&&`, `||`, `;` and `|`
+//!   parse, and every command of the chain must begin with an allow rule's
+//!   words or be one the read-only list proves only reads. A command that does
+//!   not parse is never allowed by a rule.
 //! - **Deny and ask are lenient** ([`command_positions`]). They look for the
 //!   rule's words at every position a command could start at, through quotes,
 //!   substitutions, `sh -c` scripts, wrappers and paths. Reading too much can
@@ -28,6 +29,7 @@ use tokio_postgres::error::SqlState;
 use uuid::Uuid;
 
 use crate::db::GenericClient;
+use crate::read_only;
 use crate::{Error, Result};
 
 /// Active rules one team may keep (migration 48's trigger holds it too).
@@ -139,8 +141,9 @@ pub fn first<'r>(
 
 /// Do the team's allow rules let this call run without waiting? A whole-tool
 /// rule allows every call of its tool. A `bash` call needs a command that
-/// parses as plain words ([`plain_commands`]), each command of whose chain
-/// begins with some allow rule's words.
+/// parses as plain words, each command of whose chain begins with some allow
+/// rule's words or only reads ([`read_only`](crate::read_only)), so
+/// `make check && cat build.log` runs on an allow rule for `make check`.
 pub fn allows(rules: &[Rule], tool: &str, arguments: &Value) -> bool {
     let mut prefixes = Vec::new();
     for rule in rules
@@ -161,10 +164,10 @@ pub fn allows(rules: &[Rule], tool: &str, arguments: &Value) -> bool {
     if text.chars().count() > ALLOW_MAX_CHARS {
         return false;
     }
-    plain_commands(text).is_some_and(|chain| {
-        chain
-            .iter()
-            .all(|argv| prefixes.iter().any(|words| begins_with(argv, words)))
+    read_only::commands(text).is_some_and(|chain| {
+        chain.iter().all(|argv| {
+            read_only::program(argv) || prefixes.iter().any(|words| begins_with(argv, words))
+        })
     })
 }
 
@@ -172,88 +175,6 @@ pub fn allows(rules: &[Rule], tool: &str, arguments: &Value) -> bool {
 /// `git push origin`, not `git pushx` or `echo git push`.
 fn begins_with(argv: &[String], words: &[String]) -> bool {
     argv.len() >= words.len() && argv.iter().zip(words).all(|(a, w)| a == w)
-}
-
-// ---- strict: allow -----------------------------------------------------------
-
-/// The commands of a plain chain, each as its words; `None` for anything
-/// else: redirections, substitutions, expansions, globs, assignments,
-/// grouping, control flow, backgrounding, or an empty command. This follows
-/// Codex's word-only check (openai/codex,
-/// `codex-rs/shell-command/src/bash.rs`, Apache-2.0), as the retired
-/// read-only list did; it proves only the shape of the text, which is all an
-/// allow rule needs from it.
-pub fn plain_commands(text: &str) -> Option<Vec<Vec<String>>> {
-    let mut commands = vec![Vec::new()];
-    let mut word: Option<String> = None;
-    let mut chars = text.chars().peekable();
-    let end_word = |word: &mut Option<String>, commands: &mut Vec<Vec<String>>| {
-        if let Some(w) = word.take() {
-            commands.last_mut().expect("one command").push(w);
-        }
-    };
-    while let Some(c) = chars.next() {
-        match c {
-            ' ' | '\t' => end_word(&mut word, &mut commands),
-            '\'' => {
-                let w = word.get_or_insert_with(String::new);
-                loop {
-                    match chars.next()? {
-                        '\'' => break,
-                        c => w.push(c),
-                    }
-                }
-            }
-            '"' => {
-                let w = word.get_or_insert_with(String::new);
-                loop {
-                    match chars.next()? {
-                        '"' => break,
-                        '$' | '`' | '\\' => return None,
-                        c => w.push(c),
-                    }
-                }
-            }
-            '&' | '|' | ';' => {
-                end_word(&mut word, &mut commands);
-                match (c, chars.peek()) {
-                    ('&', Some('&')) | ('|', Some('|')) => {
-                        chars.next();
-                    }
-                    // A lone `&` runs the command in the background.
-                    ('&', _) => return None,
-                    _ => {}
-                }
-                if commands.last().expect("one command").is_empty() {
-                    return None;
-                }
-                commands.push(Vec::new());
-            }
-            c if plain(c) => word.get_or_insert_with(String::new).push(c),
-            _ => return None,
-        }
-    }
-    end_word(&mut word, &mut commands);
-    if commands.iter().any(Vec::is_empty) {
-        return None;
-    }
-    // A word in command position with `=` is an assignment, and one starting
-    // with `=` is zsh's equals expansion.
-    if commands
-        .iter()
-        .any(|argv| argv[0].contains('=') || argv[0].is_empty())
-        || commands.iter().flatten().any(|w| w.starts_with('='))
-    {
-        return None;
-    }
-    Some(commands)
-}
-
-/// A character `sh` takes literally outside quotes. Everything else
-/// (`$`, `` ` ``, `<`, `>`, `(`, `)`, `{`, `}`, `*`, `?`, `[`, `]`, `\`,
-/// `~`, `^`, `#`, `!`, newlines) may expand, redirect or group.
-pub fn plain(c: char) -> bool {
-    c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | '/' | ':' | ',' | '=' | '+' | '@' | '%')
 }
 
 // ---- lenient: deny and ask ---------------------------------------------------

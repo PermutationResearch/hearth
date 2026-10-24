@@ -286,15 +286,13 @@ to every thread of the team, routines, loops, teammates and subagents
 included; instance rules wait for phase 3.
 
 Where the build differs from the text above, and why:
-- **Allow needs an allow rule for every command of the chain.** A
-  read-only command no longer counts as allowed. The repair (`4a4a029`)
-  retired `read_only.rs`, and an argv prefix proves nothing about an
-  executable's effects, so no rule widens into an implicit approval. The
-  word-only parser lives in `approval_rules::plain_commands`.
-  **Decided 2026-10-24, pending:** the owner is restoring `read_only.rs` on
-  `fix/repair-2026-10-23`. Once that lands, allow follows the original
-  text: each command of a chain must match an allow rule *or* be
-  read-only, and then the chain runs without waiting in `ask`.
+- **Allow follows the text above, after a detour.** While the repair
+  (`4a4a029`) had retired `read_only.rs`, every command of a chain needed an
+  allow rule. The owner restored the read-only list (`fa365ce`) and decided
+  on 2026-10-24 that allow goes back to the plan: each command of a chain
+  must match an allow rule or be read-only. `approval_rules::allows` uses
+  `read_only.rs`'s own parser and per-command check (`commands` and
+  `program`, now `pub(crate)`), so there is one word-only parser.
 - **`command` is `jsonb`** (an array of words), not `text[]`: historical
   redaction covers `text` and `jsonb` columns only. The API takes words of
   1–100 characters; the database allows 200, so a redaction marker that
@@ -309,8 +307,9 @@ Where the build differs from the text above, and why:
 - **A person outside the team gets 403**, as on every other team route,
   so a missing team and a forbidden one read the same.
 - **The tests are in `tests/approval_rules.rs`**, not `thread_tools.rs`,
-  so they stayed clear of the repair's changes to that file. The branch
-  was rebased onto the repair on 2026-10-24.
+  so they stayed clear of the repair's changes to that file. On 2026-10-24
+  the branch was rebased onto the repair, its clippy fix (`3677811`) and the
+  read-only restore (`fa365ce`).
 
 Not covered by phase 1:
 - a read-only call run again after a restart (`run_again`) is not decided

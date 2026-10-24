@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Guard: an allow rule lets a chain run only when every command of it matches an allow rule
+# Guard: an allow rule lets a chain run only when every command of it matches an allow rule or only reads
 # Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first).
 # A run that executes zero tests is refused, so a filter typo cannot pass.
 set -uo pipefail

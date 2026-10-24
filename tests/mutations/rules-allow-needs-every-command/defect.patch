@@ -1,13 +1,13 @@
 diff --git a/crates/hearth-control/src/approval_rules.rs b/crates/hearth-control/src/approval_rules.rs
-index e185473..4d658e1 100644
+index b1f5569..3977d16 100644
 --- a/crates/hearth-control/src/approval_rules.rs
 +++ b/crates/hearth-control/src/approval_rules.rs
-@@ -164,7 +164,7 @@ pub fn allows(rules: &[Rule], tool: &str, arguments: &Value) -> bool {
-     plain_commands(text).is_some_and(|chain| {
-         chain
-             .iter()
--            .all(|argv| prefixes.iter().any(|words| begins_with(argv, words)))
-+            .any(|argv| prefixes.iter().any(|words| begins_with(argv, words)))
+@@ -165,7 +165,7 @@ pub fn allows(rules: &[Rule], tool: &str, arguments: &Value) -> bool {
+         return false;
+     }
+     read_only::commands(text).is_some_and(|chain| {
+-        chain.iter().all(|argv| {
++        chain.iter().any(|argv| {
+             read_only::program(argv) || prefixes.iter().any(|words| begins_with(argv, words))
+         })
      })
- }
- 
