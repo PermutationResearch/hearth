@@ -213,58 +213,72 @@ impl Threads {
                 "question {call_id} is not waiting for an answer (it is {call_state})"
             )));
         }
-        // Checked before the call waited (resolve_calls), so this only fails
-        // for a journal written by something else.
-        let questions = validate(&arguments)
-            .map_err(|why| Error::Internal(format!("question {call_id} is malformed: {why}")))?;
-        let given = read_answers(&questions, answers).map_err(Error::Invalid)?;
-        let email: Option<String> = tx
-            .query_opt("SELECT email FROM users WHERE id = $1", &[&user])
-            .await?
-            .and_then(|r| r.get(0));
-        let output = summary(&questions, &given, email.as_deref().unwrap_or("A person"));
-        // A call's state only moves forward, one step at a time (migration
-        // 0007's trigger): an answer is the decision, the call and its result
-        // at once, so it takes all three steps in this transaction.
-        tx.execute(
-            "UPDATE thread_tool_calls SET state = 'approved', decided_by = $3, decided_at = clock_timestamp()
-              WHERE thread_id = $1 AND call_id = $2",
-            &[&id, &call_id, &user],
-        )
-        .await?;
-        tx.execute(
-            "UPDATE thread_tool_calls SET state = 'running', started_at = clock_timestamp()
-              WHERE thread_id = $1 AND call_id = $2",
-            &[&id, &call_id],
-        )
-        .await?;
-        tx.execute(
-            "UPDATE thread_tool_calls SET state = 'done', finished_at = clock_timestamp()
-              WHERE thread_id = $1 AND call_id = $2",
-            &[&id, &call_id],
-        )
-        .await?;
-        let events = vec![
-            insert_event(
-                &tx,
-                id,
-                who,
-                "tool.answered",
-                json!({"call_id": call_id, "tool": tool, "answers": given}),
+        // A question may wait while an admin changes the team's rules.
+        // Check again before an answer enters the journal, just as an
+        // approved tool call cannot outrun a later deny.
+        let rules = crate::approval_rules::active(&tx, thread.team_id).await?;
+        let events = if let Some(rule) = crate::approval_rules::first(
+            &rules,
+            crate::approval_rules::Decision::Deny,
+            &tool,
+            &arguments,
+        ) {
+            super::calls::refuse_by_rule(&tx, &thread, call_id, &tool, rule).await?
+        } else {
+            // Checked before the call waited (resolve_calls), so this only fails
+            // for a journal written by something else.
+            let questions = validate(&arguments).map_err(|why| {
+                Error::Internal(format!("question {call_id} is malformed: {why}"))
+            })?;
+            let given = read_answers(&questions, answers).map_err(Error::Invalid)?;
+            let email: Option<String> = tx
+                .query_opt("SELECT email FROM users WHERE id = $1", &[&user])
+                .await?
+                .and_then(|r| r.get(0));
+            let output = summary(&questions, &given, email.as_deref().unwrap_or("A person"));
+            // A call's state only moves forward, one step at a time (migration
+            // 0007's trigger): an answer is the decision, the call and its result
+            // at once, so it takes all three steps in this transaction.
+            tx.execute(
+                "UPDATE thread_tool_calls SET state = 'approved', decided_by = $3, decided_at = clock_timestamp()
+                  WHERE thread_id = $1 AND call_id = $2",
+                &[&id, &call_id, &user],
             )
-            .await?,
-            insert_event(
-                &tx,
-                id,
-                &Principal::System,
-                "tool.result",
-                json!({
-                    "call_id": call_id, "tool": tool, "state": "done", "is_error": false,
-                    "output": output, "reconciliation_required": false,
-                }),
+            .await?;
+            tx.execute(
+                "UPDATE thread_tool_calls SET state = 'running', started_at = clock_timestamp()
+                  WHERE thread_id = $1 AND call_id = $2",
+                &[&id, &call_id],
             )
-            .await?,
-        ];
+            .await?;
+            tx.execute(
+                "UPDATE thread_tool_calls SET state = 'done', finished_at = clock_timestamp()
+                  WHERE thread_id = $1 AND call_id = $2",
+                &[&id, &call_id],
+            )
+            .await?;
+            vec![
+                insert_event(
+                    &tx,
+                    id,
+                    who,
+                    "tool.answered",
+                    json!({"call_id": call_id, "tool": tool, "answers": given}),
+                )
+                .await?,
+                insert_event(
+                    &tx,
+                    id,
+                    &Principal::System,
+                    "tool.result",
+                    json!({
+                        "call_id": call_id, "tool": tool, "state": "done", "is_error": false,
+                        "output": output, "reconciliation_required": false,
+                    }),
+                )
+                .await?,
+            ]
+        };
         let owner = self.claim(&tx, id).await?;
         tx.commit().await?;
         for event in events {

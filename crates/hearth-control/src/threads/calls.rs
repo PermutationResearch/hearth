@@ -1428,7 +1428,7 @@ pub(super) fn lost(why: &str) -> String {
 /// the caller's transaction: it ends as `denied` with no person deciding,
 /// the model is told the rule and its reason, as a person's denial reads,
 /// and the thread goes on.
-async fn refuse_by_rule(
+pub(super) async fn refuse_by_rule(
     tx: &impl GenericClient,
     thread: &Thread,
     call_id: &str,

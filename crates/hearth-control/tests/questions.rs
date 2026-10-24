@@ -147,3 +147,62 @@ async fn a_declined_question_tells_the_agent_who_declined() {
         "alice@example.test declined to answer. Go on without the answer, or ask differently."
     );
 }
+
+#[tokio::test]
+async fn a_waiting_question_obeys_a_later_deny_rule() {
+    let w = world(
+        vec![
+            Reply::tool("q1", "ask", sudo()),
+            Reply::text("Continuing without the answer").expecting("questions are paused"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("Close the sudo boundary", json!({})).await;
+    assert_eq!(w.settled(&id).await["state"], "waiting_approval");
+    let (status, listing) = w
+        .call(
+            &w.carol,
+            "POST",
+            "/api/v1/teams/acme/approval-rules",
+            Some(json!({"decision":"deny", "tool":"ask", "reason":"questions are paused"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{listing}");
+    let rule = listing["rules"].as_array().unwrap().last().unwrap()["id"].clone();
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{id}/tool-calls/q1/answer"),
+            Some(json!({"answers":[{"id":"sudo","choices":["Remove guest sudo"]}]})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    assert_eq!(w.settled(&id).await["state"], "idle");
+    assert_eq!(
+        w.call_state(&id, "q1").await,
+        "denied",
+        "the later team rule prevents recording an answer"
+    );
+    let events = w.events(&id).await;
+    assert!(
+        !events.iter().any(|(kind, _)| kind == "tool.answered"),
+        "the refused answer is not journaled"
+    );
+    let result = w
+        .results(&id)
+        .await
+        .into_iter()
+        .find(|r| r["call_id"] == "q1")
+        .unwrap();
+    assert_eq!(result["denied"], true);
+    assert_eq!(result["rule"], rule);
+    assert!(
+        result["output"]
+            .as_str()
+            .unwrap()
+            .contains("questions are paused"),
+        "{result}"
+    );
+}
