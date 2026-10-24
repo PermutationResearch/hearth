@@ -26,7 +26,7 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
 All 96 replays were run on the repair candidate (tree `0f0bec93`, on `622f8a8`), and every one was caught: the 7 host proofs with `scripts/regression-mutation-check.sh` in a clean clone, the 89 VM proofs in `fcnest`. The [final candidate verification](../../docs/verification/repair-2026-10-23/README.md#final-candidate-verification--omp-fix-2026-10-24) records the harness and its deviations. This is nested-Lima evidence, not production qualification.
 
-The [native prompt repair](../../docs/verification/repair-2026-10-23/README.md#native-prompt-boundary-repair) adds three retained replays, each exercised green/red against actual source in isolated macOS copies. Their full Linux wrappers remain assigned to OMP fix. The final 98-patch applicability check is not 98 executed red proofs or production qualification.
+The [native prompt repair](../../docs/verification/repair-2026-10-23/README.md#native-prompt-boundary-repair) initially added three retained replays, exercised green/red against actual source in isolated macOS copies. The [combined Linux continuation](../../docs/verification/combined-native-2026-10-24/README.md) now records guarded Cargo-level catches for those three and the runner-persistence replay. The earlier 98-patch applicability check remains historical evidence, not 98 executed red proofs or production qualification.
 
 | Mutation | Guard | Runs on |
 | --- | --- | --- |
@@ -39,10 +39,10 @@ The [native prompt repair](../../docs/verification/repair-2026-10-23/README.md#n
 | `model-calls-finish-once` | the `model_calls` trigger refuses changes to a finished ledger row | VM |
 | `identity-writes-never-follow-symlinks` | identity files written into a guest disk replace guest symlinks instead of following them | VM |
 | `thread-budget-stops` | a thread that used its token budget stops before the next model call | VM |
-| `native-context-fits-the-prompt-frame` | restored native history is explicitly compacted before the bounded prompt is admitted | actual module/core macOS green/red; full fcnest wrapper pending |
-| `native-prompt-budget-counts-json-escaping` | context budget includes JSON escaping, fixed text and the complete human request | actual module/core macOS green/red; full fcnest wrapper pending |
-| `native-view-tightens-persisted-batches` | a tighter view budget also tightens the persisted active batch target | actual OptChat macOS green/red; full fcnest wrapper pending |
-| `native-prompt-persists-constrained-view` | the native runner persists the constrained view under its current lease before compaction or transport | VM, local scripted compressor |
+| `native-context-fits-the-prompt-frame` | restored native history is explicitly compacted before the bounded prompt is admitted | guarded Linux green/red; see combined receipt |
+| `native-prompt-budget-counts-json-escaping` | context budget includes JSON escaping, fixed text and the complete human request | guarded Linux green/red; see combined receipt |
+| `native-view-tightens-persisted-batches` | a tighter view budget also tightens the persisted active batch target | guarded Linux green/red; see combined receipt |
+| `native-prompt-persists-constrained-view` | the native runner persists the constrained view under its current lease before compaction or transport | guarded Linux green/red; see combined receipt |
 | `dirty-builds-do-not-prove-equality` | commit-plus-dirty labels cannot establish matching binary contents | VM |
 | `lsp-start-waits-for-approval` | starting a language server waits for exact approval in ask mode | retained source; current-wrapper result pending from OMP fix |
 | `interrupted-call-replays-only-when-safe` | an interrupted call replays only when both recorded and current policy permit it | retained source; current-wrapper result pending from OMP fix |
@@ -166,3 +166,7 @@ Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and
 run `bash scripts/regression-mutation-check.sh <name>`. A mutation that stops
 applying after a refactor is reported as BROKEN; regenerate it against the new code.
+
+## Combined native-prompt verification — 2026-10-24
+
+The [combined Linux receipt](../../docs/verification/combined-native-2026-10-24/README.md) supersedes the earlier pending behavior checks for `native-context-fits-the-prompt-frame`, `native-prompt-budget-counts-json-escaping`, `native-view-tightens-persisted-batches` and `native-prompt-persists-constrained-view`. All four retained defects were caught at their expected assertions using the exact guarded Cargo selectors; restored native/OptChat checks passed. The coordinator used in-VM commands rather than invoking the Mac outer wrappers. All 129 patches apply; the other 125 mutation checks were not rerun in this continuation.

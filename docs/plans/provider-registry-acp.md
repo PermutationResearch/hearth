@@ -9,9 +9,12 @@ bound, explicitly constrains/persists the OptChat view under its lock/lease, the
 uses the existing summarizer and final refusal. Actual-source macOS component
 checks and three isolated red proofs are recorded in the
 [repair evidence](../verification/repair-2026-10-23/README.md#native-prompt-boundary-repair).
-The changed runner transaction/full native path awaits current-tree Linux results
-from OMP fix. No native checkpoint/resume, production serving composition,
-physical qualification or provider enablement follows from this source repair.
+The [combined Linux candidate](../verification/combined-native-2026-10-24/README.md)
+now exercises the locked preparation/view-persistence transaction and cancellation,
+with passing workspace/synthetic tests and four caught defects. Complete native
+execution, checkpoint/resume, serving composition, physical qualification and
+provider enablement remain open. Its local commits were authorized on October 24;
+push and deployment still require explicit approval.
 
 ## Required architecture validation order
 

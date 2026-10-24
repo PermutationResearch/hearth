@@ -1,0 +1,47 @@
+    Checking futures-io v0.3.34
+    Checking futures-util v0.3.34
+    Checking tracing-core v0.1.36
+    Checking tracing v0.1.44
+    Checking tower v0.5.3
+    Checking h2 v0.4.20
+    Checking hyper v1.12.0
+    Checking hyper-util v0.1.21
+    Checking hyper-rustls v0.27.10
+    Checking tower-http v0.6.11
+    Checking reqwest v0.13.5
+    Checking hearth-agent-core v0.1.0 (/home/cno.guest/hearth/crates/agent/core)
+    Checking hearth-host v0.1.0 (/home/cno.guest/hearth/crates/hearth-host)
+   Compiling hearth-agent-tools-macros v0.1.0 (/home/cno.guest/hearth/crates/agent/tools-macros)
+    Checking hearth-agent-context v0.1.0 (/home/cno.guest/hearth/crates/agent/context)
+    Checking hearth-guest-session v0.1.0 (/home/cno.guest/hearth/crates/hearth-guest-session)
+    Checking hearth-agent-tools v0.1.0 (/home/cno.guest/hearth/crates/agent/tools)
+    Checking axum-core v0.5.6
+    Checking tokio-tungstenite v0.29.0
+    Checking axum v0.8.9
+    Checking hearth-agent-transport v0.1.0 (/home/cno.guest/hearth/crates/agent/transport)
+    Checking futures-executor v0.3.34
+    Checking hearth-agent-provider-http v0.1.0 (/home/cno.guest/hearth/crates/agent/provider-http)
+    Checking tokio-tungstenite v0.30.0
+    Checking opentelemetry v0.33.1
+    Checking hearth-optchat v0.1.0 (/home/cno.guest/hearth/crates/hearth-optchat)
+    Checking prost v0.14.4
+    Checking opentelemetry_sdk v0.33.1
+    Checking sharded-slab v0.1.7
+    Checking hearth-testmodel v0.1.0 (/home/cno.guest/hearth/crates/hearth-testmodel)
+    Checking hearth-provider-registry v0.1.0 (/home/cno.guest/hearth/crates/hearth-provider-registry)
+    Checking const-hex v1.19.3
+    Checking thread_local v1.1.10
+    Checking tokio-postgres v0.7.18
+    Checking tracing-subscriber v0.3.23
+    Checking opentelemetry-proto v0.33.1
+    Checking opentelemetry-http v0.33.1
+    Checking hearth-acp-client v0.1.0 (/home/cno.guest/hearth/crates/hearth-acp-client)
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Checking opentelemetry-otlp v0.33.1
+    Checking deadpool-postgres v0.14.2
+    Checking ahp v1.0.0
+    Checking tracing-opentelemetry v0.34.0
+    Checking hearth-agent-runtime v0.1.0 (/home/cno.guest/hearth/crates/agent/runtime)
+    Checking hearth-cli v0.1.0 (/home/cno.guest/hearth/crates/hearth-cli)
+    Finished `release` profile [optimized] target(s) in 1m 04s
+VERIFICATION_VM_MIN_FREE_BYTES=4331839488

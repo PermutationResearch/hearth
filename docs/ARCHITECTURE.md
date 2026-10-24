@@ -120,8 +120,10 @@ and current run lease; ordinary `Tree::restore` remains byte-preserving. Existin
 summary budget/uncertainty handling and the final 60 KiB body/transport refusals
 remain. The [source-bound evidence](verification/repair-2026-10-23/README.md#native-prompt-boundary-repair)
 records the pre-fix reproduction, actual prompt/core checks and three isolated
-guard-removal proofs. Full changed-runner/PostgreSQL/native coverage remains
-assigned to OMP fix; providers remain disabled and exact native resume unsupported.
+guard-removal proofs. The [combined Linux candidate](verification/combined-native-2026-10-24/README.md)
+now covers the locked preparation/persistence transaction and cancellation. Full
+native execution remains unqualified; providers stay disabled and exact native
+resume unsupported.
 
 **Production-verified:** none of these repairs. No physical NixOS/KVM/ZFS host,
 current jailed/vsock boot, fixed-appliance execution or known-hash file survival

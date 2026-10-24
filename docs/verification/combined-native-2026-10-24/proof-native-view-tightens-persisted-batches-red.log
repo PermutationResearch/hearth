@@ -1,0 +1,25 @@
+   Compiling hearth-optchat v0.1.0 (/home/cno.guest/hearth/crates/hearth-optchat)
+    Finished `release` profile [optimized] target(s) in 0.90s
+     Running tests/persisted_view.rs (/home/cno.guest/hearth-target/release/deps/persisted_view-5f4d1ccb6543248a)
+
+running 1 test
+test a_smaller_budget_tightens_a_stored_batch_without_refolding_on_restore ... FAILED
+
+failures:
+
+---- a_smaller_budget_tightens_a_stored_batch_without_refolding_on_restore stdout ----
+
+thread 'a_smaller_budget_tightens_a_stored_batch_without_refolding_on_restore' (572641) panicked at crates/hearth-optchat/tests/persisted_view.rs:170:5:
+assertion `left == right` failed: the old batch must honor the tighter budget
+  left: Some(400)
+ right: Some(200)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_smaller_budget_tightens_a_stored_batch_without_refolding_on_restore
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p hearth-optchat --test persisted_view`
+VERIFICATION_VM_MIN_FREE_BYTES=4326330368

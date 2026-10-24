@@ -1,6 +1,6 @@
 # Waiting question deny-rule recheck — 2026-10-24
 
-Follow-up to the known gap in [the integration receipt](../integrate-2026-10-24/README.md). Baseline: `36393c848350f4afd7d70c8b49e93e788a0b5f65`. This follow-up remains uncommitted; nothing was pushed or deployed.
+Follow-up to the known gap in [the integration receipt](../integrate-2026-10-24/README.md). Baseline: `36393c848350f4afd7d70c8b49e93e788a0b5f65`. This follow-up was initially verified uncommitted, then committed as `453d3d3` and included in the [combined Linux candidate](../combined-native-2026-10-24/README.md). The original receipt below preserves its initial state. Nothing was pushed or deployed.
 
 When a team admin adds a deny rule for `ask` while a question waits, answering now uses the existing rule-denial path. It records the denial and rule, excludes the submitted answer from the journal, and resumes the thread. The rule lookup and result share the existing thread lock and transaction. Allow and ask rules do not bypass the need for a person's answer.
 

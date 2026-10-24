@@ -18,9 +18,11 @@ and their executed checks are tracked in the
 frame mismatch now has a source fix: reserve the entire current request and JSON
 escaping, explicitly constrain the persisted view under its thread lock/run lease,
 and retain the existing summarizer and final size refusal. Focused actual-source
-macOS tests and three isolated red proofs passed; full control/native transaction
-coverage remains assigned to OMP fix. See the
-[native prompt evidence](../verification/repair-2026-10-23/README.md#native-prompt-boundary-repair).
+macOS tests and three isolated red proofs passed. The
+[combined Linux candidate](../verification/combined-native-2026-10-24/README.md)
+now passes workspace, synthetic-native and four guard-removal checks, including
+actual preparation/persistence/cancellation. Full vendor execution and physical
+qualification remain open.
 
 **Not production-verified:** physical C02/C03 remains open. Built-in SSH work now
 requires explicit host-confirmed stop before its durable cleanup hold clears;

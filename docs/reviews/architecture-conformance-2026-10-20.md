@@ -16,8 +16,11 @@ Defect 2 has a **Prototype** source cutover under the owner's explicit decision 
 the OptChat view for the existing 60 KiB prompt-body bound, reserves the complete
 human request and JSON escaping, and retains final transport refusal. The
 [native prompt repair evidence](../verification/repair-2026-10-23/README.md#native-prompt-boundary-repair)
-records a pre-fix reproduction, focused component tests and three guard-removal
-proofs. Full runner/PostgreSQL/native composition remains unqualified.
+records the pre-fix reproduction and focused checks. The
+[combined Linux candidate](../verification/combined-native-2026-10-24/README.md)
+now passes workspace/synthetic tests and four guard-removal proofs, including the
+actual preparation/persistence transaction and cancellation. Full native execution
+and physical composition remain unqualified.
 
 **Production-verified:** none. Historical failed root admission, unqualified
 jailer/appliance/vsock composition and missing physical x86_64 evidence are not
