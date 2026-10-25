@@ -1,0 +1,22 @@
+{
+  "head": "2d3d0768b540730564743a78ac02ee1e04333528",
+  "source_files": {
+    "web/console/src/components/FleetPanel.tsx": "80b8f7e3b16360fafbbddaad5cc2013b370013e0fdac385d951edde487bff6aa",
+    "web/console/src/components/TaskViews.tsx": "7f33568cd8b51ca6567100a2a4acba21b5ab978c084accf96fddd00d54e1210b",
+    "web/console/src/pages/ThreadView.tsx": "abdf7f3b4e6690111364a42825ff9454eb7d2b1c2ccd353a8138a77e57605f65",
+    "web/console/src/types.ts": "abb04a40607d46dfcf779ddebc7f356dee63c50523455aaad4d0143a2498aa14",
+    "web/console/tests/fleet-panel.test.tsx": "6571bbfb3ffea32a8faef5988120ec2820756007fe90375042bb20e8e83f1451"
+  },
+  "command_build": "npm --prefix web/console run build",
+  "build_exit": 0,
+  "typescript_source_check": "passed as part of build",
+  "vite_seconds": 7.12,
+  "vite_modules": 9909,
+  "build_warning": "nonfatal chunks over500kB",
+  "test_command": "npm --prefix web/console test -- tests/fleet-panel.test.tsx tests/tasks.test.tsx tests/team-tasks.test.tsx",
+  "test_files": 3,
+  "tests_passed": 32,
+  "tests_failed": 0,
+  "seconds": 5.64,
+  "test_diagnostic": "HTMLCanvasElement.getContext not implemented in jsdom; tests passed"
+}

@@ -542,6 +542,13 @@ async fn serve(config: &Config) -> Result<()> {
     // it, so the agent reaches machines the way people do.
     let agent_key =
         hearth_control::sshexec::AgentKey::ensure(&config.state_dir.join("agent_ed25519"))?;
+    let fleet_runtime = config
+        .fleet
+        .clone()
+        .map(|settings| {
+            hearth_control::fleet::runtime::FleetRuntime::new(pool.clone(), settings).map(Arc::new)
+        })
+        .transpose()?;
     let threads = hearth_control::threads::Threads::new(pool.clone(), models, lease)
         .with_agent_key(agent_key)
         .with_routine_min_interval(std::time::Duration::from_secs(
@@ -549,6 +556,10 @@ async fn serve(config: &Config) -> Result<()> {
         ))
         .with_background_compaction(config.background_compaction)
         .with_tool_setup(config.tools.clone());
+    let threads = match &fleet_runtime {
+        Some(runtime) => threads.with_fleet_tools(runtime.clone()),
+        None => threads,
+    };
     let auth = Auth::new(
         pool.clone(),
         oidc,
@@ -795,6 +806,15 @@ async fn serve(config: &Config) -> Result<()> {
         config.listen,
         app.threads.instance()
     );
+    let fleet_supervisor = Arc::new(tokio::sync::Mutex::new(match fleet_runtime {
+        Some(runtime) => Some(hearth_control::fleet::supervisor::FleetSupervisor::start(
+            runtime,
+            app.threads.clone(),
+        )?),
+        None => None,
+    }));
+    let shutdown_fleet = fleet_supervisor.clone();
+    let loop_aborters: Vec<_> = loops.iter().map(|task| task.abort_handle()).collect();
     // On SIGTERM or Ctrl-C: start nothing new, hand this instance's runs to
     // the others, then let open requests finish for up to DRAIN.
     const DRAIN: std::time::Duration = std::time::Duration::from_secs(10);
@@ -802,18 +822,11 @@ async fn serve(config: &Config) -> Result<()> {
     let threads = app.threads.clone();
     let shutdown = async move {
         shutdown_signal().await;
-        for task in &loops {
+        for task in &loop_aborters {
             task.abort();
         }
-        match threads.release_leases().await {
-            Ok(n) if n > 0 => println!("handed {n} running thread(s) to other instances"),
-            Ok(_) => {}
-            Err(e) => eprintln!("hearth-control: releasing thread leases: {e}"),
-        }
-        match redaction.release().await {
-            Ok(n) if n > 0 => println!("handed {n} redaction shard(s) to other instances"),
-            Ok(_) => {}
-            Err(e) => eprintln!("hearth-control: releasing redaction shards: {e}"),
+        if let Some(supervisor) = shutdown_fleet.lock().await.as_ref() {
+            supervisor.request_stop();
         }
         let _ = stopping_tx.send(true);
     };
@@ -830,6 +843,26 @@ async fn serve(config: &Config) -> Result<()> {
             Ok(())
         }
     };
+    // Also join if the HTTP server exits before the signal future completes.
+    if let Some(supervisor) = fleet_supervisor.lock().await.take() {
+        if let Err(error) = supervisor.shutdown().await {
+            eprintln!("hearth-control: fleet shutdown: {error}");
+        }
+    }
+    for task in loops {
+        task.abort();
+        let _ = task.await;
+    }
+    match redaction.release().await {
+        Ok(n) if n > 0 => println!("handed {n} redaction shard(s) to other instances"),
+        Ok(_) => {}
+        Err(e) => eprintln!("hearth-control: releasing redaction shards: {e}"),
+    }
+    match threads.release_leases().await {
+        Ok(n) if n > 0 => println!("handed {n} running thread(s) to other instances"),
+        Ok(_) => {}
+        Err(e) => eprintln!("hearth-control: releasing thread leases: {e}"),
+    }
     if let Some(payments) = &config.payments
         && let Err(error) = payments.shutdown().await
     {

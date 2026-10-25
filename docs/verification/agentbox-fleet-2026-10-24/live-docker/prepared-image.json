@@ -1,0 +1,7 @@
+{
+  "image_id": "sha256:c0ef9ee2dff973cc0ee2d058b17ee2cf9bc65489503291ee968f2e9e8db8904b",
+  "image_bytes": 344539719,
+  "dockerfile_sha256": "acb080dcd1906bb2319dd6997509ca9c98527f5141b76d4e73052eba98d82494",
+  "ctl_sha256": "dfdfe5d9f865b1bda6aae7f953bd779ef67e85b0651c523ca80a8c330bd0649e",
+  "runtime_binary_sha256": "1187686f33acc7f991eb94ea798532ba7d165ce902300239fb6dbf77f8815a67"
+}

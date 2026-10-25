@@ -109,6 +109,13 @@ impl TestDb {
         ClientWrapper::new(client, task)
     }
 
+    /// Opt-in qualification evidence: keep this database after success or panic.
+    /// The caller records the returned non-secret name for explicit recovery.
+    pub fn preserve_for_recovery(&mut self) -> String {
+        self.dropped = true;
+        self.name.clone()
+    }
+
     pub async fn drop_db(mut self) {
         self.pool.close();
         let admin = Self::connect_url(&self.admin_url).await;

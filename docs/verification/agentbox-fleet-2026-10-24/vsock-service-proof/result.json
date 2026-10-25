@@ -1,0 +1,8 @@
+{
+  "red_exit": 1,
+  "green_exit": 0,
+  "restored_red_exit": 1,
+  "source": "actual built sshd@.service plus actual sshd-vsock@ drop-in; systemd260.5 offline verifier",
+  "fix": "empty ExecStart reset before Hearth per-connection command",
+  "activated_services": false
+}

@@ -48,6 +48,7 @@ export interface TaskControls {
 /** The actions a task offers an editor, as its state allows. */
 export function Actions({ t, controls }: { t: Task; controls: TaskControls }) {
   if (!controls.steer(t) || t.status !== "open") return null;
+  if (t.fleet) return <Link to={`/threads/${encodeURIComponent(t.fleet.coordinator)}`}>Fleet work</Link>;
   const label = `task #${t.id}`;
   return (
     <span className="task-actions">

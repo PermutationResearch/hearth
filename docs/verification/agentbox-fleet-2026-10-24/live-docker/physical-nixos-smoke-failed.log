@@ -1,0 +1,4 @@
+== NixOS image from the flake
+imported image nixos (4 GiB, nixos)
+created nix1 (nixos) at 172.30.0.6
+unqualified account start: {"error":"machine nix1 did not come up (172.30.0.6:22 did not accept connections within 90s); jailed serial capture is disabled, so boot stdout/stderr diagnostics are unavailable","ok":false}

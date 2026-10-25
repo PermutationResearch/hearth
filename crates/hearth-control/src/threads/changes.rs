@@ -95,6 +95,17 @@ impl Threads {
         started_seq: i64,
         cancelled: &watch::Receiver<Option<Principal>>,
     ) {
+        match self.fleet_command(thread.id).await {
+            Ok(Some(_)) => return,
+            Ok(None) => {}
+            Err(err) => {
+                eprintln!(
+                    "hearth-control: thread {}: fleet changes snapshot refused: {err}",
+                    thread.id
+                );
+                return;
+            }
+        }
         let used: Result<bool> = async {
             let client = self.inner.pool.get().await?;
             Ok(client

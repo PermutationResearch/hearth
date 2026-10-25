@@ -1,0 +1,316 @@
+{
+  "date": "2026-10-24",
+  "base_commit": "fa365ce",
+  "branch": "fix/repair-2026-10-23",
+  "linux_copy": "/home/cno.guest/hearth-agentbox-01a16eaa",
+  "linux_source_files": {
+    "crates/hearth-cli/src/fleet.rs": "c9367816f4beb8f3730bcb0572e328c629009f8e90ce3d0a251ac9fb1b60aa17",
+    "crates/hearth-cli/src/main.rs": "b861ef30108caeb405eb550e17e830df121f338ebfb7927e95ebef575bf4708c",
+    "crates/hearth-cli/tests/fleet.rs": "932d38addf55c62ab1a1348a651306355838b3457339656e5fad19c8b3f0b399",
+    "crates/hearth-control/Cargo.toml": "e98e94e89bef9b52c69e77bfd93e0186f4feea463e16b9fb2c6432cf73f1069f",
+    "crates/hearth-control/migrations/0052_fleet.sql": "ed0c664270b87778cd761ff3122fd578fcae175cc5f5b4664b684352e731c454",
+    "crates/hearth-control/migrations/0053_diagnostic_retention.sql": "68eba25b46b99b788538a2e9c5e1f4226e1bd185a908b3e15ee4d385dd5713c0",
+    "crates/hearth-control/src/config.rs": "8773a492357caaaa533982cbf1babac5fa1b83f48e8ad01c729b46f104c24434",
+    "crates/hearth-control/src/db.rs": "96d36c8773246f2dbe7207754f2629e0dcf89b1932b07874603d2e72b6df581e",
+    "crates/hearth-control/src/fleet/agentbox.rs": "abd5e1ec10143aec454da1bf32772f0c1bdd9a0d459edd671dfc48edf5ed6318",
+    "crates/hearth-control/src/fleet/agentbox_io.rs": "dd781f02a0915bf573c7f8421075a2807622125386604f38fb6de47d3ed8cd83",
+    "crates/hearth-control/src/fleet/cleanup.rs": "04a3cad6aa00a069359d1f09b80aa7097026c60ee3f25f40cd06745cc34c16a3",
+    "crates/hearth-control/src/fleet/diagnostics.rs": "0d2c244c164daa1db27d24a7f418c5dbedeaa0a3645849fe40335beb51f09bd4",
+    "crates/hearth-control/src/fleet/failures.rs": "2f4575a65b67fde1c6507d710edf9593492072049d4b4bc9ebcfd7ff1b30acf3",
+    "crates/hearth-control/src/fleet/http.rs": "cd3590b2258e4f7cc2d68749f8c334a4fb4223e16e84757454b7bde754004b2e",
+    "crates/hearth-control/src/fleet/integration.rs": "6e358dd61ca06d9b59fe288fc2c42aadf2c80574a511d04896d25f3ccbf1741d",
+    "crates/hearth-control/src/fleet/integration_recovery.rs": "97e3cefe36aa122546ba31b3a59575da4fd14409d19e95dd86ac928b349bc747",
+    "crates/hearth-control/src/fleet/integration_scripts.rs": "572710a69d93b31dfa389a30b249ccd87ad5c90c97f0d4e192e8dcd7c7a13b81",
+    "crates/hearth-control/src/fleet/mod.rs": "79dd17cdbe3f4bb344bd9ea4c02dbe1104dc2b0e1095185342112b7be981707a",
+    "crates/hearth-control/src/fleet/publication_recovery.rs": "3b9be304be10627704972f5050b8cfdb7fe340028132e8668a90c58f99a889b5",
+    "crates/hearth-control/src/fleet/recovery.rs": "1df7f1e3658e28c5cc97beb9759dae2bd02d1238ee216cf75ff74c51e24994a6",
+    "crates/hearth-control/src/fleet/retention.rs": "102c67a14c539fbff81154f38f338d099efbc22c48dd64825e750d6345c1bc15",
+    "crates/hearth-control/src/fleet/runtime.rs": "54186c818231aec4632983b7e4c902d9dafb59fe855bcc65cc369b6e0f87024b",
+    "crates/hearth-control/src/fleet/store.rs": "f62654435d6f4a475ef02d95df8d6025e99206b6b5d1a1f13c5c3ce9513a3449",
+    "crates/hearth-control/src/fleet/supervisor.rs": "52c080273f110a7385dd60736ab0ede7c876efa41910d41ce3b0a61a503f0f7a",
+    "crates/hearth-control/src/fleet/transport.rs": "d80697ada9ec35b996f6db891cbbd8e811d9350ebce7b801bf68a723616566e0",
+    "crates/hearth-control/src/fleet/worker.rs": "5a9eb285aa9d9d976235279f79023a7bbb5899b766b861d6d2dbb351019c295f",
+    "crates/hearth-control/src/fleet/worker_scripts.rs": "e8b9e2faf2b61d67d87d41efbcddc17fc5e4a7276ece205a395dd79b56fe78da",
+    "crates/hearth-control/src/http.rs": "1d54f2096811462649b0cf5b1f3d050c639ae97e7d7cb2ac822d756151437d2c",
+    "crates/hearth-control/src/lib.rs": "4cc6b2cf9688295d2afb99efd848c6663371d22d4095848ec787b3c06f23df86",
+    "crates/hearth-control/src/main.rs": "d2fecd725230b9716727533d10412b7fcb8bbc5201b23c7a16fff1f3662c05e2",
+    "crates/hearth-control/src/tasks.rs": "909d49d1a0c8cc25ff374bd088fce1d926002cd6f20ee2108a98783e6b1d8211",
+    "crates/hearth-control/src/threads/agents.rs": "836b9ef434608cfa29e18359cd774b13f333a1bfbc18d077681ef23b42b140b0",
+    "crates/hearth-control/src/threads/calls.rs": "52711f34b532725a6c305e8ad6d87f6f95d5afafb5f770b37e07456e47ec9eb4",
+    "crates/hearth-control/src/threads/changes.rs": "c06dbbd85e3431b5aabf18b511c25ab2b5a944d48d8a33446823e0dd440d8a97",
+    "crates/hearth-control/src/threads/fleet.rs": "956554a83ed726265584b3e1d8440ff874d5ec951ef734b84e9e5f2180d17ad0",
+    "crates/hearth-control/src/threads/fleet_tools.rs": "e22c255fc4ed17607d783fab3369b058b7d3502b6b9b7d9363c50eff47b9bcc8",
+    "crates/hearth-control/src/threads/mod.rs": "8bfa22346b398f9072ee5398363fbbbe7d745bacbbf4c80b84c0751fb56c09d7",
+    "crates/hearth-control/src/tools.rs": "0f47c48029db8ec10fec5041ef838948c26da68bf4aac9f0ee239fa472e36d72",
+    "crates/hearth-control/src/tools/dap.rs": "121193de78f6c6c14ff3140a7d73a98990cfe0263a4cb6df6210bb840feca34b",
+    "crates/hearth-control/src/tools/executor.rs": "b65b85c9ae2d96b303ea4485946633c8e0604ab55d8a2bf105da053ba7fcaa29",
+    "crates/hearth-control/src/tools/fleet.rs": "9fb3a1d190b92cad877ec17ae1f62f97e8ff36886ce0f74bacf815bf64a7a248",
+    "crates/hearth-control/src/tools/lsp.rs": "71bc82e5eb5dcd57a41fbd6b65a8f1644f3eac170745f2e6a90f1ab0ffbb7382",
+    "crates/hearth-control/tests/agentbox_fleet_backend.rs": "6f8df1c88e2e675b70fd8935371ac6eb4561328029dff6ed7e3d5e51807b0b04",
+    "crates/hearth-control/tests/common/mod.rs": "f4545788a3649bc6a2e97af4df13ed5b345354b63a5cce434bc4a19e8ad9ea67",
+    "crates/hearth-control/tests/fixtures/fleet_driver_cli.py": "c6fca9d40c74a8d1866a30f232e352b8cd47d9d49637fe3707c5f99d3cfde018",
+    "crates/hearth-control/tests/fixtures/fleet_driver_locked_cancel.rs": "06baaca5c678219462130173d2734ba6ed97e19d61227c89fe66021ec6151a54",
+    "crates/hearth-control/tests/fixtures/fleet_driver_support.rs": "205f220dab97e60dc63da36f5e3e4b394b62ae35f4c892df4db93f2bed0c0a3d",
+    "crates/hearth-control/tests/fixtures/fleet_quarantine.rs": "ee49d6b4a9b5032cff32437beae05fab5390a4762b80b503f059ee009c00c6d2",
+    "crates/hearth-control/tests/fixtures/real_agentbox_evidence.rs": "f5014c8ab37e38f230beef5860802bc3cc1e0a5705f585fd990bd0ef5402709c",
+    "crates/hearth-control/tests/fixtures/real_agentbox_model.rs": "a71ac900b9124ee636f624d357c5a86f7755b05ba7699668076e71d31a035a0c",
+    "crates/hearth-control/tests/fixtures/real_agentbox_probe.rs": "35f320819c61cd2754fd2acdd971d9f0d6e9d2173cc83f37591fe17c30a54b69",
+    "crates/hearth-control/tests/fleet_diagnostics.rs": "9e1f979a120dc6a9ca8fb326b13f1ca3e9281386e00b6a1e1be589a2c04f1cb4",
+    "crates/hearth-control/tests/fleet_driver.rs": "bd0ea4a5d334f5ec83d325a4bd8a92d4d404faaec20f48cbca260fbd6e8ba100",
+    "crates/hearth-control/tests/fleet_http.rs": "10812fee92c971adb64ff881f3c168bd79f2df32ce7fc434a7e1ebf0de9cb469",
+    "crates/hearth-control/tests/fleet_integration.rs": "401dc8c585a4be59c92790949420985140fdd927fbe2e814f381f78e50b17757",
+    "crates/hearth-control/tests/fleet_retention.rs": "6ca05e027a784d1cd90306c68b053573ff9bbda5c58f1b4b7067c4e4a2a81050",
+    "crates/hearth-control/tests/fleet_store.rs": "7ce302728610c707c0f7043560fd3c25ba05a0e9d83175a9115f77ec56efd50f",
+    "crates/hearth-control/tests/fleet_supervisor.rs": "0826511ffc3730c9e80438ed8d8d9aa0f13419cdb5394e82904c9317276558b0",
+    "crates/hearth-control/tests/fleet_tools.rs": "162180c9a069ae3536f8bb14b25e54bf1a8033e5b9846e84985f371d7eb9f4e6",
+    "crates/hearth-control/tests/fleet_transport.rs": "58e6c2021b54a8035c06c0af073e0566620330be5a2449e4296c6432f532745a",
+    "crates/hearth-control/tests/fleet_worker.rs": "aa52150ee05a8d6754e97ae8652e4857509ccb47bc3b2962de6b5a816b9bc894",
+    "crates/hearth-control/tests/home_fleet_executor.rs": "16de425002546673324bd7387153e66da69a34f670ee24a467e5e48a66481cc0",
+    "crates/hearth-control/tests/machine_command.rs": "bc4e6b0893a17d59bcdd60689ae8994e1a25299effcab19de0c5834170fb4226",
+    "crates/hearth-control/tests/real_agentbox_fleet.rs": "5c4ebad5f563900c039facb08b110dca217318b8363276d1c51f520049abd7d4",
+    "crates/hearth-control/tests/thread_fleet.rs": "f8c85d4f06704960086a82f05265760ec1ca4af4d88a6815323552edcf43cd2c"
+  },
+  "linux_hash_comparison": {
+    "compared_files": 65,
+    "mismatches": []
+  },
+  "console_source_files": {
+    "web/console/src/components/FleetPanel.tsx": "80b8f7e3b16360fafbbddaad5cc2013b370013e0fdac385d951edde487bff6aa",
+    "web/console/src/components/TaskViews.tsx": "7f33568cd8b51ca6567100a2a4acba21b5ab978c084accf96fddd00d54e1210b",
+    "web/console/src/pages/ThreadView.tsx": "9e3f770a6c604129952359bef870e807bafb6cbd4fc07db9a0c67592f72266d9",
+    "web/console/src/types.ts": "abb04a40607d46dfcf779ddebc7f356dee63c50523455aaad4d0143a2498aa14",
+    "web/console/tests/fleet-panel.test.tsx": "6571bbfb3ffea32a8faef5988120ec2820756007fe90375042bb20e8e83f1451"
+  },
+  "scope": "Core fleet source and actual Docker two-worker publication/recovery are verified as recorded. Real NixOS guest operation is verified except the duplicated vsock listener; its source fix remains unbuilt. No cloud provider, bare-metal host or combined physical fleet-publication qualification is claimed.",
+  "remaining_verification": "Rebuild the listener-reset NixOS image and run updated real smoke with vsock authentication. Safe capacity/coordination is unavailable: latest Mac check1.963GiB; VM restarted during the cold-copy attempt. Candidate unqualified; no verified backup or cutover. Await explicit coordination/storage approval or another safe capacity change.",
+  "nixos_image_check": {
+    "syntax": "nix-instantiate --parse images/nixos/guest.nix: passed",
+    "image_build": "passed: 82.303s, rootfs /nix/store/6lh4r8z48aq9ggzp1jhacjc18qxipamq-ext4-fs.img, kernel /nix/store/hp2bwh7pw3v2f02gr48r06i9hxarcybd-vmlinux-6.1.188",
+    "physical_smoke": "Real nested-aarch64 Firecracker/ZFS: refreshed-certificate smoke passed11/12 checks in299.466s; sole failure was generated sshd-vsock.socket with duplicated ListenStream. Person identity, Python/Git, restart persistence and clone identity/data passed. Unit diagnostic repeated the same sole failure. Listener reset is prepared/parsed but not rebuilt; new vsock authentication checks are not executed.",
+    "rootfs_sha256": "09d9efc3eff8851b869532afae0499b37b9105af26af42f2386fb695d0f5d0ea",
+    "kernel_sha256": "25f2fc706353ec64fe3f822e1846c92e1d9bbb9886d84e7aeeed1d21f1a11cd9",
+    "transfer_hashes": "Mac external-volume artifacts and lab copies matched",
+    "artifact_retention": "Redundant task-built rootfs was removed from fcnest with targeted nix store delete after external/lab hashes matched; fstrim restored Mac free space to5.5GiB. Both external and lab image copies remain.",
+    "vsock_kernel_config": {
+      "CONFIG_VSOCKETS": "y",
+      "CONFIG_VIRTIO_VSOCKETS": "y",
+      "CONFIG_VIRTIO_VSOCKETS_COMMON": "y",
+      "source": "embedded IKCONFIG in verified pinned kernel artifact"
+    },
+    "unit_evaluation": "passed offline with import-from-derivation disabled: generated socket unit resets ListenStream and adds exactly one vsock::22 listener; exact output retained in live-docker/nix-listener-evaluation.log. Image still unbuilt."
+  },
+  "recovery_qualification": {
+    "source": "crates/hearth-control/tests/real_agentbox_recovery.rs",
+    "sha256": "97d60bb9a5294d443e39641d7df6f4647124794c852461e0dbdd452dbe46a72b",
+    "compile": "passed: release --locked --offline -j1; 48.29s dependency-forced rebuild",
+    "runs": [
+      {
+        "evidence": "live-docker/first-recovery.json",
+        "tests": 1,
+        "passed": 1,
+        "seconds": 2.72
+      },
+      {
+        "evidence": "live-docker/second-recovery.json",
+        "tests": 1,
+        "passed": 1,
+        "seconds": 17.59
+      }
+    ],
+    "scope": "Recovery only; original failed manifests unchanged, four real stopped container disks retained, no model/tool/SSH execution, publication or discard."
+  },
+  "built_image_sources": {
+    "images/nixos/flake.nix": "0363508188124bebb69a4bb02a93313268b1f14fe6b23a127b6cc2efefedeb59",
+    "images/nixos/flake.lock": "8489579a33350261a210f64e54d9442fece9c04fedf7ce8e6c5543010471238f",
+    "images/nixos/guest.nix": "2085ad98fce6cdda9d6b3b02d449ccc3aad8b19f1134a4e5407cb1529c49f736",
+    "scripts/smoke-slice1.sh": "eeb8c6a7db0afd73c0c447bf1ae3c4a412cb87a7da09fa12571499f7c7e0c6d7"
+  },
+  "continuation_review": {
+    "checkout": "/Users/cno/hearth",
+    "head_at_review": "96634453121474995b39aaeba02ce9e2e0688229",
+    "working_tree_included": true,
+    "scope": "Recovery helper, Python image dependency, focused smoke addition; earlier pipeline reviews retained in README. All 65 recorded Rust feature and 5 console file hashes remain unchanged. Current HEAD advanced through unrelated shared-session commits."
+  },
+  "maintenance": {
+    "approved": true,
+    "original_boot": "1e53483d-cbdc-43a3-908d-23e88115db5f",
+    "new_boot": "964c6540-e545-40e8-b972-5022cbeb8290",
+    "services": "hearth-live-control, hearth-live-dex and PostgreSQL18 were active after the normal Lima restart",
+    "recovery": "original ownership reconciled after reboot; import30c540a374b586c6e903420ee3874620 rolled back through existing host commands",
+    "production_binaries": "unchanged",
+    "fcnest_stop": "Existing stop-when-idle approval applied after compiler/Nix/Node and foreground-job checks; normal shutdown completed. A read-only-source backup candidate was then attempted, but fcnest restarted before verification. No cutover or source deletion occurred."
+  },
+  "host_qualification": {
+    "source": {
+      "crates/hearth-host/src/sys/filesystem.rs": "9b82bd836acabdfe160804bbac0e842cb8268a980197e8dfa1db55ecb00c4381",
+      "scripts/hearth-filesystem-helper.py": "9e147e6616dd8d1021b76d7d27a6635459cd46a8322e69e4748f1282acfe5508",
+      "crates/hearth-host/src/host/jail.rs": "98434f1301be3891141acde2ca9834bff38c125d4171a2eb3cacc25949263b54"
+    },
+    "target": "aarch64-unknown-linux-musl",
+    "library_tests": {
+      "passed": 12,
+      "failed": 0,
+      "seconds": 0.14
+    },
+    "binaries": {
+      "hearth-host": "f6833f04c2e594905d4c4bb044fc15e99f9d023b06fe64a582a78170c184b8ae",
+      "hearth-fs-worker": "f89764a97d6bb80f4e125c4e826aa8d13f39bdca50abf7e815cb19f60cd96306"
+    },
+    "directory": "/usr/local/libexec/hearth-abx01a16",
+    "permission_proof": "Scratch-only QEMU version probe: /etc0700 exit1,0755 exit0,restored0700 exit1. Original mode restored; no retained disk bound. Existing smoke umask077 reproduced full import failure before fix; fixed source then imported Ubuntu successfully.",
+    "scope": "Empty sandbox mount directories are0755 independent of caller umask; outer workspace stays0700. Host guards unchanged; no production deployment.",
+    "full_package_tests": "passed: cargo test --release --locked --offline -j1 --target aarch64-unknown-linux-musl -p hearth-host; all nonzero suites passed, main/doc targets contained zero tests; total command exit0",
+    "api_permission_proof": "Actual native API-bind EACCES; empty-chroot UID2000001 probe failed with ancestor0700, passed0755, restored0700 failed. Outer fixture and API leaf stayed0700. Source now makes only empty chroot ancestors traversable; outer jail/leaf policy unchanged."
+  },
+  "prepared_unbuilt_image_sources": {
+    "images/nixos/guest.nix": "1ecab6cb773e90dc2ee4a9f93c5cef2d2d0a19d4f4c57189f4bceeb86224dba8"
+  },
+  "prepared_smoke_sources": {
+    "scripts/smoke-slice1.sh": "95a15000698359bafb0a7de9b294c036e9a86dd9790aea27f10aaa4b9b940e4f"
+  },
+  "storage_preparation": {
+    "status": "not_qualified_no_cutover",
+    "receipt": "/Volumes/HearthVM/abx-01a16eaa/fcnest-storage/backup-receipt.json",
+    "candidate": "/Volumes/HearthVM/abx-01a16eaa/fcnest-storage/disk.cold.candidate",
+    "reason": "VM restarted during copy; candidate is not qualified",
+    "source_untouched_by_operation": true,
+    "coordination_approval": "pending",
+    "cross_chat_messages_sent": false,
+    "disk_cutover": false,
+    "historical_attempt": true
+  },
+  "safe_cleanup": {
+    "receipt": "live-docker/reconciled-smoke-cleanup.json",
+    "result": "exact reconciled empty pool453 removed after metadata archive/GUID/absence checks; later incomplete pool090 retained"
+  },
+  "storage_migration": {
+    "status": "migration_boot_verified",
+    "receipt": "build-vm-migration.json",
+    "approval": "Coordinate and migrate safely",
+    "disk_sha256": "446c819b2a93ad018e5ae2c1c19bab437f3a3ea6c1bd25cbbf55a29963331d20",
+    "source_stable_path": "/Users/cno/.lima/fcnest/disk",
+    "cold_backup": "/Volumes/HearthVM/abx-01a16eaa/fcnest-storage/disk.cold",
+    "working_copy": "/Volumes/HearthVM/abx-01a16eaa/fcnest-storage/disk.working",
+    "configuration_and_vm_identity_unchanged": true,
+    "mac_free_gib_after": 19,
+    "coordinating_chat": "01a17010-f3c1-7052-8026-2fe39e2d8580",
+    "reservation": "stopped normally and released to coordinating chat"
+  },
+  "current_source_drift": {
+    "compared_against": "preserved task VM source; all three prior copies matched recorded hashes",
+    "fleet_worker": "retry authority-observation timeouts, while concrete authority errors still stop effects; current focused test pending",
+    "thread_calls": "fleet_complete dispatch entry; public model-loop regression added, red/green pending",
+    "control_main": "unrelated redaction CLI additions preserved; not copied into task VM verification source"
+  },
+  "nixos_final_image": {
+    "status": "build_and_transfers_passed_smoke_failed",
+    "rootfs_store": "/nix/store/z1dr8cxiky934d0cp5di5afdnb645ssn-ext4-fs.img",
+    "rootfs_bytes": 2074402816,
+    "rootfs_sha256": "9e38e8abcd2ca94747fbf7da2a1fd6b8b945ecb129674b75646751acc20acbdd",
+    "kernel_sha256": "25f2fc706353ec64fe3f822e1846c92e1d9bbb9886d84e7aeeed1d21f1a11cd9",
+    "kernel_unchanged": true,
+    "verified_locations": [
+      "build VM Nix store",
+      "/Volumes/HearthVM/abx-01a16eaa/nixos-vsock-reset.ext4",
+      "/var/lib/hearth-abx01a16/images/nixos-vsock-reset.ext4"
+    ],
+    "build": "offline; max-jobs1; cores1; no lockfile write; exit0; built-in fsck and resize passed",
+    "build_log": "live-docker/nixos-vsock-build.log",
+    "sandbox_warning": "Nix auto-disabled sandboxing because prerequisite namespaces were unavailable under the existing sandbox-fallback setting. No setting was changed. This image build is separate from worker isolation.",
+    "sources": {
+      "images/nixos/guest.nix": "1ecab6cb773e90dc2ee4a9f93c5cef2d2d0a19d4f4c57189f4bceeb86224dba8",
+      "images/nixos/flake.nix": "0363508188124bebb69a4bb02a93313268b1f14fe6b23a127b6cc2efefedeb59",
+      "images/nixos/flake.lock": "8489579a33350261a210f64e54d9442fece9c04fedf7ce8e6c5543010471238f",
+      "scripts/smoke-slice1.sh": "95a15000698359bafb0a7de9b294c036e9a86dd9790aea27f10aaa4b9b940e4f"
+    },
+    "nixos_only_projection_sha256": "5e0d91878610767fe13e28e8bc777a7a3f1703b14efe90441fb8959bda551f5e",
+    "smoke_unit": "hearth-abx01a16-nixos-final-20261025.service",
+    "smoke_status": "12/14 passed in469.494s; vsock positive login and failed socket unit remain failed; no completion claimed"
+  },
+  "prepared_image_checkpoint_status": "Historical prepared source; rebuilt successfully after approved storage migration. See nixos_final_image.",
+  "post_drift_checks": {
+    "summary": "post-drift-checks/summary.json",
+    "tested_sources": {
+      "files": {
+        "crates/hearth-control/src/fleet/worker.rs": "20d0158eea0dd5bb047270b76ff31ffcd9c20f1b15c69d9c287329a8b4770946",
+        "crates/hearth-control/src/threads/calls.rs": "83c724f4e718b3d2c1f166b4ab887bd10761cdfa734059b0467d01a11734a33f",
+        "crates/hearth-control/tests/fleet_tools.rs": "eb3bebe7240ad89a2e5a522282b219ae53db0abee7c4df34cc27c3ea5d095ab9"
+      },
+      "linux_matches_mac": true,
+      "review_revision": "96634453121474995b39aaeba02ce9e2e0688229",
+      "dirty_worktree_included": true,
+      "unrelated_redaction_cli": "preserved on Mac; excluded from task VM test source"
+    },
+    "result": "driver7 passed; first tools7/8 with existing10-second idle timeout; unchanged serial rerun tools8 and thread4 passed; 19 distinct current affected tests passed",
+    "mutation": "removed dispatch: one intended red; restored dispatch: new regression passes",
+    "direct_evidence_gitleaks": "passed over 8554 bytes before copy"
+  },
+  "nixos_exec_reset_image": {
+    "status": "build_transfers_and_full_smoke_passed",
+    "store": "/nix/store/hki20hz3w0zij431p1nbds0w4nmgah1r-ext4-fs.img",
+    "bytes": 2074402816,
+    "sha256": "e87dbf44a7948adab61d8b87b98eb330004344d45b3420f732ef3042bf147f25",
+    "build": "offline/max-jobs1/cores1; command exit0; fsck and resize passed",
+    "build_log": "live-docker/nixos-vsock-complete-build.log",
+    "guest_source_sha256": "100bdd2a73470dfb3728d14c9bb402337685f88791996963c86457f5cb950794",
+    "smoke_source_sha256": "5885c0cd9c942546b341d82e03050722fa1707e9bc8ca6f1056bbe6700632231",
+    "full_nixos_projection_sha256": "3f3e70c2fb2a4faa6f49035934e6930bb60b42a2f41781327e5c6419065827fb",
+    "service_composition": "actual new Nix-built base/drop-in verifies with systemd260.5; old composition red, reset green, reset removal red",
+    "proof": "vsock-service-proof/README.md",
+    "runtime": {
+      "passed": 14,
+      "failed": 0,
+      "service_exit": 0,
+      "service_result": "success",
+      "seconds": 480.975,
+      "memory_peak": "955.3M",
+      "swap": "0B",
+      "scope": "real aarch64 Firecracker1.17/ZFS nested inside Ubuntu Lima; NixOS guest; separate from actual Docker fleet publication",
+      "cleanup": "owned machines/pool/root/backing cleanup completed; command exit0",
+      "log": "live-docker/physical-nixos-complete.log"
+    },
+    "verified_copies": 3
+  },
+  "current_source_check": {
+    "utc": "2026-10-25T05:36:40.525503+00:00",
+    "head": "2d3d0768b540730564743a78ac02ee1e04333528",
+    "matching_tested_feature_files": 60,
+    "shared_base_differences": {
+      "crates/hearth-control/src/config.rs": "36b07dfc9c553bafa107fe3d5519297a71d973cb3f2f579c8b8ca670b87b4a82",
+      "crates/hearth-control/src/db.rs": "97169dbeb38f54e8e14c2bbb43d6cdffa674764d7a701afa629f4eda05e590af",
+      "crates/hearth-control/src/http.rs": "be067fc97fc288a17cb19ec23a3066075ed240d72138ba7ca0a4928fb38f0003",
+      "crates/hearth-control/src/lib.rs": "53d6ed91147deff3741633ce3aa8ee5c57c853ff2a65a3265f10088bdafa6471"
+    },
+    "shared_base_attribution": "Committed optional wallet/payments/UI-profile additions since9663445; current working diff in these four files preserves only the reviewed fleet registration/default/router insertions. No unrelated edit reverted.",
+    "matching_host_files": 3,
+    "image_and_smoke_match_verified_inputs": true,
+    "excluded_main": {
+      "crates/hearth-control/src/main.rs": "unrelated redaction CLI additions preserved; task VM source excluded them"
+    },
+    "whole_file_hash_check": "flagged shared-base differences; not reported as an all-files equality pass",
+    "rust_limit": "19 affected tests ran against the recorded isolated source snapshot plus latest fleet worker/dispatch/regression. No full Rust integration rebuild of later wallet/profile commits was run."
+  },
+  "current_console_check": {
+    "head": "2d3d0768b540730564743a78ac02ee1e04333528",
+    "source_files": {
+      "web/console/src/components/FleetPanel.tsx": "80b8f7e3b16360fafbbddaad5cc2013b370013e0fdac385d951edde487bff6aa",
+      "web/console/src/components/TaskViews.tsx": "7f33568cd8b51ca6567100a2a4acba21b5ab978c084accf96fddd00d54e1210b",
+      "web/console/src/pages/ThreadView.tsx": "abdf7f3b4e6690111364a42825ff9454eb7d2b1c2ccd353a8138a77e57605f65",
+      "web/console/src/types.ts": "abb04a40607d46dfcf779ddebc7f356dee63c50523455aaad4d0143a2498aa14",
+      "web/console/tests/fleet-panel.test.tsx": "6571bbfb3ffea32a8faef5988120ec2820756007fe90375042bb20e8e83f1451"
+    },
+    "command_build": "npm --prefix web/console run build",
+    "build_exit": 0,
+    "typescript_source_check": "passed as part of build",
+    "vite_seconds": 7.12,
+    "vite_modules": 9909,
+    "build_warning": "nonfatal chunks over500kB",
+    "test_command": "npm --prefix web/console test -- tests/fleet-panel.test.tsx tests/tasks.test.tsx tests/team-tasks.test.tsx",
+    "test_files": 3,
+    "tests_passed": 32,
+    "tests_failed": 0,
+    "seconds": 5.64,
+    "test_diagnostic": "HTMLCanvasElement.getContext not implemented in jsdom; tests passed"
+  },
+  "final_status": "superseded: functional acceptance reopened; see docs/plans/agentbox-fleet-closure.md"
+}

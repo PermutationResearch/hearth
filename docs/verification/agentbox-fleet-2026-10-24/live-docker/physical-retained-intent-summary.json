@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "boot_id": "1e53483d-cbdc-43a3-908d-23e88115db5f",
+  "device": "/dev/zvol/hearthsmoke453f7edd43f705f9aa7a95d4/images/ubuntu",
+  "workspace": "/var/lib/hearth-smoke-453f7edd43f705f9aa7a95d4/tmp/filesystem-8aea4665fd9c204581614d0689158f08",
+  "action": "import_squashfs",
+  "_projection": "Non-authentication operation nonce omitted from this review copy because gitleaks classified the token field as a generic API key; original host intent remains unmodified.",
+  "_source_file": "/var/lib/hearth-smoke-453f7edd43f705f9aa7a95d4/filesystem-incomplete.json"
+}

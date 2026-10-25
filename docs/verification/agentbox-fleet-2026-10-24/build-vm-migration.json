@@ -1,0 +1,50 @@
+{
+  "status": "migration_boot_verified",
+  "source": "/Users/cno/.lima/fcnest/disk",
+  "source_identity": {
+    "dev": 16777233,
+    "inode": 449378960,
+    "size": 21474836480,
+    "mtime_ns": 1792897940736783322
+  },
+  "sha256": "446c819b2a93ad018e5ae2c1c19bab437f3a3ea6c1bd25cbbf55a29963331d20",
+  "cold": "/Volumes/HearthVM/abx-01a16eaa/fcnest-storage/disk.cold",
+  "working": "/Volumes/HearthVM/abx-01a16eaa/fcnest-storage/disk.working",
+  "cold_identity": {
+    "dev": 16777243,
+    "inode": 81356,
+    "size": 21474836480,
+    "mtime_ns": 1792898373689206253
+  },
+  "working_identity": {
+    "dev": 16777243,
+    "inode": 81357,
+    "size": 21474836480,
+    "mtime_ns": 1792898373689206253
+  },
+  "time": 1792899022.1410801,
+  "cutover_time": 1792899068.778516,
+  "stable_path": "/Users/cno/.lima/fcnest/disk",
+  "mac_original_released": true,
+  "boot_checks": {
+    "guest_hostname": "lima-fcnest",
+    "uid": 501,
+    "postgresql": "active",
+    "task_workspace": true,
+    "cargo_cache": true,
+    "cargo": "1.99.1",
+    "nix": "2.35.3",
+    "lima_configuration_identity_unchanged": true
+  },
+  "boot_verified_time": 1792899430.189766,
+  "builder_handoff": {
+    "status": "stopped_and_released",
+    "normal_stop_completed": "2026-10-25T01:19:57-04:00",
+    "trim": "passed",
+    "active_build_inventory": "empty before stop",
+    "remaining_guest_gib": 3.0,
+    "message_to": "01a17010-f3c1-7052-8026-2fe39e2d8580",
+    "new_image_cache": "only own redundant unrooted outputs deleted after retained copies matched; rooted other-workspace image untouched"
+  },
+  "hash_scope": "Disk hashes and working identity describe the stopped pre-boot cutover snapshot. Later writes to the working clone are expected; the cold backup remains read-only."
+}

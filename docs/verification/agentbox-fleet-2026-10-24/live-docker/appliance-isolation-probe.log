@@ -1,0 +1,58 @@
+Running as unit: hearth-abx01a16-probe-isolated.service
+     ************************************************************
+     *                    IMPORTANT NOTICE
+     *
+     * When reporting bugs, include the COMPLETE, UNEDITED
+     * output below in your bug report.
+     *
+     ************************************************************
+LIBGUESTFS_TMPDIR=/work
+LIBGUESTFS_CACHEDIR=/work
+LIBGUESTFS_BACKEND=direct
+LIBGUESTFS_BACKEND_SETTINGS=force_kvm
+LIBGUESTFS_PATH=/appliance
+TMPDIR=/work
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+SELinux: sh: 1: getenforce: not found
+guestfs_get_append: (null)
+guestfs_get_autosync: 1
+guestfs_get_backend: direct
+guestfs_get_backend_settings: [force_kvm]
+guestfs_get_cachedir: /work
+guestfs_get_hv: /usr/bin/qemu-system-aarch64
+guestfs_get_memsize: 1280
+guestfs_get_network: 0
+guestfs_get_path: /appliance
+guestfs_get_pgroup: 0
+guestfs_get_program: libguestfs-test-tool
+guestfs_get_recovery_proc: 1
+guestfs_get_smp: 1
+guestfs_get_sockdir: /tmp
+guestfs_get_tmpdir: /work
+guestfs_get_trace: 0
+guestfs_get_verbose: 1
+host_cpu: aarch64
+Launching appliance, timeout set to 60 seconds.
+libguestfs: launch: program=libguestfs-test-tool
+libguestfs: launch: version=1.58.1
+libguestfs: launch: backend registered: libvirt
+libguestfs: launch: backend registered: direct
+libguestfs: launch: backend=direct
+libguestfs: launch: tmpdir=/work/libguestfspHq4P9
+libguestfs: launch: umask=0077
+libguestfs: launch: euid=1999999
+libguestfs: launch: host: Linux lima-hearth 7.0.0-38-generic #38-Ubuntu SMP PREEMPT_DYNAMIC Fri Sep  4 09:28:02 UTC 2026 aarch64
+libguestfs: begin testing qemu features
+libguestfs: command: run: /usr/bin/qemu-system-aarch64
+libguestfs: command: run: \ -version
+qemu-system-aarch64.real: -version: Could not open '/etc/qemu/qemu.conf': Permission denied
+libguestfs: command: run: echo '{ "execute": "qmp_capabilities" }' '{ "execute": "query-kvm" }' '{ "execute": "quit" }'  | QEMU_AUDIO_DRV=none "/usr/bin/qemu-system-aarch64" -display none -cpu max -machine "virt,accel=kvm:hvf:tcg" -qmp stdio -S
+libguestfs: error: did not understand QMP monitor output from /usr/bin/qemu-system-aarch64
+libguestfs: closing guestfs handle 0xaf6d4dd41770 (state 0)
+libguestfs: command: run: rm
+libguestfs: command: run: \ -rf /work/libguestfspHq4P9
+          Finished with result: exit-code
+Main processes terminated with: code=exited, status=1/FAILURE
+               Service runtime: 3.138s
+             CPU time consumed: 126ms
+                   Memory peak: 12.7M (swap: 0B)

@@ -1,0 +1,1131 @@
+# Explicit projection of the private host appliance-probe.log; two public build-time X.509 kernel-certificate fingerprints are omitted after gitleaks classified them as generic API keys. The complete original remains unchanged on the host.
+     ************************************************************
+     *                    IMPORTANT NOTICE
+     *
+     * When reporting bugs, include the COMPLETE, UNEDITED
+     * output below in your bug report.
+     *
+     ************************************************************
+LIBGUESTFS_TMPDIR=/var/lib/hearth-abx01a16/appliance-probe-1
+LIBGUESTFS_CACHEDIR=/var/lib/hearth-abx01a16/appliance-probe-1
+LIBGUESTFS_BACKEND=direct
+LIBGUESTFS_BACKEND_SETTINGS=force_kvm
+LIBGUESTFS_PATH=/usr/local/lib/hearth/appliance
+TMPDIR=/var/lib/hearth-abx01a16/appliance-probe-1
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+SELinux: sh: 1: getenforce: not found
+guestfs_get_append: (null)
+guestfs_get_autosync: 1
+guestfs_get_backend: direct
+guestfs_get_backend_settings: [force_kvm]
+guestfs_get_cachedir: /var/lib/hearth-abx01a16/appliance-probe-1
+guestfs_get_hv: /usr/bin/qemu-system-aarch64
+guestfs_get_memsize: 1280
+guestfs_get_network: 0
+guestfs_get_path: /usr/local/lib/hearth/appliance
+guestfs_get_pgroup: 0
+guestfs_get_program: libguestfs-test-tool
+guestfs_get_recovery_proc: 1
+guestfs_get_smp: 1
+guestfs_get_sockdir: /tmp
+guestfs_get_tmpdir: /var/lib/hearth-abx01a16/appliance-probe-1
+guestfs_get_trace: 0
+guestfs_get_verbose: 1
+host_cpu: aarch64
+Launching appliance, timeout set to 60 seconds.
+libguestfs: launch: program=libguestfs-test-tool
+libguestfs: launch: version=1.58.1
+libguestfs: launch: backend registered: libvirt
+libguestfs: launch: backend registered: direct
+libguestfs: launch: backend=direct
+libguestfs: launch: tmpdir=/var/lib/hearth-abx01a16/appliance-probe-1/libguestfsNTSzMv
+libguestfs: launch: umask=0022
+libguestfs: launch: euid=0
+libguestfs: launch: host: Linux lima-hearth 7.0.0-38-generic #38-Ubuntu SMP PREEMPT_DYNAMIC Fri Sep  4 09:28:02 UTC 2026 aarch64
+libguestfs: begin testing qemu features
+libguestfs: command: run: /usr/bin/qemu-system-aarch64
+libguestfs: command: run: \ -version
+libguestfs: qemu: QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.2)
+libguestfs: qemu: Copyright (c) 2003-2025 Fabrice Bellard and the QEMU Project developers
+libguestfs: command: run: echo '{ "execute": "qmp_capabilities" }' '{ "execute": "query-kvm" }' '{ "execute": "quit" }'  | QEMU_AUDIO_DRV=none "/usr/bin/qemu-system-aarch64" -display none -cpu max -machine "virt,accel=kvm:hvf:tcg" -qmp stdio -S
+libguestfs: generic_qmp_test: 1: {"QMP": {"version": {"qemu": {"micro": 1, "minor": 2, "major": 10}, "package": "Debian 1:10.2.1+ds-1ubuntu3.2"}, "capabilities": ["oob"]}}\r\n
+libguestfs: generic_qmp_test: 2: {"return": {}}\r\n
+libguestfs: generic_qmp_test: 3: {"return": {"enabled": true, "present": true}}\r\n
+libguestfs: qemu KVM: enabled
+libguestfs: finished testing qemu features
+/usr/bin/qemu-system-aarch64 \
+    -global virtio-blk-pci.scsi=off \
+    -no-user-config \
+    -nodefaults \
+    -display none \
+    -machine virt,gic-version=host,accel=kvm \
+    -cpu host \
+    -m 1280 \
+    -no-reboot \
+    -kernel /usr/local/lib/hearth/appliance/kernel \
+    -initrd /usr/local/lib/hearth/appliance/initrd \
+    -object rng-random,filename=/dev/urandom,id=rng0 \
+    -device virtio-rng-pci,rng=rng0 \
+    -device virtio-scsi-pci,id=scsi \
+    -drive file=/var/lib/hearth-abx01a16/appliance-probe-1/libguestfsNTSzMv/scratch1.img,cache=unsafe,format=raw,id=hd0,if=none \
+    -device scsi-hd,drive=hd0 \
+    -drive file=/usr/local/lib/hearth/appliance/root,snapshot=on,id=appliance,cache=unsafe,if=none,format=raw \
+    -device scsi-hd,drive=appliance \
+    -device virtio-serial-pci \
+    -serial stdio \
+    -chardev socket,path=/tmp/libguestfsGy6iPm/guestfsd.sock,id=channel0 \
+    -device virtserialport,chardev=channel0,name=org.libguestfs.channel.0 \
+    -append "panic=1 console=ttyAMA0 earlyprintk=pl011,,0x9000000 ignore_loglevel efi-rtc=noprobe edd=off udevtimeout=6000 udev.event-timeout=6000 no_timer_check printk.time=1 cgroup_disable=memory usbcore.nousb cryptomgr.notests tsc=reliable 8250.nr_uarts=1 root=UUID=1a5e2d04-2b41-4f6f-9572-8fce922a9173 selinux=0 guestfs_verbose=1 TERM=linux"
+[    0.000000] Booting Linux on physical CPU 0x0000000000 [0x610f0000]
+[    0.000000] Linux version 7.0.0-28-generic (buildd@bos03-arm64-120) (aarch64-linux-gnu-gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0, GNU ld (GNU Binutils for Ubuntu) 2.46) #28-Ubuntu SMP PREEMPT_DYNAMIC Sun Jun 21 00:50:10 UTC 2026 (Ubuntu 7.0.0-28.28-generic 7.0.12)
+[    0.000000] KASLR enabled
+[    0.000000] random: crng init done
+[    0.000000] Machine model: linux,dummy-virt
+[    0.000000] printk: debug: ignoring loglevel setting.
+[    0.000000] efi: UEFI not found.
+[    0.000000] OF: reserved mem: Reserved memory: No reserved-memory node in the DT
+[    0.000000] NUMA: Faking a node at [mem 0x0000000040000000-0x000000008fffffff]
+[    0.000000] NODE_DATA(0) allocated [mem 0x8fd83940-0x8fd894ff]
+[    0.000000] cma: Reserved 32 MiB at 0x000000008dc00000
+[    0.000000] psci: probing for conduit method from DT.
+[    0.000000] psci: PSCIv1.3 detected in firmware.
+[    0.000000] psci: Using standard PSCI v0.2 function IDs
+[    0.000000] psci: Trusted OS migration not required
+[    0.000000] psci: SMC Calling Convention v1.1
+[    0.000000] smccc: KVM: hypervisor services detected (0x00000000 0x00000000 0x00000000 0x00000003)
+[    0.000000] Zone ranges:
+[    0.000000]   DMA      [mem 0x0000000040000000-0x000000008fffffff]
+[    0.000000]   DMA32    empty
+[    0.000000]   Normal   empty
+[    0.000000]   Device   empty
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000040000000-0x000000008fffffff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000040000000-0x000000008fffffff]
+[    0.000000] percpu: Embedded 57 pages/cpu s110040 r8192 d115240 u233472
+[    0.000000] pcpu-alloc: s110040 r8192 d115240 u233472 alloc=57*4096
+[    0.000000] pcpu-alloc: [0] 0 
+[    0.000000] Detected PIPT I-cache on CPU0
+[    0.000000] CPU features: detected: Address authentication (IMP DEF algorithm)
+[    0.000000] CPU features: detected: GICv3 CPU interface
+[    0.000000] CPU features: detected: Spectre-v4
+[    0.000000] CPU features: detected: Spectre-BHB
+[    0.000000] alternatives: applying boot alternatives
+[    0.000000] Kernel command line: panic=1 console=ttyAMA0 earlyprintk=pl011,,0x9000000 ignore_loglevel efi-rtc=noprobe edd=off udevtimeout=6000 udev.event-timeout=6000 no_timer_check printk.time=1 cgroup_disable=memory usbcore.nousb cryptomgr.notests tsc=reliable 8250.nr_uarts=1 root=UUID=1a5e2d04-2b41-4f6f-9572-8fce922a9173 selinux=0 guestfs_verbose=1 TERM=linux
+[    0.000000] cgroup: Disabling memory control group subsystem
+[    0.000000] Unknown kernel command line parameters "no_timer_check earlyprintk=pl011,,0x9000000 efi-rtc=noprobe edd=off udevtimeout=6000 tsc=reliable guestfs_verbose=1", will be passed to user space.
+[    0.000000] printk: log buffer data + meta data: 262144 + 1114112 = 1376256 bytes
+[    0.000000] Dentry cache hash table entries: 262144 (order: 9, 2097152 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 131072 (order: 8, 1048576 bytes, linear)
+[    0.000000] software IO TLB: SWIOTLB bounce buffer size adjusted to 1MB
+[    0.000000] software IO TLB: area num 1.
+[    0.000000] software IO TLB: SWIOTLB bounce buffer size roundup to 2MB
+[    0.000000] software IO TLB: mapped [mem 0x000000008c400000-0x000000008c600000] (2MB)
+[    0.000000] Fallback order for Node 0: 0 
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 327680
+[    0.000000] Policy zone: DMA
+[    0.000000] mem auto-init: stack:all(zero), heap alloc:on, heap free:off
+[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1
+[    0.000000] ftrace: allocating 70811 entries in 278 pages
+[    0.000000] ftrace: allocated 278 pages with 4 groups
+[    0.000000] Dynamic Preempt: lazy
+[    0.000000] rcu: Preemptible hierarchical RCU implementation.
+[    0.000000] rcu: \tRCU restricting CPUs from NR_CPUS=512 to nr_cpu_ids=1.
+[    0.000000] \tTrampoline variant of Tasks RCU enabled.
+[    0.000000] \tRude variant of Tasks RCU enabled.
+[    0.000000] \tTracing variant of Tasks RCU enabled.
+[    0.000000] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.000000] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=1
+[    0.000000] RCU Tasks: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[    0.000000] RCU Tasks Rude: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[    0.000000] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0
+[    0.000000] GICv3: 256 SPIs implemented
+[    0.000000] GICv3: 0 Extended SPIs implemented
+[    0.000000] Root IRQ handler: gic_handle_irq
+[    0.000000] GICv3: GICv3 features: 16 PPIs, DirectLPI
+[    0.000000] GICv3: GICD_CTLR.DS=1, SCR_EL3.FIQ=0
+[    0.000000] GICv3: CPU0: found redistributor 0 region 0:0x00000000080a0000
+[    0.000000] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.000000] arch_timer: cp15 timer running at 24.00MHz (virt).
+[    0.000000] clocksource: arch_sys_counter: mask: 0xffffffffffffff max_cycles: 0x588fe9dc0, max_idle_ns: 440795202592 ns
+[    0.000000] sched_clock: 56 bits at 24MHz, resolution 41ns, wraps every 4398046511097ns
+[    0.000343] arm-pv: using stolen time PV
+[    0.002324] Console: colour dummy device 80x25
+[    0.002434] Calibrating delay loop (skipped), value calculated using timer frequency.. 48.00 BogoMIPS (lpj=24000)
+[    0.002440] pid_max: default: 32768 minimum: 301
+[    0.005262] landlock: Up and running.
+[    0.005263] Yama: becoming mindful.
+[    0.010395] AppArmor: AppArmor initialized
+[    0.010397] AppArmor: AppArmor secmark mediation reserved: ready to be enabled
+[    0.013124] Mount-cache hash table entries: 4096 (order: 3, 32768 bytes, linear)
+[    0.013136] Mountpoint-cache hash table entries: 4096 (order: 3, 32768 bytes, linear)
+[    0.013383] VFS: Finished mounting rootfs on nullfs
+[    0.016240] cacheinfo: Unable to detect cache hierarchy for CPU 0
+[    0.016874] rcu: Hierarchical SRCU implementation.
+[    0.016877] rcu: \tMax phase no-delay instances is 400.
+[    0.017610] EFI services will not be available.
+[    0.017674] smp: Bringing up secondary CPUs ...
+[    0.017685] smp: Brought up 1 node, 1 CPU
+[    0.017685] SMP: Total of 1 processors activated.
+[    0.017687] CPU: All CPU(s) started at EL1
+[    0.017713] CPU features: detected: Branch Target Identification
+[    0.017717] CPU features: detected: ARMv8.4 Translation Table Level
+[    0.017718] CPU features: detected: Data cache clean to the PoU not required for I/D coherence
+[    0.017719] CPU features: detected: Common not Private translations
+[    0.017719] CPU features: detected: CRC32 instructions
+[    0.017720] CPU features: detected: Data cache clean to Point of Deep Persistence
+[    0.017720] CPU features: detected: Data cache clean to Point of Persistence
+[    0.017721] CPU features: detected: Data independent timing control (DIT)
+[    0.017721] CPU features: detected: E0PD
+[    0.017721] CPU features: detected: Enhanced Privileged Access Never
+[    0.017722] CPU features: detected: Generic authentication (IMP DEF algorithm)
+[    0.017724] CPU features: detected: RCpc load-acquire (LDAPR)
+[    0.017724] CPU features: detected: LSE atomic instructions
+[    0.017724] CPU features: detected: Privileged Access Never
+[    0.017725] CPU features: detected: RAS Extension Support
+[    0.017725] CPU features: detected: Speculation barrier (SB)
+[    0.017725] CPU features: detected: TLB range maintenance instructions
+[    0.017726] CPU features: detected: XNX
+[    0.018062] alternatives: applying system-wide alternatives
+[    0.022712] Memory: 996472K/1310720K available (27776K kernel code, 6298K rwdata, 20104K rodata, 15168K init, 1302K bss, 274732K reserved, 32768K cma-reserved)
+[    0.024301] devtmpfs: initialized
+[    0.024989] setend instruction emulation is not supported on this system
+[    0.025046] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns
+[    0.025059] posixtimers hash table entries: 512 (order: 1, 8192 bytes, linear)
+[    0.025065] futex hash table entries: 256 (16384 bytes on 1 NUMA nodes, total 16 KiB, linear).
+[    0.025173] 2G module region forced by RANDOMIZE_MODULE_REGION_FULL
+[    0.025175] 0 pages in range for non-PLT usage
+[    0.025176] 506560 pages in range for PLT usage
+[    0.025587] DMI not present or invalid.
+[    0.027809] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    0.029493] DMA: preallocated 128 KiB GFP_KERNEL|GFP_DMA pool for atomic allocations
+[    0.029542] audit: initializing netlink subsys (disabled)
+[    0.032293] audit: type=2000 audit(0.024:1): state=initialized audit_enabled=0 res=1
+[    0.032583] thermal_sys: Registered thermal governor 'fair_share'
+[    0.032584] thermal_sys: Registered thermal governor 'bang_bang'
+[    0.032585] thermal_sys: Registered thermal governor 'step_wise'
+[    0.032585] thermal_sys: Registered thermal governor 'user_space'
+[    0.032585] thermal_sys: Registered thermal governor 'power_allocator'
+[    0.032651] cpuidle: using governor ladder
+[    0.032654] cpuidle: using governor menu
+[    0.033045] hw-breakpoint: found 6 breakpoint and 4 watchpoint registers.
+[    0.033110] ASID allocator initialised with 65536 entries
+[    0.033780] Serial: AMBA PL011 UART driver
+[    0.036980] 9000000.pl011: ttyAMA0 at MMIO 0x9000000 (irq = 13, base_baud = 0) is a PL011 rev1
+[    0.037582] printk: console [ttyAMA0] enabled
+[    0.284518] HugeTLB: registered 1.00 GiB page size, pre-allocated 0 pages
+[    0.284521] HugeTLB: 0 KiB vmemmap can be freed for a 1.00 GiB page
+[    0.284522] HugeTLB: registered 32.0 MiB page size, pre-allocated 0 pages
+[    0.284522] HugeTLB: 0 KiB vmemmap can be freed for a 32.0 MiB page
+[    0.284523] HugeTLB: registered 2.00 MiB page size, pre-allocated 0 pages
+[    0.284523] HugeTLB: 0 KiB vmemmap can be freed for a 2.00 MiB page
+[    0.284523] HugeTLB: registered 64.0 KiB page size, pre-allocated 0 pages
+[    0.284523] HugeTLB: 0 KiB vmemmap can be freed for a 64.0 KiB page
+[    0.697631] ACPI: Interpreter disabled.
+[    0.741938] iommu: Default domain type: Translated
+[    0.741945] iommu: DMA domain TLB invalidation policy: strict mode
+[    0.742282] SCSI subsystem initialized
+[    0.768170] libata version 3.00 loaded.
+[    0.768234] usbcore: USB support disabled
+[    0.768283] pps_core: LinuxPPS API ver. 1 registered
+[    0.768284] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+[    0.768286] PTP clock support registered
+[    0.791400] EDAC MC: Ver: 3.0.0
+[    0.791478] scmi_core: SCMI protocol bus registered
+[    0.812990] NetLabel: Initializing
+[    0.812992] NetLabel:  domain hash size = 128
+[    0.812994] NetLabel:  protocols = UNLABELED CIPSOv4 CALIPSO
+[    0.813022] NetLabel:  unlabeled traffic allowed by default
+[    0.863148] mctp: management component transport protocol core
+[    0.863153] NET: Registered PF_MCTP protocol family
+[    0.873289] vgaarb: loaded
+[    1.000973] clocksource: Switched to clocksource arch_sys_counter
+[    1.001520] VFS: Disk quotas dquot_6.6.0
+[    1.001577] VFS: Dquot-cache hash table entries: 512 (order 0, 4096 bytes)
+[    1.071302] AppArmor: AppArmor Filesystem Enabled
+[    1.071333] pnp: PnP ACPI: disabled
+[    1.169345] NET: Registered PF_INET protocol family
+[    1.169495] IP idents hash table entries: 32768 (order: 6, 262144 bytes, linear)
+[    1.197826] tcp_listen_portaddr_hash hash table entries: 1024 (order: 2, 16384 bytes, linear)
+[    1.197877] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    1.197983] TCP established hash table entries: 16384 (order: 5, 131072 bytes, linear)
+[    1.198022] TCP bind hash table entries: 16384 (order: 7, 524288 bytes, linear)
+[    1.198065] TCP: Hash tables configured (established 16384 bind 16384)
+[    1.198159] MPTCP token hash table entries: 2048 (order: 4, 49152 bytes, linear)
+[    1.198220] UDP hash table entries: 1024 (order: 4, 65536 bytes, linear)
+[    1.198253] UDP-Lite hash table entries: 1024 (order: 4, 65536 bytes, linear)
+[    1.198432] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    1.198473] NET: Registered PF_XDP protocol family
+[    1.198530] PCI: CLS 0 bytes, default 64
+[    1.215970] Trying to unpack rootfs image as initramfs...
+[    1.289102] kvm [1]: HYP mode not available
+[    1.289763] Initialise system trusted keyrings
+[    1.289813] Key type blacklist registered
+[    1.304704] workingset: timestamp_bits=40 max_order=19 bucket_order=0
+[    1.312157] squashfs: version 4.0 (2009/01/31) Phillip Lougher
+[    1.323202] fuse: init (API version 7.45)
+[    1.331063] integrity: Platform Keyring initialized
+[    1.331118] integrity: Machine keyring initialized
+[    1.345290] Freeing initrd memory: 4316K
+[    1.353725] Key type asymmetric registered
+[    1.353768] Asymmetric key parser 'x509' registered
+[    1.353887] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 241)
+[    1.375884] io scheduler mq-deadline registered
+[    1.385501] pl061_gpio 9030000.pl061: PL061 GPIO chip registered
+[    1.393889] ledtrig-cpu: registered to indicate activity on CPUs
+[    1.394275] pci-host-generic 4010000000.pcie: host bridge /pcie@10000000 ranges:
+[    1.394314] pci-host-generic 4010000000.pcie:       IO 0x003eff0000..0x003effffff -> 0x0000000000
+[    1.394349] pci-host-generic 4010000000.pcie:      MEM 0x0010000000..0x003efeffff -> 0x0010000000
+[    1.394377] pci-host-generic 4010000000.pcie:      MEM 0x8000000000..0xffffffffff -> 0x8000000000
+[    1.394420] pci-host-generic 4010000000.pcie: Memory resource size exceeds max for 32 bits
+[    1.394459] pci-host-generic 4010000000.pcie: ECAM at [mem 0x4010000000-0x401fffffff] for [bus 00-ff]
+[    1.394529] pci-host-generic 4010000000.pcie: PCI host bridge to bus 0000:00
+[    1.394559] pci_bus 0000:00: root bus resource [bus 00-ff]
+[    1.394586] pci_bus 0000:00: root bus resource [io  0x0000-0xffff]
+[    1.394613] pci_bus 0000:00: root bus resource [mem 0x10000000-0x3efeffff]
+[    1.474610] pci_bus 0000:00: root bus resource [mem 0x8000000000-0xffffffffff]
+[    1.474957] pci 0000:00:00.0: [1b36:0008] type 00 class 0x060000 conventional PCI endpoint
+[    1.515556] pci 0000:00:01.0: [1af4:1005] type 00 class 0x00ff00 conventional PCI endpoint
+[    1.530320] pci 0000:00:01.0: BAR 0 [io  0x0000-0x001f]
+[    1.530397] pci 0000:00:01.0: BAR 1 [mem 0x00000000-0x00000fff]
+[    1.530584] pci 0000:00:01.0: BAR 4 [mem 0x00000000-0x00003fff 64bit pref]
+[    1.553585] pci 0000:00:02.0: [1af4:1004] type 00 class 0x010000 conventional PCI endpoint
+[    1.564070] pci 0000:00:02.0: BAR 0 [io  0x0000-0x003f]
+[    1.564147] pci 0000:00:02.0: BAR 1 [mem 0x00000000-0x00000fff]
+[    1.564333] pci 0000:00:02.0: BAR 4 [mem 0x00000000-0x00003fff 64bit pref]
+[    1.587597] pci 0000:00:03.0: [1af4:1003] type 00 class 0x078000 conventional PCI endpoint
+[    1.598276] pci 0000:00:03.0: BAR 0 [io  0x0000-0x003f]
+[    1.598364] pci 0000:00:03.0: BAR 1 [mem 0x00000000-0x00000fff]
+[    1.598565] pci 0000:00:03.0: BAR 4 [mem 0x00000000-0x00003fff 64bit pref]
+[    1.624396] pci 0000:00:01.0: BAR 4 [mem 0x8000000000-0x8000003fff 64bit pref]: assigned
+[    1.633123] pci 0000:00:02.0: BAR 4 [mem 0x8000004000-0x8000007fff 64bit pref]: assigned
+[    1.633435] pci 0000:00:03.0: BAR 4 [mem 0x8000008000-0x800000bfff 64bit pref]: assigned
+[    1.651170] pci 0000:00:01.0: BAR 1 [mem 0x10000000-0x10000fff]: assigned
+[    1.651298] pci 0000:00:02.0: BAR 1 [mem 0x10001000-0x10001fff]: assigned
+[    1.651416] pci 0000:00:03.0: BAR 1 [mem 0x10002000-0x10002fff]: assigned
+[    1.651532] pci 0000:00:02.0: BAR 0 [io  0x1000-0x103f]: assigned
+[    1.680202] pci 0000:00:03.0: BAR 0 [io  0x1040-0x107f]: assigned
+[    1.680338] pci 0000:00:01.0: BAR 0 [io  0x1080-0x109f]: assigned
+[    1.680460] pci_bus 0000:00: resource 4 [io  0x0000-0xffff]
+[    1.680492] pci_bus 0000:00: resource 5 [mem 0x10000000-0x3efeffff]
+[    1.680520] pci_bus 0000:00: resource 6 [mem 0x8000000000-0xffffffffff]
+[    1.726711] virtio-pci 0000:00:01.0: enabling device (0000 -> 0003)
+[    1.738811] virtio-pci 0000:00:02.0: enabling device (0000 -> 0003)
+[    1.750575] virtio-pci 0000:00:03.0: enabling device (0000 -> 0003)
+[    1.763076] Serial: 8250/16550 driver, 1 ports, IRQ sharing enabled
+[    1.770408] msm_serial: driver initialized
+[    1.770475] SuperH (H)SCI(F) driver initialized
+[    1.891464] loop: module loaded
+[    1.896781] virtio_scsi virtio1: 1/0/0 default/read/poll queues
+[    1.907885] scsi host0: Virtio SCSI HBA
+[    1.915092] scsi 0:0:0:0: Direct-Access     QEMU     QEMU HARDDISK    2.5+ PQ: 0 ANSI: 5
+[    1.930099] tun: Universal TUN/TAP device driver, 1.6
+[    1.938096] PPP generic driver version 2.4.2
+[    1.944389] mousedev: PS/2 mouse device common for all mice
+[    1.951106] i2c_dev: i2c /dev entries driver
+[    1.951265] device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.
+[    1.951325] device-mapper: uevent: version 1.0.3
+[    1.975217] device-mapper: ioctl: 4.50.0-ioctl (2025-04-28) initialised: dm-devel@lists.linux.dev
+[    1.986160] drop_monitor: Initializing network drop monitor service
+[    1.986484] NET: Registered PF_INET6 protocol family
+[    1.986693] watchdog: NMI not fully supported
+[    1.986722] watchdog: Hard watchdog permanently disabled
+[    2.010993] Segment Routing with IPv6
+[    2.011031] In-situ OAM (IOAM) with IPv6
+[    2.011077] NET: Registered PF_PACKET protocol family
+[    2.028987] scsi 0:0:1:0: Direct-Access     QEMU     QEMU HARDDISK    2.5+ PQ: 0 ANSI: 5
+[    2.038080] Key type dns_resolver registered
+[    2.044427] registered taskstats version 1
+[    2.049311] Loading compiled-in X.509 certificates
+[    2.055495] Loaded X.509 cert 'Build time autogenerated kernel key: [public fingerprint omitted]'
+[    2.066403] Loaded X.509 cert 'Canonical Ltd. Live Patch Signing 2025 Kmod: d541cef61dc7e793b7eb7e899970a2eef0b5dc8c'
+[    2.066619] Loaded X.509 cert 'Canonical Ltd. Live Patch Signing: 14df34d1a87cf37625abec039ef2bf521249b969'
+[    2.088976] Loaded X.509 cert 'Canonical Ltd. Kernel Module Signing 2025 Kmod: 4627603d2357a2a3f81006370894c221175893e9'
+[    2.089193] Loaded X.509 cert 'Canonical Ltd. Kernel Module Signing: 88f752e560a1e0737e31163a466ad7b70a850c19'
+[    2.089224] blacklist: Loading compiled-in revocation X.509 certificates
+[    2.089265] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing: 61482aa2830d0ab2ad5af10b7250da9033ddcef0'
+[    2.089297] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2017): 242ade75ac4a15e50d50c84b0d45ff3eae707a03'
+[    2.089330] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (ESM 2018): 365188c1d374d6b07c3c8f240f8ef722433d6a8b'
+[    2.089375] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2019): c0746fd6c5da3ae827864651ad66ae47fe24b3e8'
+[    2.089408] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2021 v1): a8d54bbb3825cfb94fa13c9f8a594a195c107b8d'
+[    2.089439] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2021 v2): 4cf046892d6fd3c9a5b03f98d845f90851dc6a8c'
+[    2.089468] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2021 v3): 100437bb6de6e469b581e61cd66bce3ef4ed53af'
+[    2.089498] Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (Ubuntu Core 2019): c1d57b8f6b743f23ee41f4f7ee292f06eecadfb9'
+[    2.223404] Demotion targets for Node 0: null
+[    2.229416] Key type .fscrypt registered
+[    2.229445] Key type fscrypt-provisioning registered
+[    2.229554] Key type big_key registered
+[    2.246908] Key type encrypted registered
+[    2.246941] AppArmor: AppArmor sha256 policy hashing enabled
+[    2.247072] ima: No TPM chip found, activating TPM-bypass!
+[    2.247102] Loading compiled-in module X.509 certificates
+[    2.247326] Loaded X.509 cert 'Build time autogenerated kernel key: [public fingerprint omitted]'
+[    2.247356] ima: Allocated hash algorithm: sha256
+[    2.247406] ima: No architecture policies found
+[    2.247454] evm: Initialising EVM extended attributes:
+[    2.247481] evm: security.selinux
+[    2.247509] evm: security.SMACK64
+[    2.247535] evm: security.SMACK64EXEC
+[    2.247562] evm: security.SMACK64TRANSMUTE
+[    2.247588] evm: security.SMACK64MMAP
+[    2.247614] evm: security.apparmor
+[    2.325769] evm: security.ima
+[    2.325800] evm: security.capability
+[    2.325932] evm: HMAC attrs: 0x1
+[    2.338536] clk: Disabling unused clocks
+[    2.338575] PM: genpd: Disabling unused power domains
+[    2.405495] sd 0:0:0:0: Attached scsi generic sg0 type 0
+[    2.405596] sd 0:0:0:0: Power-on or device reset occurred
+[    2.428371] sd 0:0:0:0: [sda] 204800 512-byte logical blocks: (105 MB/100 MiB)
+[    2.436597] sd 0:0:0:0: [sda] Write Protect is off
+[    2.436601] sd 0:0:0:0: [sda] Mode Sense: 63 00 10 08
+[    2.452876] sd 0:0:0:0: [sda] Write cache: enabled, read cache: enabled, supports DPO and FUA
+[    2.467719] sd 0:0:1:0: Attached scsi generic sg1 type 0
+[    2.476010] sd 0:0:1:0: Power-on or device reset occurred
+[    2.489389] sd 0:0:1:0: [sdb] 8388608 512-byte logical blocks: (4.29 GB/4.00 GiB)
+[    2.500126] sd 0:0:1:0: [sdb] Write Protect is off
+[    2.500163] sd 0:0:1:0: [sdb] Mode Sense: 63 00 10 08
+[    2.511389] sd 0:0:1:0: [sdb] Write cache: enabled, read cache: enabled, supports DPO and FUA
+[    2.530809] sd 0:0:0:0: [sda] Attached SCSI disk
+[    2.536719] sd 0:0:1:0: [sdb] Attached SCSI disk
+[    2.547326] Freeing unused kernel memory: 15168K
+[    2.555872] Checked W+X mappings: passed, no W+X pages found
+[    2.555924] Run /init as init process
+[    2.555956]   with arguments:
+[    2.555984]     /init
+[    2.556018]     no_timer_check
+[    2.556045]   with environment:
+[    2.556073]     HOME=/
+[    2.556102]     TERM=linux
+[    2.556129]     earlyprintk=pl011,,0x9000000
+[    2.556156]     efi-rtc=noprobe
+[    2.556183]     edd=off
+[    2.556210]     udevtimeout=6000
+[    2.556237]     tsc=reliable
+[    2.556264]     guestfs_verbose=1
+supermin: mounting /proc
+supermin: ext2 mini initrd starting up: 5.2.2
+supermin: cmdline: panic=1 console=ttyAMA0 earlyprintk=pl011,,0x9000000 ignore_loglevel efi-rtc=noprobe edd=off udevtimeout=6000 udev.event-timeout=6000 no_timer_check printk.time=1 cgroup_disable=memory usbcore.nousb cryptomgr.notests tsc=reliable 8250.nr_uarts=1 root=UUID=1a5e2d04-2b41-4f6f-9572-8fce922a9173 selinux=0 guestfs_verbose=1 TERM=linux
+supermin: uptime: 1.86 0.00
+supermin: mounting /sys
+supermin: internal insmod crc32-cryptoapi.ko
+supermin: internal insmod nfit.ko
+supermin: internal insmod ata_piix.ko
+supermin: internal insmod bluetooth.ko
+[    2.732183] Bluetooth: Core ver 2.22
+[    2.732548] NET: Registered PF_BLUETOOTH protocol family
+[    2.732582] Bluetooth: HCI device and connection manager initialized
+[    2.752189] Bluetooth: HCI socket layer initialized
+[    2.752270] Bluetooth: L2CAP socket layer initialized
+[    2.752390] Bluetooth: SCO socket layer initialized
+supermin: internal insmod virtio_bt.ko
+supermin: internal insmod virtio-rng.ko
+supermin: internal insmod crypto_engine.ko
+supermin: internal insmod virtio_crypto.ko
+supermin: internal insmod nd_btt.ko
+supermin: internal insmod nd_pmem.ko
+supermin: internal insmod nd_virtio.ko
+supermin: internal insmod virtio_pmem.ko
+supermin: internal insmod rpmsg_core.ko
+supermin: internal insmod rpmsg_ns.ko
+supermin: internal insmod virtio_rpmsg_bus.ko
+supermin: internal insmod iommufd.ko
+supermin: internal insmod vfio.ko
+[    2.856253] VFIO - User Level meta-driver version: 0.3
+supermin: internal insmod vfio-pci-core.ko
+supermin: internal insmod virtio-vfio-pci.ko
+supermin: internal insmod virtio_dma_buf.ko
+supermin: internal insmod virtio_input.ko
+supermin: internal insmod virtio_mem.ko
+supermin: internal insmod virtio_rtc.ko
+supermin: internal insmod vdpa.ko
+supermin: internal insmod virtio_vdpa.ko
+supermin: internal insmod virtiofs.ko
+supermin: internal insmod crc-itu-t.ko
+supermin: internal insmod crc4.ko
+supermin: internal insmod crc7.ko
+supermin: internal insmod soundcore.ko
+supermin: internal insmod snd.ko
+supermin: internal insmod snd-timer.ko
+supermin: internal insmod snd-pcm.ko
+supermin: internal insmod virtio_snd.ko
+supermin: picked 8:16 as root device
+supermin: creating /dev/root as block special 8:16
+supermin: mounting new root on /root
+[    2.989621] EXT4-fs (sdb): mounting ext2 file system using the ext4 subsystem
+[    3.724140] EXT4-fs (sdb): mounted filesystem 1a5e2d04-2b41-4f6f-9572-8fce922a9173 r/w without journal. Quota mode: none.
+supermin: deleting initramfs files
+supermin: chroot
+Starting /init script ...
++ [[ panic=1 console=ttyAMA0 earlyprintk=pl011,,0x9000000 ignore_loglevel efi-rtc=noprobe edd=off udevtimeout=6000 udev.event-timeout=6000 no_timer_check printk.time=1 cgroup_disable=memory usbcore.nousb cryptomgr.notests tsc=reliable 8250.nr_uarts=1 root=UUID=1a5e2d04-2b41-4f6f-9572-8fce922a9173 selinux=0 guestfs_verbose=1 TERM=linux == *guestfs_network=1* ]]
++ [[ panic=1 console=ttyAMA0 earlyprintk=pl011,,0x9000000 ignore_loglevel efi-rtc=noprobe edd=off udevtimeout=6000 udev.event-timeout=6000 no_timer_check printk.time=1 cgroup_disable=memory usbcore.nousb cryptomgr.notests tsc=reliable 8250.nr_uarts=1 root=UUID=1a5e2d04-2b41-4f6f-9572-8fce922a9173 selinux=0 guestfs_verbose=1 TERM=linux == *guestfs_rescue=1* ]]
++ [[ panic=1 console=ttyAMA0 earlyprintk=pl011,,0x9000000 ignore_loglevel efi-rtc=noprobe edd=off udevtimeout=6000 udev.event-timeout=6000 no_timer_check printk.time=1 cgroup_disable=memory usbcore.nousb cryptomgr.notests tsc=reliable 8250.nr_uarts=1 root=UUID=1a5e2d04-2b41-4f6f-9572-8fce922a9173 selinux=0 guestfs_verbose=1 TERM=linux == *guestfs_noreboot=1* ]]
++ [[ panic=1 console=ttyAMA0 earlyprintk=pl011,,0x9000000 ignore_loglevel efi-rtc=noprobe edd=off udevtimeout=6000 udev.event-timeout=6000 no_timer_check printk.time=1 cgroup_disable=memory usbcore.nousb cryptomgr.notests tsc=reliable 8250.nr_uarts=1 root=UUID=1a5e2d04-2b41-4f6f-9572-8fce922a9173 selinux=0 guestfs_verbose=1 TERM=linux == *guestfs_boot_analysis=1* ]]
++ mkdir -p /dev/pts /dev/shm
++ mount -t devpts /dev/pts /dev/pts
++ mount -t tmpfs -o mode=1777 shmfs /dev/shm
++ mkdir -p /sysroot
++ test -f /etc/fedora-release
++ mkdir -p /run
++ mount -t tmpfs -o nosuid,size=20%,mode=0755 tmpfs /run
++ mkdir -p /run/lock
++ ln -s ../run/lock /var/lock
++ [[ panic=1 console=ttyAMA0 earlyprintk=pl011,,0x9000000 ignore_loglevel efi-rtc=noprobe edd=off udevtimeout=6000 udev.event-timeout=6000 no_timer_check printk.time=1 cgroup_disable=memory usbcore.nousb cryptomgr.notests tsc=reliable 8250.nr_uarts=1 root=UUID=1a5e2d04-2b41-4f6f-9572-8fce922a9173 selinux=0 guestfs_verbose=1 TERM=linux == *selinux=1* ]]
++ test -e /etc/mtab
++ ln -s /proc/mounts /etc/mtab
++ test -d /etc/crypto-policies/back-ends
++ mkdir -p /run/tmpfiles.d
++ kmod static-nodes --format=tmpfiles --output=/run/tmpfiles.d/kmod.conf
+++ dd if=/dev/urandom bs=16 count=1 status=none
+++ od -x -A n
++ machine_id=' d329 68c2 f310 d9a2 f096 5df3 a0e8 3952'
++ echo d32968c2f310d9a2f0965df3a0e83952
++ systemd-tmpfiles --prefix=/dev --prefix=/run --prefix=/var/run --create --boot
+\x1b[0;1;31m/usr/lib/tmpfiles.d/static-nodes-permissions.conf:12: Failed to resolve group 'audio': Unknown group\x1b[0m
+\x1b[0;1;31m/usr/lib/tmpfiles.d/static-nodes-permissions.conf:13: Failed to resolve group 'audio': Unknown group\x1b[0m
+\x1b[0;1;31m/usr/lib/tmpfiles.d/static-nodes-permissions.conf:14: Failed to resolve group 'disk': Unknown group\x1b[0m
+\x1b[0;1;31m/usr/lib/tmpfiles.d/static-nodes-permissions.conf:18: Failed to resolve group 'kvm': Unknown group\x1b[0m
+\x1b[0;1;31m/usr/lib/tmpfiles.d/static-nodes-permissions.conf:19: Failed to resolve group 'kvm': Unknown group\x1b[0m
+\x1b[0;1;31m/usr/lib/tmpfiles.d/static-nodes-permissions.conf:20: Failed to resolve group 'kvm': Unknown group\x1b[0m
+\x1b[0;1;31m/usr/lib/tmpfiles.d/systemd-network.conf:10: Failed to resolve user 'systemd-network': Unknown user\x1b[0m
+\x1b[0;1;31m/usr/lib/tmpfiles.d/systemd-network.conf:11: Failed to resolve user 'systemd-network': Unknown user\x1b[0m
+\x1b[0;1;31m/usr/lib/tmpfiles.d/systemd-network.conf:12: Failed to resolve user 'systemd-network': Unknown user\x1b[0m
+\x1b[0;1;31m/usr/lib/tmpfiles.d/systemd.conf:21: Failed to resolve group 'systemd-journal': Unknown group\x1b[0m
+\x1b[0;1;31m/usr/lib/tmpfiles.d/systemd.conf:22: Failed to resolve group 'systemd-journal': Unknown group\x1b[0m
+\x1b[0;1;38:5:185mFailed to parse ACL "d:group::r-x,d:group:adm:r-x,group::r-x,group:adm:r-x", ignoring: No such file or directory\x1b[0m
+\x1b[0;1;38:5:185mFailed to parse ACL "d:group:adm:r-x,group:adm:r-X", ignoring: No such file or directory\x1b[0m
+\x1b[0;1;38:5:185mFailed to parse ACL "d:group::r-x,d:group:adm:r-x,group::r-x,group:adm:r-x", ignoring: No such file or directory\x1b[0m
+\x1b[0;1;38:5:185mFailed to parse ACL "d:group:adm:r-x,group:adm:r-x", ignoring: No such file or directory\x1b[0m
+\x1b[0;1;38:5:185mFailed to parse ACL "group:adm:r--", ignoring: No such file or directory\x1b[0m
+\x1b[0;1;31m/usr/lib/tmpfiles.d/uuidd-tmpfiles.conf:5: Failed to resolve user 'uuidd': Unknown user\x1b[0m
++ for f in /lib/systemd/systemd-udevd /usr/lib/systemd/systemd-udevd /sbin/udevd /lib/udev/udevd /usr/lib/udev/udevd
++ '[' -x /lib/systemd/systemd-udevd ']'
++ UDEVD=/lib/systemd/systemd-udevd
++ break
++ '[' -z /lib/systemd/systemd-udevd ']'
++ /lib/systemd/systemd-udevd --daemon
+Starting systemd-udevd version 259.5-0ubuntu3
++ udevadm trigger
++ udevadm settle --timeout=600
++ shopt -s nullglob
++ for f in /sys/block/sd*/device/timeout
++ echo 300
++ for f in /sys/block/sd*/device/timeout
++ echo 300
++ shopt -u nullglob
++ ip addr add 127.0.0.1/8 brd + dev lo scope host
++ ip link set dev lo up
++ test '' = 1
++ mdadm -As --auto=yes --no-degraded
+mdadm: --auto is deprecated and will be removed in future releases.
+mdadm: No arrays found in config file or automatically
++ mkdir -p /tmp/lvm
++ touch /tmp/lvm/lvm.conf
++ command -v lvmdevices
++ command -v vgimportdevices
++ LVM_SYSTEM_DIR=/tmp/lvm
++ export LVM_SYSTEM_DIR
++ lvmetad
+/init: line 169: lvmetad: command not found
++ modprobe dm_mod
++ lvm pvscan --cache --activate ay
++ mdadm -As --auto=yes --run
+mdadm: --auto is deprecated and will be removed in future releases.
+mdadm: No arrays found in config file or automatically
++ ldmtool create all
+[]
++ test 1 = 1
++ test '' '!=' 1
++ uname -a
+Linux (none) 7.0.0-28-generic #28-Ubuntu SMP PREEMPT_DYNAMIC Sun Jun 21 00:50:10 UTC 2026 aarch64 GNU/Linux
++ ls -lR /dev
+/dev:
+total 0
+crw------- 1 0 0  10, 235 Jan  1 00:00 autofs
+drwxr-xr-x 2 0 0     240 Jan  1 00:00 block
+drwxr-xr-x 2 0 0      80 Jan  1 00:00 bsg
+crw------- 1 0 0  10, 234 Jan  1 00:00 btrfs-control
+drwxr-xr-x 2 0 0    2280 Jan  1 00:00 char
+crw------- 1 0 0   5,   1 Jan  1 00:00 console
+crw------- 1 0 0  10, 260 Jan  1 00:00 cpu_dma_latency
+crw------- 1 0 0  10, 261 Jan  1 00:00 cpu_wakeup_latency
+crw------- 1 0 0  10, 203 Jan  1 00:00 cuse
+drwxr-xr-x 6 0 0     120 Jan  1 00:00 disk
+drwxr-xr-x 2 0 0     100 Jan  1 00:00 dma_heap
+crw------- 1 0 0  10, 258 Jan  1 00:00 ecryptfs
+lrwxrwxrwx 1 0 0      13 Jan  1 00:00 fd -> /proc/self/fd
+crw-rw-rw- 1 0 0   1,   7 Jan  1 00:00 full
+crw-rw-rw- 1 0 0  10, 229 Jan  1 00:00 fuse
+crw------- 1 0 0 254,   0 Jan  1 00:00 gpiochip0
+crw------- 1 0 0  10, 183 Jan  1 00:00 hwrng
+drwxr-xr-x 2 0 0      60 Jan  1 00:00 input
+crw-rw---- 1 0 0  10, 262 Jan  1 00:00 iommu
+crw-r--r-- 1 0 0   1,  11 Jan  1 00:00 kmsg
+crw------- 1 0 0  10, 237 Jan  1 00:00 loop-control
+brw------- 1 0 0   7,   0 Jan  1 00:00 loop0
+brw------- 1 0 0   7,   1 Jan  1 00:00 loop1
+brw------- 1 0 0   7,   2 Jan  1 00:00 loop2
+brw------- 1 0 0   7,   3 Jan  1 00:00 loop3
+brw------- 1 0 0   7,   4 Jan  1 00:00 loop4
+brw------- 1 0 0   7,   5 Jan  1 00:00 loop5
+brw------- 1 0 0   7,   6 Jan  1 00:00 loop6
+brw------- 1 0 0   7,   7 Jan  1 00:00 loop7
+drwxr-xr-x 2 0 0      60 Jan  1 00:00 mapper
+crw------- 1 0 0   1,   1 Jan  1 00:00 mem
+drwxr-xr-x 2 0 0      60 Jan  1 00:00 net
+crw-rw-rw- 1 0 0   1,   3 Jan  1 00:00 null
+crw------- 1 0 0   1,   4 Jan  1 00:00 port
+crw------- 1 0 0 108,   0 Jan  1 00:00 ppp
+crw------- 1 0 0  10,   1 Jan  1 00:00 psaux
+crw-rw-rw- 1 0 0   5,   2 Jan  1 00:00 ptmx
+drwxr-xr-x 2 0 0       0 Jan  1 00:00 pts
+crw-rw-rw- 1 0 0   1,   8 Jan  1 00:00 random
+crw------- 1 0 0  10, 242 Jan  1 00:00 rfkill
+brw------- 1 0 0   8,   0 Jan  1 00:00 sda
+brw------- 1 0 0   8,  16 Jan  1 00:00 sdb
+crw------- 1 0 0  21,   0 Jan  1 00:00 sg0
+crw------- 1 0 0  21,   1 Jan  1 00:00 sg1
+drwxrwxrwt 2 0 0      40 Jan  1 00:00 shm
+drwxr-xr-x 2 0 0      80 Jan  1 00:00 snd
+crw-rw-rw- 1 0 0   5,   0 Jan  1 00:00 tty
+crw------- 1 0 0   4,   0 Jan  1 00:00 tty0
+crw------- 1 0 0   4,   1 Jan  1 00:00 tty1
+crw------- 1 0 0   4,  10 Jan  1 00:00 tty10
+crw------- 1 0 0   4,  11 Jan  1 00:00 tty11
+crw------- 1 0 0   4,  12 Jan  1 00:00 tty12
+crw------- 1 0 0   4,  13 Jan  1 00:00 tty13
+crw------- 1 0 0   4,  14 Jan  1 00:00 tty14
+crw------- 1 0 0   4,  15 Jan  1 00:00 tty15
+crw------- 1 0 0   4,  16 Jan  1 00:00 tty16
+crw------- 1 0 0   4,  17 Jan  1 00:00 tty17
+crw------- 1 0 0   4,  18 Jan  1 00:00 tty18
+crw------- 1 0 0   4,  19 Jan  1 00:00 tty19
+crw------- 1 0 0   4,   2 Jan  1 00:00 tty2
+crw------- 1 0 0   4,  20 Jan  1 00:00 tty20
+crw------- 1 0 0   4,  21 Jan  1 00:00 tty21
+crw------- 1 0 0   4,  22 Jan  1 00:00 tty22
+crw------- 1 0 0   4,  23 Jan  1 00:00 tty23
+crw------- 1 0 0   4,  24 Jan  1 00:00 tty24
+crw------- 1 0 0   4,  25 Jan  1 00:00 tty25
+crw------- 1 0 0   4,  26 Jan  1 00:00 tty26
+crw------- 1 0 0   4,  27 Jan  1 00:00 tty27
+crw------- 1 0 0   4,  28 Jan  1 00:00 tty28
+crw------- 1 0 0   4,  29 Jan  1 00:00 tty29
+crw------- 1 0 0   4,   3 Jan  1 00:00 tty3
+crw------- 1 0 0   4,  30 Jan  1 00:00 tty30
+crw------- 1 0 0   4,  31 Jan  1 00:00 tty31
+crw------- 1 0 0   4,  32 Jan  1 00:00 tty32
+crw------- 1 0 0   4,  33 Jan  1 00:00 tty33
+crw------- 1 0 0   4,  34 Jan  1 00:00 tty34
+crw------- 1 0 0   4,  35 Jan  1 00:00 tty35
+crw------- 1 0 0   4,  36 Jan  1 00:00 tty36
+crw------- 1 0 0   4,  37 Jan  1 00:00 tty37
+crw------- 1 0 0   4,  38 Jan  1 00:00 tty38
+crw------- 1 0 0   4,  39 Jan  1 00:00 tty39
+crw------- 1 0 0   4,   4 Jan  1 00:00 tty4
+crw------- 1 0 0   4,  40 Jan  1 00:00 tty40
+crw------- 1 0 0   4,  41 Jan  1 00:00 tty41
+crw------- 1 0 0   4,  42 Jan  1 00:00 tty42
+crw------- 1 0 0   4,  43 Jan  1 00:00 tty43
+crw------- 1 0 0   4,  44 Jan  1 00:00 tty44
+crw------- 1 0 0   4,  45 Jan  1 00:00 tty45
+crw------- 1 0 0   4,  46 Jan  1 00:00 tty46
+crw------- 1 0 0   4,  47 Jan  1 00:00 tty47
+crw------- 1 0 0   4,  48 Jan  1 00:00 tty48
+crw------- 1 0 0   4,  49 Jan  1 00:00 tty49
+crw------- 1 0 0   4,   5 Jan  1 00:00 tty5
+crw------- 1 0 0   4,  50 Jan  1 00:00 tty50
+crw------- 1 0 0   4,  51 Jan  1 00:00 tty51
+crw------- 1 0 0   4,  52 Jan  1 00:00 tty52
+crw------- 1 0 0   4,  53 Jan  1 00:00 tty53
+crw------- 1 0 0   4,  54 Jan  1 00:00 tty54
+crw------- 1 0 0   4,  55 Jan  1 00:00 tty55
+crw------- 1 0 0   4,  56 Jan  1 00:00 tty56
+crw------- 1 0 0   4,  57 Jan  1 00:00 tty57
+crw------- 1 0 0   4,  58 Jan  1 00:00 tty58
+crw------- 1 0 0   4,  59 Jan  1 00:00 tty59
+crw------- 1 0 0   4,   6 Jan  1 00:00 tty6
+crw------- 1 0 0   4,  60 Jan  1 00:00 tty60
+crw------- 1 0 0   4,  61 Jan  1 00:00 tty61
+crw------- 1 0 0   4,  62 Jan  1 00:00 tty62
+crw------- 1 0 0   4,  63 Jan  1 00:00 tty63
+crw------- 1 0 0   4,   7 Jan  1 00:00 tty7
+crw------- 1 0 0   4,   8 Jan  1 00:00 tty8
+crw------- 1 0 0   4,   9 Jan  1 00:00 tty9
+crw------- 1 0 0 204,  64 Jan  1 00:00 ttyAMA0
+crw------- 1 0 0   4,  64 Jan  1 00:00 ttyS0
+crw------- 1 0 0   5,   3 Jan  1 00:00 ttyprintk
+crw------- 1 0 0  10, 259 Jan  1 00:00 udmabuf
+crw------- 1 0 0  10, 239 Jan  1 00:00 uhid
+crw------- 1 0 0  10, 223 Jan  1 00:00 uinput
+crw-rw-rw- 1 0 0   1,   9 Jan  1 00:00 urandom
+crw------- 1 0 0  10, 257 Jan  1 00:00 userfaultfd
+crw------- 1 0 0  10, 240 Jan  1 00:00 userio
+crw------- 1 0 0   7,   0 Jan  1 00:00 vcs
+crw------- 1 0 0   7,   1 Jan  1 00:00 vcs1
+crw------- 1 0 0   7, 128 Jan  1 00:00 vcsa
+crw------- 1 0 0   7, 129 Jan  1 00:00 vcsa1
+crw------- 1 0 0   7,  64 Jan  1 00:00 vcsu
+crw------- 1 0 0   7,  65 Jan  1 00:00 vcsu1
+drwxr-xr-x 2 0 0      60 Jan  1 00:00 vfio
+crw------- 1 0 0  10, 256 Jan  1 00:00 vga_arbiter
+crw------- 1 0 0  10, 137 Jan  1 00:00 vhci
+crw------- 1 0 0  10, 238 Jan  1 00:00 vhost-net
+crw------- 1 0 0  10, 241 Jan  1 00:00 vhost-vsock
+drwxr-xr-x 2 0 0      60 Jan  1 00:00 virtio-ports
+crw------- 1 0 0 236,   1 Jan  1 00:00 vport2p1
+crw-rw-rw- 1 0 0   1,   5 Jan  1 00:00 zero
+crw------- 1 0 0  10, 249 Jan  1 00:00 zfs
+
+/dev/block:
+total 0
+lrwxrwxrwx 1 0 0 8 Jan  1 00:00 7:0 -> ../loop0
+lrwxrwxrwx 1 0 0 8 Jan  1 00:00 7:1 -> ../loop1
+lrwxrwxrwx 1 0 0 8 Jan  1 00:00 7:2 -> ../loop2
+lrwxrwxrwx 1 0 0 8 Jan  1 00:00 7:3 -> ../loop3
+lrwxrwxrwx 1 0 0 8 Jan  1 00:00 7:4 -> ../loop4
+lrwxrwxrwx 1 0 0 8 Jan  1 00:00 7:5 -> ../loop5
+lrwxrwxrwx 1 0 0 8 Jan  1 00:00 7:6 -> ../loop6
+lrwxrwxrwx 1 0 0 8 Jan  1 00:00 7:7 -> ../loop7
+lrwxrwxrwx 1 0 0 6 Jan  1 00:00 8:0 -> ../sda
+lrwxrwxrwx 1 0 0 6 Jan  1 00:00 8:16 -> ../sdb
+
+/dev/bsg:
+total 0
+crw------- 1 0 0 241, 0 Jan  1 00:00 0:0:0:0
+crw------- 1 0 0 241, 1 Jan  1 00:00 0:0:1:0
+
+/dev/char:
+total 0
+lrwxrwxrwx 1 0 0  6 Jan  1 00:00 108:0 -> ../ppp
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 10:1 -> ../psaux
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 10:183 -> ../hwrng
+lrwxrwxrwx 1 0 0 12 Jan  1 00:00 10:196 -> ../vfio/vfio
+lrwxrwxrwx 1 0 0 10 Jan  1 00:00 10:200 -> ../net/tun
+lrwxrwxrwx 1 0 0  9 Jan  1 00:00 10:223 -> ../uinput
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 10:229 -> ../fuse
+lrwxrwxrwx 1 0 0 17 Jan  1 00:00 10:236 -> ../mapper/control
+lrwxrwxrwx 1 0 0 15 Jan  1 00:00 10:237 -> ../loop-control
+lrwxrwxrwx 1 0 0  9 Jan  1 00:00 10:242 -> ../rfkill
+lrwxrwxrwx 1 0 0 14 Jan  1 00:00 10:256 -> ../vga_arbiter
+lrwxrwxrwx 1 0 0 14 Jan  1 00:00 10:257 -> ../userfaultfd
+lrwxrwxrwx 1 0 0 11 Jan  1 00:00 10:258 -> ../ecryptfs
+lrwxrwxrwx 1 0 0 10 Jan  1 00:00 10:259 -> ../udmabuf
+lrwxrwxrwx 1 0 0 18 Jan  1 00:00 10:260 -> ../cpu_dma_latency
+lrwxrwxrwx 1 0 0 21 Jan  1 00:00 10:261 -> ../cpu_wakeup_latency
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 10:262 -> ../iommu
+lrwxrwxrwx 1 0 0 12 Jan  1 00:00 116:33 -> ../snd/timer
+lrwxrwxrwx 1 0 0 13 Jan  1 00:00 13:63 -> ../input/mice
+lrwxrwxrwx 1 0 0  6 Jan  1 00:00 1:1 -> ../mem
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 1:11 -> ../kmsg
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 1:3 -> ../null
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 1:4 -> ../port
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 1:5 -> ../zero
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 1:7 -> ../full
+lrwxrwxrwx 1 0 0  9 Jan  1 00:00 1:8 -> ../random
+lrwxrwxrwx 1 0 0 10 Jan  1 00:00 1:9 -> ../urandom
+lrwxrwxrwx 1 0 0 10 Jan  1 00:00 204:64 -> ../ttyAMA0
+lrwxrwxrwx 1 0 0  6 Jan  1 00:00 21:0 -> ../sg0
+lrwxrwxrwx 1 0 0  6 Jan  1 00:00 21:1 -> ../sg1
+lrwxrwxrwx 1 0 0 11 Jan  1 00:00 236:1 -> ../vport2p1
+lrwxrwxrwx 1 0 0 14 Jan  1 00:00 241:0 -> ../bsg/0:0:0:0
+lrwxrwxrwx 1 0 0 14 Jan  1 00:00 241:1 -> ../bsg/0:0:1:0
+lrwxrwxrwx 1 0 0 18 Jan  1 00:00 247:0 -> ../dma_heap/system
+lrwxrwxrwx 1 0 0 30 Jan  1 00:00 247:1 -> ../dma_heap/default_cma_region
+lrwxrwxrwx 1 0 0 20 Jan  1 00:00 247:2 -> ../dma_heap/reserved
+lrwxrwxrwx 1 0 0 12 Jan  1 00:00 254:0 -> ../gpiochip0
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 4:0 -> ../tty0
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 4:1 -> ../tty1
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:10 -> ../tty10
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:11 -> ../tty11
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:12 -> ../tty12
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:13 -> ../tty13
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:14 -> ../tty14
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:15 -> ../tty15
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:16 -> ../tty16
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:17 -> ../tty17
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:18 -> ../tty18
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:19 -> ../tty19
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 4:2 -> ../tty2
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:20 -> ../tty20
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:21 -> ../tty21
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:22 -> ../tty22
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:23 -> ../tty23
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:24 -> ../tty24
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:25 -> ../tty25
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:26 -> ../tty26
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:27 -> ../tty27
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:28 -> ../tty28
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:29 -> ../tty29
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 4:3 -> ../tty3
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:30 -> ../tty30
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:31 -> ../tty31
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:32 -> ../tty32
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:33 -> ../tty33
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:34 -> ../tty34
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:35 -> ../tty35
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:36 -> ../tty36
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:37 -> ../tty37
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:38 -> ../tty38
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:39 -> ../tty39
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 4:4 -> ../tty4
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:40 -> ../tty40
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:41 -> ../tty41
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:42 -> ../tty42
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:43 -> ../tty43
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:44 -> ../tty44
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:45 -> ../tty45
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:46 -> ../tty46
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:47 -> ../tty47
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:48 -> ../tty48
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:49 -> ../tty49
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 4:5 -> ../tty5
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:50 -> ../tty50
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:51 -> ../tty51
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:52 -> ../tty52
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:53 -> ../tty53
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:54 -> ../tty54
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:55 -> ../tty55
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:56 -> ../tty56
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:57 -> ../tty57
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:58 -> ../tty58
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:59 -> ../tty59
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 4:6 -> ../tty6
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:60 -> ../tty60
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:61 -> ../tty61
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:62 -> ../tty62
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:63 -> ../tty63
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 4:64 -> ../ttyS0
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 4:7 -> ../tty7
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 4:8 -> ../tty8
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 4:9 -> ../tty9
+lrwxrwxrwx 1 0 0  6 Jan  1 00:00 5:0 -> ../tty
+lrwxrwxrwx 1 0 0 10 Jan  1 00:00 5:1 -> ../console
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 5:2 -> ../ptmx
+lrwxrwxrwx 1 0 0 12 Jan  1 00:00 5:3 -> ../ttyprintk
+lrwxrwxrwx 1 0 0  6 Jan  1 00:00 7:0 -> ../vcs
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 7:1 -> ../vcs1
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 7:128 -> ../vcsa
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 7:129 -> ../vcsa1
+lrwxrwxrwx 1 0 0  7 Jan  1 00:00 7:64 -> ../vcsu
+lrwxrwxrwx 1 0 0  8 Jan  1 00:00 7:65 -> ../vcsu1
+
+/dev/disk:
+total 0
+drwxr-xr-x 2 0 0 240 Jan  1 00:00 by-diskseq
+drwxr-xr-x 2 0 0  80 Jan  1 00:00 by-id
+drwxr-xr-x 2 0 0  80 Jan  1 00:00 by-path
+drwxr-xr-x 2 0 0  60 Jan  1 00:00 by-uuid
+
+/dev/disk/by-diskseq:
+total 0
+lrwxrwxrwx 1 0 0 11 Jan  1 00:00 1 -> ../../loop0
+lrwxrwxrwx 1 0 0  9 Jan  1 00:00 10 -> ../../sdb
+lrwxrwxrwx 1 0 0 11 Jan  1 00:00 2 -> ../../loop1
+lrwxrwxrwx 1 0 0 11 Jan  1 00:00 3 -> ../../loop2
+lrwxrwxrwx 1 0 0 11 Jan  1 00:00 4 -> ../../loop3
+lrwxrwxrwx 1 0 0 11 Jan  1 00:00 5 -> ../../loop4
+lrwxrwxrwx 1 0 0 11 Jan  1 00:00 6 -> ../../loop5
+lrwxrwxrwx 1 0 0 11 Jan  1 00:00 7 -> ../../loop6
+lrwxrwxrwx 1 0 0 11 Jan  1 00:00 8 -> ../../loop7
+lrwxrwxrwx 1 0 0  9 Jan  1 00:00 9 -> ../../sda
+
+/dev/disk/by-id:
+total 0
+lrwxrwxrwx 1 0 0 9 Jan  1 00:00 scsi-0QEMU_QEMU_HARDDISK_appliance -> ../../sdb
+lrwxrwxrwx 1 0 0 9 Jan  1 00:00 scsi-0QEMU_QEMU_HARDDISK_hd0 -> ../../sda
+
+/dev/disk/by-path:
+total 0
+lrwxrwxrwx 1 0 0 9 Jan  1 00:00 platform-4010000000.pcie-pci-0000:00:02.0-scsi-0:0:0:0 -> ../../sda
+lrwxrwxrwx 1 0 0 9 Jan  1 00:00 platform-4010000000.pcie-pci-0000:00:02.0-scsi-0:0:1:0 -> ../../sdb
+
+/dev/disk/by-uuid:
+total 0
+lrwxrwxrwx 1 0 0 9 Jan  1 00:00 1a5e2d04-2b41-4f6f-9572-8fce922a9173 -> ../../sdb
+
+/dev/dma_heap:
+total 0
+crw------- 1 0 0 247, 1 Jan  1 00:00 default_cma_region
+crw------- 1 0 0 247, 2 Jan  1 00:00 reserved
+crw------- 1 0 0 247, 0 Jan  1 00:00 system
+
+/dev/input:
+total 0
+crw------- 1 0 0 13, 63 Jan  1 00:00 mice
+
+/dev/mapper:
+total 0
+crw------- 1 0 0 10, 236 Jan  1 00:00 control
+
+/dev/net:
+total 0
+crw-rw-rw- 1 0 0 10, 200 Jan  1 00:00 tun
+
+/dev/pts:
+total 0
+c--------- 1 0 0 5, 2 Jan  1 00:00 ptmx
+
+/dev/shm:
+total 0
+
+/dev/snd:
+total 0
+crw------- 1 0 0 116,  1 Jan  1 00:00 seq
+crw------- 1 0 0 116, 33 Jan  1 00:00 timer
+
+/dev/vfio:
+total 0
+crw-rw-rw- 1 0 0 10, 196 Jan  1 00:00 vfio
+
+/dev/virtio-ports:
+total 0
+lrwxrwxrwx 1 0 0 11 Jan  1 00:00 org.libguestfs.channel.0 -> ../vport2p1
++ cat /proc/mounts
+/dev/root / ext2 rw,noatime 0 0
+/proc /proc proc rw,relatime 0 0
+/sys /sys sysfs rw,relatime 0 0
+/dev /dev devtmpfs rw,relatime,size=501608k,nr_inodes=125402,mode=755,inode64 0 0
+/dev/pts /dev/pts devpts rw,relatime,mode=600,ptmxmode=000 0 0
+shmfs /dev/shm tmpfs rw,relatime,inode64 0 0
+tmpfs /run tmpfs rw,nosuid,relatime,size=245092k,mode=755,inode64 0 0
++ cat /proc/mdstat
+Personalities : 
+unused devices: <none>
++ lsblk
+NAME MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS
+sda    8:0    0  100M  0 disk 
+sdb    8:16   0    4G  0 disk /
++ blkid
+/dev/sdb: UUID="1a5e2d04-2b41-4f6f-9572-8fce922a9173" BLOCK_SIZE="4096" TYPE="ext2"
++ lvm config
++ lvm pvs
++ lvm vgs
++ lvm lvs
++ ip a
+1: \x1b[1;36mlo: \x1b[0m<LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+    link/loopback \x1b[1;33m00:00:00:00:00:00\x1b[0m brd \x1b[1;33m00:00:00:00:00:00\x1b[0m
+    inet \x1b[1;35m127.0.0.1\x1b[0m/8 brd \x1b[1;35m127.255.255.255 \x1b[0mscope host lo
+       valid_lft forever preferred_lft forever
+    inet6 \x1b[1;94m::1\x1b[0m/128 scope host proto kernel_lo 
+       valid_lft forever preferred_lft forever
++ ip r
++ cat /etc/resolv.conf
+cat: /etc/resolv.conf: No such file or directory
++ lsmod
+Module                  Size  Used by
+virtio_snd             49152  0
+snd_pcm               204800  1 virtio_snd
+snd_timer              53248  1 snd_pcm
+snd                   151552  3 virtio_snd,snd_timer,snd_pcm
+soundcore              16384  1 snd
+crc7                   12288  0
+crc4                   12288  0
+crc_itu_t              12288  0
+virtiofs               40960  0
+virtio_vdpa            20480  0
+vdpa                   36864  1 virtio_vdpa
+virtio_rtc             32768  0
+virtio_mem             53248  0
+virtio_input           16384  0
+virtio_dma_buf         12288  0
+virtio_vfio_pci        32768  0
+vfio_pci_core         106496  1 virtio_vfio_pci
+vfio                   81920  2 vfio_pci_core,virtio_vfio_pci
+iommufd               147456  1 vfio
+virtio_rpmsg_bus       28672  0
+rpmsg_ns               16384  1 virtio_rpmsg_bus
+rpmsg_core             24576  2 virtio_rpmsg_bus,rpmsg_ns
+virtio_pmem            16384  0
+nd_virtio              12288  1 virtio_pmem
+nd_pmem                24576  0
+nd_btt                 32768  1 nd_pmem
+virtio_crypto          40960  0
+crypto_engine          28672  1 virtio_crypto
+virtio_rng             12288  0
+virtio_bt              16384  0
+bluetooth            1060864  1 virtio_bt
+ata_piix               49152  0
+nfit                   81920  0
+crc32_cryptoapi        12288  0
++ date
+Thu Jan  1 00:00:23 UTC 1970
++ echo -n 'clocksource: '
+clocksource: + cat /sys/devices/system/clocksource/clocksource0/current_clocksource
+arch_sys_counter
++ echo -n 'uptime: '
+uptime: + cat /proc/uptime
+23.28 1.12
++ cmd=guestfsd
+++ grep -Eo 'guestfs_channel=[^[:space:]]+' /proc/cmdline
++ eval
++ test x '!=' x
++ test 1 = 1
++ cmd='guestfsd --verbose'
++ test '' = 1
++ false
++ test '' = 1
++ echo guestfsd --verbose
+guestfsd --verbose
++ guestfsd --verbose
+lvm_system_dir = /tmp/lvm
+OCaml daemon loaded
+commandrvf: stdout=y stderr=y flags=0x0
+commandrvf: ls -1v /dev/disk/by-path
+commandrvf: stdout=n stderr=y flags=0x0
+commandrvf: udevadm --debug settle -E /dev/sda
+Loaded shared library 'libselinux.so.1' via dlopen().
+Failed to determine unit we run in, ignoring: No data available
+varlink: Setting state idle-client
+udev: Sending message: {"method":"io.systemd.service.Ping"}
+udev: Changing state idle-client -> calling
+udev: Received message: {}
+udev: Changing state calling -> called
+udev: Changing state called -> idle-client
+udev: Changing state idle-client -> disconnected
+commandrvf: stdout=n stderr=y flags=0x0
+commandrvf: udevadm --debug settle -E /dev/sdb
+Loaded shared library 'libselinux.so.1' via dlopen().
+Failed to determine unit we run in, ignoring: No data available
+varlink: Setting state idle-client
+udev: Sending message: {"method":"io.systemd.service.Ping"}
+udev: Changing state idle-client -> calling
+udev: Received message: {}
+udev: Changing state calling -> called
+udev: Changing state called -> idle-client
+udev: Changing state idle-client -> disconnected
+trying to open virtio-serial channel '/dev/virtio-ports/org.libguestfs.channel.0'
+commandrvf: stdout=n stderr=y flags=0x0
+commandrvf: udevadm --debug settle
+Loaded shared library 'libselinux.so.1' via dlopen().
+Failed to determine unit we run in, ignoring: No data available
+varlink: Setting state idle-client
+udev: Sending message: {"method":"io.systemd.service.Ping"}
+udev: Changing state idle-client -> calling
+udev: Received message: {}
+udev: Changing state calling -> called
+udev: Changing state called -> idle-client
+udev: Changing state idle-client -> disconnected
+libguestfs: recv_from_daemon: received GUESTFS_LAUNCH_FLAG
+libguestfs: appliance is up
+Guest launched OK.
+guestfsd: <= part_disk (0xd2) request length 60 bytes
+commandrvf: stdout=n stderr=y flags=0x0
+commandrvf: udevadm --debug settle -E /dev/sda
+Loaded shared library 'libselinux.so.1' via dlopen().
+Failed to determine unit we run in, ignoring: No data available
+varlink: Setting state idle-client
+udev: Sending message: {"method":"io.systemd.service.Ping"}
+udev: Changing state idle-client -> calling
+udev: Received message: {}
+udev: Changing state calling -> called
+udev: Changing state called -> idle-client
+udev: Changing state idle-client -> disconnected
+commandrvf: stdout=n stderr=y flags=0x0
+commandrvf: udevadm --debug settle
+Loaded shared library 'libselinux.so.1' via dlopen().
+Failed to determine unit we run in, ignoring: No data available
+varlink: Setting state idle-client
+udev: Sending message: {"method":"io.systemd.service.Ping"}
+udev: Changing state idle-client -> calling
+udev: Received message: {}
+udev: Changing state calling -> called
+udev: Changing state called -> idle-client
+udev: Changing state idle-client -> disconnected
+commandrvf: stdout=e stderr=y flags=0x10000
+commandrvf: parted -s -- /dev/sda mklabel msdos mkpart primary 128s -128s
+Warning: The resulting partition is not properly aligned for best performance: 128s % 2048s != 0s
+commandrvf: stdout=n stderr=y flags=0x0
+commandrvf: udevadm --debug settle
+Loaded shared library 'libselinux.so.1' via dlopen().
+Failed to determine unit we run in, ignoring: No data available
+varlink: Setting state idle-client
+udev: Sending message: {"method":"io.systemd.service.Ping"}
+udev: Changing state idle-client -> calling
+udev: Received message: {}
+udev: Changing state calling -> called
+udev: Changing state called -> idle-client
+udev: Changing state idle-client -> disconnected
+[   27.088458]  sda: sda1
+guestfsd: => part_disk (0xd2) took 1.11 secs
+guestfsd: <= mkfs (0x116) request length 84 bytes
+commandrvf: stdout=n stderr=y flags=0x0
+commandrvf: udevadm --debug settle -E /dev/sda1
+Loaded shared library 'libselinux.so.1' via dlopen().
+Failed to determine unit we run in, ignoring: No data available
+varlink: Setting state idle-client
+udev: Sending message: {"method":"io.systemd.service.Ping"}
+udev: Changing state idle-client -> calling
+udev: Received message: {}
+udev: Changing state calling -> called
+udev: Changing state called -> idle-client
+udev: Changing state idle-client -> disconnected
+commandrvf: stdout=y stderr=y flags=0x0
+commandrvf: wipefs --help
+commandrvf: stdout=n stderr=n flags=0x0
+commandrvf: wipefs -a --force /dev/sda1
+commandrvf: stdout=n stderr=y flags=0x0
+commandrvf: mke2fs -t ext2 -F /dev/sda1
+mke2fs 1.47.2 (1-Jan-2025)
+guestfsd: => mkfs (0x116) took 0.54 secs
+guestfsd: <= mount (0x1) request length 64 bytes
+commandrvf: stdout=n stderr=y flags=0x0
+commandrvf: udevadm --debug settle -E /dev/sda1
+Loaded shared library 'libselinux.so.1' via dlopen().
+Failed to determine unit we run in, ignoring: No data available
+varlink: Setting state idle-client
+udev: Sending message: {"method":"io.systemd.service.Ping"}
+udev: Changing state idle-client -> calling
+udev: Received message: {}
+udev: Changing state calling -> called
+udev: Changing state called -> idle-client
+udev: Changing state idle-client -> disconnected
+command: mount '/dev/sda1' '/sysroot/'
+[   27.847542] EXT4-fs (sda1): mounting ext2 file system using the ext4 subsystem
+[   27.855982] EXT4-fs (sda1): mounted filesystem 3fe59a7b-d04b-4c0f-b84f-ad6484b1f403 r/w without journal. Quota mode: none.
+guestfsd: => mount (0x1) took 0.19 secs
+guestfsd: <= touch (0x3) request length 52 bytes
+guestfsd: => touch (0x3) took 0.00 secs
+guestfsd: <= internal_autosync (0x11a) request length 40 bytes
+umount-all: /proc/mounts: fsname=/dev/root dir=/ type=ext2 opts=rw,noatime freq=0 passno=0
+umount-all: /proc/mounts: fsname=/proc dir=/proc type=proc opts=rw,relatime freq=0 passno=0
+umount-all: /proc/mounts: fsname=/sys dir=/sys type=sysfs opts=rw,relatime freq=0 passno=0
+umount-all: /proc/mounts: fsname=/dev dir=/dev type=devtmpfs opts=rw,relatime,size=501608k,nr_inodes=125402,mode=755,inode64 freq=0 passno=0
+umount-all: /proc/mounts: fsname=/dev/pts dir=/dev/pts type=devpts opts=rw,relatime,mode=600,ptmxmode=000 freq=0 passno=0
+umount-all: /proc/mounts: fsname=shmfs dir=/dev/shm type=tmpfs opts=rw,relatime,inode64 freq=0 passno=0
+umount-all: /proc/mounts: fsname=tmpfs dir=/run type=tmpfs opts=rw,nosuid,relatime,size=245092k,mode=755,inode64 freq=0 passno=0
+umount-all: /proc/mounts: fsname=/dev/sda1 dir=/sysroot type=ext2 opts=rw,relatime freq=0 passno=0
+commandrvf: stdout=n stderr=y flags=0x0
+commandrvf: umount /sysroot
+[   27.981147] EXT4-fs (sda1): unmounting filesystem 3fe59a7b-d04b-4c0f-b84f-ad6484b1f403.
+commandrvf: stdout=n stderr=y flags=0x0
+commandrvf: udevadm --debug settle -E /dev/sdb
+Loaded shared library 'libselinux.so.1' via dlopen().
+Failed to determine unit we run in, ignoring: No data available
+varlink: Setting state idle-client
+udev: Sending message: {"method":"io.systemd.service.Ping"}
+udev: Changing state idle-client -> calling
+udev: Received message: {}
+udev: Changing state calling -> called
+udev: Changing state called -> idle-client
+udev: Changing state idle-client -> disconnected
+commandrvf: stdout=n stderr=y flags=0x0
+commandrvf: udevadm --debug settle -E /dev/sda
+Loaded shared library 'libselinux.so.1' via dlopen().
+Failed to determine unit we run in, ignoring: No data available
+varlink: Setting state idle-client
+udev: Sending message: {"method":"io.systemd.service.Ping"}
+udev: Changing state idle-client -> calling
+udev: Received message: {}
+udev: Changing state calling -> called
+udev: Changing state called -> idle-client
+udev: Changing state idle-client -> disconnected
+fsync /dev/sda
+libguestfs: sending SIGTERM to process 2480
+libguestfs: qemu maxrss 503560K
+libguestfs: closing guestfs handle 0xada0bac0f770 (state 0)
+libguestfs: command: run: rm
+libguestfs: command: run: \ -rf /var/lib/hearth-abx01a16/appliance-probe-1/libguestfsNTSzMv
+libguestfs: command: run: rm
+libguestfs: command: run: \ -rf /tmp/libguestfsGy6iPm
+===== TEST FINISHED OK =====

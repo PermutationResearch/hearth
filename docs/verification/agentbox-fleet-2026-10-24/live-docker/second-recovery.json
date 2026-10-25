@@ -1,0 +1,102 @@
+{
+  "after": {
+    "attempts": 2,
+    "integrations": 0,
+    "items": [
+      {
+        "attempt": "48988c7a-4eb2-40b4-9133-e19377b53d24",
+        "attempt_state": "uncertain",
+        "id": "20440643-fcb6-4efc-bdea-2e2408b1abd5",
+        "receipt": null,
+        "state": "uncertain",
+        "task_status": "open"
+      },
+      {
+        "attempt": "faf6458f-ef36-4aed-8155-5146beb7476a",
+        "attempt_state": "uncertain",
+        "id": "9ec91c6f-1548-4d1f-9445-ac5e1d497dea",
+        "receipt": null,
+        "state": "uncertain",
+        "task_status": "open"
+      }
+    ],
+    "model_calls": 5,
+    "retention": 0,
+    "ssh_certificates": 4,
+    "tool_calls": 2
+  },
+  "before": {
+    "attempts": 2,
+    "integrations": 0,
+    "items": [
+      {
+        "attempt": "48988c7a-4eb2-40b4-9133-e19377b53d24",
+        "attempt_state": "uncertain",
+        "id": "20440643-fcb6-4efc-bdea-2e2408b1abd5",
+        "receipt": null,
+        "state": "uncertain",
+        "task_status": "open"
+      },
+      {
+        "attempt": "faf6458f-ef36-4aed-8155-5146beb7476a",
+        "attempt_state": "uncertain",
+        "id": "9ec91c6f-1548-4d1f-9445-ac5e1d497dea",
+        "receipt": null,
+        "state": "uncertain",
+        "task_status": "open"
+      }
+    ],
+    "model_calls": 5,
+    "retention": 0,
+    "ssh_certificates": 4,
+    "tool_calls": 2
+  },
+  "database": "hearth_t_855a077c387140208bab370147a205b4",
+  "docker_probe": {
+    "container_name_template": "agentbox-{owner}",
+    "executable": "/var/lib/hearth-abx01a16/tooling/docker/docker",
+    "host": "unix:///var/lib/hearth-abx01a16/run/docker.sock",
+    "wrapper": null
+  },
+  "original_manifest": "/var/lib/hearth-abx01a16/artifacts/real-agentbox-ec2eadac-f5a8-4011-bb87-0513bd1f5dd4/manifest.json",
+  "original_status": "failed",
+  "resources": [
+    {
+      "after": {
+        "container_id": "99c135fd9295a3d119e824b561951dd327b4090c662f0c395e105b085cb1d8ee",
+        "daemon_id": "95117c0d-98e0-432c-818d-32ac525abdeb",
+        "present": true,
+        "running": false
+      },
+      "attempt": "faf6458f-ef36-4aed-8155-5146beb7476a",
+      "before": {
+        "container_id": "99c135fd9295a3d119e824b561951dd327b4090c662f0c395e105b085cb1d8ee",
+        "daemon_id": "95117c0d-98e0-432c-818d-32ac525abdeb",
+        "present": true,
+        "running": false
+      },
+      "epoch": 1,
+      "resource": "b04c9b417"
+    },
+    {
+      "after": {
+        "container_id": "c92da8e30e7812bec2ae181fd5761407d02c8a90f2778a419542f1d53ea79944",
+        "daemon_id": "95117c0d-98e0-432c-818d-32ac525abdeb",
+        "present": true,
+        "running": false
+      },
+      "attempt": "48988c7a-4eb2-40b4-9133-e19377b53d24",
+      "before": {
+        "container_id": "c92da8e30e7812bec2ae181fd5761407d02c8a90f2778a419542f1d53ea79944",
+        "daemon_id": "95117c0d-98e0-432c-818d-32ac525abdeb",
+        "present": true,
+        "running": false
+      },
+      "epoch": 1,
+      "resource": "be4d9dfdf"
+    }
+  ],
+  "run": "5314f2ae-58bb-4c6f-bf70-4a2720a95c6d",
+  "scope": "real_stopped_worker_recovery_only",
+  "status": "passed_cleanup_only"
+}

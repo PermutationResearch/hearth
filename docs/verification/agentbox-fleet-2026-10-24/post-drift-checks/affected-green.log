@@ -1,0 +1,49 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-agentbox-01a16eaa/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 1m 24s
+     Running tests/fleet_driver.rs (/home/cno.guest/hearth-target/release/deps/fleet_driver-45f0ae7c8df2e939)
+
+running 7 tests
+test cancellation_durably_stops_builtin_work_without_admitting_a_result has been running for over 60 seconds
+test due_owner_retention_preserves_home_diagnostics_before_discarding_uncollected_worker has been running for over 60 seconds
+test failed_combined_verification_retains_receipt_and_never_closes_or_publishes has been running for over 60 seconds
+test locked_cancel::durable_cancel_joins_home_command_blocked_on_canonical_publication_lock has been running for over 60 seconds
+test cancellation_durably_stops_builtin_work_without_admitting_a_result ... ok
+test due_owner_retention_preserves_home_diagnostics_before_discarding_uncollected_worker ... ok
+test failed_combined_verification_retains_receipt_and_never_closes_or_publishes ... ok
+test lost_home_publication_reply_is_reconciled_without_repeating_the_merge has been running for over 60 seconds
+test optional_model_discovery_stays_separate_from_agentbox_authorization has been running for over 60 seconds
+test optional_model_discovery_stays_separate_from_agentbox_authorization ... ok
+test locked_cancel::durable_cancel_joins_home_command_blocked_on_canonical_publication_lock ... ok
+test lost_home_publication_reply_is_reconciled_without_repeating_the_merge ... ok
+test two_builtin_workers_overlap_then_publish_verified_results_sequentially has been running for over 60 seconds
+test two_builtin_workers_overlap_then_publish_verified_results_sequentially ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 202.48s
+
+     Running tests/fleet_tools.rs (/home/cno.guest/hearth-target/release/deps/fleet_tools-e6d48fdea553de3a)
+
+running 8 tests
+test complete_tool_reaches_the_ledger_and_refuses_an_empty_fleet ... ok
+test coordinator_creation_and_enqueue_require_spend_approval_and_never_replay ... ok
+test approved_creation_is_bound_to_the_current_coordinator_and_person ... FAILED
+test fleet_status_is_safe_read_and_cancel_retains_change_approval ... ok
+test a_recorded_worker_cannot_recursively_create_a_fleet ... ok
+test a_coordinator_cannot_cancel_another_threads_fleet ... ok
+test status_reads_this_coordinators_fleets_without_a_configured_backend ... ok
+test create_waits_in_auto_and_refuses_an_unconfigured_backend_after_approval ... ok
+
+failures:
+
+---- approved_creation_is_bound_to_the_current_coordinator_and_person stdout ----
+
+thread 'approved_creation_is_bound_to_the_current_coordinator_and_person' (8330) panicked at crates/hearth-control/tests/fleet_tools.rs:191:10:
+called `Result::unwrap()` on an `Err` value: Elapsed(())
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    approved_creation_is_bound_to_the_current_coordinator_and_person
+
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 50.54s
+
+error: test failed, to rerun pass `-p hearth-control --test fleet_tools`

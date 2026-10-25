@@ -1,0 +1,8 @@
+{
+  "scope": "Projection of native Firecracker stderr from the task-only start-RPC trace; no stdin, stdout or private-file writes were traced. Original trace remains private on host.",
+  "source": "/var/lib/hearth-abx01a16/verification/launch-trace-4958.log",
+  "pid": 5048,
+  "uid": 2000001,
+  "error": "RunWithApi(FailedToBindAndRunHttpServer(IOError(Os { code: 13, kind: PermissionDenied, message: \"Permission denied\" })))",
+  "run_outcome": "Diagnostic aborted with TERM after Mac free space fell to3.7GiB; not a passing smoke."
+}

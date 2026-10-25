@@ -1,0 +1,20 @@
+[
+  {
+    "phase": "red",
+    "ancestor_mode": "0o700",
+    "bind_errno": 13,
+    "expected_errno": 13
+  },
+  {
+    "phase": "green",
+    "ancestor_mode": "0o755",
+    "bind_errno": 0,
+    "expected_errno": 0
+  },
+  {
+    "phase": "restored-red",
+    "ancestor_mode": "0o700",
+    "bind_errno": 13,
+    "expected_errno": 13
+  }
+]

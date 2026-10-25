@@ -1,0 +1,11 @@
+{
+  "source": "/var/lib/hearth-abx01a16/verification/appliance-probe.log",
+  "source_sha256": "49ddff0e141d441b946b34e422de3093b5f06d04e126d4170b27e3d7d5e03211",
+  "source_bytes": 61023,
+  "projection": "appliance-probe.redacted.log",
+  "redacted_source_lines": [
+    339,
+    361
+  ],
+  "reason": "Public build-time X.509 kernel certificate fingerprints matched generic-api-key. Scanner rules unchanged; original retained on host."
+}

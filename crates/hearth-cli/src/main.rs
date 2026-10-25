@@ -6,6 +6,7 @@ mod output;
 
 mod attach;
 mod evals;
+mod fleet;
 mod login;
 mod providers;
 mod routines;
@@ -98,6 +99,18 @@ TASKS (a machine's task graph; a task is ready when nothing it waits on is open)
   task start <team>/<machine> <id> [--mode ask|auto] [--message TEXT] [--attach]
                                         start a thread that holds the task from its first
                                         moment; prints the thread id
+
+FLEETS (disposable workers; Hearth verifies and merges proposals sequentially)
+  fleet list <thread-uuid> [--json]
+  fleet show <fleet-uuid> [--json]
+  fleet create <thread-uuid> --repo /absolute/repo --target refs/heads/main --verify SCRIPT
+               [--parallel 2] [--attempts 2] [--timeout 3600]
+  fleet enqueue <fleet-uuid> <task-number> --paths src/file,other/directory
+  fleet complete <fleet-uuid>          seal a fully integrated fleet against further enqueues
+  fleet cancel <fleet-uuid>            request cancellation; cleanup remains separately observed
+  fleet retain <fleet-uuid> <attempt-uuid> --resource ID --hours N
+               --discard-uncollected-changes
+                                        authorize deletion after 1..168 hours; diagnostic records remain
 
 ROUTINES (scheduled prompts; each firing starts a fresh thread)
   routine list <team>/<machine>
@@ -308,6 +321,7 @@ async fn run(mut args: Vec<String>) -> Result<()> {
         "warfare" => warfare::run(args).await,
         "routine" => routines::routine(args).await,
         "task" => tasks::task(args).await,
+        "fleet" => fleet::fleet(args).await,
         "teammate" => teammates::teammate(args).await,
         "eval" => evals::eval(args).await,
         "inbox" => inbox(args).await,

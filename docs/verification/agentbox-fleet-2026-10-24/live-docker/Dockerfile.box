@@ -1,0 +1,65 @@
+# Qualification-only custom Dockerfile.box for the installed AgentBox 0.33.0.
+# Copy this file over Dockerfile.box in a PRIVATE COPY of the complete shipped
+# runtime/docker context; do not edit the installed package or copy credentials.
+# Official Docker Hub multiarch digests read 2026-10-24; both include linux/arm64.
+FROM node:22-bookworm-slim@sha256:de170b39439eb0e5a3444ad7d60b015614a381e10fecae2e30ec9e735122f38d AS node_runtime
+FROM ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
+
+USER root
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+         bash ca-certificates coreutils findutils git mount passwd procps \
+         python3 rsync tar util-linux libstdc++6 libatomic1 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=node_runtime /usr/local/bin/node /usr/local/bin/node
+
+# The person remains alice:2000. vscode is an alias of that SAME identity for
+# AgentBox's named-user bootstrap and ctl daemon; it is not another principal.
+# Numeric 1000 is ALSO hardcoded in AgentBox 0.33 tar/carry/config paths. Keep
+# that bootstrap identity separate and in the same group. The qualification
+# must use a real Git project; it does not qualify arbitrary non-Git carry.
+RUN groupadd --gid 2000 alice \
+    && groupadd --non-unique --gid 2000 vscode \
+    && useradd --uid 2000 --gid 2000 --create-home --home-dir /home/alice --shell /bin/bash alice \
+    && useradd --non-unique --uid 2000 --gid 2000 --no-create-home --home-dir /home/alice --shell /bin/bash vscode \
+    && if getent passwd 1000 >/dev/null; then \
+         compat="$(getent passwd 1000 | cut -d: -f1)"; usermod --append --groups alice "$compat"; \
+       else useradd --uid 1000 --gid 2000 --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin agentbox-compat; fi \
+    && ln -s /home/alice /home/vscode \
+    && install -d -m 0755 /etc/agentbox /usr/local/share/agentbox \
+    && install -d -o 2000 -g 2000 -m 2770 \
+         /workspace /run/agentbox /var/log/agentbox /var/lib/agentbox \
+         /home/alice/.agentbox-worktrees \
+         /home/alice/.vscode-server/extensions /home/alice/.cursor-server/extensions \
+    && chmod 0700 /home/alice \
+    && test "$(id -u alice)" = 2000 \
+    && test "$(id -u vscode)" = 2000 \
+    && test -x /usr/bin/setpriv \
+    && node --version
+
+# Unmodified supervisor from the EXACT installed 0.33.0 package. No npm install,
+# host home, subscription configuration, SSH key or auth token is copied.
+COPY packages/ctl/dist/bin.cjs /usr/local/bin/agentbox-ctl
+COPY apps/cli/share/agentbox-setup/SKILL.md /usr/local/share/agentbox/setup-guide.md
+COPY apps/cli/share/agentbox-identity/SKILL.md /usr/local/share/agentbox/identity-skill.md
+RUN chmod 0755 /usr/local/bin/agentbox-ctl \
+    && chmod 0644 /usr/local/share/agentbox/*.md \
+    && find / -xdev -type f -perm /6000 -exec chmod a-s '{}' + \
+    && test ! -e /usr/bin/sudo \
+    && test ! -e /usr/bin/docker \
+    && test ! -e /usr/local/bin/docker \
+    && test ! -e /var/run/docker.sock
+
+# No global safe.directory='*' exception. Run the dedicated hub/clone owner as
+# host UID 2000 too, so the shared Git metadata has the admitted person's owner.
+# Hearth ignores global/system Git configuration during its fixed Git views.
+# No inner dockerd/SSH/VNC helpers are installed: provider create logs their
+# absence as best effort. Those features are intentionally outside qualification.
+ENV HOME=/home/alice USER=alice LOGNAME=alice \
+    LANG=C.UTF-8 LC_ALL=C.UTF-8 \
+    PATH=/usr/local/bin:/usr/bin:/bin \
+    AGENTBOX_CREDENTIAL_SYNC=0
+USER alice:alice
+WORKDIR /workspace
+CMD ["sleep", "infinity"]

@@ -1,0 +1,90 @@
+diff --git a/crates/hearth-control/src/config.rs b/crates/hearth-control/src/config.rs
+index 78ddc58..baf3a7d 100644
+--- a/crates/hearth-control/src/config.rs
++++ b/crates/hearth-control/src/config.rs
+@@ -39,6 +39,9 @@ use crate::{Error, Result};
+ #[derive(Clone, Debug, Deserialize)]
+ #[serde(deny_unknown_fields)]
+ pub struct Config {
++    /// Optional disposable execution; project bindings belong to the installation.
++    #[serde(default)]
++    pub fleet: Option<crate::fleet::runtime::FleetConfig>,
+     /// Fixed protocol helper and operator-owned paid data catalog.
+     #[serde(default)]
+     pub payments: Option<crate::commerce::PaymentsConfig>,
+diff --git a/crates/hearth-control/src/db.rs b/crates/hearth-control/src/db.rs
+index a9f3049..bfd4932 100644
+--- a/crates/hearth-control/src/db.rs
++++ b/crates/hearth-control/src/db.rs
+@@ -275,6 +275,16 @@ pub const MIGRATIONS: &[Migration] = &[
+         name: "unprivileged_accounts",
+         sql: include_str!("../migrations/0051_unprivileged_accounts.sql"),
+     },
++    Migration {
++        version: 52,
++        name: "fleet",
++        sql: include_str!("../migrations/0052_fleet.sql"),
++    },
++    Migration {
++        version: 53,
++        name: "diagnostic_retention",
++        sql: include_str!("../migrations/0053_diagnostic_retention.sql"),
++    },
+     Migration {
+         version: 54,
+         name: "ui_profiles",
+diff --git a/crates/hearth-control/src/http.rs b/crates/hearth-control/src/http.rs
+index c640407..06a85ff 100644
+--- a/crates/hearth-control/src/http.rs
++++ b/crates/hearth-control/src/http.rs
+@@ -117,6 +117,7 @@ type ApiResult<T> = Result<T, ApiError>;
+ 
+ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<R, P>>) -> Router {
+     Router::new()
++        .merge(crate::fleet::http::router::<R, P>())
+         .merge(crate::ui_profiles::http::routes::<R, P>())
+         .merge(crate::wallets::http::routes::<R, P>())
+         .merge(crate::commerce::http::routes::<R, P>())
+diff --git a/crates/hearth-control/src/lib.rs b/crates/hearth-control/src/lib.rs
+index 1e99c3d..3de7b82 100644
+--- a/crates/hearth-control/src/lib.rs
++++ b/crates/hearth-control/src/lib.rs
+@@ -33,6 +33,7 @@ pub mod db;
+ pub mod durable;
+ pub mod error;
+ pub mod eval;
++pub mod fleet;
+ pub mod gateway_accounting;
+ pub mod gateway_grants;
+ pub mod gateway_meter;
+diff --git a/web/console/src/pages/ThreadView.tsx b/web/console/src/pages/ThreadView.tsx
+index 32f8a4b..5305af0 100644
+--- a/web/console/src/pages/ThreadView.tsx
++++ b/web/console/src/pages/ThreadView.tsx
+@@ -26,6 +26,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+ import { AgentText } from "../components/AgentText";
+ import { ConversationFind } from "../components/ConversationFind";
+ import { DiffReview } from "../components/DiffReview";
++import { FleetPanel } from "../components/FleetPanel";
+ import { ContextUsage, ThreadProgress } from "../components/ThreadTelemetry";
+ import { providerLabel } from "../components/ProviderField";
+ import { ErrorNote } from "../components/ErrorNote";
+@@ -207,6 +208,7 @@ function Loaded({ t, secondary, draft, onDraft, onCompare }: { t: Thread } & Pan
+     enabled: steer && t.state === "idle" && connected && newest >= t.last_seq && !t.requires_verify_review && !t.requires_workspace_migration,
+     send: text => actions.send.mutateAsync(text) });
+   const [finding, setFinding] = useState(false);
++  const [fleetOpen, setFleetOpen] = useState(false);
+   const [query, setQuery] = useState("");
+   const items = useMemo(() => query.trim() || profile.renderers.tool === "expanded" ? all : fold(all), [all, query, profile.renderers.tool]);
+   const [params, setParams] = useSearchParams();
+@@ -304,6 +306,10 @@ function Loaded({ t, secondary, draft, onDraft, onCompare }: { t: Thread } & Pan
+           canStop={edit && (running || t.state === "waiting_approval")} onStop={() => actions.cancel.mutate()} stopBusy={actions.cancel.isPending} busy={presentation.saving || presentation.storage === "loading"} />
+         {presentation.error && <p role="alert" className="harness-notice">{presentation.error}</p>}
+         {presentation.storage === "local" && <p className="harness-notice small dim">Appearance is local to this browser. Server profile storage is unavailable.</p>}
++        <section aria-label="Fleet controls">
++          <button type="button" className="secondary small" aria-expanded={fleetOpen} onClick={() => setFleetOpen(!fleetOpen)}>Fleet work</button>
++          {fleetOpen && <FleetPanel threadId={t.id} canEdit={steer} />}
++        </section>
+         <div className="harness-approval-dock" role="region" aria-label="Thread approvals">
+           {isNative(t.provider) && (
+             <NativeApprovals

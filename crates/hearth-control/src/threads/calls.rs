@@ -560,31 +560,38 @@ impl Threads {
         cancelled: &mut watch::Receiver<Option<Principal>>,
     ) -> Result<Option<Ending>> {
         let outcome = if spec.machine {
-            match self.reach(thread, call_id, cancelled).await? {
-                Reach::Ready(mut session) => {
-                    let mut outcome = tools::run_machine_tool_with(
-                        &self.inner.tool_setup,
-                        &session.key,
-                        &session.target,
-                        &thread.workdir,
-                        tool,
-                        arguments,
-                        &mut session.flag,
-                    )
-                    .await;
-                    if session.ticket.require_activity().await.is_err() {
-                        outcome.reconciliation_required = true;
-                        outcome.is_error = true;
+            match self.fleet_command(thread.id).await {
+                Ok(Some(bound)) => {
+                    self.run_fleet_machine_tool(bound, thread, tool, arguments, cancelled)
+                        .await
+                }
+                Err(err) => Outcome::uncertain(format!("fleet execution binding refused: {err}")),
+                Ok(None) => match self.reach(thread, call_id, cancelled).await? {
+                    Reach::Ready(mut session) => {
+                        let mut outcome = tools::run_machine_tool_with(
+                            &self.inner.tool_setup,
+                            &session.key,
+                            &session.target,
+                            &thread.workdir,
+                            tool,
+                            arguments,
+                            &mut session.flag,
+                        )
+                        .await;
+                        if session.ticket.require_activity().await.is_err() {
+                            outcome.reconciliation_required = true;
+                            outcome.is_error = true;
+                        }
+                        session.close().await;
+                        outcome
                     }
-                    session.close().await;
-                    outcome
-                }
-                Reach::Unreachable(outcome) => outcome,
-                Reach::AccessLost(why) => {
-                    self.call_result(thread, call_id, tool, "failed", &Outcome::error(&why))
-                        .await?;
-                    return Ok(Some(Ending::AccessLost(why)));
-                }
+                    Reach::Unreachable(outcome) => outcome,
+                    Reach::AccessLost(why) => {
+                        self.call_result(thread, call_id, tool, "failed", &Outcome::error(&why))
+                            .await?;
+                        return Ok(Some(Ending::AccessLost(why)));
+                    }
+                },
             }
         } else if tool == "todo" {
             self.update_progress(thread, call_id, arguments).await?
@@ -646,6 +653,12 @@ impl Threads {
         call: &str,
         cancelled: &watch::Receiver<Option<Principal>>,
     ) -> Result<Reach> {
+        if self.fleet_command(thread.id).await?.is_some() {
+            return Err(Error::Conflict(
+                "fleet worker cannot reach the canonical machine; use its bound execution context"
+                    .into(),
+            ));
+        }
         thread.require_workspace()?;
         {
             let mut client = self.inner.pool.get().await?;
@@ -772,7 +785,12 @@ impl Threads {
         arguments: &Value,
         cancelled: &mut watch::Receiver<Option<Principal>>,
     ) -> Outcome {
-        let result = if tool.starts_with("task_") {
+        let result = if matches!(
+            tool,
+            "fleet_create" | "fleet_enqueue" | "fleet_status" | "fleet_cancel" | "fleet_complete"
+        ) {
+            self.fleet_tool(thread, tool, arguments).await
+        } else if tool.starts_with("task_") {
             self.task_tool(thread, tool, arguments).await
         } else if matches!(
             tool,

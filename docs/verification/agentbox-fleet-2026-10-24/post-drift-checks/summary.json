@@ -1,0 +1,24 @@
+{
+  "red_proof": {
+    "exit": 101,
+    "seconds": 547.504,
+    "proof": "removed fleet_complete dispatch; one test fails at ledger-gate assertion"
+  },
+  "first_green_attempt": {
+    "driver_passed": 7,
+    "tools_passed": 7,
+    "tools_failed": 1,
+    "thread_suite": "not run after Cargo stopped",
+    "failure": "approved_creation_is_bound_to_the_current_coordinator_and_person: existing 10-second idle wait timed out"
+  },
+  "serial_rerun": {
+    "exit": 0,
+    "tools_passed": 8,
+    "tools_seconds": 52.22,
+    "thread_passed": 4,
+    "thread_seconds": 25.3,
+    "timeouts_and_assertions": "unchanged; test-threads1"
+  },
+  "latest_affected_total_passed": 19,
+  "source_mutation_restored": true
+}

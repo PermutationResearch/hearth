@@ -1,0 +1,17 @@
+unpacking 'github:NixOS/nixpkgs/26f4107e47e3ad0ffd0db220469ba83b6f6d96e8?narHash=sha256-OaQwAtPMTjQiY2sT/2/62UbSPhzP/0aDnWzMm/NCiUw%3D' into the Git cache...
+[Unit]
+Description=SSH over vsock
+
+[Socket]
+Accept=true
+ExecStartPost=
+ExecStartPost=/nix/store/jnsrd8c9vfdwv114xnkryg2ng2nsrcn0-systemd-260.5/lib/systemd/systemd-ssh-issue --make-vsock
+ExecStopPre=
+ExecStopPre=/nix/store/jnsrd8c9vfdwv114xnkryg2ng2nsrcn0-systemd-260.5/lib/systemd/systemd-ssh-issue --rm-vsock
+
+ListenStream=
+ListenStream=vsock::22
+
+
+[Install]
+WantedBy=sockets.target

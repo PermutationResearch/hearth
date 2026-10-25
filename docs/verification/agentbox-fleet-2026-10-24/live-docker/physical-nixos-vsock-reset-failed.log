@@ -1,0 +1,22 @@
+== NixOS image from the flake
+imported image nixos (4 GiB, nixos)
+created nix1 (nixos) at 172.30.0.6
+PASS  NixOS hostname is the machine name
+PASS  NixOS accepts its cert
+PASS  NixOS refuses another principal
+PASS  it is NixOS
+PASS  fleet Python/Git tools run as the admitted person
+FAIL  NixOS vsock accepts its cert: expected [nix1], got []
+PASS  NixOS vsock refuses another principal
+FAIL  no failed systemd units: expected [], got [sshd-vsock.socket loaded failed failed SSH over vsock]
+PASS  store registered on first boot
+PASS  root filesystem fills the 4 GiB volume (4056064 KiB)
+PASS  NixOS stop is clean
+PASS  NixOS marker survived stop/start
+cloned nix1 to nix2 at 172.30.0.10
+PASS  NixOS clone hostname
+PASS  NixOS clone inherited data
+deleted nix1
+deleted nix2
+
+SMOKE FAILED: 2 check(s)

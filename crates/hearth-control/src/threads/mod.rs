@@ -59,6 +59,8 @@ mod changes;
 mod compaction;
 mod eval;
 mod evals;
+mod fleet;
+mod fleet_tools;
 mod journal;
 mod loops;
 mod memory_check;
@@ -89,6 +91,8 @@ pub use sessions::{
     NativePermissionOption, NativePermissionReply, NativePermissionRequest, ProviderObservation,
     ProviderSessions, RecordedNativeLaunch, SessionLease, SessionReconciliation, SessionScope,
 };
+
+pub use fleet::{BoundFleetCommand, FleetTools, HomeIntegrationExecutor};
 
 pub use compaction::CompactionEnd;
 pub use eval::Rebuilt;
@@ -504,6 +508,7 @@ struct Inner {
     next_run: std::sync::atomic::AtomicU64,
     access: OnceLock<Weak<dyn MachineAccess>>,
     agent_key: Option<AgentKey>,
+    fleet_tools: Option<Arc<dyn FleetTools>>,
     ssh_override: Option<SshOverride>,
     extras: Vec<Extra>,
     /// Where subagents' git worktrees go (default `$HOME/.hearth/worktrees`).
@@ -608,6 +613,7 @@ impl Threads {
                 next_run: std::sync::atomic::AtomicU64::new(1),
                 access: OnceLock::new(),
                 agent_key: None,
+                fleet_tools: None,
                 ssh_override: None,
                 extras: Vec::new(),
                 worktree_root: None,
@@ -1048,6 +1054,7 @@ impl Threads {
             ],
         )
         .await?;
+        fleet::bind_fleet_insert(&tx, &row).await?;
         if let Some(handover) = &handover {
             successors::copy_memory(&tx, handover.from, row.id).await?;
         }
@@ -2025,6 +2032,12 @@ impl Threads {
         if who.user_id().is_none() {
             return Err(Error::Denied("only people send messages".into()));
         }
+        if self.fleet_command(id).await?.is_some() {
+            return Err(Error::Conflict(
+                "fleet worker continuation requires a new fenced attempt from its coordinator"
+                    .into(),
+            ));
+        }
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
         lock(&tx, id).await?;
@@ -2064,6 +2077,9 @@ impl Threads {
         owner: String,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + '_>> {
         Box::pin(async move {
+            // Recovery and initial launch obey the same disposable binding.
+            // A missing provider cannot turn a fleet worker into home execution.
+            let _ = self.fleet_command(id).await?;
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
             lock_ancestry(&tx, id).await?;

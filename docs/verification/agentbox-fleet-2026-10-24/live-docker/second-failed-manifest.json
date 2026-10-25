@@ -1,0 +1,96 @@
+{
+  "checkpoints": {
+    "finished": {
+      "postgres_and_artifacts_preserved": true,
+      "success": false
+    },
+    "fleet_recorded": {
+      "artifacts": "/var/lib/hearth-abx01a16/artifacts/real-agentbox-ec2eadac-f5a8-4011-bb87-0513bd1f5dd4/artifacts",
+      "coordinator": "92def9e1-3012-453f-940d-041af3313562",
+      "machine": "71448da7-abf1-44bc-9306-fe349ca709da",
+      "person": "cb5d7911-d97a-44ad-9e5d-cc8f6c7ab961",
+      "repository": "/var/lib/hearth-abx01a16/artifacts/real-agentbox-ec2eadac-f5a8-4011-bb87-0513bd1f5dd4/canonical",
+      "run": "5314f2ae-58bb-4c6f-bf70-4a2720a95c6d",
+      "seed": "18bcf8fb4f3a7ce2a424c855adec60afc9f0b497",
+      "tasks": [
+        1,
+        2
+      ]
+    },
+    "postgres_preserved": {
+      "base": "18bcf8fb4f3a7ce2a424c855adec60afc9f0b497",
+      "canonical": "/var/lib/hearth-abx01a16/artifacts/real-agentbox-ec2eadac-f5a8-4011-bb87-0513bd1f5dd4/canonical",
+      "database": "hearth_t_855a077c387140208bab370147a205b4"
+    },
+    "preparing": {},
+    "real_overlap_proved": {
+      "agentbox_resources": [
+        {
+          "attempt": "faf6458f-ef36-4aed-8155-5146beb7476a",
+          "epoch": 1,
+          "id": "b04c9b417",
+          "owner": "hearth-faf6458fef364aed81555146beb7476a-e1"
+        },
+        {
+          "attempt": "48988c7a-4eb2-40b4-9133-e19377b53d24",
+          "epoch": 1,
+          "id": "be4d9dfdf",
+          "owner": "hearth-48988c7a4eb240b49133e19377b53d24-e1"
+        }
+      ],
+      "docker": [
+        {
+          "container_id": "99c135fd9295a3d119e824b561951dd327b4090c662f0c395e105b085cb1d8ee",
+          "daemon_id": "95117c0d-98e0-432c-818d-32ac525abdeb",
+          "present": true,
+          "running": true
+        },
+        {
+          "container_id": "c92da8e30e7812bec2ae181fd5761407d02c8a90f2778a419542f1d53ea79944",
+          "daemon_id": "95117c0d-98e0-432c-818d-32ac525abdeb",
+          "present": true,
+          "running": true
+        }
+      ]
+    },
+    "workers_admitted": {
+      "resources": [
+        {
+          "attempt": "faf6458f-ef36-4aed-8155-5146beb7476a",
+          "epoch": 1,
+          "id": "b04c9b417",
+          "owner": "hearth-faf6458fef364aed81555146beb7476a-e1"
+        },
+        {
+          "attempt": "48988c7a-4eb2-40b4-9133-e19377b53d24",
+          "epoch": 1,
+          "id": "be4d9dfdf",
+          "owner": "hearth-48988c7a4eb240b49133e19377b53d24-e1"
+        }
+      ]
+    }
+  },
+  "configuration": {
+    "cli": "/var/lib/hearth-abx01a16/bin/agentbox",
+    "docker_probe": {
+      "container_name_template": "agentbox-{owner}",
+      "executable": "/var/lib/hearth-abx01a16/tooling/docker/docker",
+      "host": "unix:///var/lib/hearth-abx01a16/run/docker.sock",
+      "wrapper": null
+    },
+    "hub": "http://127.0.0.1:17887/api/v1/",
+    "login": "alice",
+    "operator_home": "/var/lib/hearth-abx01a16/operator",
+    "path": "/var/lib/hearth-abx01a16/qualification.json",
+    "pinned_version": "0.33.0",
+    "project_id": "def95c38527f0217",
+    "provider": "docker",
+    "scope": "real AgentBox Docker lifecycle and IO; World canonical SSH harness; no Firecracker/cloud isolation claim",
+    "seed_head": "18bcf8fb4f3a7ce2a424c855adec60afc9f0b497",
+    "staging_dir": "/var/lib/hearth-abx01a16/staging",
+    "uid": 2000,
+    "worker_workdir": "/workspace"
+  },
+  "stage": "finished",
+  "status": "failed"
+}

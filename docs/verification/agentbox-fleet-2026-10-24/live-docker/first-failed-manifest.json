@@ -1,0 +1,50 @@
+{
+  "checkpoints": {
+    "finished": {
+      "postgres_and_artifacts_preserved": true,
+      "success": false
+    },
+    "fleet_recorded": {
+      "artifacts": "/var/lib/hearth-abx01a16/artifacts/real-agentbox-a6182a90-069f-4d55-a244-d1bc418e56f7/artifacts",
+      "coordinator": "021367ec-f1fb-43ca-8e60-7658da8b9c24",
+      "machine": "37792f7d-10c2-492e-8c0e-40036298d8db",
+      "person": "9f069711-ba8a-4e4a-a45e-91316987867f",
+      "repository": "/var/lib/hearth-abx01a16/artifacts/real-agentbox-a6182a90-069f-4d55-a244-d1bc418e56f7/canonical",
+      "run": "e4d49aa5-f3f6-4812-bc60-56a2596167e5",
+      "seed": "18bcf8fb4f3a7ce2a424c855adec60afc9f0b497",
+      "tasks": [
+        1,
+        2
+      ]
+    },
+    "postgres_preserved": {
+      "base": "18bcf8fb4f3a7ce2a424c855adec60afc9f0b497",
+      "canonical": "/var/lib/hearth-abx01a16/artifacts/real-agentbox-a6182a90-069f-4d55-a244-d1bc418e56f7/canonical",
+      "database": "hearth_t_f6ab2f0accb54bbe9fb105e2a9b18e98"
+    },
+    "preparing": {}
+  },
+  "configuration": {
+    "cli": "/var/lib/hearth-abx01a16/bin/agentbox",
+    "docker_probe": {
+      "container_name_template": "agentbox-{owner}",
+      "executable": "/var/lib/hearth-abx01a16/tooling/docker/docker",
+      "host": "unix:///var/lib/hearth-abx01a16/run/docker.sock",
+      "wrapper": null
+    },
+    "hub": "http://127.0.0.1:17887/api/v1/",
+    "login": "alice",
+    "operator_home": "/var/lib/hearth-abx01a16/operator",
+    "path": "/var/lib/hearth-abx01a16/qualification.json",
+    "pinned_version": "0.33.0",
+    "project_id": "def95c38527f0217",
+    "provider": "docker",
+    "scope": "real AgentBox Docker lifecycle and IO; World canonical SSH harness; no Firecracker/cloud isolation claim",
+    "seed_head": "18bcf8fb4f3a7ce2a424c855adec60afc9f0b497",
+    "staging_dir": "/var/lib/hearth-abx01a16/staging",
+    "uid": 2000,
+    "worker_workdir": "/workspace"
+  },
+  "stage": "finished",
+  "status": "failed"
+}

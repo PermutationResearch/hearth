@@ -1,0 +1,12 @@
+{
+  "status": "not_qualified_no_cutover",
+  "source": "/Users/cno/.lima/fcnest/disk",
+  "source_size": 21474836480,
+  "source_dev": 16777233,
+  "source_inode": 449378960,
+  "source_mtime_ns": 1792890915335539792,
+  "candidate": "/Volumes/HearthVM/abx-01a16eaa/fcnest-storage/disk.cold.candidate",
+  "source_unchanged_by_operation": true,
+  "error_type": "AssertionError",
+  "reason": "VM restarted during copy; candidate is not qualified"
+}

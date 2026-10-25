@@ -11,7 +11,7 @@ use crate::sshexec::quote;
 use crate::tasks::{self, Actor, NewTask, Scope};
 
 /// How deep subagents nest: a thread, its subagents, theirs.
-const MAX_DEPTH: i32 = 2;
+pub(super) const MAX_DEPTH: i32 = 2;
 /// Subagents of one thread running at once.
 const MAX_RUNNING: i64 = 4;
 const MAX_WAIT: Duration = Duration::from_secs(600);
@@ -224,6 +224,11 @@ impl Threads {
         args: &Value,
         cancelled: &mut watch::Receiver<Option<Principal>>,
     ) -> Result<Outcome> {
+        if self.fleet_command(parent.id).await?.is_some() {
+            return Ok(Outcome::error(
+                "fleet workers cannot spawn nested agents; return follow-up work to the coordinator",
+            ));
+        }
         let task = args["task"].as_str().unwrap_or("").to_owned();
         check_message(&task)?;
         if parent.depth + 1 > MAX_DEPTH {

@@ -150,7 +150,11 @@ pub(super) fn execute(
         "var",
         "var/tmp",
     ] {
-        fs::create_dir(root.join(path))?;
+        // The helper must traverse mount targets after dropping privileges,
+        // including with a private caller umask. The outer workspace stays 0700.
+        let directory = root.join(path);
+        fs::create_dir(&directory)?;
+        fs::set_permissions(&directory, fs::Permissions::from_mode(0o755))?;
     }
     let request_file = workspace.join("request.json");
     let mut file = OpenOptions::new()

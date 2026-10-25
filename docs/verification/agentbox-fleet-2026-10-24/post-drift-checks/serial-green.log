@@ -1,0 +1,25 @@
+    Finished `release` profile [optimized] target(s) in 12.71s
+     Running tests/fleet_tools.rs (/home/cno.guest/hearth-target/release/deps/fleet_tools-e6d48fdea553de3a)
+
+running 8 tests
+test a_coordinator_cannot_cancel_another_threads_fleet ... ok
+test a_recorded_worker_cannot_recursively_create_a_fleet ... ok
+test approved_creation_is_bound_to_the_current_coordinator_and_person ... ok
+test complete_tool_reaches_the_ledger_and_refuses_an_empty_fleet ... ok
+test coordinator_creation_and_enqueue_require_spend_approval_and_never_replay ... ok
+test create_waits_in_auto_and_refuses_an_unconfigured_backend_after_approval ... ok
+test fleet_status_is_safe_read_and_cancel_retains_change_approval ... ok
+test status_reads_this_coordinators_fleets_without_a_configured_backend ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 52.22s
+
+     Running tests/thread_fleet.rs (/home/cno.guest/hearth-target/release/deps/thread_fleet-3a31f24e85569a7f)
+
+running 4 tests
+test a_bound_worker_cannot_spawn_nested_agents ... ok
+test an_expired_worker_binding_never_falls_back_to_the_home_machine ... ok
+test authority_lost_during_a_machine_call_stops_before_another_model_request ... ok
+test worker_reads_use_disposable_transport_and_skip_canonical_snapshots ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 25.30s
+

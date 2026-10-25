@@ -1,0 +1,2 @@
+== image
+hearth-host: filesystem appliance requires reserved numeric UID/GID >= 65536

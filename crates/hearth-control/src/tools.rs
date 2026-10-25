@@ -19,11 +19,14 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 
-use crate::sshexec::{AgentKey, Output, SshTarget, group_script, marked_group_script, quote};
+use crate::sshexec::{Output, SshTarget, group_script, marked_group_script, quote};
 
 mod dap;
+mod executor;
+mod fleet;
 mod lsp;
 
+pub use executor::MachineCommand;
 pub use lsp::apply_edits;
 
 /// Run a Python helper on the machine (sent on stdin to `python3 -`, with
@@ -32,7 +35,7 @@ pub use lsp::apply_edits;
 /// call (language servers, debug adapters).
 #[allow(clippy::too_many_arguments)]
 async fn run_helper(
-    key: &AgentKey,
+    key: &dyn MachineCommand,
     target: &SshTarget,
     workdir: &str,
     source: &str,
@@ -357,7 +360,7 @@ pub fn skill_spec() -> Spec {
 }
 
 pub fn builtin() -> Vec<Spec> {
-    vec![
+    let mut specs = vec![
         Spec {
             name: "bash",
             description: "Run a shell command on the machine, in the thread's working directory, and get its exit status and output. Output beyond 30,000 characters is cut in the middle. Commands time out after timeout_secs (default 120, at most 1800); A timeout attempts to stop the remote process group and ends the turn for reconciliation; escaped descendants are not certified absent.",
@@ -793,7 +796,9 @@ pub fn builtin() -> Vec<Spec> {
             machine: false,
             replay: Replay::Never,
         },
-    ]
+    ];
+    specs.extend(fleet::specs());
+    specs
 }
 
 pub fn definitions(specs: &[Spec]) -> Vec<ToolDefinition> {
@@ -867,7 +872,7 @@ pub fn changes(spec: &Spec, arguments: &Value) -> bool {
 
 /// Run a machine tool. `workdir` is the thread's working directory.
 pub async fn run_machine_tool(
-    key: &AgentKey,
+    key: &dyn MachineCommand,
     target: &SshTarget,
     workdir: &str,
     name: &str,
@@ -889,7 +894,7 @@ pub async fn run_machine_tool(
 /// [`run_machine_tool`] with the operator's [`ToolSetup`].
 pub async fn run_machine_tool_with(
     setup: &ToolSetup,
-    key: &AgentKey,
+    key: &dyn MachineCommand,
     target: &SshTarget,
     workdir: &str,
     name: &str,
@@ -915,7 +920,7 @@ fn text_arg<'a>(args: &'a Value, name: &str) -> Result<&'a str, Outcome> {
 }
 
 async fn bash(
-    key: &AgentKey,
+    key: &dyn MachineCommand,
     target: &SshTarget,
     workdir: &str,
     args: &Value,
@@ -1000,7 +1005,7 @@ const LISTING_TIMEOUT_SECS: u64 = 30;
 /// times were set back (`cp -p`, `tar x`), deletions, and writes by processes
 /// still running after the call.
 async fn command_changes(
-    key: &AgentKey,
+    key: &dyn MachineCommand,
     target: &SshTarget,
     workdir: &str,
     marker: &str,
@@ -1110,7 +1115,7 @@ fn describe(output: &Output, _timeout: u64) -> String {
 }
 
 async fn read_raw(
-    key: &AgentKey,
+    key: &dyn MachineCommand,
     target: &SshTarget,
     workdir: &str,
     path: &str,
@@ -1154,7 +1159,7 @@ async fn read_raw(
 }
 
 async fn read_file(
-    key: &AgentKey,
+    key: &dyn MachineCommand,
     target: &SshTarget,
     workdir: &str,
     args: &Value,
@@ -1174,7 +1179,7 @@ async fn read_file(
 }
 
 async fn write_raw(
-    key: &AgentKey,
+    key: &dyn MachineCommand,
     target: &SshTarget,
     workdir: &str,
     path: &str,
@@ -1281,7 +1286,7 @@ async fn write_raw(
 }
 
 async fn write_file(
-    key: &AgentKey,
+    key: &dyn MachineCommand,
     target: &SshTarget,
     workdir: &str,
     args: &Value,
@@ -1311,7 +1316,7 @@ async fn write_file(
 }
 
 async fn edit_file(
-    key: &AgentKey,
+    key: &dyn MachineCommand,
     target: &SshTarget,
     workdir: &str,
     args: &Value,

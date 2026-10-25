@@ -33,6 +33,7 @@ pub mod db;
 pub mod durable;
 pub mod error;
 pub mod eval;
+pub mod fleet;
 pub mod gateway_accounting;
 pub mod gateway_grants;
 pub mod gateway_meter;

@@ -123,6 +123,7 @@ pub async fn ready(client: &impl GenericClient, scope: Scope, thread: Uuid) -> R
             "SELECT t.id, t.title, t.parent_id, t.claimed_by
                FROM machine_tasks t LEFT JOIN threads c ON c.id = t.claimed_by
               WHERE t.machine_id = $1 AND t.status = 'open'
+                AND NOT EXISTS (SELECT 1 FROM fleet_items f WHERE f.task_id=t.id AND f.state NOT IN ('cancelled','failed','integrated'))
                 AND NOT EXISTS (SELECT 1 FROM task_links l JOIN machine_tasks b ON b.id = l.blocked_by
                                  WHERE l.task_id = t.id AND b.status = 'open')
                 AND (t.claimed_by IS NULL OR t.claimed_by = $2 OR NOT (c.state = ANY($3)))
@@ -146,6 +147,9 @@ pub async fn ready(client: &impl GenericClient, scope: Scope, thread: Uuid) -> R
 /// working holds it, or while a blocker is open.
 pub async fn claim(tx: &impl GenericClient, scope: Scope, thread: Uuid, id: i64) -> Result<()> {
     let task = locked(tx, scope, id).await?;
+    if fleet_managed(tx, id).await? {
+        return Err(Error::Conflict("fleet coordinator owns this task".into()));
+    }
     if task.status != "open" {
         return Err(Error::Conflict(format!("task #{id} is {}", task.status)));
     }
@@ -201,6 +205,11 @@ pub async fn close(
         ));
     }
     let task = locked(tx, scope, id).await?;
+    if fleet_managed(tx, id).await? {
+        return Err(Error::Conflict(
+            "fleet task closes only after verified publication".into(),
+        ));
+    }
     if task.status != "open" {
         return Err(Error::Conflict(format!(
             "task #{id} is already {}",
@@ -483,7 +492,8 @@ const TASK_SELECT: &str =
         (SELECT coalesce(array_agg(l.blocked_by ORDER BY l.blocked_by), '{}')
            FROM task_links l JOIN machine_tasks b ON b.id = l.blocked_by
           WHERE l.task_id = t.id AND b.status = 'open'),
-        t.machine_id
+        t.machine_id,
+        (SELECT jsonb_build_object('run',f.run_id,'coordinator',r.coordinator,'state',f.state,'attempt',f.active_attempt) FROM fleet_items f JOIN fleet_runs r ON r.id=f.run_id WHERE f.task_id=t.id AND f.state NOT IN ('cancelled','failed') ORDER BY f.created_at DESC LIMIT 1)
    FROM machine_tasks t LEFT JOIN threads c ON c.id = t.claimed_by";
 
 fn task_json(r: &tokio_postgres::Row) -> Value {
@@ -491,9 +501,12 @@ fn task_json(r: &tokio_postgres::Row) -> Value {
     let open_blockers: Vec<i64> = r.get(10);
     let status: String = r.get(4);
     let claimed_by: Option<Uuid> = r.get(5);
-    let stale = claimant_state
-        .as_deref()
-        .is_some_and(|s| !LIVE.contains(&s));
+    let fleet: Option<Value> = r.get(12);
+    let managed = fleet.as_ref().is_some_and(|f| f["state"] != "integrated");
+    let stale = fleet.as_ref().is_some_and(|f| f["state"] == "uncertain")
+        || claimant_state
+            .as_deref()
+            .is_some_and(|s| !LIVE.contains(&s));
     json!({
         "id": r.get::<_, i64>(0),
         "machine_id": r.get::<_, Uuid>(11),
@@ -502,8 +515,9 @@ fn task_json(r: &tokio_postgres::Row) -> Value {
         "parent": r.get::<_, Option<i64>>(3),
         "claimed_by": claimed_by,
         "claim_stale": stale,
-        "ready": status == "open" && open_blockers.is_empty(),
-        "state": state(&status, claimed_by.is_some(), stale, !open_blockers.is_empty()),
+        "ready": status == "open" && open_blockers.is_empty() && !managed,
+        "fleet": fleet,
+        "state": state(&status, managed || claimed_by.is_some(), stale, !open_blockers.is_empty()),
         "status": status,
         "open_blockers": open_blockers,
         "note": r.get::<_, Option<String>>(7),
@@ -689,4 +703,8 @@ mod tests {
         assert_eq!(state("done", true, false, false), "done");
         assert_eq!(state("dropped", false, false, true), "dropped");
     }
+}
+
+async fn fleet_managed(client: &impl GenericClient, id: i64) -> Result<bool> {
+    Ok(client.query_one("SELECT EXISTS(SELECT 1 FROM fleet_items WHERE task_id=$1 AND state NOT IN ('cancelled','failed','integrated'))", &[&id]).await?.get(0))
 }

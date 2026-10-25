@@ -70,6 +70,16 @@ impl<S: Sys> Host<S> {
             .map_err(|_| Error::msg("jailed machine state root must be absolute"))?;
         let api_dir = root.join(relative).parent().unwrap().to_path_buf();
         fs::create_dir_all(&api_dir)?;
+        // A private caller umask must not block the jailed UID from reaching
+        // its API directory. Keep traversal changes inside the empty chroot;
+        // the jail entry and the API leaf retain their existing access policy.
+        for parent in api_dir
+            .ancestors()
+            .skip(1)
+            .take_while(|path| path.starts_with(&root))
+        {
+            fs::set_permissions(parent, fs::Permissions::from_mode(0o755))?;
+        }
         self.sys.chown(&api_dir, uid, gid)?;
         File::open(&root)?.sync_all()?;
         File::open(&entry)?.sync_all()?;

@@ -1,0 +1,31 @@
+Preparing store paths for image...
+Creating an EXT4 image of 2337193984 bytes (numInodes=123661, numDataBlocks=323282)
+mke2fs 1.47.4 (6-Mar-2025)
+Discarding device blocks:      0/570624             done                            
+Creating filesystem with 570624 4k blocks and 142848 inodes
+Filesystem UUID: 44444444-4444-4444-8888-888888888888
+Superblock backups stored on blocks: 
+	32768, 98304, 163840, 229376, 294912
+
+Allocating group tables:  0/18     done                            
+Writing inode tables:  0/18     done                            
+Creating journal (16384 blocks): done
+Copying files into the device: done
+Writing superblocks and filesystem accounting information:  0/18     done
+
+e2fsck 1.47.4 (6-Mar-2025)
+Pass 1: Checking inodes, blocks, and sizes
+Pass 2: Checking directory structure
+Pass 3: Checking directory connectivity
+Pass 4: Checking reference counts
+Pass 5: Checking group summary information
+nixos: 123672/142848 files (0.1% non-contiguous), 369418/570624 blocks
+resize2fs 1.47.4 (6-Mar-2025)
+Resizing the filesystem on /nix/store/z1dr8cxiky934d0cp5di5afdnb645ssn-ext4-fs.img to 502350 (4k) blocks.
+The filesystem on /nix/store/z1dr8cxiky934d0cp5di5afdnb645ssn-ext4-fs.img is now 502350 (4k) blocks long.
+
+dumpe2fs 1.47.4 (6-Mar-2025)
+resize2fs 1.47.4 (6-Mar-2025)
+Resizing the filesystem on /nix/store/z1dr8cxiky934d0cp5di5afdnb645ssn-ext4-fs.img to 506446 (4k) blocks.
+The filesystem on /nix/store/z1dr8cxiky934d0cp5di5afdnb645ssn-ext4-fs.img is now 506446 (4k) blocks long.
+

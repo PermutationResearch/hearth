@@ -103,13 +103,17 @@
   systemd.sockets.sshd-vsock = {
     description = "SSH over vsock";
     wantedBy = [ "sockets.target" ];
-    listenStreams = [ "vsock::22" ];
+    # systemd-ssh-generator may already provide this socket. Reset inherited
+    # listeners before adding ours so the same address is not bound twice.
+    listenStreams = [ "" "vsock::22" ];
     socketConfig.Accept = true;
   };
   systemd.services."sshd-vsock@" = {
     description = "SSH over vsock (one connection)";
     serviceConfig = {
-      ExecStart = "-${config.services.openssh.package}/bin/sshd -i -f /etc/ssh/sshd_config";
+      # Replace the generated template's command rather than appending a
+      # second ExecStart, which systemd rejects for a per-connection service.
+      ExecStart = [ "" "-${config.services.openssh.package}/bin/sshd -i -f /etc/ssh/sshd_config" ];
       StandardInput = "socket";
       StandardError = "journal";
     };
@@ -124,7 +128,8 @@
 
   # A development machine: the agent's worktrees and its changes snapshots
   # need git (docs/plans/slice-threads.md T-D7, T-D14).
-  environment.systemPackages = [ pkgs.git pkgs.bash pkgs.coreutils pkgs.util-linux ];
+  # Fleet artifact receipts and Git quarantine validation require Python.
+  environment.systemPackages = [ pkgs.git pkgs.bash pkgs.coreutils pkgs.util-linux pkgs.python3 ];
 
   nix.settings.experimental-features = [
     "nix-command"

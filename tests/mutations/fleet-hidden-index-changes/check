@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Run mutation replay in an owned Linux checkout in the build VM, not on macOS.
+if [ "$(uname -s)" != Linux ]; then
+  printf '%s\n' 'Run this proof inside an owned Linux build-VM checkout with PostgreSQL.' >&2
+  exit 2
+fi
+: "${HEARTH_TEST_DATABASE_URL:?set the build VM test PostgreSQL connection}"
+export CARGO_INCREMENTAL=0
+cargo test --release --locked --offline -j1 --config profile.release.package.hearth-control.opt-level=0 -p hearth-control --test fleet_integration verification_cannot_hide_changed_tracked_bytes -- --test-threads=1

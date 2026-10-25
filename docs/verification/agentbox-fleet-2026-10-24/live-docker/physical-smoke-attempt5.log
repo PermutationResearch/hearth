@@ -1,0 +1,5 @@
+== image
+imported image ubuntu (2 GiB, ubuntu)
+== create, start, write
+created alpha (ubuntu) at 172.30.0.6
+unqualified account start: {"error":"machine alpha did not come up (172.30.0.6:22 did not accept connections within 90s); jailed serial capture is disabled, so boot stdout/stderr diagnostics are unavailable","ok":false}

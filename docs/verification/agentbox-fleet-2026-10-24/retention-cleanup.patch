@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/fleet/cleanup.rs
++++ b/crates/hearth-control/src/fleet/cleanup.rs
+@@ -36,7 +36,7 @@
+             )
+             .await?;
+         let has_receipt: bool = row.get(2);
+-        let retained = self.store.due_retention(&env.attempt).await?;
++        let retained = None::<super::retention::RetainedDiagnostic>;
+         if env.state == "stopped" && env.joined && !has_receipt && retained.is_none() {
+             guard.commit().await?;
+             return Ok(());

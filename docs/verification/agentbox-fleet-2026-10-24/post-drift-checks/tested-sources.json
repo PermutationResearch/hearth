@@ -1,0 +1,11 @@
+{
+  "files": {
+    "crates/hearth-control/src/fleet/worker.rs": "20d0158eea0dd5bb047270b76ff31ffcd9c20f1b15c69d9c287329a8b4770946",
+    "crates/hearth-control/src/threads/calls.rs": "83c724f4e718b3d2c1f166b4ab887bd10761cdfa734059b0467d01a11734a33f",
+    "crates/hearth-control/tests/fleet_tools.rs": "eb3bebe7240ad89a2e5a522282b219ae53db0abee7c4df34cc27c3ea5d095ab9"
+  },
+  "linux_matches_mac": true,
+  "review_revision": "96634453121474995b39aaeba02ce9e2e0688229",
+  "dirty_worktree_included": true,
+  "unrelated_redaction_cli": "preserved on Mac; excluded from task VM test source"
+}

@@ -39,6 +39,9 @@ use crate::{Error, Result};
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    /// Optional disposable execution; project bindings belong to the installation.
+    #[serde(default)]
+    pub fleet: Option<crate::fleet::runtime::FleetConfig>,
     /// Fixed protocol helper and operator-owned paid data catalog.
     #[serde(default)]
     pub payments: Option<crate::commerce::PaymentsConfig>,

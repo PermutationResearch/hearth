@@ -26,6 +26,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { AgentText } from "../components/AgentText";
 import { ConversationFind } from "../components/ConversationFind";
 import { DiffReview } from "../components/DiffReview";
+import { FleetPanel } from "../components/FleetPanel";
 import { ContextUsage, ThreadProgress } from "../components/ThreadTelemetry";
 import { providerLabel } from "../components/ProviderField";
 import { ErrorNote } from "../components/ErrorNote";
@@ -207,6 +208,7 @@ function Loaded({ t, secondary, draft, onDraft, onCompare }: { t: Thread } & Pan
     enabled: steer && t.state === "idle" && connected && newest >= t.last_seq && !t.requires_verify_review && !t.requires_workspace_migration,
     send: text => actions.send.mutateAsync(text) });
   const [finding, setFinding] = useState(false);
+  const [fleetOpen, setFleetOpen] = useState(false);
   const [query, setQuery] = useState("");
   const items = useMemo(() => query.trim() || profile.renderers.tool === "expanded" ? all : fold(all), [all, query, profile.renderers.tool]);
   const [params, setParams] = useSearchParams();
@@ -304,6 +306,10 @@ function Loaded({ t, secondary, draft, onDraft, onCompare }: { t: Thread } & Pan
           canStop={edit && (running || t.state === "waiting_approval")} onStop={() => actions.cancel.mutate()} stopBusy={actions.cancel.isPending} busy={presentation.saving || presentation.storage === "loading"} />
         {presentation.error && <p role="alert" className="harness-notice">{presentation.error}</p>}
         {presentation.storage === "local" && <p className="harness-notice small dim">Appearance is local to this browser. Server profile storage is unavailable.</p>}
+        <section aria-label="Fleet controls">
+          <button type="button" className="secondary small" aria-expanded={fleetOpen} onClick={() => setFleetOpen(!fleetOpen)}>Fleet work</button>
+          {fleetOpen && <FleetPanel threadId={t.id} canEdit={steer} />}
+        </section>
         <div className="harness-approval-dock" role="region" aria-label="Thread approvals">
           {isNative(t.provider) && (
             <NativeApprovals

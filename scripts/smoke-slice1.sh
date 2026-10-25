@@ -222,10 +222,20 @@ CERTS=$(mktemp -d)
 ssh-keygen -q -t ed25519 -N '' -C hearth-smoke-ca -f "$CERTS/ca"
 mkcert() { # mkcert <keyname> <principal>
   ssh-keygen -q -t ed25519 -N '' -f "$CERTS/$1"
+  printf '%s\n' "$2" > "$CERTS/$1.principal"
   ssh-keygen -q -s "$CERTS/ca" -I "$1" -n "$2" -V -1m:+4m "$CERTS/$1.pub"
 }
-cert_ssh() { # cert_ssh <machine> <keyname> <command>
-  ssh -i "$CERTS/$2" -o CertificateFile="$CERTS/$2-cert.pub" -o IdentitiesOnly=yes \
+cert_ssh() { # cert_ssh <machine> <keyname> <command> [vsock]
+  local -a transport_options=()
+  if [ "${4:-tcp}" = vsock ]; then
+    local proxy
+    printf -v proxy '%q ' "$HH" machine connect "$1" 22
+    transport_options=(-o "ProxyCommand=$proxy")
+  fi
+  # Image import and appliance work can outlast an earlier certificate. Each
+  # probe gets the same short validity and the key's original principal.
+  ssh-keygen -q -s "$CERTS/ca" -I "$2" -n "$(cat "$CERTS/$2.principal")" -V -1m:+4m "$CERTS/$2.pub"
+  ssh "${transport_options[@]}" -i "$CERTS/$2" -o CertificateFile="$CERTS/$2-cert.pub" -o IdentitiesOnly=yes \
     -o UserKnownHostsFile="$HEARTH_ROOT/machines/$1/known_hosts" -o StrictHostKeyChecking=yes \
     -o BatchMode=yes -o ConnectTimeout=5 -o LogLevel=ERROR "alice@$(field "$1" .guest_ip)" "$3" 2>/dev/null
 }
@@ -310,7 +320,14 @@ if [ -n "$NIX_KERNEL$NIX_EXT4" ]; then
   expect "NixOS accepts its cert" nix1 "$(cert_ssh nix1 for-nix1 'cat /proc/sys/kernel/hostname')"
   expect "NixOS refuses another principal" refused "$(cert_ssh nix1 for-other true && echo accepted || echo refused)"
   expect "it is NixOS" yes "$(on nix1 'test -e /etc/NIXOS && nixos-version >/dev/null && echo yes')"
-  expect "no failed systemd units" 0 "$(on nix1 'systemctl --failed --no-legend --plain | wc -l')"
+  expect "fleet Python/Git tools run as the admitted person" ok "$(on nix1 python3 -c 'import os, pwd, subprocess; assert os.getuid() == 2000 and pwd.getpwuid(os.getuid()).pw_name == "alice"; subprocess.run(["git", "--version"], check=True, stdout=subprocess.DEVNULL); print("ok")')"
+  expect "NixOS vsock accepts its cert" nix1 "$(cert_ssh nix1 for-nix1 'cat /proc/sys/kernel/hostname' vsock)"
+  expect "NixOS vsock refuses another principal" refused "$(cert_ssh nix1 for-other true vsock && echo accepted || echo refused)"
+  failed_units=$(on nix1 'systemctl --failed --no-legend --plain')
+  expect "no failed systemd units" "" "$failed_units"
+  if [ -n "$failed_units" ]; then
+    on nix1 'systemctl show sshd-vsock.socket sshd-vsock@diagnostic.service -p LoadState -p LoadError -p FragmentPath -p DropInPaths -p Listen -p Result; systemctl cat sshd-vsock.socket sshd-vsock@.service' || true
+  fi
   expect "store registered on first boot" ok "$(on nix1 'nix-store --verify-path /run/current-system >/dev/null 2>&1 && echo ok')"
   root_kib=$(on nix1 "df -k --output=size / | tail -1 | tr -d ' '")
   [ "$root_kib" -gt 3800000 ] && pass "root filesystem fills the 4 GiB volume (${root_kib} KiB)" || fail "root filesystem ${root_kib} KiB"

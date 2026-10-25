@@ -117,6 +117,7 @@ type ApiResult<T> = Result<T, ApiError>;
 
 pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<R, P>>) -> Router {
     Router::new()
+        .merge(crate::fleet::http::router::<R, P>())
         .merge(crate::ui_profiles::http::routes::<R, P>())
         .merge(crate::wallets::http::routes::<R, P>())
         .merge(crate::commerce::http::routes::<R, P>())

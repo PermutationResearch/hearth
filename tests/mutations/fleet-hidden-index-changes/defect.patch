@@ -1,0 +1,18 @@
+--- a/crates/hearth-control/src/fleet/integration_scripts.rs
++++ b/crates/hearth-control/src/fleet/integration_scripts.rs
+@@ -132,14 +132,7 @@
+ }
+ cg() { candidate_index_git "$candidate_meta/index" "$@"; }
+ candidate_worktree_clean() {
+-  # Never inherit assume-unchanged, skip-worktree or cached stat information
+-  # from the mutable candidate index. Rebuild on every integrity check so a
+-  # preceding diff cannot leave trusted stat data for a later verification.
+-  local integrity_index
+-  integrity_index=$(mktemp "$candidate_view/integrity-index.XXXXXX")
+-  rm -f -- "$integrity_index"
+-  candidate_index_git "$integrity_index" read-tree "$COMMIT"
+-  candidate_index_git "$integrity_index" diff --quiet --no-ext-diff --no-textconv "$COMMIT" --
++  cg diff --quiet --no-ext-diff --no-textconv "$COMMIT" --
+ }
+ "#;
+ 

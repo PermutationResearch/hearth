@@ -276,6 +276,16 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../migrations/0051_unprivileged_accounts.sql"),
     },
     Migration {
+        version: 52,
+        name: "fleet",
+        sql: include_str!("../migrations/0052_fleet.sql"),
+    },
+    Migration {
+        version: 53,
+        name: "diagnostic_retention",
+        sql: include_str!("../migrations/0053_diagnostic_retention.sql"),
+    },
+    Migration {
         version: 54,
         name: "ui_profiles",
         sql: include_str!("../migrations/0054_ui_profiles.sql"),

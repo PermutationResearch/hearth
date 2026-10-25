@@ -23,8 +23,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
+use super::MachineCommand;
 use super::{FileChange, Outcome, ToolSetup, read_raw, sha256_hex, text_arg, write_raw};
-use crate::sshexec::{AgentKey, SshTarget};
+use crate::sshexec::SshTarget;
 
 const HELPER: &str = include_str!("lsp_helper.py");
 /// How long one server may take, start to answer (a server that indexes a
@@ -57,7 +58,7 @@ struct FileEdits {
 /// Ask the configured server; the helper's one JSON line, or the outcome
 /// to return instead.
 async fn ask(
-    key: &AgentKey,
+    key: &dyn MachineCommand,
     target: &SshTarget,
     workdir: &str,
     setup: &ToolSetup,
@@ -118,7 +119,7 @@ fn place_args(args: &Value) -> Result<(String, u64, String), Outcome> {
 
 /// `lsp_find`: the definition or references of the symbol at `path:line`.
 pub(super) async fn find(
-    key: &AgentKey,
+    key: &dyn MachineCommand,
     target: &SshTarget,
     workdir: &str,
     setup: &ToolSetup,
@@ -179,7 +180,7 @@ pub fn apply_edits(content: &[u8], edits: &[(usize, usize, String)]) -> Result<V
 /// `lsp_rename`: rename the symbol at `path:line` to `new_name` in every
 /// file the server names, all or nothing (see the module documentation).
 pub(super) async fn rename(
-    key: &AgentKey,
+    key: &dyn MachineCommand,
     target: &SshTarget,
     workdir: &str,
     setup: &ToolSetup,
@@ -271,7 +272,7 @@ pub(super) async fn rename(
 /// first, each only if it still holds what the rename wrote. The rollback
 /// runs to the end even if the call was cancelled.
 async fn roll_back(
-    key: &AgentKey,
+    key: &dyn MachineCommand,
     target: &SshTarget,
     workdir: &str,
     failed: &str,

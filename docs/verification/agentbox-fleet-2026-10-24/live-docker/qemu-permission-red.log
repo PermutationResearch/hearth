@@ -1,0 +1,7 @@
+Running as unit: hearth-abx01a16-qemu-red.service
+qemu-system-aarch64.real: -version: Could not open '/etc/qemu/qemu.conf': Permission denied
+          Finished with result: exit-code
+Main processes terminated with: code=exited, status=1/FAILURE
+               Service runtime: 69ms
+             CPU time consumed: 56ms
+                   Memory peak: 10M (swap: 0B)

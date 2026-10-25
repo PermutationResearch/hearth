@@ -270,6 +270,7 @@ export interface ToolCall {
 export type TaskState = "ready" | "claimed" | "stale" | "blocked" | "done" | "dropped";
 
 export interface Task {
+  fleet?: { run: string; coordinator: string; state: string; attempt: string | null } | null;
   id: number;
   machine_id: string;
   /** The machine's name, in a team's list (TS-D6). */

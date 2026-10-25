@@ -1,0 +1,8 @@
+Running as unit: hearth-abx01a16-qemu-green.service
+QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.2)
+Copyright (c) 2003-2025 Fabrice Bellard and the QEMU Project developers
+          Finished with result: success
+Main processes terminated with: code=exited, status=0/SUCCESS
+               Service runtime: 30ms
+             CPU time consumed: 28ms
+                   Memory peak: 8.8M (swap: 0B)

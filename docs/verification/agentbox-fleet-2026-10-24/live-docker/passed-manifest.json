@@ -1,0 +1,149 @@
+{
+  "checkpoints": {
+    "finished": {
+      "postgres_and_artifacts_preserved": true,
+      "success": true
+    },
+    "fleet_recorded": {
+      "artifacts": "/var/lib/hearth-abx01a16/artifacts/real-agentbox-1a8902c4-11fd-46ea-bab8-bebc9105a665/artifacts",
+      "coordinator": "1a4f609a-0388-44f4-85ce-400de30cb1c9",
+      "machine": "af106e11-ceee-4b5b-9639-1a513f11b830",
+      "person": "5cc52c7f-8ed1-4cb4-b847-66952f21e3aa",
+      "repository": "/var/lib/hearth-abx01a16/artifacts/real-agentbox-1a8902c4-11fd-46ea-bab8-bebc9105a665/canonical",
+      "run": "0174ad64-ebdb-4174-859c-71623968334a",
+      "seed": "18bcf8fb4f3a7ce2a424c855adec60afc9f0b497",
+      "tasks": [
+        1,
+        2
+      ]
+    },
+    "postgres_preserved": {
+      "base": "18bcf8fb4f3a7ce2a424c855adec60afc9f0b497",
+      "canonical": "/var/lib/hearth-abx01a16/artifacts/real-agentbox-1a8902c4-11fd-46ea-bab8-bebc9105a665/canonical",
+      "database": "hearth_t_7b74a7311d2b4d7cb886d1d9a846cea5"
+    },
+    "preparing": {},
+    "real_overlap_proved": {
+      "agentbox_resources": [
+        {
+          "attempt": "f3cb2af4-3de7-4871-8110-36f1c6ccfaac",
+          "epoch": 1,
+          "id": "b3a7d557a",
+          "owner": "hearth-f3cb2af43de74871811036f1c6ccfaac-e1"
+        },
+        {
+          "attempt": "54f06d38-d428-482e-8fbd-3f520ea3e588",
+          "epoch": 1,
+          "id": "b03a4f21f",
+          "owner": "hearth-54f06d38d428482e8fbd3f520ea3e588-e1"
+        }
+      ],
+      "docker": [
+        {
+          "container_id": "4b883425b7fa1dd0b5776000e473c04dd0588b22f670c6cc687f4a4d74f6c45f",
+          "daemon_id": "95117c0d-98e0-432c-818d-32ac525abdeb",
+          "present": true,
+          "running": true
+        },
+        {
+          "container_id": "1d4819a5167d00b09be74db619a18581edaea82fe3c4263dd3521201546c8ad0",
+          "daemon_id": "95117c0d-98e0-432c-818d-32ac525abdeb",
+          "present": true,
+          "running": true
+        }
+      ]
+    },
+    "verified_publications_and_actual_deletion": {
+      "checks": "/var/lib/hearth-abx01a16/artifacts/real-agentbox-1a8902c4-11fd-46ea-bab8-bebc9105a665/candidate-checks.log",
+      "first": "f673f332815aecffa35a8d6fdc330f9c6a04dc1d",
+      "receipts": [
+        {
+          "docker_absence": {
+            "container_id": null,
+            "daemon_id": "95117c0d-98e0-432c-818d-32ac525abdeb",
+            "present": false,
+            "running": false
+          },
+          "receipt": {
+            "attempt": "f3cb2af4-3de7-4871-8110-36f1c6ccfaac",
+            "bundle_bytes": 453,
+            "bundle_path": "/var/lib/hearth-abx01a16/artifacts/real-agentbox-1a8902c4-11fd-46ea-bab8-bebc9105a665/artifacts/f3cb2af4-3de7-4871-8110-36f1c6ccfaac-1/proposal.bundle",
+            "bundle_sha256": "d5baffb9eefbda28c45d77d6c178d07bcb661a6ca4343d96787a9a984ae739ad",
+            "epoch": 1,
+            "manifest_sha256": "022f35ddda4e09dafb900cd828b3f039f576412339dbeedb47652bffea2888af",
+            "receipt_path": "/var/lib/hearth-abx01a16/artifacts/real-agentbox-1a8902c4-11fd-46ea-bab8-bebc9105a665/artifacts/f3cb2af4-3de7-4871-8110-36f1c6ccfaac-1/receipt.json"
+          },
+          "resource": {
+            "attempt": "f3cb2af4-3de7-4871-8110-36f1c6ccfaac",
+            "epoch": 1,
+            "id": "b3a7d557a",
+            "owner": "hearth-f3cb2af43de74871811036f1c6ccfaac-e1"
+          }
+        },
+        {
+          "docker_absence": {
+            "container_id": null,
+            "daemon_id": "95117c0d-98e0-432c-818d-32ac525abdeb",
+            "present": false,
+            "running": false
+          },
+          "receipt": {
+            "attempt": "54f06d38-d428-482e-8fbd-3f520ea3e588",
+            "bundle_bytes": 456,
+            "bundle_path": "/var/lib/hearth-abx01a16/artifacts/real-agentbox-1a8902c4-11fd-46ea-bab8-bebc9105a665/artifacts/54f06d38-d428-482e-8fbd-3f520ea3e588-1/proposal.bundle",
+            "bundle_sha256": "231eb8daefda6887bc61e68538821f260e5f2f08427fc463271eec9a269e68c7",
+            "epoch": 1,
+            "manifest_sha256": "d45fbf77c584605c229786dec157d640d8933878953043c4f3b19d93f74ea2a3",
+            "receipt_path": "/var/lib/hearth-abx01a16/artifacts/real-agentbox-1a8902c4-11fd-46ea-bab8-bebc9105a665/artifacts/54f06d38-d428-482e-8fbd-3f520ea3e588-1/receipt.json"
+          },
+          "resource": {
+            "attempt": "54f06d38-d428-482e-8fbd-3f520ea3e588",
+            "epoch": 1,
+            "id": "b03a4f21f",
+            "owner": "hearth-54f06d38d428482e8fbd3f520ea3e588-e1"
+          }
+        }
+      ],
+      "second": "86c3022d39ccd59bcb273e23d33be2dd258bfa54"
+    },
+    "workers_admitted": {
+      "resources": [
+        {
+          "attempt": "f3cb2af4-3de7-4871-8110-36f1c6ccfaac",
+          "epoch": 1,
+          "id": "b3a7d557a",
+          "owner": "hearth-f3cb2af43de74871811036f1c6ccfaac-e1"
+        },
+        {
+          "attempt": "54f06d38-d428-482e-8fbd-3f520ea3e588",
+          "epoch": 1,
+          "id": "b03a4f21f",
+          "owner": "hearth-54f06d38d428482e8fbd3f520ea3e588-e1"
+        }
+      ]
+    }
+  },
+  "configuration": {
+    "cli": "/var/lib/hearth-abx01a16/bin/agentbox",
+    "docker_probe": {
+      "container_name_template": "agentbox-{owner}",
+      "executable": "/var/lib/hearth-abx01a16/tooling/docker/docker",
+      "host": "unix:///var/lib/hearth-abx01a16/run/docker.sock",
+      "wrapper": null
+    },
+    "hub": "http://127.0.0.1:17887/api/v1/",
+    "login": "alice",
+    "operator_home": "/var/lib/hearth-abx01a16/operator",
+    "path": "/var/lib/hearth-abx01a16/qualification.json",
+    "pinned_version": "0.33.0",
+    "project_id": "def95c38527f0217",
+    "provider": "docker",
+    "scope": "real AgentBox Docker lifecycle and IO; World canonical SSH harness; no Firecracker/cloud isolation claim",
+    "seed_head": "18bcf8fb4f3a7ce2a424c855adec60afc9f0b497",
+    "staging_dir": "/var/lib/hearth-abx01a16/staging",
+    "uid": 2000,
+    "worker_workdir": "/workspace"
+  },
+  "stage": "finished",
+  "status": "passed"
+}

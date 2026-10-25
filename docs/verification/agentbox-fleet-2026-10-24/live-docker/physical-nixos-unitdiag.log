@@ -1,0 +1,65 @@
+== NixOS image from the flake
+imported image nixos (4 GiB, nixos)
+created nix1 (nixos) at 172.30.0.6
+PASS  NixOS hostname is the machine name
+PASS  NixOS accepts its cert
+PASS  NixOS refuses another principal
+PASS  it is NixOS
+PASS  fleet Python/Git tools run as the admitted person
+FAIL  no failed systemd units: expected [], got [sshd-vsock.socket loaded failed failed SSH over vsock]
+ActiveState=failed
+SubState=failed
+Listen=vsock::22 (Stream)
+Listen=vsock::22 (Stream)
+Result=resources
+× sshd-vsock.socket - SSH over vsock
+     Loaded: loaded (/run/systemd/generator/sshd-vsock.socket; generated)
+    Drop-In: /nix/store/glmv0cn7lxgjpmw2ilsswqwg0cb7sgq3-system-units/sshd-vsock.socket.d
+             └─overrides.conf
+     Active: failed (Result: resources) since Sun 2026-10-25 00:41:13 UTC; 13s ago
+ Invocation: 12f87082f28043398d87a364fe8ac6ea
+       Docs: man:systemd-ssh-generator(8)
+     Listen: vsock::22 (Stream)
+             vsock::22 (Stream)
+   Accepted: 0; Connected: 0;
+    Process: 329 ExecStopPre=/nix/store/jnsrd8c9vfdwv114xnkryg2ng2nsrcn0-systemd-260.5/lib/systemd/systemd-ssh-issue --rm-vsock (code=exited, status=0/SUCCESS)
+         IP: 0B in, 0B out
+         IO: 28K read, 0B written
+   Mem peak: 2M
+        CPU: 237ms
+
+Warning: some journal files were not opened due to insufficient permissions.
+-- No entries --
+6.1.188
+protocol  size sockets  memory press maxhdr  slab module     cl co di ac io in de sh ss gs se re sp bi br ha uh gp em
+AF_VSOCK  1224      0      -1   NI       0   yes  kernel      y  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n
+PACKET    1536      0      -1   NI       0   no   kernel      n  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n
+MPTCPv6   2056      0       0   no       0   yes  kernel      y  y  y  y  y  y  y  y  y  y  y  y  n  n  n  y  y  y  n
+PINGv6    1184      0      -1   NI       0   yes  kernel      y  y  y  n  n  y  n  n  y  y  y  y  n  y  y  y  y  y  n
+RAWv6     1184      0      -1   NI       0   yes  kernel      y  y  y  n  y  y  y  n  y  y  y  y  n  y  y  y  y  n  n
+UDPLITEv6 1344      0       0   NI       0   yes  kernel      y  y  y  n  y  y  y  n  y  y  y  y  n  n  n  y  y  y  n
+UDPv6     1344      0       0   NI       0   yes  kernel      y  y  y  n  y  y  y  n  y  y  y  y  n  n  n  y  y  y  n
+TCPv6     2368      1       0   no     192   yes  kernel      y  y  y  y  y  y  y  y  y  y  y  y  y  n  y  y  y  y  y
+XDP        960      0      -1   NI       0   no   kernel      n  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n
+UNIX-STREAM 1024     51      -1   NI       0   yes  kernel      y  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n  y  n  n
+UNIX      1024     33      -1   NI       0   yes  kernel      y  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n
+UDP-Lite  1152      0       0   NI       0   yes  kernel      y  y  y  n  y  y  y  n  y  y  y  y  y  n  n  y  y  y  n
+MPTCP     1904      0       0   no       0   yes  kernel      y  y  y  y  y  y  y  y  y  y  y  y  n  n  n  y  y  y  n
+PING       984      0      -1   NI       0   yes  kernel      y  y  y  n  n  y  n  n  y  y  y  y  n  y  y  y  y  y  n
+RAW        992      0      -1   NI       0   yes  kernel      y  y  y  n  y  y  y  n  y  y  y  y  n  y  y  y  y  n  n
+UDP       1152      0       0   NI       0   yes  kernel      y  y  y  n  y  y  y  n  y  y  y  y  y  n  n  y  y  y  n
+TCP       2216      2       0   no     192   yes  kernel      y  y  y  y  y  y  y  y  y  y  y  y  y  n  y  y  y  y  y
+NETLINK   1080     12      -1   NI       0   no   kernel      n  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n  n
+/sys/module/vsock:
+version
+PASS  store registered on first boot
+PASS  root filesystem fills the 4 GiB volume (4056064 KiB)
+PASS  NixOS stop is clean
+PASS  NixOS marker survived stop/start
+cloned nix1 to nix2 at 172.30.0.10
+PASS  NixOS clone hostname
+PASS  NixOS clone inherited data
+deleted nix1
+deleted nix2
+
+SMOKE FAILED: 1 check(s)

@@ -1,0 +1,12 @@
+{
+  "red": {
+    "exit": 101,
+    "seconds": 547.504,
+    "proof": "removed fleet_complete dispatch; one test fails at ledger-gate assertion"
+  },
+  "green": {
+    "exit": 101,
+    "seconds": 339.234
+  },
+  "calls_restored": true
+}

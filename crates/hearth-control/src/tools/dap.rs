@@ -22,8 +22,9 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
+use super::MachineCommand;
 use super::{Outcome, ToolSetup, text_arg};
-use crate::sshexec::{AgentKey, SshTarget};
+use crate::sshexec::SshTarget;
 
 const HELPER: &str = include_str!("dap_helper.py");
 const DEFAULT_TIMEOUT_SECS: u64 = 60;
@@ -32,7 +33,7 @@ pub(super) const MAX_BREAKPOINTS: usize = 20;
 pub(super) const MAX_STOPS: u64 = 5;
 
 pub(super) async fn debug(
-    key: &AgentKey,
+    key: &dyn MachineCommand,
     target: &SshTarget,
     workdir: &str,
     setup: &ToolSetup,

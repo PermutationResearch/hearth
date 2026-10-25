@@ -1,0 +1,18 @@
+{
+  "scope": "exact reconciled task-only smoke pool; no VM volumes or running guests",
+  "pool": "hearthsmoke453f7edd43f705f9aa7a95d4",
+  "guid": "10656815093776961404",
+  "root": "/var/lib/hearth-smoke-453f7edd43f705f9aa7a95d4",
+  "backing": "/var/lib/hearthsmoke-453f7edd43f705f9aa7a95d4.img",
+  "archive": "/var/lib/hearth-abx01a16/verification/reconciled-smoke-453-metadata.tar.gz",
+  "archive_sha256": "4f0ba2fc9429fc2c3236a2f6d44f10808a8da7a5e88e0985f9918f4ab593937c",
+  "archive_bytes": 958,
+  "datasets_before": [
+    "hearthsmoke453f7edd43f705f9aa7a95d4\tfilesystem",
+    "hearthsmoke453f7edd43f705f9aa7a95d4/images\tfilesystem"
+  ],
+  "status": "removed_after_verified_empty_archive",
+  "pool_absent": true,
+  "root_absent": true,
+  "backing_absent": true
+}
