@@ -1,0 +1,13 @@
+
+> hearth-console@0.0.0 test
+> vitest run --maxWorkers=2 tests/harness-controls.test.tsx
+
+
+ RUN  v5.0.5 /private/tmp/hearth-universal-implementation/web/console
+
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  01:34:02
+   Duration  13.80s (environment 80%, import 12%, tests 4%, transform 4%)
+

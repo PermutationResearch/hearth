@@ -1,0 +1,27 @@
+{
+  "change": "Add the missing disabled payment-services response to the UI fixture only",
+  "source_sha256": "fdb77da2a0ecc9c277357ab75e10b047acf46dab73b34e835a296e1f93ecee54",
+  "root_cause": "Fixture catch-all returned [] for /api/v1/payment-services; PurchaseControls expected services[] and threw undefined.find, clearing the React root",
+  "evidence": {
+    "route_person": "u1",
+    "thread_started_by": "u1",
+    "machine_role": "owner",
+    "responses_from_service_worker": false,
+    "page_error": "Cannot read properties of undefined (reading 'find')"
+  },
+  "results": {
+    "harness_scenarios": 8,
+    "purchase_scenarios": 36,
+    "fixture_wallet_actions": 16,
+    "live_funds": false,
+    "same_assertions_and_timeouts": true,
+    "browser_processes_joined": true
+  },
+  "not_changed": [
+    "service-worker settings",
+    "production UI",
+    "actual signed-in Chrome",
+    "stable assist server",
+    "built dist"
+  ]
+}

@@ -1,0 +1,414 @@
+
+> hearth-console@0.0.0 test
+> vitest run --maxWorkers=2 tests/embedded-wallet.test.tsx -t allows explicit embedded creation|waits for a linked embedded|does not offer creation before
+
+
+ RUN  v5.0.5 /private/tmp/hearth-universal-implementation/web/console
+
+ ❯ tests/embedded-wallet.test.tsx (13 tests | 3 failed | 10 skipped) 3706ms
+   × allows explicit embedded creation while external connectors remain unready 1660ms
+   × waits for a linked embedded account's connected provider rather than external connectors 1027ms
+   × does not offer creation before the authenticated user has resolved 1018ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > allows explicit embedded creation while external connectors remain unready
+TestingLibraryElementError: Unable to find role="button" and name "Create embedded wallet"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"wallet-connection"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-source-controls"[39m
+      [36m>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mWallet source [0m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Wallet source"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"injected"[39m
+            [36m>[39m
+              [0mBrowser wallet[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"embedded"[39m
+            [36m>[39m
+              [0mEmbedded wallet[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</label>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small dim"[39m
+        [36m>[39m
+          [0mWallet sign-in is separate from your Hearth account.[0m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"secondary small"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mConnect wallet[0m
+      [36m</button>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small dim"[39m
+        [33mtitle[39m=[32m"Ownership links do not authorize payments. Every purchase needs separate approval."[39m
+      [36m>[39m
+        [0mSpending unavailable[0m
+      [36m</span>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"wallet-connection"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-source-controls"[39m
+      [36m>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mWallet source [0m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Wallet source"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"injected"[39m
+            [36m>[39m
+              [0mBrowser wallet[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"embedded"[39m
+            [36m>[39m
+              [0mEmbedded wallet[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</label>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small dim"[39m
+        [36m>[39m
+          [0mWallet sign-in is separate from your Hearth account.[0m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"secondary small"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mConnect wallet[0m
+      [36m</button>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small dim"[39m
+        [33mtitle[39m=[32m"Ownership links do not authorize payments. Every purchase needs separate approval."[39m
+      [36m>[39m
+        [0mSpending unavailable[0m
+      [36m</span>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/embedded-wallet.test.tsx:244:16
+    242|   shell(<WalletConnect person="alice" />);
+    243|   await userEvent.selectOptions(await screen.findByLabelText("Wallet s…
+    244|   await screen.findByRole("button", { name: "Create embedded wallet" }…
+       |                ^
+    245|   expect(sdk.create).not.toHaveBeenCalled();
+    246|   await userEvent.click(screen.getByRole("button", { name: "Create emb…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > waits for a linked embedded account's connected provider rather than external connectors
+TestingLibraryElementError: Unable to find role="button" and name "Use embedded account"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"wallet-connection"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-source-controls"[39m
+        [33mdata-auth-ready[39m=[32m"true"[39m
+        [33mdata-wallets-ready[39m=[32m"false"[39m
+      [36m>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mWallet source [0m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Wallet source"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"injected"[39m
+            [36m>[39m
+              [0mBrowser wallet[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"embedded"[39m
+            [36m>[39m
+              [0mEmbedded wallet[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</label>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small dim"[39m
+        [36m>[39m
+          [0mWallet sign-in is separate from your Hearth account.[0m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [0mLoading wallet accounts…[0m
+        [36m</span>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"quiet small"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out of wallet[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"secondary small"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mConnect wallet[0m
+      [36m</button>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small dim"[39m
+        [33mtitle[39m=[32m"Ownership links do not authorize payments. Every purchase needs separate approval."[39m
+      [36m>[39m
+        [0mSpending unavailable[0m
+      [36m</span>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"wallet-connection"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-source-controls"[39m
+        [33mdata-auth-ready[39m=[32m"true"[39m
+        [33mdata-wallets-ready[39m=[32m"false"[39m
+      [36m>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mWallet source [0m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Wallet source"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"injected"[39m
+            [36m>[39m
+              [0mBrowser wallet[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"embedded"[39m
+            [36m>[39m
+              [0mEmbedded wallet[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</label>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small dim"[39m
+        [36m>[39m
+          [0mWallet sign-in is separate from your Hearth account.[0m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [0mLoading wallet accounts…[0m
+        [36m</span>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"quiet small"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out of wallet[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"secondary small"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mConnect wallet[0m
+      [36m</button>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small dim"[39m
+        [33mtitle[39m=[32m"Ownership links do not authorize payments. Every purchase needs separate approval."[39m
+      [36m>[39m
+        [0mSpending unavailable[0m
+      [36m</span>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/embedded-wallet.test.tsx:259:38
+    257|   expect(screen.queryByRole("button", { name: "Use embedded account" }…
+    258|   await act(async () => { sdk.walletPresent = true; emit(); });
+    259|   await userEvent.click(await screen.findByRole("button", { name: "Use…
+       |                                      ^
+    260|   await screen.findByText("Embedded account selected. Connect wallet t…
+    261|   expect(sdk.calls).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > does not offer creation before the authenticated user has resolved
+TestingLibraryElementError: Unable to find role="button" and name "Create embedded wallet"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"wallet-connection"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-source-controls"[39m
+        [33mdata-auth-ready[39m=[32m"true"[39m
+        [33mdata-wallets-ready[39m=[32m"false"[39m
+      [36m>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mWallet source [0m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Wallet source"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"injected"[39m
+            [36m>[39m
+              [0mBrowser wallet[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"embedded"[39m
+            [36m>[39m
+              [0mEmbedded wallet[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</label>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small dim"[39m
+        [36m>[39m
+          [0mWallet sign-in is separate from your Hearth account.[0m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [0mLoading wallet accounts…[0m
+        [36m</span>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"quiet small"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out of wallet[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"secondary small"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mConnect wallet[0m
+      [36m</button>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small dim"[39m
+        [33mtitle[39m=[32m"Ownership links do not authorize payments. Every purchase needs separate approval."[39m
+      [36m>[39m
+        [0mSpending unavailable[0m
+      [36m</span>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"wallet-connection"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-source-controls"[39m
+        [33mdata-auth-ready[39m=[32m"true"[39m
+        [33mdata-wallets-ready[39m=[32m"false"[39m
+      [36m>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mWallet source [0m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Wallet source"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"injected"[39m
+            [36m>[39m
+              [0mBrowser wallet[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"embedded"[39m
+            [36m>[39m
+              [0mEmbedded wallet[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</label>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small dim"[39m
+        [36m>[39m
+          [0mWallet sign-in is separate from your Hearth account.[0m
+        [36m</span>[39m
+        [36m<span[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [0mLoading wallet accounts…[0m
+        [36m</span>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"quiet small"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out of wallet[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"secondary small"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mConnect wallet[0m
+      [36m</button>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small dim"[39m
+        [33mtitle[39m=[32m"Ownership links do not authorize payments. Every purchase needs separate approval."[39m
+      [36m>[39m
+        [0mSpending unavailable[0m
+      [36m</span>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/embedded-wallet.test.tsx:271:16
+    269|   expect(screen.queryByRole("button", { name: "Create embedded wallet"…
+    270|   await act(async () => { sdk.userResolved = true; emit(); });
+    271|   await screen.findByRole("button", { name: "Create embedded wallet" }…
+       |                ^
+    272|   expect(sdk.create).not.toHaveBeenCalled();
+    273| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 10 skipped (13)
+   Start at  01:27:06
+   Duration  6.06s (tests 62%, environment 28%, import 8%, transform 1%)
+

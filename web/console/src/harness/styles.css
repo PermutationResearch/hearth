@@ -3,9 +3,23 @@
 .new-conversation > .control { width: fit-content; }
 .new-conversation > .eyebrow { color: var(--muted); margin-top: 24px; font-size: 12px; letter-spacing: 0.04em; }
 .harness-chat .chat-main { overflow: hidden; }
-.harness-control-strip { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 8px 16px; border-block: 1px solid var(--border); background: var(--bg); flex: none; }
-.harness-control-strip label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
-.harness-control-strip select { max-width: 180px; }
+.harness-control-strip { position: relative; display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 6px 16px; border-bottom: 1px solid var(--border); background: var(--bg); flex: none; }
+.harness-interface { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
+.harness-interface select { width: 150px; max-width: 180px; min-height: 32px; padding-block: 5px; border-color: transparent; background-color: transparent; font-size: 12px; color: var(--text); }
+.harness-control-actions { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+.harness-control-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 6px 9px; font-size: 12px; white-space: nowrap; }
+.harness-control-action[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+.harness-pending { padding: 4px 8px; border-radius: 6px; background: var(--hover); font-size: 11px; white-space: nowrap; }
+.harness-stop { min-height: 32px; white-space: nowrap; }
+.harness-control-panel { position: absolute; inset-block-start: calc(100% + 6px); inset-inline-end: 12px; z-index: 40; width: min(380px, calc(100% - 24px)); max-height: min(70vh, 560px); overflow: auto; padding: 16px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg); box-shadow: 0 12px 36px color-mix(in srgb, var(--text) 12%, transparent); }
+.harness-control-panel[hidden] { display: none; }
+.harness-control-panel > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block-end: 16px; }
+.harness-control-panel > header h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.harness-control-panel > header button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; font-size: 20px; }
+.harness-panel-action { display: block; width: 100%; padding: 10px 8px; text-align: start; font-size: 12px; }
+.harness-session-details { display: grid; gap: 5px; margin: 0; font-size: 12px; }
+.harness-session-details dt { color: var(--muted); font-size: 11px; }
+.harness-session-details dd { margin: 0 0 12px; overflow-wrap: anywhere; }
 .harness-notice { margin: 0; padding: 6px 16px; }
 .harness-approval-dock { flex: none; max-height: 42%; overflow: auto; }
 .harness-approval-dock:empty { display: none; }
@@ -42,5 +56,12 @@
   .harness-composer { flex: none; max-height: none; order: 1; }
   .harness-optional { flex: none; max-height: 30vh; order: 2; border-left: 0; border-top: 1px solid var(--border); }
   .harness-control-strip { padding: 6px 10px; gap: 6px; }
-  .harness-control-strip > .mono { display: none; }
+}
+@media (max-width: 600px) {
+  .harness-interface > span, .harness-action-label { display: none; }
+  .harness-interface select { width: 115px; }
+  .harness-control-action { min-height: 36px; padding-inline: 8px; }
+  .harness-control-actions { gap: 2px; }
+  .harness-pending { order: 2; }
+  .harness-control-panel { inset-inline: 10px; width: auto; max-height: 65vh; }
 }

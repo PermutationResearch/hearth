@@ -51,3 +51,5 @@ For each rail, exercise direct and retail through chat and an official MCP clien
 ## Combined migrations
 
 Run combined migrations before serving, even on a payment-only database already reporting maximum version 57: fleet migrations 52–53 may be missing. Maximum version alone does not detect that gap. Preserve schema/commerce history. The [disposable integration probe](../verification/live-payments-2026-10-25/integration-upgrade-probe.rs) exercises this history.
+
+For an authorized computer-use session, `node web/console/e2e/privy-assist-server.mjs` serves a stable loopback preview from `HEARTH_PRIVY_UI_DIST` (default `/private/tmp/hearth-privy-console-dist`). Hearth data is simulated and every write returns403, so this preview can qualify provider authentication/creation/network selection but cannot link a wallet or pay. Stop it normally with Ctrl-C. Never treat its fake person/thread as a real Hearth principal.

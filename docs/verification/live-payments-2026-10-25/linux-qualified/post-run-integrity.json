@@ -1,0 +1,15 @@
+{
+  "source_head": "2d3d0768b540730564743a78ac02ee1e04333528",
+  "source_archive_sha256": "3a919d4f56cf2e0082c759c5eaac62f668d76744fb0b9976e8aad999b85d85ab",
+  "verified_files": 2752,
+  "source_mismatches": [],
+  "remaining_build_or_test_processes": [],
+  "remaining_owned_process_records": [],
+  "guest_free_bytes": 2797948928,
+  "versions": {
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+    "node": "v24.21.0"
+  },
+  "temporary_upgrade_probe_preserved": true
+}

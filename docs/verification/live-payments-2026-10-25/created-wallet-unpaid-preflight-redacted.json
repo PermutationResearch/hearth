@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "at": "2026-10-25T05:50:06.092Z",
+  "source": {
+    "commit": "2d3d0768b540730564743a78ac02ee1e04333528",
+    "code_sha256": "c655b05305b032537806240c3c9bb10f74af009d0918e421228d03f02e778598",
+    "git_commit_alone_does_not_attest_working_tree": true
+  },
+  "runtime": {
+    "node": "v24.22.1"
+  },
+  "status": "prepared",
+  "wallet": {
+    "address": "[public wallet redacted]",
+    "kind": "supplied_public_address",
+    "qualification": "not_requested"
+  },
+  "effects": "unsigned_prepare_and_read_only_rpc_only",
+  "services": [
+    {
+      "id": "elfa-x402",
+      "mode": "direct",
+      "protocol": "x402",
+      "status": "prepared",
+      "chain": "matched",
+      "token_contract": "present",
+      "facilitator": "not_checked",
+      "upstream_access": "not_requested",
+      "settlement": "not_requested",
+      "observed_chain_id": 8453,
+      "quote": {
+        "protocol": "x402",
+        "network": "eip155:8453",
+        "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        "recipient": "0x7371CCE396aD04a6C78C4875d7837adE837a6A38",
+        "amount": "14500",
+        "expiresAt": 1792907704,
+        "offerDigest": "ff6a2a6cfdae34edc242a84772123bb4d598d977e2e3a8edd49dd28adb19532c",
+        "requestDigest": "d023d9112ceffe788fac5d7d679ebffcb47b052a64847a5dd8c345028fd23df4"
+      },
+      "signing": {
+        "method": "eth_signTypedData_v4",
+        "broadcasts": false
+      }
+    },
+    {
+      "id": "aisa-mpp",
+      "mode": "direct",
+      "protocol": "mpp",
+      "status": "prepared",
+      "chain": "matched",
+      "token_contract": "present",
+      "facilitator": "not_checked",
+      "upstream_access": "not_requested",
+      "settlement": "not_requested",
+      "observed_chain_id": 4217,
+      "quote": {
+        "protocol": "mpp",
+        "network": "eip155:4217",
+        "asset": "0x20c000000000000000000000b9537d11c60e8b50",
+        "recipient": "0xB113EE12d80294748C89cfFcBaDC1a54A12ACc77",
+        "amount": "500",
+        "expiresAt": 1792907705,
+        "offerDigest": "c49c8925326aac8dc0e7fd444fc11abd4a612dc50440bdd1329484e74938e6ef",
+        "requestDigest": "cb60653bb422928cd322d608551e04ff3eb42d8bf821f34d450f8265f00f7f39"
+      },
+      "signing": {
+        "method": "eth_sendTransaction",
+        "broadcasts": true
+      }
+    }
+  ]
+}

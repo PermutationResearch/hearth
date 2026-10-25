@@ -1,0 +1,8 @@
+# Post-login and header qualification notes
+
+- Privy 3.51 aggregate `useWallets.ready` waits for an external connector initialization event that never arrives when all external connectors are disabled. A real authenticated session exposed the hang. Embedded readiness now follows resolved user metadata and actual initialized connected objects; no connector/CSP change. Three readiness regressions and metadata-loss authority proof failed old code and passed the fix.
+- The initial ten-minute interactive test runner closed its browser before qualification completed. The computer-use path now uses a stable loopback-only fixture and the existing Chrome profile. All Hearth writes are refused; no authentication tokens, OTP values, seed or private key were collected or saved in evidence.
+- One full console run concurrent with the large SDK build timed out in the first draft-input test (343/344 passed); the build took 90 seconds. A serial retry passed all344 with unchanged assertions/timeouts. This is a successful retry, not a proved single-cause diagnosis.
+- The harness smoke omitted the disabled payment catalog object and crashed with undefined.find. Diagnostics ruled out service-worker interception; the correct mock shape restored eight layout checks. No assertion/timeout was weakened.
+- The first created-wallet preflight invocation omitted required `--out` and exited2 with usage before any vendor probe. The corrected invocation passed both vendors.
+- Sandbox loopback binding/process inventory required normal elevated tool permission; the first server start failed EPERM before listening.

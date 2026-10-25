@@ -1,0 +1,292 @@
+
+> hearth-console@0.0.0 test
+> vitest run --maxWorkers=2 tests/embedded-wallet.test.tsx -t metadata disappears
+
+
+ RUN  v5.0.5 /private/tmp/hearth-postlogin-authority-red-e909xit8/console
+
+ ❯ tests/embedded-wallet.test.tsx (14 tests | 1 failed | 13 skipped) 2487ms
+   × does not sign a late ownership challenge after its embedded metadata disappears 2485ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > does not sign a late ownership challenge after its embedded metadata disappears
+TestingLibraryElementError: Unable to find an element with the text: Wallet selection changed. Connect the selected wallet again.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"wallet-connection"[39m
+    [36m>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33mtitle[39m=[32m"0x1111111111111111111111111111111111111111 · chain 8453"[39m
+        [36m>[39m
+          [0m0x1111[0m
+          [0m…[0m
+          [0m1111[0m
+        [36m</span>[39m
+        [0m [0m
+        [36m<button[39m
+          [33mclass[39m=[32m"quiet small"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mUnlink wallet[0m
+        [36m</button>[39m
+      [36m</span>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-source-controls"[39m
+        [33mdata-auth-ready[39m=[32m"true"[39m
+        [33mdata-wallets-ready[39m=[32m"true"[39m
+      [36m>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mWallet source [0m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Wallet source"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"injected"[39m
+            [36m>[39m
+              [0mBrowser wallet[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"embedded"[39m
+            [36m>[39m
+              [0mEmbedded wallet[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</label>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small dim"[39m
+        [36m>[39m
+          [0mWallet sign-in is separate from your Hearth account.[0m
+        [36m</span>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mEmbedded account [0m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Embedded account"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"0x1111111111111111111111111111111111111111"[39m
+            [36m>[39m
+              [0m0x1111111111111111111111111111111111111111[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</label>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mWallet network [0m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Wallet network"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"8453"[39m
+            [36m>[39m
+              [0mBase[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"84532"[39m
+            [36m>[39m
+              [0mBase Sepolia[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"4217"[39m
+            [36m>[39m
+              [0mTempo[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"42431"[39m
+            [36m>[39m
+              [0mTempo Moderato[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</label>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary small"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mUse embedded account[0m
+        [36m</button>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mEmbedded account selected. Connect wallet to prove ownership.[0m
+        [36m</span>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"quiet small"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out of wallet[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"secondary small"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mConnect wallet[0m
+      [36m</button>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small dim"[39m
+        [33mtitle[39m=[32m"Ownership links do not authorize payments. Every purchase needs separate approval."[39m
+      [36m>[39m
+        [0mSpending unavailable[0m
+      [36m</span>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"wallet-connection"[39m
+    [36m>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33mtitle[39m=[32m"0x1111111111111111111111111111111111111111 · chain 8453"[39m
+        [36m>[39m
+          [0m0x1111[0m
+          [0m…[0m
+          [0m1111[0m
+        [36m</span>[39m
+        [0m [0m
+        [36m<button[39m
+          [33mclass[39m=[32m"quiet small"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mUnlink wallet[0m
+        [36m</button>[39m
+      [36m</span>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-source-controls"[39m
+        [33mdata-auth-ready[39m=[32m"true"[39m
+        [33mdata-wallets-ready[39m=[32m"true"[39m
+      [36m>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mWallet source [0m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Wallet source"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"injected"[39m
+            [36m>[39m
+              [0mBrowser wallet[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"embedded"[39m
+            [36m>[39m
+              [0mEmbedded wallet[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</label>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small dim"[39m
+        [36m>[39m
+          [0mWallet sign-in is separate from your Hearth account.[0m
+        [36m</span>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mEmbedded account [0m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Embedded account"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"0x1111111111111111111111111111111111111111"[39m
+            [36m>[39m
+              [0m0x1111111111111111111111111111111111111111[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</label>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mWallet network [0m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Wallet network"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"8453"[39m
+            [36m>[39m
+              [0mBase[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"84532"[39m
+            [36m>[39m
+              [0mBase Sepolia[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"4217"[39m
+            [36m>[39m
+              [0mTempo[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"42431"[39m
+            [36m>[39m
+              [0mTempo Moderato[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</label>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary small"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mUse embedded account[0m
+        [36m</button>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mEmbedded account selected. Connect wallet to prove ownership.[0m
+        [36m</span>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"quiet small"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out of wallet[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"secondary small"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mConnect wallet[0m
+      [36m</button>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small dim"[39m
+        [33mtitle[39m=[32m"Ownership links do not authorize payments. Every purchase needs separate approval."[39m
+      [36m>[39m
+        [0mSpending unavailable[0m
+      [36m</span>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/embedded-wallet.test.tsx:284:16
+    282|   await act(async () => { sdk.linkedWallet = false; emit(); });
+    283|   await act(async () => { release(); });
+    284|   await screen.findByText("Wallet selection changed. Connect the selec…
+       |                ^
+    285|   expect(sdk.calls).not.toContain("personal_sign");
+    286|   expect(requests).not.toContain("/api/v1/wallets/links");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 13 skipped (14)
+   Start at  01:30:02
+   Duration  5.13s (tests 50%, environment 34%, import 12%, transform 4%)
+

@@ -1,0 +1,11 @@
+{
+  "version": "3.51.0",
+  "files": {
+    "dist/esm/get-entropy-details-for-user-BoHuHklb.mjs": "84de4b95b10fc6d3f6ebd1052ea04885db8f888c37d497c9165904ef5b2fd490",
+    "dist/esm/toViemAccount-BQS52mmk.mjs": "e662a7221695e6c2ddbbb646e549afba463ec5dfa29ea84298cd210cf1376538",
+    "dist/esm/index-CaWn8tEz.mjs": "a171711b37024ed765afc2800b87e58bd216bcb14e3e9beda4afab597e9a217e",
+    "dist/esm/useWallets-DrhruOac.mjs": "a07a4befb99237b0f7c412d2575fc25fdab264f20026e403910b9a75d9802bac"
+  },
+  "source_changes": false,
+  "browser_actions": false
+}

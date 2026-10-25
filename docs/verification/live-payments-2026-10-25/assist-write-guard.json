@@ -1,0 +1,30 @@
+{
+  "scope": "Loopback fixture only; no real Hearth subject or merchant",
+  "checks": [
+    {
+      "method": "GET",
+      "path": "/api/v1/me",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/wallets/challenges",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/wallets/links",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/purchases/test/execute",
+      "status": 403
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/wallets/test",
+      "status": 403
+    }
+  ]
+}

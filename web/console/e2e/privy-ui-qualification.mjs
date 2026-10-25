@@ -1,6 +1,6 @@
-// Live Privy SDK and email-entry UI, with fixture Hearth APIs. Automation
+// Live Privy SDK and email-entry UI, with fixture Hearth APIs. The fixture runner
 // submits no login, email, wallet creation, signature or transfer. The optional
-// manual phase lets the user authenticate/create a wallet; links/payments stay disabled.
+// authorized interactive phase permits sign-in/creation; Hearth writes stay disabled.
 import { chromium, expect } from '@playwright/test';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
@@ -11,6 +11,8 @@ import { thread, machine, me, events } from './harness-fixture-data.mjs';
 const build = resolve(process.env.HEARTH_PRIVY_UI_DIST ?? '/private/tmp/hearth-privy-console-dist');
 const out = process.env.HEARTH_PRIVY_UI_OUT ?? '/private/tmp/hearth-privy-ui-qualification';
 const interactive = process.env.HEARTH_PRIVY_UI_INTERACTIVE === '1';
+const port = Number(process.env.HEARTH_PRIVY_UI_PORT ?? 5199);
+const origin = `http://127.0.0.1:${port}`;
 const rust = await readFile(new URL('../../../crates/hearth-control/src/console.rs', import.meta.url), 'utf8');
 const policy = rust.split('pub const PRIVY_CSP: &str = "')[1]?.split('";')[0]?.replace(/\\\r?\n\s*/g, '');
 if (!policy) throw new Error('Missing Rust Privy policy');
@@ -26,7 +28,7 @@ const server = createServer(async (request, response) => {
 });
 let browser;
 try {
-  server.listen(5199, '127.0.0.1'); await once(server, 'listening');
+  server.listen(port, '127.0.0.1'); await once(server, 'listening');
   browser = await chromium.launch({ executablePath: process.env.HEARTH_CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: !interactive });
   await qualify(browser);
 } finally {
@@ -59,7 +61,7 @@ async function qualify(browser) {
   let manualStage = 'loading-fixture';
   await page.route('**/api/v1/**', async route => {
     const url = new URL(route.request().url()), path = url.pathname;
-    if (url.origin !== 'http://127.0.0.1:5199') return route.continue();
+    if (url.origin !== origin) return route.continue();
     if (interactive && route.request().method() !== 'GET') return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: 'This manual wallet fixture cannot link ownership or execute purchases.' }) });
     if (path.endsWith('/events')) return route.fulfill({ contentType: 'text/event-stream', body: events.map(event => `event: event\ndata: ${JSON.stringify(event)}\n\n`).join('') });
     let body = [];
@@ -80,7 +82,7 @@ async function qualify(browser) {
   });
   await mkdir(out, { recursive: true });
   try {
-    await page.goto('http://127.0.0.1:5199/chat/th1');
+    await page.goto(`${origin}/chat/th1`);
     if (interactive) await page.evaluate(() => {
       const banner = document.createElement('div');
       banner.textContent = 'LIVE PRIVY WALLET QUALIFICATION · Hearth API data is simulated. Ownership links and purchases are disabled. This window closes when your public wallet address is ready.';
@@ -92,6 +94,7 @@ async function qualify(browser) {
       await expect(composer).toBeVisible();
       await composer.fill('Keep this draft while activating an embedded wallet');
     }
+    await page.getByRole('button', { name: 'Wallet', exact: true }).click();
     manualStage = 'checking-disabled-ownership-link';
     if (interactive) {
       await expect(page.getByRole('button', { name: 'Payments', exact: true })).toBeDisabled();
@@ -108,6 +111,8 @@ async function qualify(browser) {
     await page.getByRole('button', { name: 'Sign in to wallet', exact: true }).click();
     const email = page.locator('input[type="email"]').first();
     await expect(email).toBeVisible({ timeout: 30000 });
+    await email.click();
+    await expect(page.getByRole('region', { name: 'Wallet & payments', exact: true })).toBeVisible();
     await expect(email).toBeInViewport();
     await expect.poll(() => email.evaluate(element => {
       for (let node = element; node; node = node.parentElement) {
@@ -125,13 +130,13 @@ async function qualify(browser) {
     }
     if (interactive) {
       manualStage = 'waiting-for-user-wallet';
-      console.log('Waiting for the user to sign in and create/select a wallet. Automation will not submit authentication or live ownership/payment requests.');
+      console.log('Waiting for authorized interactive sign-in and wallet creation/selection. The fixture runner submits no authentication or live ownership/payment requests.');
       await page.waitForFunction(() => {
         const select = document.querySelector('select[aria-label="Embedded account"]');
         return select && [...select.options].some(option => /^0x[0-9a-f]{40}$/i.test(option.value));
       }, null, { timeout: 600000 });
       const addresses = await page.locator('select[aria-label="Embedded account"] option').evaluateAll(options => options.map(option => option.value).filter(value => /^0x[0-9a-f]{40}$/i.test(value)));
-      await writeFile(`${out}/user-wallet-ready.json`, JSON.stringify({ at: new Date().toISOString(), user_completed_provider_authentication: true, addresses, ownership_proof: 'not requested', signature: 'not requested', payment: 'not requested' }, null, 2));
+      await writeFile(`${out}/user-wallet-ready.json`, JSON.stringify({ at: new Date().toISOString(), provider_authentication_completed: true, addresses, ownership_proof: 'not requested', signature: 'not requested', payment: 'not requested' }, null, 2));
       console.log('User-controlled wallet address available; ownership signatures and payments remain unqualified.');
     }
   } catch (error) {

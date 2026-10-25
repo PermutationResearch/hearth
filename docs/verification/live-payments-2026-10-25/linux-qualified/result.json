@@ -1,0 +1,122 @@
+{
+  "source_head": "2d3d0768b540730564743a78ac02ee1e04333528",
+  "working_tree_included": true,
+  "source_archive_sha256": "3a919d4f56cf2e0082c759c5eaac62f668d76744fb0b9976e8aad999b85d85ab",
+  "integration_suites": [
+    {
+      "suite": "commerce_ledger",
+      "result": "ok",
+      "passed": 10,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "commerce_policy",
+      "result": "ok",
+      "passed": 5,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "console_wallet_provider",
+      "result": "ok",
+      "passed": 5,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "fleet_http",
+      "result": "ok",
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "payment_integration_upgrade_probe",
+      "result": "ok",
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "purchase_broker",
+      "result": "ok",
+      "passed": 17,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "purchase_gateway_e2e",
+      "result": "ok",
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "thread_fleet",
+      "result": "ok",
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "ui_profiles",
+      "result": "ok",
+      "passed": 6,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "wallet_links",
+      "result": "ok",
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0
+    }
+  ],
+  "selected_integration_tests_passed": 59,
+  "selected_unit_tests_passed": 2,
+  "total_selected_tests_passed": 61,
+  "clippy": {
+    "status": "failed",
+    "exit": 101,
+    "findings": 8,
+    "scope": "concurrent fleet source; all-targets did not complete",
+    "files": {
+      "crates/hearth-control/src/fleet/cleanup.rs": [
+        64
+      ],
+      "crates/hearth-control/src/fleet/integration.rs": [
+        379,
+        478,
+        513
+      ],
+      "crates/hearth-control/src/fleet/worker.rs": [
+        298,
+        519,
+        695
+      ],
+      "crates/hearth-control/src/threads/fleet.rs": [
+        24
+      ]
+    }
+  },
+  "post_run_integrity": {
+    "source_head": "2d3d0768b540730564743a78ac02ee1e04333528",
+    "source_archive_sha256": "3a919d4f56cf2e0082c759c5eaac62f668d76744fb0b9976e8aad999b85d85ab",
+    "verified_files": 2752,
+    "source_mismatches": [],
+    "remaining_build_or_test_processes": [],
+    "remaining_owned_process_records": [],
+    "guest_free_bytes": 2797948928,
+    "versions": {
+      "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+      "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+      "node": "v24.21.0"
+    },
+    "temporary_upgrade_probe_preserved": true
+  },
+  "no_main_source_changes": true,
+  "no_deployment_or_live_payment": true,
+  "fcnest_left_running_idle": true
+}

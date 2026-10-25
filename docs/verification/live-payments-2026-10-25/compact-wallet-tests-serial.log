@@ -1,0 +1,19 @@
+
+> hearth-console@0.0.0 test
+> vitest run --maxWorkers=1
+
+
+ RUN  v5.0.5 /private/tmp/hearth-universal-implementation/web/console
+
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+
+ Test Files  41 passed (41)
+      Tests  344 passed (344)
+   Start at  01:43:21
+   Duration  35.58s (tests 43%, environment 40%, import 15%, transform 1%)
+
+Environment  jsdom was created 41 times · 13.09s total, 40% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+

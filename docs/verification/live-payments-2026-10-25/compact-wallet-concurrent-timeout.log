@@ -1,0 +1,37 @@
+
+> hearth-console@0.0.0 test
+> vitest run --maxWorkers=2
+
+
+ RUN  v5.0.5 /private/tmp/hearth-universal-implementation/web/console
+
+ ❯ tests/embedded-wallet.test.tsx (14 tests | 1 failed) 27956ms
+   × loads the wallet only on source selection and requires separate login and creation actions 25683ms
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > loads the wallet only on source selection and requires separate login and creation actions
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/embedded-wallet.test.tsx:114:1
+    112| });
+    113|
+    114| it("loads the wallet only on source selection and requires separate lo…
+       | ^
+    115|   shell(<><Draft /><WalletConnect person="alice" /></>);
+    116|   await userEvent.type(screen.getByLabelText("Draft"), "keep this draf…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 40 passed (41)
+      Tests  1 failed | 343 passed (344)
+   Start at  01:37:44
+   Duration  162.64s (environment 47%, import 25%, tests 23%, transform 5%)
+
+Environment  jsdom was created 41 times · 143.13s total, 47% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+

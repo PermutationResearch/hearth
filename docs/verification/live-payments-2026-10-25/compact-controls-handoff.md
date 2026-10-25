@@ -1,0 +1,7 @@
+# Compact harness controls
+
+The default control strip now exposes only the interface picker, compact Wallet/Appearance/Session controls, pending approvals and Stop. Runtime/workspace/reconnection details moved into the Session panel, and Restore moved into Appearance. Commerce remains mounted behind a hidden nonmodal panel; closing or changing profiles preserves its controller/state. Escape/outside dismissal respects wallet and native dialog focus. Existing theme tokens and phone-bound widths are reused.
+
+Four observable tests failed before the change and passed after it: disclosure preserves the same wallet input across closing/profile changes; Escape/outside focus; persistent pending approvals/Stop and disclosed details/restore; a wallet confirmation keeps control of Escape. Logs: hearth-harness-controls-{red,green,typecheck}.log. First sandbox run failed Vite cache permission; elevated tests then provided the real red/green. An initial test TypeScript error used Playwright’s `exact` option in Testing Library and was corrected; final application/E2E TypeScript passed.
+
+Browser and full-suite qualification remain with root. The harness browser smoke adds compact-height and closed-wallet assertions; payment smoke opens Wallet before Payments and after MPP reload recovery. Root’s Privy smoke must likewise open Wallet. No other source, signing behavior, wallet configuration or backend code was edited.

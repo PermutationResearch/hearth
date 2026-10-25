@@ -26,6 +26,7 @@ try {
       else if (path === '/api/v1/ui-profiles') body = { profiles: [] };
       else if (path === '/api/v1/me/ui-preferences') { if (request.method() === 'PUT') preference = request.postDataJSON(); body = preference; }
       else if (path === '/api/v1/wallets') body = { available: false, wallets: [] };
+      else if (path === '/api/v1/payment-services') body = { available: false, services: [] };
       else if (path === '/api/v1/models') body = { models: ['chat'], default: 'chat' };
       else if (path === '/api/v1/teams/acme/threads') body = [thread];
       else if (path === '/api/v1/threads/th1') body = thread;
@@ -56,6 +57,10 @@ try {
         await page.screenshot({ path: `${out}/${name}-${profile}.png`, fullPage: true });
         await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeInViewport();
         await expect(page.getByRole('region', { name: 'Hearth session controls' })).toBeVisible();
+        const controls = page.getByRole('region', { name: 'Hearth session controls' });
+        expect((await controls.boundingBox()).height, `${name}/${profile} compact controls height`).toBeLessThanOrEqual(64);
+        await expect(page.getByRole('button', { name: 'Wallet', exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Payments', exact: true })).not.toBeVisible();
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(overflow, `${name}/${profile} sideways overflow`).toBeLessThanOrEqual(1);
         await page.screenshot({ path: `${out}/${name}-${profile}.png`, fullPage: true });

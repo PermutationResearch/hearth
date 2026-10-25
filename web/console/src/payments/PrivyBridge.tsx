@@ -1,4 +1,4 @@
-import { PrivyProvider, useCreateWallet, usePrivy, useWallets, type PrivyClientConfig } from "@privy-io/react-auth";
+import { PrivyProvider, useCreateWallet, usePrivy, useWallets, type PrivyClientConfig, type WalletWithMetadata } from "@privy-io/react-auth";
 import { addRpcUrlOverrideToChain } from "@privy-io/chains";
 import { base, baseSepolia, tempo, tempoModerato } from "viem/chains";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -23,6 +23,15 @@ export default function PrivyBridge(props: EmbeddedBridgeProps) {
   return <PrivyProvider appId={props.appId} config={PRIVY_CONFIG}><Session {...props} /></PrivyProvider>;
 }
 
+// useWallets.ready also waits for external connectors, which remain disabled.
+// Linked metadata plus an actual connected wallet prove embedded proxy readiness.
+function embeddedState(sdk: ReturnType<typeof usePrivy>, connected: ReturnType<typeof useWallets>) {
+  if (!sdk.ready || !sdk.authenticated || !sdk.user || !Array.isArray(sdk.user.linkedAccounts)) return { ready: false, wallets: [] };
+  const linked = sdk.user.linkedAccounts.filter((account): account is WalletWithMetadata => account.type === "wallet" && account.walletClientType === "privy" && account.chainType === "ethereum");
+  const wallets = connected.wallets.filter(wallet => wallet.walletClientType === "privy" && linked.some(account => account.address.toLowerCase() === wallet.address.toLowerCase()));
+  return { ready: linked.every(account => wallets.some(wallet => wallet.address.toLowerCase() === account.address.toLowerCase())), wallets };
+}
+
 function Session({ publish, selectProvider }: EmbeddedBridgeProps) {
   const sdk = usePrivy();
   const connected = useWallets();
@@ -35,24 +44,26 @@ function Session({ publish, selectProvider }: EmbeddedBridgeProps) {
   live.current = { sdk, connected, createWallet };
   const userId = sdk.user?.id ?? null;
   const identity = useRef(userId);
-  const addresses = connected.wallets.filter(wallet => wallet.walletClientType === "privy").map(wallet => wallet.address);
+  const embedded = embeddedState(sdk, connected);
+  const addresses = embedded.wallets.map(wallet => wallet.address);
   const accountKey = addresses.join(",");
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; selectProvider(null); publish(null); };
   }, [publish, selectProvider]);
   useEffect(() => {
-    if (identity.current !== userId || !sdk.authenticated || !connected.ready || (activeAddress && !addresses.includes(activeAddress))) {
+    if (identity.current !== userId || !sdk.authenticated || !embedded.ready || (activeAddress && !addresses.includes(activeAddress))) {
       identity.current = userId; selectProvider(null); setActiveAddress(null);
     }
-  }, [userId, sdk.authenticated, connected.ready, activeAddress, accountKey, selectProvider]);
+  }, [userId, sdk.authenticated, embedded.ready, activeAddress, accountKey, selectProvider]);
   const actions = useCallback(() => ({
     login() {
       setError(null);
       try { live.current.sdk.login(); } catch { setError("Could not open wallet sign-in."); }
     },
     create() {
-      if (busy || !live.current.sdk.authenticated) return;
+      const current = embeddedState(live.current.sdk, live.current.connected);
+      if (busy || !current.ready || current.wallets.length) return;
       setBusy(true); setError(null);
       void live.current.createWallet().catch(() => { if (mounted.current) setError("Could not create an embedded wallet."); }).finally(() => { if (mounted.current) setBusy(false); });
     },
@@ -63,11 +74,15 @@ function Session({ publish, selectProvider }: EmbeddedBridgeProps) {
     select(address: string, chain: number) {
       if (busy || !WALLET_NETWORKS.some(network => network.id === chain)) return;
       const actor = live.current.sdk.user?.id;
-      const wallet = live.current.connected.wallets.find(item => item.walletClientType === "privy" && item.address === address);
-      if (!actor || !live.current.sdk.authenticated || !wallet) return;
+      const current = embeddedState(live.current.sdk, live.current.connected);
+      const wallet = current.wallets.find(item => item.address === address);
+      if (!actor || !current.ready || !wallet) return;
       selectProvider(null); setActiveAddress(null); setBusy(true); setError(null);
-      const valid = () => mounted.current && live.current.sdk.authenticated && live.current.sdk.user?.id === actor
-        && live.current.connected.wallets.some(item => item.walletClientType === "privy" && item.address === address);
+      const valid = () => {
+        const current = embeddedState(live.current.sdk, live.current.connected);
+        return mounted.current && current.ready && live.current.sdk.user?.id === actor
+          && current.wallets.some(item => item.address === address);
+      };
       void (async () => {
         await wallet.switchChain(chain);
         const provider = await wallet.getEthereumProvider();
@@ -79,8 +94,8 @@ function Session({ publish, selectProvider }: EmbeddedBridgeProps) {
   }), [busy, selectProvider]);
   const action = actions();
   useEffect(() => {
-    publish({ ready: sdk.ready, walletsReady: connected.ready, authenticated: sdk.authenticated, busy, error: error ?? sdk.error?.message ?? null,
+    publish({ ready: sdk.ready, walletsReady: embedded.ready, authenticated: sdk.authenticated, busy, error: error ?? sdk.error?.message ?? null,
       addresses, activeAddress, ...action });
-  }, [sdk.ready, sdk.authenticated, sdk.error?.message, connected.ready, busy, error, accountKey, activeAddress, actions, publish]);
+  }, [sdk.ready, sdk.authenticated, sdk.error?.message, embedded.ready, busy, error, accountKey, activeAddress, actions, publish]);
   return null;
 }

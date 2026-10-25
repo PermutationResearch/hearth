@@ -19,3 +19,5 @@ Official integration references:
 SDK pins: `@privy-io/react-auth 3.51.0`, `@privy-io/chains 0.6.1`, and UI `viem 2.56.5` (the payment helper keeps its independent pin). The four declared Solana build peers are required by the SDK shared entry point even though Solana runtime support is disabled here. The dependency install prints an upstream nested viem peer warning; it was not forced or overridden. TypeScript, the production bundle and fixture behavior checks are separate from actual wallet qualification.
 
 Authentication readiness and wallet-list readiness are separate: login uses `usePrivy().ready`; creating/selecting accounts waits for `useWallets().ready`. Waiting for wallet accounts before offering login can deadlock an unauthenticated visitor.
+
+Privy’s aggregate wallet readiness includes external connectors. Embedded readiness therefore follows the resolved authenticated user’s Ethereum/Privy linked metadata and actual matching connected-wallet objects. An empty resolved list permits explicit creation; linked metadata without its initialized object remains loading. Provider validity rechecks that metadata before signing.

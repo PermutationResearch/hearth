@@ -1,0 +1,8 @@
+{
+  "baseline_commit": "2d3d0768b540730564743a78ac02ee1e04333528",
+  "baseline_sha256": "501db22aa7f11d3762710f1c55edc12dc8352fcf6500a93c4c0d1d189b87b736",
+  "test_sha256": "2b3f893d0dd832e6734f69ca95b10b275e1a5b0832c332fb3873057dd0fb120b",
+  "isolated_console": "/private/tmp/hearth-postlogin-authority-red-e909xit8/console",
+  "purpose": "Metadata-loss guard red proof without mutating production/browser source",
+  "exit": 1
+}

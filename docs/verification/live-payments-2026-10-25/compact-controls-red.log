@@ -1,0 +1,589 @@
+
+> hearth-console@0.0.0 test
+> vitest run --maxWorkers=2 tests/harness-controls.test.tsx
+
+
+ RUN  v5.0.5 /private/tmp/hearth-universal-implementation/web/console
+
+ ❯ tests/harness-controls.test.tsx (4 tests | 4 failed) 74ms
+   × discloses wallet controls without losing their mounted state across closing or changing layouts 56ms
+   × closes panels with Escape or an outside click and returns keyboard focus 8ms
+   × keeps pending approvals and stopping accessible while session details and restore are disclosed 4ms
+   × leaves an active wallet dialog in control of Escape 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/harness-controls.test.tsx > discloses wallet controls without losing their mounted state across closing or changing layouts
+TestingLibraryElementError: Unable to find an accessible element with the role "button" and name "Wallet"
+
+Here are the accessible roles:
+
+  region:
+
+  Name "Hearth session controls":
+  [36m<div[39m
+    [33maria-label[39m=[32m"Hearth session controls"[39m
+    [33mclass[39m=[32m"harness-control-strip"[39m
+    [33mrole[39m=[32m"region"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  combobox:
+
+  Name "Interface":
+  [36m<select[39m
+    [33maria-label[39m=[32m"Interface"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  option:
+
+  Name "Hearth":
+  [36m<option[39m
+    [33mvalue[39m=[32m"hearth"[39m
+  [36m/>[39m
+
+  Name "ChatGPT style":
+  [36m<option[39m
+    [33mvalue[39m=[32m"chatgpt-style"[39m
+  [36m/>[39m
+
+  Name "Claude style":
+  [36m<option[39m
+    [33mvalue[39m=[32m"claude-style"[39m
+  [36m/>[39m
+
+  Name "Workbench":
+  [36m<option[39m
+    [33mvalue[39m=[32m"workbench"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  status:
+
+  Name "":
+  [36m<span[39m
+    [33mclass[39m=[32m"small dim"[39m
+    [33mrole[39m=[32m"status"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "Wallet note":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Wallet note"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Appearance":
+  [36m<button[39m
+    [33mclass[39m=[32m"quiet small"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Restore layout":
+  [36m<button[39m
+    [33mclass[39m=[32m"quiet small"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Conversation action":
+  [36m<button[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33maria-label[39m=[32m"Hearth session controls"[39m
+      [33mclass[39m=[32m"harness-control-strip"[39m
+      [33mrole[39m=[32m"region"[39m
+    [36m>[39m
+      [36m<label>[39m
+        [0mInterface [0m
+        [36m<select[39m
+          [33maria-label[39m=[32m"Interface"[39m
+        [36m>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"hearth"[39m
+          [36m>[39m
+            [0mHearth[0m
+          [36m</option>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"chatgpt-style"[39m
+          [36m>[39m
+            [0mChatGPT style[0m
+          [36m</option>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"claude-style"[39m
+          [36m>[39m
+            [0mClaude style[0m
+          [36m</option>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"workbench"[39m
+          [36m>[39m
+            [0mWorkbench[0m
+          [36m</option>[39m
+        [36m</select>[39m
+      [36m</label>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small"[39m
+        [33mtitle[39m=[32m"Interface selection does not change the provider"[39m
+      [36m>[39m
+        [0mBuilt-in · chat[0m
+      [36m</span>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small mono"[39m
+      [36m>[39m
+        [0mdev · /workspace[0m
+      [36m</span>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small dim"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [0mReconnecting[0m
+      [36m</span>[39m
+      [36m<label>[39m
+        [0mWallet note[0m
+        [36m<input[39m
+          [33maria-label[39m=[32m"Wallet note"[39m
+        [36m/>[39m
+      [36m</label>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"quiet small"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mAppearance[0m
+      [36m</button>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"quiet small"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mRestore layout[0m
+      [36m</button>[39m
+    [36m</div>[39m
+    [36m<button[39m
+      [33mtype[39m=[32m"button"[39m
+    [36m>[39m
+      [0mConversation action[0m
+    [36m</button>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ tests/harness-controls.test.tsx:19:25
+     17| it("discloses wallet controls without losing their mounted state acros…
+     18|   render(<Controls />);
+     19|   const wallet = screen.getByRole("button", { name: "Wallet", exact: t…
+       |                         ^
+     20|   expect(wallet.getAttribute("aria-expanded")).toBe("false");
+     21|   expect(screen.queryByRole("textbox", { name: "Wallet note" })).toBeN…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/harness-controls.test.tsx > closes panels with Escape or an outside click and returns keyboard focus
+TestingLibraryElementError: Unable to find an accessible element with the role "button" and name "Wallet"
+
+Here are the accessible roles:
+
+  region:
+
+  Name "Hearth session controls":
+  [36m<div[39m
+    [33maria-label[39m=[32m"Hearth session controls"[39m
+    [33mclass[39m=[32m"harness-control-strip"[39m
+    [33mrole[39m=[32m"region"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  combobox:
+
+  Name "Interface":
+  [36m<select[39m
+    [33maria-label[39m=[32m"Interface"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  option:
+
+  Name "Hearth":
+  [36m<option[39m
+    [33mvalue[39m=[32m"hearth"[39m
+  [36m/>[39m
+
+  Name "ChatGPT style":
+  [36m<option[39m
+    [33mvalue[39m=[32m"chatgpt-style"[39m
+  [36m/>[39m
+
+  Name "Claude style":
+  [36m<option[39m
+    [33mvalue[39m=[32m"claude-style"[39m
+  [36m/>[39m
+
+  Name "Workbench":
+  [36m<option[39m
+    [33mvalue[39m=[32m"workbench"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  status:
+
+  Name "":
+  [36m<span[39m
+    [33mclass[39m=[32m"small dim"[39m
+    [33mrole[39m=[32m"status"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "Wallet note":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Wallet note"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Appearance":
+  [36m<button[39m
+    [33mclass[39m=[32m"quiet small"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Restore layout":
+  [36m<button[39m
+    [33mclass[39m=[32m"quiet small"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Conversation action":
+  [36m<button[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33maria-label[39m=[32m"Hearth session controls"[39m
+      [33mclass[39m=[32m"harness-control-strip"[39m
+      [33mrole[39m=[32m"region"[39m
+    [36m>[39m
+      [36m<label>[39m
+        [0mInterface [0m
+        [36m<select[39m
+          [33maria-label[39m=[32m"Interface"[39m
+        [36m>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"hearth"[39m
+          [36m>[39m
+            [0mHearth[0m
+          [36m</option>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"chatgpt-style"[39m
+          [36m>[39m
+            [0mChatGPT style[0m
+          [36m</option>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"claude-style"[39m
+          [36m>[39m
+            [0mClaude style[0m
+          [36m</option>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"workbench"[39m
+          [36m>[39m
+            [0mWorkbench[0m
+          [36m</option>[39m
+        [36m</select>[39m
+      [36m</label>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small"[39m
+        [33mtitle[39m=[32m"Interface selection does not change the provider"[39m
+      [36m>[39m
+        [0mBuilt-in · chat[0m
+      [36m</span>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small mono"[39m
+      [36m>[39m
+        [0mdev · /workspace[0m
+      [36m</span>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small dim"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [0mReconnecting[0m
+      [36m</span>[39m
+      [36m<label>[39m
+        [0mWallet note[0m
+        [36m<input[39m
+          [33maria-label[39m=[32m"Wallet note"[39m
+        [36m/>[39m
+      [36m</label>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"quiet small"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mAppearance[0m
+      [36m</button>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"quiet small"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mRestore layout[0m
+      [36m</button>[39m
+    [36m</div>[39m
+    [36m<button[39m
+      [33mtype[39m=[32m"button"[39m
+    [36m>[39m
+      [0mConversation action[0m
+    [36m</button>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ tests/harness-controls.test.tsx:34:25
+     32| it("closes panels with Escape or an outside click and returns keyboard…
+     33|   render(<Controls />);
+     34|   const wallet = screen.getByRole("button", { name: "Wallet", exact: t…
+       |                         ^
+     35|   await userEvent.click(wallet);
+     36|   await userEvent.click(screen.getByRole("textbox", { name: "Wallet no…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/harness-controls.test.tsx > keeps pending approvals and stopping accessible while session details and restore are disclosed
+AssertionError: expected 'Reconnecting · 2 approvals pending' to be '2 approvals pending' // Object.is equality
+
+Expected: "2 approvals pending"
+Received: "Reconnecting · 2 approvals pending"
+
+ ❯ tests/harness-controls.test.tsx:49:50
+     47|   const stop = vi.fn();
+     48|   render(<Controls pending={2} canStop onStop={stop} />);
+     49|   expect(screen.getByRole("status").textContent).toBe("2 approvals pen…
+       |                                                  ^
+     50|   expect(screen.queryByText("Built-in · chat")).toBeNull();
+     51|   expect(screen.queryByRole("button", { name: "Restore layout" })).toB…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/harness-controls.test.tsx > leaves an active wallet dialog in control of Escape
+TestingLibraryElementError: Unable to find an accessible element with the role "button" and name "Wallet"
+
+Here are the accessible roles:
+
+  region:
+
+  Name "Hearth session controls":
+  [36m<div[39m
+    [33maria-label[39m=[32m"Hearth session controls"[39m
+    [33mclass[39m=[32m"harness-control-strip"[39m
+    [33mrole[39m=[32m"region"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  combobox:
+
+  Name "Interface":
+  [36m<select[39m
+    [33maria-label[39m=[32m"Interface"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  option:
+
+  Name "Hearth":
+  [36m<option[39m
+    [33mvalue[39m=[32m"hearth"[39m
+  [36m/>[39m
+
+  Name "ChatGPT style":
+  [36m<option[39m
+    [33mvalue[39m=[32m"chatgpt-style"[39m
+  [36m/>[39m
+
+  Name "Claude style":
+  [36m<option[39m
+    [33mvalue[39m=[32m"claude-style"[39m
+  [36m/>[39m
+
+  Name "Workbench":
+  [36m<option[39m
+    [33mvalue[39m=[32m"workbench"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  status:
+
+  Name "":
+  [36m<span[39m
+    [33mclass[39m=[32m"small dim"[39m
+    [33mrole[39m=[32m"status"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "Wallet note":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Wallet note"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Appearance":
+  [36m<button[39m
+    [33mclass[39m=[32m"quiet small"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Restore layout":
+  [36m<button[39m
+    [33mclass[39m=[32m"quiet small"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Conversation action":
+  [36m<button[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Confirm in wallet":
+  [36m<button[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  dialog:
+
+  Name "Wallet confirmation":
+  [36m<div[39m
+    [33maria-label[39m=[32m"Wallet confirmation"[39m
+    [33mrole[39m=[32m"dialog"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33maria-label[39m=[32m"Hearth session controls"[39m
+      [33mclass[39m=[32m"harness-control-strip"[39m
+      [33mrole[39m=[32m"region"[39m
+    [36m>[39m
+      [36m<label>[39m
+        [0mInterface [0m
+        [36m<select[39m
+          [33maria-label[39m=[32m"Interface"[39m
+        [36m>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"hearth"[39m
+          [36m>[39m
+            [0mHearth[0m
+          [36m</option>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"chatgpt-style"[39m
+          [36m>[39m
+            [0mChatGPT style[0m
+          [36m</option>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"claude-style"[39m
+          [36m>[39m
+            [0mClaude style[0m
+          [36m</option>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"workbench"[39m
+          [36m>[39m
+            [0mWorkbench[0m
+          [36m</option>[39m
+        [36m</select>[39m
+      [36m</label>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small"[39m
+        [33mtitle[39m=[32m"Interface selection does not change the provider"[39m
+      [36m>[39m
+        [0mBuilt-in · chat[0m
+      [36m</span>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small mono"[39m
+      [36m>[39m
+        [0mdev · /workspace[0m
+      [36m</span>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small dim"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [0mReconnecting[0m
+      [36m</span>[39m
+      [36m<label>[39m
+        [0mWallet note[0m
+        [36m<input[39m
+          [33maria-label[39m=[32m"Wallet note"[39m
+        [36m/>[39m
+      [36m</label>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"quiet small"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mAppearance[0m
+      [36m</button>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"quiet small"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mRestore layout[0m
+      [36m</button>[39m
+    [36m</div>[39m
+    [36m<button[39m
+      [33mtype[39m=[32m"button"[39m
+    [36m>[39m
+      [0mConversation action[0m
+    [36m</button>[39m
+    [36m<div[39m
+      [33maria-label[39m=[32m"Wallet confirmation"[39m
+      [33mrole[39m=[32m"dialog"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mConfirm in wallet[0m
+      [36m</button>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ tests/harness-controls.test.tsx:62:25
+     60| it("leaves an active wallet dialog in control of Escape", async () => {
+     61|   render(<><Controls /><div role="dialog" aria-label="Wallet confirmat…
+     62|   const wallet = screen.getByRole("button", { name: "Wallet", exact: t…
+       |                         ^
+     63|   await userEvent.click(wallet);
+     64|   await userEvent.click(screen.getByRole("button", { name: "Confirm in…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  01:32:34
+   Duration  2.24s (environment 77%, import 17%, tests 3%, transform 2%)
+
