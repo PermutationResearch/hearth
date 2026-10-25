@@ -1,0 +1,17 @@
+
+> hearth-console@0.0.0 test
+> vitest run --maxWorkers=2
+
+
+ RUN  v5.0.5 /Users/cno/hearth/web/console
+
+
+ Test Files  41 passed (41)
+      Tests  352 passed (352)
+   Start at  01:15:23
+   Duration  18.42s (environment 41%, tests 41%, import 16%, transform 2%)
+
+Environment  jsdom was created 41 times · 13.75s total, 41% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+

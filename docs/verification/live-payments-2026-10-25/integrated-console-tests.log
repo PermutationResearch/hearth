@@ -1,0 +1,19 @@
+
+> hearth-console@0.0.0 test
+> vitest run
+
+
+ RUN  v5.0.5 /Users/cno/hearth/web/console
+
+ ❯ tests/embedded-wallet.test.tsx (10 tests | 1 failed) 7934ms
+   × loads the wallet only on source selection and requires separate login and creation actions 7046ms
+
+ Test Files  1 failed | 40 passed (41)
+      Tests  1 failed | 351 passed (352)
+   Start at  01:14:21
+   Duration  14.92s (environment 46%, tests 26%, import 23%, transform 5%)
+
+Environment  jsdom was created 41 times · 55.29s total, 46% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+

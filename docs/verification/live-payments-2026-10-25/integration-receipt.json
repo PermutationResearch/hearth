@@ -1,0 +1,2942 @@
+{
+  "at": "20261025T051305Z",
+  "base": "96634453121474995b39aaeba02ce9e2e0688229",
+  "target": "197b63058ddf0765788d6cef8628f5b1ca77c1e9",
+  "branch": "fix/repair-2026-10-23",
+  "feature_paths": {
+    ".gitignore": {
+      "sha256": "fc0848ebbb670b61d8bdf8b22f8ee1b4239623a72b400fa9c8735ae4e2a22b94",
+      "size": 252
+    },
+    "adapters/payments/.gitignore": {
+      "sha256": "16d30e4462189fb14dd611bdb708c510630c576a1f35b9383e89a4352da36c97",
+      "size": 13
+    },
+    "adapters/payments/package-lock.json": {
+      "sha256": "bb987d77017e1783336505608f873f28cc3a607c5a35a2e3871f57073fb3e577",
+      "size": 69484
+    },
+    "adapters/payments/package.json": {
+      "sha256": "4a61184bbf57932a520ed246d1c2f1ca8d2143731505d2deae4b0e2a8b718ce8",
+      "size": 729
+    },
+    "adapters/payments/qualification/README.md": {
+      "sha256": "10a3b51dc3fe6d873a766c7676d0a50442c5dda9fc237106c6bbf122aae3e232",
+      "size": 3547
+    },
+    "adapters/payments/qualification/preflight.ts": {
+      "sha256": "f05ce75d9c6a64202438d2c54c8a80f42250e56c210835007f5c6c177f2b5ce3",
+      "size": 9513
+    },
+    "adapters/payments/src/helper-cli.ts": {
+      "sha256": "bda19cbb8d63fa5be40ffc79e0ece8a404636f601d0c3e21c2081f02bc861886",
+      "size": 1106
+    },
+    "adapters/payments/src/helper-io.ts": {
+      "sha256": "e600c932a55dc3ddb9bf50bb1b59f2fa598c498e634f10c76ed6fd028b8119ee",
+      "size": 4872
+    },
+    "adapters/payments/src/helper-mcp.ts": {
+      "sha256": "cbea1a198bfd89dc17162497692f94dd2f6925c4614f3451d83632f0c71fc50d",
+      "size": 1077
+    },
+    "adapters/payments/src/helper-mpp.ts": {
+      "sha256": "7048430ad80c7e8d513a7bea481433c456e25deeee45f90aade2ce015f3ddc77",
+      "size": 10067
+    },
+    "adapters/payments/src/helper-types.ts": {
+      "sha256": "110d5de62635f637e0d4ba907a9a79593a3288132011738c0640fecb5b5ba954",
+      "size": 6021
+    },
+    "adapters/payments/src/helper-x402.ts": {
+      "sha256": "cce3c1cef28ff7705ef2d751e77961ba69aa4d04a882f7947d204a1df5f33643",
+      "size": 11437
+    },
+    "adapters/payments/src/helper.ts": {
+      "sha256": "5b473d0554b64c50162da15455bf92e24b02cc8ed11502984e4a904ab4ed07b3",
+      "size": 3842
+    },
+    "adapters/payments/src/merchant.ts": {
+      "sha256": "c3c80a46b1c40339068851bba30c227a42d0b074bdb77a3c4a9de7af7ee3c99a",
+      "size": 1270
+    },
+    "adapters/payments/src/mpp.ts": {
+      "sha256": "00f71bcfca8027a05038130ac6d15494a48d166b7d549629b16b782f9c4beacc",
+      "size": 4310
+    },
+    "adapters/payments/src/pricing.ts": {
+      "sha256": "38775b9663e61c8eab626c244453b8e2603a878f13d84368836c0ba56ec3936c",
+      "size": 447
+    },
+    "adapters/payments/src/purchase.ts": {
+      "sha256": "decb196e19b493b3b9601b5fef0a4c3bf4b8ecc999086cb313364e49b843e172",
+      "size": 3468
+    },
+    "adapters/payments/src/response.ts": {
+      "sha256": "93e2177f5e547695239307d1421fa4611bd8c1a3862d683d03b8d24d636fe9d3",
+      "size": 318
+    },
+    "adapters/payments/src/sessions.ts": {
+      "sha256": "e10d53af098f861453c3986f8feece35349ac9a38859660343aeb45f9294a953",
+      "size": 661
+    },
+    "adapters/payments/src/wallet-proof-cli.ts": {
+      "sha256": "b33b64a0897ab4f46865f8bcff0cc5e5e0705f03cf03466ba0fc9c56a9896c69",
+      "size": 698
+    },
+    "adapters/payments/src/wallet-proof.ts": {
+      "sha256": "74c5ef8302a27bf8bf743b3d434d1fd6956966b77f13206f901cb5810397160e",
+      "size": 930
+    },
+    "adapters/payments/src/x402.ts": {
+      "sha256": "7f16e878d0f0bf0652e0b42f402080090633297b1b13e4a4f0ffbc5b7a078bbd",
+      "size": 4709
+    },
+    "adapters/payments/tests/broker-client.mjs": {
+      "sha256": "f5cfaf83bac0fe9759db3ba752e09cfdd91bf49a7dcdf517c7d7996c2e7f5964",
+      "size": 9522
+    },
+    "adapters/payments/tests/helper-fixture.ts": {
+      "sha256": "23dfd7862c6092b3b2cfb064df23bb8fcdea90c5b6a9b8f10030b038403f34e8",
+      "size": 16081
+    },
+    "adapters/payments/tests/helper-mutation-check.ts": {
+      "sha256": "d995cb2a55656c2bc1d81f607d7c549218e9c4b8c75cb0817abf8bd1cb4fb38b",
+      "size": 3975
+    },
+    "adapters/payments/tests/helper.test.ts": {
+      "sha256": "8a0efe1c57868999837e0158935977c7ea539f90d9a5de58469efebb77b4e971",
+      "size": 25875
+    },
+    "adapters/payments/tests/merchant.test.ts": {
+      "sha256": "d9df312a1c0b578c0e3102b3bb3c0fbb9f74affe09ffc39f43e74e64c62555ab",
+      "size": 2792
+    },
+    "adapters/payments/tests/mutation-check.ts": {
+      "sha256": "08f4d91f393372b17a5be3733a97390ff7c4d543357c5e3dca58ef0f48c71371",
+      "size": 5725
+    },
+    "adapters/payments/tests/preflight.test.ts": {
+      "sha256": "4aa781a98d556986ea57dc79507678e4b7475dcf5b93b8891cf76c62795cf6e4",
+      "size": 7793
+    },
+    "adapters/payments/tests/protocols.test.ts": {
+      "sha256": "747e5f701bdda84cbd6ac5507711ae3cb508f518e06decee2bb8da796b3e971e",
+      "size": 13426
+    },
+    "adapters/payments/tests/purchases.test.ts": {
+      "sha256": "01e30ff7346f89425f05a1fed8c8f7f60c6129479fb9da7a59b4e822a4e81758",
+      "size": 3476
+    },
+    "adapters/payments/tests/sessions.test.ts": {
+      "sha256": "a36b82b45fbd899d4f296c6df6a848e5b0fc5087b296fc2f3d088de82467908a",
+      "size": 1801
+    },
+    "adapters/payments/tests/vendor-request-id.test.ts": {
+      "sha256": "b5148e65bdc3bddae66f8a75ade110050a0dc62edd22c06ffa04c8b32a8d20ea",
+      "size": 9567
+    },
+    "adapters/payments/tests/wallet-proof.test.ts": {
+      "sha256": "08304f1e00ae774cbec783a0b69602a0edfeb658cb6d41baa132262fda599ca7",
+      "size": 2665
+    },
+    "adapters/payments/tsconfig.json": {
+      "sha256": "8d3a2c30396092609d94c2fcc102d96bbb6fa947a40fdab79bc67a7f7f94f274",
+      "size": 408
+    },
+    "crates/hearth-control/migrations/0054_ui_profiles.sql": {
+      "sha256": "00e4a129f6f49efc93f966d87b69e6ec9a1286232f82f7fcb375128ad9645129",
+      "size": 1242
+    },
+    "crates/hearth-control/migrations/0055_commerce.sql": {
+      "sha256": "fd7ce258f248e5dd1b1ddabf666c523c0665780eaa348c455262e51bf844446b",
+      "size": 5402
+    },
+    "crates/hearth-control/migrations/0056_wallet_links.sql": {
+      "sha256": "2951d02723e1a055a580d49a8233d20cbbf4243e968266d7392c50da45553b91",
+      "size": 918
+    },
+    "crates/hearth-control/migrations/0057_purchase_broker.sql": {
+      "sha256": "be1c5a1c54327078d53aca126c93e0e6505011e64dc4f606714d191756e9e327",
+      "size": 4437
+    },
+    "crates/hearth-control/src/commerce/broker.rs": {
+      "sha256": "359fb52e345e585d5ebc6c3b3a67c943e8d78198972e4e28d1388f743cc72aa0",
+      "size": 11713
+    },
+    "crates/hearth-control/src/commerce/broker_execute.rs": {
+      "sha256": "6115a07ae887a6c09f710587b381ec4a67f8868ea8186c3e58ebccf0e640b5e8",
+      "size": 12187
+    },
+    "crates/hearth-control/src/commerce/broker_ledger.rs": {
+      "sha256": "26e1c869178209560159df4f650af5a75fe635f8dfba358f951c5906a59bf11e",
+      "size": 7660
+    },
+    "crates/hearth-control/src/commerce/broker_store.rs": {
+      "sha256": "0836866e2d3d88eebdf970a02096e2ad8055d50a12946c2491f850efb954657e",
+      "size": 9109
+    },
+    "crates/hearth-control/src/commerce/broker_types.rs": {
+      "sha256": "c6779a484070a8ea671fd21f16d7d71233bb41e303cb1d9085d749ab3ee40655",
+      "size": 3473
+    },
+    "crates/hearth-control/src/commerce/config.rs": {
+      "sha256": "5d32c8c0e8349e1570c3f86dfec1854696e631dee4d12b49f9c70e2f1947e821",
+      "size": 9744
+    },
+    "crates/hearth-control/src/commerce/driver.rs": {
+      "sha256": "b4dcfb687e64eaa16e4fd4dc2d0779dfa812bddd9e2dddf27818a5fc72faa6c4",
+      "size": 7441
+    },
+    "crates/hearth-control/src/commerce/http.rs": {
+      "sha256": "1cbb903536c96953f50e2f7e255358bffdbc2386bd45de429f42cd40cafc1649",
+      "size": 4268
+    },
+    "crates/hearth-control/src/commerce/mcp.rs": {
+      "sha256": "cede706f8345a921d55c81c3e183739fccd8abbd5b386816425b140efcd68634",
+      "size": 7412
+    },
+    "crates/hearth-control/src/commerce/mod.rs": {
+      "sha256": "64b8fba9ac95b436d7021a14959a08b1f89ae4dea91c321578ec7fe7cfd68ae0",
+      "size": 675
+    },
+    "crates/hearth-control/src/commerce/policy.rs": {
+      "sha256": "8381961e86a8ceb4e5d73d4f501ba0751645cf626a9f7d050d86c4754a4338a2",
+      "size": 3136
+    },
+    "crates/hearth-control/src/commerce/pricing.rs": {
+      "sha256": "0a46ae8d0c49b0211ef75e303368d42ad952f297a4cf89e33ff14c5cab17e063",
+      "size": 2259
+    },
+    "crates/hearth-control/src/commerce/store.rs": {
+      "sha256": "20d478b5d3dcc71e565937e37eb7c6245884e6856b1086936a0f2f20b034b354",
+      "size": 23378
+    },
+    "crates/hearth-control/src/config.rs": {
+      "sha256": "36b07dfc9c553bafa107fe3d5519297a71d973cb3f2f579c8b8ca670b87b4a82",
+      "size": 10555
+    },
+    "crates/hearth-control/src/console.rs": {
+      "sha256": "ec87430cd0284b3eda764413e09c07176eb2860e41e643205f50eaf17d97caef",
+      "size": 7882
+    },
+    "crates/hearth-control/src/db.rs": {
+      "sha256": "97169dbeb38f54e8e14c2bbb43d6cdffa674764d7a701afa629f4eda05e590af",
+      "size": 27210
+    },
+    "crates/hearth-control/src/http.rs": {
+      "sha256": "be067fc97fc288a17cb19ec23a3066075ed240d72138ba7ca0a4928fb38f0003",
+      "size": 103960
+    },
+    "crates/hearth-control/src/lib.rs": {
+      "sha256": "53d6ed91147deff3741633ce3aa8ee5c57c853ff2a65a3265f10088bdafa6471",
+      "size": 2003
+    },
+    "crates/hearth-control/src/main.rs": {
+      "sha256": "1bb23c01fb3fcf700f60b074318936202916b9b0886d262f7cdad56321578405",
+      "size": 38170
+    },
+    "crates/hearth-control/src/service.rs": {
+      "sha256": "cbd818f4e0f97a92d581ee2c25de23eca8bc85acbe4f162db281ccb1bc945d5e",
+      "size": 137070
+    },
+    "crates/hearth-control/src/ui_profiles/http.rs": {
+      "sha256": "a55c8ec025afb6234f2bbf6f028e0f8211837a80f6f20af2c1a86460b04b4f34",
+      "size": 1881
+    },
+    "crates/hearth-control/src/ui_profiles/mod.rs": {
+      "sha256": "6a00b570d1449e86c37eb5c8252eacdf6032046dfd7c6967f76c7113ca428238",
+      "size": 218
+    },
+    "crates/hearth-control/src/ui_profiles/profile.rs": {
+      "sha256": "bd246c48d1b3e84945200c7de9e6989e0d1f0762dd24d136f9ef6fc2d4a355bd",
+      "size": 4702
+    },
+    "crates/hearth-control/src/ui_profiles/store.rs": {
+      "sha256": "65d4d425633a62aa1a9e353e2fb338da300c064d956c108e6684b1552af66306",
+      "size": 4752
+    },
+    "crates/hearth-control/src/wallets/http.rs": {
+      "sha256": "d918335eb9ccc16f217f3bc4483ace92e143eeb8b32bf3448b97ebf10186da63",
+      "size": 2403
+    },
+    "crates/hearth-control/src/wallets/mod.rs": {
+      "sha256": "4c949e7a959799dab1d1ec62d0a08632b207bf56430d5172595c831f1e790f1c",
+      "size": 289
+    },
+    "crates/hearth-control/src/wallets/proof.rs": {
+      "sha256": "089f12ffb292a9d64f8ba92823c3b12a165caecd01b688f5f50b5bf6ac982d24",
+      "size": 5088
+    },
+    "crates/hearth-control/src/wallets/store.rs": {
+      "sha256": "bb985dda8d403ae37e979dfe7833bf0a3016d1db6f73e3be235c2d93a9bf3435",
+      "size": 6538
+    },
+    "crates/hearth-control/src/wallets/supervisor.rs": {
+      "sha256": "27292e2b174053352e4229ef5a3e941e88640523eb542a6317d734e557d0ba9b",
+      "size": 3689
+    },
+    "crates/hearth-control/tests/commerce_ledger.rs": {
+      "sha256": "df62fc2b7b1328a4df4f81da561bc0afdd93ff229223869f5ec5a50fc948f4ab",
+      "size": 27443
+    },
+    "crates/hearth-control/tests/commerce_policy.rs": {
+      "sha256": "b54db2da0ac31b70753b68800a71007b9852fe937c27062776f86bd560fc0d9d",
+      "size": 3444
+    },
+    "crates/hearth-control/tests/common/harness.rs": {
+      "sha256": "790834bc289379d75c1ff1b1d505ea7a545e9414525212e0486a66850cb2bb14",
+      "size": 14131
+    },
+    "crates/hearth-control/tests/console_wallet_provider.rs": {
+      "sha256": "1cc0d1eea462f4fdbd18f9d203a0a8f870cb6d3b4ba4ab9f2518fa7e2cb2a429",
+      "size": 8361
+    },
+    "crates/hearth-control/tests/purchase_broker.rs": {
+      "sha256": "5c7ad56b5e0eeb918512be7afb298af649790711678eade7b2e306a5afb21d9d",
+      "size": 34436
+    },
+    "crates/hearth-control/tests/purchase_gateway_e2e.rs": {
+      "sha256": "8c56c524e88f29554cd389faf08c0a20c4262122af96da5e116ac0a4ad1e289b",
+      "size": 11016
+    },
+    "crates/hearth-control/tests/ui_profiles.rs": {
+      "sha256": "09bc6fad3404247ab5d034eadae5ac5016c7fed82751955bf4b7c1ab5b37e142",
+      "size": 9264
+    },
+    "crates/hearth-control/tests/wallet_links.rs": {
+      "sha256": "e1d99dfb496afb163918eb44bdf96fe581e6a2bb3ce0203da482d70a8c063852",
+      "size": 11907
+    },
+    "docs/contracts/purchase-broker-v1.md": {
+      "sha256": "c013decbebff439cd4c54fcbe17dec4047d6c7c200497c754e5e2a9b86235bc1",
+      "size": 10033
+    },
+    "docs/contracts/ui-profile-v1.md": {
+      "sha256": "9305397bf552a54ebe8b96a60e74a0848c936cd9b548530c19bf493a7c74637a",
+      "size": 3343
+    },
+    "docs/operations/agent-payments.md": {
+      "sha256": "f8649cd6f163a42465fc8e6ea678c799ca7d5881e038e869c6d07375e40c838c",
+      "size": 7444
+    },
+    "docs/operations/database-roles.md": {
+      "sha256": "cc20e140d81cca315dd2cad337fbd399409b626245e9ab618c243885ff801a8a",
+      "size": 7391
+    },
+    "docs/operations/payment-qualification.md": {
+      "sha256": "a8bc1683ba5f8bbdecbac6245710a6231fefe2dd059f41013fa5001dff2fda1f",
+      "size": 6683
+    },
+    "docs/plans/2026-10-24-universal-harness-ui-payments.md": {
+      "sha256": "2539d57f6de772f140096ce122696f235288cc2bb43a4e62346c4051b4486de5",
+      "size": 44625
+    },
+    "docs/verification/live-payments-2026-10-25/README.md": {
+      "sha256": "6d1d9f4fe549214ff690fe39d990288bfc30ebcbdc9fbdb9eb4ab379461dcc93",
+      "size": 9672
+    },
+    "docs/verification/live-payments-2026-10-25/aisa-mpp-prepare.json": {
+      "sha256": "2508dd286a7792159d7cb727c3bc7fbb55362d3010144301b24374dadcca98df",
+      "size": 2789
+    },
+    "docs/verification/live-payments-2026-10-25/aisa-request-id.json": {
+      "sha256": "61918b6666c43ad839b44abf90633348f2b1e8ce65d2f637234a96806205f787",
+      "size": 2055
+    },
+    "docs/verification/live-payments-2026-10-25/combined-console-green.log": {
+      "sha256": "e7bd21cf102a66ed9a49dca607d78968262dd1fcb9d475ac50cc7f9a1dada28f",
+      "size": 840
+    },
+    "docs/verification/live-payments-2026-10-25/direct-preflight-manifest.json": {
+      "sha256": "4b5640bd572583d6d861b17f29fb40110d3fd5dc14e18a1483115a0ae9565871",
+      "size": 1176
+    },
+    "docs/verification/live-payments-2026-10-25/elfa-x402-prepare.json": {
+      "sha256": "c6361e419c5eeecdb9aabf9e6db1815f05cdc2b2717392b7f810bd6e4a28f887",
+      "size": 4295
+    },
+    "docs/verification/live-payments-2026-10-25/external-metadata-suite-red.log": {
+      "sha256": "57ceb9e4aed95bb3fa6878f6238878616de9750770e47716ff9f34e3b80d17b7",
+      "size": 1976
+    },
+    "docs/verification/live-payments-2026-10-25/facilitators.json": {
+      "sha256": "fdfeca1602e72d8b3214ff29defd823dffbb9d0db92292c625661f98727704fa",
+      "size": 2974
+    },
+    "docs/verification/live-payments-2026-10-25/feature-source-manifest.json": {
+      "sha256": "1d0ef70bf04e0de740887001fa2ff66743621e6fe05bb886ebd60cd5b916665b",
+      "size": 3033
+    },
+    "docs/verification/live-payments-2026-10-25/integration-upgrade-probe.rs": {
+      "sha256": "5a0af0f3e6814cb2310c6c90500ee3a46fd3b2eee85fa84cdcf80dbc980761be",
+      "size": 3379
+    },
+    "docs/verification/live-payments-2026-10-25/live-preflight-final.json": {
+      "sha256": "51875d85541bd56e8e041b0e0973f5ebddd42466b56e89d548da6c18ceb5cf19",
+      "size": 2333
+    },
+    "docs/verification/live-payments-2026-10-25/manual-fixture-initial-red.json": {
+      "sha256": "50a2ff6bde5f959e02657217db0eb5ae021a0738fe826a07a2b952f8c6507087",
+      "size": 194
+    },
+    "docs/verification/live-payments-2026-10-25/payment-adapter-audit-supported-fix.json": {
+      "sha256": "0a77e6b22e21937acd219f64e29b81e926f164c906d66064dddfbd43a99abee7",
+      "size": 3910
+    },
+    "docs/verification/live-payments-2026-10-25/payment-adapter-audit.json": {
+      "sha256": "da8910d4f863454a12ab8803b08e12f3cb935878918b2828890d5bc6c535c31d",
+      "size": 3412
+    },
+    "docs/verification/live-payments-2026-10-25/payments-browser-green.log": {
+      "sha256": "016771ea1608924c647e89b4d2db0b55be9dfe8465763fb36bad5ff66834cb3f",
+      "size": 144
+    },
+    "docs/verification/live-payments-2026-10-25/payments-results.json": {
+      "sha256": "d148d685f2239dcd4ab749ccb027573b6f699d0a308d3160a9c18c9c3a4971a6",
+      "size": 3262
+    },
+    "docs/verification/live-payments-2026-10-25/preflight-final-green.log": {
+      "sha256": "5a54c9687a7f91059e1355692d5998b9e17c9cebaa5f338019ab3211193fc124",
+      "size": 530
+    },
+    "docs/verification/live-payments-2026-10-25/preflight-full-sdk-green.log": {
+      "sha256": "98275648eb0ebe71c3cf08a654d0978ee8f72906874e527c4a2396592ab0507c",
+      "size": 6564
+    },
+    "docs/verification/live-payments-2026-10-25/preflight-guard-red-green.log": {
+      "sha256": "80e5063cac786b6f4417bdf814376e0f36f61fbab31f012d09e7a556d4553c24",
+      "size": 3806
+    },
+    "docs/verification/live-payments-2026-10-25/preflight-initial-runtime-red.log": {
+      "sha256": "8b1f16ef733ae2c6f5f374426486b247a02d52b72a82c459f9e077cbd2036d2e",
+      "size": 2136
+    },
+    "docs/verification/live-payments-2026-10-25/preflight-papercuts.md": {
+      "sha256": "941aede8afd3ec4f1b42a5b8d4e4fee5fd7e86cc0818f386c89b6f7f8341ef9b",
+      "size": 619
+    },
+    "docs/verification/live-payments-2026-10-25/preflight-typescript.log": {
+      "sha256": "41e8e101ea37fb0629c1f8f2c577789c819029af8af58002f0d599dda5bac878",
+      "size": 84
+    },
+    "docs/verification/live-payments-2026-10-25/preflight-worker-handoff.md": {
+      "sha256": "3b1d9c074793cfbd34a7797b22f7af3a1d7a7abc22e804c2084290c12fe9469d",
+      "size": 3385
+    },
+    "docs/verification/live-payments-2026-10-25/preflight-worker-source.json": {
+      "sha256": "0fb6e78c602bb27c1ff12946697b608f0f90f3f61dc4513b60ff5b60737aa61f",
+      "size": 383
+    },
+    "docs/verification/live-payments-2026-10-25/privy-browser-green.log": {
+      "sha256": "9db3dd3ce323f23397ca9e526a28c89849bc9e1ec9b97d72e9bdd416dd069f6a",
+      "size": 136
+    },
+    "docs/verification/live-payments-2026-10-25/privy-email-entry.png": {
+      "sha256": "9e22ec1582ffc61958228147c298c83567c3953b022be520c4fa4b150f0c5c20",
+      "size": 132213
+    },
+    "docs/verification/live-payments-2026-10-25/privy-initial-readiness-red.json": {
+      "sha256": "904c93a92a61f91f0e7db08927903578399126154660c4d7bab882b0c4def5b7",
+      "size": 617
+    },
+    "docs/verification/live-payments-2026-10-25/privy-initial-readiness-red.png": {
+      "sha256": "a0dba838d68a7f02c70b4884954d2aa20a34f9acc18849f8058f3c35d8ff6360",
+      "size": 96692
+    },
+    "docs/verification/live-payments-2026-10-25/privy-public-config.json": {
+      "sha256": "22909009bee01eabbf96d9d2f7e998da4716d4eb35834aae4855385049d7aa4c",
+      "size": 1788
+    },
+    "docs/verification/live-payments-2026-10-25/privy-public-wallet-settings.json": {
+      "sha256": "337c39cb95ffdfaf838890e4a1d8dedf454bd5ba109570e5e42c7197ebd8f1f4",
+      "size": 632
+    },
+    "docs/verification/live-payments-2026-10-25/privy-ui-green.json": {
+      "sha256": "b3d01c21eb9cd9da06c79a01d3b7a72e311f34b41375368efc1560ff16ed4364",
+      "size": 3874
+    },
+    "docs/verification/live-payments-2026-10-25/request-id-red.log": {
+      "sha256": "52b37a6b7f9dbeb24b6b9b8f5ebbfc6ae3b5bd2470b57c8ec9607e46a83e265b",
+      "size": 1154
+    },
+    "docs/verification/live-payments-2026-10-25/staged-hooks.log": {
+      "sha256": "7f063a6a34261d1c2d27d9de81d61342a40cf6db040daa2635f0a6ca0b7afd82",
+      "size": 1020
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-advisory-reachability.md": {
+      "sha256": "1ff173f384cb3fdc5636cff75094460f1385ff31adc9f5c6a8a4ea59951aa9cc",
+      "size": 4915
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-amount-guard-clock-mask.log": {
+      "sha256": "d02541cdcf7dc0204d92964e00a8c06a3166c09ee7d85c9f15364be915d11cde",
+      "size": 271
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-amount-guard-focused-red.log": {
+      "sha256": "cde56033d1efaacb174616e33d59db09c3522ad91fe98bf811d9eabe67f76d6d",
+      "size": 19147
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-audit-initial.json": {
+      "sha256": "2671455b6dbf847f34c5a2bd5c12baa746252c01ddd2e971c3b411f1dcdfc11b",
+      "size": 25128
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-audit-remediation-result.json": {
+      "sha256": "5675c3258de245e3f65dc0fec250a73d5f7115410d73678dc517c448fe969928",
+      "size": 4358
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-audit-remediation.md": {
+      "sha256": "103b5c971d2578d39e47fd37fada1f373a60e0a2ff15c23014194b25ac88bc5e",
+      "size": 3288
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-audit-supported-fix.json": {
+      "sha256": "44c365dbbb362a5337d2f0967130fd135056619c26010c8305a6ee97f714f354",
+      "size": 27801
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-build-final.log": {
+      "sha256": "80c90627338acb2e6e39015173dacd80f8731a97803e1221dc2c5fc27b4f973f",
+      "size": 49280
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-build-solana-peers-red.log": {
+      "sha256": "61f8063990be18dfa184b6c09c9f385e50df7b3d2f3efc9fd032b5bd4e5dc365",
+      "size": 3116
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-embedded-provider-guard-red.log": {
+      "sha256": "6f14454a424caa5fe78064647274bd0cbcc31e5257904b27a35fb0999aaaf326",
+      "size": 9452
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-embedded-session-guard-red.log": {
+      "sha256": "ecd78b2bc5624406824badc9d2be536957ffdd99d66dbf41a10c6c8df631245d",
+      "size": 11272
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-focused-green-final.log": {
+      "sha256": "e4ddfeab79c3c00c7b6a40de483c58436ec418347d5dcb483770f4d9621300b0",
+      "size": 392
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-full-console-final.log": {
+      "sha256": "3247edae749e472286d127119a07701154776475b7a1488cd650da9fc84ee9b3",
+      "size": 797
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-guard-proofs.json": {
+      "sha256": "65b8ea0672d3bfa376e694f76a1443e18abb1b27d19726ed41b0930f42a64d70",
+      "size": 1080
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-handoff.md": {
+      "sha256": "f6c4f4e8dfc56827bf21e13efbbb479fc92730c3c6296731ba58450b55f5225e",
+      "size": 2618
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-papercuts.md": {
+      "sha256": "53211ed270a5b7c194c894be36e53c6b4ce686428b9b1c9d690ff159ba39a254",
+      "size": 570
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-purchase-mutations-final.log": {
+      "sha256": "50a58170feec3ae97ef67ea062ac91a56b3a10d3120a4336c9a73f6a5295fa53",
+      "size": 811
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-readiness-red.log": {
+      "sha256": "cf6b1f49a8996652e2486db19e4c69add0107988354487608f13a1ff21f31450",
+      "size": 1342
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-red-baseline.json": {
+      "sha256": "db222b61d017da9309182d58cc164bb3cc954100bdbbaeee70f7b20f90e915bc",
+      "size": 223
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-source-manifest.json": {
+      "sha256": "5424838460d7f2e10efd5c174487ea4d752751ee9c8c5c7c5fce227e2a60d7ce",
+      "size": 1218
+    },
+    "docs/verification/live-payments-2026-10-25/wallet-typecheck-final.log": {
+      "sha256": "7a980a6f5b5edac71c1d67f891d1acdb4d0a0b2aaec643cdef576cecc2453b6e",
+      "size": 98
+    },
+    "docs/verification/universal-harness-payments/broker-direct-atomic-green.log": {
+      "sha256": "0aa83088424aa799be95bda649ba800a3c75f65b6297d5f12fcd82b2090ca071",
+      "size": 1955
+    },
+    "docs/verification/universal-harness-payments/broker-direct-atomic-red.log": {
+      "sha256": "123e8a892962a8d3c2274811deb2cbc4413bcb71268bf5208da604f9edc485b8",
+      "size": 1937
+    },
+    "docs/verification/universal-harness-payments/broker-linux-final.log": {
+      "sha256": "e8dd5df7c709960cb96de6c107d0381bd4c08b8e6aac4544386c1e1123b6c6a0",
+      "size": 1441
+    },
+    "docs/verification/universal-harness-payments/broker-linux.log": {
+      "sha256": "c18cfbdf3c4c909c6153e2996515cde0f7fed0c56ac8a545b0c35f6a7265dbe9",
+      "size": 1914
+    },
+    "docs/verification/universal-harness-payments/broker-mpp-arm-state-red.log": {
+      "sha256": "dd5feedd610c1975226a5f348f08c616f268aaff9c14ad4261a84b5d2e793872",
+      "size": 1074
+    },
+    "docs/verification/universal-harness-payments/broker-recovery-clippy.log": {
+      "sha256": "ee6728c89c38f9b5abca87362cfabb151fdc66883de963349075eecbed5d6297",
+      "size": 174
+    },
+    "docs/verification/universal-harness-payments/broker-recovery-green.log": {
+      "sha256": "19b23e8616d0542cc2f5c7dd9843d45c5e1a79c65cf1710aa6ce41bbb5168dc2",
+      "size": 2872
+    },
+    "docs/verification/universal-harness-payments/broker-recovery-red.log": {
+      "sha256": "e900cf0fd81f1746221996ac72f58d7acb3372176d2e73f70d4fec3b8c007135",
+      "size": 2704
+    },
+    "docs/verification/universal-harness-payments/broker-settlement-outcome-green.log": {
+      "sha256": "7ee2365bc3e7a74741b48f2ea5f4fc5d695b6241b915ffb3584f3f24ebc264e0",
+      "size": 1877
+    },
+    "docs/verification/universal-harness-payments/broker-settlement-outcome-red.log": {
+      "sha256": "40691b331f94a986a163c135cad4b1d4dd93a0b1a41e901210642634c39938ab",
+      "size": 1919
+    },
+    "docs/verification/universal-harness-payments/broker-signing-guard-red.log": {
+      "sha256": "caec769db6d95daf581c1b3d331ab4fcdc7b09875d29fbf2179f2c84727cd7fb",
+      "size": 1907
+    },
+    "docs/verification/universal-harness-payments/broker-signing-guard.patch": {
+      "sha256": "2dc51a5ab04aef00dc4002028395ac612ece56d5f5634924d1f4c9fda2bfbf70",
+      "size": 629
+    },
+    "docs/verification/universal-harness-payments/broker-vm-previous-boot.log": {
+      "sha256": "1d3fd6fec360654402719ff0ed5c5fb9f087b0bdf322e93d369cbfb9306f6806",
+      "size": 4997
+    },
+    "docs/verification/universal-harness-payments/browser-payment-terms-red.log": {
+      "sha256": "39fa24cf68b6d637aa02c0ef943b02bb6f03757d06efa8060d0fdd93046938f1",
+      "size": 561
+    },
+    "docs/verification/universal-harness-payments/browser-recovery-red.log": {
+      "sha256": "11bec62b160216da709c3611c67769c11d3b803e35efc033179665737f39cd84",
+      "size": 658
+    },
+    "docs/verification/universal-harness-payments/compatibility.md": {
+      "sha256": "448f20308698cc65afa63abbbf0430b992f55ce7dadf744515fface192e81843",
+      "size": 9366
+    },
+    "docs/verification/universal-harness-payments/continuation.md": {
+      "sha256": "0a5d3e4949bd09a8ba21322731feaf91355c04a5b871ae9000a0eab3c0055c4e",
+      "size": 8860
+    },
+    "docs/verification/universal-harness-payments/current-source-manifest.json": {
+      "sha256": "1bb99cf4fd725333f53f5a859c72358891c989c2680524503262eea0c1fd5630",
+      "size": 12466
+    },
+    "docs/verification/universal-harness-payments/desktop-chatgpt-style.png": {
+      "sha256": "3807679d7a48c99a14044e776be38046cd64a2730f18dd9bbdf12a0687515e7f",
+      "size": 84276
+    },
+    "docs/verification/universal-harness-payments/final-adapter-mutations.log": {
+      "sha256": "d0278eb5a77a6f253592bd0701234b9268ac9fa6c6e0f658d781a4e7a696a718",
+      "size": 344
+    },
+    "docs/verification/universal-harness-payments/final-adapter-tests.log": {
+      "sha256": "c8163856b8d8eeec1a2735f81cedee1286500533ad1fb2cccf02a68dad0cf5af",
+      "size": 5554
+    },
+    "docs/verification/universal-harness-payments/final-browser.log": {
+      "sha256": "016771ea1608924c647e89b4d2db0b55be9dfe8465763fb36bad5ff66834cb3f",
+      "size": 144
+    },
+    "docs/verification/universal-harness-payments/final-console-build.log": {
+      "sha256": "1cc044a290c6950c9aae201c1580dd3c2660ca813ed021564937dc2220b9a330",
+      "size": 6800
+    },
+    "docs/verification/universal-harness-payments/final-console-tests.log": {
+      "sha256": "6904f852c6fef2c68d56916548dc7882dd3f5b1c23866081898cbb0f34a76785",
+      "size": 870
+    },
+    "docs/verification/universal-harness-payments/final-helper-mutations.log": {
+      "sha256": "cd180b371271ebf423aee388ad13943bdb9e12d4f95b097290baeeeb832f2993",
+      "size": 484
+    },
+    "docs/verification/universal-harness-payments/final-hooks.log": {
+      "sha256": "88d7c30c7fed7f961df9a6331cd645372cee201e2fdbb6a5f03359b42a5563b4",
+      "size": 1045
+    },
+    "docs/verification/universal-harness-payments/final-linux-clippy.log": {
+      "sha256": "3c1da198a4d9da8ab54a055bba686ea2138f3b4f434b2ce60bb1353e6f48435c",
+      "size": 199
+    },
+    "docs/verification/universal-harness-payments/final-linux-doc.log": {
+      "sha256": "a1f58c49b7579ffcf243aa192b8f30fe6dcf348444b4e39eca6c5fc4be9f65c1",
+      "size": 3650
+    },
+    "docs/verification/universal-harness-payments/final-linux-tests.log": {
+      "sha256": "1a9e31f083822dd34f02c48741f73a575d84ab1bb48366694f0f85a469112f98",
+      "size": 5310
+    },
+    "docs/verification/universal-harness-payments/final-ui-mutations.log": {
+      "sha256": "50a58170feec3ae97ef67ea062ac91a56b3a10d3120a4336c9a73f6a5295fa53",
+      "size": 811
+    },
+    "docs/verification/universal-harness-payments/gateway-e2e-linux.log": {
+      "sha256": "f648b231936cbe201353aa14b976c66ebd925beb839dfbd77fa4e7a4891d3181",
+      "size": 1009
+    },
+    "docs/verification/universal-harness-payments/helper-adapter-test.log": {
+      "sha256": "70533f92ee39ec4a87e3524b51d1fdf5afee174725e51f43fd123e3349ffe492",
+      "size": 4211
+    },
+    "docs/verification/universal-harness-payments/helper-final-checks.log": {
+      "sha256": "a2f05cef33c5b98440526b8476e2b3f9f97f19b6a9259e834c893b469adac64e",
+      "size": 4790
+    },
+    "docs/verification/universal-harness-payments/helper-handoff.md": {
+      "sha256": "987f6d07917fa0e04f6b026f7f5bf28273419de3ff6fbfefbe9f55ebc34c714e",
+      "size": 9576
+    },
+    "docs/verification/universal-harness-payments/helper-mpp-connect-expiry.log": {
+      "sha256": "13c125f185aa0abffc745a9bf96f0abe7a67a40391c22c0ea0eaec32ecc3faa2",
+      "size": 2123
+    },
+    "docs/verification/universal-harness-payments/helper-mpp-vendor-failure.log": {
+      "sha256": "b25c17815cc67f6688b7e218341cb9a1afd46f19a674e4e1d09437875dc138f6",
+      "size": 10674
+    },
+    "docs/verification/universal-harness-payments/helper-postpayment-io.log": {
+      "sha256": "42792b7ec42ce4dc5616b99bd23107dde851d7fcd656d1aac4f0009ceea9fc99",
+      "size": 18996
+    },
+    "docs/verification/universal-harness-payments/hook-results.log": {
+      "sha256": "c8b3f4781eafd44ef4f9b2fe8ea8ebfdede9cbaa028437c8c0a6d296ad72343c",
+      "size": 1159
+    },
+    "docs/verification/universal-harness-payments/implementation.md": {
+      "sha256": "5b4d2949e1c40ed1ec986e0b86a456dd853264eceb3d67cdc67bbed8656f21ad",
+      "size": 10045
+    },
+    "docs/verification/universal-harness-payments/ledger-machine-deletion.log": {
+      "sha256": "fe296e248322391c75b3d08d9d12c0e86f9170a28ea2a7e984dd485762497325",
+      "size": 1923
+    },
+    "docs/verification/universal-harness-payments/ledger-serving-role-red.log": {
+      "sha256": "dabc69651a1276141f612549cd9f7a0e2b61097e08ecbad03dbac4f736f43c3f",
+      "size": 1282
+    },
+    "docs/verification/universal-harness-payments/linux-integration.log": {
+      "sha256": "02ada2785d12fa7f0e1c582b66aed37c87a55afba844c826bca35d433c686c9e",
+      "size": 3104
+    },
+    "docs/verification/universal-harness-payments/papercuts.md": {
+      "sha256": "ee58c77aba679951d46572a1af27fbe3f1c4fd032b53f34f0d6bdef2749a15f4",
+      "size": 1856
+    },
+    "docs/verification/universal-harness-payments/payments-desktop-dark-claude-style.png": {
+      "sha256": "616ccbe6537aced9c1dbb446e05efb327db4bd1d217773f44366e28d214203f8",
+      "size": 127531
+    },
+    "docs/verification/universal-harness-payments/payments-phone-light-workbench.png": {
+      "sha256": "206aec0aed2239557fa0cec5687d08ab72abf3861e8c2182a02713d1a4940bbb",
+      "size": 56563
+    },
+    "docs/verification/universal-harness-payments/payments-results.json": {
+      "sha256": "d148d685f2239dcd4ab749ccb027573b6f699d0a308d3160a9c18c9c3a4971a6",
+      "size": 3262
+    },
+    "docs/verification/universal-harness-payments/phone-workbench.png": {
+      "sha256": "6a030f6d1f4df3c322acc56a8ffc22a2de16b5ea8b9f5315c1b87f007e6c34c7",
+      "size": 59083
+    },
+    "docs/verification/universal-harness-payments/results.json": {
+      "sha256": "12e907db8f0d0beaf4ad96199cac2e1934849fa3e9323b6b4983cf3f3caba844",
+      "size": 582
+    },
+    "docs/verification/universal-harness-payments/ui-handoff-review-red.log": {
+      "sha256": "75fb4089fdaaa5ff3ab25df1344ebc62d665acef21a188f315f6e6cec9aa44e0",
+      "size": 41021
+    },
+    "docs/verification/universal-harness-payments/ui-paid-access-red.log": {
+      "sha256": "52dc90052ce6f417d0e210922bbf2357748577c3350b7cd034bcefc0a6601a9f",
+      "size": 34121
+    },
+    "docs/verification/universal-harness-payments/ui-recovery-red.log": {
+      "sha256": "e50bd455d9d5febf3eb17cfdb137f14021f633244b4ca5512adcf37802b644ae",
+      "size": 48123
+    },
+    "docs/verification/universal-harness-payments/ui-storage-red.log": {
+      "sha256": "62ffa6d8f47a48cd0b229f141bbe72e8d08d86e70c190a4fcc2511d753beca83",
+      "size": 18515
+    },
+    "tests/mutations/commerce-machine-history-does-not-block-delete/check": {
+      "sha256": "59e5fb5c84ecbb2d0828cbb5c868a9636d4a3dcc7a86b8f6c76f2fd0dd67ebf2",
+      "size": 585
+    },
+    "tests/mutations/commerce-machine-history-does-not-block-delete/defect.patch": {
+      "sha256": "b3a0f9f0a78600c69d57b369b29f27f44f32d4901de18c8921fff226ff4f57b8",
+      "size": 841
+    },
+    "tests/mutations/commerce-machine-history-does-not-block-delete/expect": {
+      "sha256": "21c0aa3f0914ba5e215f04698febfda8f7e6ff961b99910292b854aca800569c",
+      "size": 50
+    },
+    "tests/mutations/commerce-purchase-lock-supports-serving-role/check": {
+      "sha256": "afe872be805df80c8833dd946160d1f08c99789db2dcc22662b02a94aa5a2c54",
+      "size": 594
+    },
+    "tests/mutations/commerce-purchase-lock-supports-serving-role/defect.patch": {
+      "sha256": "9f6f9510f67659b3c28995f59c341c685ecb47cf240b6cf00c721de9ade7593a",
+      "size": 509
+    },
+    "tests/mutations/commerce-purchase-lock-supports-serving-role/expect": {
+      "sha256": "3ac3f742db9a9000de6b4d3b6010e5d733d392fefa7c012696b7b2348816fdeb",
+      "size": 33
+    },
+    "web/console/.env.example": {
+      "sha256": "8d1563e4478e5955a887ca5624b9169bf7b106e7cb115a3cb1c461abded99ab2",
+      "size": 251
+    },
+    "web/console/e2e/harness-fixture-data.mjs": {
+      "sha256": "a3954ea4e84c691d9c6f5b665b68cced65547b62a6b10d90a04160ff1425df3e",
+      "size": 1456
+    },
+    "web/console/e2e/harness-ui-fixture.mjs": {
+      "sha256": "9e9a25fca19f1527be919340c9b4ae29732aea78639ede88965a68a1095219fe",
+      "size": 4801
+    },
+    "web/console/e2e/privy-ui-qualification.mjs": {
+      "sha256": "191ab344b57c5239db92376278bc4345f2c068042f3adb18d0d2b9ac1ded9642",
+      "size": 10632
+    },
+    "web/console/e2e/purchase-ui-fixture.mjs": {
+      "sha256": "b4242668ce8be6e5fe517f060d62e139d564d39a6fef1fcfac3540e1693a15bd",
+      "size": 12830
+    },
+    "web/console/package-lock.json": {
+      "sha256": "cc8f9bb2d75a5fd13d046e52e44e8f159605db468b4546a2cc4e449bc4df05e4",
+      "size": 568587
+    },
+    "web/console/package.json": {
+      "sha256": "cdfe291bd176ee6d7bc2825547d2b36056ae1fd607f5cec692b3cb1366c626f7",
+      "size": 1488
+    },
+    "web/console/src/components/Shell.tsx": {
+      "sha256": "79ab0912569f72f55b5e2ca66bf33d4924233405dd19a545c37bd14b856f2e1d",
+      "size": 12077
+    },
+    "web/console/src/harness/Composer.tsx": {
+      "sha256": "f2c263f98ab434659044fbaa3cdc3e39bc1273de98819ebc526b5df7704562ab",
+      "size": 7119
+    },
+    "web/console/src/harness/ControlStrip.tsx": {
+      "sha256": "03d31c38f531cd8e6ba35be67520e74a29cddce833cdb525f0e8627b3e4949f4",
+      "size": 2378
+    },
+    "web/console/src/harness/ExecutionContext.tsx": {
+      "sha256": "9f9bf48e65d9bc7916a751ebdbdcd5d02337a63e3031d96c69e9f9cdc02668d7",
+      "size": 612
+    },
+    "web/console/src/harness/ProfileEditor.tsx": {
+      "sha256": "f255d9e46c6611a8fba5a0744498f4ba98481f58b32ac02f4b4e22ff6f62c8ee",
+      "size": 4810
+    },
+    "web/console/src/harness/layout.tsx": {
+      "sha256": "5debf97f0d64567b96c9bb30b515e3679ce05dc8a777fcef4978fee07b27c7ba",
+      "size": 5393
+    },
+    "web/console/src/harness/profile.ts": {
+      "sha256": "eaa2f607b81e8550539ddd3a089c219fabb750019912a760ea2b89d9df71f2ab",
+      "size": 5625
+    },
+    "web/console/src/harness/styles.css": {
+      "sha256": "64e7aa3e42428beb158eaef3fb9d4544a90810ec6b66701d24312b98a7dad062",
+      "size": 4027
+    },
+    "web/console/src/harness/useHarnessSession.ts": {
+      "sha256": "9d7a202342fb2540291aa4f7621cc1e3451941c8c381a859e3c62230da805217",
+      "size": 1560
+    },
+    "web/console/src/harness/useProfileAuthoring.ts": {
+      "sha256": "8026aad5ad29526d1c5e91cf25d8a7513c7ad7470ad0a3931737153088e73744",
+      "size": 6015
+    },
+    "web/console/src/harness/useUiProfile.ts": {
+      "sha256": "898e3d7f7abb48a945440d408cc3191ca8cced5f433b2027cde14da1943ea4ba",
+      "size": 3236
+    },
+    "web/console/src/main.tsx": {
+      "sha256": "e1ebb8d20d81bf1a1192f9db46a9488516496f3358fcd6a4e5b88cf15eb92918",
+      "size": 1322
+    },
+    "web/console/src/pages/Chat.tsx": {
+      "sha256": "c1b6ac8ca529c6e57cb5cd06a7ae84931dc246dbb6fa004717215ffe3049fa7f",
+      "size": 1716
+    },
+    "web/console/src/pages/Overview.tsx": {
+      "sha256": "6b7106f0f8e387ed824666dd5a723022a5664468c1cff021c71eada8244dc2de",
+      "size": 10488
+    },
+    "web/console/src/pages/ThreadView.tsx": {
+      "sha256": "abdf7f3b4e6690111364a42825ff9454eb7d2b1c2ccd353a8138a77e57605f65",
+      "size": 41729
+    },
+    "web/console/src/payments/PrivyBridge.tsx": {
+      "sha256": "501db22aa7f11d3762710f1c55edc12dc8352fcf6500a93c4c0d1d189b87b736",
+      "size": 4964
+    },
+    "web/console/src/payments/PurchaseCard.tsx": {
+      "sha256": "b81131e49fb73a6f4a4d5442f3c7db37345793efcad6fa465bba2bab8bf48beb",
+      "size": 3927
+    },
+    "web/console/src/payments/PurchaseControls.tsx": {
+      "sha256": "187f8938ea6a7eeec6524975a3f481e86570eda5a8f7d4a895c233d4e5fb262a",
+      "size": 12316
+    },
+    "web/console/src/payments/README.md": {
+      "sha256": "efa97b39d05d86b4b1dd54a872e1f3946dfa5945fbf0b825df0eab7573f4e6ec",
+      "size": 2733
+    },
+    "web/console/src/payments/WalletConnect.tsx": {
+      "sha256": "6a03bc3ef9e3e57e63d821b1245668831052755ab2aede85cf30054f41739bba",
+      "size": 4570
+    },
+    "web/console/src/payments/WalletRuntime.tsx": {
+      "sha256": "17dbab3db7a0138f1678b4aa887068a075930423b5f682ad9ce3ac6df4bc3f8b",
+      "size": 8382
+    },
+    "web/console/src/payments/handoff.ts": {
+      "sha256": "1a9b25e4499fee9315929231d7f51a68f96636ac289bd368c0cb295b444ae518",
+      "size": 7174
+    },
+    "web/console/src/payments/recovery.ts": {
+      "sha256": "3a4af8513046aa6ede31f2ca3055e3134485b896ed247c2d24abf49056272081",
+      "size": 2211
+    },
+    "web/console/src/payments/styles.css": {
+      "sha256": "bf06c08ab102137f68dc84be4d452a7bd4a5dd73714b4619af21b06c691d30b3",
+      "size": 2223
+    },
+    "web/console/src/payments/types.ts": {
+      "sha256": "3acceca631148bc4c1edfc0d37ea5fc98fc6870f41dbe9583691c98f63a69e53",
+      "size": 1447
+    },
+    "web/console/src/routes.tsx": {
+      "sha256": "7312c4f0fa7e8e8c835ff55c561f1e25848e42fb3c599a2db5e914952d93344c",
+      "size": 6040
+    },
+    "web/console/tests/embedded-wallet.test.tsx": {
+      "sha256": "342b1a646f91c68635092c8c24c3fded6463641343dbb11ab33ddcf4ac7409f4",
+      "size": 16938
+    },
+    "web/console/tests/harness-profiles.test.tsx": {
+      "sha256": "4e7613ac346a4dbad043c6ce8fc04ab1167e0e54e8aefa2b4a419e30e57584f8",
+      "size": 4656
+    },
+    "web/console/tests/pages.test.tsx": {
+      "sha256": "fcde79b416faa3a6886ff0bda3e9db3523c92f4bf08f7cf2cc22ae7e63b4da10",
+      "size": 85370
+    },
+    "web/console/tests/profile-authoring.test.tsx": {
+      "sha256": "9a4f0bda660a0e79dc41dbd13fff35573393e13ddd131d05943131f0d7e96cff",
+      "size": 4736
+    },
+    "web/console/tests/profile-storage.test.tsx": {
+      "sha256": "02c2809be44f317d5daa32d29b800480c59de2233f965749864c50c629d2a401",
+      "size": 2831
+    },
+    "web/console/tests/purchase-controls.test.tsx": {
+      "sha256": "d937b78852b07b40879151c0ef9d7fccdbe0fb2fe9da0034a1f9ad24167fdbf0",
+      "size": 21741
+    },
+    "web/console/tests/purchase-mutation-check.mjs": {
+      "sha256": "9735c5713c7fd4a4549d521c8a02534cbbf46d4cbb9ef5113271095d7a7f8fce",
+      "size": 6429
+    },
+    "web/console/tests/wallet-connect.test.tsx": {
+      "sha256": "37f0b4a6cd8fe3b58c4c989716670bfc9782320c5d19c5488f6814ac4546f37a",
+      "size": 4029
+    }
+  },
+  "overlap": [
+    "crates/hearth-control/src/config.rs",
+    "crates/hearth-control/src/db.rs",
+    "crates/hearth-control/src/http.rs",
+    "crates/hearth-control/src/lib.rs",
+    "crates/hearth-control/src/main.rs",
+    "web/console/src/pages/ThreadView.tsx"
+  ],
+  "nonfeature_before": {
+    "AGENTS.md": {
+      "sha256": "626e11338803308c30a416e167b2d79a81341c0c8c4285b231de1dca6c12f890",
+      "size": 1100,
+      "mode": 420
+    },
+    "crates/hearth-cli/src/fleet.rs": {
+      "sha256": "c9367816f4beb8f3730bcb0572e328c629009f8e90ce3d0a251ac9fb1b60aa17",
+      "size": 11791,
+      "mode": 420
+    },
+    "crates/hearth-cli/src/main.rs": {
+      "sha256": "b861ef30108caeb405eb550e17e830df121f338ebfb7927e95ebef575bf4708c",
+      "size": 24823,
+      "mode": 420
+    },
+    "crates/hearth-cli/tests/fleet.rs": {
+      "sha256": "932d38addf55c62ab1a1348a651306355838b3457339656e5fad19c8b3f0b399",
+      "size": 8198,
+      "mode": 420
+    },
+    "crates/hearth-control/Cargo.toml": {
+      "sha256": "e98e94e89bef9b52c69e77bfd93e0186f4feea463e16b9fb2c6432cf73f1069f",
+      "size": 2628,
+      "mode": 420
+    },
+    "crates/hearth-control/migrations/0052_fleet.sql": {
+      "sha256": "ed0c664270b87778cd761ff3122fd578fcae175cc5f5b4664b684352e731c454",
+      "size": 9608,
+      "mode": 420
+    },
+    "crates/hearth-control/migrations/0053_diagnostic_retention.sql": {
+      "sha256": "68eba25b46b99b788538a2e9c5e1f4226e1bd185a908b3e15ee4d385dd5713c0",
+      "size": 6175,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/agentbox.rs": {
+      "sha256": "abd5e1ec10143aec454da1bf32772f0c1bdd9a0d459edd671dfc48edf5ed6318",
+      "size": 19829,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/agentbox_io.rs": {
+      "sha256": "dd781f02a0915bf573c7f8421075a2807622125386604f38fb6de47d3ed8cd83",
+      "size": 13039,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/cleanup.rs": {
+      "sha256": "04a3cad6aa00a069359d1f09b80aa7097026c60ee3f25f40cd06745cc34c16a3",
+      "size": 6282,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/diagnostics.rs": {
+      "sha256": "0d2c244c164daa1db27d24a7f418c5dbedeaa0a3645849fe40335beb51f09bd4",
+      "size": 9681,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/failures.rs": {
+      "sha256": "2f4575a65b67fde1c6507d710edf9593492072049d4b4bc9ebcfd7ff1b30acf3",
+      "size": 5207,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/http.rs": {
+      "sha256": "cd3590b2258e4f7cc2d68749f8c334a4fb4223e16e84757454b7bde754004b2e",
+      "size": 4248,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/integration.rs": {
+      "sha256": "6e358dd61ca06d9b59fe288fc2c42aadf2c80574a511d04896d25f3ccbf1741d",
+      "size": 24477,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/integration_recovery.rs": {
+      "sha256": "97e3cefe36aa122546ba31b3a59575da4fd14409d19e95dd86ac928b349bc747",
+      "size": 9568,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/integration_scripts.rs": {
+      "sha256": "572710a69d93b31dfa389a30b249ccd87ad5c90c97f0d4e192e8dcd7c7a13b81",
+      "size": 12237,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/mod.rs": {
+      "sha256": "79dd17cdbe3f4bb344bd9ea4c02dbe1104dc2b0e1095185342112b7be981707a",
+      "size": 333,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/publication_recovery.rs": {
+      "sha256": "3b9be304be10627704972f5050b8cfdb7fe340028132e8668a90c58f99a889b5",
+      "size": 4431,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/recovery.rs": {
+      "sha256": "1df7f1e3658e28c5cc97beb9759dae2bd02d1238ee216cf75ff74c51e24994a6",
+      "size": 10679,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/retention.rs": {
+      "sha256": "102c67a14c539fbff81154f38f338d099efbc22c48dd64825e750d6345c1bc15",
+      "size": 10040,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/runtime.rs": {
+      "sha256": "54186c818231aec4632983b7e4c902d9dafb59fe855bcc65cc369b6e0f87024b",
+      "size": 7794,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/store.rs": {
+      "sha256": "f62654435d6f4a475ef02d95df8d6025e99206b6b5d1a1f13c5c3ce9513a3449",
+      "size": 35806,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/supervisor.rs": {
+      "sha256": "52c080273f110a7385dd60736ab0ede7c876efa41910d41ce3b0a61a503f0f7a",
+      "size": 17233,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/transport.rs": {
+      "sha256": "d80697ada9ec35b996f6db891cbbd8e811d9350ebce7b801bf68a723616566e0",
+      "size": 7225,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/worker.rs": {
+      "sha256": "20d0158eea0dd5bb047270b76ff31ffcd9c20f1b15c69d9c287329a8b4770946",
+      "size": 34550,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/worker_scripts.rs": {
+      "sha256": "e8b9e2faf2b61d67d87d41efbcddc17fc5e4a7276ece205a395dd79b56fe78da",
+      "size": 6945,
+      "mode": 420
+    },
+    "crates/hearth-control/src/tasks.rs": {
+      "sha256": "909d49d1a0c8cc25ff374bd088fce1d926002cd6f20ee2108a98783e6b1d8211",
+      "size": 24450,
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/agents.rs": {
+      "sha256": "836b9ef434608cfa29e18359cd774b13f333a1bfbc18d077681ef23b42b140b0",
+      "size": 21827,
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/calls.rs": {
+      "sha256": "83c724f4e718b3d2c1f166b4ab887bd10761cdfa734059b0467d01a11734a33f",
+      "size": 59592,
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/changes.rs": {
+      "sha256": "c06dbbd85e3431b5aabf18b511c25ab2b5a944d48d8a33446823e0dd440d8a97",
+      "size": 20859,
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/fleet.rs": {
+      "sha256": "956554a83ed726265584b3e1d8440ff874d5ec951ef734b84e9e5f2180d17ad0",
+      "size": 17612,
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/fleet_tools.rs": {
+      "sha256": "e22c255fc4ed17607d783fab3369b058b7d3502b6b9b7d9363c50eff47b9bcc8",
+      "size": 5748,
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/mod.rs": {
+      "sha256": "8bfa22346b398f9072ee5398363fbbbe7d745bacbbf4c80b84c0751fb56c09d7",
+      "size": 86915,
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/native_runtime.rs": {
+      "sha256": "e60e8bc91fe51a5767519215d96e1b3b8490a0a816af0d0ce06cdaafa148f2a2",
+      "size": 3858,
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/native_runtime/prompt.rs": {
+      "sha256": "a53428ca0b2f6bbcf5e6341c62dfd402d4e63cbb6a7c99aeb407a92c5152e806",
+      "size": 5872,
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/native_runtime/runner.rs": {
+      "sha256": "fcacf48eac20677e3f48757602bdcc0d3dd1bef265224f85296d4433d5bebb16",
+      "size": 34532,
+      "mode": 420
+    },
+    "crates/hearth-control/src/tools.rs": {
+      "sha256": "0f47c48029db8ec10fec5041ef838948c26da68bf4aac9f0ee239fa472e36d72",
+      "size": 56959,
+      "mode": 420
+    },
+    "crates/hearth-control/src/tools/dap.rs": {
+      "sha256": "121193de78f6c6c14ff3140a7d73a98990cfe0263a4cb6df6210bb840feca34b",
+      "size": 7262,
+      "mode": 420
+    },
+    "crates/hearth-control/src/tools/executor.rs": {
+      "sha256": "b65b85c9ae2d96b303ea4485946633c8e0604ab55d8a2bf105da053ba7fcaa29",
+      "size": 1285,
+      "mode": 420
+    },
+    "crates/hearth-control/src/tools/fleet.rs": {
+      "sha256": "9fb3a1d190b92cad877ec17ae1f62f97e8ff36886ce0f74bacf815bf64a7a248",
+      "size": 4610,
+      "mode": 420
+    },
+    "crates/hearth-control/src/tools/lsp.rs": {
+      "sha256": "71bc82e5eb5dcd57a41fbd6b65a8f1644f3eac170745f2e6a90f1ab0ffbb7382",
+      "size": 10830,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/agentbox_fleet_backend.rs": {
+      "sha256": "6f8df1c88e2e675b70fd8935371ac6eb4561328029dff6ed7e3d5e51807b0b04",
+      "size": 29059,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/common/mod.rs": {
+      "sha256": "f4545788a3649bc6a2e97af4df13ed5b345354b63a5cce434bc4a19e8ad9ea67",
+      "size": 18688,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/fleet_driver_cli.py": {
+      "sha256": "c6fca9d40c74a8d1866a30f232e352b8cd47d9d49637fe3707c5f99d3cfde018",
+      "size": 1354,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/fleet_driver_locked_cancel.rs": {
+      "sha256": "06baaca5c678219462130173d2734ba6ed97e19d61227c89fe66021ec6151a54",
+      "size": 7973,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/fleet_driver_support.rs": {
+      "sha256": "205f220dab97e60dc63da36f5e3e4b394b62ae35f4c892df4db93f2bed0c0a3d",
+      "size": 23786,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/fleet_quarantine.rs": {
+      "sha256": "ee49d6b4a9b5032cff32437beae05fab5390a4762b80b503f059ee009c00c6d2",
+      "size": 3190,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/real_agentbox_evidence.rs": {
+      "sha256": "f5014c8ab37e38f230beef5860802bc3cc1e0a5705f585fd990bd0ef5402709c",
+      "size": 2841,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/real_agentbox_model.rs": {
+      "sha256": "a71ac900b9124ee636f624d357c5a86f7755b05ba7699668076e71d31a035a0c",
+      "size": 6161,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/real_agentbox_probe.rs": {
+      "sha256": "35f320819c61cd2754fd2acdd971d9f0d6e9d2173cc83f37591fe17c30a54b69",
+      "size": 8150,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_diagnostics.rs": {
+      "sha256": "9e1f979a120dc6a9ca8fb326b13f1ca3e9281386e00b6a1e1be589a2c04f1cb4",
+      "size": 9117,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_driver.rs": {
+      "sha256": "bd0ea4a5d334f5ec83d325a4bd8a92d4d404faaec20f48cbca260fbd6e8ba100",
+      "size": 24545,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_failures.rs": {
+      "sha256": "f086c4016618b5607fe06dfb5d7e98597e83fb4c4ecc7983edf72b2a0b345438",
+      "size": 19340,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_http.rs": {
+      "sha256": "10812fee92c971adb64ff881f3c168bd79f2df32ce7fc434a7e1ebf0de9cb469",
+      "size": 5454,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_integration.rs": {
+      "sha256": "401dc8c585a4be59c92790949420985140fdd927fbe2e814f381f78e50b17757",
+      "size": 35387,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_retention.rs": {
+      "sha256": "6ca05e027a784d1cd90306c68b053573ff9bbda5c58f1b4b7067c4e4a2a81050",
+      "size": 24008,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_store.rs": {
+      "sha256": "7ce302728610c707c0f7043560fd3c25ba05a0e9d83175a9115f77ec56efd50f",
+      "size": 30412,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_supervisor.rs": {
+      "sha256": "0826511ffc3730c9e80438ed8d8d9aa0f13419cdb5394e82904c9317276558b0",
+      "size": 20071,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_tools.rs": {
+      "sha256": "eb3bebe7240ad89a2e5a522282b219ae53db0abee7c4df34cc27c3ea5d095ab9",
+      "size": 13198,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_transport.rs": {
+      "sha256": "58e6c2021b54a8035c06c0af073e0566620330be5a2449e4296c6432f532745a",
+      "size": 2022,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_worker.rs": {
+      "sha256": "aa52150ee05a8d6754e97ae8652e4857509ccb47bc3b2962de6b5a816b9bc894",
+      "size": 8413,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/home_fleet_executor.rs": {
+      "sha256": "16de425002546673324bd7387153e66da69a34f670ee24a467e5e48a66481cc0",
+      "size": 5094,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/machine_command.rs": {
+      "sha256": "bc4e6b0893a17d59bcdd60689ae8994e1a25299effcab19de0c5834170fb4226",
+      "size": 3672,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/real_agentbox_fleet.rs": {
+      "sha256": "5c4ebad5f563900c039facb08b110dca217318b8363276d1c51f520049abd7d4",
+      "size": 26075,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/real_agentbox_recovery.rs": {
+      "sha256": "97d60bb9a5294d443e39641d7df6f4647124794c852461e0dbdd452dbe46a72b",
+      "size": 11193,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/thread_fleet.rs": {
+      "sha256": "f8c85d4f06704960086a82f05265760ec1ca4af4d88a6815323552edcf43cd2c",
+      "size": 11104,
+      "mode": 420
+    },
+    "crates/hearth-host/src/host/jail.rs": {
+      "sha256": "98434f1301be3891141acde2ca9834bff38c125d4171a2eb3cacc25949263b54",
+      "size": 5417,
+      "mode": 420
+    },
+    "crates/hearth-host/src/sys/filesystem.rs": {
+      "sha256": "9b82bd836acabdfe160804bbac0e842cb8268a980197e8dfa1db55ecb00c4381",
+      "size": 30294,
+      "mode": 420
+    },
+    "crates/hearth-optchat/src/lib.rs": {
+      "sha256": "d0a667b189c168ef89e06e9d8bdce510ef4f2f43373264f0c309f657a133d961",
+      "size": 27719,
+      "mode": 420
+    },
+    "crates/hearth-optchat/tests/persisted_view.rs": {
+      "sha256": "694f48fb01ea09b31c90539912afd0ec2331be718f83bd48f1f6e9437fe57259",
+      "size": 6052,
+      "mode": 420
+    },
+    "docs/ARCHITECTURE.md": {
+      "sha256": "736205d60f470d79e94a2ec6b86fcb531a2b9e19e36d06ebf244dc978adee331",
+      "size": 49319,
+      "mode": 420
+    },
+    "docs/operations/agentbox-fleet.md": {
+      "sha256": "620be8cb8155f278daf7e52add38ca6a9508762ae48fd0afbc4b3c818de62140",
+      "size": 11598,
+      "mode": 420
+    },
+    "docs/plans/agentbox-build-vm-storage.md": {
+      "sha256": "2589ab9a73345a95bcccc7ab5a55da92ec0f45ecd066dd7f7ec4ff704242fd3a",
+      "size": 3617,
+      "mode": 420
+    },
+    "docs/plans/agentbox-fleet.md": {
+      "sha256": "2fbb4ce4ce4fe71fb7318ce3c724a248c9ded846383a74fde3e6472672fdd8b5",
+      "size": 13878,
+      "mode": 420
+    },
+    "docs/plans/implementation-completion.md": {
+      "sha256": "6a12b5316de3f8048dc5b1c5a45a42728b1430acb9be098396cba1b3ee6e2e3e",
+      "size": 48241,
+      "mode": 420
+    },
+    "docs/plans/provider-registry-acp.md": {
+      "sha256": "86e3278cc1da0cd6040801a6125bea545e190b5d045353aa1592ebdce4f57a77",
+      "size": 52780,
+      "mode": 384
+    },
+    "docs/reviews/architecture-conformance-2026-10-20.md": {
+      "sha256": "0f3de7213591084ca86e5461424c7522e9fa18373b8d0e78c816e967cca69734",
+      "size": 18310,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/README.md": {
+      "sha256": "42f66a671e4b18ba1f7b2b03d2068360bfcee521ba9a0f56ee88263c6aa2bc8e",
+      "size": 34009,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/build-vm-migration.json": {
+      "sha256": "0d9cb34db566f61395f0ba5ed1bef9984a4ae375a3febf1f73c213510f364eca",
+      "size": 1147,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/build-vm-storage-plan.md": {
+      "sha256": "a967a291f81aeb1ce8bdf77296f0d0466e03da882d9714c42bc98dcac3b44af3",
+      "size": 1064,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/cold-backup-attempt.json": {
+      "sha256": "f95f5411fa8802f2aa38203fca184b624a3692768ddea4304d814d046f016e65",
+      "size": 441,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/completion-audit.md": {
+      "sha256": "ac1bd2a9f6420f60d93dc4f42f2962dc633aa686433f89b865f954a89d2e0928",
+      "size": 3476,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/54f06d38-d428-482e-8fbd-3f520ea3e588-proposal.bundle": {
+      "sha256": "231eb8daefda6887bc61e68538821f260e5f2f08427fc463271eec9a269e68c7",
+      "size": 456,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/54f06d38-d428-482e-8fbd-3f520ea3e588-receipt.json": {
+      "sha256": "6bedc8996f8faa40070f7feafe82c2fd805c5ebd375691cf55cf15cbd31f6e0d",
+      "size": 580,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/Dockerfile.box": {
+      "sha256": "acb080dcd1906bb2319dd6997509ca9c98527f5141b76d4e73052eba98d82494",
+      "size": 3679,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/api-bind-permission-proof.json": {
+      "sha256": "f2d7fc785bfc191598c12584e5775241dda26af2466c79dcdcdb3c1011405c54",
+      "size": 330,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/appliance-isolation-probe-argv.json": {
+      "sha256": "ebc94a857570bb2aab425d38fd126a6b18726bf9c724666477c5e11ab8c9805b",
+      "size": 3262,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/appliance-isolation-probe.log": {
+      "sha256": "9e116f860500ce37a5cbd9a4ef5a6ba9a1680f6fb52bfcb528dd70ad8210dec7",
+      "size": 2508,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/appliance-probe-provenance.json": {
+      "sha256": "2ffeff4662a64d3f229160f12b8051f99964863e81f848f7710d13cacc94588a",
+      "size": 435,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/appliance-probe.redacted.log": {
+      "sha256": "4f4dca022d17d133a003786fe2dbafb4357145f993b4c5c07e262e885af0af9e",
+      "size": 61239,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/candidate-checks.log": {
+      "sha256": "874e54c4b0c2379e4a33cd5426d08a41662c8ddb4ee9e9442e234e93be74ea1d",
+      "size": 90,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/f3cb2af4-3de7-4871-8110-36f1c6ccfaac-proposal.bundle": {
+      "sha256": "d5baffb9eefbda28c45d77d6c178d07bcb661a6ca4343d96787a9a984ae739ad",
+      "size": 453,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/f3cb2af4-3de7-4871-8110-36f1c6ccfaac-receipt.json": {
+      "sha256": "10b0223bd4592c038fd3ec1cadc7f826a691809fb0ea4e2472cce36a5ac1cdc3",
+      "size": 580,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/first-failed-manifest.json": {
+      "sha256": "39f13e6e3839c240a2bf810b50d711bf90f8012c9814d09b8e9be4967a750035",
+      "size": 1946,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/first-recovery.json": {
+      "sha256": "3c2d59afb0fcad5e0ed9b2239246fc72b5bcf4cf0521bb0ad4a735c76c0029dc",
+      "size": 3105,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/native-firecracker-launch-error.json": {
+      "sha256": "f8e765b2e3f211f2eeaf6acd54c7db9abe467474c12851d2d1a0accb93c96c14",
+      "size": 537,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/nix-listener-evaluation.log": {
+      "sha256": "6a7b28c787c07f6de1332b459779d619ce9e99e6bbd178daea2f04f65a553b0b",
+      "size": 542,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/nixos-vsock-build.log": {
+      "sha256": "6827ebaec9805d5f4f59b091122da567449094b137bd40a2143c74e07bc4cf80",
+      "size": 1570,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/passed-manifest.json": {
+      "sha256": "b43d330d74cad7443412c1fc0be74e83b233fe997418b56eb07f84d0c162ffe3",
+      "size": 5991,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/pg-observation.jsonl": {
+      "sha256": "265dd24e242034dd36b5d911334627a5f2ed11f518cb170dbb47dbf5e65dc8d0",
+      "size": 82962,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-first-boot.log": {
+      "sha256": "f83eee1a29adcb51e4641da4fec5c8162996b24e73f9ddc779a196a4f5b66b54",
+      "size": 737,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-refreshed.log": {
+      "sha256": "7605107d8b13cda4d6860bb6b3b00c4160b0b22d9a8b01a734b4c27ccba5c5de",
+      "size": 695,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-refreshed.sh": {
+      "sha256": "f5fd3a176de1571424c11b5c32bdef344e8fc8634fe16a94e28df630ea097d27",
+      "size": 12099,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-smoke-failed.log": {
+      "sha256": "aaf3c05c583ac0f105caf0ceb1f797048b4eb3d842c7a7412e44183a452406d1",
+      "size": 320,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-smoke.sh": {
+      "sha256": "256e04415014f3f3adebc34151811afdd1916c89c69234fcc676a1ac9cd722c9",
+      "size": 11782,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-unitdiag.log": {
+      "sha256": "27210eac246a5d8e01d08d1c12be563f97d847eb2a53980ca4e1bd615ec4d90b",
+      "size": 3930,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-vsock-reset-failed.log": {
+      "sha256": "1e3965fb2512d2e13be9952311db8b8437b89efe27485088119b456f2019251c",
+      "size": 799,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-vsock-reset.sh": {
+      "sha256": "5e0d91878610767fe13e28e8bc777a7a3f1703b14efe90441fb8959bda551f5e",
+      "size": 12567,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-reconcile.log": {
+      "sha256": "80fe169281a4893749be6fbda3b6bf233858a25fccabad1cc872e05a1fcb2e16",
+      "size": 138,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-retained-intent-summary.json": {
+      "sha256": "27c60b1e01e07b233c04bbbe7b5ad0032ab5013eb8c0056e959cd8c43620e440",
+      "size": 578,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-smoke-attempt1.log": {
+      "sha256": "daa62652243496b6064b4b92b2d0b0cb113f79d90b741238beee443e622f3b16",
+      "size": 86,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-smoke-attempt2.log": {
+      "sha256": "02784620258fc8e4de931884246da4ac79621ff820e849c163f6b317f0614801",
+      "size": 506,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-smoke-attempt3.log": {
+      "sha256": "d6544798ef51489dace40500607a72482f2547633a1883d34ce12b89a658c562",
+      "size": 506,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-smoke-attempt4.log": {
+      "sha256": "68aeda328df0dd9252358ff76238f49200dd0aff58aec5b9b66098d3424cd507",
+      "size": 123,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-smoke-attempt5.log": {
+      "sha256": "920defb05a4b5e4171c6430b8b4357f6339d2508c23ae7769636071401bce884",
+      "size": 328,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/postgres-publications.json": {
+      "sha256": "8cf43ee89625a2ad79a753d04f2ce42cadcc1e047a553b7275739f6951781c23",
+      "size": 2903,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/prepared-image.json": {
+      "sha256": "57a8edaf162ec6eaacec8daef7294404e6d75f415283ceea985c8f067fefdca7",
+      "size": 390,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/qemu-permission-green.log": {
+      "sha256": "3ced4c97eb4f79e0c8e075d5641f65852dae35e5eca29e4e0ec89b3c33ce0d2c",
+      "size": 409,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/qemu-permission-red.log": {
+      "sha256": "69ecd7c340a4ea4a674ade61da608327ec68218975736cf51a23ba3e1666de56",
+      "size": 367,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/qemu-permission-restored-red.log": {
+      "sha256": "3e66f1b83dc027e9fdc4ea8f28ab1e7e7ea5b4f9a9c26ea007468f7b7bc4aacb",
+      "size": 377,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/reconciled-smoke-cleanup.json": {
+      "sha256": "73353ba75da3c6152e6a667be53a2155d734a06d82a58df661bebdfae770c7b0",
+      "size": 768,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/second-failed-manifest.json": {
+      "sha256": "b183cbf9876aaf797228ae69882042ecc61177467173a804235c006156d1ec8d",
+      "size": 3356,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/second-recovery.json": {
+      "sha256": "e68b7844ac00370cafd081ac47203fc0810083206e9357707d24e41cfbf2e663",
+      "size": 3105,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/vsock-diagnostic.log": {
+      "sha256": "081f0bc69f2960360f79a07e1f5b64053a922c6d2c385320bf6ca123422dde4c",
+      "size": 2121,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/vsock-diagnostic.sh": {
+      "sha256": "5fb290a7db079499ffcd8199610db5cc32be53cfb12f041d144775b15dc0910e",
+      "size": 12329,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/papercuts.md": {
+      "sha256": "a621bec6c5dc542fb1e7892cefa275b1d902a5881edb9de203ffda3e35d7be98",
+      "size": 3748,
+      "mode": 384
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/affected-green.log": {
+      "sha256": "45b4690adcc61287d17df663e5007c6897ebabf20c0a4b8487f8dd2194c83e94",
+      "size": 3164,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/completion-route-proof.py": {
+      "sha256": "4febd3c11e8cc119c3827249af3b7bba4a1e435aa8b16df0d7b26787ba687be7",
+      "size": 1938,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/completion-route-red.log": {
+      "sha256": "ab0471721e4b71e372a9c6b8464569e00531a0c700fae7f0bf3ae1016e34c5f5",
+      "size": 1119,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/result.json": {
+      "sha256": "6eadd72fce53a372337a211932d1746b71131cabc3f247e3c6b583b723a423f3",
+      "size": 232,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/serial-green.log": {
+      "sha256": "5713811b1b4736628a6a075c51534ed1708c3fa80e2fec3de7227e93b6a77117",
+      "size": 1397,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/summary.json": {
+      "sha256": "bfde2a69eba88c13f62bbaa0e983c44171d81d8a3a78f8d34fabf38f1c6ae1fc",
+      "size": 704,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/tested-sources.json": {
+      "sha256": "bd490ece836d937f5ec12aa245ba3f0d6c9e7a383b92b3b912fff528ba614b95",
+      "size": 586,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/retention-cleanup-green.log": {
+      "sha256": "14d9dc3e839ebd5bc7734af0cf5b88e2e179f357f91937e5d7a9c1171e2f77d4",
+      "size": 481,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/retention-cleanup-red.log": {
+      "sha256": "ab0e4badf7e4ce060a65764a358d28e280c9ab4849847e808db642c0da82c912",
+      "size": 988,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/retention-cleanup.patch": {
+      "sha256": "0472f8ba5e59ef702f3f5e8b2bfbbb91a0b5d257343348dbbfbdd753805dd727",
+      "size": 492,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/source-manifest.json": {
+      "sha256": "20d1dcfb34f2d3128da70ba765069b9c7519addaa254db895ceb904565841099",
+      "size": 20154,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/README.md": {
+      "sha256": "f499c0dbdee9d1a92980eac90380dc1524fe99d38cf0ed92a30d6ef43825c7c5",
+      "size": 1755,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/bad-dropin.conf": {
+      "sha256": "cdb63567aec937a856cb914e8fdd1a51a11d52b981fe489b4c79c4bedeeeae8c",
+      "size": 1149,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/base.service": {
+      "sha256": "0d37f743380210e374db3e74b56e0651b18f828226facc0c327e46121cc3ce00",
+      "size": 1393,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/fixed-dropin.conf": {
+      "sha256": "b7dc89e5e58abbb6a8ef8787fe5b53b1dcdf6431e637874a800b9260f62eb451",
+      "size": 1160,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/green.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/red.log": {
+      "sha256": "ebc0fc7b0c0847e2472f471308e5af71005cf56ef5cc4c59441a617ff0b01ec2",
+      "size": 178,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/restored-red.log": {
+      "sha256": "ebc0fc7b0c0847e2472f471308e5af71005cf56ef5cc4c59441a617ff0b01ec2",
+      "size": 178,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/result.json": {
+      "sha256": "6a4fbb72da8185b23fde86dccc67510b494c3de377e9ab8f449e3eb967d006c6",
+      "size": 272,
+      "mode": 420
+    },
+    "docs/verification/optchat-durability-2026-10-19/baseline/source.tar.gz": {
+      "sha256": "c920f1774da2fbb8c49eb9eee3dad981b23d6468e9ab2d0e41fd94bc30d4e182",
+      "size": 2211661,
+      "mode": 420
+    },
+    "docs/verification/optchat-durability-2026-10-19/budget-green/source.tar.gz": {
+      "sha256": "a716d632c14eb8af5aaa28b57515d7853c598d7c81c26e3d9eb6b2c13c91e4e7",
+      "size": 2214683,
+      "mode": 420
+    },
+    "docs/verification/optchat-durability-2026-10-19/budget-red/source.tar.gz": {
+      "sha256": "c1eecbc2c5c3edef1f38d15c2eb604868751312b3959eb193d336a507f77f0f8",
+      "size": 2214667,
+      "mode": 420
+    },
+    "docs/verification/optchat-durability-2026-10-19/final/source.tar.gz": {
+      "sha256": "fcfa280878eefb914a0b4e262493ab96447b9597c2179c52f4d2418a6b931e4a",
+      "size": 2214326,
+      "mode": 420
+    },
+    "docs/verification/optchat-durability-2026-10-19/snapshot-fix/source.tar.gz": {
+      "sha256": "49ad91457631d7d7686982fe290ab2af4915e8ba0be75df941ef38e1ca2f25a5",
+      "size": 2213522,
+      "mode": 420
+    },
+    "docs/verification/repair-2026-10-23/README.md": {
+      "sha256": "27ee95434dad89986067310a75341ba1a9bf8c6909624597e585d55073249f3b",
+      "size": 28058,
+      "mode": 420
+    },
+    "docs/verification/usage-accounting-2026-10-19/final/source.tar.gz": {
+      "sha256": "20b12535750cfb945fdb06c5b5208fa6e65af0f149ffdf34f347cc1c0cc2d5ab",
+      "size": 2215825,
+      "mode": 420
+    },
+    "docs/verification/usage-accounting-2026-10-19/green/source.tar.gz": {
+      "sha256": "0732ce6ac7d5997808ac19d38600ac6f92291837e360f2e1112ee7fc1698ea2f",
+      "size": 2215839,
+      "mode": 420
+    },
+    "docs/verification/usage-accounting-2026-10-19/red/source.tar.gz": {
+      "sha256": "7368fba386c9f97ce1cd2a70c3263e07fee9cc7042710de0728af76c83793d2f",
+      "size": 2215594,
+      "mode": 420
+    },
+    "docs/verification/usage-accounting-2026-10-19/tool-red/source.tar.gz": {
+      "sha256": "543c21e98d048b42f5c9f424c3005804d29f8b7ecfde5297399ac030d8aace3c",
+      "size": 2215580,
+      "mode": 420
+    },
+    "images/nixos/guest.nix": {
+      "sha256": "100bdd2a73470dfb3728d14c9bb402337685f88791996963c86457f5cb950794",
+      "size": 5617,
+      "mode": 420
+    },
+    "scripts/smoke-slice1.sh": {
+      "sha256": "5885c0cd9c942546b341d82e03050722fa1707e9bc8ca6f1056bbe6700632231",
+      "size": 16687,
+      "mode": 493
+    },
+    "tests/mutations/README.md": {
+      "sha256": "faa7eab8ea12ee97c19f1c861e55258c292805357cd0515189a1807dd41aa3e2",
+      "size": 15644,
+      "mode": 420
+    },
+    "tests/mutations/fleet-hidden-index-changes/check": {
+      "sha256": "37af9e6aac51e0d8ddcda7e38156497bf147ed8794259167cda06ddf5bb3338f",
+      "size": 578,
+      "mode": 493
+    },
+    "tests/mutations/fleet-hidden-index-changes/defect.patch": {
+      "sha256": "6c9347a625351d523fec0aac867bb21e38b8289986a5197e1e577a9583382900",
+      "size": 822,
+      "mode": 420
+    },
+    "tests/mutations/fleet-hidden-index-changes/expect": {
+      "sha256": "6bb0dc99a8a253209754b070137b7ac3ad24bf154f5229104ba17d1463accf04",
+      "size": 79,
+      "mode": 420
+    },
+    "tests/mutations/native-context-fits-the-prompt-frame/check": {
+      "sha256": "019ee21618107016394f7d090cacaf55f762f9ab5cef82c9967fbc153c910dfb",
+      "size": 616,
+      "mode": 493
+    },
+    "tests/mutations/native-context-fits-the-prompt-frame/defect.patch": {
+      "sha256": "7a7a44355bf6fcd0a185839fcd63fe81656505bc2ccf5d05ecf658e557974d9c",
+      "size": 605,
+      "mode": 420
+    },
+    "tests/mutations/native-context-fits-the-prompt-frame/expect": {
+      "sha256": "9cf2c6002db327c681e07717160929a38a6eefdc6c53badeee18806baaa26496",
+      "size": 42,
+      "mode": 420
+    },
+    "tests/mutations/native-prompt-budget-counts-json-escaping/check": {
+      "sha256": "a24f9947aa48a2d273f2150081eaae401ba7c4d1dbab5d2fbf2af7c870979f96",
+      "size": 606,
+      "mode": 493
+    },
+    "tests/mutations/native-prompt-budget-counts-json-escaping/defect.patch": {
+      "sha256": "33365dc43ae8782a0a4b54c7de04b7dc4641810de571a642d0de0a70c065e6c8",
+      "size": 558,
+      "mode": 420
+    },
+    "tests/mutations/native-prompt-budget-counts-json-escaping/expect": {
+      "sha256": "62a449ad80c5235512ad6bbbeab13f37af33c0c137d05c5003505c773c640da2",
+      "size": 48,
+      "mode": 420
+    },
+    "tests/mutations/native-view-tightens-persisted-batches/check": {
+      "sha256": "60f24bdfb1df3bd5012651e7143a1d86638347f700a8c0fabafe6f3a3074104c",
+      "size": 598,
+      "mode": 493
+    },
+    "tests/mutations/native-view-tightens-persisted-batches/defect.patch": {
+      "sha256": "50e6f171493b54003fc9866fee69a8cdf74ecdf76ea8a8f55554c0db263bd7dc",
+      "size": 577,
+      "mode": 420
+    },
+    "tests/mutations/native-view-tightens-persisted-batches/expect": {
+      "sha256": "aeec43463ffcea8d83d6a6eef39c90622b60136722321f79afbdda35f5c9a97c",
+      "size": 44,
+      "mode": 420
+    },
+    "web/console/src/components/FleetPanel.tsx": {
+      "sha256": "80b8f7e3b16360fafbbddaad5cc2013b370013e0fdac385d951edde487bff6aa",
+      "size": 15105,
+      "mode": 420
+    },
+    "web/console/src/components/TaskViews.tsx": {
+      "sha256": "7f33568cd8b51ca6567100a2a4acba21b5ab978c084accf96fddd00d54e1210b",
+      "size": 15855,
+      "mode": 420
+    },
+    "web/console/src/types.ts": {
+      "sha256": "abb04a40607d46dfcf779ddebc7f356dee63c50523455aaad4d0143a2498aa14",
+      "size": 18499,
+      "mode": 420
+    },
+    "web/console/tests/fleet-panel.test.tsx": {
+      "sha256": "6571bbfb3ffea32a8faef5988120ec2820756007fe90375042bb20e8e83f1451",
+      "size": 11850,
+      "mode": 420
+    }
+  },
+  "dry_run": false,
+  "head_after": "197b63058ddf0765788d6cef8628f5b1ca77c1e9",
+  "index_clean": true,
+  "all_feature_hashes_match": true,
+  "nonfeature_changed_during_cutover": {},
+  "nonfeature_after": {
+    "AGENTS.md": {
+      "sha256": "626e11338803308c30a416e167b2d79a81341c0c8c4285b231de1dca6c12f890",
+      "size": 1100,
+      "mode": 420
+    },
+    "crates/hearth-cli/src/fleet.rs": {
+      "sha256": "c9367816f4beb8f3730bcb0572e328c629009f8e90ce3d0a251ac9fb1b60aa17",
+      "size": 11791,
+      "mode": 420
+    },
+    "crates/hearth-cli/src/main.rs": {
+      "sha256": "b861ef30108caeb405eb550e17e830df121f338ebfb7927e95ebef575bf4708c",
+      "size": 24823,
+      "mode": 420
+    },
+    "crates/hearth-cli/tests/fleet.rs": {
+      "sha256": "932d38addf55c62ab1a1348a651306355838b3457339656e5fad19c8b3f0b399",
+      "size": 8198,
+      "mode": 420
+    },
+    "crates/hearth-control/Cargo.toml": {
+      "sha256": "e98e94e89bef9b52c69e77bfd93e0186f4feea463e16b9fb2c6432cf73f1069f",
+      "size": 2628,
+      "mode": 420
+    },
+    "crates/hearth-control/migrations/0052_fleet.sql": {
+      "sha256": "ed0c664270b87778cd761ff3122fd578fcae175cc5f5b4664b684352e731c454",
+      "size": 9608,
+      "mode": 420
+    },
+    "crates/hearth-control/migrations/0053_diagnostic_retention.sql": {
+      "sha256": "68eba25b46b99b788538a2e9c5e1f4226e1bd185a908b3e15ee4d385dd5713c0",
+      "size": 6175,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/agentbox.rs": {
+      "sha256": "abd5e1ec10143aec454da1bf32772f0c1bdd9a0d459edd671dfc48edf5ed6318",
+      "size": 19829,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/agentbox_io.rs": {
+      "sha256": "dd781f02a0915bf573c7f8421075a2807622125386604f38fb6de47d3ed8cd83",
+      "size": 13039,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/cleanup.rs": {
+      "sha256": "04a3cad6aa00a069359d1f09b80aa7097026c60ee3f25f40cd06745cc34c16a3",
+      "size": 6282,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/diagnostics.rs": {
+      "sha256": "0d2c244c164daa1db27d24a7f418c5dbedeaa0a3645849fe40335beb51f09bd4",
+      "size": 9681,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/failures.rs": {
+      "sha256": "2f4575a65b67fde1c6507d710edf9593492072049d4b4bc9ebcfd7ff1b30acf3",
+      "size": 5207,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/http.rs": {
+      "sha256": "cd3590b2258e4f7cc2d68749f8c334a4fb4223e16e84757454b7bde754004b2e",
+      "size": 4248,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/integration.rs": {
+      "sha256": "6e358dd61ca06d9b59fe288fc2c42aadf2c80574a511d04896d25f3ccbf1741d",
+      "size": 24477,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/integration_recovery.rs": {
+      "sha256": "97e3cefe36aa122546ba31b3a59575da4fd14409d19e95dd86ac928b349bc747",
+      "size": 9568,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/integration_scripts.rs": {
+      "sha256": "572710a69d93b31dfa389a30b249ccd87ad5c90c97f0d4e192e8dcd7c7a13b81",
+      "size": 12237,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/mod.rs": {
+      "sha256": "79dd17cdbe3f4bb344bd9ea4c02dbe1104dc2b0e1095185342112b7be981707a",
+      "size": 333,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/publication_recovery.rs": {
+      "sha256": "3b9be304be10627704972f5050b8cfdb7fe340028132e8668a90c58f99a889b5",
+      "size": 4431,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/recovery.rs": {
+      "sha256": "1df7f1e3658e28c5cc97beb9759dae2bd02d1238ee216cf75ff74c51e24994a6",
+      "size": 10679,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/retention.rs": {
+      "sha256": "102c67a14c539fbff81154f38f338d099efbc22c48dd64825e750d6345c1bc15",
+      "size": 10040,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/runtime.rs": {
+      "sha256": "54186c818231aec4632983b7e4c902d9dafb59fe855bcc65cc369b6e0f87024b",
+      "size": 7794,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/store.rs": {
+      "sha256": "f62654435d6f4a475ef02d95df8d6025e99206b6b5d1a1f13c5c3ce9513a3449",
+      "size": 35806,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/supervisor.rs": {
+      "sha256": "52c080273f110a7385dd60736ab0ede7c876efa41910d41ce3b0a61a503f0f7a",
+      "size": 17233,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/transport.rs": {
+      "sha256": "d80697ada9ec35b996f6db891cbbd8e811d9350ebce7b801bf68a723616566e0",
+      "size": 7225,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/worker.rs": {
+      "sha256": "20d0158eea0dd5bb047270b76ff31ffcd9c20f1b15c69d9c287329a8b4770946",
+      "size": 34550,
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/worker_scripts.rs": {
+      "sha256": "e8b9e2faf2b61d67d87d41efbcddc17fc5e4a7276ece205a395dd79b56fe78da",
+      "size": 6945,
+      "mode": 420
+    },
+    "crates/hearth-control/src/tasks.rs": {
+      "sha256": "909d49d1a0c8cc25ff374bd088fce1d926002cd6f20ee2108a98783e6b1d8211",
+      "size": 24450,
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/agents.rs": {
+      "sha256": "836b9ef434608cfa29e18359cd774b13f333a1bfbc18d077681ef23b42b140b0",
+      "size": 21827,
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/calls.rs": {
+      "sha256": "83c724f4e718b3d2c1f166b4ab887bd10761cdfa734059b0467d01a11734a33f",
+      "size": 59592,
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/changes.rs": {
+      "sha256": "c06dbbd85e3431b5aabf18b511c25ab2b5a944d48d8a33446823e0dd440d8a97",
+      "size": 20859,
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/fleet.rs": {
+      "sha256": "956554a83ed726265584b3e1d8440ff874d5ec951ef734b84e9e5f2180d17ad0",
+      "size": 17612,
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/fleet_tools.rs": {
+      "sha256": "e22c255fc4ed17607d783fab3369b058b7d3502b6b9b7d9363c50eff47b9bcc8",
+      "size": 5748,
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/mod.rs": {
+      "sha256": "8bfa22346b398f9072ee5398363fbbbe7d745bacbbf4c80b84c0751fb56c09d7",
+      "size": 86915,
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/native_runtime.rs": {
+      "sha256": "e60e8bc91fe51a5767519215d96e1b3b8490a0a816af0d0ce06cdaafa148f2a2",
+      "size": 3858,
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/native_runtime/prompt.rs": {
+      "sha256": "a53428ca0b2f6bbcf5e6341c62dfd402d4e63cbb6a7c99aeb407a92c5152e806",
+      "size": 5872,
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/native_runtime/runner.rs": {
+      "sha256": "fcacf48eac20677e3f48757602bdcc0d3dd1bef265224f85296d4433d5bebb16",
+      "size": 34532,
+      "mode": 420
+    },
+    "crates/hearth-control/src/tools.rs": {
+      "sha256": "0f47c48029db8ec10fec5041ef838948c26da68bf4aac9f0ee239fa472e36d72",
+      "size": 56959,
+      "mode": 420
+    },
+    "crates/hearth-control/src/tools/dap.rs": {
+      "sha256": "121193de78f6c6c14ff3140a7d73a98990cfe0263a4cb6df6210bb840feca34b",
+      "size": 7262,
+      "mode": 420
+    },
+    "crates/hearth-control/src/tools/executor.rs": {
+      "sha256": "b65b85c9ae2d96b303ea4485946633c8e0604ab55d8a2bf105da053ba7fcaa29",
+      "size": 1285,
+      "mode": 420
+    },
+    "crates/hearth-control/src/tools/fleet.rs": {
+      "sha256": "9fb3a1d190b92cad877ec17ae1f62f97e8ff36886ce0f74bacf815bf64a7a248",
+      "size": 4610,
+      "mode": 420
+    },
+    "crates/hearth-control/src/tools/lsp.rs": {
+      "sha256": "71bc82e5eb5dcd57a41fbd6b65a8f1644f3eac170745f2e6a90f1ab0ffbb7382",
+      "size": 10830,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/agentbox_fleet_backend.rs": {
+      "sha256": "6f8df1c88e2e675b70fd8935371ac6eb4561328029dff6ed7e3d5e51807b0b04",
+      "size": 29059,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/common/mod.rs": {
+      "sha256": "f4545788a3649bc6a2e97af4df13ed5b345354b63a5cce434bc4a19e8ad9ea67",
+      "size": 18688,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/fleet_driver_cli.py": {
+      "sha256": "c6fca9d40c74a8d1866a30f232e352b8cd47d9d49637fe3707c5f99d3cfde018",
+      "size": 1354,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/fleet_driver_locked_cancel.rs": {
+      "sha256": "06baaca5c678219462130173d2734ba6ed97e19d61227c89fe66021ec6151a54",
+      "size": 7973,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/fleet_driver_support.rs": {
+      "sha256": "205f220dab97e60dc63da36f5e3e4b394b62ae35f4c892df4db93f2bed0c0a3d",
+      "size": 23786,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/fleet_quarantine.rs": {
+      "sha256": "ee49d6b4a9b5032cff32437beae05fab5390a4762b80b503f059ee009c00c6d2",
+      "size": 3190,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/real_agentbox_evidence.rs": {
+      "sha256": "f5014c8ab37e38f230beef5860802bc3cc1e0a5705f585fd990bd0ef5402709c",
+      "size": 2841,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/real_agentbox_model.rs": {
+      "sha256": "a71ac900b9124ee636f624d357c5a86f7755b05ba7699668076e71d31a035a0c",
+      "size": 6161,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/real_agentbox_probe.rs": {
+      "sha256": "35f320819c61cd2754fd2acdd971d9f0d6e9d2173cc83f37591fe17c30a54b69",
+      "size": 8150,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_diagnostics.rs": {
+      "sha256": "9e1f979a120dc6a9ca8fb326b13f1ca3e9281386e00b6a1e1be589a2c04f1cb4",
+      "size": 9117,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_driver.rs": {
+      "sha256": "bd0ea4a5d334f5ec83d325a4bd8a92d4d404faaec20f48cbca260fbd6e8ba100",
+      "size": 24545,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_failures.rs": {
+      "sha256": "f086c4016618b5607fe06dfb5d7e98597e83fb4c4ecc7983edf72b2a0b345438",
+      "size": 19340,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_http.rs": {
+      "sha256": "10812fee92c971adb64ff881f3c168bd79f2df32ce7fc434a7e1ebf0de9cb469",
+      "size": 5454,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_integration.rs": {
+      "sha256": "401dc8c585a4be59c92790949420985140fdd927fbe2e814f381f78e50b17757",
+      "size": 35387,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_retention.rs": {
+      "sha256": "6ca05e027a784d1cd90306c68b053573ff9bbda5c58f1b4b7067c4e4a2a81050",
+      "size": 24008,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_store.rs": {
+      "sha256": "7ce302728610c707c0f7043560fd3c25ba05a0e9d83175a9115f77ec56efd50f",
+      "size": 30412,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_supervisor.rs": {
+      "sha256": "0826511ffc3730c9e80438ed8d8d9aa0f13419cdb5394e82904c9317276558b0",
+      "size": 20071,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_tools.rs": {
+      "sha256": "eb3bebe7240ad89a2e5a522282b219ae53db0abee7c4df34cc27c3ea5d095ab9",
+      "size": 13198,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_transport.rs": {
+      "sha256": "58e6c2021b54a8035c06c0af073e0566620330be5a2449e4296c6432f532745a",
+      "size": 2022,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_worker.rs": {
+      "sha256": "aa52150ee05a8d6754e97ae8652e4857509ccb47bc3b2962de6b5a816b9bc894",
+      "size": 8413,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/home_fleet_executor.rs": {
+      "sha256": "16de425002546673324bd7387153e66da69a34f670ee24a467e5e48a66481cc0",
+      "size": 5094,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/machine_command.rs": {
+      "sha256": "bc4e6b0893a17d59bcdd60689ae8994e1a25299effcab19de0c5834170fb4226",
+      "size": 3672,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/real_agentbox_fleet.rs": {
+      "sha256": "5c4ebad5f563900c039facb08b110dca217318b8363276d1c51f520049abd7d4",
+      "size": 26075,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/real_agentbox_recovery.rs": {
+      "sha256": "97d60bb9a5294d443e39641d7df6f4647124794c852461e0dbdd452dbe46a72b",
+      "size": 11193,
+      "mode": 420
+    },
+    "crates/hearth-control/tests/thread_fleet.rs": {
+      "sha256": "f8c85d4f06704960086a82f05265760ec1ca4af4d88a6815323552edcf43cd2c",
+      "size": 11104,
+      "mode": 420
+    },
+    "crates/hearth-host/src/host/jail.rs": {
+      "sha256": "98434f1301be3891141acde2ca9834bff38c125d4171a2eb3cacc25949263b54",
+      "size": 5417,
+      "mode": 420
+    },
+    "crates/hearth-host/src/sys/filesystem.rs": {
+      "sha256": "9b82bd836acabdfe160804bbac0e842cb8268a980197e8dfa1db55ecb00c4381",
+      "size": 30294,
+      "mode": 420
+    },
+    "crates/hearth-optchat/src/lib.rs": {
+      "sha256": "d0a667b189c168ef89e06e9d8bdce510ef4f2f43373264f0c309f657a133d961",
+      "size": 27719,
+      "mode": 420
+    },
+    "crates/hearth-optchat/tests/persisted_view.rs": {
+      "sha256": "694f48fb01ea09b31c90539912afd0ec2331be718f83bd48f1f6e9437fe57259",
+      "size": 6052,
+      "mode": 420
+    },
+    "docs/ARCHITECTURE.md": {
+      "sha256": "736205d60f470d79e94a2ec6b86fcb531a2b9e19e36d06ebf244dc978adee331",
+      "size": 49319,
+      "mode": 420
+    },
+    "docs/operations/agentbox-fleet.md": {
+      "sha256": "620be8cb8155f278daf7e52add38ca6a9508762ae48fd0afbc4b3c818de62140",
+      "size": 11598,
+      "mode": 420
+    },
+    "docs/plans/agentbox-build-vm-storage.md": {
+      "sha256": "2589ab9a73345a95bcccc7ab5a55da92ec0f45ecd066dd7f7ec4ff704242fd3a",
+      "size": 3617,
+      "mode": 420
+    },
+    "docs/plans/agentbox-fleet.md": {
+      "sha256": "2fbb4ce4ce4fe71fb7318ce3c724a248c9ded846383a74fde3e6472672fdd8b5",
+      "size": 13878,
+      "mode": 420
+    },
+    "docs/plans/implementation-completion.md": {
+      "sha256": "6a12b5316de3f8048dc5b1c5a45a42728b1430acb9be098396cba1b3ee6e2e3e",
+      "size": 48241,
+      "mode": 420
+    },
+    "docs/plans/provider-registry-acp.md": {
+      "sha256": "86e3278cc1da0cd6040801a6125bea545e190b5d045353aa1592ebdce4f57a77",
+      "size": 52780,
+      "mode": 384
+    },
+    "docs/reviews/architecture-conformance-2026-10-20.md": {
+      "sha256": "0f3de7213591084ca86e5461424c7522e9fa18373b8d0e78c816e967cca69734",
+      "size": 18310,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/README.md": {
+      "sha256": "42f66a671e4b18ba1f7b2b03d2068360bfcee521ba9a0f56ee88263c6aa2bc8e",
+      "size": 34009,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/build-vm-migration.json": {
+      "sha256": "0d9cb34db566f61395f0ba5ed1bef9984a4ae375a3febf1f73c213510f364eca",
+      "size": 1147,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/build-vm-storage-plan.md": {
+      "sha256": "a967a291f81aeb1ce8bdf77296f0d0466e03da882d9714c42bc98dcac3b44af3",
+      "size": 1064,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/cold-backup-attempt.json": {
+      "sha256": "f95f5411fa8802f2aa38203fca184b624a3692768ddea4304d814d046f016e65",
+      "size": 441,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/completion-audit.md": {
+      "sha256": "ac1bd2a9f6420f60d93dc4f42f2962dc633aa686433f89b865f954a89d2e0928",
+      "size": 3476,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/54f06d38-d428-482e-8fbd-3f520ea3e588-proposal.bundle": {
+      "sha256": "231eb8daefda6887bc61e68538821f260e5f2f08427fc463271eec9a269e68c7",
+      "size": 456,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/54f06d38-d428-482e-8fbd-3f520ea3e588-receipt.json": {
+      "sha256": "6bedc8996f8faa40070f7feafe82c2fd805c5ebd375691cf55cf15cbd31f6e0d",
+      "size": 580,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/Dockerfile.box": {
+      "sha256": "acb080dcd1906bb2319dd6997509ca9c98527f5141b76d4e73052eba98d82494",
+      "size": 3679,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/api-bind-permission-proof.json": {
+      "sha256": "f2d7fc785bfc191598c12584e5775241dda26af2466c79dcdcdb3c1011405c54",
+      "size": 330,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/appliance-isolation-probe-argv.json": {
+      "sha256": "ebc94a857570bb2aab425d38fd126a6b18726bf9c724666477c5e11ab8c9805b",
+      "size": 3262,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/appliance-isolation-probe.log": {
+      "sha256": "9e116f860500ce37a5cbd9a4ef5a6ba9a1680f6fb52bfcb528dd70ad8210dec7",
+      "size": 2508,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/appliance-probe-provenance.json": {
+      "sha256": "2ffeff4662a64d3f229160f12b8051f99964863e81f848f7710d13cacc94588a",
+      "size": 435,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/appliance-probe.redacted.log": {
+      "sha256": "4f4dca022d17d133a003786fe2dbafb4357145f993b4c5c07e262e885af0af9e",
+      "size": 61239,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/candidate-checks.log": {
+      "sha256": "874e54c4b0c2379e4a33cd5426d08a41662c8ddb4ee9e9442e234e93be74ea1d",
+      "size": 90,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/f3cb2af4-3de7-4871-8110-36f1c6ccfaac-proposal.bundle": {
+      "sha256": "d5baffb9eefbda28c45d77d6c178d07bcb661a6ca4343d96787a9a984ae739ad",
+      "size": 453,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/f3cb2af4-3de7-4871-8110-36f1c6ccfaac-receipt.json": {
+      "sha256": "10b0223bd4592c038fd3ec1cadc7f826a691809fb0ea4e2472cce36a5ac1cdc3",
+      "size": 580,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/first-failed-manifest.json": {
+      "sha256": "39f13e6e3839c240a2bf810b50d711bf90f8012c9814d09b8e9be4967a750035",
+      "size": 1946,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/first-recovery.json": {
+      "sha256": "3c2d59afb0fcad5e0ed9b2239246fc72b5bcf4cf0521bb0ad4a735c76c0029dc",
+      "size": 3105,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/native-firecracker-launch-error.json": {
+      "sha256": "f8e765b2e3f211f2eeaf6acd54c7db9abe467474c12851d2d1a0accb93c96c14",
+      "size": 537,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/nix-listener-evaluation.log": {
+      "sha256": "6a7b28c787c07f6de1332b459779d619ce9e99e6bbd178daea2f04f65a553b0b",
+      "size": 542,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/nixos-vsock-build.log": {
+      "sha256": "6827ebaec9805d5f4f59b091122da567449094b137bd40a2143c74e07bc4cf80",
+      "size": 1570,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/passed-manifest.json": {
+      "sha256": "b43d330d74cad7443412c1fc0be74e83b233fe997418b56eb07f84d0c162ffe3",
+      "size": 5991,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/pg-observation.jsonl": {
+      "sha256": "265dd24e242034dd36b5d911334627a5f2ed11f518cb170dbb47dbf5e65dc8d0",
+      "size": 82962,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-first-boot.log": {
+      "sha256": "f83eee1a29adcb51e4641da4fec5c8162996b24e73f9ddc779a196a4f5b66b54",
+      "size": 737,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-refreshed.log": {
+      "sha256": "7605107d8b13cda4d6860bb6b3b00c4160b0b22d9a8b01a734b4c27ccba5c5de",
+      "size": 695,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-refreshed.sh": {
+      "sha256": "f5fd3a176de1571424c11b5c32bdef344e8fc8634fe16a94e28df630ea097d27",
+      "size": 12099,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-smoke-failed.log": {
+      "sha256": "aaf3c05c583ac0f105caf0ceb1f797048b4eb3d842c7a7412e44183a452406d1",
+      "size": 320,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-smoke.sh": {
+      "sha256": "256e04415014f3f3adebc34151811afdd1916c89c69234fcc676a1ac9cd722c9",
+      "size": 11782,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-unitdiag.log": {
+      "sha256": "27210eac246a5d8e01d08d1c12be563f97d847eb2a53980ca4e1bd615ec4d90b",
+      "size": 3930,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-vsock-reset-failed.log": {
+      "sha256": "1e3965fb2512d2e13be9952311db8b8437b89efe27485088119b456f2019251c",
+      "size": 799,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-vsock-reset.sh": {
+      "sha256": "5e0d91878610767fe13e28e8bc777a7a3f1703b14efe90441fb8959bda551f5e",
+      "size": 12567,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-reconcile.log": {
+      "sha256": "80fe169281a4893749be6fbda3b6bf233858a25fccabad1cc872e05a1fcb2e16",
+      "size": 138,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-retained-intent-summary.json": {
+      "sha256": "27c60b1e01e07b233c04bbbe7b5ad0032ab5013eb8c0056e959cd8c43620e440",
+      "size": 578,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-smoke-attempt1.log": {
+      "sha256": "daa62652243496b6064b4b92b2d0b0cb113f79d90b741238beee443e622f3b16",
+      "size": 86,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-smoke-attempt2.log": {
+      "sha256": "02784620258fc8e4de931884246da4ac79621ff820e849c163f6b317f0614801",
+      "size": 506,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-smoke-attempt3.log": {
+      "sha256": "d6544798ef51489dace40500607a72482f2547633a1883d34ce12b89a658c562",
+      "size": 506,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-smoke-attempt4.log": {
+      "sha256": "68aeda328df0dd9252358ff76238f49200dd0aff58aec5b9b66098d3424cd507",
+      "size": 123,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-smoke-attempt5.log": {
+      "sha256": "920defb05a4b5e4171c6430b8b4357f6339d2508c23ae7769636071401bce884",
+      "size": 328,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/postgres-publications.json": {
+      "sha256": "8cf43ee89625a2ad79a753d04f2ce42cadcc1e047a553b7275739f6951781c23",
+      "size": 2903,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/prepared-image.json": {
+      "sha256": "57a8edaf162ec6eaacec8daef7294404e6d75f415283ceea985c8f067fefdca7",
+      "size": 390,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/qemu-permission-green.log": {
+      "sha256": "3ced4c97eb4f79e0c8e075d5641f65852dae35e5eca29e4e0ec89b3c33ce0d2c",
+      "size": 409,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/qemu-permission-red.log": {
+      "sha256": "69ecd7c340a4ea4a674ade61da608327ec68218975736cf51a23ba3e1666de56",
+      "size": 367,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/qemu-permission-restored-red.log": {
+      "sha256": "3e66f1b83dc027e9fdc4ea8f28ab1e7e7ea5b4f9a9c26ea007468f7b7bc4aacb",
+      "size": 377,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/reconciled-smoke-cleanup.json": {
+      "sha256": "73353ba75da3c6152e6a667be53a2155d734a06d82a58df661bebdfae770c7b0",
+      "size": 768,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/second-failed-manifest.json": {
+      "sha256": "b183cbf9876aaf797228ae69882042ecc61177467173a804235c006156d1ec8d",
+      "size": 3356,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/second-recovery.json": {
+      "sha256": "e68b7844ac00370cafd081ac47203fc0810083206e9357707d24e41cfbf2e663",
+      "size": 3105,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/vsock-diagnostic.log": {
+      "sha256": "081f0bc69f2960360f79a07e1f5b64053a922c6d2c385320bf6ca123422dde4c",
+      "size": 2121,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/vsock-diagnostic.sh": {
+      "sha256": "5fb290a7db079499ffcd8199610db5cc32be53cfb12f041d144775b15dc0910e",
+      "size": 12329,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/papercuts.md": {
+      "sha256": "a621bec6c5dc542fb1e7892cefa275b1d902a5881edb9de203ffda3e35d7be98",
+      "size": 3748,
+      "mode": 384
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/affected-green.log": {
+      "sha256": "45b4690adcc61287d17df663e5007c6897ebabf20c0a4b8487f8dd2194c83e94",
+      "size": 3164,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/completion-route-proof.py": {
+      "sha256": "4febd3c11e8cc119c3827249af3b7bba4a1e435aa8b16df0d7b26787ba687be7",
+      "size": 1938,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/completion-route-red.log": {
+      "sha256": "ab0471721e4b71e372a9c6b8464569e00531a0c700fae7f0bf3ae1016e34c5f5",
+      "size": 1119,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/result.json": {
+      "sha256": "6eadd72fce53a372337a211932d1746b71131cabc3f247e3c6b583b723a423f3",
+      "size": 232,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/serial-green.log": {
+      "sha256": "5713811b1b4736628a6a075c51534ed1708c3fa80e2fec3de7227e93b6a77117",
+      "size": 1397,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/summary.json": {
+      "sha256": "bfde2a69eba88c13f62bbaa0e983c44171d81d8a3a78f8d34fabf38f1c6ae1fc",
+      "size": 704,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/tested-sources.json": {
+      "sha256": "bd490ece836d937f5ec12aa245ba3f0d6c9e7a383b92b3b912fff528ba614b95",
+      "size": 586,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/retention-cleanup-green.log": {
+      "sha256": "14d9dc3e839ebd5bc7734af0cf5b88e2e179f357f91937e5d7a9c1171e2f77d4",
+      "size": 481,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/retention-cleanup-red.log": {
+      "sha256": "ab0e4badf7e4ce060a65764a358d28e280c9ab4849847e808db642c0da82c912",
+      "size": 988,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/retention-cleanup.patch": {
+      "sha256": "0472f8ba5e59ef702f3f5e8b2bfbbb91a0b5d257343348dbbfbdd753805dd727",
+      "size": 492,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/source-manifest.json": {
+      "sha256": "20d1dcfb34f2d3128da70ba765069b9c7519addaa254db895ceb904565841099",
+      "size": 20154,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/README.md": {
+      "sha256": "f499c0dbdee9d1a92980eac90380dc1524fe99d38cf0ed92a30d6ef43825c7c5",
+      "size": 1755,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/bad-dropin.conf": {
+      "sha256": "cdb63567aec937a856cb914e8fdd1a51a11d52b981fe489b4c79c4bedeeeae8c",
+      "size": 1149,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/base.service": {
+      "sha256": "0d37f743380210e374db3e74b56e0651b18f828226facc0c327e46121cc3ce00",
+      "size": 1393,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/fixed-dropin.conf": {
+      "sha256": "b7dc89e5e58abbb6a8ef8787fe5b53b1dcdf6431e637874a800b9260f62eb451",
+      "size": 1160,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/green.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/red.log": {
+      "sha256": "ebc0fc7b0c0847e2472f471308e5af71005cf56ef5cc4c59441a617ff0b01ec2",
+      "size": 178,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/restored-red.log": {
+      "sha256": "ebc0fc7b0c0847e2472f471308e5af71005cf56ef5cc4c59441a617ff0b01ec2",
+      "size": 178,
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/result.json": {
+      "sha256": "6a4fbb72da8185b23fde86dccc67510b494c3de377e9ab8f449e3eb967d006c6",
+      "size": 272,
+      "mode": 420
+    },
+    "docs/verification/optchat-durability-2026-10-19/baseline/source.tar.gz": {
+      "sha256": "c920f1774da2fbb8c49eb9eee3dad981b23d6468e9ab2d0e41fd94bc30d4e182",
+      "size": 2211661,
+      "mode": 420
+    },
+    "docs/verification/optchat-durability-2026-10-19/budget-green/source.tar.gz": {
+      "sha256": "a716d632c14eb8af5aaa28b57515d7853c598d7c81c26e3d9eb6b2c13c91e4e7",
+      "size": 2214683,
+      "mode": 420
+    },
+    "docs/verification/optchat-durability-2026-10-19/budget-red/source.tar.gz": {
+      "sha256": "c1eecbc2c5c3edef1f38d15c2eb604868751312b3959eb193d336a507f77f0f8",
+      "size": 2214667,
+      "mode": 420
+    },
+    "docs/verification/optchat-durability-2026-10-19/final/source.tar.gz": {
+      "sha256": "fcfa280878eefb914a0b4e262493ab96447b9597c2179c52f4d2418a6b931e4a",
+      "size": 2214326,
+      "mode": 420
+    },
+    "docs/verification/optchat-durability-2026-10-19/snapshot-fix/source.tar.gz": {
+      "sha256": "49ad91457631d7d7686982fe290ab2af4915e8ba0be75df941ef38e1ca2f25a5",
+      "size": 2213522,
+      "mode": 420
+    },
+    "docs/verification/repair-2026-10-23/README.md": {
+      "sha256": "27ee95434dad89986067310a75341ba1a9bf8c6909624597e585d55073249f3b",
+      "size": 28058,
+      "mode": 420
+    },
+    "docs/verification/usage-accounting-2026-10-19/final/source.tar.gz": {
+      "sha256": "20b12535750cfb945fdb06c5b5208fa6e65af0f149ffdf34f347cc1c0cc2d5ab",
+      "size": 2215825,
+      "mode": 420
+    },
+    "docs/verification/usage-accounting-2026-10-19/green/source.tar.gz": {
+      "sha256": "0732ce6ac7d5997808ac19d38600ac6f92291837e360f2e1112ee7fc1698ea2f",
+      "size": 2215839,
+      "mode": 420
+    },
+    "docs/verification/usage-accounting-2026-10-19/red/source.tar.gz": {
+      "sha256": "7368fba386c9f97ce1cd2a70c3263e07fee9cc7042710de0728af76c83793d2f",
+      "size": 2215594,
+      "mode": 420
+    },
+    "docs/verification/usage-accounting-2026-10-19/tool-red/source.tar.gz": {
+      "sha256": "543c21e98d048b42f5c9f424c3005804d29f8b7ecfde5297399ac030d8aace3c",
+      "size": 2215580,
+      "mode": 420
+    },
+    "images/nixos/guest.nix": {
+      "sha256": "100bdd2a73470dfb3728d14c9bb402337685f88791996963c86457f5cb950794",
+      "size": 5617,
+      "mode": 420
+    },
+    "scripts/smoke-slice1.sh": {
+      "sha256": "5885c0cd9c942546b341d82e03050722fa1707e9bc8ca6f1056bbe6700632231",
+      "size": 16687,
+      "mode": 493
+    },
+    "tests/mutations/README.md": {
+      "sha256": "faa7eab8ea12ee97c19f1c861e55258c292805357cd0515189a1807dd41aa3e2",
+      "size": 15644,
+      "mode": 420
+    },
+    "tests/mutations/fleet-hidden-index-changes/check": {
+      "sha256": "37af9e6aac51e0d8ddcda7e38156497bf147ed8794259167cda06ddf5bb3338f",
+      "size": 578,
+      "mode": 493
+    },
+    "tests/mutations/fleet-hidden-index-changes/defect.patch": {
+      "sha256": "6c9347a625351d523fec0aac867bb21e38b8289986a5197e1e577a9583382900",
+      "size": 822,
+      "mode": 420
+    },
+    "tests/mutations/fleet-hidden-index-changes/expect": {
+      "sha256": "6bb0dc99a8a253209754b070137b7ac3ad24bf154f5229104ba17d1463accf04",
+      "size": 79,
+      "mode": 420
+    },
+    "tests/mutations/native-context-fits-the-prompt-frame/check": {
+      "sha256": "019ee21618107016394f7d090cacaf55f762f9ab5cef82c9967fbc153c910dfb",
+      "size": 616,
+      "mode": 493
+    },
+    "tests/mutations/native-context-fits-the-prompt-frame/defect.patch": {
+      "sha256": "7a7a44355bf6fcd0a185839fcd63fe81656505bc2ccf5d05ecf658e557974d9c",
+      "size": 605,
+      "mode": 420
+    },
+    "tests/mutations/native-context-fits-the-prompt-frame/expect": {
+      "sha256": "9cf2c6002db327c681e07717160929a38a6eefdc6c53badeee18806baaa26496",
+      "size": 42,
+      "mode": 420
+    },
+    "tests/mutations/native-prompt-budget-counts-json-escaping/check": {
+      "sha256": "a24f9947aa48a2d273f2150081eaae401ba7c4d1dbab5d2fbf2af7c870979f96",
+      "size": 606,
+      "mode": 493
+    },
+    "tests/mutations/native-prompt-budget-counts-json-escaping/defect.patch": {
+      "sha256": "33365dc43ae8782a0a4b54c7de04b7dc4641810de571a642d0de0a70c065e6c8",
+      "size": 558,
+      "mode": 420
+    },
+    "tests/mutations/native-prompt-budget-counts-json-escaping/expect": {
+      "sha256": "62a449ad80c5235512ad6bbbeab13f37af33c0c137d05c5003505c773c640da2",
+      "size": 48,
+      "mode": 420
+    },
+    "tests/mutations/native-view-tightens-persisted-batches/check": {
+      "sha256": "60f24bdfb1df3bd5012651e7143a1d86638347f700a8c0fabafe6f3a3074104c",
+      "size": 598,
+      "mode": 493
+    },
+    "tests/mutations/native-view-tightens-persisted-batches/defect.patch": {
+      "sha256": "50e6f171493b54003fc9866fee69a8cdf74ecdf76ea8a8f55554c0db263bd7dc",
+      "size": 577,
+      "mode": 420
+    },
+    "tests/mutations/native-view-tightens-persisted-batches/expect": {
+      "sha256": "aeec43463ffcea8d83d6a6eef39c90622b60136722321f79afbdda35f5c9a97c",
+      "size": 44,
+      "mode": 420
+    },
+    "web/console/src/components/FleetPanel.tsx": {
+      "sha256": "80b8f7e3b16360fafbbddaad5cc2013b370013e0fdac385d951edde487bff6aa",
+      "size": 15105,
+      "mode": 420
+    },
+    "web/console/src/components/TaskViews.tsx": {
+      "sha256": "7f33568cd8b51ca6567100a2a4acba21b5ab978c084accf96fddd00d54e1210b",
+      "size": 15855,
+      "mode": 420
+    },
+    "web/console/src/types.ts": {
+      "sha256": "abb04a40607d46dfcf779ddebc7f356dee63c50523455aaad4d0143a2498aa14",
+      "size": 18499,
+      "mode": 420
+    },
+    "web/console/tests/fleet-panel.test.tsx": {
+      "sha256": "6571bbfb3ffea32a8faef5988120ec2820756007fe90375042bb20e8e83f1451",
+      "size": 11850,
+      "mode": 420
+    }
+  },
+  "written_paths": [
+    ".gitignore",
+    "adapters/payments/.gitignore",
+    "adapters/payments/package-lock.json",
+    "adapters/payments/package.json",
+    "adapters/payments/qualification/README.md",
+    "adapters/payments/qualification/preflight.ts",
+    "adapters/payments/src/helper-cli.ts",
+    "adapters/payments/src/helper-io.ts",
+    "adapters/payments/src/helper-mcp.ts",
+    "adapters/payments/src/helper-mpp.ts",
+    "adapters/payments/src/helper-types.ts",
+    "adapters/payments/src/helper-x402.ts",
+    "adapters/payments/src/helper.ts",
+    "adapters/payments/src/merchant.ts",
+    "adapters/payments/src/mpp.ts",
+    "adapters/payments/src/pricing.ts",
+    "adapters/payments/src/purchase.ts",
+    "adapters/payments/src/response.ts",
+    "adapters/payments/src/sessions.ts",
+    "adapters/payments/src/wallet-proof-cli.ts",
+    "adapters/payments/src/wallet-proof.ts",
+    "adapters/payments/src/x402.ts",
+    "adapters/payments/tests/broker-client.mjs",
+    "adapters/payments/tests/helper-fixture.ts",
+    "adapters/payments/tests/helper-mutation-check.ts",
+    "adapters/payments/tests/helper.test.ts",
+    "adapters/payments/tests/merchant.test.ts",
+    "adapters/payments/tests/mutation-check.ts",
+    "adapters/payments/tests/preflight.test.ts",
+    "adapters/payments/tests/protocols.test.ts",
+    "adapters/payments/tests/purchases.test.ts",
+    "adapters/payments/tests/sessions.test.ts",
+    "adapters/payments/tests/vendor-request-id.test.ts",
+    "adapters/payments/tests/wallet-proof.test.ts",
+    "adapters/payments/tsconfig.json",
+    "crates/hearth-control/migrations/0054_ui_profiles.sql",
+    "crates/hearth-control/migrations/0055_commerce.sql",
+    "crates/hearth-control/migrations/0056_wallet_links.sql",
+    "crates/hearth-control/migrations/0057_purchase_broker.sql",
+    "crates/hearth-control/src/commerce/broker.rs",
+    "crates/hearth-control/src/commerce/broker_execute.rs",
+    "crates/hearth-control/src/commerce/broker_ledger.rs",
+    "crates/hearth-control/src/commerce/broker_store.rs",
+    "crates/hearth-control/src/commerce/broker_types.rs",
+    "crates/hearth-control/src/commerce/config.rs",
+    "crates/hearth-control/src/commerce/driver.rs",
+    "crates/hearth-control/src/commerce/http.rs",
+    "crates/hearth-control/src/commerce/mcp.rs",
+    "crates/hearth-control/src/commerce/mod.rs",
+    "crates/hearth-control/src/commerce/policy.rs",
+    "crates/hearth-control/src/commerce/pricing.rs",
+    "crates/hearth-control/src/commerce/store.rs",
+    "crates/hearth-control/src/config.rs",
+    "crates/hearth-control/src/console.rs",
+    "crates/hearth-control/src/db.rs",
+    "crates/hearth-control/src/http.rs",
+    "crates/hearth-control/src/lib.rs",
+    "crates/hearth-control/src/main.rs",
+    "crates/hearth-control/src/service.rs",
+    "crates/hearth-control/src/ui_profiles/http.rs",
+    "crates/hearth-control/src/ui_profiles/mod.rs",
+    "crates/hearth-control/src/ui_profiles/profile.rs",
+    "crates/hearth-control/src/ui_profiles/store.rs",
+    "crates/hearth-control/src/wallets/http.rs",
+    "crates/hearth-control/src/wallets/mod.rs",
+    "crates/hearth-control/src/wallets/proof.rs",
+    "crates/hearth-control/src/wallets/store.rs",
+    "crates/hearth-control/src/wallets/supervisor.rs",
+    "crates/hearth-control/tests/commerce_ledger.rs",
+    "crates/hearth-control/tests/commerce_policy.rs",
+    "crates/hearth-control/tests/common/harness.rs",
+    "crates/hearth-control/tests/console_wallet_provider.rs",
+    "crates/hearth-control/tests/purchase_broker.rs",
+    "crates/hearth-control/tests/purchase_gateway_e2e.rs",
+    "crates/hearth-control/tests/ui_profiles.rs",
+    "crates/hearth-control/tests/wallet_links.rs",
+    "docs/contracts/purchase-broker-v1.md",
+    "docs/contracts/ui-profile-v1.md",
+    "docs/operations/agent-payments.md",
+    "docs/operations/database-roles.md",
+    "docs/operations/payment-qualification.md",
+    "docs/plans/2026-10-24-universal-harness-ui-payments.md",
+    "docs/verification/live-payments-2026-10-25/README.md",
+    "docs/verification/live-payments-2026-10-25/aisa-mpp-prepare.json",
+    "docs/verification/live-payments-2026-10-25/aisa-request-id.json",
+    "docs/verification/live-payments-2026-10-25/combined-console-green.log",
+    "docs/verification/live-payments-2026-10-25/direct-preflight-manifest.json",
+    "docs/verification/live-payments-2026-10-25/elfa-x402-prepare.json",
+    "docs/verification/live-payments-2026-10-25/external-metadata-suite-red.log",
+    "docs/verification/live-payments-2026-10-25/facilitators.json",
+    "docs/verification/live-payments-2026-10-25/feature-source-manifest.json",
+    "docs/verification/live-payments-2026-10-25/integration-upgrade-probe.rs",
+    "docs/verification/live-payments-2026-10-25/live-preflight-final.json",
+    "docs/verification/live-payments-2026-10-25/manual-fixture-initial-red.json",
+    "docs/verification/live-payments-2026-10-25/payment-adapter-audit-supported-fix.json",
+    "docs/verification/live-payments-2026-10-25/payment-adapter-audit.json",
+    "docs/verification/live-payments-2026-10-25/payments-browser-green.log",
+    "docs/verification/live-payments-2026-10-25/payments-results.json",
+    "docs/verification/live-payments-2026-10-25/preflight-final-green.log",
+    "docs/verification/live-payments-2026-10-25/preflight-full-sdk-green.log",
+    "docs/verification/live-payments-2026-10-25/preflight-guard-red-green.log",
+    "docs/verification/live-payments-2026-10-25/preflight-initial-runtime-red.log",
+    "docs/verification/live-payments-2026-10-25/preflight-papercuts.md",
+    "docs/verification/live-payments-2026-10-25/preflight-typescript.log",
+    "docs/verification/live-payments-2026-10-25/preflight-worker-handoff.md",
+    "docs/verification/live-payments-2026-10-25/preflight-worker-source.json",
+    "docs/verification/live-payments-2026-10-25/privy-browser-green.log",
+    "docs/verification/live-payments-2026-10-25/privy-email-entry.png",
+    "docs/verification/live-payments-2026-10-25/privy-initial-readiness-red.json",
+    "docs/verification/live-payments-2026-10-25/privy-initial-readiness-red.png",
+    "docs/verification/live-payments-2026-10-25/privy-public-config.json",
+    "docs/verification/live-payments-2026-10-25/privy-public-wallet-settings.json",
+    "docs/verification/live-payments-2026-10-25/privy-ui-green.json",
+    "docs/verification/live-payments-2026-10-25/request-id-red.log",
+    "docs/verification/live-payments-2026-10-25/staged-hooks.log",
+    "docs/verification/live-payments-2026-10-25/wallet-advisory-reachability.md",
+    "docs/verification/live-payments-2026-10-25/wallet-amount-guard-clock-mask.log",
+    "docs/verification/live-payments-2026-10-25/wallet-amount-guard-focused-red.log",
+    "docs/verification/live-payments-2026-10-25/wallet-audit-initial.json",
+    "docs/verification/live-payments-2026-10-25/wallet-audit-remediation-result.json",
+    "docs/verification/live-payments-2026-10-25/wallet-audit-remediation.md",
+    "docs/verification/live-payments-2026-10-25/wallet-audit-supported-fix.json",
+    "docs/verification/live-payments-2026-10-25/wallet-build-final.log",
+    "docs/verification/live-payments-2026-10-25/wallet-build-solana-peers-red.log",
+    "docs/verification/live-payments-2026-10-25/wallet-embedded-provider-guard-red.log",
+    "docs/verification/live-payments-2026-10-25/wallet-embedded-session-guard-red.log",
+    "docs/verification/live-payments-2026-10-25/wallet-focused-green-final.log",
+    "docs/verification/live-payments-2026-10-25/wallet-full-console-final.log",
+    "docs/verification/live-payments-2026-10-25/wallet-guard-proofs.json",
+    "docs/verification/live-payments-2026-10-25/wallet-handoff.md",
+    "docs/verification/live-payments-2026-10-25/wallet-papercuts.md",
+    "docs/verification/live-payments-2026-10-25/wallet-purchase-mutations-final.log",
+    "docs/verification/live-payments-2026-10-25/wallet-readiness-red.log",
+    "docs/verification/live-payments-2026-10-25/wallet-red-baseline.json",
+    "docs/verification/live-payments-2026-10-25/wallet-source-manifest.json",
+    "docs/verification/live-payments-2026-10-25/wallet-typecheck-final.log",
+    "docs/verification/universal-harness-payments/broker-direct-atomic-green.log",
+    "docs/verification/universal-harness-payments/broker-direct-atomic-red.log",
+    "docs/verification/universal-harness-payments/broker-linux-final.log",
+    "docs/verification/universal-harness-payments/broker-linux.log",
+    "docs/verification/universal-harness-payments/broker-mpp-arm-state-red.log",
+    "docs/verification/universal-harness-payments/broker-recovery-clippy.log",
+    "docs/verification/universal-harness-payments/broker-recovery-green.log",
+    "docs/verification/universal-harness-payments/broker-recovery-red.log",
+    "docs/verification/universal-harness-payments/broker-settlement-outcome-green.log",
+    "docs/verification/universal-harness-payments/broker-settlement-outcome-red.log",
+    "docs/verification/universal-harness-payments/broker-signing-guard-red.log",
+    "docs/verification/universal-harness-payments/broker-signing-guard.patch",
+    "docs/verification/universal-harness-payments/broker-vm-previous-boot.log",
+    "docs/verification/universal-harness-payments/browser-payment-terms-red.log",
+    "docs/verification/universal-harness-payments/browser-recovery-red.log",
+    "docs/verification/universal-harness-payments/compatibility.md",
+    "docs/verification/universal-harness-payments/continuation.md",
+    "docs/verification/universal-harness-payments/current-source-manifest.json",
+    "docs/verification/universal-harness-payments/desktop-chatgpt-style.png",
+    "docs/verification/universal-harness-payments/final-adapter-mutations.log",
+    "docs/verification/universal-harness-payments/final-adapter-tests.log",
+    "docs/verification/universal-harness-payments/final-browser.log",
+    "docs/verification/universal-harness-payments/final-console-build.log",
+    "docs/verification/universal-harness-payments/final-console-tests.log",
+    "docs/verification/universal-harness-payments/final-helper-mutations.log",
+    "docs/verification/universal-harness-payments/final-hooks.log",
+    "docs/verification/universal-harness-payments/final-linux-clippy.log",
+    "docs/verification/universal-harness-payments/final-linux-doc.log",
+    "docs/verification/universal-harness-payments/final-linux-tests.log",
+    "docs/verification/universal-harness-payments/final-ui-mutations.log",
+    "docs/verification/universal-harness-payments/gateway-e2e-linux.log",
+    "docs/verification/universal-harness-payments/helper-adapter-test.log",
+    "docs/verification/universal-harness-payments/helper-final-checks.log",
+    "docs/verification/universal-harness-payments/helper-handoff.md",
+    "docs/verification/universal-harness-payments/helper-mpp-connect-expiry.log",
+    "docs/verification/universal-harness-payments/helper-mpp-vendor-failure.log",
+    "docs/verification/universal-harness-payments/helper-postpayment-io.log",
+    "docs/verification/universal-harness-payments/hook-results.log",
+    "docs/verification/universal-harness-payments/implementation.md",
+    "docs/verification/universal-harness-payments/ledger-machine-deletion.log",
+    "docs/verification/universal-harness-payments/ledger-serving-role-red.log",
+    "docs/verification/universal-harness-payments/linux-integration.log",
+    "docs/verification/universal-harness-payments/papercuts.md",
+    "docs/verification/universal-harness-payments/payments-desktop-dark-claude-style.png",
+    "docs/verification/universal-harness-payments/payments-phone-light-workbench.png",
+    "docs/verification/universal-harness-payments/payments-results.json",
+    "docs/verification/universal-harness-payments/phone-workbench.png",
+    "docs/verification/universal-harness-payments/results.json",
+    "docs/verification/universal-harness-payments/ui-handoff-review-red.log",
+    "docs/verification/universal-harness-payments/ui-paid-access-red.log",
+    "docs/verification/universal-harness-payments/ui-recovery-red.log",
+    "docs/verification/universal-harness-payments/ui-storage-red.log",
+    "tests/mutations/commerce-machine-history-does-not-block-delete/check",
+    "tests/mutations/commerce-machine-history-does-not-block-delete/defect.patch",
+    "tests/mutations/commerce-machine-history-does-not-block-delete/expect",
+    "tests/mutations/commerce-purchase-lock-supports-serving-role/check",
+    "tests/mutations/commerce-purchase-lock-supports-serving-role/defect.patch",
+    "tests/mutations/commerce-purchase-lock-supports-serving-role/expect",
+    "web/console/.env.example",
+    "web/console/e2e/harness-fixture-data.mjs",
+    "web/console/e2e/harness-ui-fixture.mjs",
+    "web/console/e2e/privy-ui-qualification.mjs",
+    "web/console/e2e/purchase-ui-fixture.mjs",
+    "web/console/package-lock.json",
+    "web/console/package.json",
+    "web/console/src/components/Shell.tsx",
+    "web/console/src/harness/Composer.tsx",
+    "web/console/src/harness/ControlStrip.tsx",
+    "web/console/src/harness/ExecutionContext.tsx",
+    "web/console/src/harness/ProfileEditor.tsx",
+    "web/console/src/harness/layout.tsx",
+    "web/console/src/harness/profile.ts",
+    "web/console/src/harness/styles.css",
+    "web/console/src/harness/useHarnessSession.ts",
+    "web/console/src/harness/useProfileAuthoring.ts",
+    "web/console/src/harness/useUiProfile.ts",
+    "web/console/src/main.tsx",
+    "web/console/src/pages/Chat.tsx",
+    "web/console/src/pages/Overview.tsx",
+    "web/console/src/pages/ThreadView.tsx",
+    "web/console/src/payments/PrivyBridge.tsx",
+    "web/console/src/payments/PurchaseCard.tsx",
+    "web/console/src/payments/PurchaseControls.tsx",
+    "web/console/src/payments/README.md",
+    "web/console/src/payments/WalletConnect.tsx",
+    "web/console/src/payments/WalletRuntime.tsx",
+    "web/console/src/payments/handoff.ts",
+    "web/console/src/payments/recovery.ts",
+    "web/console/src/payments/styles.css",
+    "web/console/src/payments/types.ts",
+    "web/console/src/routes.tsx",
+    "web/console/tests/embedded-wallet.test.tsx",
+    "web/console/tests/harness-profiles.test.tsx",
+    "web/console/tests/pages.test.tsx",
+    "web/console/tests/profile-authoring.test.tsx",
+    "web/console/tests/profile-storage.test.tsx",
+    "web/console/tests/purchase-controls.test.tsx",
+    "web/console/tests/purchase-mutation-check.mjs",
+    "web/console/tests/wallet-connect.test.tsx"
+  ]
+}
