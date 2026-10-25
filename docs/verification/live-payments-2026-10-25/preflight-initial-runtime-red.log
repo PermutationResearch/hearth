@@ -1,0 +1,37 @@
+✖ preflight prepares all four flows without paid requests and omits private material (2784.087291ms)
+✔ wrong RPC network and missing token code each block before merchant preparation (44.556208ms)
+✔ a malformed later manifest entry is rejected before any network calls (1.240833ms)
+✖ cancelling a stalled unpaid challenge closes its helper connection before completion (2969.5575ms)
+✔ HTTP x402 request identity survives quote persistence and its paid retry (86.078625ms)
+✔ HTTP mpp request identity survives quote persistence and its paid retry (14.611625ms)
+✔ retail fulfillment reuses its stored purchase request identity with operator credentials (13.609583ms)
+✔ changing the stored request ID is rejected before a paid vendor request (5.055167ms)
+✔ operator credential headers cannot replace the generated identity with different casing (0.951042ms)
+✔ request identity configuration permits only the fixed HTTP header and UUID purchase IDs (0.828167ms)
+✔ services without request identity configuration retain their original prepared request shape (1.679708ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 9
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 87862.305791
+
+✖ failing tests:
+
+test at tests/preflight.test.ts:37:1
+✖ preflight prepares all four flows without paid requests and omits private material (2784.087291ms)
+  SyntaxError [Error]: Unexpected end of JSON input
+      at JSON.parse (<anonymous>)
+      at Server.<anonymous> (file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/preflight.test.ts:24:24)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+
+test at tests/preflight.test.ts:102:1
+✖ cancelling a stalled unpaid challenge closes its helper connection before completion (2969.5575ms)
+  SyntaxError [Error]: Unexpected end of JSON input
+      at JSON.parse (<anonymous>)
+      at Server.<anonymous> (file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/preflight.test.ts:24:24)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+
+End of captured output.

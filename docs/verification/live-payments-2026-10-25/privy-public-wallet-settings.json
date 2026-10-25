@@ -1,0 +1,25 @@
+{
+  "status": 200,
+  "app_id": "cmvna51kr002h0gia6vt2wa09",
+  "email_auth": true,
+  "embedded_wallet_config": {
+    "create_on_login": "off",
+    "ethereum": {
+      "create_on_login": "off"
+    },
+    "solana": {
+      "create_on_login": "off"
+    },
+    "user_owned_recovery_options": [
+      "user-passcode"
+    ],
+    "require_user_password_on_create": false,
+    "require_user_owned_recovery_on_create": false,
+    "mode": "user-controlled-server-wallets-only"
+  },
+  "enforce_wallet_uis": true,
+  "require_users_accept_terms": null,
+  "custom_jwt_auth": false,
+  "captcha_enabled": false,
+  "enabled_captcha_provider": null
+}

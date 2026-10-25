@@ -4,6 +4,8 @@ Hearth supports foreground wallet purchases through chat and its authenticated M
 
 Real Rust routing, PostgreSQL, SDK helper subprocesses and official MCP clients have been tested with ephemeral wallet signatures and local chain/vendor/facilitator fixtures. Live funds and deployment are unqualified. See [continuation evidence](../verification/universal-harness-payments/continuation.md), [protocol matrix](../verification/universal-harness-payments/compatibility.md), and [the plan](../plans/2026-10-24-universal-harness-ui-payments.md).
 
+For live vendor/provider observations, embedded wallets and the exact remaining paid acceptance gates, see [live payment qualification](payment-qualification.md).
+
 ## Gateway configuration
 
 Install Node 24+ and run `npm --prefix adapters/payments ci --omit=dev --ignore-scripts` in the installed source tree. Apply schema-owner migrations before serving. No wallet signing key is configured here.

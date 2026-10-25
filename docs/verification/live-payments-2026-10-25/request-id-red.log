@@ -1,0 +1,33 @@
+✖ HTTP x402 request identity survives quote persistence and its paid retry (57.496125ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 52822.904834
+
+✖ failing tests:
+
+test at tests/vendor-request-id.test.ts:65:3
+✖ HTTP x402 request identity survives quote persistence and its paid retry (57.496125ms)
+  AssertionError [ERR_ASSERTION]: the unpaid vendor request must carry the broker purchase UUID
+  + actual - expected
+  
+  + undefined
+  - '85ba0991-309b-48e0-8bcd-87eaa5122420'
+  
+      at TestContext.<anonymous> (file:///Volumes/LaCie/HearthIntegration-20261025-509c35c/request-id-red/adapters/payments/tests/vendor-request-id.test.ts:71:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: '85ba0991-309b-48e0-8bcd-87eaa5122420',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+End of captured output.

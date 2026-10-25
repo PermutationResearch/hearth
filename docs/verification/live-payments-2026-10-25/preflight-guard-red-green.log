@@ -1,0 +1,122 @@
+
+RED RPC network policy
+TAP version 13
+# Subtest: wrong RPC network and missing token code each block before merchant preparation
+not ok 1 - wrong RPC network and missing token code each block before merchant preparation
+  ---
+  duration_ms: 608.608375
+  type: 'test'
+  location: '/private/tmp/hearth-preflight-mutation-nxajdm/tests/preflight.test.ts:69:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'prepare_rejected'
+    - 'rpc_network_mismatch'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'rpc_network_mismatch'
+  actual: 'prepare_rejected'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///private/tmp/hearth-preflight-mutation-nxajdm/tests/preflight.test.ts:76:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1866.9345
+
+CAUGHT RPC network policy
+
+RED direct account credential exclusion
+TAP version 13
+# Subtest: a malformed later manifest entry is rejected before any network calls
+not ok 1 - a malformed later manifest entry is rejected before any network calls
+  ---
+  duration_ms: 573.945458
+  type: 'test'
+  location: '/private/tmp/hearth-preflight-mutation-nxajdm/tests/preflight.test.ts:88:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected rejection.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  operator: 'rejects'
+  stack: |-
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    async TestContext.<anonymous> (file:///private/tmp/hearth-preflight-mutation-nxajdm/tests/preflight.test.ts:96:3)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1061.992416
+
+CAUGHT direct account credential exclusion
+
+RED private prepared projection
+TAP version 13
+# Subtest: preflight prepares all four flows without paid requests and omits private material
+not ok 1 - preflight prepares all four flows without paid requests and omits private material
+  ---
+  duration_ms: 2295.80975
+  type: 'test'
+  location: '/private/tmp/hearth-preflight-mutation-nxajdm/tests/preflight.test.ts:40:1'
+  failureType: 'testCodeFailure'
+  error: 'prepared must not be persisted'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///private/tmp/hearth-preflight-mutation-nxajdm/tests/preflight.test.ts:62:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2790.569833
+
+CAUGHT private prepared projection
+
+RESTORED GREEN
+✔ preflight prepares all four flows without paid requests and omits private material (2188.737208ms)
+✔ wrong RPC network and missing token code each block before merchant preparation (42.216667ms)
+✔ a malformed later manifest entry is rejected before any network calls (1.256875ms)
+✔ cancelling a stalled unpaid challenge closes its helper connection before completion (524.180458ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3263.855125
+
+Proof copy: /private/tmp/hearth-preflight-mutation-nxajdm
+
+End of captured output.

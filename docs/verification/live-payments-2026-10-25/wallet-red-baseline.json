@@ -1,0 +1,5 @@
+{
+  "baseline": "509c35c plus final embedded source",
+  "defect": "ownership code chooses Window.ethereum instead of selected provider",
+  "test_sha256": "fa853dc3e16e50dbc06f016cd926b96e45e2fdd554e08db04293098d9031017e"
+}

@@ -1,0 +1,30 @@
+{
+  "source": "509c35c plus final embedded-wallet working tree",
+  "embedded_test_sha256": "342b1a646f91c68635092c8c24c3fded6463641343dbb11ab33ddcf4ac7409f4",
+  "amount_test_sha256": "d937b78852b07b40879151c0ef9d7fccdbe0fb2fe9da0034a1f9ad24167fdbf0",
+  "proofs": [
+    {
+      "defect": "ownership falls back to Window.ethereum",
+      "log": "embedded-provider-guard-red.log",
+      "failed_count": 1
+    },
+    {
+      "defect": "purchase ignores selected-provider session after popup",
+      "log": "embedded-session-guard-red.log",
+      "failed_count": 1
+    },
+    {
+      "defect": "wallet-list readiness prevents unauthenticated login",
+      "log": "readiness-red.log",
+      "failed_count": 1
+    },
+    {
+      "defect": "amount guard removed after isolating the amount-only test",
+      "log": "amount-guard-focused-red.log",
+      "failed_count": 1
+    }
+  ],
+  "clock_mask_reproduction": "amount-guard-clock-mask.log: one pass with removed amount guard because a second expiry mismatch rejects it",
+  "guard_copy_restored": true,
+  "existing_mutations_caught": 15
+}

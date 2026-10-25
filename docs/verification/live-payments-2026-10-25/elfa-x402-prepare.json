@@ -1,0 +1,52 @@
+{
+  "startedAt": "2026-10-25T03:14:31.818Z",
+  "operation": "prepare-only",
+  "walletAddress": "0x1111111111111111111111111111111111111111",
+  "service": {
+    "id": "elfa-x402",
+    "name": "Elfa trending tokens",
+    "mode": "direct",
+    "protocol": "x402",
+    "network": "eip155:8453",
+    "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "recipient": "0x7371CCE396aD04a6C78C4875d7837adE837a6A38",
+    "max_amount": "14500",
+    "url": "https://api.elfa.ai/x402/v2/aggregations/trending-tokens",
+    "transport": "http",
+    "method": "GET",
+    "rpc_url": "https://mainnet.base.org"
+  },
+  "arguments": {},
+  "prepared": true,
+  "quote": {
+    "protocol": "x402",
+    "network": "eip155:8453",
+    "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "recipient": "0x7371CCE396aD04a6C78C4875d7837adE837a6A38",
+    "requestDigest": "d023d9112ceffe788fac5d7d679ebffcb47b052a64847a5dd8c345028fd23df4",
+    "offerDigest": "ff6a2a6cfdae34edc242a84772123bb4d598d977e2e3a8edd49dd28adb19532c",
+    "amount": "14500",
+    "expiresAt": 1792898372
+  },
+  "walletMethod": "eth_signTypedData_v4",
+  "broadcasts": false,
+  "retail": null,
+  "finishedAt": "2026-10-25T03:14:32.237Z",
+  "exchanges": [
+    {
+      "url": "https://api.elfa.ai/x402/v2/aggregations/trending-tokens",
+      "startedAt": "2026-10-25T03:14:31.844Z",
+      "receivedAt": "2026-10-25T03:14:32.236Z",
+      "status": 402,
+      "headers": {
+        "date": "Sun, 25 Oct 2026 03:14:32 GMT",
+        "payment-required": "eyJ4NDAyVmVyc2lvbiI6MiwiZXJyb3IiOiJQYXltZW50IHJlcXVpcmVkIiwicmVzb3VyY2UiOnsidXJsIjoiaHR0cHM6Ly9hcGkuZWxmYS5haS94NDAyL3YyL2FnZ3JlZ2F0aW9ucy90cmVuZGluZy10b2tlbnMiLCJkZXNjcmlwdGlvbiI6IlRyZW5kaW5nIHRva2VucyIsIm1pbWVUeXBlIjoiIn0sImFjY2VwdHMiOlt7InNjaGVtZSI6ImV4YWN0IiwibmV0d29yayI6ImVpcDE1NTo4NDUzIiwiYW1vdW50IjoiMTQ1MDAiLCJhc3NldCI6IjB4ODMzNTg5ZkNENmVEYjZFMDhmNGM3QzMyRDRmNzFiNTRiZEEwMjkxMyIsInBheVRvIjoiMHg3MzcxQ0NFMzk2YUQwNGE2Qzc4QzQ4NzVkNzgzN2FkRTgzN2E2QTM4IiwibWF4VGltZW91dFNlY29uZHMiOjMwMCwiZXh0cmEiOnsibmFtZSI6IlVTRCBDb2luIiwidmVyc2lvbiI6IjIifX0seyJzY2hlbWUiOiJleGFjdCIsIm5ldHdvcmsiOiJzb2xhbmE6NWV5a3Q0VXNGdjhQOE5KZFRSRXBZMXZ6cUtxWkt2ZHAiLCJhbW91bnQiOiIxNDUwMCIsImFzc2V0IjoiRVBqRldkZDVBdWZxU1NxZU0ycU4xeHp5YmFwQzhHNHdFR0drWnd5VER0MXYiLCJwYXlUbyI6IkdUUHZjajNtQkc5VHJ1UkNCdFk3V0dnc1NHa1JmdWN6Q2Q1NkExVzJjSEZCIiwibWF4VGltZW91dFNlY29uZHMiOjMwMCwiZXh0cmEiOnsiZmVlUGF5ZXIiOiJDak5GVGp2QmhiSkpkMkI1ZVBQTUhSTHgxRUxacGE4ZHdRZ0dMNzI3ZUt3dyJ9fSx7InNjaGVtZSI6ImV4YWN0IiwibmV0d29yayI6ImVpcDE1NToxMzciLCJhbW91bnQiOiIxNDUwMCIsImFzc2V0IjoiMHgzYzQ5OWM1NDJjRUY1RTM4MTFlMTE5MmNlNzBkOGNDMDNkNWMzMzU5IiwicGF5VG8iOiIweDczNzFDQ0UzOTZhRDA0YTZDNzhDNDg3NWQ3ODM3YWRFODM3YTZBMzgiLCJtYXhUaW1lb3V0U2Vjb25kcyI6MzAwLCJleHRyYSI6eyJuYW1lIjoiVVNEIENvaW4iLCJ2ZXJzaW9uIjoiMiJ9fSx7InNjaGVtZSI6ImV4YWN0IiwibmV0d29yayI6ImVpcDE1NTo0MzExNCIsImFtb3VudCI6IjE0NTAwIiwiYXNzZXQiOiIweEI5N0VGOUVmODczNEM3MTkwNEQ4MDAyRjhiNkJjNjZEZDljNDhhNkUiLCJwYXlUbyI6IjB4NzM3MUNDRTM5NmFEMDRhNkM3OEM0ODc1ZDc4MzdhZEU4MzdhNkEzOCIsIm1heFRpbWVvdXRTZWNvbmRzIjozMDAsImV4dHJhIjp7Im5hbWUiOiJVU0QgQ29pbiIsInZlcnNpb24iOiIyIn19LHsic2NoZW1lIjoiZXhhY3QiLCJuZXR3b3JrIjoiZWlwMTU1OjQyMTYxIiwiYW1vdW50IjoiMTQ1MDAiLCJhc3NldCI6IjB4YWY4OGQwNjVlNzdjOGNDMjIzOTMyN0M1RURiM0E0MzIyNjhlNTgzMSIsInBheVRvIjoiMHg3MzcxQ0NFMzk2YUQwNGE2Qzc4QzQ4NzVkNzgzN2FkRTgzN2E2QTM4IiwibWF4VGltZW91dFNlY29uZHMiOjMwMCwiZXh0cmEiOnsibmFtZSI6IlVTRCBDb2luIiwidmVyc2lvbiI6IjIifX0seyJzY2hlbWUiOiJleGFjdCIsIm5ldHdvcmsiOiJlaXAxNTU6NTYiLCJhbW91bnQiOiIxNDUwMDAwMDAwMDAwMDAwMCIsImFzc2V0IjoiMHg4QUM3NmE1MWNjOTUwZDk4MjJENjhiODNmRTFBZDk3QjMyQ2Q1ODBkIiwicGF5VG8iOiIweDczNzFDQ0UzOTZhRDA0YTZDNzhDNDg3NWQ3ODM3YWRFODM3YTZBMzgiLCJtYXhUaW1lb3V0U2Vjb25kcyI6MzAwLCJleHRyYSI6eyJhc3NldFRyYW5zZmVyTWV0aG9kIjoicGVybWl0MiJ9fSx7InNjaGVtZSI6ImV4YWN0IiwibmV0d29yayI6ImVpcDE1NTo1NiIsImFtb3VudCI6IjE0NTAwMDAwMDAwMDAwMDAwIiwiYXNzZXQiOiIweDU1ZDM5ODMyNmY5OTA1OWZGNzc1NDg1MjQ2OTk5MDI3QjMxOTc5NTUiLCJwYXlUbyI6IjB4NzM3MUNDRTM5NmFEMDRhNkM3OEM0ODc1ZDc4MzdhZEU4MzdhNkEzOCIsIm1heFRpbWVvdXRTZWNvbmRzIjozMDAsImV4dHJhIjp7ImFzc2V0VHJhbnNmZXJNZXRob2QiOiJwZXJtaXQyIn19XX0=",
+        "content-type": "application/json; charset=utf-8"
+      }
+    }
+  ],
+  "signed": false,
+  "submitted": false,
+  "paid": false,
+  "limitation": "Offer preparation only. No wallet signature, transaction broadcast, vendor delivery, or independent settlement verification."
+}

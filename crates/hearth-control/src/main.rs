@@ -559,7 +559,8 @@ async fn serve(config: &Config) -> Result<()> {
     let console = match &config.console_dir {
         Some(dir) => Console::Dir(dir.clone()),
         None => Console::Embedded,
-    };
+    }
+    .with_wallet_provider(config.console_wallet_provider);
     let mut web = Web::from_public_url(public_url, console)?;
     if let Some(path) = &config.metrics_token_file {
         let token = std::fs::read_to_string(path)

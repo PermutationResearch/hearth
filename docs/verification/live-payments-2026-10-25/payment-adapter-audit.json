@@ -1,0 +1,162 @@
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {
+    "@x402/core": {
+      "name": "@x402/core",
+      "severity": "high",
+      "isDirect": true,
+      "via": [
+        "zod"
+      ],
+      "effects": [
+        "@x402/evm",
+        "@x402/fetch",
+        "@x402/mcp",
+        "mppx"
+      ],
+      "range": ">=2.0.0",
+      "nodes": [
+        "node_modules/@x402/core"
+      ],
+      "fixAvailable": {
+        "name": "@x402/evm",
+        "version": "0.0.1",
+        "isSemVerMajor": true
+      }
+    },
+    "@x402/evm": {
+      "name": "@x402/evm",
+      "severity": "high",
+      "isDirect": true,
+      "via": [
+        "@x402/core",
+        "zod"
+      ],
+      "effects": [],
+      "range": ">=2.0.0",
+      "nodes": [
+        "node_modules/@x402/evm"
+      ],
+      "fixAvailable": {
+        "name": "@x402/evm",
+        "version": "0.0.1",
+        "isSemVerMajor": true
+      }
+    },
+    "@x402/fetch": {
+      "name": "@x402/fetch",
+      "severity": "high",
+      "isDirect": true,
+      "via": [
+        "@x402/core"
+      ],
+      "effects": [],
+      "range": ">=2.0.0",
+      "nodes": [
+        "node_modules/@x402/fetch"
+      ],
+      "fixAvailable": {
+        "name": "@x402/fetch",
+        "version": "0.0.1",
+        "isSemVerMajor": true
+      }
+    },
+    "@x402/mcp": {
+      "name": "@x402/mcp",
+      "severity": "high",
+      "isDirect": true,
+      "via": [
+        "@x402/core",
+        "zod"
+      ],
+      "effects": [
+        "mppx"
+      ],
+      "range": "*",
+      "nodes": [
+        "node_modules/@x402/mcp"
+      ],
+      "fixAvailable": {
+        "name": "mppx",
+        "version": "0.8.19",
+        "isSemVerMajor": true
+      }
+    },
+    "mppx": {
+      "name": "mppx",
+      "severity": "high",
+      "isDirect": true,
+      "via": [
+        "@x402/core",
+        "@x402/mcp"
+      ],
+      "effects": [],
+      "range": ">=0.9.0",
+      "nodes": [
+        "node_modules/mppx"
+      ],
+      "fixAvailable": {
+        "name": "mppx",
+        "version": "0.8.19",
+        "isSemVerMajor": true
+      }
+    },
+    "zod": {
+      "name": "zod",
+      "severity": "high",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1243066,
+          "name": "zod",
+          "dependency": "zod",
+          "title": "Zod can exhaust memory while validating oversized constrained collections",
+          "url": "https://github.com/advisories/GHSA-mrhx-c7xc-m3w5",
+          "severity": "high",
+          "cwe": [
+            "CWE-770"
+          ],
+          "cvss": {
+            "score": 7.5,
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+          },
+          "range": "<4.6.6"
+        }
+      ],
+      "effects": [
+        "@x402/core",
+        "@x402/evm",
+        "@x402/mcp"
+      ],
+      "range": "<4.6.6",
+      "nodes": [
+        "node_modules/@x402/core/node_modules/zod",
+        "node_modules/@x402/evm/node_modules/zod",
+        "node_modules/@x402/mcp/node_modules/zod"
+      ],
+      "fixAvailable": {
+        "name": "@x402/evm",
+        "version": "0.0.1",
+        "isSemVerMajor": true
+      }
+    }
+  },
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 6,
+      "critical": 0,
+      "total": 6
+    },
+    "dependencies": {
+      "prod": 123,
+      "dev": 2,
+      "optional": 20,
+      "peer": 0,
+      "peerOptional": 0,
+      "total": 144
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "services": [
+    {
+      "service": {
+        "id": "elfa-x402",
+        "name": "Elfa trending tokens",
+        "mode": "direct",
+        "protocol": "x402",
+        "network": "eip155:8453",
+        "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        "recipient": "0x7371CCE396aD04a6C78C4875d7837adE837a6A38",
+        "max_amount": "14500",
+        "url": "https://api.elfa.ai/x402/v2/aggregations/trending-tokens",
+        "transport": "http",
+        "method": "GET",
+        "rpc_url": "https://mainnet.base.org"
+      },
+      "args": {}
+    },
+    {
+      "service": {
+        "id": "aisa-mpp",
+        "name": "AIsa suggest MPP",
+        "mode": "direct",
+        "protocol": "mpp",
+        "network": "eip155:4217",
+        "asset": "0x20c000000000000000000000b9537d11c60e8b50",
+        "recipient": "0xB113EE12d80294748C89cfFcBaDC1a54A12ACc77",
+        "max_amount": "500",
+        "url": "https://api.aisa.one/apis/v1/brave/suggest/search",
+        "transport": "http",
+        "method": "GET",
+        "rpc_url": "https://rpc.tempo.xyz",
+        "request_id_header": "X-Request-ID"
+      },
+      "args": {
+        "q": "tempo"
+      }
+    }
+  ]
+}

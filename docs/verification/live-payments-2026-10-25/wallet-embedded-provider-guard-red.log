@@ -1,0 +1,266 @@
+
+ RUN  v5.0.5 /Users/cno/Library/Caches/Hearth/console-privy-01a17010/red-console
+
+ ❯ tests/embedded-wallet.test.tsx (10 tests | 1 failed | 9 skipped) 1479ms
+   × links the explicitly selected embedded account and network through Hearth ownership proof 1479ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > links the explicitly selected embedded account and network through Hearth ownership proof
+TestingLibraryElementError: Unable to find role="button" and name "Unlink wallet"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"wallet-connection"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-source-controls"[39m
+        [33mdata-auth-ready[39m=[32m"true"[39m
+        [33mdata-wallets-ready[39m=[32m"true"[39m
+      [36m>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mWallet source [0m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Wallet source"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"injected"[39m
+            [36m>[39m
+              [0mBrowser wallet[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"embedded"[39m
+            [36m>[39m
+              [0mEmbedded wallet[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</label>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small dim"[39m
+        [36m>[39m
+          [0mWallet sign-in is separate from your Hearth account.[0m
+        [36m</span>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mEmbedded account [0m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Embedded account"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"0x1111111111111111111111111111111111111111"[39m
+            [36m>[39m
+              [0m0x1111111111111111111111111111111111111111[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</label>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mWallet network [0m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Wallet network"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"8453"[39m
+            [36m>[39m
+              [0mBase[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"84532"[39m
+            [36m>[39m
+              [0mBase Sepolia[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"4217"[39m
+            [36m>[39m
+              [0mTempo[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"42431"[39m
+            [36m>[39m
+              [0mTempo Moderato[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</label>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary small"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mUse embedded account[0m
+        [36m</button>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mEmbedded account selected. Connect wallet to prove ownership.[0m
+        [36m</span>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"quiet small"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out of wallet[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"secondary small"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mConnect wallet[0m
+      [36m</button>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small dim"[39m
+        [33mtitle[39m=[32m"Ownership links do not authorize payments. Every purchase needs separate approval."[39m
+      [36m>[39m
+        [0mSpending unavailable[0m
+      [36m</span>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small"[39m
+        [33mrole[39m=[32m"alert"[39m
+      [36m>[39m
+        [0mInjected wallet must not be used[0m
+      [36m</span>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"wallet-connection"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-source-controls"[39m
+        [33mdata-auth-ready[39m=[32m"true"[39m
+        [33mdata-wallets-ready[39m=[32m"true"[39m
+      [36m>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mWallet source [0m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Wallet source"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"injected"[39m
+            [36m>[39m
+              [0mBrowser wallet[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"embedded"[39m
+            [36m>[39m
+              [0mEmbedded wallet[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</label>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small dim"[39m
+        [36m>[39m
+          [0mWallet sign-in is separate from your Hearth account.[0m
+        [36m</span>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mEmbedded account [0m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Embedded account"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"0x1111111111111111111111111111111111111111"[39m
+            [36m>[39m
+              [0m0x1111111111111111111111111111111111111111[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</label>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mWallet network [0m
+          [36m<select[39m
+            [33maria-label[39m=[32m"Wallet network"[39m
+          [36m>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"8453"[39m
+            [36m>[39m
+              [0mBase[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"84532"[39m
+            [36m>[39m
+              [0mBase Sepolia[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"4217"[39m
+            [36m>[39m
+              [0mTempo[0m
+            [36m</option>[39m
+            [36m<option[39m
+              [33mvalue[39m=[32m"42431"[39m
+            [36m>[39m
+              [0mTempo Moderato[0m
+            [36m</option>[39m
+          [36m</select>[39m
+        [36m</label>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary small"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mUse embedded account[0m
+        [36m</button>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [0mEmbedded account selected. Connect wallet to prove ownership.[0m
+        [36m</span>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"quiet small"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSign out of wallet[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"secondary small"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mConnect wallet[0m
+      [36m</button>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small dim"[39m
+        [33mtitle[39m=[32m"Ownership links do not authorize payments. Every purchase needs separate approval."[39m
+      [36m>[39m
+        [0mSpending unavailable[0m
+      [36m</span>[39m
+      [36m<span[39m
+        [33mclass[39m=[32m"small"[39m
+        [33mrole[39m=[32m"alert"[39m
+      [36m>[39m
+        [0mInjected wallet must not be used[0m
+      [36m</span>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/embedded-wallet.test.tsx:175:16
+    173|   expect(sdk.switchChain).toHaveBeenCalledWith(4217); expect(sdk.calls…
+    174|   await userEvent.click(screen.getByRole("button", { name: "Connect wa…
+    175|   await screen.findByRole("button", { name: "Unlink wallet" });
+       |                ^
+    176|   expect(sdk.calls).toEqual(["eth_requestAccounts", "eth_chainId", "pe…
+    177|   expect(window.ethereum!.request).not.toHaveBeenCalled();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 9 skipped (10)
+   Start at  00:15:57
+   Duration  2.27s (tests 67%, environment 21%, import 7%, transform 4%)
+
+
+End of captured output.

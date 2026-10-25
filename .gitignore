@@ -1,6 +1,7 @@
 /target
 /web/console/node_modules
 /web/console/dist
+/web/console/.env.local
 /web/console/e2e-out
 /adapters/acp/node_modules
 # Review snapshots of the source and built app packages: local only.

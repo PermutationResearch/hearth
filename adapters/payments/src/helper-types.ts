@@ -11,6 +11,8 @@ export interface Service {
   facilitator_url?: string; challenge_secret_env?: string;
   /** MCP payment identity, separate from the fetched transport endpoint. */
   resource_url?: string;
+  /** HTTP vendors that bind their challenge and retry to the broker purchase UUID. */
+  request_id_header?: string;
 }
 export interface Signing { method: 'eth_signTypedData_v4' | 'eth_sendTransaction'; params: unknown[]; broadcasts: boolean }
 export interface Retail { wholesale_amount: string; retail_amount: string; margin_amount: string }
@@ -59,6 +61,7 @@ export function validateService(service: Service): void {
   chain(service); address(service.asset); address(service.recipient); endpoint(service.url); endpoint(service.rpc_url);
   requireThat(/^[1-9][0-9]*$/.test(service.max_amount) && BigInt(service.max_amount) <= 9223372036854775807n, 'invalid atomic payment cap');
   requireThat(['GET', 'POST'].includes(service.method ?? 'POST'), 'unsupported vendor method');
+  if (service.request_id_header != null) requireThat(typeof service.request_id_header === 'string' && service.request_id_header.toLowerCase() === 'x-request-id' && service.transport === 'http', 'unsupported vendor request ID header');
   if (service.facilitator_url) endpoint(service.facilitator_url);
   if (service.resource_url != null) {
     requireThat(typeof service.resource_url === 'string' && service.resource_url.length > 0 && Buffer.byteLength(service.resource_url) <= 2048 && !/[\s\u0000-\u001f\u007f]/.test(service.resource_url), 'invalid MCP resource identifier');

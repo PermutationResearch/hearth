@@ -1,0 +1,123 @@
+{
+  "observed_at_utc": "2026-10-25T05:03:44.403323+00:00",
+  "worktree": "/private/tmp/hearth-universal-implementation",
+  "operation": "Supported dependency remediation assessment; no mutation",
+  "command": "npm audit fix --dry-run --ignore-scripts --fetch-retries=0 --fetch-timeout=20000 --json",
+  "exit_code": 1,
+  "version_changes": [],
+  "remaining_vulnerabilities": {
+    "info": 0,
+    "low": 0,
+    "moderate": 14,
+    "high": 17,
+    "critical": 0,
+    "total": 31
+  },
+  "hashes": {
+    "package.json": {
+      "before_sha256": "cdfe291bd176ee6d7bc2825547d2b36056ae1fd607f5cec692b3cb1366c626f7",
+      "after_sha256": "cdfe291bd176ee6d7bc2825547d2b36056ae1fd607f5cec692b3cb1366c626f7",
+      "unchanged": true
+    },
+    "package-lock.json": {
+      "before_sha256": "cc8f9bb2d75a5fd13d046e52e44e8f159605db468b4546a2cc4e449bc4df05e4",
+      "after_sha256": "cc8f9bb2d75a5fd13d046e52e44e8f159605db468b4546a2cc4e449bc4df05e4",
+      "unchanged": true
+    }
+  },
+  "registry_latest_observed": {
+    "@privy-io/react-auth": "3.51.0",
+    "@privy-io/api-base": "1.12.0",
+    "@coinbase/cdp-sdk": "1.60.0"
+  },
+  "constraints": {
+    "@privy-io/react-auth@3.51.0": {
+      "@privy-io/api-base": "1.12.0",
+      "@walletconnect/ethereum-provider": "2.22.4"
+    },
+    "@privy-io/api-base@1.12.0": {
+      "zod": "^3.25.76"
+    },
+    "@coinbase/cdp-sdk@1.60.0": {
+      "zod": "^3.25.76",
+      "abitype": "1.0.6"
+    },
+    "query-string@7.1.3": {
+      "decode-uri-component": "^0.2.2"
+    }
+  },
+  "actions_not_taken": [
+    "No npm audit fix mutation",
+    "No force or legacy-peer-deps",
+    "No incompatible override",
+    "No Privy downgrade",
+    "No wallet authentication/signature/payment",
+    "No VM action",
+    "No tests or builds rerun because package and lock graph remained byte-identical"
+  ],
+  "limits": [
+    "Audit dry-run still exits1. This is not a clean dependency audit.",
+    "Direct Privy high is a transitive meta-vulnerability; five unique root advisories cause31 affected package records.",
+    "No blanket assertion of disabled dependency unreachability. See separate reachability review."
+  ],
+  "payment_adapter": {
+    "observed_at_utc": "2026-10-25T05:05:55.509592+00:00",
+    "worktree": "/private/tmp/hearth-universal-implementation/adapters/payments",
+    "command": "npm audit fix --dry-run --ignore-scripts --omit=dev --fetch-retries=0 --fetch-timeout=20000 --json",
+    "exit_code": 1,
+    "version_changes": [],
+    "remaining_vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 6,
+      "critical": 0,
+      "total": 6
+    },
+    "hashes": {
+      "package.json": {
+        "before_sha256": "4a61184bbf57932a520ed246d1c2f1ca8d2143731505d2deae4b0e2a8b718ce8",
+        "after_sha256": "4a61184bbf57932a520ed246d1c2f1ca8d2143731505d2deae4b0e2a8b718ce8",
+        "unchanged": true
+      },
+      "package-lock.json": {
+        "before_sha256": "bb987d77017e1783336505608f873f28cc3a607c5a35a2e3871f57073fb3e577",
+        "after_sha256": "bb987d77017e1783336505608f873f28cc3a607c5a35a2e3871f57073fb3e577",
+        "unchanged": true
+      }
+    },
+    "registry_latest_observed": {
+      "@x402/core": "2.28.0",
+      "@x402/evm": "2.28.0",
+      "@x402/mcp": "2.28.0",
+      "mppx": "0.15.0"
+    },
+    "constraints": {
+      "@x402/core@2.28.0": {
+        "zod": "^3.24.2"
+      },
+      "@x402/evm@2.28.0": {
+        "zod": "^3.24.2"
+      },
+      "@x402/mcp@2.28.0": {
+        "zod": "^3.24.2"
+      },
+      "mppx@0.15.0": {
+        "zod": "^4.6.5"
+      }
+    },
+    "installed_zod": {
+      "root": "4.6.7",
+      "@x402/core": "3.25.76",
+      "@x402/evm": "3.25.76",
+      "@x402/mcp": "3.25.76"
+    },
+    "root_advisory": "https://github.com/advisories/GHSA-mrhx-c7xc-m3w5",
+    "upstream_remedy": "Use an upstream x402 release that supports patched Zod4.6.6+ (or a compatible audited Zod3 backport if released). Retest protocol fixtures before updating the exact direct pins. Do not force incompatible Zod major or downgrade x402/mppx to remove audit metadata.",
+    "limits": [
+      "The adapter imports active x402 schema validators; this is not classified as unused or safe.",
+      "No tests, VM actions, authentication, signing or payments run in this read-only assessment.",
+      "No package, lock, install, commit or staging mutation performed."
+    ]
+  }
+}

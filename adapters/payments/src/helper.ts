@@ -12,7 +12,7 @@ async function prepare(command: PrepareCommand): Promise<PreparedResult> {
   validateService(service);
   requireThat(typeof command.purchase_id === 'string' && command.purchase_id.length > 0 && command.purchase_id.length <= 100 && typeof command.resource === 'string' && command.resource.length <= 2048, 'invalid purchase identity or resource');
   const args = object(command.arguments);
-  const request = vendorRequest(service, args);
+  const request = vendorRequest(service, args, command.purchase_id);
   let retail: Retail | null = null;
   if (service.mode === 'retail') {
     requireThat(typeof service.wholesale_amount === 'string' && Number.isInteger(service.markup_basis_points), 'retail pricing configuration incomplete');

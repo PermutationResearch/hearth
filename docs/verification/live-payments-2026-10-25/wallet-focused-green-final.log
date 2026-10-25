@@ -1,0 +1,15 @@
+
+> hearth-console@0.0.0 test
+> vitest run --run tests/embedded-wallet.test.tsx tests/wallet-connect.test.tsx tests/purchase-controls.test.tsx
+
+
+ RUN  v5.0.5 /private/tmp/hearth-universal-implementation/web/console
+
+
+ Test Files  3 passed (3)
+      Tests  41 passed (41)
+   Start at  00:12:41
+   Duration  2.15s (tests 51%, environment 37%, import 10%, transform 2%)
+
+
+End of captured output.

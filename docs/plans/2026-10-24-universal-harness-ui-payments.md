@@ -348,3 +348,9 @@ Candidate: `/private/tmp/hearth-universal-implementation`, branch `codex/univers
 The continuation composes the fixed one-command SDK helper over owned stdin/stdout with Rust authority, replacing the proposed private socket server. It adds the configured catalog, durable broker, foreground EOA wallet handoff, receipt/recovery UI, direct vendor purchases and authenticated direct/retail MCP serving for x402 EIP-3009 and MPP Tempo push charge. Both outcome tracks retain independent settlement evidence; paid unclaimed fulfillment resumes without another payment, while claimed vendor calls never replay.
 
 This closes the local foreground composition work, not the full release roadmap. Paid sessions, delegated spending, additional harness qualification, refunds/invoices and live vendor/facilitator/wallet release checks remain open. Current evidence is [continuation.md](../verification/universal-harness-payments/continuation.md).
+
+## Integration and embedded-wallet continuation
+
+The owner requested integration into Hearth and live qualification, then requested “privy or something less expensive just like privy” and supplied a public Privy App ID. The first optional adapter uses Privy’s free developer tier, with a shared EIP-1193 boundary so wallet providers do not define commerce authority. Openfort is a pricing alternative, not an implemented or qualified adapter. No paid vendor plan or general spending authority follows from that choice.
+
+Live unpaid probes selected Elfa x402 and AIsa MPP; AIsa requires persistent per-purchase HTTP request identity. The qualification tool cannot sign or pay. Provider SDK setup needs the explicit console-only CSP and public browser App ID; wallet prompts, chain settlement and vendor delivery remain separate acceptance cells. Combined-source integration preserves fleet migrations 52–53 before payment migrations 54–57. Operator procedure: [payment qualification](../operations/payment-qualification.md).

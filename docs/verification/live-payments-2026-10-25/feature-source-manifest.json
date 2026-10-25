@@ -1,0 +1,31 @@
+{
+  "base_commit": "509c35c5a1505c7ad0850bd6571408285c04d369",
+  "files": {
+    "adapters/payments/package.json": "4a61184bbf57932a520ed246d1c2f1ca8d2143731505d2deae4b0e2a8b718ce8",
+    "adapters/payments/qualification/README.md": "10a3b51dc3fe6d873a766c7676d0a50442c5dda9fc237106c6bbf122aae3e232",
+    "adapters/payments/qualification/preflight.ts": "f05ce75d9c6a64202438d2c54c8a80f42250e56c210835007f5c6c177f2b5ce3",
+    "adapters/payments/src/helper-io.ts": "e600c932a55dc3ddb9bf50bb1b59f2fa598c498e634f10c76ed6fd028b8119ee",
+    "adapters/payments/src/helper-types.ts": "110d5de62635f637e0d4ba907a9a79593a3288132011738c0640fecb5b5ba954",
+    "adapters/payments/src/helper.ts": "5b473d0554b64c50162da15455bf92e24b02cc8ed11502984e4a904ab4ed07b3",
+    "adapters/payments/tests/preflight.test.ts": "4aa781a98d556986ea57dc79507678e4b7475dcf5b93b8891cf76c62795cf6e4",
+    "adapters/payments/tests/vendor-request-id.test.ts": "b5148e65bdc3bddae66f8a75ade110050a0dc62edd22c06ffa04c8b32a8d20ea",
+    "crates/hearth-control/src/commerce/config.rs": "5d32c8c0e8349e1570c3f86dfec1854696e631dee4d12b49f9c70e2f1947e821",
+    "crates/hearth-control/src/config.rs": "1cff3ca1e036fc824d96b4bda911e83a530b5db22c754432b5c72e518e700ef8",
+    "crates/hearth-control/src/console.rs": "ec87430cd0284b3eda764413e09c07176eb2860e41e643205f50eaf17d97caef",
+    "crates/hearth-control/src/main.rs": "a84de4b398d79884ef18a110fb0c11942c09f89d724f3024adc75b0cd4afb591",
+    "crates/hearth-control/tests/console_wallet_provider.rs": "1cc0d1eea462f4fdbd18f9d203a0a8f870cb6d3b4ba4ab9f2518fa7e2cb2a429",
+    "web/console/.env.example": "8d1563e4478e5955a887ca5624b9169bf7b106e7cb115a3cb1c461abded99ab2",
+    "web/console/e2e/privy-ui-qualification.mjs": "165671d92354604bb71cdd296baa9f9cd08c74bfa17fcb830600f922a7008936",
+    "web/console/package-lock.json": "cc8f9bb2d75a5fd13d046e52e44e8f159605db468b4546a2cc4e449bc4df05e4",
+    "web/console/package.json": "cdfe291bd176ee6d7bc2825547d2b36056ae1fd607f5cec692b3cb1366c626f7",
+    "web/console/src/main.tsx": "e1ebb8d20d81bf1a1192f9db46a9488516496f3358fcd6a4e5b88cf15eb92918",
+    "web/console/src/payments/PrivyBridge.tsx": "501db22aa7f11d3762710f1c55edc12dc8352fcf6500a93c4c0d1d189b87b736",
+    "web/console/src/payments/PurchaseControls.tsx": "187f8938ea6a7eeec6524975a3f481e86570eda5a8f7d4a895c233d4e5fb262a",
+    "web/console/src/payments/README.md": "efa97b39d05d86b4b1dd54a872e1f3946dfa5945fbf0b825df0eab7573f4e6ec",
+    "web/console/src/payments/WalletConnect.tsx": "6a03bc3ef9e3e57e63d821b1245668831052755ab2aede85cf30054f41739bba",
+    "web/console/src/payments/WalletRuntime.tsx": "17dbab3db7a0138f1678b4aa887068a075930423b5f682ad9ce3ac6df4bc3f8b",
+    "web/console/src/payments/styles.css": "bf06c08ab102137f68dc84be4d452a7bd4a5dd73714b4619af21b06c691d30b3",
+    "web/console/tests/embedded-wallet.test.tsx": "342b1a646f91c68635092c8c24c3fded6463641343dbb11ab33ddcf4ac7409f4",
+    "web/console/tests/purchase-controls.test.tsx": "d937b78852b07b40879151c0ef9d7fccdbe0fb2fe9da0034a1f9ad24167fdbf0"
+  }
+}

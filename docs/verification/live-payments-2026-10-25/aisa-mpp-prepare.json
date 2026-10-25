@@ -1,0 +1,64 @@
+{
+  "startedAt": "2026-10-25T03:14:32.244Z",
+  "operation": "prepare-only",
+  "walletAddress": "0x1111111111111111111111111111111111111111",
+  "service": {
+    "id": "aisa-mpp",
+    "name": "AIsa suggest MPP",
+    "mode": "direct",
+    "protocol": "mpp",
+    "network": "eip155:4217",
+    "asset": "0x20c000000000000000000000b9537d11c60e8b50",
+    "recipient": "0xB113EE12d80294748C89cfFcBaDC1a54A12ACc77",
+    "max_amount": "10000",
+    "url": "https://api.aisa.one/apis/v1/brave/suggest/search",
+    "transport": "http",
+    "method": "GET",
+    "rpc_url": "https://rpc.tempo.xyz"
+  },
+  "arguments": {
+    "q": "tempo"
+  },
+  "prepared": true,
+  "quote": {
+    "protocol": "mpp",
+    "network": "eip155:4217",
+    "asset": "0x20c000000000000000000000b9537d11c60e8b50",
+    "recipient": "0xB113EE12d80294748C89cfFcBaDC1a54A12ACc77",
+    "requestDigest": "5c78ec90a3e18fe086b1436f74840da58799bb31acdd358ade1c1c3ceb7586e4",
+    "offerDigest": "0f1a1e523337aec963dbb3f2a01edb5f6f3df031876bfd9645d2c40a23c6ba7c",
+    "amount": "500",
+    "expiresAt": 1792898372
+  },
+  "walletMethod": "eth_sendTransaction",
+  "broadcasts": true,
+  "retail": null,
+  "finishedAt": "2026-10-25T03:14:32.796Z",
+  "exchanges": [
+    {
+      "url": "https://api.aisa.one/apis/v1/brave/suggest/search?q=tempo",
+      "startedAt": "2026-10-25T03:14:32.245Z",
+      "receivedAt": "2026-10-25T03:14:32.663Z",
+      "status": 402,
+      "headers": {
+        "date": "Sun, 25 Oct 2026 03:14:32 GMT",
+        "www-authenticate": "Payment id=\"HOChRn6oThI2LesZ1ijXCQxxtsj8KIsiX4wHGpILDks\", realm=\"api.aisa.one\", method=\"tempo\", intent=\"charge\", request=\"eyJhbW91bnQiOiI1MDAiLCJjdXJyZW5jeSI6IjB4MjBDMDAwMDAwMDAwMDAwMDAwMDAwMDAwYjk1MzdkMTFjNjBFOGI1MCIsImRlc2NyaXB0aW9uIjoiQUlTQSBBUEkgcmVxdWVzdCIsImV4dGVybmFsSWQiOiIxNzkyODk4MDcyNTUwNDE2MDc3LTU1MDQxNjEyNyIsIm1ldGhvZERldGFpbHMiOnsiY2hhaW5JZCI6NDIxN30sInJlY2lwaWVudCI6IjB4QjExM0VFMTJkODAyOTQ3NDhDODljZkZjQmFEQzFhNTRBMTJBQ2M3NyJ9\", expires=\"2026-10-25T03:19:32.557Z\", description=\"AISA API request. Use an API key (Authorization: Bearer sk-...) or complete the MPP payment challenge.\", opaque=\"eyJxdW90ZSI6IjJiNWU2M2M0YTIwMTM4Y2RkMTQ4ZTBkMzliYWVjNDMzYzFiNGViYTE5YmIyNTE1NDQxNDRkZDY0Y2NiNDM3YzMifQ\"",
+        "content-type": "application/problem+json"
+      }
+    },
+    {
+      "url": "https://rpc.tempo.xyz/",
+      "startedAt": "2026-10-25T03:14:32.666Z",
+      "receivedAt": "2026-10-25T03:14:32.790Z",
+      "status": 200,
+      "headers": {
+        "date": "Sun, 25 Oct 2026 03:14:32 GMT",
+        "content-type": "application/json"
+      }
+    }
+  ],
+  "signed": false,
+  "submitted": false,
+  "paid": false,
+  "limitation": "Offer preparation only. No wallet signature, transaction broadcast, vendor delivery, or independent settlement verification."
+}

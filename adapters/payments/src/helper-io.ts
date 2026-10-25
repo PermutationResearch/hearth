@@ -12,19 +12,21 @@ export function credentials(service: Service): Record<string, string> {
   const headers = JSON.parse(raw) as Record<string, unknown>;
   requireThat(headers && typeof headers === 'object' && !Array.isArray(headers) && Object.values(headers).every(value => typeof value === 'string'), 'configured vendor credentials invalid');
   requireThat(Object.keys(headers).every(name => !['host', 'content-length', 'payment-signature', 'payment-required', 'payment-response', 'payment-receipt'].includes(name.toLowerCase())), 'configured vendor credential header is reserved');
+  requireThat(!service.request_id_header || Object.keys(headers).every(name => name.toLowerCase() !== 'x-request-id'), 'configured vendor request ID header is reserved');
   return headers as Record<string, string>;
 }
-export function vendorRequest(service: Service, args: Record<string, unknown>): VendorRequest {
+export function vendorRequest(service: Service, args: Record<string, unknown>, purchaseId: string): VendorRequest {
   const method = service.transport === 'mcp' ? 'POST' : service.method ?? 'POST';
   const url = new URL(endpoint(service.url));
   if (method === 'GET') for (const [key, value] of Object.entries(args)) {
     requireThat(['string', 'number', 'boolean'].includes(typeof value) && !url.searchParams.has(key), 'GET arguments must be scalar and cannot replace configured query parameters');
     url.searchParams.set(key, String(value));
   }
-  return { url: url.href, method, ...(method === 'POST' ? { body: canonical(args) } : {}) };
+  if (service.request_id_header) requireThat(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(purchaseId), 'vendor request ID requires a purchase UUID');
+  return { url: url.href, method, ...(method === 'POST' ? { body: canonical(args) } : {}), ...(service.request_id_header ? { headers: { 'X-Request-ID': purchaseId } } : {}) };
 }
 export function resolved(service: Service, request: VendorRequest): VendorRequest {
-  return { ...request, headers: { 'content-type': 'application/json', ...credentials(service) } };
+  return { ...request, headers: { 'content-type': 'application/json', ...request.headers, ...credentials(service) } };
 }
 export function assertRequest(service: Service, prepared: Prepared): VendorRequest {
   const request = resolved(service, prepared.request);

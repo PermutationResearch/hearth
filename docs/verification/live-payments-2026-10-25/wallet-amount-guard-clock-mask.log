@@ -1,0 +1,11 @@
+
+ RUN  v5.0.5 /Users/cno/Library/Caches/Hearth/console-privy-01a17010/red-console
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 27 skipped (28)
+   Start at  00:20:09
+   Duration  1.42s (environment 45%, import 42%, tests 8%, transform 4%)
+
+
+End of captured output.

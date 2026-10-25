@@ -1,0 +1,14 @@
+✔ preflight prepares all four flows without paid requests and omits private material (2276.940542ms)
+✔ wrong RPC network and missing token code each block before merchant preparation (44.712ms)
+✔ a malformed later manifest entry is rejected before any network calls (1.077667ms)
+✔ cancelling a stalled unpaid challenge closes its helper connection before completion (502.187667ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3910.718667
+
+End of captured output.

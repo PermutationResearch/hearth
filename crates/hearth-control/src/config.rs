@@ -90,6 +90,9 @@ pub struct Config {
     /// into the binary (development, or a customised console).
     #[serde(default)]
     pub console_dir: Option<PathBuf>,
+    /// Opt in only the console to an embedded wallet provider's fixed CSP.
+    #[serde(default)]
+    pub console_wallet_provider: Option<crate::console::WalletProvider>,
     /// A file holding the bearer token `/metrics` requires (C14). Without
     /// one, `/metrics` is not served.
     #[serde(default)]

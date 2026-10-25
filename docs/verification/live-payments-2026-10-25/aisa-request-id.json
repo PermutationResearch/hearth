@@ -1,0 +1,52 @@
+{
+  "operation": "Two unpaid GET requests with the same caller-generated X-Request-ID",
+  "observations": [
+    {
+      "checkedAt": "2026-10-25T03:17:01.103935+00:00",
+      "status": 402,
+      "sentRequestId": "27ed2557-a9b4-436e-b830-3689d6bb6949",
+      "returnedRequestId": "27ed2557-a9b4-436e-b830-3689d6bb6949",
+      "challengeId": "W1tfYNg-V0zvavMfzEkkrsDsJy7eErSgeFBEIOdlkMU",
+      "request": {
+        "amount": "500",
+        "currency": "0x20C000000000000000000000b9537d11c60E8b50",
+        "description": "AISA API request",
+        "externalId": "27ed2557-a9b4-436e-b830-3689d6bb6949",
+        "methodDetails": {
+          "chainId": 4217
+        },
+        "recipient": "0xB113EE12d80294748C89cfFcBaDC1a54A12ACc77"
+      },
+      "opaque": {
+        "quote": "2b5e63c4a20138cdd148e0d39baec433c1b4eba19bb251544144dd64ccb437c3"
+      }
+    },
+    {
+      "checkedAt": "2026-10-25T03:17:01.441715+00:00",
+      "status": 402,
+      "sentRequestId": "27ed2557-a9b4-436e-b830-3689d6bb6949",
+      "returnedRequestId": "27ed2557-a9b4-436e-b830-3689d6bb6949",
+      "challengeId": "gWU4J-sQqUF91g06snRag8c_OKUUVmunDJkkFDxuC90",
+      "request": {
+        "amount": "500",
+        "currency": "0x20C000000000000000000000b9537d11c60E8b50",
+        "description": "AISA API request",
+        "externalId": "27ed2557-a9b4-436e-b830-3689d6bb6949",
+        "methodDetails": {
+          "chainId": 4217
+        },
+        "recipient": "0xB113EE12d80294748C89cfFcBaDC1a54A12ACc77"
+      },
+      "opaque": {
+        "quote": "2b5e63c4a20138cdd148e0d39baec433c1b4eba19bb251544144dd64ccb437c3"
+      }
+    }
+  ],
+  "openapiContract": {
+    "source": "https://api.aisa.one/openapi.json",
+    "globalGuidance": "Retry the same request and X-Request-ID with Authorization: Payment <credential>.",
+    "endpointHasRequiredXRequestIdParameter": false,
+    "formatOrValidationSchemaFound": false
+  },
+  "limits": "No paid retry; HTTP402 acceptance of a UUID header does not establish paid retry requirements, idempotency or arbitrary identifier validation."
+}

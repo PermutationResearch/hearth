@@ -1,8 +1,8 @@
 //! Serving the web console: the copy embedded at build time, or a directory
 //! named by `console_dir`. Paths without a file extension fall back to
-//! `index.html` (client-side routes). Every response carries a strict
-//! Content-Security-Policy: scripts, styles and connections from this origin
-//! only, no framing.
+//! `index.html` (client-side routes). Responses default to a same-origin
+//! Content-Security-Policy. Embedded wallet origins require explicit opt-in;
+//! neither policy allows other sites to frame the console.
 
 use std::path::{Component, Path, PathBuf};
 
@@ -16,13 +16,43 @@ pub const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self'; 
                        font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; \
                        frame-ancestors 'none'; form-action 'self'";
 
+/// Only embedded email wallets and the four configured EVM RPC origins.
+pub const PRIVY_CSP: &str = "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; \
+    style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; \
+    connect-src 'self' https://auth.privy.io https://mainnet.base.org https://sepolia.base.org \
+    https://rpc.tempo.xyz https://rpc.moderato.tempo.xyz; object-src 'none'; base-uri 'none'; \
+    frame-ancestors 'none'; form-action 'self'; child-src https://auth.privy.io; \
+    frame-src https://auth.privy.io https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'";
+
+#[derive(Clone, Copy, Debug, serde::Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum WalletProvider {
+    Privy,
+}
+
 pub enum Console {
     Embedded,
     Dir(PathBuf),
+    Privy(Box<Console>),
 }
 
 impl Console {
+    pub fn with_wallet_provider(self, provider: Option<WalletProvider>) -> Self {
+        match provider {
+            Some(WalletProvider::Privy) => Self::Privy(Box::new(self)),
+            None => self,
+        }
+    }
+
     pub fn serve(&self, path: &str) -> Response {
+        if let Self::Privy(console) = self {
+            let mut response = console.serve(path);
+            response.headers_mut().insert(
+                header::CONTENT_SECURITY_POLICY,
+                HeaderValue::from_static(PRIVY_CSP),
+            );
+            return response;
+        }
         let Some(relative) = clean(path) else {
             return not_found();
         };
@@ -49,6 +79,7 @@ impl Console {
             relative
         };
         match self {
+            Console::Privy(console) => console.read(relative),
             Console::Embedded => EMBEDDED
                 .get_file(relative)
                 .map(|f| (relative.to_string(), f.contents().to_vec())),

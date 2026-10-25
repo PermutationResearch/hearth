@@ -1,0 +1,32 @@
+
+> hearth-console@0.0.0 test
+> vitest run --run tests/embedded-wallet.test.tsx -t offers wallet sign-in before wallet accounts
+
+
+ RUN  v5.0.5 /private/tmp/hearth-universal-implementation/web/console
+
+ ❯ tests/embedded-wallet.test.tsx (10 tests | 1 failed | 9 skipped) 457ms
+   × offers wallet sign-in before wallet accounts have initialized 457ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > offers wallet sign-in before wallet accounts have initialized
+AssertionError: expected null not to be null
+ ❯ tests/embedded-wallet.test.tsx:141:75
+    139|   await userEvent.selectOptions(await screen.findByLabelText("Wallet s…
+    140|   await waitFor(() => expect(sdk.configs.length).toBe(1), { timeout: 1…
+    141|   expect(screen.queryByRole("button", { name: "Sign in to wallet" })).…
+       |                                                                           ^
+    142|   await userEvent.click(screen.getByRole("button", { name: "Sign in to…
+    143|   expect(sdk.login).toHaveBeenCalledOnce();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 9 skipped (10)
+   Start at  00:12:07
+   Duration  1.30s (environment 46%, tests 37%, import 13%, transform 3%)
+
+
+End of captured output.

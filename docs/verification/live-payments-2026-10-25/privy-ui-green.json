@@ -1,0 +1,157 @@
+{
+  "at": "2026-10-25T04:27:48.834Z",
+  "scope": "Real SDK/public app/email-entry; fixture Hearth APIs",
+  "authRequests": [
+    {
+      "method": "GET",
+      "path": "/api/v1/apps/cmvna51kr002h0gia6vt2wa09"
+    },
+    {
+      "method": "GET",
+      "path": "/apps/cmvna51kr002h0gia6vt2wa09/embedded-wallets"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/analytics_events"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/css/efa6a094568b7677.css"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/webpack-647c669016c63dc9.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/framework-12130cb3704cc89b.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/main-2e465b6aa8a1a959.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/pages/_app-7151919a3dc1adc8.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/29a50c30-9cbfbc4aa07d23ac.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/d4f9d6da-baec258f380536b0.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/e488c0c2-0ed798c038d128af.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/50ad770a-f07e677401d92a7a.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/5256-8cb5e29471429943.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/1827-f1408864be17a524.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/3833-2bcfe436eeb41501.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/6538-ca2dd9808e07661f.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/8038-417af67b005cccc5.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/765-5b1b20bd221563b8.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/190-407e6195ccef8f52.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/2707-8ca74554cb958940.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/7125-38c639b9f2d4f6a5.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/2231-7339b5d8f00a4829.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/2784-5f7f4f61106bec8a.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/5106-425f535db4f72171.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/4852-e2996ee16448a3b1.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/2301-99de96f1aac96c29.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/7361-5de96ac222cd919b.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/7969-dc5c3d29577b9db2.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/1110-0b7ee64ad8ee818d.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/2202-b6fc0d015f05fb27.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/9986-6ebd2ffb3bdf7564.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/3562-111732b74472db6f.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/4988-ea72be6dbb131909.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/chunks/pages/apps/%5Bapp_id%5D/embedded-wallets-5fa1b2d908820739.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/xlRRcRJen_hAhfBSWzPpj/_buildManifest.js"
+    },
+    {
+      "method": "GET",
+      "path": "/_next/static/xlRRcRJen_hAhfBSWzPpj/_ssgManifest.js"
+    }
+  ],
+  "dispatched": [],
+  "failures": [],
+  "violations": [],
+  "diagnostics": [],
+  "authenticated": false,
+  "funds": "none",
+  "anonymous_challenge_paths_omitted": true
+}

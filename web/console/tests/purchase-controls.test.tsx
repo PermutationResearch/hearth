@@ -131,7 +131,7 @@ it("refuses changed approval terms even when the new signing request matches the
 
 it("refuses a signing amount that differs from the approved quote", async () => {
   await quote();
-  const wrong = freshPurchase(); wrong.quote.amount = "19000"; replaceSigning = signing(wrong);
+  const wrong = structuredClone(record); wrong.quote.amount = "19000"; replaceSigning = signing(wrong);
   await userEvent.click(screen.getByRole("button", { name: "Approve and pay" }));
   await screen.findByText(/Wallet instruction differs/);
   expect(walletCalls).toEqual([]);

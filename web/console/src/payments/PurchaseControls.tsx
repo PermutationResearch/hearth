@@ -1,11 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { api } from "../api";
 import { Dialog } from "../components/Dialog";
 import { consentSnapshot, invokePurchaseWallet } from "./handoff";
 import { PurchaseCard } from "./PurchaseCard";
 import { acknowledgeTransfer, knownTransfer, rememberTransfer, requireTransferStorage, transferAcknowledged } from "./recovery";
 import { WalletConnect } from "./WalletConnect";
+import { useWalletRuntime } from "./WalletRuntime";
 import type { PaymentServices, Purchase, Wallets } from "./types";
 import "./styles.css";
 
@@ -15,12 +17,16 @@ export function PurchaseControls(props: { person: string; thread: string; canPur
 
 function PurchaseSession({ person, thread, canPurchase = true }: { person: string; thread: string; canPurchase?: boolean }) {
   const client = useQueryClient();
+  const walletRuntime = useWalletRuntime();
   const [open, setOpen] = useState(false);
   const [serviceId, setServiceId] = useState("");
   const [walletId, setWalletId] = useState("");
   const [argumentsText, setArgumentsText] = useState("{}");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [embeddedPrompt, setEmbeddedPrompt] = useState(false);
+  const visible = useRef(open);
+  visible.current = open;
   const pending = useRef(false);
   const mounted = useRef(true);
   const creation = useRef<{ fingerprint: string; id: string } | null>(null);
@@ -70,18 +76,27 @@ function PurchaseSession({ person, thread, canPurchase = true }: { person: strin
       if (purchase.state !== "preparing") creation.current = null;
     });
   }
+  function beginEmbeddedPrompt() {
+    const restore = visible.current;
+    // Native modal dialogs cover the embedded wallet's body-portal UI.
+    flushSync(() => { setEmbeddedPrompt(true); setOpen(false); });
+    return () => { if (mounted.current) { setEmbeddedPrompt(false); if (restore) setOpen(true); } };
+  }
   async function pay(purchase: Purchase) {
     await run(async () => {
       if (purchase.state !== "quoted" || !purchase.quote) throw new Error("Only a fresh quoted purchase can request wallet approval.");
-      const provider = window.ethereum;
+      const wallet = walletRuntime.capture();
+      const provider = wallet?.provider;
       if (!provider) throw new Error("Open this page in a browser with a compatible EVM wallet.");
       const consent = consentSnapshot(purchase);
+      let finishPrompt: (() => void) | undefined;
       try {
         const approved = await api.post<Purchase>(`/api/v1/purchases/${encodeURIComponent(purchase.id)}/approve`);
         remember(approved);
-        if (!mounted.current) throw new Error("The payment view changed before its wallet action. Refresh purchase status before continuing.");
+        if (!mounted.current || !wallet?.isCurrent()) throw new Error("The payment view or wallet selection changed before its wallet action. Refresh purchase status before continuing.");
         if (approved.signing?.broadcasts) requireTransferStorage();
-        const proof = await invokePurchaseWallet(approved, consent, provider, () => mounted.current);
+        if (walletRuntime.source === "embedded") finishPrompt = beginEmbeddedPrompt();
+        const proof = await invokePurchaseWallet(approved, consent, provider, () => mounted.current && !!wallet?.isCurrent());
         let recoveryFailure: string | null = null;
         if (typeof proof.transaction_hash === "string") {
           try { rememberTransfer(person, thread, purchase.id, { transaction_hash: proof.transaction_hash }); }
@@ -105,7 +120,7 @@ function PurchaseSession({ person, thread, canPurchase = true }: { person: strin
         try { remember(await api.post<Purchase>(`/api/v1/purchases/${encodeURIComponent(purchase.id)}/cancel`)); }
         catch { /* Refresh below retains the broker's durable submission state. */ }
         throw cause;
-      }
+      } finally { finishPrompt?.(); }
     });
   }
   async function recover(purchase: Purchase) {
@@ -129,8 +144,8 @@ function PurchaseSession({ person, thread, canPurchase = true }: { person: strin
     await run(async () => { remember(await api.post<Purchase>(`/api/v1/purchases/${encodeURIComponent(purchase.id)}/cancel`)); });
   }
   return <div className="purchase-controls">
-    <WalletConnect person={person} spendingAvailable={available} />
-    <button type="button" className="secondary small" disabled={!canPurchase} title={!canPurchase ? "Only the thread starter can authorize its purchases" : undefined} onClick={() => setOpen(true)}>Payments</button>
+    <WalletConnect person={person} spendingAvailable={available} disabled={busy || embeddedPrompt} onEmbeddedPrompt={beginEmbeddedPrompt} />
+    <button type="button" className="secondary small" disabled={!canPurchase || embeddedPrompt} title={!canPurchase ? "Only the thread starter can authorize its purchases" : undefined} onClick={() => setOpen(true)}>Payments</button>
     <Dialog open={open} onClose={() => setOpen(false)} title="Payments" wide>
       <p>Review one purchase, then approve its exact terms in your wallet. Wallet ownership alone never pays.</p>
       {available ? <form className="purchase-form" onSubmit={event => { event.preventDefault(); void createQuote(); }}>

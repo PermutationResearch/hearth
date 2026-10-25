@@ -1,0 +1,11 @@
+{
+  "error": "expect(locator).toBeVisible() failed\n\nLocator: getByRole('button', { name: 'Sign in to wallet', exact: true })\nExpected: visible\nTimeout: 60000ms\nError: element(s) not found\n\nCall log:\n  - Expect \"toBeVisible\" getByRole('button', { name: 'Sign in to wallet', exact: true }) with timeout 60000ms\n  - waiting for getByRole('button', { name: 'Sign in to wallet', exact: true })\n",
+  "failures": [],
+  "violations": [],
+  "dispatched": [],
+  "request_summary": {
+    "app_configuration_requested": true,
+    "embedded_iframe_requested": true,
+    "anonymous_challenge_paths_omitted": true
+  }
+}

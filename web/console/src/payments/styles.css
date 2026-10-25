@@ -25,3 +25,7 @@
   .purchase-terms dd { margin-bottom: 6px; }
   .purchase-total { font-size: 18px; }
 }
+
+.wallet-source-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; width: 100%; }
+.wallet-source-controls label { min-width: 0; }
+.wallet-source-controls select { max-width: min(20rem, 100%); }

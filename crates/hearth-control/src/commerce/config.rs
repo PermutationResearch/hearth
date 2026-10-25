@@ -91,6 +91,9 @@ pub struct PaymentService {
     pub tool_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub headers_env: Option<String>,
+    /// HTTP challenge/retry binding. Only `X-Request-ID` is supported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id_header: Option<String>,
     pub rpc_url: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wholesale_amount: Option<AtomicAmount>,
@@ -136,6 +139,13 @@ impl PaymentService {
         self.chain_id()?;
         endpoint(&self.url, loopback)?;
         endpoint(&self.rpc_url, loopback)?;
+        if self.request_id_header.as_ref().is_some_and(|header| {
+            self.transport != "http" || !header.eq_ignore_ascii_case("X-Request-ID")
+        }) {
+            return Err(Error::Invalid(
+                "unsupported vendor request ID header".into(),
+            ));
+        }
         if let Some(resource) = &self.resource_url
             && (resource.is_empty()
                 || resource.len() > 2048
@@ -205,4 +215,57 @@ fn endpoint(s: &str, loopback: bool) -> Result<()> {
         ));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PaymentService, PaymentsConfig};
+    use serde_json::{Value, json};
+    use std::path::PathBuf;
+
+    fn service() -> Value {
+        json!({
+            "id":"vendor", "name":"Vendor", "mode":"direct", "protocol":"x402",
+            "network":"eip155:84532", "asset":"0x1111111111111111111111111111111111111111",
+            "recipient":"0x2222222222222222222222222222222222222222",
+            "max_amount":"100", "url":"https://vendor.example/data", "transport":"http",
+            "method":"POST", "rpc_url":"https://rpc.example"
+        })
+    }
+
+    #[test]
+    fn absent_request_id_configuration_preserves_serialized_service_terms() {
+        let before = service();
+        let parsed: PaymentService = serde_json::from_value(before.clone()).unwrap();
+        assert_eq!(serde_json::to_value(parsed).unwrap(), before);
+    }
+
+    #[test]
+    fn request_id_configuration_accepts_only_the_fixed_http_header() {
+        for header in ["X-Request-ID", "x-request-id", "x-rEqUeSt-Id"] {
+            let mut input = service();
+            input["request_id_header"] = header.into();
+            let parsed: PaymentService = serde_json::from_value(input).unwrap();
+            PaymentsConfig::new(PathBuf::from("/usr/bin/node"), vec![], vec![parsed])
+                .validate()
+                .unwrap();
+        }
+        for (header, transport) in [
+            ("", "http"),
+            ("Authorization", "http"),
+            ("X-Request-ID\r\nInjected", "http"),
+            ("X-Request-ID ", "http"),
+            ("X-Request-ID", "mcp"),
+        ] {
+            let mut input = service();
+            input["request_id_header"] = header.into();
+            input["transport"] = transport.into();
+            input["tool_name"] = "data".into();
+            let parsed: PaymentService = serde_json::from_value(input).unwrap();
+            let error = PaymentsConfig::new(PathBuf::from("/usr/bin/node"), vec![], vec![parsed])
+                .validate()
+                .unwrap_err();
+            assert!(error.to_string().contains("request ID header"), "{error}");
+        }
+    }
 }

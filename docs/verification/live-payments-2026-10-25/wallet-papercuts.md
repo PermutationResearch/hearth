@@ -1,0 +1,2 @@
+- 2026-10-25T04:23:58Z [manual] External APFS SDK installs stalled in sampled write/rename waits; IPv4 retry did not establish a network cause. Verified task-owned npm processes were killed and joined. Same locked dependencies installed on internal SSD in33seconds. Privy shared entry point required four optional Solana build peers despite Ethereum-only runtime. Readiness gating initially hid login while wallet accounts were uninitialized; public regression now covers the split readiness contract.
+  - Working directory: /private/tmp/hearth-universal-implementation

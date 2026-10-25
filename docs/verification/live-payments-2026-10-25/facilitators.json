@@ -1,0 +1,80 @@
+{
+  "checkedAt": "2026-10-25T03:16:14.583347+00:00",
+  "operation": "unauthenticated GET /supported only",
+  "noVerifyOrSettle": true,
+  "providers": [
+    {
+      "name": "coinbase-cdp",
+      "baseUrl": "https://api.cdp.coinbase.com/platform/v2/x402",
+      "authorizationSent": false,
+      "status": 401,
+      "headers": {
+        "Date": "Sun, 25 Oct 2026 03:16:14 GMT",
+        "Content-Type": "text/plain; charset=utf-8"
+      },
+      "body": "Unauthorized\n"
+    },
+    {
+      "name": "payai",
+      "baseUrl": "https://facilitator.payai.network",
+      "authorizationSent": false,
+      "status": 200,
+      "headers": {
+        "Date": "Sun, 25 Oct 2026 03:16:14 GMT",
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "baseExactV2Kinds": [
+        {
+          "x402Version": 2,
+          "scheme": "exact",
+          "network": "eip155:8453"
+        }
+      ],
+      "extensions": [
+        "bazaar",
+        "eip2612GasSponsoring",
+        "erc20ApprovalGasSponsoring"
+      ],
+      "baseEip3009Pricing": [
+        {
+          "network": "eip155:8453",
+          "scheme": "exact",
+          "transferMethod": "eip3009",
+          "credits": "2.09",
+          "usd": "0.00209",
+          "effectiveAt": "2026-10-16T12:00:00.002Z",
+          "rateId": "81cf159e-1bf2-4e68-8bb4-acc73704897b",
+          "published": true
+        }
+      ],
+      "supportedResponseKeys": [
+        "kinds",
+        "extensions",
+        "signers",
+        "pricing"
+      ]
+    }
+  ],
+  "primarySources": [
+    {
+      "url": "https://docs.cdp.coinbase.com/x402/seller/facilitator",
+      "finding": "CDP requires API key ID and secret; documents x402v2 Base exact and EIP3009/Permit2."
+    },
+    {
+      "url": "https://docs.cdp.coinbase.com/sdks/cdp-sdks-v2/typescript/x402/functions/createCdpFacilitatorClient",
+      "finding": "Authenticated helper resolves explicit credentials or CDP_API_KEY_ID / CDP_API_KEY_SECRET and configures JWT authentication."
+    },
+    {
+      "url": "https://docs.payai.network/x402/facilitators/authentication",
+      "finding": "GET supported is public; verify and ordinary settlement allow anonymous shared-lane usage while free credits remain. Credentials required after free credits run out or enterprise lanes."
+    },
+    {
+      "url": "https://docs.payai.network/x402/supported-networks",
+      "finding": "Base eip155:8453 supported."
+    }
+  ],
+  "assessment": {
+    "coinbaseCdp": "Not usable with current raw HTTPFacilitatorClient({url}) configuration alone: unauthenticated supported returned401; authenticated CDP client/header provider would be required. No credential behavior implemented or exercised.",
+    "payai": "Public capabilities advertise Base8453 exactv2 and EIP3009 price. Official docs describe anonymous ordinary settlement within free credits. Candidate for current unauthenticated helper; no verification/settlement, credit eligibility or financial qualification was exercised."
+  }
+}

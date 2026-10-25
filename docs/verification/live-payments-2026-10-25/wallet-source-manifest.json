@@ -1,0 +1,13 @@
+{
+  "web/console/src/main.tsx": "e1ebb8d20d81bf1a1192f9db46a9488516496f3358fcd6a4e5b88cf15eb92918",
+  "web/console/package.json": "cdfe291bd176ee6d7bc2825547d2b36056ae1fd607f5cec692b3cb1366c626f7",
+  "web/console/package-lock.json": "cc8f9bb2d75a5fd13d046e52e44e8f159605db468b4546a2cc4e449bc4df05e4",
+  "web/console/src/payments/WalletRuntime.tsx": "17dbab3db7a0138f1678b4aa887068a075930423b5f682ad9ce3ac6df4bc3f8b",
+  "web/console/src/payments/PrivyBridge.tsx": "501db22aa7f11d3762710f1c55edc12dc8352fcf6500a93c4c0d1d189b87b736",
+  "web/console/src/payments/WalletConnect.tsx": "6a03bc3ef9e3e57e63d821b1245668831052755ab2aede85cf30054f41739bba",
+  "web/console/src/payments/PurchaseControls.tsx": "187f8938ea6a7eeec6524975a3f481e86570eda5a8f7d4a895c233d4e5fb262a",
+  "web/console/src/payments/styles.css": "bf06c08ab102137f68dc84be4d452a7bd4a5dd73714b4619af21b06c691d30b3",
+  "web/console/src/payments/README.md": "efa97b39d05d86b4b1dd54a872e1f3946dfa5945fbf0b825df0eab7573f4e6ec",
+  "web/console/tests/embedded-wallet.test.tsx": "342b1a646f91c68635092c8c24c3fded6463641343dbb11ab33ddcf4ac7409f4",
+  "web/console/tests/purchase-controls.test.tsx": "d937b78852b07b40879151c0ef9d7fccdbe0fb2fe9da0034a1f9ad24167fdbf0"
+}
