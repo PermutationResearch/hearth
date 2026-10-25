@@ -1,0 +1,25 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-control)
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 2m 00s
+     Running tests/home_fleet_executor.rs (/home/cno.guest/hearth-target/release/deps/home_fleet_executor-5672c031dd223651)
+
+running 1 test
+test home_integration_resolves_bash_from_the_canonical_environment ... FAILED
+
+failures:
+
+---- home_integration_resolves_bash_from_the_canonical_environment stdout ----
+
+thread 'home_integration_resolves_bash_from_the_canonical_environment' (22100) panicked at crates/hearth-control/tests/home_fleet_executor.rs:176:5:
+assertion `left == right` failed: use Bash from the admitted canonical environment; NixOS has no /bin/bash
+  left: [109, 105, 115, 115, 105, 110, 103]
+ right: [115, 101, 108, 101, 99, 116, 101, 100]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    home_integration_resolves_bash_from_the_canonical_environment
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 4.13s
+
+error: test failed, to rerun pass `-p hearth-control --test home_fleet_executor`

@@ -133,3 +133,48 @@ async fn an_already_cancelled_home_call_closes_admission_without_dispatching() {
         "cancellation was checked after the command's effect"
     );
 }
+
+#[tokio::test]
+async fn home_integration_resolves_bash_from_the_canonical_environment() {
+    use std::os::unix::fs::PermissionsExt;
+    let w = world(vec![Reply::text("ready")], Duration::from_secs(30)).await;
+    let bin = w.sshd.work().join("canonical-bin");
+    std::fs::create_dir(&bin).unwrap();
+    let bash = bin.join("bash");
+    std::fs::write(
+        &bash,
+        "#!/bin/sh\nexport HEARTH_QUALIFICATION_PATH_BASH=selected\nexec /bin/bash \"$@\"\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&bash, std::fs::Permissions::from_mode(0o700)).unwrap();
+    // Set PATH after the login shell starts; shell startup can replace SetEnv.
+    let session = w.sshd.work().join("canonical-session");
+    std::fs::write(
+        &session,
+        format!(
+            "#!/bin/sh\nexport PATH={}:{}\nexec /bin/sh -c \"$SSH_ORIGINAL_COMMAND\"\n",
+            bin.display(),
+            "/usr/bin:/bin"
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&session, std::fs::Permissions::from_mode(0o700)).unwrap();
+    w.sshd
+        .add_config(&format!("ForceCommand {}", session.display()));
+    let id = w.start("coordinate", json!({"mode":"auto"})).await;
+    assert_eq!(w.settled(&id).await["state"], "idle");
+    let executor = HomeIntegrationExecutor::new(w.h.app.threads.clone(), id.parse().unwrap());
+    let output = executor
+        .execute(
+            "printf '%s' \"${HEARTH_QUALIFICATION_PATH_BASH:-missing}\"",
+            Duration::from_secs(10),
+        )
+        .await
+        .unwrap();
+    w.h.app.threads.crash_for_tests().await;
+    assert_eq!(output.status, Some(0), "{output:?}");
+    assert_eq!(
+        output.stdout, b"selected",
+        "use Bash from the admitted canonical environment; NixOS has no /bin/bash"
+    );
+}

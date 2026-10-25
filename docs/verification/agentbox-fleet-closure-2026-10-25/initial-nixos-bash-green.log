@@ -1,0 +1,39 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 2m 21s
+     Running tests/home_fleet_executor.rs (/home/cno.guest/hearth-target/release/deps/home_fleet_executor-5672c031dd223651)
+
+running 5 tests
+test an_already_cancelled_home_call_closes_admission_without_dispatching has been running for over 60 seconds
+test an_idle_coordinator_executes_bash_with_binary_input_under_its_machine_identity has been running for over 60 seconds
+test an_interrupted_home_command_returns_uncertainty_instead_of_success has been running for over 60 seconds
+test fleet_cancellation_stops_an_admitted_home_command_before_later_effects has been running for over 60 seconds
+test an_interrupted_home_command_returns_uncertainty_instead_of_success ... ok
+test home_integration_resolves_bash_from_the_canonical_environment has been running for over 60 seconds
+test an_already_cancelled_home_call_closes_admission_without_dispatching ... ok
+test an_idle_coordinator_executes_bash_with_binary_input_under_its_machine_identity ... ok
+test fleet_cancellation_stops_an_admitted_home_command_before_later_effects ... FAILED
+test home_integration_resolves_bash_from_the_canonical_environment ... FAILED
+
+failures:
+
+---- fleet_cancellation_stops_an_admitted_home_command_before_later_effects stdout ----
+
+thread 'fleet_cancellation_stops_an_admitted_home_command_before_later_effects' (19442) panicked at crates/hearth-control/tests/home_fleet_executor.rs:96:5:
+fleet cancellation did not join the admitted command within three seconds
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- home_integration_resolves_bash_from_the_canonical_environment stdout ----
+
+thread 'home_integration_resolves_bash_from_the_canonical_environment' (19610) panicked at crates/hearth-control/tests/home_fleet_executor.rs:164:5:
+assertion `left == right` failed: use Bash from the admitted canonical environment; NixOS has no /bin/bash
+  left: [109, 105, 115, 115, 105, 110, 103]
+ right: [115, 101, 108, 101, 99, 116, 101, 100]
+
+
+failures:
+    fleet_cancellation_stops_an_admitted_home_command_before_later_effects
+    home_integration_resolves_bash_from_the_canonical_environment
+
+test result: FAILED. 3 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 342.69s
+
+error: test failed, to rerun pass `-p hearth-control --test home_fleet_executor`

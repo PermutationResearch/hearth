@@ -89,6 +89,7 @@ def wait_api():
 
 
 def config_text(root, db, subject, model, password, fleet=None):
+    oidc_issuer=tomllib.loads(Path('/home/cno.guest/hearth-live/control.toml').read_text())['oidc']['issuer']
     text = f'''state_dir = {json.dumps(str(root / 'state'))}
 database_url = "host=127.0.0.1 user={db} dbname={db} password={password}"
 listen = "127.0.0.1:{PORT}"
@@ -101,7 +102,7 @@ thread_lease_secs = 60
 idle_sweep_secs = 60
 usage_sample_secs = 60
 [oidc]
-issuer = "http://127.0.0.1:5556/dex"
+issuer = {json.dumps(oidc_issuer)}
 client_id = "hearth"
 client_secret_file = {json.dumps(str(root / 'oidc-unused-secret'))}
 [[instance_admins]]
@@ -143,8 +144,10 @@ def setup():
     db = 'hearth_closure_' + suffix
     pool = 'hearthclosure' + suffix
     subject = 'closure-' + suffix
+    provenance=json.loads((BIN/'provenance.json').read_text())
+    assert hashlib.sha256((BIN/'hearth-control').read_bytes()).hexdigest()==provenance['control_sha256']
     data = dict(root=str(root), database=db, pool=pool, subject=subject,
-                source_commit='ecda44b779578b00d45d3470f6c40e3df5e34461',
+                source_commit=provenance['commit'],
                 model_route='user-selected existing ChatGPT bridge; private exception',
                 scope='real built-in reasoning + AgentBox Docker + Firecracker canonical',
                 authentication='isolated local operator/session bootstrap; OIDC not qualified')
@@ -163,7 +166,8 @@ def setup():
     user = str(uuid.uuid4())
     token = secrets.token_urlsafe(40)
     digest = hashlib.sha256(token.encode()).hexdigest()
-    sql(db, f"INSERT INTO users(id,oidc_issuer,oidc_subject,email,email_verified) VALUES('{user}','http://127.0.0.1:5556/dex','{subject}','alice@example.test',true); INSERT INTO sessions(id,user_id,token_sha256,expires_at,kind) VALUES('{uuid.uuid4()}','{user}','{digest}',clock_timestamp()+interval '2 hours','cli');")
+    oidc_issuer=bridge['oidc']['issuer'];assert "'" not in oidc_issuer
+    sql(db, f"INSERT INTO users(id,oidc_issuer,oidc_subject,email,email_verified) VALUES('{user}','{oidc_issuer}','{subject}','alice@example.test',true); INSERT INTO sessions(id,user_id,token_sha256,expires_at,kind) VALUES('{uuid.uuid4()}','{user}','{digest}',clock_timestamp()+interval '2 hours','cli');")
     private(root / 'session-token', token)
     cli = root / 'cli' / 'hearth'
     cli.mkdir(parents=True, mode=0o700)
@@ -231,6 +235,10 @@ LogLevel VERBOSE
     command(['/usr/sbin/sshd','-t','-f',root/'sshd.conf'])
     unit('hearth-closure-ssh-' + suffix, ['/usr/sbin/sshd','-D','-e','-f',str(root/'sshd.conf')])
     unit('hearth-closure-control-' + suffix, hc + ['serve'])
+    finish_control(root,data)
+
+
+def finish_control(root,data):
     wait_api()
     token = (root / 'session-token').read_text()
     request(BASE,'/api/v1/teams',dict(slug='closure',name='Private fleet qualification'),token)
@@ -371,20 +379,30 @@ def observe(root):
                 continue
             args=call['arguments'];tool=call['tool']
             if tool=='fleet_create':
+                assert sql(db,"SELECT count(*) FROM fleet_runs WHERE coordinator='"+thread+"'")=='0'
                 assert args['repo']=='/home/alice/project' and args['target_ref']=='refs/heads/main'
                 assert args['verify']==['PYTHONDONTWRITEBYTECODE=1 python3 acceptance.py']
                 assert args.get('max_parallel',2)<=2 and args.get('max_attempts',2)==1
                 assert args.get('timeout_secs',3600)<=900
             elif tool=='fleet_enqueue':
                 scopes=args['paths'];assert scopes in [['slug.py'],['sizes.py']]
-                n=int(sql(db,'SELECT count(*) FROM fleet_items'))
+                n=int(sql(db,"SELECT count(*) FROM fleet_items i JOIN fleet_runs r ON r.id=i.run_id WHERE r.coordinator='"+thread+"'"))
                 assert n<2
             else:
                 raise RuntimeError('unapproved outside tool requested: '+tool)
             request(BASE,'/api/v1/threads/'+thread+'/tool-calls/'+call['call_id']+'/approve',{},token)
             approved.add(call['call_id']);record(root,'operator-approvals',sorted(approved))
-        snapshot=sql(db,"SELECT json_build_object('runs',(SELECT json_agg(r) FROM fleet_runs r),'items',(SELECT json_agg(i) FROM fleet_items i),'attempts',(SELECT json_agg(a) FROM fleet_attempts a),'environments',(SELECT json_agg(e) FROM fleet_environments e),'integrations',(SELECT json_agg(g) FROM fleet_integrations g))")
+        scope="SELECT id FROM fleet_runs WHERE coordinator='"+str(uuid.UUID(thread))+"'"
+        attempts='SELECT a.id FROM fleet_attempts a JOIN fleet_items i ON i.id=a.item_id WHERE i.run_id IN ('+scope+')'
+        snapshot=sql(db,"SELECT json_build_object('runs',(SELECT json_agg(r) FROM fleet_runs r WHERE r.id IN ("+scope+")),'items',(SELECT json_agg(i) FROM fleet_items i WHERE i.run_id IN ("+scope+")),'attempts',(SELECT json_agg(a) FROM fleet_attempts a WHERE a.id IN ("+attempts+")),'environments',(SELECT json_agg(e) FROM fleet_environments e WHERE e.attempt_id IN ("+attempts+")),'integrations',(SELECT json_agg(g) FROM fleet_integrations g WHERE g.attempt_id IN ("+attempts+")))")
         status=json.loads(snapshot);record(root,'fleet-snapshot',status)
+        if any(i['state'] in ['failed','uncertain','cancelled'] for i in status['items'] or []):
+            record(root,'failed-observation-'+thread,status)
+            request(BASE,'/api/v1/threads/'+thread+'/cancel',{},token)
+            for run in status['runs'] or []:
+                if run['state']=='active':
+                    request(BASE,'/api/v1/fleets/'+run['id']+'/cancel',{},token)
+            raise RuntimeError('fleet attempt failed; stop this observer and settle the coordinator before another run')
         if len([e for e in status['environments'] or [] if e['state']=='ready'])==2 and not overlap:
             observations=[]
             for environment in status['environments']:
@@ -426,9 +444,11 @@ def final_review(root,data,status):
     generations=sorted(status['integrations'],key=lambda x:x['published_at'] or '')
     published=[x for x in generations if x['state']=='published']
     assert len(published)==2
+    assert published[0]['expected_head']==data['seed']
     assert published[1]['expected_head']==published[0]['candidate_head']
+    assert guest('git -C /home/alice/project rev-parse HEAD').strip()==published[1]['candidate_head']
     for table in ['thread_events','thread_tool_calls','model_calls','fleet_events','machine_tasks']:
-        # This fresh database has only this qualification's three threads/tasks.
+        # Preserve failed predecessors as well as the successful current run.
         rows=sql(data['database'],'SELECT coalesce(json_agg(t),\'[]\'::json) FROM '+table+' t')
         record(root,'export-'+table,json.loads(rows))
     observed=json.loads((root/'real-docker-overlap.json').read_text())
@@ -437,6 +457,30 @@ def final_review(root,data,status):
     assert all(x['container_id'] not in inventory for x in observed),'observed provider resource remains'
     record(root,'real-docker-absence',dict(known_ids=[x['container_id'] for x in observed],present=False))
     record(root,'publication-chain',published)
+
+
+def retry_live(root,commit):
+    assert len(commit)==40 and all(c in '0123456789abcdef' for c in commit)
+    provenance=json.loads((BIN/'provenance.json').read_text())
+    assert provenance['commit']==commit
+    assert hashlib.sha256((BIN/'hearth-control').read_bytes()).hexdigest()==provenance['control_sha256']
+    data=json.loads((root/'identity.json').read_text());token=(root/'session-token').read_text()
+    assert sql(data['database'],"SELECT count(*) FROM fleet_runs WHERE state='active'")=='0'
+    assert sql(data['database'],'SELECT count(*) FROM fleet_environments')=='0'
+    assert request(BASE,'/api/v1/threads/'+data['coordinator'],token=token)['state']=='idle'
+    env={**os.environ,'XDG_CONFIG_HOME':str(root/'cli')}
+    head=command([BIN/'hearth','ssh','closure/canonical','--',
+        'git -C /home/alice/project rev-parse HEAD'],env=env).decode().strip()
+    assert head==data['seed']
+    record(root,'previous-live-'+data['coordinator'],data)
+    data['previous_coordinators']=data.get('previous_coordinators',[])+[data['coordinator']]
+    data['source_commit']=commit
+    thread=request(BASE,'/api/v1/teams/closure/machines/canonical/threads',dict(
+        title='Live composed fleet after verified fixes',message=(root/'coordinator-prompt.txt').read_text(),
+        mode='auto',workdir='/home/alice/project',model='live',token_budget=200000),token)
+    data['coordinator']=thread['id'];record(root,'identity',data)
+    print(json.dumps(dict(coordinator=thread['id'],source_commit=commit,phase='fresh live coordinator started')),flush=True)
+    observe(root)
 
 
 if __name__ == '__main__':
@@ -449,5 +493,11 @@ if __name__ == '__main__':
     elif len(sys.argv)==3 and sys.argv[1] in ['qualify','observe']:
         root=Path(sys.argv[2]);assert root.parent==Path('/var/lib') and root.name.startswith('hearth-closure-')
         (qualify if sys.argv[1]=='qualify' else observe)(root)
+    elif len(sys.argv)==3 and sys.argv[1]=='finish-control':
+        root=Path(sys.argv[2]);assert root.parent==Path('/var/lib') and root.name.startswith('hearth-closure-')
+        finish_control(root,json.loads((root/'identity.json').read_text()))
+    elif len(sys.argv)==4 and sys.argv[1]=='retry-live':
+        root=Path(sys.argv[2]);assert root.parent==Path('/var/lib') and root.name.startswith('hearth-closure-')
+        retry_live(root,sys.argv[3])
     else:
         raise SystemExit('usage: qualify-live-fleet.py setup')

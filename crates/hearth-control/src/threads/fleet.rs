@@ -312,7 +312,7 @@ impl HomeIntegrationExecutor {
             ));
         }
         let command = format!(
-            "exec /bin/bash --noprofile --norc -c {}",
+            "exec bash --noprofile --norc -c {}",
             crate::sshexec::quote(script),
         );
         let grouped = group_script(&thread.workdir, &command);

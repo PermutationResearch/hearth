@@ -1,0 +1,11 @@
+Database: dedicated SSD-backed PostgreSQL16 via loopback-only SSH; original deadlines and default test parallelism.
+
+running 5 tests
+test an_already_cancelled_home_call_closes_admission_without_dispatching ... ok
+test an_interrupted_home_command_returns_uncertainty_instead_of_success ... ok
+test an_idle_coordinator_executes_bash_with_binary_input_under_its_machine_identity ... ok
+test fleet_cancellation_stops_an_admitted_home_command_before_later_effects ... ok
+test home_integration_resolves_bash_from_the_canonical_environment ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.44s
+

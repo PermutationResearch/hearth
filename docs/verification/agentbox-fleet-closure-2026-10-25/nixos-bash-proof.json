@@ -1,0 +1,10 @@
+{
+  "red_executed": 1,
+  "red_failed": 1,
+  "green_returncode": 0,
+  "binary": "/home/cno.guest/hearth-target/release/deps/home_fleet_executor-5672c031dd223651",
+  "binary_sha256": "680181f8bd260e6aa8b8688313bf0e674431edba9372722eed4216082b2c1a1b",
+  "source_sha256": "9c505a77dcf25c698d21678ae70e8ff1df6b82aa774efbbaff55ab61ef78445d",
+  "fixture_sha256": "f6c769b7f83ddcd49fc50146e79611a59345ff6ccfefaadf43288a7e1e7b8781",
+  "deadlines_changed": false
+}
