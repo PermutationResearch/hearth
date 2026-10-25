@@ -1,0 +1,9 @@
+
+ RUN  v5.0.5 /private/tmp/hearth-balance-proof-v2onu1b5/console
+
+
+ Test Files  1 passed (1)
+      Tests  2 passed | 20 skipped (22)
+   Start at  02:20:57
+   Duration  392ms (environment 78%, import 15%, transform 5%, tests 1%, worker 1%)
+

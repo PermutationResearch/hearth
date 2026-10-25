@@ -9,7 +9,7 @@ export const WALLET_NETWORKS = [
 export interface WalletSnapshot { provider: WalletProvider; isCurrent: () => boolean }
 export interface EmbeddedSession {
   ready: boolean; walletsReady: boolean; authenticated: boolean; busy: boolean; error: string | null;
-  addresses: string[]; activeAddress: string | null;
+  addresses: string[]; activeAddress: string | null; activeChainId: number | null;
   login: () => void; create: () => void; disconnect: () => void;
   select: (address: string, chain: number) => void;
 }
@@ -85,36 +85,4 @@ export function WalletRuntimeProvider({ children, appId = import.meta.env.VITE_P
     {children}
     {source === "embedded" && Bridge && configured && <EmbeddedBoundary key={attempt} onError={() => setError("The embedded wallet could not start. Retry it or use a browser wallet.")}><Bridge appId={appId!.trim()} publish={publish} selectProvider={selectProvider} /></EmbeddedBoundary>}
   </WalletRuntime.Provider>;
-}
-
-export function WalletSourceControls() {
-  const wallet = useWalletRuntime();
-  const [chain, setChain] = useState<number>(8453);
-  const [address, setAddress] = useState("");
-  if (!wallet.embeddedAvailable) return null;
-  const session = wallet.embedded;
-  const selected = session?.addresses.includes(address) ? address : session?.addresses[0] ?? "";
-  return <div className="wallet-source-controls" data-auth-ready={session?.ready} data-wallets-ready={session?.walletsReady}>
-    <label className="small">Wallet source <select aria-label="Wallet source" value={wallet.source} onChange={event => event.target.value === "injected" ? wallet.selectInjected() : wallet.activateEmbedded()}>
-      <option value="injected">Browser wallet</option><option value="embedded">Embedded wallet</option>
-    </select></label>
-    {wallet.source === "embedded" && <>
-      <span className="small dim">Wallet sign-in is separate from your Hearth account.</span>
-      {wallet.loading && <span role="status">Loading wallet…</span>}
-      {session && !session.ready && <span role="status">Preparing wallet…</span>}
-      {session?.ready && !session.authenticated && <button type="button" className="secondary small" onClick={session.login}>Sign in to wallet</button>}
-      {session?.ready && session.authenticated && <>
-        {!session.walletsReady && <span role="status">Loading wallet accounts…</span>}
-        {session.walletsReady && (!session.addresses.length ? <button type="button" className="secondary small" disabled={session.busy} onClick={session.create}>Create embedded wallet</button> : <>
-          <label className="small">Embedded account <select aria-label="Embedded account" value={selected} disabled={session.busy} onChange={event => setAddress(event.target.value)}>{session.addresses.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
-          <label className="small">Wallet network <select aria-label="Wallet network" value={chain} disabled={session.busy} onChange={event => setChain(Number(event.target.value))}>{WALLET_NETWORKS.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          <button type="button" className="secondary small" disabled={session.busy || !selected} onClick={() => session.select(selected, chain)}>Use embedded account</button>
-          {session.activeAddress && <span className="small">Embedded account selected. Connect wallet to prove ownership.</span>}
-        </>)}
-        <button type="button" className="quiet small" disabled={session.busy} onClick={session.disconnect}>Sign out of wallet</button>
-      </>}
-      {(wallet.error || session?.error) && <span role="alert" className="small">{wallet.error ?? session?.error}</span>}
-      {wallet.error && !wallet.loading && <button type="button" className="quiet small" onClick={wallet.activateEmbedded}>Retry embedded wallet</button>}
-    </>}
-  </div>;
 }

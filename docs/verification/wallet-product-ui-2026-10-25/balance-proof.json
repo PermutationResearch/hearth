@@ -1,0 +1,26 @@
+{
+  "scope": "Balance network guards; isolated copy only",
+  "directory": "/private/tmp/hearth-balance-proof-v2onu1b5/console",
+  "mutations": [
+    {
+      "mutation": "initial-network",
+      "exit": 1,
+      "selected_failed_tests": 1,
+      "expected_failure": "Guarding rejected-promise assertion instead received resolved balance"
+    },
+    {
+      "mutation": "provider-final-network",
+      "exit": 1,
+      "selected_failed_tests": 1,
+      "expected_failure": "Guarding rejected-promise assertion instead received resolved balance"
+    }
+  ],
+  "restored_green_exit": 0,
+  "selected_restored_tests": 2,
+  "isolated_balance_typecheck_exit": 0,
+  "unchanged_shared_source_hashes": {
+    "src/payments/wallet-balance.ts": "8ac2bb7ba5f3fce19f965bdb6c53839a60c4c346a460d970c3c9b14a35f41025",
+    "src/payments/useWalletBalance.ts": "26623a574f23eb0e1a64fa3840ccb69076853f02af06190d0a012b975a9470c2",
+    "tests/wallet-balance.test.tsx": "16304789def3bacdd51770855ffce4cc5f37c8cf41d0239bb2d2219838645d49"
+  }
+}

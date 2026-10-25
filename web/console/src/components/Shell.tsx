@@ -19,6 +19,7 @@ import {
   SquarePen,
   StickyNote,
   Users,
+  Wallet,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
@@ -48,6 +49,7 @@ const NAV_ICON: Record<string, LucideIcon> = {
 };
 
 const ACCOUNT_ICON: Record<string, LucideIcon> = {
+  Wallet,
   Security: Shield,
   "SSH keys": KeyRound,
   "Your notes": StickyNote,

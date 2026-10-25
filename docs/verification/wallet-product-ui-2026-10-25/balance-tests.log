@@ -1,0 +1,13 @@
+
+> hearth-console@0.0.0 test
+> vitest run --maxWorkers=1 tests/wallet-balance.test.tsx
+
+
+ RUN  v5.0.5 /private/tmp/hearth-universal-implementation/web/console
+
+
+ Test Files  1 passed (1)
+      Tests  22 passed (22)
+   Start at  02:20:58
+   Duration  927ms (tests 58%, environment 33%, import 8%, transform 1%)
+

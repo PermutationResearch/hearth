@@ -3,6 +3,12 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+// Token reads are an external, readonly seam, separate from ownership/payment assertions.
+vi.mock("../src/payments/wallet-balance", async importOriginal => ({
+  ...await importOriginal<typeof import("../src/payments/wallet-balance")>(),
+  readWalletBalance: vi.fn(async () => ({ amount: "0.00", symbol: "USDC" })),
+}));
 import { WalletConnect } from "../src/payments/WalletConnect";
 import { PurchaseControls } from "../src/payments/PurchaseControls";
 import { WalletRuntimeProvider } from "../src/payments/WalletRuntime";
@@ -11,11 +17,11 @@ const sdk = vi.hoisted(() => ({
   linkedWallet: null as boolean | null, userResolved: true, version: 0, failInit: false, walletsReady: true, authenticated: false, walletPresent: false, user: "privy-alice", chain: 8453,
   listeners: new Set<() => void>(), configs: [] as Record<string, unknown>[], calls: [] as string[],
   pendingProof: null as Promise<string> | null, pendingOwnership: null as Promise<string> | null,
+  walletAddresses: [] as string[],
   login: vi.fn(), logout: vi.fn(), create: vi.fn(), switchChain: vi.fn(), provider: vi.fn(),
 }));
 vi.mock("@privy-io/react-auth", async () => {
   const React = await import("react");
-  const address = "0x1111111111111111111111111111111111111111";
   function subscribe(listener: () => void) { sdk.listeners.add(listener); return () => { sdk.listeners.delete(listener); }; }
   function read() { React.useSyncExternalStore(subscribe, () => sdk.version); }
   return {
@@ -24,8 +30,8 @@ vi.mock("@privy-io/react-auth", async () => {
       if (sdk.failInit) throw new Error("SDK initialization failed");
       return children;
     },
-    usePrivy: () => { read(); return { ready: true, authenticated: sdk.authenticated, user: sdk.authenticated && sdk.userResolved ? { id: sdk.user, linkedAccounts: (sdk.linkedWallet ?? sdk.walletPresent) ? [{ type: "wallet", walletClientType: "privy", chainType: "ethereum", address, walletIndex: 0 }] : [] } : null, error: null, login: sdk.login, logout: sdk.logout }; },
-    useWallets: () => { read(); return { ready: sdk.walletsReady, wallets: sdk.walletPresent && sdk.authenticated ? [{ address, walletClientType: "privy", switchChain: sdk.switchChain, getEthereumProvider: sdk.provider }] : [] }; },
+    usePrivy: () => { read(); return { ready: true, authenticated: sdk.authenticated, user: sdk.authenticated && sdk.userResolved ? { id: sdk.user, linkedAccounts: (sdk.linkedWallet ?? sdk.walletPresent) ? sdk.walletAddresses.map((address, walletIndex) => ({ type: "wallet", walletClientType: "privy", chainType: "ethereum", address, walletIndex })) : [] } : null, error: null, login: sdk.login, logout: sdk.logout }; },
+    useWallets: () => { read(); return { ready: sdk.walletsReady, wallets: sdk.walletPresent && sdk.authenticated ? sdk.walletAddresses.map(address => ({ address, walletClientType: "privy", switchChain: sdk.switchChain, getEthereumProvider: sdk.provider })) : [] }; },
     useCreateWallet: () => ({ createWallet: sdk.create }),
   };
 });
@@ -47,14 +53,18 @@ function shell(children: React.ReactNode, appId = "public-app-id") {
   </QueryClientProvider>);
 }
 function Draft() { const [text, setText] = useState(""); return <input aria-label="Draft" value={text} onChange={event => setText(event.target.value)} />; }
+async function manage() {
+  if (!screen.queryByLabelText("Wallet source")) await userEvent.click(screen.getByRole("button", { name: "Manage wallet" }));
+}
 async function enable() {
+  await manage();
   await userEvent.selectOptions(await screen.findByLabelText("Wallet source"), "embedded");
-  await screen.findByRole("button", { name: /^(Sign in to wallet|Create embedded wallet|Use embedded account|Retry embedded wallet)$/ }, { timeout: 10_000 });
+  await screen.findByRole("button", { name: /^(Sign in to wallet|Create wallet|Use this wallet|Retry embedded wallet)$/ }, { timeout: 10_000 });
 }
 async function selectEmbedded() {
   await enable();
-  await userEvent.click(await screen.findByRole("button", { name: "Use embedded account" }));
-  await screen.findByText("Embedded account selected. Connect wallet to prove ownership.");
+  await userEvent.click(await screen.findByRole("button", { name: "Use this wallet" }));
+  await screen.findByText(/^(Ready to verify|Verified in Hearth)$/);
 }
 function quote(id: string) {
   const expiresAt = Math.floor(Date.now() / 1000) + 300;
@@ -69,6 +79,7 @@ function instruction() {
   ] }, message: { from: address, to: recipient, value: "15000", validAfter: "0", validBefore: String((purchase!.quote as { expiresAt: number }).expiresAt), nonce: `0x${"ab".repeat(32)}` } })] };
 }
 beforeEach(() => {
+  sdk.walletAddresses = [address];
   sdk.linkedWallet = null; sdk.userResolved = true; sdk.failInit = false; sdk.walletsReady = true; sdk.authenticated = false; sdk.walletPresent = false; sdk.user = "privy-alice"; sdk.chain = 8453; sdk.configs = []; sdk.calls = []; sdk.pendingProof = null; sdk.pendingOwnership = null;
   sdk.login.mockReset().mockImplementation(() => { sdk.authenticated = true; emit(); });
   sdk.logout.mockReset().mockImplementation(async () => { sdk.authenticated = false; emit(); });
@@ -119,10 +130,10 @@ it("loads the wallet only on source selection and requires separate login and cr
   await screen.findByRole("button", { name: "Sign in to wallet" }, { timeout: 10_000 });
   expect(sdk.login).not.toHaveBeenCalled(); expect(sdk.create).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "Sign in to wallet" }));
-  await screen.findByRole("button", { name: "Create embedded wallet" });
+  await screen.findByRole("button", { name: "Create wallet" });
   expect(sdk.create).not.toHaveBeenCalled();
-  await userEvent.click(screen.getByRole("button", { name: "Create embedded wallet" }));
-  await screen.findByRole("button", { name: "Use embedded account" });
+  await userEvent.click(screen.getByRole("button", { name: "Create wallet" }));
+  await screen.findByRole("button", { name: "Use this wallet" });
   expect(sdk.calls).toEqual([]); expect(requests.some(path => path.endsWith("/links"))).toBe(false);
   expect(screen.getByLabelText<HTMLInputElement>("Draft").value).toBe("keep this draft");
   const config = sdk.configs[0] as { embeddedWallets: { ethereum: { createOnLogin: string }; showWalletUIs: boolean }; supportedChains: { id: number; rpcUrls: { privyWalletOverride: { http: string[] } } }[] };
@@ -136,12 +147,13 @@ it("loads the wallet only on source selection and requires separate login and cr
 it("offers wallet sign-in before wallet accounts have initialized", async () => {
   sdk.walletsReady = false;
   shell(<WalletConnect person="alice" />);
+  await manage();
   await userEvent.selectOptions(await screen.findByLabelText("Wallet source"), "embedded");
   await waitFor(() => expect(sdk.configs.length).toBe(1), { timeout: 10_000 });
   expect(screen.queryByRole("button", { name: "Sign in to wallet" })).not.toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Sign in to wallet" }));
   expect(sdk.login).toHaveBeenCalledOnce();
-  await screen.findByRole("button", { name: "Create embedded wallet" });
+  await screen.findByRole("button", { name: "Create wallet" });
   expect(sdk.create).not.toHaveBeenCalled();
 }, 15_000);
 
@@ -165,12 +177,14 @@ it("links the explicitly selected embedded account and network through Hearth ow
   sdk.authenticated = true; sdk.walletPresent = true;
   shell(<WalletConnect person="alice" />);
   await enable();
+  await manage();
   await userEvent.selectOptions(await screen.findByLabelText("Wallet network"), "4217");
-  await userEvent.click(screen.getByRole("button", { name: "Use embedded account" }));
-  await screen.findByText("Embedded account selected. Connect wallet to prove ownership.");
+  await userEvent.click(screen.getByRole("button", { name: "Apply changes" }));
+  await screen.findByText("Ready to verify");
   expect(sdk.switchChain).toHaveBeenCalledWith(4217); expect(sdk.calls).toEqual([]);
   await userEvent.click(screen.getByRole("button", { name: "Connect wallet" }));
-  await screen.findByRole("button", { name: "Unlink wallet" });
+  await manage();
+  await screen.findByRole("button", { name: /Unlink wallet on/ });
   expect(sdk.calls).toEqual(["eth_requestAccounts", "eth_chainId", "personal_sign"]);
   expect(window.ethereum!.request).not.toHaveBeenCalled();
 });
@@ -181,6 +195,7 @@ it("does not sign a late ownership challenge after the wallet source changes", a
   shell(<WalletConnect person="alice" />); await selectEmbedded();
   await userEvent.click(screen.getByRole("button", { name: "Connect wallet" }));
   await waitFor(() => expect(requests).toContain("/api/v1/wallets/challenges"));
+  await manage();
   await userEvent.selectOptions(screen.getByLabelText("Wallet source"), "injected");
   await act(async () => { release(); });
   await screen.findByText("Wallet selection changed. Connect the selected wallet again.");
@@ -210,9 +225,10 @@ it("uncovers an ownership prompt if Payments was opened while the challenge was 
 it("clears the active provider on wallet sign-out without invoking a signature", async () => {
   sdk.authenticated = true; sdk.walletPresent = true;
   shell(<WalletConnect person="alice" />); await selectEmbedded();
+  await manage();
   await userEvent.click(screen.getByRole("button", { name: "Sign out of wallet" }));
   await screen.findByRole("button", { name: "Sign in to wallet" }, { timeout: 10_000 });
-  await userEvent.click(screen.getByRole("button", { name: "Connect wallet" }));
+  expect(screen.queryByRole("button", { name: "Connect wallet" })).toBeNull();
   expect(sdk.calls).toEqual([]); expect(requests).not.toContain("/api/v1/wallets/challenges");
 });
 
@@ -225,6 +241,7 @@ it.each(["x402", "mpp"] as const)("keeps %s payment accounting tied to the origi
   await userEvent.click(await screen.findByRole("button", { name: "Approve and pay" }));
   await waitFor(() => expect(sdk.calls).toContain(rail === "x402" ? "eth_signTypedData_v4" : "eth_sendTransaction"));
   expect(screen.queryByRole("dialog", { name: "Payments" })).toBeNull();
+  await manage();
   await userEvent.selectOptions(screen.getByLabelText("Wallet source"), "injected");
   await act(async () => { release(rail === "x402" ? signature : transaction); });
   if (rail === "x402") {
@@ -240,35 +257,38 @@ it.each(["x402", "mpp"] as const)("keeps %s payment accounting tied to the origi
 it("allows explicit embedded creation while external connectors remain unready", async () => {
   sdk.authenticated = true; sdk.walletsReady = false;
   shell(<WalletConnect person="alice" />);
+  await manage();
   await userEvent.selectOptions(await screen.findByLabelText("Wallet source"), "embedded");
-  await screen.findByRole("button", { name: "Create embedded wallet" });
+  await screen.findByRole("button", { name: "Create wallet" });
   expect(sdk.create).not.toHaveBeenCalled();
-  await userEvent.click(screen.getByRole("button", { name: "Create embedded wallet" }));
-  await screen.findByRole("button", { name: "Use embedded account" });
+  await userEvent.click(screen.getByRole("button", { name: "Create wallet" }));
+  await screen.findByRole("button", { name: "Use this wallet" });
   expect(sdk.calls).toEqual([]);
 });
 
 it("waits for a linked embedded account's connected provider rather than external connectors", async () => {
   sdk.authenticated = true; sdk.walletsReady = false; sdk.linkedWallet = true;
   shell(<WalletConnect person="alice" />);
+  await manage();
   await userEvent.selectOptions(await screen.findByLabelText("Wallet source"), "embedded");
   await screen.findByText("Loading wallet accounts…");
-  expect(screen.queryByRole("button", { name: "Create embedded wallet" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Use embedded account" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Create wallet" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Use this wallet" })).toBeNull();
   await act(async () => { sdk.walletPresent = true; emit(); });
-  await userEvent.click(await screen.findByRole("button", { name: "Use embedded account" }));
-  await screen.findByText("Embedded account selected. Connect wallet to prove ownership.");
+  await userEvent.click(await screen.findByRole("button", { name: "Use this wallet" }));
+  await screen.findByText("Ready to verify");
   expect(sdk.calls).toEqual([]);
 });
 
 it("does not offer creation before the authenticated user has resolved", async () => {
   sdk.authenticated = true; sdk.walletsReady = false; sdk.userResolved = false;
   shell(<WalletConnect person="alice" />);
+  await manage();
   await userEvent.selectOptions(await screen.findByLabelText("Wallet source"), "embedded");
   await screen.findByText("Loading wallet accounts…");
-  expect(screen.queryByRole("button", { name: "Create embedded wallet" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Create wallet" })).toBeNull();
   await act(async () => { sdk.userResolved = true; emit(); });
-  await screen.findByRole("button", { name: "Create embedded wallet" });
+  await screen.findByRole("button", { name: "Create wallet" });
   expect(sdk.create).not.toHaveBeenCalled();
 });
 
@@ -284,4 +304,64 @@ it("does not sign a late ownership challenge after its embedded metadata disappe
   await screen.findByText("Wallet selection changed. Connect the selected wallet again.");
   expect(sdk.calls).not.toContain("personal_sign");
   expect(requests).not.toContain("/api/v1/wallets/links");
+});
+
+
+it("applies a network change explicitly and keeps cancelled settings on the active network", async () => {
+  sdk.authenticated = true; sdk.walletPresent = true;
+  shell(<WalletConnect person="alice" />); await selectEmbedded();
+  await manage();
+  await userEvent.selectOptions(screen.getByLabelText("Wallet network"), "4217");
+  await userEvent.click(screen.getByRole("button", { name: "Back to wallet" }));
+  expect(screen.getByRole("button", { name: "Network: Base" })).toBeTruthy();
+  expect(sdk.switchChain).toHaveBeenCalledTimes(1);
+  await manage();
+  await userEvent.selectOptions(screen.getByLabelText("Wallet network"), "4217");
+  await userEvent.click(screen.getByRole("button", { name: "Apply changes" }));
+  await screen.findByText("Ready to verify");
+  expect(screen.getByRole("button", { name: "Network: Tempo" })).toBeTruthy();
+  expect(sdk.switchChain).toHaveBeenLastCalledWith(4217);
+  expect(sdk.calls).toEqual([]);
+  expect(requests).not.toContain("/api/v1/wallets/challenges");
+});
+
+it("can apply the account that arrives while wallet settings are open", async () => {
+  sdk.authenticated = true; sdk.linkedWallet = true;
+  shell(<WalletConnect person="alice" />);
+  await manage();
+  await userEvent.selectOptions(screen.getByLabelText("Wallet source"), "embedded");
+  await screen.findByText("Loading wallet accounts…");
+  await manage();
+  const back = screen.getByRole("button", { name: "Back to wallet" });
+  expect(document.activeElement).toBe(back);
+  await act(async () => { sdk.walletPresent = true; emit(); });
+  expect(document.activeElement).toBe(back);
+  const apply = await screen.findByRole("button", { name: "Apply changes" });
+  expect(apply.getAttribute("disabled")).toBeNull();
+  await userEvent.click(apply);
+  await screen.findByText("Ready to verify");
+  expect(sdk.switchChain).toHaveBeenCalledWith(8453);
+  expect(sdk.calls).toEqual([]);
+});
+
+
+it("restores the active account and network when a new thread wallet view mounts", async () => {
+  sdk.authenticated = true; sdk.walletPresent = true;
+  const second = "0x2222222222222222222222222222222222222222";
+  sdk.walletAddresses = [address, second];
+  function ThreadWallet() {
+    const [thread, setThread] = useState(1);
+    return <><button onClick={() => setThread(2)}>Next thread</button><WalletConnect key={thread} person="alice" /></>;
+  }
+  shell(<ThreadWallet />); await enable(); await manage();
+  await userEvent.selectOptions(screen.getByLabelText("Embedded account"), second);
+  await userEvent.selectOptions(screen.getByLabelText("Wallet network"), "4217");
+  await userEvent.click(screen.getByRole("button", { name: "Apply changes" }));
+  await screen.findByText("Ready to verify");
+  await userEvent.click(screen.getByRole("button", { name: "Next thread" }));
+  await screen.findByText("0x2222…2222");
+  expect(screen.getByRole("button", { name: "Network: Tempo" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Use this wallet" })).toBeNull();
+  expect(sdk.switchChain).toHaveBeenCalledTimes(1);
+  expect(sdk.calls).toEqual([]);
 });

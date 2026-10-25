@@ -1,0 +1,37 @@
+
+ RUN  v5.0.5 /private/tmp/hearth-balance-proof-v2onu1b5/console
+
+ ❯ tests/wallet-balance.test.tsx (22 tests | 1 failed | 21 skipped) 13ms
+   × does not label a provider balance after its network changes during the read 13ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/wallet-balance.test.tsx > does not label a provider balance after its network changes during the read
+AssertionError: promise resolved "{ amount: '1.25', symbol: 'USDC' }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "amount": "1.25",
++   "symbol": "USDC",
+  }
+
+ ❯ tests/wallet-balance.test.tsx:162:74
+    160|   vi.stubGlobal("fetch", vi.fn());
+    161|   const request = vi.fn().mockResolvedValueOnce("0x2105").mockResolved…
+    162|   await expect(readWalletBalance(alice, 8453, { provider: { request } …
+       |                                                                          ^
+    163| });
+    164|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 21 skipped (22)
+   Start at  02:20:56
+   Duration  461ms (environment 75%, import 16%, transform 4%, tests 3%, worker 1%)
+

@@ -1,0 +1,687 @@
+
+> hearth-console@0.0.0 test
+> vitest run --maxWorkers=1 tests/wallet-connect.test.tsx tests/embedded-wallet.test.tsx -t restores the active|distinguishes verified links
+
+
+ RUN  v5.0.5 /private/tmp/hearth-universal-implementation/web/console
+
+ ❯ tests/embedded-wallet.test.tsx (17 tests | 1 failed | 16 skipped) 1650ms
+   × restores the active account and network when a new thread wallet view mounts 1649ms
+ ❯ tests/wallet-connect.test.tsx (6 tests | 1 failed | 5 skipped) 88ms
+   × distinguishes verified links for the same address on different networks 87ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > restores the active account and network when a new thread wallet view mounts
+TestingLibraryElementError: Unable to find an element with the text: 0x2222…2222. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<button>[39m
+      [0mNext thread[0m
+    [36m</button>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"wallet-overview"[39m
+      [33mdata-auth-ready[39m=[32m"true"[39m
+      [33mdata-wallet-address[39m=[32m"0x1111111111111111111111111111111111111111"[39m
+      [33mdata-wallets-ready[39m=[32m"true"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-overview-top"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"wallet-identity"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"wallet-mark"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-wallet"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"20"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"20"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<div>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"wallet-eyebrow"[39m
+            [36m>[39m
+              [0mHearth wallet[0m
+            [36m</span>[39m
+            [36m<button[39m
+              [33maria-label[39m=[32m"Copy wallet address"[39m
+              [33mclass[39m=[32m"wallet-copy"[39m
+              [33mtitle[39m=[32m"0x1111111111111111111111111111111111111111"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span>[39m
+                [0m0x1111…1111[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-copy"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"12"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"12"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"14"[39m
+                  [33mrx[39m=[32m"2"[39m
+                  [33mry[39m=[32m"2"[39m
+                  [33mwidth[39m=[32m"14"[39m
+                  [33mx[39m=[32m"8"[39m
+                  [33my[39m=[32m"8"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33maria-label[39m=[32m"Manage wallet"[39m
+          [33mclass[39m=[32m"wallet-manage"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-settings-2"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"14"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"14"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M14 17H5"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M19 7h-9"[39m
+            [36m/>[39m
+            [36m<circle[39m
+              [33mcx[39m=[32m"17"[39m
+              [33mcy[39m=[32m"17"[39m
+              [33mr[39m=[32m"3"[39m
+            [36m/>[39m
+            [36m<circle[39m
+              [33mcx[39m=[32m"7"[39m
+              [33mcy[39m=[32m"7"[39m
+              [33mr[39m=[32m"3"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+          [0mManage[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-balance"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"wallet-balance-caption"[39m
+        [36m>[39m
+          [36m<span>[39m
+            [0mToken balance[0m
+          [36m</span>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"Network: Base"[39m
+            [33mclass[39m=[32m"wallet-network"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"wallet-network-dot is-base"[39m
+            [36m/>[39m
+            [0mBase[0m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-chevron-down"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"11"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"11"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m6 9 6 6 6-6"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"wallet-balance-number"[39m
+        [36m>[39m
+          [36m<span>[39m
+            [0m0.00[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wallet-currency"[39m
+          [36m>[39m
+            [0mUSDC[0m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"wallet-verification "[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+          [36m/>[39m
+          [0mNot active in Hearth[0m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-next-step"[39m
+      [36m>[39m
+        [36m<h3>[39m
+          [0mYour wallet is ready[0m
+        [36m</h3>[39m
+        [36m<p>[39m
+          [0mActivate this account and network before connecting to Hearth.[0m
+        [36m</p>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"wallet-primary"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mUse this wallet[0m
+        [36m<svg[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"lucide lucide-arrow-up-right"[39m
+          [33mfill[39m=[32m"none"[39m
+          [33mheight[39m=[32m"17"[39m
+          [33mstroke[39m=[32m"currentColor"[39m
+          [33mstroke-linecap[39m=[32m"round"[39m
+          [33mstroke-linejoin[39m=[32m"round"[39m
+          [33mstroke-width[39m=[32m"2"[39m
+          [33mviewBox[39m=[32m"0 0 24 24"[39m
+          [33mwidth[39m=[32m"17"[39m
+          [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+        [36m>[39m
+          [36m<path[39m
+            [33md[39m=[32m"M7 7h10v10"[39m
+          [36m/>[39m
+          [36m<path[39m
+            [33md[39m=[32m"M7 17 17 7"[39m
+          [36m/>[39m
+        [36m</svg>[39m
+      [36m</button>[39m
+      [36m<footer[39m
+        [33mclass[39m=[32m"wallet-overview-footer"[39m
+      [36m>[39m
+        [36m<span>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-shield-check"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"13"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"13"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m9 12 2 2 4-4"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+          [0mApproval for every payment[0m
+        [36m</span>[39m
+      [36m</footer>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<button>[39m
+      [0mNext thread[0m
+    [36m</button>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"wallet-overview"[39m
+      [33mdata-auth-ready[39m=[32m"true"[39m
+      [33mdata-wallet-address[39m=[32m"0x1111111111111111111111111111111111111111"[39m
+      [33mdata-wallets-ready[39m=[32m"true"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-overview-top"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"wallet-identity"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"wallet-mark"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-wallet"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"20"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"20"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</span>[39m
+          [36m<div>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"wallet-eyebrow"[39m
+            [36m>[39m
+              [0mHearth wallet[0m
+            [36m</span>[39m
+            [36m<button[39m
+              [33maria-label[39m=[32m"Copy wallet address"[39m
+              [33mclass[39m=[32m"wallet-copy"[39m
+              [33mtitle[39m=[32m"0x1111111111111111111111111111111111111111"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span>[39m
+                [0m0x1111…1111[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-copy"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"12"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"12"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<rect[39m
+                  [33mheight[39m=[32m"14"[39m
+                  [33mrx[39m=[32m"2"[39m
+                  [33mry[39m=[32m"2"[39m
+                  [33mwidth[39m=[32m"14"[39m
+                  [33mx[39m=[32m"8"[39m
+                  [33my[39m=[32m"8"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<button[39m
+          [33maria-label[39m=[32m"Manage wallet"[39m
+          [33mclass[39m=[32m"wallet-manage"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-settings-2"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"14"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"14"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M14 17H5"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M19 7h-9"[39m
+            [36m/>[39m
+            [36m<circle[39m
+              [33mcx[39m=[32m"17"[39m
+              [33mcy[39m=[32m"17"[39m
+              [33mr[39m=[32m"3"[39m
+            [36m/>[39m
+            [36m<circle[39m
+              [33mcx[39m=[32m"7"[39m
+              [33mcy[39m=[32m"7"[39m
+              [33mr[39m=[32m"3"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+          [0mManage[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-balance"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"wallet-balance-caption"[39m
+        [36m>[39m
+          [36m<span>[39m
+            [0mToken balance[0m
+          [36m</span>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"Network: Base"[39m
+            [33mclass[39m=[32m"wallet-network"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"wallet-network-dot is-base"[39m
+            [36m/>[39m
+            [0mBase[0m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-chevron-down"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"11"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"11"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m6 9 6 6 6-6"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"wallet-balance-number"[39m
+        [36m>[39m
+          [36m<span>[39m
+            [0m0.00[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wallet-currency"[39m
+          [36m>[39m
+            [0mUSDC[0m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"wallet-verification "[39m
+        [36m>[39m
+          [36m<span[39m
+            [33maria-hidden[39m=[32m"true"[39m
+          [36m/>[39m
+          [0mNot active in Hearth[0m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-next-step"[39m
+      [36m>[39m
+        [36m<h3>[39m
+          [0mYour wallet is ready[0m
+        [36m</h3>[39m
+        [36m<p>[39m
+          [0mActivate this account and network before connecting to Hearth.[0m
+        [36m</p>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"wallet-primary"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mUse this wallet[0m
+        [36m<svg[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"lucide lucide-arrow-up-right"[39m
+          [33mfill[39m=[32m"none"[39m
+          [33mheight[39m=[32m"17"[39m
+          [33mstroke[39m=[32m"currentColor"[39m
+          [33mstroke-linecap[39m=[32m"round"[39m
+          [33mstroke-linejoin[39m=[32m"round"[39m
+          [33mstroke-width[39m=[32m"2"[39m
+          [33mviewBox[39m=[32m"0 0 24 24"[39m
+          [33mwidth[39m=[32m"17"[39m
+          [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+        [36m>[39m
+          [36m<path[39m
+            [33md[39m=[32m"M7 7h10v10"[39m
+          [36m/>[39m
+          [36m<path[39m
+            [33md[39m=[32m"M7 17 17 7"[39m
+          [36m/>[39m
+        [36m</svg>[39m
+      [36m</button>[39m
+      [36m<footer[39m
+        [33mclass[39m=[32m"wallet-overview-footer"[39m
+      [36m>[39m
+        [36m<span>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-shield-check"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"13"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"13"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m9 12 2 2 4-4"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+          [0mApproval for every payment[0m
+        [36m</span>[39m
+      [36m</footer>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/embedded-wallet.test.tsx:360:16
+    358|   await screen.findByText("Ready to verify");
+    359|   await userEvent.click(screen.getByRole("button", { name: "Next threa…
+    360|   await screen.findByText("0x2222…2222");
+       |                ^
+    361|   expect(screen.getByRole("button", { name: "Network: Tempo" })).toBeT…
+    362|   expect(screen.queryByRole("button", { name: "Use this wallet" })).to…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/wallet-connect.test.tsx > distinguishes verified links for the same address on different networks
+TestingLibraryElementError: Unable to find an accessible element with the role "button" and name "Unlink wallet on Base"
+
+Here are the accessible roles:
+
+  button:
+
+  Name "Back to wallet":
+  [36m<button[39m
+    [33mclass[39m=[32m"wallet-back"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Unlink wallet":
+  [36m<button[39m
+    [33mclass[39m=[32m"wallet-text-action"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Unlink wallet":
+  [36m<button[39m
+    [33mclass[39m=[32m"wallet-text-action"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Connect another wallet":
+  [36m<button[39m
+    [33mclass[39m=[32m"wallet-text-action wallet-signout"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  heading:
+
+  Name "Wallet settings":
+  [36m<h3 />[39m
+
+  Name "Verified in Hearth":
+  [36m<h4 />[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p />[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"wallet-settings"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"wallet-back"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [36m<svg[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"lucide lucide-arrow-left"[39m
+          [33mfill[39m=[32m"none"[39m
+          [33mheight[39m=[32m"15"[39m
+          [33mstroke[39m=[32m"currentColor"[39m
+          [33mstroke-linecap[39m=[32m"round"[39m
+          [33mstroke-linejoin[39m=[32m"round"[39m
+          [33mstroke-width[39m=[32m"2"[39m
+          [33mviewBox[39m=[32m"0 0 24 24"[39m
+          [33mwidth[39m=[32m"15"[39m
+          [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+        [36m>[39m
+          [36m<path[39m
+            [33md[39m=[32m"m12 19-7-7 7-7"[39m
+          [36m/>[39m
+          [36m<path[39m
+            [33md[39m=[32m"M19 12H5"[39m
+          [36m/>[39m
+        [36m</svg>[39m
+        [0mBack to wallet[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-settings-heading"[39m
+      [36m>[39m
+        [36m<h3>[39m
+          [0mWallet settings[0m
+        [36m</h3>[39m
+        [36m<p>[39m
+          [0mChoose how you connect to Hearth.[0m
+        [36m</p>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-linked-settings"[39m
+      [36m>[39m
+        [36m<h4>[39m
+          [0mVerified in Hearth[0m
+        [36m</h4>[39m
+        [36m<div>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wallet-address"[39m
+          [36m>[39m
+            [0m0x1111[0m
+            [0m…[0m
+            [0m1111[0m
+          [36m</span>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"wallet-text-action"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mUnlink wallet[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<div>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wallet-address"[39m
+          [36m>[39m
+            [0m0x1111[0m
+            [0m…[0m
+            [0m1111[0m
+          [36m</span>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"wallet-text-action"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mUnlink wallet[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"wallet-text-action wallet-signout"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mConnect another wallet[0m
+      [36m</button>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ tests/wallet-connect.test.tsx:116:17
+    114|   show(); await screen.findByText("0x1111…1111");
+    115|   await userEvent.click(screen.getByRole("button", { name: "Manage wal…
+    116|   expect(screen.getByRole("button", { name: "Unlink wallet on Base" })…
+       |                 ^
+    117|   expect(screen.getByRole("button", { name: "Unlink wallet on Tempo" }…
+    118| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 21 skipped (23)
+   Start at  02:31:52
+   Duration  3.07s (tests 59%, environment 27%, import 11%, transform 2%)
+
+    Isolate  2 workers spawned · ~461ms startup each (spawn + environment, per file)
+             at least ~461ms faster with isolate: false — reuses workers across files instead of one per file
+

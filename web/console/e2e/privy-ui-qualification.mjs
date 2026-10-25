@@ -97,10 +97,11 @@ async function qualify(browser) {
     await page.getByRole('button', { name: 'Wallet', exact: true }).click();
     manualStage = 'checking-disabled-ownership-link';
     if (interactive) {
-      await expect(page.getByRole('button', { name: 'Payments', exact: true })).toBeDisabled();
+      await expect(page.getByRole('button', { name: 'Payments', exact: true })).toHaveCount(0);
       const blocked = await page.evaluate(async () => (await fetch('/api/v1/wallets/challenges', { method: 'POST' })).status);
       expect(blocked, 'Ownership challenge must be refused before any signing handoff').toBe(403);
     }
+    await page.getByRole('button', { name: 'Manage wallet', exact: true }).click();
     await expect(page.getByRole('combobox', { name: 'Wallet source', exact: true })).toBeVisible();
     expect(authRequests, 'SDK must stay unloaded before activation').toEqual([]);
     manualStage = 'activating-provider';
@@ -132,10 +133,10 @@ async function qualify(browser) {
       manualStage = 'waiting-for-user-wallet';
       console.log('Waiting for authorized interactive sign-in and wallet creation/selection. The fixture runner submits no authentication or live ownership/payment requests.');
       await page.waitForFunction(() => {
-        const select = document.querySelector('select[aria-label="Embedded account"]');
-        return select && [...select.options].some(option => /^0x[0-9a-f]{40}$/i.test(option.value));
+        const address = document.querySelector('[data-wallet-address]')?.getAttribute('data-wallet-address');
+        return /^0x[0-9a-f]{40}$/i.test(address ?? '');
       }, null, { timeout: 600000 });
-      const addresses = await page.locator('select[aria-label="Embedded account"] option').evaluateAll(options => options.map(option => option.value).filter(value => /^0x[0-9a-f]{40}$/i.test(value)));
+      const addresses = await page.locator('[data-wallet-address]').evaluateAll(elements => elements.map(element => element.getAttribute('data-wallet-address')).filter(value => /^0x[0-9a-f]{40}$/i.test(value ?? '')));
       await writeFile(`${out}/user-wallet-ready.json`, JSON.stringify({ at: new Date().toISOString(), provider_authentication_completed: true, addresses, ownership_proof: 'not requested', signature: 'not requested', payment: 'not requested' }, null, 2));
       console.log('User-controlled wallet address available; ownership signatures and payments remain unqualified.');
     }

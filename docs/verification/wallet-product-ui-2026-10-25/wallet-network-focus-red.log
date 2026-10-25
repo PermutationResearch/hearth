@@ -1,0 +1,83 @@
+
+> hearth-console@0.0.0 test
+> vitest run --maxWorkers=1 tests/wallet-connect.test.tsx -t keyboard focus
+
+
+ RUN  v5.0.5 /private/tmp/hearth-universal-implementation/web/console
+
+ ❯ tests/wallet-connect.test.tsx (9 tests | 1 failed | 8 skipped) 142ms
+   × keeps keyboard focus within wallet navigation when entering and leaving Manage 141ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/wallet-connect.test.tsx > keeps keyboard focus within wallet navigation when entering and leaving Manage
+AssertionError: expected <button type="button" …(2)>…(1)</button> to be <button type="button" …(2)>…(2)</button> // Object.is equality
+
+- Expected
++ Received
+
+  <button
+-   aria-label="Network: Base"
+-   class="wallet-network"
++   aria-label="Manage wallet"
++   class="wallet-manage"
+    type="button"
+  >
+-   <span
+-     aria-hidden="true"
+-     class="wallet-network-dot is-base"
+-   />
+-   Base
+    <svg
+      aria-hidden="true"
+-     class="lucide lucide-chevron-down"
++     class="lucide lucide-settings-2"
+      fill="none"
+-     height="11"
++     height="14"
+      stroke="currentColor"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      stroke-width="2"
+      viewBox="0 0 24 24"
+-     width="11"
++     width="14"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+-       d="m6 9 6 6 6-6"
++       d="M14 17H5"
++     />
++     <path
++       d="M19 7h-9"
++     />
++     <circle
++       cx="17"
++       cy="17"
++       r="3"
++     />
++     <circle
++       cx="7"
++       cy="7"
++       r="3"
+      />
+    </svg>
++   Manage
+  </button>
+
+ ❯ tests/wallet-connect.test.tsx:136:34
+    134|   expect(document.activeElement).toBe(screen.getByRole("button", { nam…
+    135|   await userEvent.keyboard("{Enter}");
+    136|   expect(document.activeElement).toBe(screen.getByRole("button", { nam…
+       |                                  ^
+    137| });
+    138|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 skipped (9)
+   Start at  02:41:27
+   Duration  1.66s (environment 66%, import 20%, tests 9%, transform 4%)
+

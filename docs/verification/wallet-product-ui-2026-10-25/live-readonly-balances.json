@@ -1,0 +1,19 @@
+{
+  "at": "2026-10-25T06:31:52.643Z",
+  "scope": "Production read-only balance module, public RPC; no signature or transfer",
+  "wallet_address_sha256": "ee7e7306427244efcfc075435fd63980d9276cd4eae5c482569ab4a6a9fb7b6c",
+  "results": [
+    {
+      "chain_id": 8453,
+      "amount": "0.00",
+      "symbol": "USDC",
+      "passed": true
+    },
+    {
+      "chain_id": 4217,
+      "amount": "0.00",
+      "symbol": "USDC.e",
+      "passed": true
+    }
+  ]
+}

@@ -38,7 +38,9 @@ function Session({ publish, selectProvider }: EmbeddedBridgeProps) {
   const { createWallet } = useCreateWallet();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeAddress, setActiveAddress] = useState<string | null>(null);
+  const [active, setActive] = useState<{ address: string; chainId: number } | null>(null);
+  const activeAddress = active?.address ?? null;
+  const activeChainId = active?.chainId ?? null;
   const mounted = useRef(true);
   const live = useRef({ sdk, connected, createWallet });
   live.current = { sdk, connected, createWallet };
@@ -53,7 +55,7 @@ function Session({ publish, selectProvider }: EmbeddedBridgeProps) {
   }, [publish, selectProvider]);
   useEffect(() => {
     if (identity.current !== userId || !sdk.authenticated || !embedded.ready || (activeAddress && !addresses.includes(activeAddress))) {
-      identity.current = userId; selectProvider(null); setActiveAddress(null);
+      identity.current = userId; selectProvider(null); setActive(null);
     }
   }, [userId, sdk.authenticated, embedded.ready, activeAddress, accountKey, selectProvider]);
   const actions = useCallback(() => ({
@@ -68,7 +70,7 @@ function Session({ publish, selectProvider }: EmbeddedBridgeProps) {
       void live.current.createWallet().catch(() => { if (mounted.current) setError("Could not create an embedded wallet."); }).finally(() => { if (mounted.current) setBusy(false); });
     },
     disconnect() {
-      selectProvider(null); setActiveAddress(null); setError(null); setBusy(true);
+      selectProvider(null); setActive(null); setError(null); setBusy(true);
       void live.current.sdk.logout().catch(() => { if (mounted.current) setError("Could not sign out of the wallet."); }).finally(() => { if (mounted.current) setBusy(false); });
     },
     select(address: string, chain: number) {
@@ -77,7 +79,7 @@ function Session({ publish, selectProvider }: EmbeddedBridgeProps) {
       const current = embeddedState(live.current.sdk, live.current.connected);
       const wallet = current.wallets.find(item => item.address === address);
       if (!actor || !current.ready || !wallet) return;
-      selectProvider(null); setActiveAddress(null); setBusy(true); setError(null);
+      selectProvider(null); setActive(null); setBusy(true); setError(null);
       const valid = () => {
         const current = embeddedState(live.current.sdk, live.current.connected);
         return mounted.current && current.ready && live.current.sdk.user?.id === actor
@@ -88,14 +90,14 @@ function Session({ publish, selectProvider }: EmbeddedBridgeProps) {
         const provider = await wallet.getEthereumProvider();
         if (!valid()) throw new Error("Wallet session changed.");
         selectProvider({ request: input => provider.request(input) }, valid);
-        setActiveAddress(address);
+        setActive({ address, chainId: chain });
       })().catch(() => { if (mounted.current) setError("Could not select this wallet and network. Try again after signing in."); }).finally(() => { if (mounted.current) setBusy(false); });
     },
   }), [busy, selectProvider]);
   const action = actions();
   useEffect(() => {
     publish({ ready: sdk.ready, walletsReady: embedded.ready, authenticated: sdk.authenticated, busy, error: error ?? sdk.error?.message ?? null,
-      addresses, activeAddress, ...action });
-  }, [sdk.ready, sdk.authenticated, sdk.error?.message, embedded.ready, busy, error, accountKey, activeAddress, actions, publish]);
+      addresses, activeAddress, activeChainId, ...action });
+  }, [sdk.ready, sdk.authenticated, sdk.error?.message, embedded.ready, busy, error, accountKey, activeAddress, activeChainId, actions, publish]);
   return null;
 }

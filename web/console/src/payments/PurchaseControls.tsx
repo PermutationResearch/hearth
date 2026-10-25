@@ -144,8 +144,8 @@ function PurchaseSession({ person, thread, canPurchase = true }: { person: strin
     await run(async () => { remember(await api.post<Purchase>(`/api/v1/purchases/${encodeURIComponent(purchase.id)}/cancel`)); });
   }
   return <div className="purchase-controls">
-    <WalletConnect person={person} spendingAvailable={available} disabled={busy || embeddedPrompt} onEmbeddedPrompt={beginEmbeddedPrompt} />
-    <button type="button" className="secondary small" disabled={!canPurchase || embeddedPrompt} title={!canPurchase ? "Only the thread starter can authorize its purchases" : undefined} onClick={() => setOpen(true)}>Payments</button>
+    <WalletConnect person={person} spendingAvailable={available} canPurchase={canPurchase} onOpenPayments={canPurchase ? () => setOpen(true) : undefined} disabled={busy || embeddedPrompt} onEmbeddedPrompt={beginEmbeddedPrompt}
+      activity={canPurchase ? <button type="button" className="wallet-activity" aria-label="Payments" disabled={embeddedPrompt} onClick={() => setOpen(true)}>View activity <span aria-hidden="true">↗</span></button> : undefined} />
     <Dialog open={open} onClose={() => setOpen(false)} title="Payments" wide>
       <p>Review one purchase, then approve its exact terms in your wallet. Wallet ownership alone never pays.</p>
       {available ? <form className="purchase-form" onSubmit={event => { event.preventDefault(); void createQuote(); }}>

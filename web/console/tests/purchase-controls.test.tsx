@@ -2,6 +2,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+// Token reads are an external, readonly seam, separate from ownership/payment assertions.
+vi.mock("../src/payments/wallet-balance", async importOriginal => ({
+  ...await importOriginal<typeof import("../src/payments/wallet-balance")>(),
+  readWalletBalance: vi.fn(async () => ({ amount: "0.00", symbol: "USDC" })),
+}));
 import { PurchaseControls } from "../src/payments/PurchaseControls";
 
 const address = "0x1111111111111111111111111111111111111111";
@@ -356,4 +362,13 @@ it.each(["retail", "direct"] as const)("does not offer paid-access completion fo
   show(); await open(); await screen.findByText(mode === "direct" ? "Tool outcome uncertain" : "Payment uncertain");
   expect(screen.queryByRole("button", { name: "Finish paid access" })).toBeNull();
   expect(walletCalls).toEqual([]);
+});
+
+it("opens paid tools from the ready wallet without requesting a quote or wallet action", async () => {
+  show();
+  await userEvent.click(await screen.findByRole("button", { name: "Browse paid tools" }));
+  await screen.findByRole("dialog", { name: "Payments" });
+  expect(walletCalls).toEqual([]);
+  expect(calls.some(call => call.path.endsWith("/approve") || call.path.endsWith("/submit"))).toBe(false);
+  expect(created).toBe(false);
 });

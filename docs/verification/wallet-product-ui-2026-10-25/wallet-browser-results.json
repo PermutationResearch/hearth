@@ -1,0 +1,85 @@
+{
+  "scope": "Built wallet UI with deterministic account/RPC/API fixtures; no live funds or authentication",
+  "results": [
+    {
+      "name": "desktop-dark-base-zero",
+      "chainId": 8453,
+      "state": "0x0",
+      "readonlyMethods": [
+        "eth_chainId",
+        "eth_call",
+        "eth_chainId"
+      ]
+    },
+    {
+      "name": "desktop-light-tempo-balance",
+      "chainId": 4217,
+      "state": "0x10707dc",
+      "readonlyMethods": [
+        "eth_chainId",
+        "eth_call",
+        "eth_chainId"
+      ]
+    },
+    {
+      "name": "phone-dark-base-zero",
+      "chainId": 8453,
+      "state": "0x0",
+      "readonlyMethods": [
+        "eth_chainId",
+        "eth_call",
+        "eth_chainId"
+      ]
+    },
+    {
+      "name": "phone-light-tempo-balance",
+      "chainId": 4217,
+      "state": "0x10707dc",
+      "readonlyMethods": [
+        "eth_chainId",
+        "eth_call",
+        "eth_chainId"
+      ]
+    },
+    {
+      "name": "desktop-dark-error",
+      "chainId": 8453,
+      "state": "error",
+      "readonlyMethods": [
+        "eth_chainId",
+        "eth_call"
+      ]
+    },
+    {
+      "name": "phone-light-error",
+      "chainId": 4217,
+      "state": "error",
+      "readonlyMethods": [
+        "eth_chainId",
+        "eth_call"
+      ]
+    },
+    {
+      "name": "desktop-dark-loading",
+      "chainId": 8453,
+      "state": "loading",
+      "readonlyMethods": [
+        "eth_chainId",
+        "eth_call",
+        "eth_chainId"
+      ]
+    },
+    {
+      "name": "phone-light-testnet",
+      "chainId": 84532,
+      "state": "unsupported",
+      "readonlyMethods": []
+    },
+    {
+      "name": "desktop-light-unsupported",
+      "chainId": 1,
+      "state": "unsupported",
+      "readonlyMethods": []
+    }
+  ]
+}

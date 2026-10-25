@@ -1,0 +1,29 @@
+{
+  "baseline": "51c92a6b52949c3e9a6d757f942d8077b6d1a2d0",
+  "integration_target": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+  "console_archive_sha256": "033edf9c253d9752423a94e93e4f6bd048d65712f37f5ee40fb5f6ac7d0aa5f3",
+  "source_files": {
+    "web/console/e2e/privy-ui-qualification.mjs": "7c97327cc1b328aa751efe4acfff45d2fc0dc9aea2c10e1a0f57f13bcef274df",
+    "web/console/e2e/purchase-ui-fixture.mjs": "f64e8661d184219a9609c2d2baa97e7456392a4f07a4e490e546a67f5638fe2d",
+    "web/console/e2e/wallet-ui-fixture.mjs": "88d4dab49eeff8eabcecc0afc0d048f16aad0f86ef6add18dee9e45360c44d4b",
+    "web/console/src/components/Shell.tsx": "a662a50546bdcf10472f2890e7866b69e26b8d44102af102b9bdc9288c7c1a08",
+    "web/console/src/pages/AccountWallet.css": "9daafc45fbc183c402f9b5473566735e042f04db5ca2d31c790ce2e9705d6ba6",
+    "web/console/src/pages/AccountWallet.tsx": "a4dcfa0a8ba1ee52817b0e25b4f2ca2ff82be3b3220952a75b1554eba7ea9a77",
+    "web/console/src/payments/PrivyBridge.tsx": "c76876c14dcdcb0d0c4a58211b2216e4441015b194728cda702596e85cd37016",
+    "web/console/src/payments/PurchaseControls.tsx": "a57076489d5e1db8b2cc5bd5dbdb0b01b424acba83bde2d0fa787e9d7ae96ddf",
+    "web/console/src/payments/WalletConnect.tsx": "8a518345b5a52c73bacfce2b36acb49eff3db4dfc926186a4d76df10d81a0014",
+    "web/console/src/payments/WalletOverview.tsx": "b3fa47c1d1478a0cd2de28719275eee874d16d6a541883aecce7978eaab78d91",
+    "web/console/src/payments/WalletRuntime.tsx": "27445ad0805e4f1b4d6c8f0d52377ac3918c862142dbd0c6ef02a821da77b6da",
+    "web/console/src/payments/WalletSettings.tsx": "b51d7ae431b6e007fa74f1a8df01bc33666fea52b83327cc0dec71ae28f65337",
+    "web/console/src/payments/styles.css": "073a1eb3039c226f38ca1354aa32a982f373ae2d5154240446c5adecdf8ed498",
+    "web/console/src/payments/useWalletBalance.ts": "26623a574f23eb0e1a64fa3840ccb69076853f02af06190d0a012b975a9470c2",
+    "web/console/src/payments/wallet-balance.ts": "8ac2bb7ba5f3fce19f965bdb6c53839a60c4c346a460d970c3c9b14a35f41025",
+    "web/console/src/routes.tsx": "f886bc6c8cdabc6571b93e3e71f7b3dee6fc12962aff886e4695ecae55837c7f",
+    "web/console/tests/account-wallet.test.tsx": "48dacb23bad820cfcac9ab276f4cdcdb8724916eada556fe00928daed9f9ddfe",
+    "web/console/tests/embedded-wallet.test.tsx": "9b73dc1f8a6b8bf35c221a185b2a429817b2a2abe9e71ed1da66e1d8b0cb408b",
+    "web/console/tests/purchase-controls.test.tsx": "2abc6c19394f9af17baa852ef15fd3fd85532e0d8020f46f0b3739c215649b16",
+    "web/console/tests/wallet-balance.test.tsx": "16304789def3bacdd51770855ffce4cc5f37c8cf41d0239bb2d2219838645d49",
+    "web/console/tests/wallet-connect.test.tsx": "b7b53a87a6a73cb10346a6c7ead5b82fbe7e9867b05c593e7af90fca17009731"
+  },
+  "scope": "Console-only; no Rust, dependency, default CSP or financial handler changes"
+}

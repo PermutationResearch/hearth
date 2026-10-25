@@ -1,5 +1,7 @@
 # Hearth integration and live payment qualification
 
+Later continuation: [wallet product UI and genuine local account server](../wallet-product-ui-2026-10-25/README.md). The write-disabled preview described below is historical; ownership linking uses the real `/account/wallet` page.
+
 Feature baseline: `509c35c`, plus the continuation containing this record. Primary checkout before integration: `/Users/cno/hearth`, branch `fix/repair-2026-10-23`, commit `9663445`, with concurrent fleet/runtime changes. All 160 initial dirty/untracked paths were preserved in `/Volumes/LaCie/HearthIntegration-20261025-509c35c/working-tree-before.tar.gz` with a SHA-256 manifest. Newer unrelated edits must be preserved using a fresh cutover audit, not restored from that older backup.
 
 ## Implemented

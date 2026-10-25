@@ -78,6 +78,7 @@ try {
     await page.exposeFunction('fixtureWallet', async input => {
       if (input.method === 'eth_accounts') return [fixture.address];
       if (input.method === 'eth_chainId') return `0x${chainId.toString(16)}`;
+      if (input.method === 'eth_call') return '0x0';
       walletActions++;
       if (input.method === 'eth_signTypedData_v4') return fixture.account.signTypedData(JSON.parse(input.params[1]));
       if (input.method === 'eth_sendTransaction') return fixture.broadcast(input.params[0]);

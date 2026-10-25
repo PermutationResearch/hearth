@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react";
 import type { RouteObject } from "react-router";
 import { Shell } from "./components/Shell";
 import { Audit } from "./pages/Audit";
+import { AccountWallet } from "./pages/AccountWallet";
 import { InboxPage } from "./pages/InboxPage";
 import { MachineDetail } from "./pages/MachineDetail";
 import { MachineTasks } from "./pages/MachineTasks";
@@ -63,6 +64,7 @@ export const routes: RouteObject[] = [
       { path: "inbox", element: <InboxPage /> },
       { path: "redaction", element: <Redaction /> },
       { path: "redaction/runs/:id", element: <RedactionRun /> },
+      { path: "account/wallet", element: <AccountWallet /> },
       { path: "account/security", element: <Security /> },
       { path: "account/ssh-keys", element: <SshKeys /> },
       { path: "account/notes", element: <MyNotes /> },
@@ -99,6 +101,7 @@ export const nav: { label: string; to: (team: string) => string; show: (c: NavCo
 
 /** The account pages. Browser extension, field notes and HLDD wait for their data. */
 export const accountNav: { label: string; to: string }[] = [
+  { label: "Wallet", to: "/account/wallet" },
   { label: "Security", to: "/account/security" },
   { label: "SSH keys", to: "/account/ssh-keys" },
   { label: "Your notes", to: "/account/notes" },

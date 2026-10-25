@@ -1,0 +1,159 @@
+
+> hearth-console@0.0.0 test
+> vitest run --maxWorkers=1 tests/wallet-connect.test.tsx tests/embedded-wallet.test.tsx -t can verify another|arrives while wallet settings
+
+
+ RUN  v5.0.5 /private/tmp/hearth-universal-implementation/web/console
+
+ ❯ tests/embedded-wallet.test.tsx (16 tests | 1 failed | 15 skipped) 549ms
+   × can apply the account that arrives while wallet settings are open 549ms
+ ❯ tests/wallet-connect.test.tsx (5 tests | 1 failed | 4 skipped) 81ms
+   × can verify another browser account without unlinking the existing wallet 81ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > can apply the account that arrives while wallet settings are open
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/embedded-wallet.test.tsx:336:49
+    334|   await act(async () => { sdk.walletPresent = true; emit(); });
+    335|   const apply = await screen.findByRole("button", { name: "Apply chang…
+    336|   expect((apply as HTMLButtonElement).disabled).toBe(false);
+       |                                                 ^
+    337|   await userEvent.click(apply);
+    338|   await screen.findByText("Ready to verify");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/wallet-connect.test.tsx > can verify another browser account without unlinking the existing wallet
+TestingLibraryElementError: Unable to find an accessible element with the role "button" and name "Connect another wallet"
+
+Here are the accessible roles:
+
+  button:
+
+  Name "Back to wallet":
+  [36m<button[39m
+    [33mclass[39m=[32m"wallet-back"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Unlink wallet":
+  [36m<button[39m
+    [33mclass[39m=[32m"wallet-text-action"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  heading:
+
+  Name "Wallet settings":
+  [36m<h3 />[39m
+
+  Name "Verified in Hearth":
+  [36m<h4 />[39m
+
+  --------------------------------------------------
+  paragraph:
+
+  Name "":
+  [36m<p />[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"wallet-settings"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"wallet-back"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [36m<svg[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"lucide lucide-arrow-left"[39m
+          [33mfill[39m=[32m"none"[39m
+          [33mheight[39m=[32m"15"[39m
+          [33mstroke[39m=[32m"currentColor"[39m
+          [33mstroke-linecap[39m=[32m"round"[39m
+          [33mstroke-linejoin[39m=[32m"round"[39m
+          [33mstroke-width[39m=[32m"2"[39m
+          [33mviewBox[39m=[32m"0 0 24 24"[39m
+          [33mwidth[39m=[32m"15"[39m
+          [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+        [36m>[39m
+          [36m<path[39m
+            [33md[39m=[32m"m12 19-7-7 7-7"[39m
+          [36m/>[39m
+          [36m<path[39m
+            [33md[39m=[32m"M19 12H5"[39m
+          [36m/>[39m
+        [36m</svg>[39m
+        [0mBack to wallet[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-settings-heading"[39m
+      [36m>[39m
+        [36m<h3>[39m
+          [0mWallet settings[0m
+        [36m</h3>[39m
+        [36m<p>[39m
+          [0mChoose how you connect to Hearth.[0m
+        [36m</p>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-linked-settings"[39m
+      [36m>[39m
+        [36m<h4>[39m
+          [0mVerified in Hearth[0m
+        [36m</h4>[39m
+        [36m<div>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wallet-address"[39m
+          [36m>[39m
+            [0m0x1111[0m
+            [0m…[0m
+            [0m1111[0m
+          [36m</span>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"wallet-text-action"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mUnlink wallet[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ Object.getElementError ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:76:38
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ tests/wallet-connect.test.tsx:104:32
+    102|   show(); await screen.findByText("0x1111…1111");
+    103|   await userEvent.click(screen.getByRole("button", { name: "Manage wal…
+    104|   await userEvent.click(screen.getByRole("button", { name: "Connect an…
+       |                                ^
+    105|   await waitFor(() => expect(requests.some(item => item.path === "/api…
+    106|   expect(requests.find(item => item.path.endsWith("/challenges"))?.bod…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 19 skipped (21)
+   Start at  02:28:34
+   Duration  1.84s (environment 40%, tests 37%, import 19%, transform 4%)
+
+    Isolate  2 workers spawned · ~396ms startup each (spawn + environment, per file)
+             at least ~396ms faster with isolate: false — reuses workers across files instead of one per file
+

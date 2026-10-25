@@ -1,0 +1,271 @@
+
+> hearth-console@0.0.0 test
+> vitest run --maxWorkers=1 tests/wallet-connect.test.tsx -t keyboard focus|shows a failed
+
+
+ RUN  v5.0.5 /private/tmp/hearth-universal-implementation/web/console
+
+ ❯ tests/wallet-connect.test.tsx (9 tests | 3 failed | 6 skipped) 2172ms
+   × keeps keyboard focus within wallet navigation when entering and leaving Manage 97ms
+   × shows a failed unlink request in Manage without navigating back 1037ms
+   × shows a failed connect request in Manage without navigating back 1037ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/wallet-connect.test.tsx > keeps keyboard focus within wallet navigation when entering and leaving Manage
+AssertionError: expected <body><div>…(1)</div></body> to be <button type="button" …(1)>…(1)</button> // Object.is equality
+
+- Expected
++ Received
+
+@@ -1,5 +1,10 @@
++ <body>
++   <div>
++     <div
++       class="wallet-settings"
++     >
+        <button
+          class="wallet-back"
+          type="button"
+        >
+          <svg
+@@ -21,6 +26,51 @@
+            <path
+              d="M19 12H5"
+            />
+          </svg>
+          Back to wallet
++       </button>
++       <div
++         class="wallet-settings-heading"
++       >
++         <h3>
++           Wallet settings
++         </h3>
++         <p>
++           Choose how you connect to Hearth.
++         </p>
++       </div>
++       <div
++         class="wallet-linked-settings"
++       >
++         <h4>
++           Verified in Hearth
++         </h4>
++         <div>
++           <span
++             class="wallet-address"
++           >
++             0x1111
++             …
++             1111
++             <small>
++               Base
++             </small>
++           </span>
++           <button
++             aria-label="Unlink wallet on Base"
++             class="wallet-text-action"
++             type="button"
++           >
++             Unlink
+            </button>
++         </div>
++       </div>
++       <button
++         class="wallet-text-action wallet-signout"
++         type="button"
++       >
++         Connect another wallet
++       </button>
++     </div>
++   </div>
++ </body>
+
+ ❯ tests/wallet-connect.test.tsx:129:34
+    127|   manage.focus(); await userEvent.keyboard("{Enter}");
+    128|   const back = screen.getByRole("button", { name: "Back to wallet" });
+    129|   expect(document.activeElement).toBe(back);
+       |                                  ^
+    130|   await userEvent.keyboard("{Enter}");
+    131|   expect(document.activeElement).toBe(screen.getByRole("button", { nam…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/wallet-connect.test.tsx > shows a failed unlink request in Manage without navigating back
+ FAIL  tests/wallet-connect.test.tsx > shows a failed connect request in Manage without navigating back
+TestingLibraryElementError: Unable to find role="alert"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"wallet-settings"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"wallet-back"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [36m<svg[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"lucide lucide-arrow-left"[39m
+          [33mfill[39m=[32m"none"[39m
+          [33mheight[39m=[32m"15"[39m
+          [33mstroke[39m=[32m"currentColor"[39m
+          [33mstroke-linecap[39m=[32m"round"[39m
+          [33mstroke-linejoin[39m=[32m"round"[39m
+          [33mstroke-width[39m=[32m"2"[39m
+          [33mviewBox[39m=[32m"0 0 24 24"[39m
+          [33mwidth[39m=[32m"15"[39m
+          [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+        [36m>[39m
+          [36m<path[39m
+            [33md[39m=[32m"m12 19-7-7 7-7"[39m
+          [36m/>[39m
+          [36m<path[39m
+            [33md[39m=[32m"M19 12H5"[39m
+          [36m/>[39m
+        [36m</svg>[39m
+        [0mBack to wallet[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-settings-heading"[39m
+      [36m>[39m
+        [36m<h3>[39m
+          [0mWallet settings[0m
+        [36m</h3>[39m
+        [36m<p>[39m
+          [0mChoose how you connect to Hearth.[0m
+        [36m</p>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-linked-settings"[39m
+      [36m>[39m
+        [36m<h4>[39m
+          [0mVerified in Hearth[0m
+        [36m</h4>[39m
+        [36m<div>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wallet-address"[39m
+          [36m>[39m
+            [0m0x1111[0m
+            [0m…[0m
+            [0m1111[0m
+            [36m<small>[39m
+              [0mBase[0m
+            [36m</small>[39m
+          [36m</span>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"Unlink wallet on Base"[39m
+            [33mclass[39m=[32m"wallet-text-action"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mUnlink[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"wallet-text-action wallet-signout"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mConnect another wallet[0m
+      [36m</button>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"wallet-settings"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"wallet-back"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [36m<svg[39m
+          [33maria-hidden[39m=[32m"true"[39m
+          [33mclass[39m=[32m"lucide lucide-arrow-left"[39m
+          [33mfill[39m=[32m"none"[39m
+          [33mheight[39m=[32m"15"[39m
+          [33mstroke[39m=[32m"currentColor"[39m
+          [33mstroke-linecap[39m=[32m"round"[39m
+          [33mstroke-linejoin[39m=[32m"round"[39m
+          [33mstroke-width[39m=[32m"2"[39m
+          [33mviewBox[39m=[32m"0 0 24 24"[39m
+          [33mwidth[39m=[32m"15"[39m
+          [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+        [36m>[39m
+          [36m<path[39m
+            [33md[39m=[32m"m12 19-7-7 7-7"[39m
+          [36m/>[39m
+          [36m<path[39m
+            [33md[39m=[32m"M19 12H5"[39m
+          [36m/>[39m
+        [36m</svg>[39m
+        [0mBack to wallet[0m
+      [36m</button>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-settings-heading"[39m
+      [36m>[39m
+        [36m<h3>[39m
+          [0mWallet settings[0m
+        [36m</h3>[39m
+        [36m<p>[39m
+          [0mChoose how you connect to Hearth.[0m
+        [36m</p>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-linked-settings"[39m
+      [36m>[39m
+        [36m<h4>[39m
+          [0mVerified in Hearth[0m
+        [36m</h4>[39m
+        [36m<div>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"wallet-address"[39m
+          [36m>[39m
+            [0m0x1111[0m
+            [0m…[0m
+            [0m1111[0m
+            [36m<small>[39m
+              [0mBase[0m
+            [36m</small>[39m
+          [36m</span>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"Unlink wallet on Base"[39m
+            [33mclass[39m=[32m"wallet-text-action"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mUnlink[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"wallet-text-action wallet-signout"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mConnect another wallet[0m
+      [36m</button>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../Users/cno/Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/wallet-connect.test.tsx:144:30
+    142|   await userEvent.click(screen.getByRole("button", { name: "Manage wal…
+    143|   await userEvent.click(screen.getByRole("button", { name: action === …
+    144|   const alert = await screen.findByRole("alert");
+       |                              ^
+    145|   expect(alert.textContent).toBe(action === "unlink" ? "Could not remo…
+    146|   expect(screen.getByRole("button", { name: "Back to wallet" })).toBeT…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 6 skipped (9)
+   Start at  02:39:13
+   Duration  3.77s (tests 60%, import 19%, environment 18%, transform 2%)
+

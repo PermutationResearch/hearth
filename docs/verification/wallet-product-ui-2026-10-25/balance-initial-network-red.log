@@ -1,0 +1,37 @@
+
+ RUN  v5.0.5 /private/tmp/hearth-balance-proof-v2onu1b5/console
+
+ ❯ tests/wallet-balance.test.tsx (22 tests | 1 failed | 21 skipped) 15ms
+   × rejects a mismatched network before asking for an asset balance 14ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/wallet-balance.test.tsx > rejects a mismatched network before asking for an asset balance
+AssertionError: promise resolved "{ amount: '0.000001', symbol: 'USDC' }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "amount": "0.000001",
++   "symbol": "USDC",
+  }
+
+ ❯ tests/wallet-balance.test.tsx:48:47
+     46|     record(input, init); return reply("0x1");
+     47|   });
+     48|   await expect(readWalletBalance(alice, 8453)).rejects.toThrow("networ…
+       |                                               ^
+     49|   expect(calls.map(call => call.method)).toEqual(["eth_chainId"]);
+     50| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 21 skipped (22)
+   Start at  02:20:56
+   Duration  465ms (environment 70%, import 18%, transform 8%, tests 4%)
+

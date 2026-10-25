@@ -1,13 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../api";
 
 import type { Wallets } from "./types";
-import { WalletSourceControls, useWalletRuntime } from "./WalletRuntime";
+import { useWalletRuntime } from "./WalletRuntime";
+import { WalletOverview } from "./WalletOverview";
 const hexMessage = (text: string) => `0x${[...new TextEncoder().encode(text)].map(byte => byte.toString(16).padStart(2, "0")).join("")}`;
 
 /** A wallet link proves ownership only. Spending requires a separate authorization. */
-export function WalletConnect({ person, spendingAvailable = false, disabled = false, onEmbeddedPrompt }: { person: string; spendingAvailable?: boolean; disabled?: boolean; onEmbeddedPrompt?: () => (() => void) }) {
+export function WalletConnect({ person, spendingAvailable = false, disabled = false, onEmbeddedPrompt, activity, canPurchase = true, onOpenPayments }: { person: string; spendingAvailable?: boolean; disabled?: boolean; onEmbeddedPrompt?: () => (() => void); activity?: ReactNode; canPurchase?: boolean; onOpenPayments?: () => void }) {
   const client = useQueryClient();
   const walletRuntime = useWalletRuntime();
   const key = ["wallet-links", person];
@@ -47,14 +48,7 @@ export function WalletConnect({ person, spendingAvailable = false, disabled = fa
     catch (cause) { setError(cause instanceof Error ? cause.message : "Could not unlink this wallet."); }
     finally { setBusy(false); }
   }
-  return <div className="wallet-connection">
-    {wallets.data?.wallets.map(wallet => <span key={wallet.id} className="small">
-      <span title={`${wallet.address} · chain ${wallet.chain_id}`}>{wallet.address.slice(0, 6)}…{wallet.address.slice(-4)}</span>{" "}
-      <button type="button" className="quiet small" disabled={busy || disabled} onClick={() => void unlink(wallet.id)}>Unlink wallet</button>
-    </span>)}
-    {wallets.data?.available && <WalletSourceControls />}
-    {wallets.data?.available && <button type="button" className="secondary small" disabled={busy || disabled} onClick={() => void connect()}>{busy ? "Connecting…" : "Connect wallet"}</button>}
-    <span className="small dim" title="Ownership links do not authorize payments. Every purchase needs separate approval.">{spendingAvailable ? "Per-purchase approval" : "Spending unavailable"}</span>
-    {error && <span role="alert" className="small">{error}</span>}
-  </div>;
+  return <WalletOverview available={!!wallets.data?.available} loading={wallets.isPending} linkedWallets={wallets.data?.wallets ?? []}
+    spendingAvailable={spendingAvailable} canPurchase={canPurchase} busy={busy || disabled} error={error ?? wallets.error?.message ?? null}
+    onConnect={() => void connect()} onUnlink={id => void unlink(id)} activity={activity} onOpenPayments={onOpenPayments} />;
 }
