@@ -1,0 +1,4 @@
+    Blocking waiting for file lock on build directory
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-control)
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 5m 10s

@@ -1,0 +1,10 @@
+{
+  "source": "/var/lib/hearth-abx01a16/docker-data.ext4",
+  "destination": "/Users/cno/Library/Application Support/Hearth/qualification/01a16eaa/agentbox-ssd/docker-data.ext4",
+  "size": 8589934592,
+  "allocated": 956579840,
+  "sha256": "c2591545e21388d085b0b6b18728f7f8cf7c89cfe116dd69eb09493d9a75846e",
+  "source_unmodified": true,
+  "cold_copy": true,
+  "mac_free": 9184980992
+}

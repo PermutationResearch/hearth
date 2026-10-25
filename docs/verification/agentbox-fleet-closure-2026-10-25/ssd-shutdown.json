@@ -1,0 +1,26 @@
+{
+  "services": {
+    "hearth-closure-control-6101aac8cbb0": {
+      "load_state": "not-found",
+      "active_state": "inactive"
+    },
+    "hearth-closure-ssh-6101aac8cbb0": {
+      "load_state": "loaded",
+      "active_state": "inactive"
+    },
+    "hearth-abx-closure-hub": {
+      "load_state": "loaded",
+      "active_state": "inactive"
+    },
+    "hearth-abx-closure-docker": {
+      "load_state": "loaded",
+      "active_state": "inactive"
+    }
+  },
+  "filesystem_unmounted": true,
+  "e2fsck_exit": 0,
+  "e2fsck_output": "Pass 1: Checking inodes, blocks, and sizes\nPass 2: Checking directory structure\nPass 3: Checking directory connectivity\nPass 4: Checking reference counts\nPass 5: Checking group summary information\nhearth-abx01a16: 17091/524288 files (0.1% non-contiguous), 215006/2097152 blocks\n",
+  "nbd_disconnected": true,
+  "old_disk_unchanged": true,
+  "updated_disk_must_be_preserved": true
+}

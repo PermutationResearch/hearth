@@ -1,0 +1,14 @@
+{
+  "host_machine": "m-92f0f98714eb",
+  "final_stop_exit": 0,
+  "final_stop_stdout": "m-92f0f98714eb was already stopped\n",
+  "final_stop_stderr": "",
+  "final_power": {
+    "state": "stopped",
+    "last_stop": "crashed"
+  },
+  "earlier_stop": "cgroup still populated",
+  "launch_reconcile": "refused: no interrupted launch marker",
+  "disks_retained": true,
+  "control_database_not_reconciled": true
+}

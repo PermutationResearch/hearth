@@ -1,0 +1,32 @@
+diff --git a/sizes.py b/sizes.py
+new file mode 100644
+index 0000000..5659c46
+--- /dev/null
++++ b/sizes.py
+@@ -0,0 +1,26 @@
++"""Parse byte quantities without floating-point rounding."""
++
++import re
++
++
++_SIZE = re.compile(r"([0-9]+(?:\.[0-9]+)?)\s*(B|KiB|MiB|GiB)?", re.IGNORECASE)
++_FACTORS = {"b": 1, "kib": 1024, "mib": 1024**2, "gib": 1024**3}
++
++
++def parse_size(value: str) -> int:
++    """Return exact nonnegative bytes; bare quantities must be integers."""
++    if not isinstance(value, str):
++        raise ValueError("size must be a string")
++    match = _SIZE.fullmatch(value.strip())
++    if match is None:
++        raise ValueError("invalid byte size")
++    number, unit = match.groups()
++    whole, dot, fraction = number.partition(".")
++    if dot and unit is None:
++        raise ValueError("decimal sizes require a unit")
++    # Integer arithmetic avoids binary rounding and Decimal context limits.
++    numerator = int(whole + fraction) * _FACTORS[(unit or "b").lower()]
++    result, remainder = divmod(numerator, 10 ** len(fraction))
++    if remainder:
++        raise ValueError("size is not an integral number of bytes")
++    return result

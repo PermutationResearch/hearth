@@ -1,0 +1,15 @@
+
+running 9 tests
+test a_firing_cut_off_by_a_restart_is_settled ... ok
+test a_historical_bare_firing_thread_requires_reconciliation_without_replay ... ok
+test a_scheduled_firing_starts_a_fresh_thread_once ... ok
+test a_routine_whose_last_thread_still_works_skips ... ok
+test schedules_that_cannot_work_are_refused ... ok
+test leap_second_clock_still_records_a_started_firing_with_its_thread ... ok
+test missed_times_fire_once_and_a_removed_routine_keeps_its_history ... ok
+test editors_change_and_run_routines_and_viewers_read_them ... ok
+hearth-control: routine 97e2ca79-935d-4c30-97db-25446b2dc9f3 did not start: denied: not allowed to thread.create
+test the_person_it_runs_as_is_checked_at_every_firing ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.05s
+

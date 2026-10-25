@@ -1,0 +1,12 @@
+
+running 7 tests
+test cancellation_durably_stops_builtin_work_without_admitting_a_result ... ok
+test due_owner_retention_preserves_home_diagnostics_before_discarding_uncollected_worker ... ok
+test optional_model_discovery_stays_separate_from_agentbox_authorization ... ok
+test failed_combined_verification_retains_receipt_and_never_closes_or_publishes ... ok
+test locked_cancel::durable_cancel_joins_home_command_blocked_on_canonical_publication_lock ... ok
+test lost_home_publication_reply_is_reconciled_without_repeating_the_merge ... ok
+test two_builtin_workers_overlap_then_publish_verified_results_sequentially ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 57.88s
+

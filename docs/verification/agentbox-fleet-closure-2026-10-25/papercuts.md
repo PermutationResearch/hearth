@@ -2,3 +2,5 @@
   - Working directory: /Users/cno/hearth
 - 2026-10-25T08:17:07Z [manual] 2026-10-25: Real physical setup stalled while dd was unchanged at725614592 bytes; observed near98% full IO pressure, dirty-page and ZFS sync waits, and hung-task kernel warnings. Preserve process/kernel/import evidence; use a new boot and Hearth guarded image recovery. Do not infer a fleet deadlock from this environment. The fresh import succeeded after recovery and reducing competing disk IO.
   - Working directory: /Users/cno/hearth
+- 2026-10-25T10:19:21Z [manual] Real composed fleet: dedicated AgentBox 0.33 Hub /system returned 200 in 1.18s while provider inventory /boxes?live=1 returned 200 in 43.64s, exceeding the unchanged 30s request bound. Two live ChatGPT workers recorded AgentBox read failed before code changes. Private Hub had no memory-pressure/OOM events. Failed runs remain cancelled with artifacts/resources retained; source fixes and gate evidence must not be conflated with successful publication.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII

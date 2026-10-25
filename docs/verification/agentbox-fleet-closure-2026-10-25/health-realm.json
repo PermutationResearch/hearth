@@ -1,0 +1,22 @@
+{
+  "database": "hearth_closure_6101aac8cbb0_health",
+  "source_database": "hearth_closure_6101aac8cbb0",
+  "seed_tables": [
+    "hosts",
+    "machine_accounts",
+    "machine_grants",
+    "machines",
+    "sessions",
+    "team_members",
+    "teams",
+    "users",
+    "ssh_certificates"
+  ],
+  "seed_sha256": "315d680995f41efecaa266f710a7e068f6189f524aaf602e41e2e108502735b6",
+  "old_histories_retained": true,
+  "threads": 0,
+  "fleets": 0,
+  "role_unchanged": true,
+  "state_keys_unchanged": true,
+  "session_expires": "2026-10-25 14:00:00+00"
+}

@@ -1,0 +1,30 @@
+   Compiling hearth-agent-context v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/agent/context)
+   Compiling hearth-agent-core v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/agent/core)
+   Compiling hearth-agent-tools v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/agent/tools)
+   Compiling hearth-agent-transport v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/agent/transport)
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-control)
+   Compiling hearth-agent-provider-http v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/agent/provider-http)
+   Compiling hearth-guest-session v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-guest-session)
+   Compiling hearth-provider-registry v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-provider-registry)
+   Compiling hearth-acp-client v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-acp-client)
+   Compiling hearth-optchat v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-optchat)
+   Compiling hearth-testmodel v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-testmodel)
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 3m 18s
+     Running tests/agentbox_fleet_backend.rs (/home/cno.guest/hearth-target/release/deps/agentbox_fleet_backend-98544e7f7e55e040)
+
+running 1 test
+
+thread 'running_version_qualification_does_not_require_provider_freshness' (40008) panicked at crates/hearth-control/tests/agentbox_fleet_backend.rs:110:14:
+pinned health must allow creation while freshness is unavailable: Host("AgentBox HTTP 503: read failed")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test running_version_qualification_does_not_require_provider_freshness ... FAILED
+
+failures:
+
+failures:
+    running_version_qualification_does_not_require_provider_freshness
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 28 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p hearth-control --test agentbox_fleet_backend`

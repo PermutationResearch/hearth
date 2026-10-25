@@ -1,0 +1,11 @@
+
+running 4 tests
+hearth-control: thread cf207220-2612-48db-9977-af2ee9c851d3: fleet changes snapshot refused: conflict: attempt expired after admission
+hearth-control: thread d7ecc742-df3b-48cf-b91a-37f49cb1a54a: fleet changes snapshot refused: conflict: attempt expired during machine execution
+test an_expired_worker_binding_never_falls_back_to_the_home_machine ... ok
+test worker_reads_use_disposable_transport_and_skip_canonical_snapshots ... ok
+test a_bound_worker_cannot_spawn_nested_agents ... ok
+test authority_lost_during_a_machine_call_stops_before_another_model_request ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.48s
+

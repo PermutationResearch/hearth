@@ -1,0 +1,7 @@
+
+running 2 tests
+test a_terminal_logs_in_as_the_person_and_follows_the_window_size ... ok
+test a_viewer_gets_no_terminal_and_a_member_losing_access_is_cut_off ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.46s
+

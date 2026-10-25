@@ -1,0 +1,355 @@
+From 59664c8de24c3a1ef71b1b1797f5ae7009ff987b Mon Sep 17 00:00:00 2001
+From: Arnaud Bellemare <enticy1160@gmail.com>
+Date: Sun, 25 Oct 2026 07:55:12 -0400
+Subject: [PATCH] fix(fleet): qualify the running AgentBox version through
+ health
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crates/hearth-control/src/fleet/agentbox.rs   |  6 +-
+ .../tests/agentbox_fleet_backend.rs           | 46 ++++++++--
+ .../tests/fixtures/fleet_driver_support.rs    |  7 +-
+ .../agentbox-health-pin-2026-10-25/README.md  |  9 ++
+ .../health-pin-driver-green.log               | 12 +++
+ .../health-pin-green.log                      | 84 +++++++++++++++++++
+ .../health-pin-red.log                        | 30 +++++++
+ .../agentbox-health-pin-2026-10-25/proof.json | 13 +++
+ 8 files changed, 194 insertions(+), 13 deletions(-)
+ create mode 100644 docs/verification/agentbox-health-pin-2026-10-25/README.md
+ create mode 100644 docs/verification/agentbox-health-pin-2026-10-25/health-pin-driver-green.log
+ create mode 100644 docs/verification/agentbox-health-pin-2026-10-25/health-pin-green.log
+ create mode 100644 docs/verification/agentbox-health-pin-2026-10-25/health-pin-red.log
+ create mode 100644 docs/verification/agentbox-health-pin-2026-10-25/proof.json
+
+diff --git a/crates/hearth-control/src/fleet/agentbox.rs b/crates/hearth-control/src/fleet/agentbox.rs
+index 1468061..f1e36e2 100644
+--- a/crates/hearth-control/src/fleet/agentbox.rs
++++ b/crates/hearth-control/src/fleet/agentbox.rs
+@@ -218,9 +218,11 @@ impl AgentBoxClient {
+     }
+ 
+     /// Compare the running hub, not a package version remembered elsewhere.
++    /// `/system` also computes provider bake freshness; that work must not
++    /// become a dependency of every execution and lifecycle admission.
+     pub async fn qualify(&self) -> Result<()> {
+-        let system: Value = self.request(Method::GET, "system", None).await?;
+-        if system.pointer("/build/version").and_then(Value::as_str)
++        let health: Value = self.request(Method::GET, "health", None).await?;
++        if health.get("version").and_then(Value::as_str)
+             != Some(self.config.pinned_version.as_str())
+         {
+             return Err(Error::Conflict(
+diff --git a/crates/hearth-control/tests/agentbox_fleet_backend.rs b/crates/hearth-control/tests/agentbox_fleet_backend.rs
+index d54ab8c..664839f 100644
+--- a/crates/hearth-control/tests/agentbox_fleet_backend.rs
++++ b/crates/hearth-control/tests/agentbox_fleet_backend.rs
+@@ -75,10 +75,17 @@ async fn handler(
+         serde_json::from_slice(&bytes).unwrap()
+     };
+     seen.lock().unwrap().push((method, path.clone(), parsed));
+-    if path == "/api/v1/system" && body.get("build").is_none() {
++    // Provider freshness is deliberately unavailable. Version qualification
++    // must use the running hub's cheap health contract.
++    if path == "/api/v1/system" {
++        return (StatusCode::SERVICE_UNAVAILABLE, axum::Json(Value::Null));
++    }
++    if path == "/api/v1/health" && body.get("version").is_none() {
+         return (
+             StatusCode::OK,
+-            axum::Json(json!({"build":{"version":"0.33.0"}})),
++            axum::Json(
++                json!({"ok":true,"apiVersion":"v1","version":"0.33.0","profile":"localhost"}),
++            ),
+         );
+     }
+     (status, axum::Json(body))
+@@ -90,6 +97,23 @@ fn owner() -> Ownership {
+     }
+ }
+ #[tokio::test]
++async fn running_version_qualification_does_not_require_provider_freshness() {
++    let server = Server::start(StatusCode::ACCEPTED, json!({"jobId":"create-1"})).await;
++    let result = server
++        .client()
++        .create("project-a", owner(), &"a".repeat(40))
++        .await;
++    let seen = server.seen.lock().unwrap().clone();
++    server.close().await;
++    assert_eq!(
++        result
++            .expect("pinned health must allow creation while freshness is unavailable")
++            .job_id,
++        "create-1"
++    );
++    assert_eq!(seen.iter().filter(|r| r.0 == "POST").count(), 1);
++}
++#[tokio::test]
+ async fn creates_an_agentless_worker_at_an_immutable_base_without_carrying_credentials() {
+     let server = Server::start(StatusCode::ACCEPTED, json!({"jobId":"create-1"})).await;
+     let job = server
+@@ -205,7 +229,11 @@ fn refuses_plaintext_remote_hubs() {
+ 
+ #[tokio::test]
+ async fn version_mismatch_refuses_provisioning_before_any_post() {
+-    let server = Server::start(StatusCode::OK, json!({"build":{"version":"0.34.0"}})).await;
++    let server = Server::start(
++        StatusCode::OK,
++        json!({"version":"0.34.0","apiVersion":"v1"}),
++    )
++    .await;
+     let result = server
+         .client()
+         .create("project-a", owner(), &"a".repeat(40))
+@@ -502,7 +530,7 @@ async fn live_inspection_requests_a_provider_probe_and_preserves_stopped_state()
+     assert_eq!(seen.len(), 2);
+     assert!(seen.iter().all(|request| request.0 == "GET"));
+     assert_eq!(
+-        seen[0].1, "/api/v1/system",
++        seen[0].1, "/api/v1/health",
+         "qualify the running build first"
+     );
+     assert_eq!(
+@@ -540,7 +568,7 @@ async fn live_inspection_distinguishes_absence_without_touching_other_workers()
+     assert!(result.unwrap().is_none());
+     assert!(seen.iter().all(|r| r.0 == "GET"));
+     assert_eq!(seen.len(), 2);
+-    assert_eq!(seen[0].1, "/api/v1/system");
++    assert_eq!(seen[0].1, "/api/v1/health");
+     assert_eq!(seen[1].1, "/api/v1/boxes?live=1");
+ }
+ #[tokio::test]
+@@ -595,7 +623,7 @@ async fn guarded_start_proves_ownership_and_running_version_before_requesting_st
+     assert!(
+         seen[..posted]
+             .iter()
+-            .any(|r| r.0 == "GET" && r.1 == "/api/v1/system")
++            .any(|r| r.0 == "GET" && r.1 == "/api/v1/health")
+     );
+     let mutations: Vec<_> = seen.iter().filter(|r| r.0 == "POST").collect();
+     assert_eq!(mutations.len(), 1, "lifecycle mutation is never retried");
+@@ -661,7 +689,7 @@ async fn reconciliation_finds_real_owned_workers_behind_null_and_absent_state_jo
+             "reconciliation qualifies the build then reads inventory without a lifecycle mutation"
+         );
+         assert!(seen.iter().all(|request| request.0 == "GET"));
+-        assert_eq!(seen[0].1, "/api/v1/system");
++        assert_eq!(seen[0].1, "/api/v1/health");
+         assert_eq!(
+             seen[1].1, "/api/v1/boxes?live=1",
+             "the pinned ref resolver can hide same-name resources, so match the full inventory locally"
+@@ -783,7 +811,7 @@ async fn malformed_non_null_provider_state_is_rejected_instead_of_reported_absen
+ async fn wrong_running_hub_version_cannot_prove_absence_from_an_empty_inventory() {
+     let server = Server::start(
+         StatusCode::OK,
+-        json!({"build":{"version":"wrong"},"boxes":[]}),
++        json!({"version":"wrong","apiVersion":"v1","boxes":[]}),
+     )
+     .await;
+     let reconciled = server.client().reconcile("project-a", owner()).await;
+@@ -808,7 +836,7 @@ async fn wrong_running_hub_version_cannot_prove_absence_from_an_empty_inventory(
+     );
+     assert!(
+         seen.iter()
+-            .all(|request| request.0 == "GET" && request.1 == "/api/v1/system"),
++            .all(|request| request.0 == "GET" && request.1 == "/api/v1/health"),
+         "version refusal must happen before consulting inventory or making a mutation"
+     );
+ }
+diff --git a/crates/hearth-control/tests/fixtures/fleet_driver_support.rs b/crates/hearth-control/tests/fixtures/fleet_driver_support.rs
+index dd46908..e115236 100644
+--- a/crates/hearth-control/tests/fixtures/fleet_driver_support.rs
++++ b/crates/hearth-control/tests/fixtures/fleet_driver_support.rs
+@@ -162,8 +162,11 @@ async fn external(State(s): State<Arc<CloudState>>, request: Request) -> Respons
+     } else {
+         serde_json::from_slice(&bytes).unwrap()
+     };
+-    if uri == "/api/v1/system" {
+-        return axum::Json(json!({"build":{"version":"0.33.0"}})).into_response();
++    if uri == "/api/v1/health" {
++        return axum::Json(
++            json!({"ok":true,"apiVersion":"v1","version":"0.33.0","profile":"localhost"}),
++        )
++        .into_response();
+     }
+     if method == "POST" && uri == "/api/v1/boxes" {
+         assert_eq!(body["agent"], "none");
+diff --git a/docs/verification/agentbox-health-pin-2026-10-25/README.md b/docs/verification/agentbox-health-pin-2026-10-25/README.md
+new file mode 100644
+index 0000000..b0d2694
+--- /dev/null
++++ b/docs/verification/agentbox-health-pin-2026-10-25/README.md
+@@ -0,0 +1,9 @@
++# Cheap running-Hub version qualification
++
++Hearth qualified AgentBox before each creation, observation, execution admission and lifecycle operation by reading /system. In stock AgentBox0.33, that endpoint also awaits providersWithFreshness across all providers, including image/context fingerprint work. It is a deployment diagnostics endpoint. The synchronous /health endpoint reports version from the same running process AGENTBOX_CLI_VERSION value that /system passes unchanged into build.version.
++
++Qualification now reads /health.version. It still compares the exact pinned running release on every independent observation. It does not cache qualification or replace provider ownership/state probes. HTTPS, dedicated token handling, no-proxy policy, mutation uncertainty, lifecycle intent, receipt and publication checks are unchanged. No API/lease or execution bound was increased and no vendor code changed.
++
++The real HTTP regression serves valid pinned health while /system returns503. With original production code it executed once and failed with AgentBox HTTP503 before creation. After the minimal change all29 backend tests passed, including wrong-version refusal before POST and wrong-version refusal before an empty inventory could prove absence. All7 driver tests then passed in default parallel mode. The initial driver invocation failed all7 at database connection startup because its private SSH forward expired during compilation; that failed output is retained separately from the verified rerun. Every new regression server is closed/joined before assertions.
++
++This branch is based on the immutable combined c47ec5c tree, including cited wallet work and current committed console assets. The shared checkout has another chat's uncommitted native Heartbox replacement deleting AgentBox files; this fix is committed in an isolated branch to preserve that work. It needs deliberate integration if that replacement retains the AgentBox adapter. A fresh physical qualification on this exact commit remains required; mock tests are not live reasoning evidence.
+diff --git a/docs/verification/agentbox-health-pin-2026-10-25/health-pin-driver-green.log b/docs/verification/agentbox-health-pin-2026-10-25/health-pin-driver-green.log
+new file mode 100644
+index 0000000..0694b29
+--- /dev/null
++++ b/docs/verification/agentbox-health-pin-2026-10-25/health-pin-driver-green.log
+@@ -0,0 +1,12 @@
++
++running 7 tests
++test cancellation_durably_stops_builtin_work_without_admitting_a_result ... ok
++test due_owner_retention_preserves_home_diagnostics_before_discarding_uncollected_worker ... ok
++test optional_model_discovery_stays_separate_from_agentbox_authorization ... ok
++test failed_combined_verification_retains_receipt_and_never_closes_or_publishes ... ok
++test locked_cancel::durable_cancel_joins_home_command_blocked_on_canonical_publication_lock ... ok
++test lost_home_publication_reply_is_reconciled_without_repeating_the_merge ... ok
++test two_builtin_workers_overlap_then_publish_verified_results_sequentially ... ok
++
++test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 57.88s
++
+diff --git a/docs/verification/agentbox-health-pin-2026-10-25/health-pin-green.log b/docs/verification/agentbox-health-pin-2026-10-25/health-pin-green.log
+new file mode 100644
+index 0000000..d0a2362
+--- /dev/null
++++ b/docs/verification/agentbox-health-pin-2026-10-25/health-pin-green.log
+@@ -0,0 +1,84 @@
++   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-control)
++    Finished `release` profile [optimized] target(s) in 2m 15s
++     Running tests/agentbox_fleet_backend.rs (/home/cno.guest/hearth-target/release/deps/agentbox_fleet_backend-98544e7f7e55e040)
++
++running 29 tests
++test cli_preserves_binary_streams_and_literal_arguments_under_the_admitted_uid ... ok
++test creates_an_agentless_worker_at_an_immutable_base_without_carrying_credentials ... ok
++test creation_reconciliation_refuses_a_resource_with_the_wrong_project ... ok
++test an_ambiguous_create_is_not_retried_and_does_not_expose_the_bearer ... ok
++test guarded_start_refuses_another_project_without_a_mutation ... ok
++test guarded_start_proves_ownership_and_running_version_before_requesting_start ... ok
++test guarded_start_reports_absence_instead_of_recreating_a_worker ... ok
++test job_status_is_polled_without_implicitly_retrying_creation ... ok
++test live_inspection_accepts_provider_state_without_a_persisted_status ... ok
++test live_inspection_distinguishes_absence_without_touching_other_workers ... ok
++test live_inspection_excludes_a_synthetic_job_with_the_same_real_resource_id ... ok
++test live_inspection_refuses_a_duplicate_backend_resource_identity ... ok
++test live_inspection_refuses_a_matching_resource_in_the_wrong_project ... ok
++test live_inspection_requests_a_provider_probe_and_preserves_stopped_state ... ok
++test mutable_base_is_refused_without_contacting_the_hub ... ok
++test reconciliation_finds_real_owned_workers_behind_null_and_absent_state_job_rows ... ok
++test reconciliation_refuses_two_genuine_same_name_resources_after_excluding_job_rows ... ok
++test reconciliation_retains_real_provider_state_despite_agent_error_status ... ok
++test refuses_plaintext_remote_hubs ... ok
++test running_version_qualification_does_not_require_provider_freshness ... ok
++test stale_attempt_cannot_destroy_a_different_owned_worker ... ok
++test synthetic_only_inventory_has_no_provider_resource_and_performs_no_mutation ... ok
++test malformed_non_null_provider_state_is_rejected_instead_of_reported_absent ... ok
++test version_mismatch_refuses_provisioning_before_any_post ... ok
++test wrong_running_hub_version_cannot_prove_absence_from_an_empty_inventory ... ok
++test wrong_unix_identity_refuses_the_task_before_dispatch ... ok
++test dropping_execution_terminates_the_owned_local_cli_descendant ... ok
++test cancellation_terminates_the_owned_local_cli_descendant ... ok
++test timeout_terminates_the_owned_local_cli_descendant ... ok
++
++test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.52s
++
++     Running tests/fleet_driver.rs (/home/cno.guest/hearth-target/release/deps/fleet_driver-45f0ae7c8df2e939)
++
++running 7 tests
++
++thread 'failed_combined_verification_retains_receipt_and_never_closes_or_publishes' (40390) panicked at crates/hearth-control/tests/common/mod.rs:58:14:
++connect to test Postgres: Error { kind: Connect, cause: Some(Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }) }
++note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
++
++thread 'cancellation_durably_stops_builtin_work_without_admitting_a_result' (40388) panicked at crates/hearth-control/tests/common/mod.rs:58:14:
++connect to test Postgres: Error { kind: Connect, cause: Some(Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }) }
++
++thread 'locked_cancel::durable_cancel_joins_home_command_blocked_on_canonical_publication_lock' (40391) panicked at crates/hearth-control/tests/common/mod.rs:58:14:
++connect to test Postgres: Error { kind: Connect, cause: Some(Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }) }
++
++thread 'due_owner_retention_preserves_home_diagnostics_before_discarding_uncollected_worker' (40389) panicked at crates/hearth-control/tests/common/mod.rs:58:14:
++connect to test Postgres: Error { kind: Connect, cause: Some(Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }) }
++test failed_combined_verification_retains_receipt_and_never_closes_or_publishes ... FAILED
++test due_owner_retention_preserves_home_diagnostics_before_discarding_uncollected_worker ... FAILED
++test cancellation_durably_stops_builtin_work_without_admitting_a_result ... FAILED
++
++thread 'optional_model_discovery_stays_separate_from_agentbox_authorization' (40409) panicked at crates/hearth-control/tests/common/mod.rs:58:14:
++connect to test Postgres: Error { kind: Connect, cause: Some(Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }) }
++
++thread 'lost_home_publication_reply_is_reconciled_without_repeating_the_merge' (40408) panicked at crates/hearth-control/tests/common/mod.rs:58:14:
++connect to test Postgres: Error { kind: Connect, cause: Some(Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }) }
++test locked_cancel::durable_cancel_joins_home_command_blocked_on_canonical_publication_lock ... FAILED
++
++thread 'two_builtin_workers_overlap_then_publish_verified_results_sequentially' (40410) panicked at crates/hearth-control/tests/common/mod.rs:58:14:
++connect to test Postgres: Error { kind: Connect, cause: Some(Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }) }
++test optional_model_discovery_stays_separate_from_agentbox_authorization ... FAILED
++test lost_home_publication_reply_is_reconciled_without_repeating_the_merge ... FAILED
++test two_builtin_workers_overlap_then_publish_verified_results_sequentially ... FAILED
++
++failures:
++
++failures:
++    cancellation_durably_stops_builtin_work_without_admitting_a_result
++    due_owner_retention_preserves_home_diagnostics_before_discarding_uncollected_worker
++    failed_combined_verification_retains_receipt_and_never_closes_or_publishes
++    locked_cancel::durable_cancel_joins_home_command_blocked_on_canonical_publication_lock
++    lost_home_publication_reply_is_reconciled_without_repeating_the_merge
++    optional_model_discovery_stays_separate_from_agentbox_authorization
++    two_builtin_workers_overlap_then_publish_verified_results_sequentially
++
++test result: FAILED. 0 passed; 7 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
++
++error: test failed, to rerun pass `-p hearth-control --test fleet_driver`
+diff --git a/docs/verification/agentbox-health-pin-2026-10-25/health-pin-red.log b/docs/verification/agentbox-health-pin-2026-10-25/health-pin-red.log
+new file mode 100644
+index 0000000..51f24da
+--- /dev/null
++++ b/docs/verification/agentbox-health-pin-2026-10-25/health-pin-red.log
+@@ -0,0 +1,30 @@
++   Compiling hearth-agent-context v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/agent/context)
++   Compiling hearth-agent-core v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/agent/core)
++   Compiling hearth-agent-tools v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/agent/tools)
++   Compiling hearth-agent-transport v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/agent/transport)
++   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-control)
++   Compiling hearth-agent-provider-http v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/agent/provider-http)
++   Compiling hearth-guest-session v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-guest-session)
++   Compiling hearth-provider-registry v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-provider-registry)
++   Compiling hearth-acp-client v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-acp-client)
++   Compiling hearth-optchat v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-optchat)
++   Compiling hearth-testmodel v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-testmodel)
++   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-host)
++    Finished `release` profile [optimized] target(s) in 3m 18s
++     Running tests/agentbox_fleet_backend.rs (/home/cno.guest/hearth-target/release/deps/agentbox_fleet_backend-98544e7f7e55e040)
++
++running 1 test
++
++thread 'running_version_qualification_does_not_require_provider_freshness' (40008) panicked at crates/hearth-control/tests/agentbox_fleet_backend.rs:110:14:
++pinned health must allow creation while freshness is unavailable: Host("AgentBox HTTP 503: read failed")
++note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
++test running_version_qualification_does_not_require_provider_freshness ... FAILED
++
++failures:
++
++failures:
++    running_version_qualification_does_not_require_provider_freshness
++
++test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 28 filtered out; finished in 0.01s
++
++error: test failed, to rerun pass `-p hearth-control --test agentbox_fleet_backend`
+diff --git a/docs/verification/agentbox-health-pin-2026-10-25/proof.json b/docs/verification/agentbox-health-pin-2026-10-25/proof.json
+new file mode 100644
+index 0000000..e999c9e
+--- /dev/null
++++ b/docs/verification/agentbox-health-pin-2026-10-25/proof.json
+@@ -0,0 +1,13 @@
++{
++  "base": "c47ec5c49c20229b0b537d95f12d6f3097c875d2",
++  "red_executed": 1,
++  "red_failed": 1,
++  "backend_passed": 29,
++  "driver_passed": 7,
++  "initial_driver_failures": "7 connection-refused fixture startup errors after SSH forward expiry; retained in health-pin-green.log",
++  "driver_binary_sha256": "12a8f6bc154d99b0cacf0d486b460a800125d4182830b5221c499fb5c647ed7c",
++  "source_sha256": "d277ff09a079068a1e6f3a69e64c18301f5a75e3cd7f3b5a4249487f025c39a2",
++  "running_version_pin_unchanged": true,
++  "ownership_checks_unchanged": true,
++  "deadlines_unchanged": true
++}
+-- 
+2.39.5 (Apple Git-154)
+

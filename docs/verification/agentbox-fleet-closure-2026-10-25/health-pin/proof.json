@@ -1,0 +1,13 @@
+{
+  "base": "c47ec5c49c20229b0b537d95f12d6f3097c875d2",
+  "red_executed": 1,
+  "red_failed": 1,
+  "backend_passed": 29,
+  "driver_passed": 7,
+  "initial_driver_failures": "7 connection-refused fixture startup errors after SSH forward expiry; retained in health-pin-green.log",
+  "driver_binary_sha256": "12a8f6bc154d99b0cacf0d486b460a800125d4182830b5221c499fb5c647ed7c",
+  "source_sha256": "d277ff09a079068a1e6f3a69e64c18301f5a75e3cd7f3b5a4249487f025c39a2",
+  "running_version_pin_unchanged": true,
+  "ownership_checks_unchanged": true,
+  "deadlines_unchanged": true
+}

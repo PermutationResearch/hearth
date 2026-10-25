@@ -1,0 +1,7 @@
+   Compiling hearth-agent-provider-http v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/agent/provider-http)
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-host)
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-control)
+   Compiling hearth-agent-runtime v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/agent/runtime)
+   Compiling hearth-testmodel v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-testmodel)
+   Compiling hearth-guest-session v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-guest-session)
+    Finished `release` profile [optimized] target(s) in 2m 24s

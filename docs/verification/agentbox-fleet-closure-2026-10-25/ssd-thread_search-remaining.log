@@ -1,0 +1,11 @@
+
+running 6 tests
+test a_search_finds_only_threads_on_machines_its_starter_may_view ... ok
+test a_search_without_a_query_or_with_a_bad_limit_is_refused ... ok
+test a_redacted_secret_is_not_found_and_its_marker_is ... ok
+test text_past_the_first_100000_characters_is_not_searchable ... ok
+test a_team_admin_finds_only_machines_they_hold_a_grant_on_never_another_team ... ok
+test a_search_finds_what_was_asked_answered_and_run_with_excerpts ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.86s
+

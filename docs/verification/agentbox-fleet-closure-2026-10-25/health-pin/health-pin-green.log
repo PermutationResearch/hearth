@@ -1,0 +1,84 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-fleet-a31f8d12dabe/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 2m 15s
+     Running tests/agentbox_fleet_backend.rs (/home/cno.guest/hearth-target/release/deps/agentbox_fleet_backend-98544e7f7e55e040)
+
+running 29 tests
+test cli_preserves_binary_streams_and_literal_arguments_under_the_admitted_uid ... ok
+test creates_an_agentless_worker_at_an_immutable_base_without_carrying_credentials ... ok
+test creation_reconciliation_refuses_a_resource_with_the_wrong_project ... ok
+test an_ambiguous_create_is_not_retried_and_does_not_expose_the_bearer ... ok
+test guarded_start_refuses_another_project_without_a_mutation ... ok
+test guarded_start_proves_ownership_and_running_version_before_requesting_start ... ok
+test guarded_start_reports_absence_instead_of_recreating_a_worker ... ok
+test job_status_is_polled_without_implicitly_retrying_creation ... ok
+test live_inspection_accepts_provider_state_without_a_persisted_status ... ok
+test live_inspection_distinguishes_absence_without_touching_other_workers ... ok
+test live_inspection_excludes_a_synthetic_job_with_the_same_real_resource_id ... ok
+test live_inspection_refuses_a_duplicate_backend_resource_identity ... ok
+test live_inspection_refuses_a_matching_resource_in_the_wrong_project ... ok
+test live_inspection_requests_a_provider_probe_and_preserves_stopped_state ... ok
+test mutable_base_is_refused_without_contacting_the_hub ... ok
+test reconciliation_finds_real_owned_workers_behind_null_and_absent_state_job_rows ... ok
+test reconciliation_refuses_two_genuine_same_name_resources_after_excluding_job_rows ... ok
+test reconciliation_retains_real_provider_state_despite_agent_error_status ... ok
+test refuses_plaintext_remote_hubs ... ok
+test running_version_qualification_does_not_require_provider_freshness ... ok
+test stale_attempt_cannot_destroy_a_different_owned_worker ... ok
+test synthetic_only_inventory_has_no_provider_resource_and_performs_no_mutation ... ok
+test malformed_non_null_provider_state_is_rejected_instead_of_reported_absent ... ok
+test version_mismatch_refuses_provisioning_before_any_post ... ok
+test wrong_running_hub_version_cannot_prove_absence_from_an_empty_inventory ... ok
+test wrong_unix_identity_refuses_the_task_before_dispatch ... ok
+test dropping_execution_terminates_the_owned_local_cli_descendant ... ok
+test cancellation_terminates_the_owned_local_cli_descendant ... ok
+test timeout_terminates_the_owned_local_cli_descendant ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.52s
+
+     Running tests/fleet_driver.rs (/home/cno.guest/hearth-target/release/deps/fleet_driver-45f0ae7c8df2e939)
+
+running 7 tests
+
+thread 'failed_combined_verification_retains_receipt_and_never_closes_or_publishes' (40390) panicked at crates/hearth-control/tests/common/mod.rs:58:14:
+connect to test Postgres: Error { kind: Connect, cause: Some(Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }) }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'cancellation_durably_stops_builtin_work_without_admitting_a_result' (40388) panicked at crates/hearth-control/tests/common/mod.rs:58:14:
+connect to test Postgres: Error { kind: Connect, cause: Some(Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }) }
+
+thread 'locked_cancel::durable_cancel_joins_home_command_blocked_on_canonical_publication_lock' (40391) panicked at crates/hearth-control/tests/common/mod.rs:58:14:
+connect to test Postgres: Error { kind: Connect, cause: Some(Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }) }
+
+thread 'due_owner_retention_preserves_home_diagnostics_before_discarding_uncollected_worker' (40389) panicked at crates/hearth-control/tests/common/mod.rs:58:14:
+connect to test Postgres: Error { kind: Connect, cause: Some(Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }) }
+test failed_combined_verification_retains_receipt_and_never_closes_or_publishes ... FAILED
+test due_owner_retention_preserves_home_diagnostics_before_discarding_uncollected_worker ... FAILED
+test cancellation_durably_stops_builtin_work_without_admitting_a_result ... FAILED
+
+thread 'optional_model_discovery_stays_separate_from_agentbox_authorization' (40409) panicked at crates/hearth-control/tests/common/mod.rs:58:14:
+connect to test Postgres: Error { kind: Connect, cause: Some(Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }) }
+
+thread 'lost_home_publication_reply_is_reconciled_without_repeating_the_merge' (40408) panicked at crates/hearth-control/tests/common/mod.rs:58:14:
+connect to test Postgres: Error { kind: Connect, cause: Some(Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }) }
+test locked_cancel::durable_cancel_joins_home_command_blocked_on_canonical_publication_lock ... FAILED
+
+thread 'two_builtin_workers_overlap_then_publish_verified_results_sequentially' (40410) panicked at crates/hearth-control/tests/common/mod.rs:58:14:
+connect to test Postgres: Error { kind: Connect, cause: Some(Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }) }
+test optional_model_discovery_stays_separate_from_agentbox_authorization ... FAILED
+test lost_home_publication_reply_is_reconciled_without_repeating_the_merge ... FAILED
+test two_builtin_workers_overlap_then_publish_verified_results_sequentially ... FAILED
+
+failures:
+
+failures:
+    cancellation_durably_stops_builtin_work_without_admitting_a_result
+    due_owner_retention_preserves_home_diagnostics_before_discarding_uncollected_worker
+    failed_combined_verification_retains_receipt_and_never_closes_or_publishes
+    locked_cancel::durable_cancel_joins_home_command_blocked_on_canonical_publication_lock
+    lost_home_publication_reply_is_reconciled_without_repeating_the_merge
+    optional_model_discovery_stays_separate_from_agentbox_authorization
+    two_builtin_workers_overlap_then_publish_verified_results_sequentially
+
+test result: FAILED. 0 passed; 7 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p hearth-control --test fleet_driver`

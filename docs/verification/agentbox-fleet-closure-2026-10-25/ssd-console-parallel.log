@@ -1,0 +1,12 @@
+
+running 6 tests
+test bounded_progress_is_durable_and_replays_after_a_cursor ... ok
+test reported_tasks_do_not_approve_work_and_accounting_is_person_scoped ... ok
+hearth-control: thread 32507db2-e706-416c-99f0-bc0e86d02e2f: could not record the end of a turn: conflict: telemetry lost its run lease
+test a_worker_that_loses_its_lease_cannot_publish_progress ... ok
+test recovery_keeps_committed_progress_once_and_supplies_it_to_the_next_request ... ok
+test usage_distinguishes_pending_failed_unpriced_and_priced_attempts ... ok
+test usage_snapshot_includes_attempts_started_in_the_current_subsecond ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.57s
+

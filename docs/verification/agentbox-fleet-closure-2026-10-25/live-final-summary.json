@@ -1,0 +1,53 @@
+{
+  "source_commit": "59664c8de24c3a1ef71b1b1797f5ae7009ff987b",
+  "coordinator": "2e1aa643-0864-402d-a29c-9cf367423846",
+  "fleet": "f2ecb91a-e8d9-4a6c-8335-33805ee41b43",
+  "success": false,
+  "canonical_head": "edeb7bbb63685ee1633930dfea8244b53e44f235",
+  "canonical_unchanged": true,
+  "integrations": 0,
+  "workers": [
+    {
+      "resource": "b000adc82",
+      "owner": "hearth-6c18c867ecef4e87bf70545bb93d7955-e1",
+      "container_id": "a11d86cfb22455733c0d09ba6633118e6b9407702499fcbb7133db2293f7c451",
+      "running": true,
+      "current_ledger": "destroyed",
+      "current_provider": "absent"
+    },
+    {
+      "resource": "bfef1861d",
+      "owner": "hearth-744bfe2675cc4ce4a875bc8b4339f8c8-e1",
+      "container_id": "18be6be229012424315d9db07dc6901a32bdf6e6d72d0bfdab998ee7be0d4aa4",
+      "running": true,
+      "current_ledger": "stopped",
+      "current_provider": "exited"
+    }
+  ],
+  "budget": 200000,
+  "threads": [
+    {
+      "id": "6c18c867-ecef-4e87-bf70-545bb93d7955",
+      "state": "idle",
+      "parent": null,
+      "lease_owner": null,
+      "lease_expires_at": null
+    },
+    {
+      "id": "744bfe26-75cc-4ce4-a875-bc8b4339f8c8",
+      "state": "waiting_budget",
+      "parent": null,
+      "lease_owner": null,
+      "lease_expires_at": null
+    },
+    {
+      "id": "2e1aa643-0864-402d-a29c-9cf367423846",
+      "state": "waiting_budget",
+      "parent": null,
+      "lease_owner": null,
+      "lease_expires_at": null
+    }
+  ],
+  "provider_running": 0,
+  "private_control_stopped": true
+}

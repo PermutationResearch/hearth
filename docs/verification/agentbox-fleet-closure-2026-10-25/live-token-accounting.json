@@ -1,0 +1,26 @@
+{
+  "reported_usage": {
+    "compress": {
+      "calls": 20,
+      "input_tokens": 40241,
+      "output_tokens": 2676,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "outcomes": {
+        "ok": 20
+      }
+    },
+    "turn": {
+      "calls": 26,
+      "input_tokens": 149604,
+      "output_tokens": 3790,
+      "cache_read_tokens": 30720,
+      "cache_write_tokens": 0,
+      "outcomes": {
+        "ok": 26
+      }
+    }
+  },
+  "budget": 200000,
+  "actual_monetary_cost": "unknown; zero configured prices are not evidence of zero cost"
+}

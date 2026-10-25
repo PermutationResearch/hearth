@@ -1,0 +1,535 @@
+{
+  "groups": 42,
+  "raw_counts": {
+    "passed": 222,
+    "failed": 3,
+    "ignored": 4
+  },
+  "zero_executed_groups": [
+    "gateway_accounting",
+    "gateway_proxy",
+    "native_guest_acceptance",
+    "p0_tunnel_revoke",
+    "provider_native_permissions",
+    "provider_sessions",
+    "real_agentbox_fleet",
+    "real_model_journey"
+  ],
+  "original_results": [
+    {
+      "target": "ahp",
+      "path": "/home/cno.guest/hearth-target/release/deps/ahp-34b315801d7691a7",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ahp-compiled.log",
+      "returncode": 0,
+      "seconds": 149.077,
+      "sha256": "0c13cdd591ad471dd1700c741fbd1e45d758a06c3d07d467a3d63c57cf97c9a3",
+      "summaries": [
+        "test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 120.27s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/ahp-34b315801d7691a7.tar"
+    },
+    {
+      "target": "billing",
+      "path": "/home/cno.guest/hearth-target/release/deps/billing-f564c8a1f082cffc",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/billing-compiled.log",
+      "returncode": 0,
+      "seconds": 44.174,
+      "sha256": "46e2934cb25a4a1a4dcfab2e64ede95caf35259d34ebdf37144f259a1a3d9faf",
+      "summaries": [
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 37.98s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/billing-f564c8a1f082cffc.tar"
+    },
+    {
+      "target": "commerce_ledger",
+      "path": "/home/cno.guest/hearth-target/release/deps/commerce_ledger-750abc9739f76c1e",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/commerce_ledger-compiled.log",
+      "returncode": 0,
+      "seconds": 152.231,
+      "sha256": "73d2eaf239f3097f5fdb9141275aa582c23f857e8ed02833d781c6f8f1d02900",
+      "summaries": [
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 150.67s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/commerce_ledger-750abc9739f76c1e.tar"
+    },
+    {
+      "target": "console_telemetry",
+      "path": "/home/cno.guest/hearth-target/release/deps/console_telemetry-8a90b6d9587cfb1a",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/console_telemetry-compiled.log",
+      "returncode": 101,
+      "seconds": 269.508,
+      "sha256": "3ac0d390adef4ebc69c556e3bf71f98f8e1fef641300015dc7de90554d0f13ed",
+      "summaries": [
+        "test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 256.89s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/console_telemetry-8a90b6d9587cfb1a.tar"
+    },
+    {
+      "target": "durable",
+      "path": "/home/cno.guest/hearth-target/release/deps/durable-cae4ba3f0fbc20a6",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/durable-compiled.log",
+      "returncode": 0,
+      "seconds": 35.154,
+      "sha256": "f04c3725eaa5b275bde10df66cbafa8e97f1f0538dc25224bdee20161b554da6",
+      "summaries": [
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 28.30s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/durable-cae4ba3f0fbc20a6.tar"
+    },
+    {
+      "target": "eval_cases",
+      "path": "/home/cno.guest/hearth-target/release/deps/eval_cases-dde52581af0e77f1",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/eval_cases-compiled.log",
+      "returncode": 0,
+      "seconds": 60.221,
+      "sha256": "347f0bff605be9c3db31c70e4d585546e4a93198e44c0e0c1c3475ce8e935e40",
+      "summaries": [
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 48.45s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/eval_cases-dde52581af0e77f1.tar"
+    },
+    {
+      "target": "eval_graders",
+      "path": "/home/cno.guest/hearth-target/release/deps/eval_graders-4a3e631cc43f7557",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/eval_graders-compiled.log",
+      "returncode": 0,
+      "seconds": 1.192,
+      "sha256": "53b4bb5a83c92f31555e4899592aa3b3d7458d65dd2a0938bc11744efd82c93c",
+      "summaries": [
+        "test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/eval_graders-4a3e631cc43f7557.tar"
+    },
+    {
+      "target": "file_edits",
+      "path": "/home/cno.guest/hearth-target/release/deps/file_edits-9fc71e9633b85920",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/file_edits-compiled.log",
+      "returncode": 0,
+      "seconds": 5.223,
+      "sha256": "2e423bed788d6b8eb5d56f6bddd9385050ec74f3b8c48b3c89c7626a122ef5ed",
+      "summaries": [
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.28s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/file_edits-9fc71e9633b85920.tar"
+    },
+    {
+      "target": "fleet_failures",
+      "path": "/home/cno.guest/hearth-target/release/deps/fleet_failures-381d12404aa3955c",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/fleet_failures-compiled.log",
+      "returncode": 0,
+      "seconds": 67.812,
+      "sha256": "9bca62a2a81ad60511deb89f3686c2ad3a2822a22e8181208c05d8cb191f28d3",
+      "summaries": [
+        "test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 66.60s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/fleet_failures-381d12404aa3955c.tar"
+    },
+    {
+      "target": "fleet_retention",
+      "path": "/home/cno.guest/hearth-target/release/deps/fleet_retention-294638e17b65acc2",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/fleet_retention-compiled.log",
+      "returncode": 0,
+      "seconds": 107.121,
+      "sha256": "bfac06dad1b588b34a28aeb0f5e18bdd2b673e7771461340451c980922b68ea7",
+      "summaries": [
+        "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 104.45s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/fleet_retention-294638e17b65acc2.tar"
+    },
+    {
+      "target": "fleet_tools",
+      "path": "/home/cno.guest/hearth-target/release/deps/fleet_tools-a8ae96a20b30e635",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/fleet_tools-compiled.log",
+      "returncode": 0,
+      "seconds": 34.764,
+      "sha256": "5ac9e3a92fa8331fbfbcbe6b12efc09e9cdaeb949b002aa6d351115bf9b7b417",
+      "summaries": [
+        "test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 28.93s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/fleet_tools-a8ae96a20b30e635.tar"
+    },
+    {
+      "target": "gateway_accounting",
+      "path": "/home/cno.guest/hearth-target/release/deps/gateway_accounting-4bd41a4cb5f51ae8",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/gateway_accounting-compiled.log",
+      "returncode": 0,
+      "seconds": 0.164,
+      "sha256": "75806333bf29973b8561e5645294be7d941c060bccb11bba1335e96000f9babc",
+      "summaries": [
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/gateway_accounting-4bd41a4cb5f51ae8.tar"
+    },
+    {
+      "target": "gateway_proxy",
+      "path": "/home/cno.guest/hearth-target/release/deps/gateway_proxy-86d97ca97605a691",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/gateway_proxy-compiled.log",
+      "returncode": 0,
+      "seconds": 0.824,
+      "sha256": "b97f8d552cb87251b88118eb19d7f8a20ace700c60d0eec23c4611fc1f6140ed",
+      "summaries": [
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/gateway_proxy-86d97ca97605a691.tar"
+    },
+    {
+      "target": "home_fleet_executor",
+      "path": "/home/cno.guest/hearth-target/release/deps/home_fleet_executor-a915d6bd2a9608ec",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/home_fleet_executor-compiled.log",
+      "returncode": 0,
+      "seconds": 34.63,
+      "sha256": "ac803d466e53c127047ad939f3237d9ba1b45583075548ce449e8689ff53e100",
+      "summaries": [
+        "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 29.33s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/home_fleet_executor-a915d6bd2a9608ec.tar"
+    },
+    {
+      "target": "integrity",
+      "path": "/home/cno.guest/hearth-target/release/deps/integrity-0d52c4bcffcba182",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/integrity-compiled.log",
+      "returncode": 0,
+      "seconds": 38.269,
+      "sha256": "4ea9e5f7d38c0b5e981b424416aa6a6dc0e062f3ba3da0520fb99395f7702625",
+      "summaries": [
+        "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 32.92s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/integrity-0d52c4bcffcba182.tar"
+    },
+    {
+      "target": "lsp_tools",
+      "path": "/home/cno.guest/hearth-target/release/deps/lsp_tools-1e194e2b9cf4ecc1",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/lsp_tools-compiled.log",
+      "returncode": 0,
+      "seconds": 5.956,
+      "sha256": "b8c47ae6431e352bf855690f576af49170a85686fa650f9dcb691b0e28710765",
+      "summaries": [
+        "test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.41s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/lsp_tools-1e194e2b9cf4ecc1.tar"
+    },
+    {
+      "target": "membership_races",
+      "path": "/home/cno.guest/hearth-target/release/deps/membership_races-6881f1e1f7d1856c",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/membership_races-compiled.log",
+      "returncode": 0,
+      "seconds": 11.565,
+      "sha256": "539f51b87a2affebe326696ad7197a1e5bd015899295d38626c7636355211d8f",
+      "summaries": [
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.81s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/membership_races-6881f1e1f7d1856c.tar"
+    },
+    {
+      "target": "model_call_rules",
+      "path": "/home/cno.guest/hearth-target/release/deps/model_call_rules-d9a664f7f09a3fd3",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/model_call_rules-compiled.log",
+      "returncode": 0,
+      "seconds": 94.391,
+      "sha256": "50c4cf23ec588098315c46afd95fdbccc44f07b04e4e7d208bdb4ca8647666c6",
+      "summaries": [
+        "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 82.49s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/model_call_rules-d9a664f7f09a3fd3.tar"
+    },
+    {
+      "target": "multi_instance",
+      "path": "/home/cno.guest/hearth-target/release/deps/multi_instance-715c6ec39f8670a9",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/multi_instance-compiled.log",
+      "returncode": 0,
+      "seconds": 22.529,
+      "sha256": "0337138d4f3bc0023fd1a9b06bc11ececf1514fdb1adf60fa18a5f7403d965e4",
+      "summaries": [
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.47s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/multi_instance-715c6ec39f8670a9.tar"
+    },
+    {
+      "target": "native_guest_acceptance",
+      "path": "/home/cno.guest/hearth-target/release/deps/native_guest_acceptance-3aa26497689499b8",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/native_guest_acceptance-compiled.log",
+      "returncode": 0,
+      "seconds": 0.005,
+      "sha256": "5d55853c113fd7d4ba58620316cc2ece4f7ebb0fb708bc882b5b932104731428",
+      "summaries": [
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/native_guest_acceptance-3aa26497689499b8.tar"
+    },
+    {
+      "target": "native_transport",
+      "path": "/home/cno.guest/hearth-target/release/deps/native_transport-11d09a46b5cbb118",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/native_transport-compiled.log",
+      "returncode": 0,
+      "seconds": 0.072,
+      "sha256": "19f18a0f95ea75ffb6548020cbb7ec60411ea2d42b433876d540fd375742f533",
+      "summaries": [
+        "test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/native_transport-11d09a46b5cbb118.tar"
+    },
+    {
+      "target": "notes_gate",
+      "path": "/home/cno.guest/hearth-target/release/deps/notes_gate-42005557fc0b69dc",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/notes_gate-compiled.log",
+      "returncode": 0,
+      "seconds": 29.292,
+      "sha256": "d63bc9f793d3a3160c3825fed9423e08ec902645072abb8ddcd99abab0eec539",
+      "summaries": [
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 25.81s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/notes_gate-42005557fc0b69dc.tar"
+    },
+    {
+      "target": "operations_probes",
+      "path": "/home/cno.guest/hearth-target/release/deps/operations_probes-b1062d5bdf7fcfd4",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/operations_probes-compiled.log",
+      "returncode": 0,
+      "seconds": 13.386,
+      "sha256": "cf314c13fb5eca132e497d40a31d53b4da37ca041f2c27c29c29f01453950b85",
+      "summaries": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.40s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/operations_probes-b1062d5bdf7fcfd4.tar"
+    },
+    {
+      "target": "otel_export",
+      "path": "/home/cno.guest/hearth-target/release/deps/otel_export-80bb75cba528b423",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/otel_export-compiled.log",
+      "returncode": 0,
+      "seconds": 0.909,
+      "sha256": "c8d4739488304fd8b43f574b3b2bc95e13cac441e56393e2e7d2427fe6faff69",
+      "summaries": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/otel_export-80bb75cba528b423.tar"
+    },
+    {
+      "target": "p0_auth",
+      "path": "/home/cno.guest/hearth-target/release/deps/p0_auth-b1f2aff2756bbea5",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/p0_auth-compiled.log",
+      "returncode": 0,
+      "seconds": 21.859,
+      "sha256": "e67899efb33fd4c03098c0087d54b87047f28ae539a5a8b3a5cd345ece1cdcd9",
+      "summaries": [
+        "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.49s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/p0_auth-b1f2aff2756bbea5.tar"
+    },
+    {
+      "target": "p0_tunnel_revoke",
+      "path": "/home/cno.guest/hearth-target/release/deps/p0_tunnel_revoke-4259be9ac39d127d",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/p0_tunnel_revoke-compiled.log",
+      "returncode": 0,
+      "seconds": 5.477,
+      "sha256": "6a9a953e7413f02612262fb85d2b7c75d61b81bd0d14f79f798f567d10577755",
+      "summaries": [
+        "test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/p0_tunnel_revoke-4259be9ac39d127d.tar"
+    },
+    {
+      "target": "prompt_cache",
+      "path": "/home/cno.guest/hearth-target/release/deps/prompt_cache-d2015b32c426f54a",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/prompt_cache-compiled.log",
+      "returncode": 0,
+      "seconds": 0.544,
+      "sha256": "2fd20364129dd51fb8412d2417f4cb423ec04254e5ab4d6b57a01ac58dda55b8",
+      "summaries": [
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/prompt_cache-d2015b32c426f54a.tar"
+    },
+    {
+      "target": "provider_native_permissions",
+      "path": "/home/cno.guest/hearth-target/release/deps/provider_native_permissions-3834b4e6cbd7f96b",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/provider_native_permissions-compiled.log",
+      "returncode": 0,
+      "seconds": 0.286,
+      "sha256": "2e6540ad2b95985127471f611d4a000ca7fbc96877277bcaeee6673a5bd35507",
+      "summaries": [
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/provider_native_permissions-3834b4e6cbd7f96b.tar"
+    },
+    {
+      "target": "provider_sessions",
+      "path": "/home/cno.guest/hearth-target/release/deps/provider_sessions-31ddd681e02b8e5d",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/provider_sessions-compiled.log",
+      "returncode": 0,
+      "seconds": 0.351,
+      "sha256": "1c5677aa6f84ea2d944553f7e1a3d6f69cf802e281625b7de85a03707e65bee2",
+      "summaries": [
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/provider_sessions-31ddd681e02b8e5d.tar"
+    },
+    {
+      "target": "purchase_broker",
+      "path": "/home/cno.guest/hearth-target/release/deps/purchase_broker-2b44563d44eb6c03",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/purchase_broker-compiled.log",
+      "returncode": 0,
+      "seconds": 157.306,
+      "sha256": "490e6e5156fce7de06f761cbe165080d195dc01fc10fcfa85d85e45f82a5428e",
+      "summaries": [
+        "test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 147.49s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/purchase_broker-2b44563d44eb6c03.tar"
+    },
+    {
+      "target": "real_agentbox_fleet",
+      "path": "/home/cno.guest/hearth-target/release/deps/real_agentbox_fleet-d05811d652dd058d",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/real_agentbox_fleet-compiled.log",
+      "returncode": 0,
+      "seconds": 12.683,
+      "sha256": "01b72d68d3378337adab8310767faa1c7ecdd3e6935da84a4e4e9b47abe3ea58",
+      "summaries": [
+        "test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.05s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/real_agentbox_fleet-d05811d652dd058d.tar"
+    },
+    {
+      "target": "real_model_journey",
+      "path": "/home/cno.guest/hearth-target/release/deps/real_model_journey-59d0996363d7f8c6",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/real_model_journey-compiled.log",
+      "returncode": 0,
+      "seconds": 7.655,
+      "sha256": "97a859d6af2b75469f9be9c7ea40d7d3ba1730d94c66c9575ea77238c51d15d8",
+      "summaries": [
+        "test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/real_model_journey-59d0996363d7f8c6.tar"
+    },
+    {
+      "target": "redaction_runs",
+      "path": "/home/cno.guest/hearth-target/release/deps/redaction_runs-08747cef19366846",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/redaction_runs-compiled.log",
+      "returncode": 0,
+      "seconds": 182.102,
+      "sha256": "016cd737ab2e6b019f09540827eda55ffa25559d9854a897c79a6b39c2834789",
+      "summaries": [
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 177.50s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/redaction_runs-08747cef19366846.tar"
+    },
+    {
+      "target": "routines",
+      "path": "/home/cno.guest/hearth-target/release/deps/routines-7cdb5665075d04e9",
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/routines-compiled.log",
+      "returncode": 101,
+      "seconds": 373.282,
+      "sha256": "a2ea0b0279fc25d91f8b900f87a00a743417b956fa5d3871a3ba6e1327e96f10",
+      "summaries": [
+        "test result: FAILED. 7 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 348.49s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/routines-7cdb5665075d04e9.tar"
+    }
+  ],
+  "remaining_results": [
+    {
+      "target": "service",
+      "sha256": "b6b9228e1db4f35cfcecd973a68ace006ecda635f151a4c9b17be6638d4dc9a3",
+      "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+      "returncode": 0,
+      "seconds": 13.197,
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-service-remaining.log",
+      "conditions": "private SSD PostgreSQL16 via loopback; original binary/deadlines; executable in user tmpfs",
+      "summaries": [
+        "test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.16s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/service-b865789d8eb14258.tar"
+    },
+    {
+      "target": "terminal",
+      "sha256": "3bcdff352c25543c41683166967271d5e52fb8328adca78cfa30aa40de048ec6",
+      "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+      "returncode": 0,
+      "seconds": 8.507,
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-terminal-remaining.log",
+      "conditions": "private SSD PostgreSQL16 via loopback; original binary/deadlines; executable in user tmpfs",
+      "summaries": [
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.46s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/terminal-141c160ed8d399ae.tar"
+    },
+    {
+      "target": "thread_fleet",
+      "sha256": "d5f5724b589feba0e11e1789f54af31f13007a987d9fb1ce2e35ab49e5568c89",
+      "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+      "returncode": 0,
+      "seconds": 5.481,
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-thread_fleet-remaining.log",
+      "conditions": "private SSD PostgreSQL16 via loopback; original binary/deadlines; executable in user tmpfs",
+      "summaries": [
+        "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.48s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/thread_fleet-db819f3cd35cd0aa.tar"
+    },
+    {
+      "target": "thread_search",
+      "sha256": "18f64a3d5ddc91d602bcf1ab0648ac8c68cc35ac4249e47ca2b2a5a27deb120a",
+      "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+      "returncode": 0,
+      "seconds": 7.914,
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-thread_search-remaining.log",
+      "conditions": "private SSD PostgreSQL16 via loopback; original binary/deadlines; executable in user tmpfs",
+      "summaries": [
+        "test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.86s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/thread_search-0d28a3715478dd64.tar"
+    },
+    {
+      "target": "threads",
+      "sha256": "0da298766bb1aa33f9fb482620f6a1a3a6efbce47cab6969ed56ec3e9227d02e",
+      "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+      "returncode": 0,
+      "seconds": 24.847,
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-threads-remaining.log",
+      "conditions": "private SSD PostgreSQL16 via loopback; original binary/deadlines; executable in user tmpfs",
+      "summaries": [
+        "test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.38s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/threads-f5f266ea764d3d55.tar"
+    },
+    {
+      "target": "truncated_replies",
+      "sha256": "89a8a55d67c78374e6dd2891f6f7d797e7fae15b325748aa8510d576b42d6dcb",
+      "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+      "returncode": 0,
+      "seconds": 32.603,
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-truncated_replies-remaining.log",
+      "conditions": "private SSD PostgreSQL16 via loopback; original binary/deadlines; executable in user tmpfs",
+      "summaries": [
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 32.56s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/truncated_replies-2040691b19c86a60.tar"
+    },
+    {
+      "target": "usage_accounting",
+      "sha256": "2e298b292ef403bb55e5111b7cdd280176ded0ad1d807608041e481cc9174513",
+      "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+      "returncode": 0,
+      "seconds": 2.422,
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-usage_accounting-remaining.log",
+      "conditions": "private SSD PostgreSQL16 via loopback; original binary/deadlines; executable in user tmpfs",
+      "summaries": [
+        "test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.37s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/usage_accounting-fcdb51ce29fbba06.tar"
+    },
+    {
+      "target": "web_auth",
+      "sha256": "3dd495c1477a8127f80e06f2a84c29b6a126310dd13a04f51f717917688783f4",
+      "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+      "returncode": 0,
+      "seconds": 3.902,
+      "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-web_auth-remaining.log",
+      "conditions": "private SSD PostgreSQL16 via loopback; original binary/deadlines; executable in user tmpfs",
+      "summaries": [
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.90s"
+      ],
+      "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/web_auth-404a4a680232e304.tar"
+    }
+  ],
+  "scope": "compiled ecda44b control integration groups only; full workspace test invocation interrupted before test execution; original failures retained"
+}

@@ -1,0 +1,11 @@
+{
+  "commit": "c47ec5c49c20229b0b537d95f12d6f3097c875d2",
+  "console_manifest": "console-c47ec5c49c20.json",
+  "control_sha256": "a4e313a00fbb1e920b967ee9a331d710354b7d2fe6e3a8d0a31f99f0a175468a",
+  "cli_sha256": "4a2892296a293c8bfcb133575b807d3c3563c06ef505fc46b1595c270a8303d5",
+  "tree": "4908e3ecf62b6c576da19911a2a2b276235e305a",
+  "includes_wallet_commit": "2d3d076",
+  "wallet_ancestry_check_returncode": 0,
+  "crates/hearth-control/src/threads/fleet.rs_sha256": "9c505a77dcf25c698d21678ae70e8ff1df6b82aa774efbbaff55ab61ef78445d",
+  "crates/hearth-control/tests/home_fleet_executor.rs_sha256": "f6c769b7f83ddcd49fc50146e79611a59345ff6ccfefaadf43288a7e1e7b8781"
+}

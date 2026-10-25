@@ -1,0 +1,29 @@
+
+running 21 tests
+test a_failed_reply_transaction_settles_only_its_current_generation_calls ... ok
+test a_compressor_that_keeps_failing_leaves_a_fixed_cut ... ok
+test a_client_that_reconnects_mid_reply_gets_the_reply_so_far ... ok
+hearth-control: thread 0090497c-d272-4d92-985d-2bae2c8e8502: could not record the end of a turn: conflict: telemetry lost its run lease
+test a_thread_needs_a_configured_model ... ok
+test a_live_runner_losing_ownership_cannot_publish_or_finish_replacement_work ... ok
+test a_running_turn_can_be_cancelled ... ok
+test a_late_spawn_cannot_replace_the_recovered_generations_handle ... ok
+hearth-control: internal error: database: db error
+test initial_message_failure_rolls_back_the_entire_thread ... ok
+test a_turn_streams_to_clients_and_is_journaled_and_metered ... ok
+test a_thread_stops_at_its_token_budget_until_it_is_raised ... ok
+test provider_discovery_is_authenticated_and_reports_unavailable_reasons ... ok
+test legacy_recovery_does_not_complete_a_previously_recorded_answer_or_change_memory ... ok
+test provider_selection_defaults_to_builtin_and_is_immutable ... ok
+test an_interrupted_model_call_waits_for_new_person_work_instead_of_being_reissued ... ok
+test provider_selection_rejects_unknown_and_unqualified_before_allocation ... ok
+hearth-control: thread 679bc4c8-c0c5-4983-bf55-94e0b75bf07a: could not record the end of a turn: conflict: telemetry lost its run lease
+test recovery_fences_a_live_old_runner_without_aborting_its_task ... ok
+test the_journal_and_the_ledger_cannot_be_rewritten ... ok
+test the_memory_carries_the_thread_and_long_messages_are_summarized ... ok
+test viewers_watch_threads_but_only_editors_steer_them ... ok
+test publication_failures_keep_usage_but_counter_failures_roll_back_settlement ... ok
+test the_reply_so_far_holds_only_the_reply_in_progress ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.38s
+

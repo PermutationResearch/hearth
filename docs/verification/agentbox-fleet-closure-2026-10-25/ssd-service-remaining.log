@@ -1,0 +1,19 @@
+
+running 14 tests
+test a_viewer_cannot_start_and_the_host_is_never_asked ... ok
+test a_machine_named_by_team_and_name_keeps_each_refusal ... ok
+test a_member_creates_a_machine_and_owns_it ... ok
+test an_editor_starts_and_stops_and_the_registry_follows_the_host ... ok
+test an_unconfirmed_host_failure_preserves_its_reservation_and_is_audited ... ok
+test audit_rows_cannot_be_changed_or_removed ... ok
+test clone_resize_and_delete_go_through_the_host ... ok
+test enrollment_refuses_a_malformed_host_key ... ok
+test grants_go_only_to_team_members ... ok
+test leaving_the_team_ends_machine_access_despite_old_grants ... ok
+test outsiders_cannot_tell_a_missing_team_from_a_forbidden_one ... ok
+test names_are_unique_per_team_not_per_host ... ok
+test the_local_admin_manages_the_installation_but_not_machines ... ok
+test team_admins_see_every_machine_but_act_only_on_a_grant_they_are_given ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.16s
+

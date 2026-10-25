@@ -1,0 +1,106 @@
+[
+  {
+    "target": "service",
+    "sha256": "b6b9228e1db4f35cfcecd973a68ace006ecda635f151a4c9b17be6638d4dc9a3",
+    "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+    "returncode": 0,
+    "seconds": 13.197,
+    "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-service-remaining.log",
+    "conditions": "private SSD PostgreSQL16 via loopback; original binary/deadlines; executable in user tmpfs",
+    "summaries": [
+      "test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.16s"
+    ],
+    "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/service-b865789d8eb14258.tar"
+  },
+  {
+    "target": "terminal",
+    "sha256": "3bcdff352c25543c41683166967271d5e52fb8328adca78cfa30aa40de048ec6",
+    "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+    "returncode": 0,
+    "seconds": 8.507,
+    "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-terminal-remaining.log",
+    "conditions": "private SSD PostgreSQL16 via loopback; original binary/deadlines; executable in user tmpfs",
+    "summaries": [
+      "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.46s"
+    ],
+    "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/terminal-141c160ed8d399ae.tar"
+  },
+  {
+    "target": "thread_fleet",
+    "sha256": "d5f5724b589feba0e11e1789f54af31f13007a987d9fb1ce2e35ab49e5568c89",
+    "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+    "returncode": 0,
+    "seconds": 5.481,
+    "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-thread_fleet-remaining.log",
+    "conditions": "private SSD PostgreSQL16 via loopback; original binary/deadlines; executable in user tmpfs",
+    "summaries": [
+      "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.48s"
+    ],
+    "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/thread_fleet-db819f3cd35cd0aa.tar"
+  },
+  {
+    "target": "thread_search",
+    "sha256": "18f64a3d5ddc91d602bcf1ab0648ac8c68cc35ac4249e47ca2b2a5a27deb120a",
+    "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+    "returncode": 0,
+    "seconds": 7.914,
+    "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-thread_search-remaining.log",
+    "conditions": "private SSD PostgreSQL16 via loopback; original binary/deadlines; executable in user tmpfs",
+    "summaries": [
+      "test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.86s"
+    ],
+    "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/thread_search-0d28a3715478dd64.tar"
+  },
+  {
+    "target": "threads",
+    "sha256": "0da298766bb1aa33f9fb482620f6a1a3a6efbce47cab6969ed56ec3e9227d02e",
+    "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+    "returncode": 0,
+    "seconds": 24.847,
+    "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-threads-remaining.log",
+    "conditions": "private SSD PostgreSQL16 via loopback; original binary/deadlines; executable in user tmpfs",
+    "summaries": [
+      "test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.38s"
+    ],
+    "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/threads-f5f266ea764d3d55.tar"
+  },
+  {
+    "target": "truncated_replies",
+    "sha256": "89a8a55d67c78374e6dd2891f6f7d797e7fae15b325748aa8510d576b42d6dcb",
+    "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+    "returncode": 0,
+    "seconds": 32.603,
+    "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-truncated_replies-remaining.log",
+    "conditions": "private SSD PostgreSQL16 via loopback; original binary/deadlines; executable in user tmpfs",
+    "summaries": [
+      "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 32.56s"
+    ],
+    "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/truncated_replies-2040691b19c86a60.tar"
+  },
+  {
+    "target": "usage_accounting",
+    "sha256": "2e298b292ef403bb55e5111b7cdd280176ded0ad1d807608041e481cc9174513",
+    "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+    "returncode": 0,
+    "seconds": 2.422,
+    "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-usage_accounting-remaining.log",
+    "conditions": "private SSD PostgreSQL16 via loopback; original binary/deadlines; executable in user tmpfs",
+    "summaries": [
+      "test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.37s"
+    ],
+    "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/usage_accounting-fcdb51ce29fbba06.tar"
+  },
+  {
+    "target": "web_auth",
+    "sha256": "3dd495c1477a8127f80e06f2a84c29b6a126310dd13a04f51f717917688783f4",
+    "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+    "returncode": 0,
+    "seconds": 3.902,
+    "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-web_auth-remaining.log",
+    "conditions": "private SSD PostgreSQL16 via loopback; original binary/deadlines; executable in user tmpfs",
+    "summaries": [
+      "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.90s"
+    ],
+    "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/compiled-tests/web_auth-404a4a680232e304.tar"
+  }
+]

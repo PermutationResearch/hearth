@@ -1,0 +1,50 @@
+[
+  {
+    "label": "console-single",
+    "returncode": 0,
+    "seconds": 5.614,
+    "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-console-single.log",
+    "sha256": "3ac0d390adef4ebc69c556e3bf71f98f8e1fef641300015dc7de90554d0f13ed",
+    "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+    "conditions": "same executable; PostgreSQL16 Mac SSD over loopback SSH; executable in existing exec-enabled user tmpfs; original deadlines",
+    "summaries": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 5.59s"
+    ]
+  },
+  {
+    "label": "console-parallel",
+    "returncode": 0,
+    "seconds": 5.607,
+    "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-console-parallel.log",
+    "sha256": "3ac0d390adef4ebc69c556e3bf71f98f8e1fef641300015dc7de90554d0f13ed",
+    "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+    "conditions": "same executable; PostgreSQL16 Mac SSD over loopback SSH; executable in existing exec-enabled user tmpfs; original deadlines",
+    "summaries": [
+      "test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.57s"
+    ]
+  },
+  {
+    "label": "routines-parallel",
+    "returncode": 0,
+    "seconds": 21.071,
+    "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-routines-parallel.log",
+    "sha256": "a2ea0b0279fc25d91f8b900f87a00a743417b956fa5d3871a3ba6e1327e96f10",
+    "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+    "conditions": "same executable; PostgreSQL16 Mac SSD over loopback SSH; executable in existing exec-enabled user tmpfs; original deadlines",
+    "summaries": [
+      "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.05s"
+    ]
+  },
+  {
+    "label": "fleet-tools-parallel",
+    "returncode": 0,
+    "seconds": 21.62,
+    "log": "/home/cno.guest/hearth-fleet-closure-evidence/ecda44b77957/ssd-fleet-tools-parallel.log",
+    "sha256": "5ac9e3a92fa8331fbfbcbe6b12efc09e9cdaeb949b002aa6d351115bf9b7b417",
+    "source_commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+    "conditions": "same executable; PostgreSQL16 Mac SSD over loopback SSH; executable in existing exec-enabled user tmpfs; original deadlines",
+    "summaries": [
+      "test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.58s"
+    ]
+  }
+]

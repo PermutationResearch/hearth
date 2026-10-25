@@ -1,0 +1,15 @@
+
+running 10 tests
+test a_tunnel_upgrade_from_another_site_is_refused_before_the_host_is_asked ... ok
+test cli_and_browser_sessions_only_work_on_their_own_path ... ok
+test browser_sign_out_revokes_the_session_and_clears_the_cookie ... ok
+test browser_sign_in_sets_a_locked_down_cookie_and_returns_to_the_page ... ok
+test cookies_are_secure_and_the_origin_exact_under_https ... ok
+test the_console_is_served_with_a_strict_policy_and_never_shadows_the_api ... ok
+test sign_in_only_returns_to_a_page_on_this_site ... ok
+test csrf_tokens_differ_per_session ... ok
+test cookie_requests_that_change_state_need_our_origin_and_the_csrf_token ... ok
+test without_a_built_console_the_binary_says_so ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.90s
+

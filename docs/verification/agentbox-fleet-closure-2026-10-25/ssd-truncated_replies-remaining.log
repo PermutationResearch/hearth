@@ -1,0 +1,8 @@
+
+running 3 tests
+test a_cut_off_answer_is_marked_incomplete ... ok
+test a_cut_off_reply_with_nothing_in_it_fails_the_turn ... ok
+test a_cut_off_reply_cannot_run_its_tool_calls ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 32.56s
+

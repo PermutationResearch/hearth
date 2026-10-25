@@ -1,0 +1,10 @@
+{
+  "source": "/Users/cno/Library/Application Support/Hearth/qualification/01a16eaa/agentbox-ssd/docker-data.ext4",
+  "archive": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/docker-data-final.ext4",
+  "sha256": "41d2c919c518d8c3f2f8ff85e2f58f984d83b30dec3c090324aafb3289f1bc56",
+  "bytes": 8589934592,
+  "allocated_bytes": 1029701632,
+  "private_nbd_server_stopped": true,
+  "copy_complete_hash_verified": true,
+  "original_external_disk_unchanged": true
+}

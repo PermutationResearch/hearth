@@ -1,0 +1,8 @@
+{
+  "candidate_exit": 0,
+  "candidate_output": "acceptance passed: sizes",
+  "complete_exit": 1,
+  "complete_error": "both features required for final acceptance",
+  "canonical_publication": false,
+  "bundle_verified": true
+}

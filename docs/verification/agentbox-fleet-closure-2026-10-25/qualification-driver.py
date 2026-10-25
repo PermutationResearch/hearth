@@ -26,6 +26,7 @@ HH = '/usr/local/libexec/hearth-abx01a16/hearth-host'
 PORT = 17980
 SSH_PORT = 17922
 BASE = f'http://127.0.0.1:{PORT}'
+SQL_CONFIG = None
 
 
 def command(args, *, data=None, cwd=None, env=None, timeout=300):
@@ -63,6 +64,13 @@ def request(base, endpoint, body=None, token=None):
 
 
 def sql(db, query):
+    if SQL_CONFIG is not None:
+        connection=tomllib.loads(SQL_CONFIG.read_text())['database_url']
+        parts=dict(x.split('=',1) for x in shlex.split(connection))
+        assert parts['dbname']==db
+        names={'host':'PGHOST','port':'PGPORT','user':'PGUSER','password':'PGPASSWORD','dbname':'PGDATABASE'}
+        env={**os.environ,**{names[k]:v for k,v in parts.items()}}
+        return command(['psql','-X','-qAt','-v','ON_ERROR_STOP=1'],data=query.encode(),env=env).decode().strip()
     return command(['runuser', '-u', 'postgres', '--', 'psql', '-X', '-qAt',
                     '-v', 'ON_ERROR_STOP=1', '-d', db], data=query.encode()).decode().strip()
 
@@ -380,12 +388,14 @@ def observe(root):
             args=call['arguments'];tool=call['tool']
             if tool=='fleet_create':
                 assert sql(db,"SELECT count(*) FROM fleet_runs WHERE coordinator='"+thread+"'")=='0'
-                assert args['repo']=='/home/alice/project' and args['target_ref']=='refs/heads/main'
+                assert args['repo']==data.get('repo','/home/alice/project') and args['target_ref']=='refs/heads/main'
                 assert args['verify']==['PYTHONDONTWRITEBYTECODE=1 python3 acceptance.py']
                 assert args.get('max_parallel',2)<=2 and args.get('max_attempts',2)==1
                 assert args.get('timeout_secs',3600)<=900
             elif tool=='fleet_enqueue':
                 scopes=args['paths'];assert scopes in [['slug.py'],['sizes.py']]
+                run_id=str(uuid.UUID(args['run']))
+                assert sql(db,"SELECT count(*) FROM fleet_runs WHERE id='"+run_id+"' AND coordinator='"+thread+"' AND state='active'")=='1'
                 n=int(sql(db,"SELECT count(*) FROM fleet_items i JOIN fleet_runs r ON r.id=i.run_id WHERE r.coordinator='"+thread+"'"))
                 assert n<2
             else:
@@ -398,10 +408,16 @@ def observe(root):
         status=json.loads(snapshot);record(root,'fleet-snapshot',status)
         if any(i['state'] in ['failed','uncertain','cancelled'] for i in status['items'] or []):
             record(root,'failed-observation-'+thread,status)
-            request(BASE,'/api/v1/threads/'+thread+'/cancel',{},token)
             for run in status['runs'] or []:
                 if run['state']=='active':
                     request(BASE,'/api/v1/fleets/'+run['id']+'/cancel',{},token)
+            current=request(BASE,'/api/v1/threads/'+thread,token=token)
+            if current['state'] not in ['idle','waiting_budget']:
+                try:
+                    request(BASE,'/api/v1/threads/'+thread+'/cancel',{},token)
+                except urllib.error.HTTPError as error:
+                    if error.code!=409 or request(BASE,'/api/v1/threads/'+thread,token=token)['state'] not in ['idle','waiting_budget']:
+                        raise
             raise RuntimeError('fleet attempt failed; stop this observer and settle the coordinator before another run')
         if len([e for e in status['environments'] or [] if e['state']=='ready'])==2 and not overlap:
             observations=[]
@@ -422,8 +438,7 @@ def observe(root):
                 assert overlap or (root/'real-docker-overlap.json').exists(),'real concurrent worker observation missing'
                 final_review(root,data,status)
                 record(root,'terminal',dict(success=True,scope=data['scope']));return
-        if state=='idle' and status['runs'] and time.monotonic()-last_wake>45:
-            assert wakeups<8,'bounded coordinator follow-ups exhausted'
+        if state=='idle' and status['runs'] and time.monotonic()-last_wake>45 and (wakeups<7 or (wakeups==7 and all(i['state']=='integrated' for i in status['items'] or []))):
             request(BASE,'/api/v1/threads/'+thread+'/messages',dict(text='Please inspect fleet_status and continue the original task. If work is still running, report that; after integration, review the result, verify --complete and seal the fleet.'),token)
             wakeups+=1;last_wake=time.monotonic()
         time.sleep(2)
@@ -433,6 +448,7 @@ def observe(root):
 def final_review(root,data,status):
     env={**os.environ,'XDG_CONFIG_HOME':str(root/'cli')}
     def guest(script):
+        script=script.replace('/home/alice/project',data.get('repo','/home/alice/project'))
         return command([BIN/'hearth','ssh','closure/canonical','--',script],env=env).decode()
     result=guest('cd /home/alice/project && PYTHONDONTWRITEBYTECODE=1 python3 acceptance.py --complete && git status --porcelain && git log --format="%H %P" '+data['seed']+'..HEAD && git diff --name-only '+data['seed']+'..HEAD')
     private(root/'independent-final-verification.txt',result)
@@ -452,6 +468,7 @@ def final_review(root,data,status):
         rows=sql(data['database'],'SELECT coalesce(json_agg(t),\'[]\'::json) FROM '+table+' t')
         record(root,'export-'+table,json.loads(rows))
     observed=json.loads((root/'real-docker-overlap.json').read_text())
+    assert len(observed)==2 and {x['resource'] for x in observed}=={e['resource_id'] for e in status['environments']},'overlap must belong to this exact run'
     inventory=command([LAB/'tooling/docker/docker','--host=unix://'+str(LAB/'run/docker.sock'),
         'container','ls','--all','--no-trunc','--format','{{.ID}}']).decode().splitlines()
     assert all(x['container_id'] not in inventory for x in observed),'observed provider resource remains'
@@ -459,25 +476,31 @@ def final_review(root,data,status):
     record(root,'publication-chain',published)
 
 
-def retry_live(root,commit):
+def retry_live(root,commit,fresh=False):
     assert len(commit)==40 and all(c in '0123456789abcdef' for c in commit)
     provenance=json.loads((BIN/'provenance.json').read_text())
     assert provenance['commit']==commit
     assert hashlib.sha256((BIN/'hearth-control').read_bytes()).hexdigest()==provenance['control_sha256']
     data=json.loads((root/'identity.json').read_text());token=(root/'session-token').read_text()
     assert sql(data['database'],"SELECT count(*) FROM fleet_runs WHERE state='active'")=='0'
-    assert sql(data['database'],'SELECT count(*) FROM fleet_environments')=='0'
-    assert request(BASE,'/api/v1/threads/'+data['coordinator'],token=token)['state']=='idle'
+    assert sql(data['database'],"SELECT count(*) FROM fleet_environments WHERE NOT (joined AND state IN ('stopped','destroyed'))")=='0'
+    if fresh:
+        assert sql(data['database'],'SELECT (SELECT count(*) FROM threads)+(SELECT count(*) FROM fleet_runs)+(SELECT count(*) FROM machine_tasks)')=='0'
+    else:
+        assert request(BASE,'/api/v1/threads/'+data['coordinator'],token=token)['state'] in ['idle','waiting_budget']
+        prior=str(uuid.UUID(data['coordinator']))
+        assert sql(data['database'],"SELECT count(*) FROM threads WHERE id='"+prior+"' AND lease_owner IS NULL AND lease_expires_at IS NULL")=='1'
     env={**os.environ,'XDG_CONFIG_HOME':str(root/'cli')}
     head=command([BIN/'hearth','ssh','closure/canonical','--',
-        'git -C /home/alice/project rev-parse HEAD'],env=env).decode().strip()
+        'git -C '+data.get('repo','/home/alice/project')+' rev-parse HEAD'],env=env).decode().strip()
     assert head==data['seed']
-    record(root,'previous-live-'+data['coordinator'],data)
-    data['previous_coordinators']=data.get('previous_coordinators',[])+[data['coordinator']]
+    if not fresh:
+        record(root,'previous-live-'+data['coordinator'],data)
+        data['previous_coordinators']=data.get('previous_coordinators',[])+[data['coordinator']]
     data['source_commit']=commit
     thread=request(BASE,'/api/v1/teams/closure/machines/canonical/threads',dict(
-        title='Live composed fleet after verified fixes',message=(root/'coordinator-prompt.txt').read_text(),
-        mode='auto',workdir='/home/alice/project',model='live',token_budget=200000),token)
+        title='Live composed fleet after verified fixes',message=(root/data.get('prompt_file','coordinator-prompt.txt')).read_text().replace('/home/alice/project',data.get('repo','/home/alice/project')),
+        mode='auto',workdir=data.get('repo','/home/alice/project'),model='live',token_budget=200000),token)
     data['coordinator']=thread['id'];record(root,'identity',data)
     print(json.dumps(dict(coordinator=thread['id'],source_commit=commit,phase='fresh live coordinator started')),flush=True)
     observe(root)
@@ -492,12 +515,15 @@ if __name__ == '__main__':
         finish_setup(root, json.loads((root / 'identity.json').read_text()))
     elif len(sys.argv)==3 and sys.argv[1] in ['qualify','observe']:
         root=Path(sys.argv[2]);assert root.parent==Path('/var/lib') and root.name.startswith('hearth-closure-')
+        SQL_CONFIG=root/'control.toml'
         (qualify if sys.argv[1]=='qualify' else observe)(root)
     elif len(sys.argv)==3 and sys.argv[1]=='finish-control':
         root=Path(sys.argv[2]);assert root.parent==Path('/var/lib') and root.name.startswith('hearth-closure-')
+        SQL_CONFIG=root/'control.toml'
         finish_control(root,json.loads((root/'identity.json').read_text()))
-    elif len(sys.argv)==4 and sys.argv[1]=='retry-live':
+    elif len(sys.argv)==4 and sys.argv[1] in ['retry-live','fresh-live']:
         root=Path(sys.argv[2]);assert root.parent==Path('/var/lib') and root.name.startswith('hearth-closure-')
-        retry_live(root,sys.argv[3])
+        SQL_CONFIG=root/'control.toml'
+        retry_live(root,sys.argv[3],fresh=sys.argv[1]=='fresh-live')
     else:
         raise SystemExit('usage: qualify-live-fleet.py setup')
