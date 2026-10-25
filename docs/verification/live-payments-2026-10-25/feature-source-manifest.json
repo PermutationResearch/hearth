@@ -15,7 +15,7 @@
     "crates/hearth-control/src/main.rs": "a84de4b398d79884ef18a110fb0c11942c09f89d724f3024adc75b0cd4afb591",
     "crates/hearth-control/tests/console_wallet_provider.rs": "1cc0d1eea462f4fdbd18f9d203a0a8f870cb6d3b4ba4ab9f2518fa7e2cb2a429",
     "web/console/.env.example": "8d1563e4478e5955a887ca5624b9169bf7b106e7cb115a3cb1c461abded99ab2",
-    "web/console/e2e/privy-ui-qualification.mjs": "165671d92354604bb71cdd296baa9f9cd08c74bfa17fcb830600f922a7008936",
+    "web/console/e2e/privy-ui-qualification.mjs": "191ab344b57c5239db92376278bc4345f2c068042f3adb18d0d2b9ac1ded9642",
     "web/console/package-lock.json": "cc8f9bb2d75a5fd13d046e52e44e8f159605db468b4546a2cc4e449bc4df05e4",
     "web/console/package.json": "cdfe291bd176ee6d7bc2825547d2b36056ae1fd607f5cec692b3cb1366c626f7",
     "web/console/src/main.tsx": "e1ebb8d20d81bf1a1192f9db46a9488516496f3358fcd6a4e5b88cf15eb92918",

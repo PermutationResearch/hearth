@@ -56,9 +56,11 @@ async function qualify(browser) {
     window.recordPolicyViolation({ directive: event.effectiveDirective, blocked: event.blockedURI });
   }));
   let preference = { profile_id: 'hearth', revision: null };
+  let manualStage = 'loading-fixture';
   await page.route('**/api/v1/**', async route => {
     const url = new URL(route.request().url()), path = url.pathname;
     if (url.origin !== 'http://127.0.0.1:5199') return route.continue();
+    if (interactive && route.request().method() !== 'GET') return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: 'This manual wallet fixture cannot link ownership or execute purchases.' }) });
     if (path.endsWith('/events')) return route.fulfill({ contentType: 'text/event-stream', body: events.map(event => `event: event\ndata: ${JSON.stringify(event)}\n\n`).join('') });
     let body = [];
     if (path === '/api/v1/me') body = interactive ? { ...me, user: { ...me.user, id: 'wallet-qualification-viewer', name: 'Wallet qualification' } } : me;
@@ -86,14 +88,23 @@ async function qualify(browser) {
       document.body.append(banner);
     });
     const composer = page.getByRole('textbox', { name: 'Message', exact: true });
-    await expect(composer).toBeVisible();
-    if (!interactive) await composer.fill('Keep this draft while activating an embedded wallet');
-    if (interactive) await expect(page.getByRole('button', { name: 'Connect wallet', exact: true })).toBeDisabled();
+    if (!interactive) {
+      await expect(composer).toBeVisible();
+      await composer.fill('Keep this draft while activating an embedded wallet');
+    }
+    manualStage = 'checking-disabled-ownership-link';
+    if (interactive) {
+      await expect(page.getByRole('button', { name: 'Payments', exact: true })).toBeDisabled();
+      const blocked = await page.evaluate(async () => (await fetch('/api/v1/wallets/challenges', { method: 'POST' })).status);
+      expect(blocked, 'Ownership challenge must be refused before any signing handoff').toBe(403);
+    }
     await expect(page.getByRole('combobox', { name: 'Wallet source', exact: true })).toBeVisible();
     expect(authRequests, 'SDK must stay unloaded before activation').toEqual([]);
+    manualStage = 'activating-provider';
     await page.getByRole('combobox', { name: 'Wallet source', exact: true }).selectOption('embedded');
     await expect(page.getByRole('button', { name: 'Sign in to wallet', exact: true })).toBeVisible({ timeout: 60000 });
     if (!interactive) await expect(composer).toHaveValue('Keep this draft while activating an embedded wallet');
+    manualStage = 'opening-email-entry';
     await page.getByRole('button', { name: 'Sign in to wallet', exact: true }).click();
     const email = page.locator('input[type="email"]').first();
     await expect(email).toBeVisible({ timeout: 30000 });
@@ -105,6 +116,7 @@ async function qualify(browser) {
       return true;
     })).toBe(true);
     if (!interactive) expect(dispatched, 'No email/login/wallet request may be submitted').toEqual([]);
+    manualStage = 'checking-initialization';
     expect(failures).toEqual([]); expect(violations).toEqual([]);
     if (!interactive) {
       await page.screenshot({ path: `${out}/privy-email-entry.png`, fullPage: true });
@@ -112,7 +124,8 @@ async function qualify(browser) {
       console.log('PASS live Privy initialization/email-entry with exact Rust CSP; no login, wallet or payment actions submitted.');
     }
     if (interactive) {
-      console.log('Waiting for the user to sign in and create/select a wallet. Automation will not submit authentication, ownership or payment requests.');
+      manualStage = 'waiting-for-user-wallet';
+      console.log('Waiting for the user to sign in and create/select a wallet. Automation will not submit authentication or live ownership/payment requests.');
       await page.waitForFunction(() => {
         const select = document.querySelector('select[aria-label="Embedded account"]');
         return select && [...select.options].some(option => /^0x[0-9a-f]{40}$/i.test(option.value));
@@ -123,8 +136,8 @@ async function qualify(browser) {
     }
   } catch (error) {
     if (interactive) {
-      await writeFile(`${out}/manual-status.json`, JSON.stringify({ completed: false, note: 'Manual provider qualification did not finish; no authentication, ownership or payment request was submitted by automation.' }));
-      throw new Error('Manual wallet qualification did not finish. No automated authentication or payment was requested.');
+      await writeFile(`${out}/manual-status.json`, JSON.stringify({ completed: false, stage: manualStage, note: 'Manual provider qualification did not finish; no authentication or live ownership/payment request was submitted by automation.' }));
+      throw new Error(`Manual wallet qualification did not finish at ${manualStage}. No automated authentication or payment was requested.`);
     }
     await page.screenshot({ path: `${out}/failure.png`, fullPage: true });
     await writeFile(`${out}/failure.json`, JSON.stringify({ error: error.message, failures, violations, authRequests, dispatched, diagnostics }, null, 2));
