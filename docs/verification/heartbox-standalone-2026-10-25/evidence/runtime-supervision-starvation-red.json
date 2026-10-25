@@ -1,0 +1,7 @@
+{
+  "test": "real_http_front_door_runs_the_standalone_journey_and_preserves_artifacts",
+  "observed": "HTTP command did not settle; collect running; paused execution expire_active row lock blocks inline watchdog check; explicit owned group interruption",
+  "cargo_group": 67960,
+  "test_pid": 68863,
+  "database": "hearth_t_9c1926bfb3764c07a01e67c892725a8f"
+}

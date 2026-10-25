@@ -1,0 +1,143 @@
+{
+  "candidate": "/Users/cno/hearth-wt/heartbox-standalone",
+  "base_commit": "d5d6a58",
+  "source_sha256": {
+    "crates/hearth-cli/Cargo.toml": "ba22c86758c04df7d4abe66e83904a71e64cbe4f68ebe47b860d8c4a480bde88",
+    "crates/hearth-cli/src/heartbox.rs": "9d4369acc80a27d6b2ebb30240a140734916d2834386f42ffbf17ed619a545ef",
+    "crates/hearth-cli/src/heartbox/api.rs": "838882665ba6f86de971834787937d2bc35c79a59c0405e4e0ca7d573ac516ae",
+    "crates/hearth-cli/src/heartbox/artifact.rs": "87c3853e54dfee024135014be86f614ea28d3b87c9e7348df26581e99a816da9",
+    "crates/hearth-cli/src/heartbox/bundle.rs": "b7d935995fc6e24e4ee55e6e4de7120074afd168c5d582b6fcd0b04f2333274c",
+    "crates/hearth-cli/src/heartbox/mcp.rs": "7074658e66abbde17bad9a0aea1c0f9f4a5f4383603dae804a7b5f3bc57adccb",
+    "crates/hearth-cli/src/main.rs": "0f90141777064422edcfcd6146a2e86e76e8373ff3f8dc90f351fb706849f26e",
+    "crates/hearth-cli/tests/common/mod.rs": "3479696e509ed4c42d421ea4148fa52aeb8eb4b5b3dc08d4c8a7042049e5e7f8",
+    "crates/hearth-cli/tests/heartbox.rs": "76f4bde01f9eb775e8e2ac8cc6c18890f2b4f68a8f6aae4667e1f0dfdb3bc652",
+    "docs/operations/heartbox-tools-clients.md": "c27e2e05ad4fcd6d5624b5a9dd9ef222c53e730b5067f0a7c66c03047dc02dfc"
+  },
+  "binary": "/private/tmp/hearth-heartbox-target/debug/hearth",
+  "binary_sha256": "8ac1a9bdb0d5f70daad3f2501653ff85fb145af33bf374979f040b657e310ea1",
+  "checks": {
+    "public_cli_mcp_tests": {
+      "passed": 12,
+      "failed": 0,
+      "ignored": 0,
+      "log": "/private/tmp/heartbox-cli-tests-localrepo.log",
+      "build_seconds": 7.93,
+      "test_seconds": 3.12
+    },
+    "removed_help_guard": {
+      "tests_run": 1,
+      "expected_exit": 101,
+      "log": "/private/tmp/heartbox-cli-help-guard-red.log"
+    },
+    "restored_help_guard": {
+      "passed": 1,
+      "failed": 0,
+      "log": "/private/tmp/heartbox-cli-help-guard-green.log"
+    },
+    "strict_clippy": {
+      "status": "passed",
+      "scope": "hearth-cli --bin hearth --test heartbox",
+      "log": "/private/tmp/heartbox-cli-clippy-localrepo.log",
+      "seconds": 2.37
+    },
+    "rustfmt": "passed scoped files"
+  },
+  "initial_failure": {
+    "result": "10 passed; 1 failed with WouldBlock in the existing mock HTTP read_request fixture",
+    "raw_output": "original tool output and conversation transcript only; no separate raw failure log was saved",
+    "papercut": "/private/tmp/heartbox-cli-papercuts.md",
+    "correction": "approved one-line acceptedstream.set_nonblocking(false) fix in shared CLI test helper",
+    "subsequent_results": "11 passed after fixture correction; later 12 passed with local-repository MCP create"
+  },
+  "environment_warning": "rust-objcopy debug strip reported missing libLLVM.dylib; linking and tests completed; strictClippy passed",
+  "not_run": [
+    "real OIDC login",
+    "live Hearth service",
+    "real guest host lifecycle",
+    "Codex/ClaudeCode/Cursor client connection",
+    "deployment",
+    "hooks (parent coordinates)"
+  ],
+  "superseded_11_test_check": {
+    "passed": 11,
+    "failed": 0,
+    "ignored": 0,
+    "log": "/private/tmp/heartbox-cli-tests-final.log",
+    "note": "This log is a subsequent green 11-test run, not the original 10-pass/1-failure output."
+  },
+  "mcp_create_tool": {
+    "description": "Create from this MCP process's local repo committed HEAD, or an explicit complete seed_head/bundle_base64 pair. repo is never sent to the server. Supply one stable UUID per request; poll heartbox_status. Uncommitted files/config/hooks are not imported.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "seed_head"
+                ]
+              },
+              {
+                "required": [
+                  "bundle_base64"
+                ]
+              }
+            ]
+          },
+          "required": [
+            "repo"
+          ]
+        },
+        {
+          "not": {
+            "required": [
+              "repo"
+            ]
+          },
+          "required": [
+            "seed_head",
+            "bundle_base64"
+          ]
+        }
+      ],
+      "properties": {
+        "bundle_base64": {
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "seed_head": {
+          "type": "string"
+        },
+        "team": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "team"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_create"
+  },
+  "mcp_create_transport": "local repo path is exported by MCP process; HTTP receives only id/team/seed_head/bundle_base64; explicit pair retained; forms exclusive",
+  "crossprocess_frontdoors": {
+    "status": "passed software front-door integration",
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0,
+    "build_seconds": 58.95,
+    "test_seconds": 4.68,
+    "log": "/private/tmp/heartbox-standalone-design/frontdoor-journeys.log",
+    "receipt": "/private/tmp/heartbox-frontdoors-verification.json",
+    "native_proof": false
+  },
+  "papercut_file": "/private/tmp/heartbox-cli-papercuts.md"
+}

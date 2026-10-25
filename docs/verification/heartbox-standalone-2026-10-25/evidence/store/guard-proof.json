@@ -1,0 +1,15 @@
+[
+  {
+    "name": "historical-owner",
+    "red_exit": 101,
+    "restored_sha256": "b037becc47c7ce93c82290f391fa5ab1aaca4e000ceb009aa63b8dacd8dcd0e4"
+  },
+  {
+    "name": "sql-owner-identity",
+    "red_exit": 101,
+    "restored_sha256": "2a795961f7b57fd1221a2c60e39a01329a5cc5ee9e1781cc11296f30565a3334"
+  },
+  {
+    "restored_green_exit": 0
+  }
+]

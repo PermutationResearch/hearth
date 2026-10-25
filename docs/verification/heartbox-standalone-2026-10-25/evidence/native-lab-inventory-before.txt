@@ -1,0 +1,6 @@
+7.0.0-38-generic
+      Avail
+20181405696
+               total        used        free      shared  buff/cache   available
+Mem:            2196         243        1780          15         256        1952
+Swap:              0           0           0

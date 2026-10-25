@@ -1,0 +1,6 @@
+{
+  "read_exit": 0,
+  "stdout": "{\"path\": \"metadata/config\", \"content_base64\": \"cHJpdmF0ZS1naXQtY29uZmlnLW1hcmtlcg==\", \"bytes\": 25}\n",
+  "stderr": "",
+  "expected": "aliased .git metadata must be refused"
+}

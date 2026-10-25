@@ -1,0 +1,9 @@
+{
+  "original_sha256": "0f90141777064422edcfcd6146a2e86e76e8373ff3f8dc90f351fb706849f26e",
+  "mutated_sha256": "c8909f4a9fee53ab3bcdab141aa02d110876174bac671ca00bd036675fafdf67",
+  "restored_sha256": "0f90141777064422edcfcd6146a2e86e76e8373ff3f8dc90f351fb706849f26e",
+  "removed_guard_test_exit": 101,
+  "removed_guard_tests_run": 1,
+  "restored_guard_tests_run": 1,
+  "restored_guard_test_exit": 0
+}

@@ -1,0 +1,10 @@
+--- a/crates/hearth-cli/src/main.rs
++++ b/crates/hearth-cli/src/main.rs
+@@ -269,7 +269,6 @@
+     if args.is_empty()
+         || args
+             .iter()
+-            .take_while(|a| a.as_str() != "--")
+             .any(|a| a == "--help" || a == "-h")
+     {
+         out!("{HELP}");

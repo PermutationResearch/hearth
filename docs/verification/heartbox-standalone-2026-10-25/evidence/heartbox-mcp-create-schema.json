@@ -1,0 +1,62 @@
+{
+  "description": "Create from this MCP process's local repo committed HEAD, or an explicit complete seed_head/bundle_base64 pair. repo is never sent to the server. Supply one stable UUID per request; poll heartbox_status. Uncommitted files/config/hooks are not imported.",
+  "inputSchema": {
+    "additionalProperties": false,
+    "oneOf": [
+      {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "seed_head"
+              ]
+            },
+            {
+              "required": [
+                "bundle_base64"
+              ]
+            }
+          ]
+        },
+        "required": [
+          "repo"
+        ]
+      },
+      {
+        "not": {
+          "required": [
+            "repo"
+          ]
+        },
+        "required": [
+          "seed_head",
+          "bundle_base64"
+        ]
+      }
+    ],
+    "properties": {
+      "bundle_base64": {
+        "type": "string"
+      },
+      "id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "repo": {
+        "type": "string"
+      },
+      "seed_head": {
+        "type": "string"
+      },
+      "team": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "team"
+    ],
+    "type": "object"
+  },
+  "name": "heartbox_create"
+}

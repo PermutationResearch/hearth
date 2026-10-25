@@ -43,6 +43,7 @@ pub struct Control<R: HostRpc> {
     pub(crate) wallet_proof: Option<crate::wallets::ProofVerifier>,
     pub(crate) pact: Option<crate::pact::Gateway>,
     pub(crate) payments: Option<crate::commerce::PaymentsConfig>,
+    heartboxes: Option<Arc<crate::heartbox::Heartboxes>>,
     rpc: Arc<R>,
     ssh_ca: Option<SshCa>,
     activity: Arc<Activity>,
@@ -437,6 +438,7 @@ impl<R: HostRpc> Control<R> {
             pool,
             wallet_proof: None,
             payments: None,
+            heartboxes: None,
             pact: None,
             rpc: Arc::new(rpc),
             ssh_ca: None,
@@ -453,6 +455,19 @@ impl<R: HostRpc> Control<R> {
     pub fn with_pact(mut self, gateway: Option<crate::pact::Gateway>) -> Self {
         self.pact = gateway;
         self
+    }
+
+    /// Compose standalone tools without requiring fleet configuration.
+    pub fn with_heartboxes(mut self, settings: Option<crate::heartbox::Settings>) -> Result<Self> {
+        self.heartboxes = settings
+            .map(|settings| {
+                crate::heartbox::Heartboxes::new(self.pool.clone(), settings).map(Arc::new)
+            })
+            .transpose()?;
+        Ok(self)
+    }
+    pub fn heartboxes(&self) -> Option<&Arc<crate::heartbox::Heartboxes>> {
+        self.heartboxes.as_ref()
     }
 
     /// Configure the operator-owned payment helper and service catalog.

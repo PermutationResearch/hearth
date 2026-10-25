@@ -1,0 +1,22 @@
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 47.06s
+     Running tests/heartbox_store.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_store-a71bc5d6cbf28527)
+
+running 1 test
+test stable_create_identity_is_owner_bound_and_never_reserves_again ... FAILED
+
+failures:
+
+---- stable_create_identity_is_owner_bound_and_never_reserves_again stdout ----
+
+thread 'stable_create_identity_is_owner_bound_and_never_reserves_again' (10617473) panicked at crates/hearth-control/tests/heartbox_store.rs:189:5:
+foreign historical inspection must be refused
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    stable_create_identity_is_owner_bound_and_never_reserves_again
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.74s
+
+error: test failed, to rerun pass `-p hearth-control --test heartbox_store`

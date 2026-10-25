@@ -1,0 +1,22 @@
+{
+  "check": "bash scripts/check-before-commit.sh",
+  "exit": 1,
+  "source": "original tool output retained in conversation",
+  "failures": [
+    {
+      "hook": "gitleaks",
+      "finding": {
+        "RuleID": "generic-api-key",
+        "File": "docs/verification/heartbox-standalone-2026-10-25/evidence/heartbox-cli-verification.json",
+        "StartLine": 7
+      },
+      "classification": "non-secret SHA-256 file digest under source_sha256",
+      "resolution": "byte-identical report renamed heartbox-cli-verification-manifest.json to use the existing purpose-specific SHA-256 evidence-manifest rule; configuration unchanged"
+    },
+    {
+      "hook": "rustfmt",
+      "file": "crates/hearth-control/src/service/heartbox.rs",
+      "resolution": "formatted only the new cleanup-authority helper; no semantic change"
+    }
+  ]
+}

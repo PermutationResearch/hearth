@@ -153,12 +153,41 @@ impl Harness {
         wallet_proof: Option<hearth_control::wallets::ProofVerifier>,
         payments: Option<hearth_control::commerce::PaymentsConfig>,
     ) -> Harness {
+        Self::assemble_with_heartboxes(db, console, enroll, make, wallet_proof, payments, None)
+            .await
+    }
+
+    /// Standalone runtime is configured before sharing; caller attaches its qualified host.
+    pub async fn with_heartboxes(settings: hearth_control::heartbox::Settings) -> Harness {
+        Self::assemble_with_heartboxes(
+            TestDb::new().await,
+            Console::Embedded,
+            true,
+            |pool, _| Threads::new(pool, Models::default(), std::time::Duration::from_secs(30)),
+            None,
+            None,
+            Some(settings),
+        )
+        .await
+    }
+
+    async fn assemble_with_heartboxes(
+        db: TestDb,
+        console: Console,
+        enroll: bool,
+        make: impl FnOnce(deadpool_postgres::Pool, &std::path::Path) -> Threads,
+        wallet_proof: Option<hearth_control::wallets::ProofVerifier>,
+        payments: Option<hearth_control::commerce::PaymentsConfig>,
+        heartbox: Option<hearth_control::heartbox::Settings>,
+    ) -> Harness {
         let keys = TempDir::new();
         let ca = hearth_control::sshca::SshCa::ensure(&keys.0.join("user_ca")).unwrap();
         let control = Control::new(db.pool.clone(), FakeRpc::new())
             .with_ssh_ca(ca)
             .with_wallet_proof(wallet_proof)
-            .with_payments(payments);
+            .with_payments(payments)
+            .with_heartboxes(heartbox)
+            .unwrap();
         if enroll {
             control
                 .enroll_host(

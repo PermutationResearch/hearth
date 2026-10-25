@@ -7,6 +7,7 @@ mod output;
 mod attach;
 mod evals;
 mod fleet;
+mod heartbox;
 mod login;
 mod providers;
 mod routines;
@@ -99,6 +100,22 @@ TASKS (a machine's task graph; a task is ready when nothing it waits on is open)
   task start <team>/<machine> <id> [--mode ask|auto] [--message TEXT] [--attach]
                                         start a thread that holds the task from its first
                                         moment; prints the thread id
+
+HEARTBOXES (standalone disposable workspaces; operator-prepared clean images)
+  heartbox create <team> --repo PATH [--id UUID] [--json]
+  heartbox list [--json]
+  heartbox exec <id> [--id UUID] [--timeout SECONDS] -- <argv...>
+  heartbox status <id> [--command UUID] [--json]
+  heartbox cancel <id> <operation>
+  heartbox output <id> <operation> [--stream stdout|stderr] [--offset 0] [--limit 65536]
+  heartbox read <id> <relative-path> [--id UUID]
+  heartbox write <id> <relative-path> --file LOCAL_PATH [--id UUID]
+  heartbox diff|collect <id> [--id UUID]
+  heartbox artifact <id> <artifact> --output NEW_PATH
+  heartbox destroy <id> [--discard-uncollected-changes]
+  heartbox mcp                         compact JSONL stdio tools using this login
+                                        effects print IDs before waiting; --wait-secs N
+                                        bounds the client wait, not server work
 
 FLEETS (disposable workers; Hearth verifies and merges proposals sequentially)
   fleet list <thread-uuid> [--json]
@@ -249,7 +266,12 @@ pub(crate) fn machine_ref(value: &str) -> Result<(String, String)> {
 }
 
 async fn run(mut args: Vec<String>) -> Result<()> {
-    if args.is_empty() || args.iter().any(|a| a == "--help" || a == "-h") {
+    if args.is_empty()
+        || args
+            .iter()
+            .take_while(|a| a.as_str() != "--")
+            .any(|a| a == "--help" || a == "-h")
+    {
         out!("{HELP}");
         return Ok(());
     }
@@ -322,6 +344,7 @@ async fn run(mut args: Vec<String>) -> Result<()> {
         "routine" => routines::routine(args).await,
         "task" => tasks::task(args).await,
         "fleet" => fleet::fleet(args).await,
+        "heartbox" => heartbox::run(args).await,
         "teammate" => teammates::teammate(args).await,
         "eval" => evals::eval(args).await,
         "inbox" => inbox(args).await,

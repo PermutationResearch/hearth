@@ -1,0 +1,4 @@
+69756|hearth_t_9c1926bfb3764c07a01e67c892725a8f|idle in transaction|00:02:11.088888|Client|ClientRead|{}|SELECT * FROM heartbox_sessions WHERE id=$1 FOR UPDATE
+69758|hearth_t_9c1926bfb3764c07a01e67c892725a8f|active|00:02:11.088859|Lock|transactionid|{69756}|SELECT * FROM heartbox_sessions WHERE id=$1 FOR UPDATE
+69764|hearth_t_9c1926bfb3764c07a01e67c892725a8f|active|00:02:11.0745|Lock|tuple|{69758}|SELECT * FROM heartbox_sessions WHERE id=$1 FOR UPDATE
+72075|postgres|active|00:00:00.002851|||{}|SELECT pid,datname,state,clock_timestamp()-xact_start,wait_event_type,wait_event,pg_blocking_pids(pid),left(query,140) FROM pg_stat_activity

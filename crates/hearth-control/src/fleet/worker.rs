@@ -24,6 +24,15 @@ use tokio::{sync::watch, time::Instant};
 use uuid::Uuid;
 #[path = "worker_scripts.rs"]
 mod scripts;
+/// Configuration-free Git environment shared by standalone artifact inspection.
+pub(crate) fn workspace_environment() -> &'static str {
+    scripts::ENV
+}
+/// A private Git metadata view never executes repository configuration programs.
+pub(crate) fn workspace_view() -> &'static str {
+    scripts::VIEW
+}
+
 /// Transfer uses 1 MiB chunks, below canonical SSH's 4 MiB output bound.
 pub const MAX_BUNDLE_BYTES: usize = 64 * 1024 * 1024;
 const CHUNK: usize = 1024 * 1024;

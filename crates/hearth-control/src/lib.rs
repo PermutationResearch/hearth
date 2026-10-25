@@ -38,6 +38,7 @@ pub mod gateway_accounting;
 pub mod gateway_grants;
 pub mod gateway_meter;
 pub mod gateway_proxy;
+pub mod heartbox;
 pub mod hostrpc;
 pub mod http;
 pub mod instances;

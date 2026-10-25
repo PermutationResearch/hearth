@@ -1,0 +1,8 @@
+CMD sudo zpool list -H -o name,guid,health
+EXIT 0
+CMD sudo zfs list -H -o name,guid,mountpoint
+EXIT 0
+CMD sudo ip netns list
+EXIT 0
+CMD sudo systemctl list-units --all --plain --no-legend *hearth*
+EXIT 0

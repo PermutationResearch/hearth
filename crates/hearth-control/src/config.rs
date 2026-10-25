@@ -39,6 +39,9 @@ use crate::{Error, Result};
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    /// Optional standalone tools; fixed clean image and resource limits.
+    #[serde(default)]
+    pub heartbox: Option<crate::heartbox::Settings>,
     /// Optional disposable execution; project bindings belong to the installation.
     #[serde(default)]
     pub fleet: Option<crate::fleet::runtime::FleetConfig>,

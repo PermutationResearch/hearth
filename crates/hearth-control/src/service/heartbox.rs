@@ -1,4 +1,4 @@
-//! Native fleet machines retain the same authorization and host control boundary.
+//! Fleet and standalone Heartboxes share native authorization and host control.
 use super::{Control, NewMachine, Target, host_machine_name};
 use crate::{
     Error, Result,
@@ -19,23 +19,38 @@ impl<R: HostRpc> Control<R> {
     /// A fixed native identity is admitted in PostgreSQL before remote creation.
     pub(crate) async fn create_heartbox(&self, request: HeartboxCreate) -> Result<Machine> {
         request.config.validate()?;
-        self.require_heartbox_current(request.id).await?;
-        self.heartbox_binding(request.user, &request.team, request.id)
-            .await?;
-        let state: String = self
-            .pool
-            .get()
-            .await?
-            .query_one(
-                "SELECT state FROM fleet_environments WHERE attempt_id=$1",
-                &[&request.id],
-            )
-            .await?
-            .get(0);
-        if state != "creating" {
-            return Err(Error::Conflict(
-                "Heartbox create requires a recorded creation intent".into(),
-            ));
+        let standalone = crate::heartbox::HeartboxStore::new(self.pool.clone());
+        if let Some(session) = standalone.session_binding(request.id).await? {
+            self.heartbox_binding(request.user, &request.team, request.id)
+                .await?;
+            standalone
+                .require_current(session.id, session.epoch)
+                .await?;
+            if session.state != "initializing"
+                || session.active_command != Some(session.id)
+                || serde_json::to_value(session.native())? != serde_json::to_value(&request.config)?
+            {
+                return Err(Error::Conflict("standalone Heartbox creation requires its exact initialization intent and image/resources".into()));
+            }
+        } else {
+            self.require_heartbox_current(request.id).await?;
+            self.heartbox_binding(request.user, &request.team, request.id)
+                .await?;
+            let state: String = self
+                .pool
+                .get()
+                .await?
+                .query_one(
+                    "SELECT state FROM fleet_environments WHERE attempt_id=$1",
+                    &[&request.id],
+                )
+                .await?
+                .get(0);
+            if state != "creating" {
+                return Err(Error::Conflict(
+                    "Heartbox create requires a recorded creation intent".into(),
+                ));
+            }
         }
         let who = Principal::User {
             id: request.user,
@@ -93,6 +108,18 @@ impl<R: HostRpc> Control<R> {
     }
 
     pub(crate) async fn heartbox_binding(&self, user: Uuid, team: &str, id: Uuid) -> Result<()> {
+        if let Some(session) = crate::heartbox::HeartboxStore::new(self.pool.clone())
+            .session_binding(id)
+            .await?
+        {
+            if session.owner_id != user || session.team != team || session.resource_id != id {
+                return Err(Error::Denied(
+                    "standalone Heartbox is owned by another initiating person".into(),
+                ));
+            }
+            return Ok(());
+        }
+
         let bound: bool = self.pool.get().await?.query_one(
             "SELECT EXISTS(SELECT 1 FROM fleet_environments e JOIN fleet_attempts a ON a.id=e.attempt_id JOIN fleet_items i ON i.id=a.item_id JOIN fleet_runs r ON r.id=i.run_id JOIN teams t ON t.id=r.team_id WHERE a.id=$1 AND r.started_by=$2 AND t.slug=$3 AND e.backend='heartbox' AND e.ownership_name=$4 AND (e.resource_id IS NULL OR e.resource_id=$1::text))",
             &[&id,&user,&team,&heartbox_name(id)],
@@ -107,6 +134,13 @@ impl<R: HostRpc> Control<R> {
 
     /// Gate every delete entry point, including the ordinary machine API.
     pub(super) async fn require_heartbox_delete(&self, id: Uuid) -> Result<bool> {
+        if crate::heartbox::HeartboxStore::new(self.pool.clone())
+            .deletion_allowed(id)
+            .await?
+        {
+            return Ok(true);
+        }
+
         let row = self.pool.get().await?.query_opt(
             "SELECT e.state,e.joined,(a.receipt IS NOT NULL OR EXISTS(SELECT 1 FROM fleet_diagnostic_retention d WHERE d.attempt_id=a.id AND d.epoch=a.epoch AND d.resource_id=e.resource_id AND d.delete_after<=clock_timestamp() AND d.receipt IS NOT NULL)) FROM fleet_environments e JOIN fleet_attempts a ON a.id=e.attempt_id WHERE e.backend='heartbox' AND e.attempt_id=$1",
             &[&id],
@@ -202,12 +236,13 @@ impl<R: HostRpc> Control<R> {
             .await?
             .ok_or_else(|| Error::NotFound(format!("no native Heartbox {id}")))?;
         // Stopping admitted work uses historical ownership after revocation.
+        let authority = self.heartbox_cleanup_authority(id).await?;
         self.stop_admitted_machine(
             &Principal::System,
             &machine,
             &host,
             target,
-            json!({"heartbox_attempt":id,"initiating_user":user,"authority":"owned-fleet-cleanup"}),
+            json!({"heartbox_attempt":id,"initiating_user":user,"authority":authority}),
         )
         .await
     }
@@ -219,14 +254,29 @@ impl<R: HostRpc> Control<R> {
             // completed reply may finish this existing delete intent.
             return Ok(());
         };
+        let authority = self.heartbox_cleanup_authority(id).await?;
         self.delete_admitted_machine(
             &Principal::System,
             &machine,
             &host,
             target,
-            json!({"name":machine.name,"heartbox_attempt":id,"initiating_user":user,"authority":"owned-fleet-cleanup"}),
+            json!({"name":machine.name,"heartbox_attempt":id,"initiating_user":user,"authority":authority}),
         )
         .await
+    }
+
+    async fn heartbox_cleanup_authority(&self, id: Uuid) -> Result<&'static str> {
+        Ok(
+            if crate::heartbox::HeartboxStore::new(self.pool.clone())
+                .session_binding(id)
+                .await?
+                .is_some()
+            {
+                "owned-heartbox-cleanup"
+            } else {
+                "owned-fleet-cleanup"
+            },
+        )
     }
 
     /// Resolve only a previously checked historical binding, without current
@@ -266,6 +316,14 @@ impl<R: HostRpc> Control<R> {
     /// Release the lookup connection before FleetStore checks current authority;
     /// callers enter here before taking a machine lock or activity ticket.
     pub(super) async fn require_heartbox_machine_current(&self, id: Uuid) -> Result<()> {
+        let standalone = crate::heartbox::HeartboxStore::new(self.pool.clone());
+        if let Some(session) = standalone.session_binding(id).await? {
+            return standalone
+                .require_current(id, session.epoch)
+                .await
+                .map(|_| ());
+        }
+
         let epoch = {
             let client = self.pool.get().await?;
             client
@@ -283,6 +341,14 @@ impl<R: HostRpc> Control<R> {
     }
 
     pub(crate) async fn require_heartbox_current(&self, id: Uuid) -> Result<()> {
+        let standalone = crate::heartbox::HeartboxStore::new(self.pool.clone());
+        if let Some(session) = standalone.session_binding(id).await? {
+            return standalone
+                .require_current(id, session.epoch)
+                .await
+                .map(|_| ());
+        }
+
         let epoch: i64 = self
             .pool
             .get()

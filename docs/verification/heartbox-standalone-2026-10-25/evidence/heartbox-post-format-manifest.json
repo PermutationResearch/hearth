@@ -1,0 +1,60 @@
+{
+  "recorded_at": "2026-10-25T20:21:08.716499+00:00",
+  "candidate": "/Users/cno/hearth-wt/heartbox-standalone",
+  "reason": "Parent applied rustfmt-only output to service/heartbox.rs; rebuild once so delivered Control executable matches formatted final source.",
+  "build": {
+    "status": "passed",
+    "command": "cargo build -p hearth-control --bin hearth-control --offline --locked -j 1",
+    "seconds": 39.87,
+    "exit_code": 0,
+    "disk_reserve_stop": false,
+    "log": "/private/tmp/heartbox-standalone-design/heartbox-control-build-post-format.log"
+  },
+  "behavior_tests": {
+    "repeated": false,
+    "reason": "format-only change; existing final51-case result remains the behavior evidence",
+    "prior_receipt": "/private/tmp/heartbox-standalone-design/validation-receipt.json",
+    "log": "/private/tmp/heartbox-standalone-design/heartbox-final-tests.log",
+    "passed": 51,
+    "failed": 0,
+    "ignored": 0
+  },
+  "changed_source_hashes_since_prior_receipt": {
+    "crates/hearth-control/src/service/heartbox.rs": {
+      "before": "c10aca9646d9e599f3468f7f79dbf061d15acaf12b86dfe9f2157409052b2d65",
+      "after": "96d10e6c24bd3ee9cb6d2d0952f6842a0e278b081dc400ad8c52e0e30cae9dd2"
+    }
+  },
+  "sources": {
+    "crates/hearth-control/src/config.rs": "ae5d82e1adbfa9217410d3ee944768bc0ff808be4d14ea92760567dd7d711c0e",
+    "crates/hearth-control/src/heartbox/http.rs": "ceba5f281f860d91c794bc3aa73684172abf561cc3b98d123ced2d5a64c8106f",
+    "crates/hearth-control/src/heartbox/mod.rs": "aedc4d4906ba4266b54b81f3491ed06e8cc769c33edd389ab184b701d082e087",
+    "crates/hearth-control/src/heartbox/runtime.rs": "4e7991353418f36c279e21d7619ba91df730fba05d46978928d4d09b11c486d1",
+    "crates/hearth-control/src/heartbox/scripts.rs": "3a1bb64119769a6bc7bf36d298b15bffcd86208a685583217c2829588f562ab3",
+    "crates/hearth-control/src/heartbox/store.rs": "b5692f01eee4b4886c53546bbdd28d63f27ea095aec08a1f24a1ef0547b1761b",
+    "crates/hearth-control/src/heartbox/types.rs": "db121f61eccbe04f3c1bcbda5aa5697198a76e28b4e3999058cc7940540f0a9b",
+    "crates/hearth-control/src/main.rs": "413bb267050b0ce0053f8e73cdc3ed0cff302853e613c0eab94ba0fbf9a64c7d",
+    "crates/hearth-control/src/service/heartbox.rs": "96d10e6c24bd3ee9cb6d2d0952f6842a0e278b081dc400ad8c52e0e30cae9dd2",
+    "crates/hearth-control/src/terminal.rs": "0889783c2ec0aeb5b7930790940077b703147e7348e2e20f3da624a058eee7a4",
+    "crates/hearth-control/tests/common/harness.rs": "0bdf684b289774c9038ce045a84cef5cff67f1801da85133dec04022e611ddfc",
+    "crates/hearth-control/tests/fixtures/heartbox_frontdoors.rs": "c989dfd1c8ccc8b2675582972c208979817564c47ca885cacc7862743472ebde",
+    "crates/hearth-control/tests/fixtures/heartbox_guest.rs": "ee5a9d1dfcd0149b6967c302761d6571d222b90bc0a6a3ef18317540b55257fd",
+    "crates/hearth-control/tests/fixtures/heartbox_runtime_supervision.rs": "9ba2e234e1720593fadb4775b5be59532b5f1b80d040f6909595eecfd9ec4bca",
+    "crates/hearth-control/tests/heartbox_runtime.rs": "55f3ffb331cf2551a9e403a07e68a69ae8e42e824313ba0ce74534a2d2d6deca"
+  },
+  "binaries": {
+    "/private/tmp/hearth-heartbox-target/debug/hearth-control": {
+      "sha256": "53861229a33c1293fdc79fcb1b298e330536b652e0d2c67df90eed98ec050cad",
+      "bytes": 100149904
+    },
+    "/private/tmp/hearth-heartbox-target/debug/hearth": {
+      "sha256": "8ac1a9bdb0d5f70daad3f2501653ff85fb145af33bf374979f040b657e310ea1",
+      "bytes": 19826984
+    }
+  },
+  "resources": {
+    "postgres": "stopped; not restarted",
+    "native_lab": "Stopped; not restarted",
+    "server_startup_or_deployment": "none"
+  }
+}

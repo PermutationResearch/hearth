@@ -1,0 +1,15 @@
+{
+  "case": "collection",
+  "source": "/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control/src/heartbox/runtime.rs",
+  "original_sha256": "4e7991353418f36c279e21d7619ba91df730fba05d46978928d4d09b11c486d1",
+  "mutated_sha256": "47ac3195ac2f06269e51785dcf9f7d8b3df1ecdad379e14e718c57bb099a063c",
+  "attempts": [
+    {
+      "number": 1,
+      "exit": 101,
+      "log": "/private/tmp/heartbox-standalone-design/proof-collection-red-1.log"
+    }
+  ],
+  "restored_sha256": "4e7991353418f36c279e21d7619ba91df730fba05d46978928d4d09b11c486d1",
+  "restored_exactly": true
+}

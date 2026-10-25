@@ -1,0 +1,15 @@
+{
+  "case": "deadline",
+  "source": "/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control/src/heartbox/http.rs",
+  "original_sha256": "ceba5f281f860d91c794bc3aa73684172abf561cc3b98d123ced2d5a64c8106f",
+  "mutated_sha256": "90074d31614876170978187b747d66cd3750dec3524e41b1f4af5ccc8ada3805",
+  "attempts": [
+    {
+      "number": 1,
+      "exit": 101,
+      "log": "/private/tmp/heartbox-standalone-design/proof-deadline-red-1.log"
+    }
+  ],
+  "restored_sha256": "ceba5f281f860d91c794bc3aa73684172abf561cc3b98d123ced2d5a64c8106f",
+  "restored_exactly": true
+}

@@ -41,6 +41,14 @@ pub struct Pty {
 impl Pty {
     /// A new pseudo-terminal of `cols` x `rows`; returns it and its slave.
     pub fn open(cols: u16, rows: u16) -> io::Result<(Pty, OwnedFd)> {
+        #[cfg(target_os = "macos")]
+        let master = {
+            // Apple's posix_openpt rejects O_CLOEXEC; set it before cloning the fd.
+            let master = rustix::pty::openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY)?;
+            rustix::io::fcntl_setfd(&master, rustix::io::FdFlags::CLOEXEC)?;
+            master
+        };
+        #[cfg(not(target_os = "macos"))]
         let master =
             rustix::pty::openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY | OpenptFlags::CLOEXEC)?;
         rustix::pty::grantpt(&master)?;

@@ -594,6 +594,7 @@ async fn serve(config: &Config) -> Result<()> {
     .with_usage_interval(std::time::Duration::from_secs(
         config.usage_sample_secs.max(5),
     ));
+    let control = control.with_heartboxes(config.heartbox.clone())?;
     let models = hearth_control::models::Models::from_config(
         &config.models,
         config.default_model.as_deref(),
@@ -657,6 +658,10 @@ async fn serve(config: &Config) -> Result<()> {
     if let Some(runtime) = &fleet_runtime {
         let native: Arc<dyn hearth_control::fleet::heartbox::HeartboxHost> = app.clone();
         runtime.client.attach(Arc::downgrade(&native))?;
+    }
+    if let Some(runtime) = app.control.heartboxes() {
+        let native: Arc<dyn hearth_control::fleet::heartbox::HeartboxHost> = app.clone();
+        runtime.attach(Arc::downgrade(&native))?;
     }
     let access: Arc<dyn hearth_control::threads::MachineAccess> = app.clone();
     app.threads.attach(Arc::downgrade(&access));
@@ -879,6 +884,8 @@ async fn serve(config: &Config) -> Result<()> {
         )?),
         None => None,
     }));
+    let heartboxes = app.control.heartboxes().cloned();
+    let shutdown_heartboxes = heartboxes.clone();
     let shutdown_fleet = fleet_supervisor.clone();
     let loop_aborters: Vec<_> = loops.iter().map(|task| task.abort_handle()).collect();
     // On SIGTERM or Ctrl-C: start nothing new, hand this instance's runs to
@@ -888,6 +895,9 @@ async fn serve(config: &Config) -> Result<()> {
     let threads = app.threads.clone();
     let shutdown = async move {
         shutdown_signal().await;
+        if let Some(runtime) = &shutdown_heartboxes {
+            runtime.request_stop();
+        }
         for task in &loop_aborters {
             task.abort();
         }
@@ -909,6 +919,11 @@ async fn serve(config: &Config) -> Result<()> {
             Ok(())
         }
     };
+    if let Some(runtime) = heartboxes
+        && let Err(error) = runtime.shutdown().await
+    {
+        eprintln!("hearth-control: Heartbox shutdown: {error}");
+    }
     // Also join if the HTTP server exits before the signal future completes.
     if let Some(supervisor) = fleet_supervisor.lock().await.take() {
         if let Err(error) = supervisor.shutdown().await {

@@ -1,0 +1,10 @@
+AVAILABLE_POOLS
+no pools available to import
+KNOWN_HOST_ROOTS
+absent /var/lib/hearth
+absent /var/lib/hearth-abx01a16
+absent /opt/hearth
+absent /usr/local/bin/hearth-host
+absent /usr/bin/hearth-host
+SERVICE_FILES
+hearth.slice static -

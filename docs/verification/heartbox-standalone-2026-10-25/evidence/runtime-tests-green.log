@@ -1,0 +1,4 @@
+COMMAND: cargo test -p hearth-control --test heartbox_runtime --offline --locked -j 1 -- --test-threads=1 --nocapture
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+
+OWNED BUILD INTERRUPTED: disk reserve or explicit whole-process timeout

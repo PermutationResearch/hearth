@@ -199,3 +199,8 @@ smoke are not a combined fleet qualification.
 Record the exact source/image hashes, host platform, admitted identity, commands,
 failed attempts and cleanup observations in the verification record. Until that
 evidence exists, do not describe Heartbox as deployed or fully qualified.
+
+
+## Standalone assistant access
+
+For the independent HTTP, CLI and stdio MCP workflow, see [Standalone Heartbox tools](heartbox-tools.md). It does not require a fleet or coordinator conversation. Enable only after its recorded qualification gates and normal rollout checks.

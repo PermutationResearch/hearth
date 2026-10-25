@@ -1,0 +1,12 @@
+COMMAND: cargo test -p hearth-control --test heartbox_runtime --offline --locked -j 1 supervision::execution_completes_while_supervision_waits_for_its_admission_transaction -- --test-threads=1 --nocapture
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 49.36s
+     Running tests/heartbox_runtime.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73)
+
+running 1 test
+test supervision::execution_completes_while_supervision_waits_for_its_admission_transaction ... 
+thread 'supervision::execution_completes_while_supervision_waits_for_its_admission_transaction' (10720963) panicked at crates/hearth-control/tests/fixtures/heartbox_runtime_supervision.rs:45:14:
+called `Result::unwrap()` on an `Err` value: Elapsed(())
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+OWNED BUILD INTERRUPTED: disk reserve or explicit whole-process timeout

@@ -1,0 +1,40 @@
+COMMAND: cargo test -p hearth-control --test heartbox_runtime --offline --locked -j 1 guest:: -- --test-threads=1 --nocapture
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 55.50s
+     Running tests/heartbox_runtime.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73)
+
+running 5 tests
+test guest::corrupt_seed_is_refused_before_the_workspace_is_created ... ok
+test guest::guest_file_operations_cannot_reach_git_metadata_through_an_internal_alias ... 
+thread 'guest::guest_file_operations_cannot_reach_git_metadata_through_an_internal_alias' (10705023) panicked at crates/hearth-control/tests/fixtures/heartbox_guest.rs:273:9:
+read must refuse aliased .git metadata
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test guest::guest_file_operations_refuse_symlink_escape_without_touching_the_target ... ok
+test guest::guest_helpers_ignore_workspace_python_modules_for_read_and_collection ... 
+thread 'guest::guest_helpers_ignore_workspace_python_modules_for_read_and_collection' (10705365) panicked at crates/hearth-control/tests/fixtures/heartbox_guest.rs:290:5:
+trusted helpers must ignore cwd modules: read=Traceback (most recent call last):
+  File "<string>", line 2, in <module>
+    import base64, json, os, pathlib, stat, sys
+  File "/private/var/folders/bc/_hmrgqjs4xdbn66pr415v39c0000gn/T/hearth-control-test-76423-3/guest/workspace/json.py", line 2, in <module>
+    raise RuntimeError('workspace module executed')
+RuntimeError: workspace module executed
+ collect=Traceback (most recent call last):
+  File "<string>", line 2, in <module>
+    import base64, hashlib, io, json, os, pathlib, stat, sys, tarfile
+  File "/private/var/folders/bc/_hmrgqjs4xdbn66pr415v39c0000gn/T/hearth-control-test-76423-3/guest/workspace/json.py", line 2, in <module>
+    raise RuntimeError('workspace module executed')
+RuntimeError: workspace module executed
+
+FAILED
+test guest::guest_seed_files_diff_and_archive_round_trip_actual_binary_bytes ... ok
+
+failures:
+
+failures:
+    guest::guest_file_operations_cannot_reach_git_metadata_through_an_internal_alias
+    guest::guest_helpers_ignore_workspace_python_modules_for_read_and_collection
+
+test result: FAILED. 3 passed; 2 failed; 0 ignored; 0 measured; 16 filtered out; finished in 1.65s
+
+error: test failed, to rerun pass `-p hearth-control --test heartbox_runtime`

@@ -1,0 +1,10 @@
+COMMAND: cargo test -p hearth-control --test heartbox_runtime --offline --locked -j 1 heartbox_http_refuses_anonymous_foreign_owner_and_cookie_csrf_requests -- --exact --nocapture
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 53.70s
+     Running tests/heartbox_runtime.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73)
+
+running 1 test
+test heartbox_http_refuses_anonymous_foreign_owner_and_cookie_csrf_requests ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 17 filtered out; finished in 1.38s
+

@@ -1,0 +1,25 @@
+{
+  "case": "join",
+  "source": "/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control/src/heartbox/runtime.rs",
+  "original_sha256": "4e7991353418f36c279e21d7619ba91df730fba05d46978928d4d09b11c486d1",
+  "mutated_sha256": "ceb36dff24ece07f425be3bfa922174a729da2df8026e0b5a67efcd7f1197cdf",
+  "attempts": [
+    {
+      "number": 1,
+      "exit": 0,
+      "log": "/private/tmp/heartbox-standalone-design/proof-join-red-1.log"
+    },
+    {
+      "number": 2,
+      "exit": 0,
+      "log": "/private/tmp/heartbox-standalone-design/proof-join-red-2.log"
+    },
+    {
+      "number": 3,
+      "exit": 0,
+      "log": "/private/tmp/heartbox-standalone-design/proof-join-red-3.log"
+    }
+  ],
+  "restored_sha256": "4e7991353418f36c279e21d7619ba91df730fba05d46978928d4d09b11c486d1",
+  "restored_exactly": true
+}

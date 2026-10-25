@@ -1106,6 +1106,7 @@ dependencies = [
 name = "hearth-cli"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "futures-util",
  "jiff",
  "reqwest",
@@ -1118,6 +1119,7 @@ dependencies = [
  "tokio-rustls",
  "tokio-tungstenite 0.30.0",
  "url",
+ "uuid",
 ]
 
 [[package]]
@@ -1127,6 +1129,7 @@ dependencies = [
  "ahp",
  "async-trait",
  "axum",
+ "base64 0.22.1",
  "deadpool-postgres",
  "ed25519-dalek",
  "futures-util",

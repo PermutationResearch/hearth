@@ -1,0 +1,18 @@
+COMMAND: cargo build -p hearth-control --bin hearth-control --offline --locked -j 1
+   Compiling num-traits v0.2.19
+   Compiling num-integer v0.1.47
+   Compiling opentelemetry v0.33.1
+   Compiling num-iter v0.1.46
+   Compiling num-bigint-dig v0.8.6
+   Compiling num-bigint v0.4.8
+   Compiling opentelemetry_sdk v0.33.1
+   Compiling rsa v0.9.10
+   Compiling simple_asn1 v0.6.4
+   Compiling opentelemetry-proto v0.33.1
+   Compiling jsonwebtoken v11.1.0
+   Compiling opentelemetry-http v0.33.1
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+   Compiling opentelemetry-otlp v0.33.1
+   Compiling hearth-pact v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-pact)
+   Compiling tracing-opentelemetry v0.34.0
+    Finished `dev` profile [unoptimized] target(s) in 42.32s

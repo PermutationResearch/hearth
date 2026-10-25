@@ -1,0 +1,11 @@
+COMMAND: cargo test -p hearth-control --test heartbox_runtime --offline --locked -j 1 frontdoors:: -- --ignored --test-threads=1 --nocapture
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 58.95s
+     Running tests/heartbox_runtime.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73)
+
+running 2 tests
+test frontdoors::actual_cli_process_uses_the_real_http_session_and_artifact_lifecycle ... ok
+test frontdoors::actual_mcp_process_uses_the_real_http_session_and_artifact_lifecycle ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 19 filtered out; finished in 4.68s
+

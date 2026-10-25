@@ -27,6 +27,7 @@ publish = false
 license = "LicenseRef-MIT-OpenAI-Anthropic-Rider"
 
 [workspace.dependencies]
+base64 = "0.22"
 # Property tests (dev only): std strategies, no forking or timeouts.
 proptest = { version = "1.12", default-features = false, features = ["std"] }
 serde = { version = "1", features = ["derive"] }

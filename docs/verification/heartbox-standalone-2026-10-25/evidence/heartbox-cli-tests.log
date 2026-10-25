@@ -1,0 +1,49 @@
+warning: stripping debug info with `rust-objcopy` failed: signal: 6 (SIGABRT)
+  |
+  = note: dyld[53483]: Library not loaded: @rpath/libLLVM.dylib
+            Referenced from: <D6B3C499-A2AF-3E42-8F77-C42BD658AAB5> /Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/rust-objcopy
+            Reason: tried: '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file), '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file), '/private/tmp/hearth-heartbox-target/debug/deps/libLLVM.dylib' (no such file), '/Users/cno/lib/libLLVM.dylib' (no such file), '/usr/local/lib/libLLVM.dylib' (no such file), '/usr/lib/libLLVM.dylib' (no such file, not in dyld cache)
+          
+
+warning: `hearth-cli` (bin "hearth") generated 1 warning
+   Compiling hearth-cli v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-cli)
+warning: function `call_status` is never used
+   --> crates/hearth-cli/tests/common/mod.rs:131:8
+    |
+131 | pub fn call_status(args: &[&str], status: u16, reply: Value) -> (Output, Request) {
+    |        ^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `call` is never used
+   --> crates/hearth-cli/tests/common/mod.rs:153:8
+    |
+153 | pub fn call(args: &[&str], reply: Value) -> (Output, Request) {
+    |        ^^^^
+
+warning: stripping debug info with `rust-objcopy` failed: signal: 6 (SIGABRT)
+  |
+  = note: dyld[55480]: Library not loaded: @rpath/libLLVM.dylib
+            Referenced from: <D6B3C499-A2AF-3E42-8F77-C42BD658AAB5> /Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/rust-objcopy
+            Reason: tried: '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file), '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file), '/private/tmp/hearth-heartbox-target/debug/deps/libLLVM.dylib' (no such file), '/Users/cno/lib/libLLVM.dylib' (no such file), '/usr/local/lib/libLLVM.dylib' (no such file), '/usr/lib/libLLVM.dylib' (no such file, not in dyld cache)
+          
+
+warning: `hearth-cli` (test "heartbox") generated 3 warnings
+    Finished `test` profile [unoptimized] target(s) in 2.30s
+     Running tests/heartbox.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox-fac5c76317676602)
+
+running 11 tests
+test cancellation_targets_the_exact_record_without_supplying_another_person ... ok
+test omitted_exec_timeout_stays_absent_for_the_operator_default ... ok
+test mcp_foreign_ids_get_server_denial_without_switching_identity ... ok
+test artifact_download_checks_sha256_and_refuses_to_overwrite_evidence ... ok
+test output_preserves_byte_accounting_and_server_errors_are_visible ... ok
+test mcp_compact_handshake_effects_status_and_cancellation_share_authenticated_api ... ok
+test uncertainty_is_retained_without_replaying_execution ... ok
+test invalid_arguments_fail_before_http ... ok
+test exec_uses_stable_id_exact_argv_and_reports_nonzero_guest_exit ... ok
+test create_exports_only_committed_head_and_full_history_without_touching_source_index ... ok
+test client_wait_deadline_bounds_a_slow_status_request_without_replaying_work ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.81s
+

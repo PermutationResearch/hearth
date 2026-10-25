@@ -1,0 +1,15 @@
+{
+  "case": "python-guards",
+  "source": "/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control/src/heartbox/scripts.rs",
+  "original_sha256": "3a1bb64119769a6bc7bf36d298b15bffcd86208a685583217c2829588f562ab3",
+  "mutated_sha256": "27542b25ade9cb7636aeb2970dbed1f82c7cf197515bce2e5dfa2ff4f5fe16b6",
+  "attempts": [
+    {
+      "number": 1,
+      "exit": 101,
+      "log": "/private/tmp/heartbox-standalone-design/proof-python-guards-red-1.log"
+    }
+  ],
+  "restored_sha256": "3a1bb64119769a6bc7bf36d298b15bffcd86208a685583217c2829588f562ab3",
+  "restored_exactly": true
+}

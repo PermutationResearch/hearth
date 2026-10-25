@@ -1,0 +1,8 @@
+{
+  "crates/hearth-control/src/heartbox/types.rs": "db121f61eccbe04f3c1bcbda5aa5697198a76e28b4e3999058cc7940540f0a9b",
+  "crates/hearth-control/src/heartbox/store.rs": "b5692f01eee4b4886c53546bbdd28d63f27ea095aec08a1f24a1ef0547b1761b",
+  "crates/hearth-control/src/db.rs": "d84bd4e33f1749b651cf3506497ba368d8e209c4966f6e4c3b8f1059e044db0f",
+  "crates/hearth-control/migrations/0061_heartbox_sessions.sql": "2a795961f7b57fd1221a2c60e39a01329a5cc5ee9e1781cc11296f30565a3334",
+  "crates/hearth-control/tests/heartbox_store.rs": "402a1a2dd68d0aca6a111212f01ab4dccba0ecd398b5dfbf8127f61969307810",
+  "crates/hearth-control/tests/heartbox_sessions_migration.rs": "6e590b1ee259322fe7594275a40dd923d3e908e0192a6732bd047f019ee5bb17"
+}

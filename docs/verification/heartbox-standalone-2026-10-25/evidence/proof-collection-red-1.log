@@ -1,0 +1,22 @@
+COMMAND: cargo test -p hearth-control --test heartbox_runtime --offline --locked -j 1 failed_collection_keeps_its_observed_exit_and_diagnostic_bytes -- --test-threads=1 --nocapture
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 51.77s
+     Running tests/heartbox_runtime.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73)
+
+running 1 test
+test failed_collection_keeps_its_observed_exit_and_diagnostic_bytes ... 
+thread 'failed_collection_keeps_its_observed_exit_and_diagnostic_bytes' (10713398) panicked at crates/hearth-control/tests/heartbox_runtime.rs:942:9:
+assertion `left == right` failed
+  left: None
+ right: Some(37)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    failed_collection_keeps_its_observed_exit_and_diagnostic_bytes
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 20 filtered out; finished in 1.13s
+
+error: test failed, to rerun pass `-p hearth-control --test heartbox_runtime`

@@ -1,0 +1,35 @@
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+   Compiling tungstenite v0.30.0
+   Compiling rand_xorshift v0.5.0
+   Compiling unarray v0.1.4
+   Compiling core_detect v1.0.0
+   Compiling proptest v1.12.0
+   Compiling tokio-tungstenite v0.30.0
+   Compiling hearth-testmodel v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-testmodel)
+   Compiling hearth-host v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-host)
+    Finished `test` profile [unoptimized] target(s) in 57.77s
+     Running tests/heartbox_sessions_migration.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_sessions_migration-05d909d43287d9d6)
+
+running 2 tests
+test fresh_schema_installs_separate_standalone_tables_without_fleet_rows ... ok
+test upgrade_preserves_existing_identity_and_migration_sixty_receipt ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.13s
+
+     Running tests/heartbox_store.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_store-a71bc5d6cbf28527)
+
+running 11 tests
+test binary_output_is_captured_with_bounded_preview_and_guest_exit_is_preserved ... ok
+test a_queued_operation_is_claimed_for_dispatch_only_once ... ok
+test revoked_owner_can_read_cancel_and_discard_but_cannot_start_new_effects ... ok
+test a_reserved_session_without_initialization_intent_can_admit_it_once ... ok
+test cleanup_failure_remains_visible_until_exact_destruction_is_recorded ... ok
+test database_guards_seal_owner_terminal_results_and_append_only_evidence ... ok
+test publication_free_collection_must_match_the_latest_mutating_generation ... ok
+test destruction_fences_new_effects_and_waits_for_active_completion ... ok
+test concurrent_operations_admit_one_and_idempotent_retry_keeps_the_same_generation ... ok
+test expired_persisted_operation_is_uncertain_and_late_output_does_not_rewrite_it ... ok
+test stable_create_identity_is_owner_bound_and_never_reserves_again ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.76s
+

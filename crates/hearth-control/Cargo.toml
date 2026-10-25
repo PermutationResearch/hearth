@@ -15,6 +15,7 @@ disallowed_methods = "allow"
 synthetic-provider = ["hearth-provider-registry/synthetic"]
 
 [dependencies]
+base64.workspace = true
 hearth-pact = { path = "../hearth-pact" }
 p256 = { version = "0.13", features = ["pem"] }
 ring = "0.17"

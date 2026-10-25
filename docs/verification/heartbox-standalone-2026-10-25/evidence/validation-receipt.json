@@ -1,0 +1,178 @@
+{
+  "recorded_at": "2026-10-25T20:17:38.563466+00:00",
+  "candidate": "/Users/cno/hearth-wt/heartbox-standalone",
+  "input_commit": "d5d6a58c53364cbcf7de3222e792559da61e2a7f",
+  "toolchain": {
+    "rustc": "1.99.0 (b940084d7 2026-09-28)",
+    "cargo": "1.99.0 (5f94df478 2026-08-27)"
+  },
+  "tests": {
+    "status": "passed",
+    "executed": 51,
+    "failed": 0,
+    "ignored": 0,
+    "groups": {
+      "heartbox_native": 17,
+      "heartbox_runtime_including_cli_mcp_frontdoors": 20,
+      "heartbox_sessions_migration": 2,
+      "heartbox_store": 12
+    },
+    "log": "/private/tmp/heartbox-standalone-design/heartbox-final-tests.log",
+    "scope": "real private PostgreSQL; real router; actual CLI and MCP processes; native FakeSys lifecycle; actual Python/Git guest scripts; no VM isolation qualification"
+  },
+  "clippy": {
+    "status": "completed_exit_0_with_baseline_warnings",
+    "baseline_warnings": 8,
+    "library_warnings": 7,
+    "existing_fleet_shutdown_binary_warning": 1,
+    "new_heartbox_warnings": 0,
+    "strict_warnings_gate": "not_run",
+    "log": "/private/tmp/heartbox-standalone-design/heartbox-control-clippy-final.log"
+  },
+  "build": {
+    "status": "passed",
+    "target": "hearth-control",
+    "log": "/private/tmp/heartbox-standalone-design/heartbox-control-build-final.log",
+    "help_smoke": "passed; no server startup"
+  },
+  "format": {
+    "scoped_rustfmt_check": "passed",
+    "scoped_git_diff_check": "passed",
+    "commit_hooks": "not_run_by_validation_agent; parent_owns_commit_checks"
+  },
+  "proofs": {
+    "python-guards": {
+      "case": "python-guards",
+      "source": "/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control/src/heartbox/scripts.rs",
+      "original_sha256": "3a1bb64119769a6bc7bf36d298b15bffcd86208a685583217c2829588f562ab3",
+      "mutated_sha256": "27542b25ade9cb7636aeb2970dbed1f82c7cf197515bce2e5dfa2ff4f5fe16b6",
+      "attempts": [
+        {
+          "number": 1,
+          "exit": 101,
+          "log": "/private/tmp/heartbox-standalone-design/proof-python-guards-red-1.log"
+        }
+      ],
+      "restored_sha256": "3a1bb64119769a6bc7bf36d298b15bffcd86208a685583217c2829588f562ab3",
+      "restored_exactly": true
+    },
+    "deadline": {
+      "case": "deadline",
+      "source": "/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control/src/heartbox/http.rs",
+      "original_sha256": "ceba5f281f860d91c794bc3aa73684172abf561cc3b98d123ced2d5a64c8106f",
+      "mutated_sha256": "90074d31614876170978187b747d66cd3750dec3524e41b1f4af5ccc8ada3805",
+      "attempts": [
+        {
+          "number": 1,
+          "exit": 101,
+          "log": "/private/tmp/heartbox-standalone-design/proof-deadline-red-1.log"
+        }
+      ],
+      "restored_sha256": "ceba5f281f860d91c794bc3aa73684172abf561cc3b98d123ced2d5a64c8106f",
+      "restored_exactly": true
+    },
+    "collection": {
+      "case": "collection",
+      "source": "/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control/src/heartbox/runtime.rs",
+      "original_sha256": "4e7991353418f36c279e21d7619ba91df730fba05d46978928d4d09b11c486d1",
+      "mutated_sha256": "47ac3195ac2f06269e51785dcf9f7d8b3df1ecdad379e14e718c57bb099a063c",
+      "attempts": [
+        {
+          "number": 1,
+          "exit": 101,
+          "log": "/private/tmp/heartbox-standalone-design/proof-collection-red-1.log"
+        }
+      ],
+      "restored_sha256": "4e7991353418f36c279e21d7619ba91df730fba05d46978928d4d09b11c486d1",
+      "restored_exactly": true
+    },
+    "join": {
+      "case": "join",
+      "source": "/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control/src/heartbox/runtime.rs",
+      "original_sha256": "4e7991353418f36c279e21d7619ba91df730fba05d46978928d4d09b11c486d1",
+      "mutated_sha256": "ceb36dff24ece07f425be3bfa922174a729da2df8026e0b5a67efcd7f1197cdf",
+      "attempts": [
+        {
+          "number": 1,
+          "exit": 0,
+          "log": "/private/tmp/heartbox-standalone-design/proof-join-red-1.log"
+        },
+        {
+          "number": 2,
+          "exit": 0,
+          "log": "/private/tmp/heartbox-standalone-design/proof-join-red-2.log"
+        },
+        {
+          "number": 3,
+          "exit": 0,
+          "log": "/private/tmp/heartbox-standalone-design/proof-join-red-3.log"
+        }
+      ],
+      "restored_sha256": "4e7991353418f36c279e21d7619ba91df730fba05d46978928d4d09b11c486d1",
+      "restored_exactly": true
+    },
+    "supervision": {
+      "case": "supervision",
+      "source": "/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control/src/heartbox/runtime.rs",
+      "original_sha256": "4e7991353418f36c279e21d7619ba91df730fba05d46978928d4d09b11c486d1",
+      "mutated_sha256": "2d2cfb302a21c50f78545aa3fe6cd8733935bda51b7858f0300b072854811b34",
+      "attempts": [
+        {
+          "number": 1,
+          "exit": 254,
+          "log": "/private/tmp/heartbox-standalone-design/proof-supervision-red-1.log"
+        }
+      ],
+      "restored_sha256": "4e7991353418f36c279e21d7619ba91df730fba05d46978928d4d09b11c486d1",
+      "restored_exactly": true
+    }
+  },
+  "proof_classification": {
+    "python_guards": "established: exactly .git alias and Python cwd shadow tests failed; other3 guest cases passed",
+    "deadline": "established: one public retry case failed409 instead202",
+    "collection": "established: one public case lost observed exit37",
+    "supervision": "established: one controlled public execution transaction case timed out; explicit100s owned process deadline after assertion; PG lock evidence saved",
+    "join": "not_established in3 attempts; all passed under observed HashMap order; regression test and unused fixture machinery removed; source correction remains static review"
+  },
+  "initial_failures": {
+    "terminal_baseline": "E0599 OpenptFlags::CLOEXEC unavailable on macOS; corrected and compile/build passed",
+    "runtime_hangs": "two observed hangs diagnosed as inline supervision suspending a lock-owning execution future; controlled removed-fix proof established after correction",
+    "reserve_stop": "one intermediate compile stopped below1GiB; no tests executed in that attempt; reclaimed only identified task-owned stale artifacts"
+  },
+  "resources": {
+    "postgres": "stopped cleanly; data retained",
+    "postgres_data": "/private/tmp/heartbox-phase1-pg-01a1744e/data",
+    "postgres_stop_log": "/private/tmp/heartbox-standalone-design/private-pg-stop.log",
+    "native_lab": "heartbox01a1722f Stopped; original disk retained; readiness-only start/stop",
+    "native_state": "/private/tmp/heartbox-standalone-design/native-lab-final-state.json",
+    "native_qualification": "not_performed; existing minimal lab lacks host/image/pools; fresh provisioning and adequate storage required",
+    "live_hearth_or_model_requests": "none"
+  },
+  "sources": {
+    "crates/hearth-control/src/config.rs": "ae5d82e1adbfa9217410d3ee944768bc0ff808be4d14ea92760567dd7d711c0e",
+    "crates/hearth-control/src/heartbox/http.rs": "ceba5f281f860d91c794bc3aa73684172abf561cc3b98d123ced2d5a64c8106f",
+    "crates/hearth-control/src/heartbox/mod.rs": "aedc4d4906ba4266b54b81f3491ed06e8cc769c33edd389ab184b701d082e087",
+    "crates/hearth-control/src/heartbox/runtime.rs": "4e7991353418f36c279e21d7619ba91df730fba05d46978928d4d09b11c486d1",
+    "crates/hearth-control/src/heartbox/scripts.rs": "3a1bb64119769a6bc7bf36d298b15bffcd86208a685583217c2829588f562ab3",
+    "crates/hearth-control/src/heartbox/store.rs": "b5692f01eee4b4886c53546bbdd28d63f27ea095aec08a1f24a1ef0547b1761b",
+    "crates/hearth-control/src/heartbox/types.rs": "db121f61eccbe04f3c1bcbda5aa5697198a76e28b4e3999058cc7940540f0a9b",
+    "crates/hearth-control/src/main.rs": "413bb267050b0ce0053f8e73cdc3ed0cff302853e613c0eab94ba0fbf9a64c7d",
+    "crates/hearth-control/src/service/heartbox.rs": "c10aca9646d9e599f3468f7f79dbf061d15acaf12b86dfe9f2157409052b2d65",
+    "crates/hearth-control/src/terminal.rs": "0889783c2ec0aeb5b7930790940077b703147e7348e2e20f3da624a058eee7a4",
+    "crates/hearth-control/tests/common/harness.rs": "0bdf684b289774c9038ce045a84cef5cff67f1801da85133dec04022e611ddfc",
+    "crates/hearth-control/tests/fixtures/heartbox_frontdoors.rs": "c989dfd1c8ccc8b2675582972c208979817564c47ca885cacc7862743472ebde",
+    "crates/hearth-control/tests/fixtures/heartbox_guest.rs": "ee5a9d1dfcd0149b6967c302761d6571d222b90bc0a6a3ef18317540b55257fd",
+    "crates/hearth-control/tests/fixtures/heartbox_runtime_supervision.rs": "9ba2e234e1720593fadb4775b5be59532b5f1b80d040f6909595eecfd9ec4bca",
+    "crates/hearth-control/tests/heartbox_runtime.rs": "55f3ffb331cf2551a9e403a07e68a69ae8e42e824313ba0ce74534a2d2d6deca"
+  },
+  "binaries": {
+    "/private/tmp/hearth-heartbox-target/debug/hearth-control": {
+      "sha256": "0797705c74993ca79777e4625f8e8f6413a904675bce1f0ee3ac8a7485380527",
+      "bytes": 100149904
+    },
+    "/private/tmp/hearth-heartbox-target/debug/hearth": {
+      "sha256": "8ac1a9bdb0d5f70daad3f2501653ff85fb145af33bf374979f040b657e310ea1",
+      "bytes": 19826984
+    }
+  }
+}

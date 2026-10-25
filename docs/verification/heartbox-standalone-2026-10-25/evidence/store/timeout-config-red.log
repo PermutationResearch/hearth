@@ -1,0 +1,22 @@
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 47.20s
+     Running tests/heartbox_store.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_store-a71bc5d6cbf28527)
+
+running 1 test
+test timeout_snapshot_bounds_new_effects_while_cached_ids_survive_config_changes ... FAILED
+
+failures:
+
+---- timeout_snapshot_bounds_new_effects_while_cached_ids_survive_config_changes stdout ----
+
+thread 'timeout_snapshot_bounds_new_effects_while_cached_ids_survive_config_changes' (10624707) panicked at crates/hearth-control/tests/heartbox_store.rs:613:10:
+an exact cached request returns evidence without admitting another effect: Invalid("Heartbox operation requires an ID, bounded object payload and timeout")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    timeout_snapshot_bounds_new_effects_while_cached_ids_survive_config_changes
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.65s
+
+error: test failed, to rerun pass `-p hearth-control --test heartbox_store`

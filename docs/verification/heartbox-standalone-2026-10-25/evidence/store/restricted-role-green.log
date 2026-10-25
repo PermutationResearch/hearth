@@ -1,0 +1,9 @@
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+error[E0063]: missing fields `created_at_ms` and `updated_at_ms` in initializer of `heartbox::types::Session`
+   --> crates/hearth-control/src/heartbox/store.rs:730:50
+    |
+730 |     Ok(c.query_opt(query, &[&id]).await?.map(|r| Session {
+    |                                                  ^^^^^^^ missing `created_at_ms` and `updated_at_ms`
+
+For more information about this error, try `rustc --explain E0063`.
+error: could not compile `hearth-control` (lib) due to 1 previous error

@@ -1,0 +1,23 @@
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 44.62s
+     Running tests/heartbox_store.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_store-a71bc5d6cbf28527)
+
+running 1 test
+test database_guards_seal_owner_terminal_results_and_append_only_evidence ... FAILED
+
+failures:
+
+---- database_guards_seal_owner_terminal_results_and_append_only_evidence stdout ----
+
+thread 'database_guards_seal_owner_terminal_results_and_append_only_evidence' (10619040) panicked at crates/hearth-control/tests/heartbox_store.rs:489:5:
+assertion failed: c.execute("UPDATE heartbox_sessions SET owner_id=$2 WHERE id=$1",
+            &[&s.id, &f.bob.user_id().unwrap()]).await.is_err()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    database_guards_seal_owner_terminal_results_and_append_only_evidence
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.64s
+
+error: test failed, to rerun pass `-p hearth-control --test heartbox_store`

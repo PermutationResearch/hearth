@@ -1,0 +1,110 @@
+{
+  "disk": {
+    "size": 25769803776,
+    "mtime_ns": 1792944808730129436
+  },
+  "lima.yaml": {
+    "size": 564,
+    "mtime_ns": 1792939974505140497
+  },
+  "vz-efi": {
+    "size": 131072,
+    "mtime_ns": 1792940034049053872
+  },
+  "vz-identifier": {
+    "size": 70,
+    "mtime_ns": 1792939974665991242
+  },
+  "before": {
+    "name": "heartbox01a1722f",
+    "hostname": "lima-heartbox01a1722f",
+    "status": "Stopped",
+    "dir": "/Users/cno/.lima/heartbox01a1722f",
+    "vmType": "vz",
+    "arch": "aarch64",
+    "cpus": 2,
+    "memory": 2415919104,
+    "disk": 25769803776,
+    "sshLocalPort": 49319,
+    "sshConfigFile": "/Users/cno/.lima/heartbox01a1722f/ssh.config",
+    "config": {
+      "vmType": "vz",
+      "os": "Linux",
+      "arch": "aarch64",
+      "images": [
+        {
+          "location": "/Volumes/HearthVM/images/ubuntu-26.04-minimal-cloudimg-arm64-01a1722f.img",
+          "arch": "aarch64",
+          "digest": "sha256:b0bb7d1dba37af81c0f74cb5e3bba3a9837e89856e38edf9cecc4a88d6afe5d5"
+        }
+      ],
+      "cpus": 2,
+      "memory": "2304MiB",
+      "disk": "24GiB",
+      "mountInotify": false,
+      "ssh": {
+        "localPort": 0,
+        "loadDotSSHPubKeys": false,
+        "forwardAgent": false,
+        "forwardX11": false,
+        "forwardX11Trusted": false
+      },
+      "firmware": {
+        "legacyBIOS": false
+      },
+      "audio": {
+        "device": "",
+        "interface": ""
+      },
+      "video": {
+        "display": "none"
+      },
+      "upgradePackages": false,
+      "containerd": {
+        "system": false,
+        "user": false,
+        "archives": [
+          {
+            "location": "https://github.com/containerd/nerdctl/releases/download/v2.3.5/nerdctl-full-2.3.5-linux-amd64.tar.gz",
+            "arch": "x86_64",
+            "digest": "sha256:b697295c623639734aaab737523c808fd3cc8d3046039fd94fff1744e4c317aa"
+          },
+          {
+            "location": "https://github.com/containerd/nerdctl/releases/download/v2.3.5/nerdctl-full-2.3.5-linux-arm64.tar.gz",
+            "arch": "aarch64",
+            "digest": "sha256:6e4b687f1d138e750a3c8372abc0f81d3d7490b6359c48c0562fc7dfe98859b2"
+          }
+        ]
+      },
+      "guestInstallPrefix": "/usr/local",
+      "hostResolver": {
+        "enabled": true,
+        "ipv6": false
+      },
+      "propagateProxyEnv": true,
+      "caCerts": {
+        "removeDefaults": false
+      },
+      "plain": true,
+      "timezone": "",
+      "nestedVirtualization": true,
+      "user": {
+        "name": "cno",
+        "comment": "Arnaud Bellemare",
+        "home": "/home/cno.guest",
+        "shell": "/bin/bash",
+        "uid": 501,
+        "passwordlessSudo": true
+      },
+      "tpm": false
+    },
+    "sshAddress": "127.0.0.1",
+    "protected": false,
+    "limaVersion": "2.2.0",
+    "HostOS": "darwin",
+    "HostArch": "aarch64",
+    "LimaHome": "/Users/cno/.lima",
+    "IdentityFile": "/Users/cno/.lima/_config/user"
+  },
+  "free_bytes": 1989402624
+}

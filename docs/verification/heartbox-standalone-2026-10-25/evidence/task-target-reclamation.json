@@ -1,0 +1,53 @@
+{
+  "removed": [
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/libhearth_control-f32caea898773e02.rmeta",
+      "bytes": 28028485
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/libhearth_control-37a62d22efb7285b.rmeta",
+      "bytes": 28019002
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73.heartbox_runtime.5affe675ee83c3c3-cgu.02.rcgu.o",
+      "bytes": 2182760
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73.heartbox_runtime.5affe675ee83c3c3-cgu.00.rcgu.o",
+      "bytes": 3908096
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73.heartbox_runtime.5affe675ee83c3c3-cgu.12.rcgu.o",
+      "bytes": 2772792
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73.heartbox_runtime.5affe675ee83c3c3-cgu.04.rcgu.o",
+      "bytes": 4820216
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73.heartbox_runtime.5affe675ee83c3c3-cgu.14.rcgu.o",
+      "bytes": 1600112
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73.heartbox_runtime.5affe675ee83c3c3-cgu.11.rcgu.o",
+      "bytes": 1672408
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73.heartbox_runtime.5affe675ee83c3c3-cgu.03.rcgu.o",
+      "bytes": 3058296
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73.heartbox_runtime.5affe675ee83c3c3-cgu.01.rcgu.o",
+      "bytes": 1681880
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73.heartbox_runtime.5affe675ee83c3c3-cgu.13.rcgu.o",
+      "bytes": 2205648
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73.heartbox_runtime.5affe675ee83c3c3-cgu.15.rcgu.o",
+      "bytes": 2727672
+    }
+  ],
+  "reason": "superseded baseline check metadata and interrupted owned integration-test objects; current binaries, rlib, dependency cache, logs and source preserved"
+}

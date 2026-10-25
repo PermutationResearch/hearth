@@ -1,0 +1,15 @@
+COMMAND: cargo test -p hearth-control --test heartbox_runtime --offline --locked -j 1 -- --test-threads=1
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 51.88s
+     Running tests/heartbox_runtime.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73)
+
+running 16 tests
+test admitted_command_outlives_the_call_and_preserves_nonzero_binary_output ... ok
+test collection_survives_exact_stop_and_deletion_of_its_disposable_machine ... ok
+test configured_http_deadline_retry_preserves_the_admitted_operation ... ok
+test failed_collection_keeps_its_observed_exit_and_diagnostic_bytes ... ok
+test guest::corrupt_seed_is_refused_before_the_workspace_is_created ... ok
+test guest::guest_file_operations_cannot_reach_git_metadata_through_an_internal_alias ... ok
+test guest::guest_file_operations_refuse_symlink_escape_without_touching_the_target ... ok
+test guest::guest_seed_files_diff_and_archive_round_trip_actual_binary_bytes ... ok
+test heartbox_http_refuses_anonymous_foreign_owner_and_cookie_csrf_requests ... 
