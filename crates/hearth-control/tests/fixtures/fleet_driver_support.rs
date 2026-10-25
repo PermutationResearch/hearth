@@ -1,4 +1,4 @@
-//! External AgentBox/model fixtures for fleet_driver.rs; not isolation proof.
+//! Native-host and model fixtures for fleet_driver.rs; not identity/isolation proof.
 use crate::common::agent::{World, model, service, world};
 use axum::{
     Router,
@@ -9,14 +9,15 @@ use axum::{
     routing::any,
 };
 use hearth_control::{
+    Error, Result,
     fleet::{
-        agentbox::AgentBoxConfig,
-        agentbox_io::AgentBoxIoConfig,
+        heartbox::{HeartboxConfig, HeartboxCreate, HeartboxExecution, HeartboxHost, Ownership},
         runtime::{FleetConfig, FleetProject, FleetRuntime},
         store::{Attempt, NewFleet},
     },
     principal::Principal,
-    sshexec::quote,
+    registry::Machine,
+    sshexec::{Output, quote},
     tasks::NewTask,
     threads::{MachineAccess, Threads},
 };
@@ -25,7 +26,7 @@ use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, Stdio},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -33,23 +34,30 @@ use std::{
     time::Duration,
 };
 use tokio::{
-    sync::{Notify, oneshot},
+    io::{AsyncRead, AsyncReadExt, AsyncWriteExt},
+    process::Command as AsyncCommand,
+    sync::{Notify, oneshot, watch},
     task::JoinHandle,
 };
 use uuid::Uuid;
+
 #[derive(Clone)]
 struct Record {
-    body: Value,
+    machine: Machine,
     root: PathBuf,
-    attempt: Uuid,
+    user: Uuid,
+    team: String,
+    stop: watch::Sender<bool>,
+    active: Arc<AtomicUsize>,
+    joined: Arc<Notify>,
 }
-pub(super) struct CloudState {
+pub(super) struct NativeState {
     pub(super) root: PathBuf,
-    stage: PathBuf,
     pool: deadpool_postgres::Pool,
     uid: i32,
-    records: Mutex<HashMap<String, Record>>,
+    records: Mutex<HashMap<Uuid, Record>>,
     pub(super) events: Mutex<Vec<Value>>,
+    pub(super) cancel_after_create: Mutex<Option<watch::Sender<bool>>>,
     model_started: AtomicUsize,
     active_models: AtomicUsize,
     pub(super) peak_models: AtomicUsize,
@@ -57,13 +65,18 @@ pub(super) struct CloudState {
     released: AtomicBool,
     release: Notify,
 }
-impl CloudState {
+impl NativeState {
     pub(super) fn release_models(&self) {
         self.released.store(true, Ordering::SeqCst);
         self.release.notify_waiters();
     }
     pub(super) async fn started(&self, count: usize) {
-        tokio::time::timeout(Duration::from_secs(20), async {
+        self.wait_started(count)
+            .await
+            .unwrap_or_else(|diagnostic| panic!("{diagnostic}"));
+    }
+    pub(super) async fn wait_started(&self, count: usize) -> std::result::Result<(), String> {
+        let reached = tokio::time::timeout(Duration::from_secs(20), async {
             loop {
                 let notified = self.changed.notified();
                 if self.model_started.load(Ordering::SeqCst) >= count {
@@ -72,32 +85,421 @@ impl CloudState {
                 notified.await;
             }
         })
-        .await
-        .expect("both real built-in workers reached the external model");
+        .await;
+        if reached.is_ok() {
+            return Ok(());
+        }
+        // Lifecycle metadata and persisted failure messages only: no scripts,
+        // model prompts, tool outputs, credentials or ambient environment.
+        let events = self.events.lock().unwrap().clone();
+        let persisted = tokio::time::timeout(Duration::from_secs(2), async {
+            let c = self.pool.get().await.map_err(|error| error.to_string())?;
+            let rows = c.query("SELECT jsonb_build_object('attempt',a.id,'attempt_state',a.state,'attempt_error',left(a.error,1000),'environment_state',e.state,'resource',e.resource_id,'worker_thread',a.worker_thread,'worker_state',t.state,'worker_error',(SELECT left(payload->>'error',1000) FROM thread_events v WHERE v.thread_id=a.worker_thread AND v.kind='turn.failed' ORDER BY seq DESC LIMIT 1),'worker_events',(SELECT jsonb_agg(jsonb_build_object('seq',v.seq,'kind',v.kind) ORDER BY v.seq) FROM thread_events v WHERE v.thread_id=a.worker_thread)) FROM fleet_attempts a LEFT JOIN fleet_environments e ON e.attempt_id=a.id LEFT JOIN threads t ON t.id=a.worker_thread ORDER BY a.created_at", &[]).await.map_err(|error| error.to_string())?;
+            Ok::<_, String>(rows.iter().map(|row| row.get::<_, Value>(0)).collect::<Vec<_>>())
+        }).await;
+        let persisted = match persisted {
+            Ok(Ok(rows)) => json!({"attempts":rows}),
+            Ok(Err(error)) => json!({"diagnostic_error":error}),
+            Err(_) => json!({"diagnostic_error":"persisted state probe exceeded 2 seconds"}),
+        };
+        Err(format!(
+            "built-in workers did not reach the external model within 20 seconds: {}",
+            json!({"wanted":count,"started":self.model_started.load(Ordering::SeqCst),"native_events":events,"persisted":persisted})
+        ))
+    }
+    fn owned(&self, user: Uuid, team: &str, id: Uuid) -> Result<Record> {
+        let record = self
+            .records
+            .lock()
+            .unwrap()
+            .get(&id)
+            .cloned()
+            .ok_or_else(|| Error::NotFound("native fixture machine is absent".into()))?;
+        if record.user != user || record.team != team {
+            return Err(Error::Denied(
+                "native fixture identity differs from its owner".into(),
+            ));
+        }
+        Ok(record)
+    }
+    async fn lifecycle(&self, user: Uuid, team: &str, id: Uuid, action: &str) -> Result<Machine> {
+        let record = self.owned(user, team, id)?;
+        let c = self.pool.get().await?;
+        let row = c.query_one("SELECT a.receipt,e.state,e.joined,a.state,d.receipt,d.delete_after<=clock_timestamp() FROM fleet_attempts a JOIN fleet_environments e ON e.attempt_id=a.id LEFT JOIN fleet_diagnostic_retention d ON d.attempt_id=a.id WHERE a.id=$1", &[&id]).await?;
+        let receipt: Option<Value> = row.get(0);
+        let state: String = row.get(1);
+        let joined: bool = row.get(2);
+        let attempt_state: String = row.get(3);
+        let diagnostic: Option<Value> = row.get(4);
+        let retention_due = row.get::<_, Option<bool>>(5).unwrap_or(false);
+        drop(c);
+        match action {
+            "start" => {
+                record.stop.send_replace(false);
+                self.records
+                    .lock()
+                    .unwrap()
+                    .get_mut(&id)
+                    .unwrap()
+                    .machine
+                    .state = "running".into();
+            }
+            "stop" => {
+                assert!(
+                    receipt.is_some()
+                        || matches!(attempt_state.as_str(), "uncertain" | "failed" | "cancelled"),
+                    "normal work collects its proposal before stop; failed/uncertain cleanup can stop without discarding files"
+                );
+                record.stop.send_replace(true);
+                tokio::time::timeout(Duration::from_secs(5), async {
+                    loop {
+                        let notified = record.joined.notified();
+                        if record.active.load(Ordering::SeqCst) == 0 {
+                            break;
+                        }
+                        notified.await;
+                    }
+                })
+                .await
+                .expect("native fixture joins all owned command processes before stop");
+                self.records
+                    .lock()
+                    .unwrap()
+                    .get_mut(&id)
+                    .unwrap()
+                    .machine
+                    .state = "stopped".into();
+            }
+            "destroy" => {
+                if receipt.is_none() {
+                    use sha2::{Digest, Sha256};
+                    assert!(
+                        retention_due,
+                        "uncollected worker deletion requires a due owner retention decision"
+                    );
+                    let diagnostic = diagnostic
+                        .as_ref()
+                        .expect("durable diagnostic receipt precedes native deletion");
+                    let bytes = std::fs::read(diagnostic["path"].as_str().unwrap())
+                        .expect("canonical diagnostic bytes exist before native destruction");
+                    assert_eq!(diagnostic["bytes"].as_u64().unwrap(), bytes.len() as u64);
+                    assert_eq!(
+                        diagnostic["sha256"],
+                        format!("{:x}", Sha256::digest(&bytes))
+                    );
+                    let manifest: Value = serde_json::from_slice(&bytes).unwrap();
+                    assert_eq!(manifest["attempt_id"], id.to_string());
+                    assert_eq!(manifest["resource_id"], id.to_string());
+                    assert_eq!(manifest["discard_uncollected"], true);
+                }
+                assert!(
+                    joined,
+                    "worker deletion requires observed stopped/joined state"
+                );
+                assert_eq!(
+                    state, "destroying",
+                    "destroy intent must precede backend effect"
+                );
+                assert_eq!(record.machine.state, "stopped");
+                assert_eq!(record.active.load(Ordering::SeqCst), 0);
+                std::fs::remove_dir_all(&record.root).unwrap();
+                self.records.lock().unwrap().remove(&id);
+            }
+            _ => panic!("unexpected native lifecycle action {action}"),
+        }
+        self.events.lock().unwrap().push(json!({"kind":action,"box":id,"attempt":id,"receipt":receipt.is_some(),"diagnostic_receipt":diagnostic.is_some(),"retention_due":retention_due,"joined":joined}));
+        Ok(self
+            .records
+            .lock()
+            .unwrap()
+            .get(&id)
+            .map(|r| r.machine.clone())
+            .unwrap_or(record.machine))
     }
 }
-pub(super) struct Cloud {
+
+#[async_trait::async_trait]
+impl HeartboxHost for NativeState {
+    async fn create(&self, request: HeartboxCreate) -> Result<Machine> {
+        let c = self.pool.get().await?;
+        let team = c
+            .query_one("SELECT id FROM teams WHERE slug=$1", &[&request.team])
+            .await?
+            .get(0);
+        let host = c
+            .query_one("SELECT id FROM hosts ORDER BY name LIMIT 1", &[])
+            .await?
+            .get(0);
+        drop(c);
+        let machine = Machine {
+            id: request.id,
+            team_id: team,
+            name: Ownership {
+                attempt: request.id,
+                epoch: 1,
+            }
+            .name(),
+            host_id: host,
+            host_machine_name: format!("m-{}", request.id.simple()),
+            image: request.config.image,
+            vcpus: i32::from(request.config.vcpus),
+            mem_mib: request.config.mem_mib as i32,
+            disk_gib: request.config.disk_gib.map(|n| n as i32),
+            state: "stopped".into(),
+            last_stop: None,
+            guest_ip: Some("127.0.0.1".into()),
+            guest_host_key: Some("fixture".into()),
+            idle_stop_minutes: 0,
+            cloned_from: None,
+        };
+        let root = self.root.join("workers").join(request.id.to_string());
+        std::fs::create_dir(&root).unwrap();
+        std::fs::create_dir(root.join("repo")).unwrap();
+        std::fs::create_dir(root.join("home")).unwrap();
+        assert!(
+            !root.join("repo/.git").exists(),
+            "native worker starts without a cloned staging repository"
+        );
+        let (stop, _) = watch::channel(false);
+        let record = Record {
+            machine: machine.clone(),
+            root,
+            user: request.user,
+            team: request.team,
+            stop,
+            active: Arc::new(AtomicUsize::new(0)),
+            joined: Arc::new(Notify::new()),
+        };
+        assert!(
+            self.records
+                .lock()
+                .unwrap()
+                .insert(request.id, record)
+                .is_none()
+        );
+        self.events
+            .lock()
+            .unwrap()
+            .push(json!({"kind":"created","box":request.id,"attempt":request.id}));
+        if let Some(cancel) = self.cancel_after_create.lock().unwrap().take() {
+            cancel.send_replace(true);
+        }
+        Ok(machine)
+    }
+    async fn observe(&self, user: Uuid, team: &str, id: Uuid) -> Result<Option<Machine>> {
+        let record = self.records.lock().unwrap().get(&id).cloned();
+        if let Some(record) = &record
+            && (record.user != user || record.team != team)
+        {
+            return Err(Error::Denied(
+                "native fixture inventory belongs to another owner".into(),
+            ));
+        }
+        let boxes: Vec<_> = self
+            .records
+            .lock()
+            .unwrap()
+            .values()
+            .map(|r| json!({"id":r.machine.id,"status":r.machine.state}))
+            .collect();
+        self.events
+            .lock()
+            .unwrap()
+            .push(json!({"kind":"live","boxes":boxes}));
+        Ok(record.map(|r| r.machine))
+    }
+    async fn start(&self, user: Uuid, team: &str, id: Uuid) -> Result<Machine> {
+        self.lifecycle(user, team, id, "start").await
+    }
+    async fn stop(&self, user: Uuid, team: &str, id: Uuid) -> Result<Machine> {
+        self.lifecycle(user, team, id, "stop").await
+    }
+    async fn destroy(&self, user: Uuid, team: &str, id: Uuid) -> Result<()> {
+        self.lifecycle(user, team, id, "destroy").await.map(|_| ())
+    }
+    async fn execute(
+        &self,
+        request: HeartboxExecution,
+        cancel: &mut watch::Receiver<bool>,
+    ) -> Result<Output> {
+        let record = self.owned(request.user, &request.team, request.resource)?;
+        assert_eq!(request.resource, request.attempt);
+        assert_eq!(
+            request.expected_uid, self.uid as u32,
+            "fixture receives the admitted identity metadata; this is not UID isolation proof"
+        );
+        assert_eq!(record.machine.state, "running");
+        let repo = record.root.join("repo");
+        let home = record.root.join("home");
+        let person_home = hearth_control::people::home(&request.login);
+        let argv: Vec<_> = request
+            .argv
+            .iter()
+            .map(|arg| {
+                arg.replace(&request.workdir, repo.to_str().unwrap())
+                    .replace(&person_home, home.to_str().unwrap())
+            })
+            .collect();
+        let mut stopped = record.stop.subscribe();
+        if *cancel.borrow() || *stopped.borrow() {
+            return Ok(Output {
+                cancelled: true,
+                ..Output::default()
+            });
+        }
+        let mut child = AsyncCommand::new(&argv[0])
+            .args(&argv[1..])
+            .current_dir(&repo)
+            .env_clear()
+            .env("HOME", &home)
+            .env("USER", &request.login)
+            .env("LOGNAME", &request.login)
+            .env("PATH", "/usr/local/bin:/usr/bin:/bin")
+            .env("LANG", "C.UTF-8")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .process_group(0)
+            .kill_on_drop(true)
+            .spawn()?;
+        let pid = rustix::process::Pid::from_raw(child.id().unwrap() as i32).unwrap();
+        let mut group = WorkerGroup(Some(pid));
+        record.active.fetch_add(1, Ordering::SeqCst);
+        let _active = ActiveExecution {
+            active: record.active.clone(),
+            joined: record.joined.clone(),
+        };
+        let mut input = child.stdin.take().unwrap();
+        let stdout = child.stdout.take().unwrap();
+        let stderr = child.stderr.take().unwrap();
+        let exchange = async {
+            tokio::join!(
+                async {
+                    input.write_all(&request.input).await?;
+                    input.shutdown().await?;
+                    drop(input);
+                    Ok::<_, std::io::Error>(())
+                },
+                read_bounded(stdout),
+                read_bounded(stderr)
+            )
+        };
+        tokio::pin!(exchange);
+        let exited = leader_exited(pid);
+        tokio::pin!(exited);
+        let deadline = tokio::time::sleep(request.timeout);
+        tokio::pin!(deadline);
+        let mut transferred = None;
+        let mut timed_out = false;
+        let mut cancelled = false;
+        loop {
+            tokio::select! {
+                result=&mut exchange,if transferred.is_none()=>transferred=Some(result),
+                result=&mut exited=>{result?;break;},
+                _=&mut deadline=>{timed_out=true;break;},
+                _=cancel.changed()=>{cancelled=true;break;},
+                _=stopped.changed()=>{cancelled=true;break;},
+            }
+        }
+        group.kill();
+        let status = tokio::time::timeout(Duration::from_secs(3), child.wait())
+            .await
+            .map_err(|_| Error::Host("native fixture command did not join".into()))??;
+        let (written, out, err) = match transferred {
+            Some(result) => result,
+            None => tokio::time::timeout(Duration::from_secs(3), &mut exchange)
+                .await
+                .map_err(|_| Error::Host("native fixture command pipes did not join".into()))?,
+        };
+        written?;
+        let (stdout, out_dropped) = out?;
+        let (stderr, err_dropped) = err?;
+        Ok(Output {
+            stdout,
+            stderr,
+            status: if cancelled || timed_out {
+                None
+            } else {
+                status.code()
+            },
+            timed_out,
+            cancelled,
+            dropped: out_dropped + err_dropped,
+            group_started: true,
+            cleanup_confirmed: true,
+        })
+    }
+}
+struct ActiveExecution {
+    active: Arc<AtomicUsize>,
+    joined: Arc<Notify>,
+}
+impl Drop for ActiveExecution {
+    fn drop(&mut self) {
+        self.active.fetch_sub(1, Ordering::SeqCst);
+        self.joined.notify_waiters();
+    }
+}
+struct WorkerGroup(Option<rustix::process::Pid>);
+impl WorkerGroup {
+    fn kill(&mut self) {
+        if let Some(pid) = self.0.take() {
+            let _ = rustix::process::kill_process_group(pid, rustix::process::Signal::KILL);
+        }
+    }
+}
+impl Drop for WorkerGroup {
+    fn drop(&mut self) {
+        self.kill();
+    }
+}
+async fn leader_exited(pid: rustix::process::Pid) -> std::io::Result<()> {
+    use rustix::process::{WaitId, WaitIdOptions, waitid};
+    loop {
+        match waitid(
+            WaitId::Pid(pid),
+            WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
+        ) {
+            Ok(Some(_)) => return Ok(()),
+            Ok(None) => {}
+            Err(rustix::io::Errno::INTR) => continue,
+            Err(error) => return Err(error.into()),
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+async fn read_bounded(mut pipe: impl AsyncRead + Unpin) -> std::io::Result<(Vec<u8>, usize)> {
+    let mut kept = Vec::new();
+    let mut dropped = 0;
+    let mut chunk = [0; 8192];
+    loop {
+        let count = pipe.read(&mut chunk).await?;
+        if count == 0 {
+            break;
+        }
+        let take = count.min((4 * 1024 * 1024usize).saturating_sub(kept.len()));
+        kept.extend_from_slice(&chunk[..take]);
+        dropped += count - take;
+    }
+    Ok((kept, dropped))
+}
+
+pub(super) struct NativeFixture {
     pub(super) url: String,
-    pub(super) state: Arc<CloudState>,
+    pub(super) state: Arc<NativeState>,
     stop: oneshot::Sender<()>,
     join: JoinHandle<()>,
 }
-impl Cloud {
-    async fn start(
-        root: PathBuf,
-        stage: PathBuf,
-        pool: deadpool_postgres::Pool,
-        uid: i32,
-        hold: bool,
-    ) -> Self {
+impl NativeFixture {
+    async fn start(root: PathBuf, pool: deadpool_postgres::Pool, uid: i32, hold: bool) -> Self {
         std::fs::create_dir_all(root.join("workers")).unwrap();
-        let state = Arc::new(CloudState {
+        let state = Arc::new(NativeState {
             root,
-            stage,
             pool,
             uid,
             records: Mutex::new(HashMap::new()),
             events: Mutex::new(Vec::new()),
+            cancel_after_create: Mutex::new(None),
             model_started: AtomicUsize::new(0),
             active_models: AtomicUsize::new(0),
             peak_models: AtomicUsize::new(0),
@@ -131,210 +533,23 @@ impl Cloud {
         let _ = self.stop.send(());
         tokio::time::timeout(Duration::from_secs(10), self.join)
             .await
-            .expect("external fixture joined")
+            .expect("model fixture joined")
             .unwrap();
     }
 }
-async fn external(State(s): State<Arc<CloudState>>, request: Request) -> Response {
-    let method = request.method().to_string();
-    let uri = request.uri().to_string();
-    if uri.starts_with("/v1/chat/completions") {
+async fn external(State(state): State<Arc<NativeState>>, request: Request) -> Response {
+    if request.uri().path() == "/v1/chat/completions"
+        && request.method() == axum::http::Method::POST
+    {
         let bytes = to_bytes(request.into_body(), 2 * 1024 * 1024)
             .await
             .unwrap();
-        let body: Value = serde_json::from_slice(&bytes).unwrap();
-        return model_reply(s, body).await;
+        return model_reply(state, serde_json::from_slice(&bytes).unwrap()).await;
     }
-    // Model context discovery is separate from the AgentBox bearer plane.
-    if method == "GET" && matches!(uri.as_str(), "/props" | "/api/ps") {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    if request
-        .headers()
-        .get(header::AUTHORIZATION)
-        .is_none_or(|value| value != "Bearer fleet-driver-fixture-token")
-    {
-        return StatusCode::UNAUTHORIZED.into_response();
-    }
-    let bytes = to_bytes(request.into_body(), 65536).await.unwrap();
-    let body: Value = if bytes.is_empty() {
-        Value::Null
-    } else {
-        serde_json::from_slice(&bytes).unwrap()
-    };
-    if uri == "/api/v1/system" {
-        return axum::Json(json!({"build":{"version":"0.33.0"}})).into_response();
-    }
-    if method == "POST" && uri == "/api/v1/boxes" {
-        assert_eq!(body["agent"], "none");
-        assert_eq!(body["opts"]["carrySkip"], true);
-        assert_eq!(body["opts"]["borrowCredentials"], json!([]));
-        let name = body["name"].as_str().unwrap();
-        let attempt = Uuid::parse_str(
-            name.strip_prefix("hearth-")
-                .unwrap()
-                .split("-e")
-                .next()
-                .unwrap(),
-        )
-        .unwrap();
-        let id = format!("box-{name}");
-        let root = s.root.join("workers").join(&id);
-        let repo = root.join("repo");
-        let home = root.join("home");
-        std::fs::create_dir_all(&home).unwrap();
-        git(
-            &s.stage,
-            &[
-                "clone",
-                "--no-hardlinks",
-                s.stage.to_str().unwrap(),
-                repo.to_str().unwrap(),
-            ],
-        );
-        git(
-            &repo,
-            &[
-                "checkout",
-                "-b",
-                &format!("agentbox/{name}"),
-                body["fromBranch"].as_str().unwrap(),
-            ],
-        );
-        let record = Record {
-            body: json!({"id":id,"name":name,"projectId":body["projectId"],"provider":body["provider"],"state":"running","status":"running"}),
-            root: root.clone(),
-            attempt,
-        };
-        std::fs::write(
-            root.join("fixture.json"),
-            json!({"uid":s.uid,"repo":repo,"home":home}).to_string(),
-        )
-        .unwrap();
-        assert!(
-            s.records
-                .lock()
-                .unwrap()
-                .insert(id.clone(), record)
-                .is_none()
-        );
-        s.events
-            .lock()
-            .unwrap()
-            .push(json!({"kind":"created","box":id,"attempt":attempt}));
-        return (
-            StatusCode::ACCEPTED,
-            axum::Json(json!({"jobId":format!("job-{id}")})),
-        )
-            .into_response();
-    }
-    if let Some(job) = uri.strip_prefix("/api/v1/jobs/") {
-        let id = job.strip_prefix("job-").unwrap();
-        return axum::Json(json!({"id":job,"status":"done","boxId":id})).into_response();
-    }
-    if uri.starts_with("/api/v1/boxes?") {
-        let records = s.records.lock().unwrap();
-        let boxes: Vec<Value> = if uri == "/api/v1/boxes?live=1" {
-            records.values().map(|r| r.body.clone()).collect()
-        } else {
-            let name = uri.strip_prefix("/api/v1/boxes?ref=").unwrap();
-            records
-                .values()
-                .filter(|r| r.body["name"] == name)
-                .map(|r| r.body.clone())
-                .collect()
-        };
-        if uri.ends_with("?live=1") {
-            s.events
-                .lock()
-                .unwrap()
-                .push(json!({"kind":"live","boxes":boxes}));
-        }
-        return axum::Json(json!({"boxes":boxes})).into_response();
-    }
-    if let Some(rest) = uri.strip_prefix("/api/v1/boxes/") {
-        let (id, action) = rest.split_once('/').unwrap_or((rest, ""));
-        let record = s.records.lock().unwrap().get(id).cloned();
-        let Some(record) = record else {
-            return (
-                StatusCode::NOT_FOUND,
-                axum::Json(json!({"error":{"code":"not_found"}})),
-            )
-                .into_response();
-        };
-        if method == "GET" {
-            return axum::Json(record.body).into_response();
-        }
-        let c = s.pool.get().await.unwrap();
-        let row=c.query_one("SELECT a.receipt,e.state,e.joined,a.state,d.receipt,d.delete_after<=clock_timestamp() FROM fleet_attempts a JOIN fleet_environments e ON e.attempt_id=a.id LEFT JOIN fleet_diagnostic_retention d ON d.attempt_id=a.id WHERE a.id=$1",&[&record.attempt]).await.unwrap();
-        let receipt: Option<Value> = row.get(0);
-        let state: String = row.get(1);
-        let joined: bool = row.get(2);
-        let attempt_state: String = row.get(3);
-        let diagnostic: Option<Value> = row.get(4);
-        let retention_due: bool = row.get::<_, Option<bool>>(5).unwrap_or(false);
-        drop(c);
-        match action {
-            "start" => {
-                let mut records = s.records.lock().unwrap();
-                let record = records.get_mut(id).unwrap();
-                record.body["state"] = json!("running");
-                record.body["status"] = json!("running");
-            }
-            "stop" => {
-                assert!(
-                    receipt.is_some()
-                        || matches!(attempt_state.as_str(), "uncertain" | "failed" | "cancelled"),
-                    "normal execution collects its proposal before stop; fixed cleanup may stop a known failed/uncertain worker without discarding it"
-                );
-                let mut records = s.records.lock().unwrap();
-                let record = records.get_mut(id).unwrap();
-                record.body["state"] = json!("stopped");
-                record.body["status"] = json!("stopped");
-            }
-            "destroy" => {
-                if receipt.is_none() {
-                    use sha2::{Digest, Sha256};
-                    assert!(
-                        retention_due,
-                        "uncollected worker deletion requires a due owner retention decision"
-                    );
-                    let diagnostic = diagnostic
-                        .as_ref()
-                        .expect("durable diagnostic receipt precedes provider deletion");
-                    let path = diagnostic["path"].as_str().unwrap();
-                    let bytes = std::fs::read(path)
-                        .expect("home diagnostic bytes exist before provider destruction");
-                    assert_eq!(diagnostic["bytes"].as_u64().unwrap(), bytes.len() as u64);
-                    assert_eq!(
-                        diagnostic["sha256"],
-                        format!("{:x}", Sha256::digest(&bytes))
-                    );
-                    let manifest: Value = serde_json::from_slice(&bytes).unwrap();
-                    assert_eq!(manifest["attempt_id"], record.attempt.to_string());
-                    assert_eq!(manifest["resource_id"], id);
-                    assert_eq!(manifest["discard_uncollected"], true);
-                }
-                assert!(
-                    joined,
-                    "worker deletion requires observed stopped/joined state"
-                );
-                assert_eq!(
-                    state, "destroying",
-                    "destroy intent must precede backend effect"
-                );
-                std::fs::remove_dir_all(&record.root).unwrap();
-                s.records.lock().unwrap().remove(id);
-            }
-            _ => panic!("unexpected lifecycle action {action}"),
-        }
-        s.events.lock().unwrap().push(json!({"kind":action,"box":id,"attempt":record.attempt,"receipt":receipt.is_some(),"diagnostic_receipt":diagnostic.is_some(),"retention_due":retention_due,"joined":joined}));
-        return axum::Json(json!({"ok":true})).into_response();
-    }
-    panic!("unexpected external request {method} {uri}")
+    StatusCode::NOT_FOUND.into_response()
 }
 
-async fn model_reply(s: Arc<CloudState>, body: Value) -> Response {
+async fn model_reply(s: Arc<NativeState>, body: Value) -> Response {
     let messages = body["messages"].as_array().unwrap();
     let text = messages
         .iter()
@@ -408,7 +623,7 @@ pub(super) struct Journey {
     pub(super) w: World,
     pub(super) runtime: Arc<FleetRuntime>,
     pub(super) threads: Threads,
-    pub(super) cloud: Cloud,
+    pub(super) native: NativeFixture,
     pub(super) run: Uuid,
     pub(super) attempts: Vec<Attempt>,
     pub(super) canonical: PathBuf,
@@ -440,64 +655,25 @@ impl Journey {
             .get::<_, Option<i32>>(2)
             .expect("world has admitted the initiating person's Unix account");
         drop(c);
-        let root = w.sshd.dir.0.join("agentbox-driver");
+        let root = w.sshd.dir.0.join("heartbox-driver");
         std::fs::create_dir_all(&root).unwrap();
-        let stage = root.join("stage");
-        git(
-            &canonical,
-            &[
-                "clone",
-                "--no-hardlinks",
-                canonical.to_str().unwrap(),
-                stage.to_str().unwrap(),
-            ],
-        );
-        let cli = root.join("agentbox-cli.py");
-        std::fs::write(&cli, include_str!("fleet_driver_cli.py")).unwrap();
-        private_mode(&cli, 0o700);
-        let token = root.join("token");
-        std::fs::write(&token, "fleet-driver-fixture-token").unwrap();
-        private_mode(&token, 0o600);
-        let operator = root.join("operator");
-        std::fs::create_dir_all(&operator).unwrap();
-        let cloud = Cloud::start(
-            root.clone(),
-            stage.clone(),
-            w.h.db.pool.clone(),
-            uid,
-            hold_models,
-        )
-        .await;
+        let native =
+            NativeFixture::start(root.clone(), w.h.db.pool.clone(), uid, hold_models).await;
         let runtime = Arc::new(
             FleetRuntime::new(
                 w.h.db.pool.clone(),
                 FleetConfig {
-                    agentbox: AgentBoxConfig {
-                        base_url: format!("{}/api/v1/", cloud.url),
-                        token_file: token,
-                        pinned_version: "0.33.0".into(),
-                        provider: "docker".into(),
-                        allow_loopback_http: true,
-                        request_timeout_secs: 10,
-                    },
-                    io: AgentBoxIoConfig {
-                        executable: cli,
-                        operator_home: operator,
-                        project_dir: stage.clone(),
-                        pinned_version: "0.33.0".into(),
-                        login: "fixture".into(),
-                        expected_uid: uid as u32,
-                        worker_home: root.join("unused-home"),
-                        timeout_secs: 20,
-                        max_output_bytes: 4 * 1024 * 1024,
+                    heartbox: HeartboxConfig {
+                        image: "heartbox-worker".into(),
+                        vcpus: 1,
+                        mem_mib: 256,
+                        disk_gib: None,
+                        region: None,
                     },
                     projects: vec![FleetProject {
                         machine,
                         repository: canonical.display().to_string(),
-                        project_id: "fixture-project".into(),
-                        staging_dir: stage,
                         seed_head: base.clone(),
-                        worker_workdir: "/workspace".into(),
                         artifact_root: root.join("artifacts").display().to_string(),
                     }],
                     lease_secs: 300,
@@ -507,8 +683,10 @@ impl Journey {
             )
             .unwrap(),
         );
+        let host: Arc<dyn HeartboxHost> = native.state.clone();
+        runtime.client.attach(Arc::downgrade(&host)).unwrap();
         let mut chat = model("chat", &w.chat);
-        chat.base_url = format!("{}/v1", cloud.url);
+        chat.base_url = format!("{}/v1", native.url);
         chat.timeout_secs = 30;
         let threads = service(
             w.h.db.pool.clone(),
@@ -594,7 +772,7 @@ impl Journey {
             w,
             runtime,
             threads,
-            cloud,
+            native,
             run,
             attempts,
             canonical,
@@ -606,15 +784,11 @@ impl Journey {
         self.w.h.db.connect().await.query_one("SELECT count(*) FROM machine_tasks t JOIN fleet_items i ON i.task_id=t.id WHERE i.run_id=$1 AND t.status='open'",&[&self.run]).await.unwrap().get(0)
     }
     pub(super) async fn close(self) {
-        self.cloud.state.release_models();
+        self.native.state.release_models();
         self.threads.crash_for_tests().await;
         self.w.h.app.threads.crash_for_tests().await;
-        self.cloud.close().await;
+        self.native.close().await;
     }
-}
-fn private_mode(path: &Path, mode: u32) {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
 }
 pub(super) fn git(repo: &Path, args: &[&str]) -> String {
     let out = Command::new("git")

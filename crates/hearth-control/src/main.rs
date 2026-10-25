@@ -51,6 +51,9 @@ COMMANDS
   thread memory check <id>    compare a thread's memory with what its journal implies, and
                               each summary with its recorded digest (reads only)
   thread memory restore <id>  put back memory messages the journal implies and the log lost
+  redaction                   list redaction rules, profiles and runs
+  redaction publish <id>      publish a draft redaction profile (queues its run)
+  redaction retire <id>       retire a published redaction profile
   eval digest                 print the code's configuration digest (prompts and built-in
                               tools), as docs/verification/evals/CONFIGURATION records it
 
@@ -156,6 +159,7 @@ async fn run(mut args: Vec<String>) -> Result<()> {
         ["team", rest @ ..] => team_command(&config, rest, args).await?,
         ["audit", rest @ ..] => audit_command(&config, rest, args).await?,
         ["thread", rest @ ..] => thread_command(&config, rest, args).await?,
+        ["redaction", rest @ ..] => redaction_command(&config, rest, args).await?,
         _ => {
             return Err(Error::Invalid(format!(
                 "unknown command {:?} (see --help)",
@@ -218,6 +222,41 @@ async fn audit_command(config: &Config, words: &[&str], mut args: Vec<String>) -
 }
 
 /// `thread memory check|restore <id>`: a thread's memory against its journal
+/// `redaction`: list rules, profiles and runs; `redaction publish <id>`;
+/// `redaction retire <id>`. Acts as the local admin over the owner schema.
+async fn redaction_command(config: &Config, words: &[&str], mut args: Vec<String>) -> Result<()> {
+    let pool = db::pool(&config.database_url, 1)?;
+    let mut client = pool.get().await?;
+    let admin = Principal::LocalAdmin;
+    match words {
+        [] => {
+            no_more(&args)?;
+            let overview = hearth_control::redaction::admin::overview(&*client, &admin).await?;
+            println!("{}", serde_json::to_string_pretty(&overview)?);
+        }
+        ["publish"] | ["retire"] => {
+            let id: uuid::Uuid = (!args.is_empty())
+                .then(|| args.remove(0))
+                .ok_or_else(|| Error::Invalid("missing profile id".into()))?
+                .parse()
+                .map_err(|_| Error::Invalid("the profile id is not a UUID".into()))?;
+            no_more(&args)?;
+            let profile = if words[0] == "publish" {
+                hearth_control::redaction::admin::publish(&mut client, &admin, id).await?
+            } else {
+                hearth_control::redaction::admin::retire(&mut client, &admin, id).await?
+            };
+            println!("{}", serde_json::to_string_pretty(&profile)?);
+        }
+        _ => {
+            return Err(Error::Invalid(
+                "unknown redaction command (see --help)".into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// (docs/operations/thread-memory.md).
 async fn thread_command(config: &Config, words: &[&str], mut args: Vec<String>) -> Result<()> {
     let ["memory"] = words else {
@@ -494,6 +533,16 @@ async fn serve(config: &Config) -> Result<()> {
         payments.validate()?;
     }
     let (public_url, oidc_config) = config.check_serving()?;
+    if let Some(pact) = &config.pact {
+        let public =
+            url::Url::parse(public_url).map_err(|_| Error::Invalid("invalid public_url".into()))?;
+        if pact.issuer != public.origin().ascii_serialization() {
+            return Err(Error::Invalid(
+                "PACT issuer must equal the public_url origin serving /.well-known/jwks.json"
+                    .into(),
+            ));
+        }
+    }
     let secret = std::fs::read_to_string(&oidc_config.client_secret_file).map_err(|e| {
         Error::Invalid(format!(
             "cannot read {}: {e}",
@@ -529,6 +578,19 @@ async fn serve(config: &Config) -> Result<()> {
     .with_billing(config.billing.clone())
     .with_wallet_proof(config.wallet_proof.clone())
     .with_payments(config.payments.clone())
+    .with_pact(
+        config
+            .pact
+            .as_ref()
+            .map(|pact| {
+                hearth_control::pact::Gateway::from_config(
+                    pool.clone(),
+                    pact,
+                    &config.state_dir.join("pact_es256.pem"),
+                )
+            })
+            .transpose()?,
+    )
     .with_usage_interval(std::time::Duration::from_secs(
         config.usage_sample_secs.max(5),
     ));
@@ -592,6 +654,10 @@ async fn serve(config: &Config) -> Result<()> {
         web,
         threads,
     });
+    if let Some(runtime) = &fleet_runtime {
+        let native: Arc<dyn hearth_control::fleet::heartbox::HeartboxHost> = app.clone();
+        runtime.client.attach(Arc::downgrade(&native))?;
+    }
     let access: Arc<dyn hearth_control::threads::MachineAccess> = app.clone();
     app.threads.attach(Arc::downgrade(&access));
     let mut loops = Vec::new();

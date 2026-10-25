@@ -317,6 +317,8 @@ async fn run_attempt(
          _=&mut deadline=>break "fleet attempt exceeded its finite run timeout",
          _=renew.tick(),if !integrated=>{
           let renewal = tokio::select! {
+           // Renewal can wait on an authority lock the driver must release.
+           result=&mut execute=>return settle(&store,&attempt,result).await,
            result=store.renew(&attempt,options.lease_secs)=>result,
            _=wait_stop(&mut shutdown)=>break 'execution "supervisor shutdown requested",
            _=&mut deadline=>break 'execution "fleet attempt exceeded its finite run timeout",

@@ -124,9 +124,24 @@ impl Fixture {
         self.task("diagnostic worker", &["src"], &[]).await;
         let a = self.claim().await;
         self.store
-            .reserve_environment(&a, "agentbox", &format!("worker-{}", a.id))
+            .reserve_environment(&a, "heartbox", &format!("worker-{}", a.id))
             .await
             .unwrap();
+        self.stop_reserved(a).await
+    }
+    async fn stopped_legacy(&self) -> Attempt {
+        self.task("historical diagnostic worker", &["src"], &[])
+            .await;
+        let a = self.claim().await;
+        // This fixture runs against schema 0052. Current serving APIs refuse
+        // new AgentBox workers; seed the historical record before upgrading.
+        self.db.connect().await.execute(
+            "INSERT INTO fleet_environments(attempt_id,backend,operation_id,ownership_name) VALUES($1,'agentbox',$2,$3)",
+            &[&a.id,&Uuid::new_v4(),&format!("worker-{}",a.id)],
+        ).await.unwrap();
+        self.stop_reserved(a).await
+    }
+    async fn stop_reserved(&self, a: Attempt) -> Attempt {
         self.store
             .environment_ready(&a, "job", "box", &"a".repeat(40))
             .await
@@ -231,7 +246,7 @@ async fn retention_rejects_active_execution_and_is_an_immutable_single_decision(
     f.task("live", &["src"], &[]).await;
     let a = f.claim().await;
     f.store
-        .reserve_environment(&a, "agentbox", "live")
+        .reserve_environment(&a, "heartbox", "live")
         .await
         .unwrap();
     f.store
@@ -345,7 +360,7 @@ async fn diagnostic_retention_migrates_fresh_and_upgrade_without_rewriting_histo
         .position(|m| m.version == 53)
         .expect("diagnostic retention migration registered");
     let f = Fixture::with_db(TestDb::with_migrations(&migrations[..split]).await).await;
-    let a = f.stopped().await;
+    let a = f.stopped_legacy().await;
     let mut c = f.db.connect().await;
     let before: serde_json::Value = c
         .query_one(
@@ -355,6 +370,15 @@ async fn diagnostic_retention_migrates_fresh_and_upgrade_without_rewriting_histo
         .await
         .unwrap()
         .get(0);
+    let environment_before: serde_json::Value = c
+        .query_one(
+            "SELECT to_jsonb(e) FROM fleet_environments e WHERE attempt_id=$1",
+            &[&a.id],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(environment_before["backend"], "agentbox");
     assert_eq!(
         hearth_control::db::migrate(&mut c).await.unwrap(),
         migrations[split..]
@@ -380,12 +404,39 @@ async fn diagnostic_retention_migrates_fresh_and_upgrade_without_rewriting_histo
         before, after,
         "upgrade preserves uncertain proposal and journal ownership"
     );
+    let environment_after: serde_json::Value = c
+        .query_one(
+            "SELECT to_jsonb(e) FROM fleet_environments e WHERE attempt_id=$1",
+            &[&a.id],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(
+        environment_before, environment_after,
+        "upgrade preserves historical backend and recorded ownership fields without reinterpretation"
+    );
     f.store
         .authorize_retention(&f.who, f.run, a.id, "box", 168, true)
         .await
         .unwrap();
     let fresh = Fixture::new().await;
     let b = fresh.stopped().await;
+    let backend: String = fresh
+        .db
+        .connect()
+        .await
+        .query_one(
+            "SELECT backend FROM fleet_environments WHERE attempt_id=$1",
+            &[&b.id],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(
+        backend, "heartbox",
+        "fresh serving path reserves the current backend"
+    );
     fresh
         .store
         .authorize_retention(&fresh.who, fresh.run, b.id, "box", 168, true)
@@ -672,7 +723,7 @@ async fn legacy_joined_delete_intent_can_record_observed_absence_after_upgrade()
         .expect("diagnostic retention upgrade registered");
     for terminal in ["failed", "cancelled"] {
         let f = Fixture::with_db(TestDb::with_migrations(&migrations[..split]).await).await;
-        let a = f.stopped().await;
+        let a = f.stopped_legacy().await;
         let mut c = f.db.connect().await;
         c.execute(
             "UPDATE fleet_attempts SET state=$2 WHERE id=$1",
@@ -692,10 +743,15 @@ async fn legacy_joined_delete_intent_can_record_observed_absence_after_upgrade()
         // This operation records that observation; it sends no delete request.
         f.store.observe_destroyed(&a).await.unwrap();
         let row = c.query_one(
-            "SELECT e.state,e.operation_id,a.receipt,a.state,t.status,(SELECT count(*) FROM fleet_diagnostic_retention d WHERE d.attempt_id=a.id) FROM fleet_environments e JOIN fleet_attempts a ON a.id=e.attempt_id JOIN fleet_items i ON i.id=a.item_id JOIN machine_tasks t ON t.id=i.task_id WHERE a.id=$1",
+            "SELECT e.state,e.operation_id,a.receipt,a.state,t.status,(SELECT count(*) FROM fleet_diagnostic_retention d WHERE d.attempt_id=a.id),e.backend FROM fleet_environments e JOIN fleet_attempts a ON a.id=e.attempt_id JOIN fleet_items i ON i.id=a.item_id JOIN machine_tasks t ON t.id=i.task_id WHERE a.id=$1",
             &[&a.id],
         ).await.unwrap();
         assert_eq!(row.get::<_, String>(0), "destroyed");
+        assert_eq!(
+            row.get::<_, String>(6),
+            "agentbox",
+            "observed absence preserves the historical backend identity"
+        );
         assert_eq!(
             row.get::<_, Uuid>(1),
             operation,

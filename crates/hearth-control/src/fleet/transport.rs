@@ -1,73 +1,99 @@
-//! Attempt-bound execution through AgentBox. An SSH-shaped target is used by
-//! existing tools for the login name only; its address or certificate grants
-//! no authority to this backend. Every dispatch proves the current database
-//! epoch and the exact backend ownership before invoking any worker command.
+//! Attempt-bound Heartbox execution through Hearth's native authenticated transport.
+use super::{
+    heartbox::{HeartboxClient, HeartboxExecution, Ownership},
+    store::{Attempt, FleetStore},
+};
+use crate::{
+    Error, Result,
+    sshexec::{Output, SshTarget},
+    tools::MachineCommand,
+};
 use std::time::Duration;
+use tokio::{
+    sync::watch,
+    time::{Instant, timeout_at},
+};
+use uuid::Uuid;
 
-use tokio::sync::watch;
-use tokio::time::{Instant, timeout_at};
-
-use super::agentbox::{AgentBoxClient, Ownership};
-use super::agentbox_io::{AgentBoxIo, AgentBoxIoConfig, WorkerOutput};
-use super::store::{Attempt, FleetStore};
-use crate::sshexec::{Output, SshTarget};
-use crate::tools::MachineCommand;
-use crate::{Error, Result};
-
-#[derive(Clone)]
-pub struct AgentBoxCommand {
-    attempt: Attempt,
-    store: FleetStore,
-    client: AgentBoxClient,
-    project_id: String,
-    resource_id: String,
-    io_config: AgentBoxIoConfig,
+#[derive(Clone, Debug)]
+pub struct HeartboxIoConfig {
+    pub login: String,
+    pub expected_uid: u32,
+    pub worker_home: String,
+    pub workdir: String,
+    pub timeout_secs: u64,
+    pub max_output_bytes: usize,
+}
+impl HeartboxIoConfig {
+    pub fn validate(&self) -> Result<()> {
+        if self.expected_uid == 0
+            || self.login == "root"
+            || self.login.is_empty()
+            || self.login.len() > 32
+            || !self
+                .login
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'-'))
+            || !self
+                .login
+                .bytes()
+                .next()
+                .is_some_and(|b| b.is_ascii_lowercase() || b == b'_')
+            || !self.worker_home.starts_with('/')
+            || !self.workdir.starts_with('/')
+            || !(1..=3600).contains(&self.timeout_secs)
+            || !(1024..=4 * 1024 * 1024).contains(&self.max_output_bytes)
+        {
+            return Err(Error::Invalid("Heartbox IO requires an admitted personal identity, absolute workspace and bounded execution".into()));
+        }
+        Ok(())
+    }
 }
 
-impl AgentBoxCommand {
+#[derive(Clone)]
+pub struct HeartboxCommand {
+    attempt: Attempt,
+    store: FleetStore,
+    client: HeartboxClient,
+    canonical: Uuid,
+    resource_id: String,
+    io: HeartboxIoConfig,
+}
+impl HeartboxCommand {
     pub fn new(
         attempt: Attempt,
         store: FleetStore,
-        client: AgentBoxClient,
-        project_id: String,
+        client: HeartboxClient,
+        canonical: Uuid,
         resource_id: String,
-        io_config: AgentBoxIoConfig,
+        io: HeartboxIoConfig,
     ) -> Result<Self> {
         Ownership {
             attempt: attempt.id,
             epoch: attempt.epoch,
         }
         .validate()?;
-        if project_id.is_empty()
-            || project_id.len() > 200
-            || resource_id.is_empty()
-            || resource_id.len() > 200
-            || !resource_id
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
-        {
+        io.validate()?;
+        if canonical.is_nil() || Uuid::parse_str(&resource_id).ok() != Some(attempt.id) {
             return Err(Error::Invalid(
-                "AgentBox command requires a bound project and resource identity".into(),
+                "Heartbox command requires its exact native machine identity".into(),
             ));
         }
-        AgentBoxIo::new(io_config.clone())?;
         Ok(Self {
             attempt,
             store,
             client,
-            project_id,
+            canonical,
             resource_id,
-            io_config,
+            io,
         })
     }
-
     async fn admit(&self) -> Result<()> {
         self.store.ensure_current(&self.attempt).await?;
-        self.client.qualify().await?;
         let owned = self
             .client
             .inspect_owned_live(
-                &self.project_id,
+                self.canonical,
                 Ownership {
                     attempt: self.attempt.id,
                     epoch: self.attempt.epoch,
@@ -75,23 +101,15 @@ impl AgentBoxCommand {
                 &self.resource_id,
             )
             .await?
-            .ok_or_else(|| {
-                Error::NotFound("the attempt's owned AgentBox worker is unavailable".into())
-            })?;
-        if owned.id != self.resource_id || owned.status != "running" {
-            return Err(Error::Conflict(
-                "the owned AgentBox worker does not match this running execution environment"
-                    .into(),
-            ));
+            .ok_or_else(|| Error::NotFound("the attempt's Heartbox is unavailable".into()))?;
+        if owned.status != "running" {
+            return Err(Error::Conflict("the owned Heartbox is not running".into()));
         }
-        // The backend inspection awaited a network. Do not hand out execution
-        // authority if that time consumed the attempt's lease or access changed.
         self.store.ensure_current(&self.attempt).await
     }
 }
-
 #[async_trait::async_trait]
-impl MachineCommand for AgentBoxCommand {
+impl MachineCommand for HeartboxCommand {
     async fn run(
         &self,
         target: &SshTarget,
@@ -100,9 +118,9 @@ impl MachineCommand for AgentBoxCommand {
         timeout: Duration,
         cancel: &mut watch::Receiver<bool>,
     ) -> Result<Output> {
-        if target.user != self.io_config.login {
+        if target.user != self.io.login {
             return Err(Error::Denied(
-                "AgentBox command login differs from the admitted person's account".into(),
+                "Heartbox command login differs from its admitted person".into(),
             ));
         }
         if *cancel.borrow() {
@@ -117,11 +135,16 @@ impl MachineCommand for AgentBoxCommand {
                 ..Output::default()
             });
         }
-        let deadline =
-            Instant::now() + timeout.min(Duration::from_secs(self.io_config.timeout_secs));
+        let input = stdin.unwrap_or_default();
+        if script.contains('\0') || script.len() > 65_536 || input.len() > 64 * 1024 * 1024 {
+            return Err(Error::Invalid(
+                "Heartbox command/input exceeds execution bounds".into(),
+            ));
+        }
+        let deadline = Instant::now() + timeout.min(Duration::from_secs(self.io.timeout_secs));
         let admitted = tokio::select! {
-            result = timeout_at(deadline,self.admit()) => result,
-            _ = cancel.changed() => return Ok(Output {cancelled:true,..Output::default()}),
+            result=timeout_at(deadline,self.admit())=>result,
+            _=cancel.changed()=>return Ok(Output{cancelled:true,..Output::default()}),
         };
         match admitted {
             Ok(result) => result?,
@@ -138,36 +161,45 @@ impl MachineCommand for AgentBoxCommand {
                 ..Output::default()
             });
         }
-        let io = AgentBoxIo::new(self.io_config.clone())?;
-        let args = vec![
-            "/bin/bash".into(),
-            "--noprofile".into(),
-            "--norc".into(),
-            "-c".into(),
-            script.into(),
-        ];
-        let input = stdin.unwrap_or_default();
-        let (signal, mut worker_cancel) = watch::channel(false);
-        let execution = io.execute(&self.resource_id, &args, &input, &mut worker_cancel);
+        let (signal, mut flag) = watch::channel(false);
+        let execution = self.client.execute(
+            self.canonical,
+            Ownership {
+                attempt: self.attempt.id,
+                epoch: self.attempt.epoch,
+            },
+            &self.resource_id,
+            HeartboxExecution {
+                user: Uuid::nil(),
+                team: String::new(),
+                resource: self.attempt.id,
+                attempt: self.attempt.id,
+                login: self.io.login.clone(),
+                expected_uid: self.io.expected_uid,
+                workdir: self.io.workdir.clone(),
+                argv: vec![
+                    "bash".into(),
+                    "--noprofile".into(),
+                    "--norc".into(),
+                    "-c".into(),
+                    script.into(),
+                ],
+                input,
+                timeout: deadline.saturating_duration_since(Instant::now()),
+            },
+            &mut flag,
+        );
         tokio::pin!(execution);
         let mut timed_out = false;
         let mut cancelled = false;
         let result = tokio::select! {
-            result=&mut execution => result,
-            _=tokio::time::sleep_until(deadline) => {
-                timed_out=true;
-                let _=signal.send(true);
-                execution.await
-            },
-            _=cancel.changed() => {
-                cancelled=true;
-                let _=signal.send(true);
-                execution.await
-            },
+            result=&mut execution=>result,
+            _=tokio::time::sleep_until(deadline)=>{timed_out=true;let _=signal.send(true);execution.await},
+            _=cancel.changed()=>{cancelled=true;let _=signal.send(true);execution.await},
         };
         cancelled |= *cancel.borrow();
         let mut output = match result {
-            Ok(worker) => command_output(worker, cancelled, timed_out),
+            Ok(output) => command_output(output, cancelled, timed_out),
             Err(_) if cancelled || timed_out => Output {
                 cancelled,
                 timed_out,
@@ -175,39 +207,31 @@ impl MachineCommand for AgentBoxCommand {
             },
             Err(error) => return Err(error),
         };
-        // A successful remote exit is evidence, not publication authority. The
-        // caller must not commit success after lease expiry or revocation.
-        if !output.completion_uncertain() {
-            match timeout_at(deadline, self.store.ensure_current(&self.attempt)).await {
-                Ok(Ok(())) => {}
-                _ => {
-                    output.status = None;
-                }
-            }
+        if output.stdout.len() > self.io.max_output_bytes
+            || output.stderr.len() > self.io.max_output_bytes
+        {
+            output.stdout.truncate(self.io.max_output_bytes);
+            output.stderr.truncate(self.io.max_output_bytes);
+            output.dropped = output.dropped.max(1);
+            output.status = None;
+        }
+        if !output.completion_uncertain()
+            && !matches!(
+                timeout_at(deadline, self.store.ensure_current(&self.attempt)).await,
+                Ok(Ok(()))
+            )
+        {
+            output.status = None;
         }
         Ok(output)
     }
 }
-
-/// Convert observed CLI evidence without promoting uncertain or incomplete
-/// output into a successful tool outcome. AgentBox CLI supplies no authenticated
-/// process-group start/cleanup receipt, even when its command exits normally.
-pub fn command_output(worker: WorkerOutput, cancelled: bool, timed_out: bool) -> Output {
-    let uncertain = worker.uncertain
-        || worker.truncated
-        || cancelled
-        || timed_out
-        || worker.exit_code == Some(255);
-    Output {
-        stdout: worker.stdout,
-        stderr: worker.stderr,
-        status: if uncertain { None } else { worker.exit_code },
-        timed_out,
-        cancelled,
-        // The IO contract reports truncation, not its exact byte count. One is
-        // the known lower bound; status stays uncertain for incomplete evidence.
-        dropped: usize::from(worker.truncated),
-        group_started: false,
-        cleanup_confirmed: false,
+/// Preserve native process evidence and refuse success after interruption or truncation.
+pub fn command_output(mut output: Output, cancelled: bool, timed_out: bool) -> Output {
+    output.cancelled |= cancelled;
+    output.timed_out |= timed_out;
+    if output.cancelled || output.timed_out || output.dropped > 0 {
+        output.status = None;
     }
+    output
 }

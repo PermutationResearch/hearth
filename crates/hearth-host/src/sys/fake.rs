@@ -353,6 +353,24 @@ impl Sys for FakeSys {
             output
         } else if stdout.is_empty()
             && program == "zfs"
+            && args.starts_with(&["list", "-H", "-o", "name", "-r"])
+        {
+            let pool = args.last().unwrap();
+            let prefix = format!("{pool}/");
+            let mut datasets: Vec<_> = self
+                .volumes
+                .borrow()
+                .keys()
+                .chain(self.properties.borrow().keys())
+                .filter(|name| name.as_str() == *pool || name.starts_with(&prefix))
+                .cloned()
+                .collect();
+            datasets.push((*pool).to_string());
+            datasets.sort();
+            datasets.dedup();
+            format!("{}\n", datasets.join("\n"))
+        } else if stdout.is_empty()
+            && program == "zfs"
             && args.first() == Some(&"get")
             && args.contains(&"volsize")
         {

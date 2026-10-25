@@ -35,7 +35,11 @@ bundle_commit() {
   rm -rf -- "$bundle_meta/objects"
   ln -s -- "$common/objects" "$bundle_meta/objects"
   command git --git-dir="$bundle_meta" update-ref refs/heads/hearth-transfer "$included"
-  command git --no-replace-objects --git-dir="$bundle_meta" -c core.hooksPath=/dev/null bundle create "$destination" refs/heads/hearth-transfer "^$excluded" >/dev/null
+  if [ -n "$excluded" ]; then
+    command git --no-replace-objects --git-dir="$bundle_meta" -c core.hooksPath=/dev/null bundle create "$destination" refs/heads/hearth-transfer "^$excluded" >/dev/null
+  else
+    command git --no-replace-objects --git-dir="$bundle_meta" -c core.hooksPath=/dev/null bundle create "$destination" refs/heads/hearth-transfer >/dev/null
+  fi
 }
 "#;
 
@@ -51,7 +55,7 @@ g merge-base --is-ancestor "$SEED" "$BASE"
 mkdir -p -- "$DIR"
 [ ! -L "$DIR" ] || exit 23
 [ ! -e "$DIR/seed.bundle" ] || exit 24
-bundle_commit "$DIR/seed.bundle" "$BASE" "$SEED"
+bundle_commit "$DIR/seed.bundle" "$BASE" ""
 bytes=$(wc -c < "$DIR/seed.bundle")
 [ "$bytes" -gt 0 ] && [ "$bytes" -le "$LIMIT" ] || exit 25
 sync -f "$DIR"
@@ -59,45 +63,95 @@ have=$(sha256sum -- "$DIR/seed.bundle"); have=${have%% *}
 printf '%s\n%s\n' "${bytes//[[:space:]]/}" "$have"
 "#;
 
+// Receive and verify the full bundle before creating a new working tree. The
+// native image provides no repository, host credential or pre-created branch.
+pub(super) const PREPARE_WORKSPACE: &str = r#"
+DIR="$HOME/.hearth/fleet/$KEY"
+python3 - "$DIR" <<'PY_WORKSPACE'
+import os, pathlib, stat, sys
+p = pathlib.Path(sys.argv[1])
+for item in [*reversed(p.parents), p]:
+    try:
+        st = item.lstat()
+    except FileNotFoundError:
+        item.mkdir(mode=0o700)
+        st = item.lstat()
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+        raise SystemExit('Heartbox state path must contain only real directories')
+if p.stat().st_uid != os.getuid() or any(p.iterdir()):
+    raise SystemExit('Heartbox attempt state must be a new owned directory')
+PY_WORKSPACE
+bundle="$DIR/base.bundle"
+(set -C; cat > "$bundle")
+bytes=$(wc -c < "$bundle")
+[ "$bytes" -gt 0 ] && [ "$bytes" -le "$LIMIT" ] || exit 31
+have=$(sha256sum -- "$bundle"); have=${have%% *}
+[ "$have" = "$SEED_SHA" ] || exit 32
+format=$(python3 - "$bundle" <<'PY_BUNDLE'
+import sys
+with open(sys.argv[1], 'rb') as f:
+    header = f.readline(128)
+    if header not in (b'# v2 git bundle\n', b'# v3 git bundle\n'):
+        raise SystemExit('Heartbox requires a Git bundle')
+    fmt = 'sha1'
+    while True:
+        line = f.readline(4097)
+        if len(line) > 4096:
+            raise SystemExit('Heartbox bundle header is too large')
+        if not line or line == b'\n':
+            break
+        if line.startswith(b'@object-format='):
+            fmt = line.split(b'=', 1)[1].strip().decode('ascii')
+        elif line.startswith(b'@'):
+            raise SystemExit('Heartbox requires an unfiltered complete bundle')
+    if fmt not in ('sha1', 'sha256'):
+        raise SystemExit('Heartbox bundle object format is unsupported')
+    print(fmt)
+PY_BUNDLE
+)
+python3 - "$WD" <<'PY_WORKSPACE'
+import os, pathlib, stat, sys
+p = pathlib.Path(sys.argv[1])
+for item in [*reversed(p.parents), p]:
+    try:
+        st = item.lstat()
+    except FileNotFoundError:
+        item.mkdir(mode=0o700)
+        st = item.lstat()
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+        raise SystemExit('Heartbox workspace path must contain only real directories')
+if p.stat().st_uid != os.getuid() or any(p.iterdir()):
+    raise SystemExit('Heartbox workspace must be empty and owned by the admitted person')
+PY_WORKSPACE
+command git -C "$WD" init --template= --object-format="$format" >/dev/null
+command git -C "$WD" -c core.hooksPath=/dev/null symbolic-ref HEAD "refs/heads/heartbox/$KEY"
+"#;
+
 pub(super) const INITIALIZE: &str = r#"
-[ "$(g rev-parse --verify HEAD)" = "$SEED" ] || exit 26
-branch=$(g symbolic-ref HEAD)
-case "$branch" in refs/heads/agentbox/*) ;; *) exit 27;; esac
-mkdir -p -- "$HOME/.hearth/fleet/$KEY"
-[ ! -L "$HOME/.hearth/fleet/$KEY" ] || exit 28
+branch="refs/heads/heartbox/$KEY"
+[ "$(g symbolic-ref HEAD)" = "$branch" ] || exit 27
+# An empty native repository cannot satisfy incremental-bundle prerequisites.
+# Verification here rejects delta bundles before any working-tree checkout.
+g bundle verify "$bundle" >/dev/null
+g bundle unbundle "$bundle" >/dev/null
+g cat-file -e "$SEED^{commit}"
+g cat-file -e "$BASE^{commit}"
+g merge-base --is-ancestor "$SEED" "$BASE"
+g rev-list --objects --missing=error "$BASE" >/dev/null
+g update-ref "$branch" "$BASE"
+GIT_INDEX_FILE="$source_index" g read-tree -m -u "$BASE"
 # The admitted UID receives a new personal identity file, never imported
 # subscription settings. Existing nonmatching configuration is not replaced.
-identity=$(mktemp "$HOME/.hearth/fleet/$KEY/identity.XXXXXX")
+identity=$(mktemp "$DIR/identity.XXXXXX")
 printf '[user]\n\tname = %s\n\temail = %s\n' "$AUTHOR_NAME" "$AUTHOR_EMAIL" > "$identity"
-if [ -e "$HOME/.gitconfig" ]; then
-  [ ! -L "$HOME/.gitconfig" ] && cmp -s -- "$identity" "$HOME/.gitconfig" || exit 29
+if [ -e "$HOME/.gitconfig" ] || [ -L "$HOME/.gitconfig" ]; then
+  [ -f "$HOME/.gitconfig" ] && [ ! -L "$HOME/.gitconfig" ] && [ -O "$HOME/.gitconfig" ] && cmp -s -- "$identity" "$HOME/.gitconfig" || exit 29
 else
   ln -- "$identity" "$HOME/.gitconfig"
 fi
 rm -f -- "$identity"
-# Verify the actual committed bytes using a fresh index; staging flags cannot
-# conceal a dirty seed. Keep the original index check separate.
-fresh="$view/seed-index"
-GIT_INDEX_FILE="$fresh" g read-tree "$SEED"
-GIT_INDEX_FILE="$fresh" g diff --quiet --no-ext-diff --no-textconv "$SEED" --
-GIT_INDEX_FILE="$source_index" g diff --cached --quiet --no-ext-diff --no-textconv "$SEED" --
-if [ "$BASE" != "$SEED" ]; then
-  bundle="$HOME/.hearth/fleet/$KEY/base.bundle"
-  [ ! -e "$bundle" ] || exit 30
-  (set -C; cat > "$bundle")
-  [ "$(wc -c < "$bundle")" -le "$LIMIT" ] || exit 31
-  have=$(sha256sum -- "$bundle"); have=${have%% *}
-  [ "$have" = "$SEED_SHA" ] || exit 32
-  g bundle verify "$bundle" >/dev/null
-  g bundle unbundle "$bundle" >/dev/null
-  g merge-base --is-ancestor "$SEED" "$BASE"
-  # Update only the fresh worker's dedicated AgentBox branch. Two-tree
-  # read-tree refuses overwriting local files; no hard reset is used.
-  GIT_INDEX_FILE="$source_index" g read-tree -m -u "$SEED" "$BASE"
-  g update-ref "$branch" "$BASE" "$SEED"
-  sync -f "$common"
-fi
 [ "$(g rev-parse --verify HEAD)" = "$BASE" ] || exit 33
+sync -f "$common"
 printf 'ready\n'
 "#;
 

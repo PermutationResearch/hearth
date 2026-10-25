@@ -6,6 +6,7 @@ mod filesystem;
 mod images;
 mod jail;
 mod network;
+mod presence;
 mod recovery;
 mod usage;
 

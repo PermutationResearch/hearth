@@ -137,3 +137,49 @@ fn a_stored_view_that_does_not_fit_the_log_is_refused() {
         Some(RestoreError::Unbuilt(merged))
     );
 }
+
+#[test]
+fn a_smaller_budget_tightens_a_stored_batch_without_refolding_on_restore() {
+    let limits = hearth_optchat::Limits {
+        view_bytes: 2048,
+        ..small()
+    };
+    let log: Vec<_> = (0..32).map(|i| message(i, 90)).collect();
+    let nodes: HashMap<_, _> = (0..32)
+        .map(|i| {
+            (
+                Part { level: 0, index: i },
+                Node {
+                    text: summary(0, i),
+                    oldest_at: common::at(i as i64),
+                },
+            )
+        })
+        .collect();
+    let state = ViewState {
+        parts: (0..32).map(|index| Part { level: 0, index }).collect(),
+        target: Some(1024),
+    };
+    let mut tree = Tree::restore(log.clone(), nodes.clone(), state.clone(), limits).unwrap();
+    assert_eq!(
+        tree.state(),
+        state,
+        "restore alone must not refold the view"
+    );
+    assert!(tree.constrain_view(400));
+    assert_eq!(
+        tree.view_target(),
+        Some(200),
+        "the old batch must honor the tighter budget"
+    );
+    let constrained = tree.state();
+    assert!(
+        !tree.constrain_view(10_000),
+        "a constraint cannot enlarge the budget"
+    );
+    assert_eq!(tree.limits().view_bytes, 400);
+    assert_eq!(tree.state(), constrained);
+    let restored = Tree::restore(log, nodes, constrained.clone(), limits).unwrap();
+    assert_eq!(restored.state(), constrained);
+    assert_eq!(restored.render().unwrap(), tree.render().unwrap());
+}

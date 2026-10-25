@@ -8,6 +8,7 @@ members = [
   "crates/hearth-provider-registry",
   "crates/hearth-acp-client",
   "crates/hearth-guest-session",
+  "crates/hearth-pact",
   # The agent chain, lifted from Company OS; see crates/agent/PROVENANCE.md.
   "crates/agent/core",
   "crates/agent/tools",

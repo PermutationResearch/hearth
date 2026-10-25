@@ -77,6 +77,10 @@ pub enum Request {
     Show {
         name: String,
     },
+    /// Read-only presence of state or an exact dataset, including partial create.
+    ResourcePresence {
+        name: String,
+    },
     // Operations without fields are empty structs, not unit variants: serde
     // ignores unknown fields on a unit variant even with deny_unknown_fields.
     List {},
@@ -171,6 +175,7 @@ pub fn handle<S: Sys>(host: &Host<S>, req: Request) -> Result<Value> {
             Ok(json!({ "deleted": name }))
         }
         Request::Show { name } => view(&host.show(&name)?),
+        Request::ResourcePresence { name } => Ok(json!(host.machine_resource_present(&name)?)),
         Request::List {} => {
             let machines = host.list()?;
             Ok(Value::Array(

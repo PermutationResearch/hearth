@@ -264,6 +264,69 @@ fn options(max: usize) -> SupervisorOptions {
         recovery_timeout_secs: 2,
     }
 }
+
+struct RunLockThenPublish {
+    pool: deadpool_postgres::Pool,
+    inner: Driver,
+    done: watch::Sender<bool>,
+}
+
+#[async_trait::async_trait]
+impl AttemptDriver for RunLockThenPublish {
+    async fn execute(&self, attempt: Attempt, cancel: watch::Receiver<bool>) -> Result<()> {
+        let result = async {
+            let mut client = self.pool.get().await?;
+            let tx = client.transaction().await?;
+            tx.query_one(
+                "SELECT id FROM fleet_runs WHERE id=$1 FOR UPDATE",
+                &[&attempt.run],
+            )
+            .await?;
+            // Cross the first renewal tick while holding the same authority row.
+            tokio::time::sleep(Duration::from_millis(1200)).await;
+            tx.commit().await?;
+            if *cancel.borrow() {
+                return Err(Error::Conflict(
+                    "driver fenced while releasing its run lock".into(),
+                ));
+            }
+            self.inner.execute(attempt, cancel).await
+        }
+        .await;
+        let _ = self.done.send(true);
+        result
+    }
+
+    async fn reconcile(&self, environment: RecoverableEnvironment) -> Result<()> {
+        self.inner.reconcile(environment).await
+    }
+}
+
+#[tokio::test]
+async fn renewal_wait_keeps_polling_the_driver_that_releases_its_database_lock() {
+    let f = Fixture::new(30).await;
+    f.task("publish after releasing authority lock", "src/a")
+        .await;
+    let (done, mut joined) = watch::channel(false);
+    let driver = Arc::new(RunLockThenPublish {
+        pool: f.db.pool.clone(),
+        inner: Driver::new(f.store.clone(), Mode::PublishThenCleanup),
+        done,
+    });
+    let supervisor = FleetSupervisor::with_driver(f.store.clone(), driver, options(1)).unwrap();
+    let completion =
+        tokio::time::timeout(Duration::from_secs(10), joined.wait_for(|done| *done)).await;
+    supervisor.shutdown().await.unwrap();
+    completion
+        .expect("owned driver finishes and joins")
+        .unwrap();
+    let view = f.store.view(&f.who, f.run).await.unwrap();
+    assert_eq!(
+        view["items"][0]["state"], "integrated",
+        "a valid-lease driver must be polled while renewal waits for its database lock"
+    );
+}
+
 #[tokio::test]
 async fn two_supervisors_share_atomic_capacity_and_join_both_independent_workers() {
     let f = Fixture::new(30).await;

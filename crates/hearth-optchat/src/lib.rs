@@ -389,6 +389,21 @@ impl Tree {
         self.limits
     }
 
+    /// Tighten this view's byte budget without splitting or dropping history.
+    /// Restoring alone never changes the persisted view; callers explicitly
+    /// request this reduction and persist any changed parts or batch target.
+    /// Returns whether the persisted view state changed. An irreducible view
+    /// may still exceed the budget, so callers retain their final size check.
+    pub fn constrain_view(&mut self, bytes: usize) -> bool {
+        let before = (self.view.len(), self.view_target);
+        self.limits.view_bytes = self.limits.view_bytes.min(bytes);
+        if let Some(target) = &mut self.view_target {
+            *target = (*target).min(self.limits.view_bytes / 2);
+        }
+        self.fit();
+        before != (self.view.len(), self.view_target)
+    }
+
     #[must_use]
     pub fn view(&self) -> &[Part] {
         &self.view

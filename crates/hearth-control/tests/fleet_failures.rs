@@ -132,7 +132,7 @@ impl DbFixture {
     }
     async fn submit(&self, a: &Attempt) {
         self.store
-            .reserve_environment(a, "agentbox", &format!("worker-{}", a.id))
+            .reserve_environment(a, "heartbox", &format!("worker-{}", a.id))
             .await
             .unwrap();
         self.store
@@ -324,7 +324,7 @@ async fn preflight_rejection_refuses_reserved_or_worker_bound_attempts() {
     f.task("creation may be lost", &["one"], &[]).await;
     let a = f.claim().await;
     f.store
-        .reserve_environment(&a, "agentbox", "owned-name")
+        .reserve_environment(&a, "heartbox", "owned-name")
         .await
         .unwrap();
     assert!(
@@ -386,7 +386,7 @@ async fn verification_rejection_releases_integration_barrier_after_durable_join(
     let a = f.claim().await;
     let (receipt, rejected) = rejected(&g, &a).await;
     f.store
-        .reserve_environment(&a, "agentbox", "owned")
+        .reserve_environment(&a, "heartbox", "owned")
         .await
         .unwrap();
     f.store

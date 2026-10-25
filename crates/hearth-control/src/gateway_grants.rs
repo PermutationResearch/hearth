@@ -315,7 +315,7 @@ impl GatewayGrants {
 }
 
 #[cfg(target_os = "linux")]
-fn protected_key(path: &Path, private: bool) -> Result<Vec<u8>> {
+pub(crate) fn protected_key(path: &Path, private: bool) -> Result<Vec<u8>> {
     use std::io::Read;
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
     let invalid =
@@ -368,7 +368,7 @@ fn protected_key(path: &Path, private: bool) -> Result<Vec<u8>> {
 }
 
 #[cfg(not(target_os = "linux"))]
-fn protected_key(_: &Path, _: bool) -> Result<Vec<u8>> {
+pub(crate) fn protected_key(_: &Path, _: bool) -> Result<Vec<u8>> {
     Err(Error::Invalid(
         "protected gateway key loading requires a qualified Linux process identity".into(),
     ))

@@ -230,7 +230,7 @@ impl FleetStore {
         backend: &str,
         name: &str,
     ) -> Result<Uuid> {
-        if !matches!(backend, "local" | "agentbox") || name.is_empty() || name.len() > 200 {
+        if !matches!(backend, "local" | "heartbox") || name.is_empty() || name.len() > 200 {
             return Err(Error::Invalid("invalid worker environment".into()));
         }
         let mut client = self.pool.get().await?;

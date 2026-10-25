@@ -15,6 +15,9 @@ disallowed_methods = "allow"
 synthetic-provider = ["hearth-provider-registry/synthetic"]
 
 [dependencies]
+hearth-pact = { path = "../hearth-pact" }
+p256 = { version = "0.13", features = ["pem"] }
+ring = "0.17"
 hearth-provider-registry = { path = "../hearth-provider-registry" }
 hearth-acp-client = { path = "../hearth-acp-client" }
 hearth-guest-session = { path = "../hearth-guest-session" }

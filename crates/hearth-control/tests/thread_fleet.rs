@@ -144,7 +144,7 @@ async fn fixture_with_expiry(
         .unwrap()
         .unwrap();
     store
-        .reserve_environment(&attempt, "agentbox", &format!("worker-{}", attempt.id))
+        .reserve_environment(&attempt, "heartbox", &format!("worker-{}", attempt.id))
         .await
         .unwrap();
     store

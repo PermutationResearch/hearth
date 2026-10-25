@@ -1,5 +1,5 @@
-//! Production-driver journeys with external service fakes; real PostgreSQL,
-//! built-in model loops, SSH and Git. No real AgentBox isolation is established.
+//! Production-driver journeys with a native-host fixture; real PostgreSQL,
+//! built-in model loops, SSH and Git. This does not establish guest isolation.
 mod common;
 #[path = "fixtures/fleet_driver_locked_cancel.rs"]
 mod locked_cancel;
@@ -8,7 +8,7 @@ mod support;
 use hearth_control::{
     Error, Result,
     fleet::{
-        agentbox::Ownership,
+        heartbox::Ownership,
         integration::{
             CommandResult, IntegrationExecutor, IntegrationTarget, Integrator, Proposal,
             PublicationState, Verification, manifest_digest,
@@ -32,14 +32,14 @@ async fn two_builtin_workers_overlap_then_publish_verified_results_sequentially(
     let (signal_a, cancel_a) = watch::channel(false);
     let (signal_b, cancel_b) = watch::channel(false);
     let observe = async {
-        f.cloud.state.started(2).await;
+        f.native.state.started(2).await;
         assert_eq!(
             f.open_tasks().await,
             2,
             "waiting workers cannot complete tasks"
         );
         assert_eq!(git(&f.canonical, &["rev-parse", "HEAD"]), f.base);
-        f.cloud.state.release_models();
+        f.native.state.release_models();
     };
     let (a, b, ()) = tokio::time::timeout(Duration::from_secs(120), async {
         tokio::join!(
@@ -56,7 +56,7 @@ async fn two_builtin_workers_overlap_then_publish_verified_results_sequentially(
     b.unwrap();
     drop((signal_a, signal_b));
     assert_eq!(
-        f.cloud.state.peak_models.load(Ordering::SeqCst),
+        f.native.state.peak_models.load(Ordering::SeqCst),
         2,
         "actual built-in model work overlapped"
     );
@@ -119,12 +119,12 @@ async fn two_builtin_workers_overlap_then_publish_verified_results_sequentially(
             attempt: a.id,
             epoch: a.epoch,
         };
-        let id = format!("box-{}", owner.name());
+        let id = owner.attempt.to_string();
         assert!(
-            !f.cloud.state.root.join("workers").join(&id).exists(),
+            !f.native.state.root.join("workers").join(&id).exists(),
             "durable artifacts survive actual fake-worker directory deletion"
         );
-        let events = f.cloud.state.events.lock().unwrap();
+        let events = f.native.state.events.lock().unwrap();
         let stopped = events
             .iter()
             .position(|e| e["kind"] == "stop" && e["box"] == id)
@@ -203,7 +203,7 @@ async fn cancellation_durably_stops_builtin_work_without_admitting_a_result() {
     let f = Journey::new(1, false, true).await;
     let (signal, cancel) = watch::channel(false);
     let observe = async {
-        f.cloud.state.started(1).await;
+        f.native.state.started(1).await;
         assert_eq!(f.open_tasks().await, 1);
         signal.send(true).unwrap();
     };
@@ -217,7 +217,7 @@ async fn cancellation_durably_stops_builtin_work_without_admitting_a_result() {
     .await
     .unwrap();
     assert!(result.is_err());
-    f.cloud.state.release_models();
+    f.native.state.release_models();
     tokio::time::timeout(Duration::from_secs(10), f.threads.idle_for_tests())
         .await
         .unwrap();
@@ -238,7 +238,7 @@ async fn cancellation_durably_stops_builtin_work_without_admitting_a_result() {
     assert_eq!(git(&f.canonical, &["rev-parse", "HEAD"]), f.base);
     assert!(!f.canonical.join("first.txt").exists());
     assert!(
-        !f.cloud
+        !f.native
             .state
             .events
             .lock()
@@ -246,6 +246,121 @@ async fn cancellation_durably_stops_builtin_work_without_admitting_a_result() {
             .iter()
             .any(|e| e["kind"] == "destroy")
     );
+    drop(signal);
+    f.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn cancellation_after_native_create_never_starts_worker_and_reconciles_stopped() {
+    let f = Journey::new(1, false, true).await;
+    let attempt = &f.attempts[0];
+    let resource = attempt.id.to_string();
+    let (signal, cancel) = watch::channel(false);
+    *f.native.state.cancel_after_create.lock().unwrap() = Some(signal.clone());
+    let error = tokio::time::timeout(
+        Duration::from_secs(60),
+        f.runtime
+            .execute_attempt(f.threads.clone(), attempt.clone(), cancel),
+    )
+    .await
+    .expect("production driver joins after cancellation at native create")
+    .expect_err("cancellation after create refuses native start");
+    assert!(error.to_string().contains("cancellation"), "{error}");
+    assert!(*signal.borrow());
+    let worker = f.native.state.root.join("workers").join(&resource);
+    assert!(worker.is_dir(), "created stopped worker is retained");
+    assert!(
+        !worker.join("repo/.git").exists(),
+        "worker initialization never ran"
+    );
+    assert_eq!(f.native.state.peak_models.load(Ordering::SeqCst), 0);
+    {
+        let events = f.native.state.events.lock().unwrap();
+        assert_eq!(events.iter().filter(|e| e["kind"] == "created").count(), 1);
+        assert!(
+            !events
+                .iter()
+                .any(|e| matches!(e["kind"].as_str(), Some("start" | "stop" | "destroy"))),
+            "a create cancellation has no later native mutation"
+        );
+        assert!(events.iter().any(|e| {
+            e["kind"] == "live"
+                && e["boxes"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|b| b["id"] == resource && b["status"] == "stopped")
+        }));
+    }
+    let c = f.w.h.db.connect().await;
+    let row = c.query_one("SELECT a.worker_thread,a.receipt,e.state,e.resource_id,e.job_id FROM fleet_attempts a JOIN fleet_environments e ON e.attempt_id=a.id WHERE a.id=$1", &[&attempt.id]).await.unwrap();
+    assert!(
+        row.get::<_, Option<Uuid>>(0).is_none(),
+        "no model worker was admitted"
+    );
+    assert!(row.get::<_, Option<Value>>(1).is_none());
+    assert_eq!(row.get::<_, String>(2), "creating");
+    assert!(row.get::<_, Option<String>>(3).is_none());
+    assert_eq!(
+        row.get::<_, Option<String>>(4).as_deref(),
+        Some(resource.as_str())
+    );
+    let start_intents: i64 = c.query_one("SELECT count(*) FROM fleet_events WHERE attempt_id=$1 AND kind='environment.start.intent'", &[&attempt.id]).await.unwrap().get(0);
+    assert_eq!(
+        start_intents, 0,
+        "start intent follows the cancellation fence"
+    );
+    drop(c);
+    f.runtime
+        .store
+        .mark_uncertain(
+            attempt,
+            "cancelled after native create; observe exact resource before recovery",
+        )
+        .await
+        .unwrap();
+    let env = f
+        .runtime
+        .store
+        .recoverable_environments()
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|env| env.attempt.id == attempt.id)
+        .expect("created native ownership remains recoverable");
+    f.runtime
+        .reconcile_environment(&f.threads, &env)
+        .await
+        .unwrap();
+    let c = f.w.h.db.connect().await;
+    let row = c.query_one("SELECT a.state,a.receipt,e.state,e.joined,e.resource_id FROM fleet_attempts a JOIN fleet_environments e ON e.attempt_id=a.id WHERE a.id=$1", &[&attempt.id]).await.unwrap();
+    assert_eq!(row.get::<_, String>(0), "uncertain");
+    assert!(row.get::<_, Option<Value>>(1).is_none());
+    assert_eq!(row.get::<_, String>(2), "stopped");
+    assert!(
+        row.get::<_, bool>(3),
+        "live stopped observation establishes joined recovery state"
+    );
+    assert_eq!(
+        row.get::<_, Option<String>>(4).as_deref(),
+        Some(resource.as_str())
+    );
+    assert!(
+        worker.is_dir(),
+        "reconciliation retains uncollected stopped storage"
+    );
+    assert!(
+        !f.native
+            .state
+            .events
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|e| matches!(e["kind"].as_str(), Some("start" | "stop" | "destroy")))
+    );
+    assert_eq!(f.open_tasks().await, 1);
+    assert_eq!(git(&f.canonical, &["rev-parse", "HEAD"]), f.base);
+    drop(c);
     drop(signal);
     f.close().await;
 }
@@ -289,7 +404,7 @@ async fn lost_home_publication_reply_is_reconciled_without_repeating_the_merge()
         .store
         .reserve_environment(
             a,
-            "agentbox",
+            "heartbox",
             &Ownership {
                 attempt: a.id,
                 epoch: a.epoch,
@@ -309,7 +424,7 @@ async fn lost_home_publication_reply_is_reconciled_without_repeating_the_merge()
         .unwrap();
     f.runtime
         .store
-        .environment_ready(a, "fixture-job", "fixture-box", &f.base)
+        .environment_ready(a, &a.id.to_string(), &a.id.to_string(), &f.base)
         .await
         .unwrap();
     let branch = f.w.sshd.dir.0.join("lost-reply-proposal");
@@ -419,27 +534,31 @@ async fn lost_home_publication_reply_is_reconciled_without_repeating_the_merge()
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn optional_model_discovery_stays_separate_from_agentbox_authorization() {
+async fn model_fixture_exposes_no_sandbox_management_http_api() {
     let f = Journey::new(1, false, false).await;
     let http = reqwest::Client::new();
     for path in ["/props", "/api/ps"] {
         let response = http
-            .get(format!("{}{path}", f.cloud.url))
+            .get(format!("{}{path}", f.native.url))
             .send()
             .await
             .unwrap();
         assert_eq!(
             response.status(),
             reqwest::StatusCode::NOT_FOUND,
-            "optional discovery has no AgentBox bearer"
+            "optional model discovery is absent"
         );
     }
     let response = http
-        .get(format!("{}/api/v1/boxes", f.cloud.url))
+        .get(format!("{}/api/v1/boxes", f.native.url))
         .send()
         .await
         .unwrap();
-    assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        response.status(),
+        reqwest::StatusCode::NOT_FOUND,
+        "native lifecycle is an attached host seam, not an HTTP sandbox service"
+    );
     f.close().await;
 }
 
@@ -450,10 +569,13 @@ async fn due_owner_retention_preserves_home_diagnostics_before_discarding_uncoll
     let a = &f.attempts[0];
     let (signal, cancel) = watch::channel(false);
     let observe = async {
-        f.cloud.state.started(1).await;
-        signal.send(true).unwrap();
+        let observed = f.native.state.wait_started(1).await;
+        // A failed observer must still join the driver so its returned error
+        // appears beside the model-wait diagnostic instead of being dropped.
+        signal.send_replace(true);
+        observed
     };
-    let (result, ()) = tokio::time::timeout(Duration::from_secs(90), async {
+    let (result, observed) = tokio::time::timeout(Duration::from_secs(90), async {
         tokio::join!(
             f.runtime
                 .execute_attempt(f.threads.clone(), a.clone(), cancel),
@@ -462,8 +584,12 @@ async fn due_owner_retention_preserves_home_diagnostics_before_discarding_uncoll
     })
     .await
     .expect("cancelled production driver returns");
+    assert!(
+        observed.is_ok(),
+        "worker model wait: {observed:?}; production driver result: {result:?}"
+    );
     assert!(result.is_err());
-    f.cloud.state.release_models();
+    f.native.state.release_models();
     tokio::time::timeout(Duration::from_secs(10), f.threads.idle_for_tests())
         .await
         .expect("cancelled worker model loop joined");
@@ -485,7 +611,7 @@ async fn due_owner_retention_preserves_home_diagnostics_before_discarding_uncoll
         .resource_id
         .clone()
         .expect("production driver recorded real fixture resource");
-    let worker = f.cloud.state.root.join("workers").join(&resource);
+    let worker = f.native.state.root.join("workers").join(&resource);
     assert!(worker.is_dir());
     f.runtime
         .reconcile_environment(&f.threads, &env)
@@ -527,7 +653,7 @@ async fn due_owner_retention_preserves_home_diagnostics_before_discarding_uncoll
         "stopping alone cannot delete uncollected work"
     );
     assert!(
-        !f.cloud
+        !f.native
             .state
             .events
             .lock()
@@ -551,7 +677,7 @@ async fn due_owner_retention_preserves_home_diagnostics_before_discarding_uncoll
         "consent does not shorten its retention window"
     );
     assert!(
-        !f.cloud
+        !f.native
             .state
             .events
             .lock()
@@ -656,7 +782,7 @@ async fn due_owner_retention_preserves_home_diagnostics_before_discarding_uncoll
     assert_eq!(git(&f.canonical, &["rev-parse", "HEAD"]), f.base);
     assert_eq!(f.open_tasks().await, 1);
     let destroyed: Vec<Value> = f
-        .cloud
+        .native
         .state
         .events
         .lock()

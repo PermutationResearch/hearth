@@ -1,5 +1,5 @@
 //! Unknown creation or missing artifacts retain visible ownership, never replay.
-use super::{agentbox::Ownership, recovery::RecoverableEnvironment, runtime::FleetRuntime};
+use super::{heartbox::Ownership, recovery::RecoverableEnvironment, runtime::FleetRuntime};
 use crate::{
     Error, Result,
     db::GenericClient,
@@ -11,9 +11,9 @@ impl FleetRuntime {
         threads: &Threads,
         env: &RecoverableEnvironment,
     ) -> Result<()> {
-        if env.backend != "agentbox" {
+        if env.backend != "heartbox" {
             return Err(Error::Conflict(
-                "no qualified cleanup driver for this backend".into(),
+                "retired or unsupported backend; preserve diagnostics for explicit operator migration".into(),
             ));
         }
         let mut c = self.pool.get().await?;
@@ -60,7 +60,7 @@ impl FleetRuntime {
             attempt: env.attempt.id,
             epoch: env.attempt.epoch,
         };
-        let named = self.client.reconcile(&project.project_id, owner).await?;
+        let named = self.client.locate_creation(project.machine, owner).await?;
         if let (Some(expected), Some(found)) = (&env.resource_id, &named) {
             if expected != &found.id {
                 return Err(Error::Conflict(
@@ -71,28 +71,26 @@ impl FleetRuntime {
         let resource = match env.resource_id.clone().or_else(|| named.map(|r| r.id)) {
             Some(id) => id,
             None => {
-                if let Some(job) = &env.job_id {
-                    let job = self.client.job(job).await?;
-                    match job.box_id {
-                        Some(id) => id,
-                        None => {
-                            return Err(Error::Conflict(format!(
-                                "provisioning outcome is {}; retain intent before replacement",
-                                job.status
-                            )));
-                        }
-                    }
+                if env.job_id.as_deref() == Some(owner.attempt.to_string().as_str()) {
+                    owner.attempt.to_string()
                 } else {
-                    return Err(Error::Conflict("creation reply lost; locate the named provider resource before replacement".into()));
+                    return Err(Error::Conflict(
+                        "Heartbox creation identity is not recorded; retain uncertain ownership"
+                            .into(),
+                    ));
                 }
             }
         };
         let live = self
             .client
-            .inspect_owned_live(&project.project_id, owner, &resource)
+            .inspect_owned_live(project.machine, owner, &resource)
             .await?;
         let Some(live) = live else {
             if env.state == "destroying" && env.joined {
+                // Finish native catalog cleanup after independently observed host absence.
+                self.client
+                    .destroy_owned(project.machine, owner, &resource)
+                    .await?;
                 self.store.observe_destroyed(&env.attempt).await?;
                 self.reconcile_publication(threads, &env.attempt).await?;
                 guard.commit().await?;
@@ -108,11 +106,11 @@ impl FleetRuntime {
             }
             // Later attempts always probe first; mutations never retry on lost replies.
             self.client
-                .stop_owned(&project.project_id, owner, &resource)
+                .stop_owned(project.machine, owner, &resource)
                 .await?;
             let stopped = self
                 .client
-                .inspect_owned_live(&project.project_id, owner, &resource)
+                .inspect_owned_live(project.machine, owner, &resource)
                 .await?;
             if !stopped.is_some_and(|r| r.status == "stopped") {
                 return Err(Error::Conflict(
@@ -140,11 +138,11 @@ impl FleetRuntime {
         }
         self.store.begin_destroy(&env.attempt).await?;
         self.client
-            .destroy_owned(&project.project_id, owner, &resource)
+            .destroy_owned(project.machine, owner, &resource)
             .await?;
         if self
             .client
-            .inspect_owned_live(&project.project_id, owner, &resource)
+            .inspect_owned_live(project.machine, owner, &resource)
             .await?
             .is_some()
         {

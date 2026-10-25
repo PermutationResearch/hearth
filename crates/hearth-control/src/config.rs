@@ -49,6 +49,8 @@ pub struct Config {
     #[serde(default)]
     pub wallet_proof: Option<crate::wallets::ProofVerifier>,
     pub state_dir: PathBuf,
+    /// Optional PACT personal-agent identity; disabled when omitted.
+    pub pact: Option<crate::pact::Config>,
     pub database_url: String,
     /// Where `migrate` connects, as the login that owns the schema. Set it
     /// when `database_url` names a serving login that is only a member of

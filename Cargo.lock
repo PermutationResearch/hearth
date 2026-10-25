@@ -1138,6 +1138,7 @@ dependencies = [
  "hearth-guest-session",
  "hearth-host",
  "hearth-optchat",
+ "hearth-pact",
  "hearth-provider-registry",
  "hearth-testmodel",
  "http-body-util",
@@ -1147,9 +1148,11 @@ dependencies = [
  "opentelemetry",
  "opentelemetry-otlp",
  "opentelemetry_sdk",
+ "p256",
  "proptest",
  "regex",
  "reqwest",
+ "ring",
  "rustix",
  "rustls",
  "ruzstd",
@@ -1197,6 +1200,15 @@ version = "0.1.0"
 dependencies = [
  "serde_json",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "hearth-pact"
+version = "0.1.0"
+dependencies = [
+ "jsonwebtoken",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

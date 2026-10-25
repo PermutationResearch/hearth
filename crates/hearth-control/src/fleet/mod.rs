@@ -1,9 +1,8 @@
 //! Durable coordinator and disposable worker execution.
-pub mod agentbox;
-pub mod agentbox_io;
 pub mod cleanup;
 pub mod diagnostics;
 mod failures;
+pub mod heartbox;
 pub mod http;
 pub mod integration;
 mod publication_recovery;

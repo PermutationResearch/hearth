@@ -18,7 +18,7 @@ impl Evidence {
             base.is_absolute() && base.is_dir(),
             "qualified artifact root must already exist outside the staging checkout"
         );
-        let root = base.join(format!("real-agentbox-{}", Uuid::new_v4()));
+        let root = base.join(format!("real-heartbox-{}", Uuid::new_v4()));
         std::fs::DirBuilder::new()
             .mode(0o700)
             .create(&root)

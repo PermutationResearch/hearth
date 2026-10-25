@@ -1,4 +1,4 @@
-//! Deterministic model only. AgentBox lifecycle and command IO are never faked.
+//! Deterministic model only; native lifecycle, SSH/vsock and UID execution are real.
 use axum::{
     Json, Router,
     body::Body,
@@ -21,8 +21,8 @@ use tokio::{
     task::JoinHandle,
 };
 
-pub(super) const FIRST: &str = "real fleet first qualification task";
-pub(super) const SECOND: &str = "real fleet second qualification task";
+pub(super) const FIRST: &str = "real Heartbox first qualification task";
+pub(super) const SECOND: &str = "real Heartbox second qualification task";
 struct ModelState {
     login: String,
     uid: u32,
@@ -120,11 +120,13 @@ async fn reply(State(state): State<Arc<ModelState>>, Json(body): Json<Value>) ->
     } else if text.contains(SECOND) && !text.contains(FIRST) {
         (false, "second.txt", "second")
     } else {
+        let model = body["model"].as_str().unwrap_or("chat-v1");
+        let chunk = json!({"id":"chatcmpl-heartbox-coordinator","object":"chat.completion.chunk","model":model,
+            "choices":[{"index":0,"delta":{"role":"assistant","content":"ready to coordinate the native qualification"},"finish_reason":"stop"}],
+            "usage":{"prompt_tokens":10,"completion_tokens":10,"total_tokens":20}});
         return (
-            StatusCode::BAD_REQUEST,
-            Json(
-                json!({"error":{"message":"qualification task identity is missing or ambiguous"}}),
-            ),
+            [(header::CONTENT_TYPE, "text/event-stream")],
+            Body::from(format!("data: {chunk}\n\ndata: [DONE]\n\n")),
         )
             .into_response();
     };
@@ -157,7 +159,30 @@ async fn reply(State(state): State<Arc<ModelState>>, Json(body): Json<Value>) ->
     } else {
         let login = hearth_control::sshexec::quote(&state.login);
         let command = format!(
-            "set -e\nuid=$(id -u)\nlogin=$(id -un)\nprintf 'hearth-real-worker-uid=%s\\nhearth-real-worker-login=%s\\n' \"$uid\" \"$login\"\ntest \"$uid\" -eq {}\ntest \"$login\" = {login}\nprintf '{word}\\n' > {file}\ngit add -- {file}\ngit commit -m 'real fleet {word} result'",
+            r#"set -e
+uid=$(id -u)
+login=$(id -un)
+printf 'hearth-real-worker-uid=%s\nhearth-real-worker-login=%s\n' "$uid" "$login"
+test "$uid" -eq {}
+test "$login" = {login}
+python3 -c 'import os; names=("ANTHROPIC_API_KEY","CLAUDE_CODE_OAUTH_TOKEN","OPENAI_API_KEY","GITHUB_TOKEN","GH_TOKEN"); assert not any(os.environ.get(n) for n in names); status=open("/proc/self/status").read(); assert any(line.split()==["NoNewPrivs:","1"] for line in status.splitlines()); print("hearth-real-worker-no-new-privs=1"); print("hearth-real-worker-no-secrets=1"); print("hearth-real-worker-boot="+open("/proc/sys/kernel/random/boot_id").read().strip())'
+python3 - <<'PY_HEARTBOX_EGRESS'
+import socket
+s = socket.socket()
+s.settimeout(2)
+try:
+    s.connect(("198.51.100.1", 443))
+except OSError:
+    print("hearth-real-worker-egress-denied=1")
+else:
+    raise SystemExit("non-local egress unexpectedly succeeded")
+finally:
+    s.close()
+PY_HEARTBOX_EGRESS
+printf '{word}\n' > {file}
+git add -- {file}
+git commit -m 'real Heartbox {word} result'
+"#,
             state.uid
         );
         let call = if first { "work-first" } else { "work-second" };

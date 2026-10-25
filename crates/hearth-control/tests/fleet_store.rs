@@ -143,7 +143,7 @@ impl Fixture {
     }
     async fn submit(&self, a: &Attempt) {
         self.store
-            .reserve_environment(a, "agentbox", &format!("worker-{}", a.id))
+            .reserve_environment(a, "heartbox", &format!("worker-{}", a.id))
             .await
             .unwrap();
         self.store
@@ -254,7 +254,7 @@ async fn stale_epoch_cannot_submit_or_renew() {
     assert!(f.store.renew(&a, 30).await.is_err());
     assert!(
         f.store
-            .reserve_environment(&a, "agentbox", "stale")
+            .reserve_environment(&a, "heartbox", "stale")
             .await
             .is_err()
     );
@@ -325,7 +325,7 @@ async fn environment_deletion_requires_join_and_durable_receipt() {
     f.task("first", &["src/a"], &[]).await;
     let a = f.claim().await;
     f.store
-        .reserve_environment(&a, "agentbox", "owned")
+        .reserve_environment(&a, "heartbox", "owned")
         .await
         .unwrap();
     let c = f.db.connect().await;
@@ -440,7 +440,7 @@ async fn receipt_from_another_attempt_cannot_authorize_submission() {
     f.task("proposal", &["src"], &[]).await;
     let a = f.claim().await;
     f.store
-        .reserve_environment(&a, "agentbox", "owned")
+        .reserve_environment(&a, "heartbox", "owned")
         .await
         .unwrap();
     f.store
@@ -458,7 +458,7 @@ async fn expired_work_is_fenced_and_not_automatically_replayed() {
     f.task("proposal", &["src"], &[]).await;
     let a = f.claim().await;
     f.store
-        .reserve_environment(&a, "agentbox", "owned")
+        .reserve_environment(&a, "heartbox", "owned")
         .await
         .unwrap();
     f.store.record_create_job(&a, "queued-job").await.unwrap();
@@ -608,7 +608,7 @@ async fn stopped_uncertain_work_retains_ownership_but_releases_compute_capacity(
         .unwrap();
     assert_eq!(a.task, first);
     f.store
-        .reserve_environment(&a, "agentbox", "owned")
+        .reserve_environment(&a, "heartbox", "owned")
         .await
         .unwrap();
     f.store
@@ -649,7 +649,7 @@ async fn backend_mapping_is_sealed_before_create_and_cannot_be_remapped_after_re
         .unwrap()
         .unwrap();
     f.store
-        .reserve_environment(&a, "agentbox", "binding-worker")
+        .reserve_environment(&a, "heartbox", "binding-worker")
         .await
         .unwrap();
     let original = "a".repeat(64);

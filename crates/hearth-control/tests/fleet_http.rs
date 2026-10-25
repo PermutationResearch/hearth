@@ -110,7 +110,7 @@ async fn retention_route_requires_the_initiators_explicit_discard_decision() {
         .unwrap()
         .unwrap();
     store
-        .reserve_environment(&attempt, "agentbox", "retained-http-worker")
+        .reserve_environment(&attempt, "heartbox", "retained-http-worker")
         .await
         .unwrap();
     store

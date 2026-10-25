@@ -1,15 +1,14 @@
 //! Production attempt pipeline. Infrastructure and worker exits are evidence;
 //! PostgreSQL admission and independently observed Git publication own success.
 use super::{
-    agentbox::{BoxRecord, Ownership},
-    agentbox_io::AgentBoxIo,
+    heartbox::Ownership,
     integration::{
         CommandResult, IntegrationExecutor, IntegrationTarget, Integrator, Proposal,
         PublicationState, Verification, VerificationOutcome,
     },
     runtime::{FleetProject, FleetRuntime},
     store::{Attempt, FleetStore, validate_hash},
-    transport::AgentBoxCommand,
+    transport::HeartboxCommand,
 };
 use crate::{
     Error, Result,
@@ -84,17 +83,23 @@ impl WorkerWorkspace {
             author_email: email.into(),
         })
     }
-    fn context(&self) -> String {
+    fn variables(&self) -> String {
         format!(
-            "{}\nWD={}\nBASE={}\nSEED={}\nKEY={}\nLIMIT={}\n{}",
+            "{}\nWD={}\nBASE={}\nSEED={}\nKEY={}\nLIMIT={}",
             scripts::ENV,
             quote(&self.workdir),
             quote(&self.base),
             quote(&self.seed),
             quote(&self.key),
             MAX_BUNDLE_BYTES,
-            scripts::VIEW
         )
+    }
+    fn context(&self) -> String {
+        format!("{}\n{}", self.variables(), scripts::VIEW)
+    }
+    fn grouped(script: &str) -> String {
+        let command = format!("exec bash --noprofile --norc -c {}", quote(script));
+        crate::sshexec::group_script(".", &command)
     }
     pub async fn initialize(
         &self,
@@ -104,21 +109,22 @@ impl WorkerWorkspace {
         cancel: &mut watch::Receiver<bool>,
         timeout: Duration,
     ) -> Result<()> {
-        if seed_bundle.len() > MAX_BUNDLE_BYTES
-            || (self.base == self.seed) != seed_bundle.is_empty()
-        {
+        if seed_bundle.is_empty() || seed_bundle.len() > MAX_BUNDLE_BYTES {
             return Err(Error::Invalid(
                 "worker seed bundle does not match its requested base".into(),
             ));
         }
         let script = format!(
-            "{}\nAUTHOR_NAME={}\nAUTHOR_EMAIL={}\nSEED_SHA={}\n{}",
-            self.context(),
+            "{}\nAUTHOR_NAME={}\nAUTHOR_EMAIL={}\nSEED_SHA={}\n{}\n{}\n{}",
+            self.variables(),
             quote(&self.author_name),
             quote(&self.author_email),
             quote(&sha(&seed_bundle)),
+            scripts::PREPARE_WORKSPACE,
+            scripts::VIEW,
             scripts::INITIALIZE
         );
+        let script = Self::grouped(&script);
         let out = command
             .run(target, &script, Some(seed_bundle), timeout, cancel)
             .await?;
@@ -138,14 +144,9 @@ impl WorkerWorkspace {
         timeout: Duration,
     ) -> Result<CollectedProposal> {
         let deadline = Instant::now() + timeout;
+        let script = Self::grouped(&format!("{}\n{}", self.context(), scripts::CAPTURE));
         let out = command
-            .run(
-                target,
-                &format!("{}\n{}", self.context(), scripts::CAPTURE),
-                None,
-                remaining(deadline, 120)?,
-                cancel,
-            )
+            .run(target, &script, None, remaining(deadline, 120)?, cancel)
             .await?;
         checked_worker(&out, "worker proposal capture")?;
         let text = std::str::from_utf8(&out.stdout)
@@ -168,6 +169,7 @@ impl WorkerWorkspace {
                 part,
                 scripts::READ_BUNDLE
             );
+            let script = Self::grouped(&script);
             let out = command
                 .run(target, &script, None, remaining(deadline, 120)?, cancel)
                 .await?;
@@ -343,8 +345,8 @@ impl FleetRuntime {
             check_cancel(cancel)?;
             let context = self.context(a).await?;
             let project = self.project(context.machine, &context.repo)?.clone();
-            qualify_stage(&project)?;
-            let mut io = self.io_for(context.user, &project).await?;
+            qualify_project(&project)?;
+            let mut io = self.io_for(context.user).await?;
             if io.max_output_bytes < CHUNK {
                 return Err(Error::Invalid(
                     "qualified worker IO must retain a complete 1 MiB bundle chunk".into(),
@@ -352,7 +354,8 @@ impl FleetRuntime {
             }
             let deadline = Instant::now() + Duration::from_secs(context.timeout);
             io.timeout_secs = io.timeout_secs.min(context.timeout);
-            AgentBoxIo::new(io.clone())?.qualify(cancel).await?;
+            io.validate()?;
+            self.client.qualify().await?;
             let home = FencedHome {
                 home: Arc::new(HomeIntegrationExecutor::new(
                     threads.clone(),
@@ -383,21 +386,31 @@ impl FleetRuntime {
             epoch: a.epoch,
         };
         self.store
-            .reserve_environment(a, "agentbox", &owner.name())
+            .reserve_environment(a, "heartbox", &owner.name())
             .await?;
         self.store
             .bind_environment(a, &self.environment_binding(&project))
             .await?;
-        let job = self
-            .client
-            .create(&project.project_id, owner, &project.seed_head)
-            .await?;
-        self.store.record_create_job(a, &job.job_id).await?;
+        // Persist the native machine identity before any remote create/start effect.
+        let job = owner.attempt.to_string();
+        self.store.record_create_job(a, &job).await?;
+        check_cancel(cancel)?;
+        self.store.ensure_current(a).await?;
+        let created = self.client.create(project.machine, owner).await?;
+        check_cancel(cancel)?;
+        self.store.ensure_current(a).await?;
+        self.lifecycle_intent(
+            a,
+            "environment.start.intent",
+            json!({"resource":created.id}),
+        )
+        .await?;
         let resource = self
-            .await_creation(a, &project, owner, &job.job_id, cancel, deadline)
+            .client
+            .start_owned(project.machine, owner, &created.id)
             .await?;
         self.store
-            .environment_ready(a, &job.job_id, &resource.id, &base)
+            .environment_ready(a, &job, &resource.id, &base)
             .await?;
         let target = SshTarget {
             addr: "127.0.0.1:1".parse().expect("constant address"),
@@ -405,23 +418,17 @@ impl FleetRuntime {
             host_key: String::new(),
             certificate: String::new(),
         };
-        let command = AgentBoxCommand::new(
+        let command = HeartboxCommand::new(
             a.clone(),
             self.store.clone(),
             self.client.clone(),
-            project.project_id.clone(),
+            project.machine,
             resource.id.clone(),
             io.clone(),
         )?;
         let email = format!("{}@hearth.invalid", context.user.simple());
-        let workspace = WorkerWorkspace::new(
-            a,
-            &project.worker_workdir,
-            &base,
-            &project.seed_head,
-            &io.login,
-            &email,
-        )?;
+        let workspace =
+            WorkerWorkspace::new(a, &io.workdir, &base, &project.seed_head, &io.login, &email)?;
         workspace
             .initialize(
                 &command,
@@ -442,9 +449,7 @@ impl FleetRuntime {
             io.login,
             email
         );
-        let worker = threads
-            .start_fleet_worker(a, &project.worker_workdir, &task)
-            .await?;
+        let worker = threads.start_fleet_worker(a, &io.workdir, &task).await?;
         loop {
             home.gate().await?;
             match threads.fleet_worker_state(worker).await?.as_str() {
@@ -486,7 +491,7 @@ impl FleetRuntime {
             .await?;
         self.store.submit(a, &proposal, &receipt).await?;
         // A received immutable bundle is independent of worker lifetime. Stop
-        // the VM before deletion; CLI exit alone never proves descendants joined.
+        // the VM before deletion; a command exit never proves descendants joined.
         threads.stop_fleet_worker(worker).await?;
         self.dispose_received(a, &project, owner, &resource.id, cancel, deadline)
             .await?;
@@ -494,67 +499,6 @@ impl FleetRuntime {
             a, &context, integrator, &proposal, &receipt, cancel, deadline,
         )
         .await
-    }
-    async fn await_creation(
-        &self,
-        a: &Attempt,
-        project: &FleetProject,
-        owner: Ownership,
-        job: &str,
-        cancel: &mut watch::Receiver<bool>,
-        deadline: Instant,
-    ) -> Result<BoxRecord> {
-        let mut started = false;
-        loop {
-            check_cancel(cancel)?;
-            remaining(deadline, 120)?;
-            self.store.ensure_current(a).await?;
-            let observed = self.client.job(job).await?;
-            if observed.status == "failed" {
-                return Err(Error::Host(
-                    "AgentBox creation failed; inspect the retained operation before retrying"
-                        .into(),
-                ));
-            }
-            if observed.status == "done" {
-                if let Some(owned) = self.client.reconcile(&project.project_id, owner).await? {
-                    if observed.box_id.as_deref().is_some_and(|id| id != owned.id) {
-                        return Err(Error::Conflict(
-                            "creation job and owned resource identity disagree".into(),
-                        ));
-                    }
-                    if let Some(live) = self
-                        .client
-                        .inspect_owned_live(&project.project_id, owner, &owned.id)
-                        .await?
-                    {
-                        match live.status.as_str() {
-                            "running" => return Ok(live),
-                            "paused" | "stopped" if !started => {
-                                self.store.ensure_current(a).await?;
-                                self.lifecycle_intent(
-                                    a,
-                                    "environment.start.intent",
-                                    json!({"resource":owned.id}),
-                                )
-                                .await?;
-                                self.client
-                                    .start_owned(&project.project_id, owner, &owned.id)
-                                    .await?;
-                                started = true;
-                            }
-                            "paused" | "stopped" | "creating" | "starting" => {}
-                            _ => {
-                                return Err(Error::Host(
-                                    "AgentBox worker lifecycle is unqualified for execution".into(),
-                                ));
-                            }
-                        }
-                    }
-                }
-            }
-            pause(cancel, deadline, self.config.tick_secs).await?;
-        }
     }
     async fn lifecycle_intent(&self, a: &Attempt, kind: &str, detail: Value) -> Result<()> {
         let mut c = self.pool.get().await?;
@@ -578,14 +522,14 @@ impl FleetRuntime {
         self.lifecycle_intent(a, "environment.stop.intent", json!({"resource":resource}))
             .await?;
         self.client
-            .stop_owned(&project.project_id, owner, resource)
+            .stop_owned(project.machine, owner, resource)
             .await?;
         loop {
             check_cancel(cancel)?;
             remaining(deadline, 120)?;
             let live = self
                 .client
-                .inspect_owned_live(&project.project_id, owner, resource)
+                .inspect_owned_live(project.machine, owner, resource)
                 .await?
                 .ok_or_else(|| {
                     Error::Host("worker vanished before a qualified stop observation".into())
@@ -600,14 +544,14 @@ impl FleetRuntime {
         check_cancel(cancel)?;
         remaining(deadline, 120)?;
         self.client
-            .destroy_owned(&project.project_id, owner, resource)
+            .destroy_owned(project.machine, owner, resource)
             .await?;
         loop {
             check_cancel(cancel)?;
             remaining(deadline, 120)?;
             if self
                 .client
-                .inspect_owned_live(&project.project_id, owner, resource)
+                .inspect_owned_live(project.machine, owner, resource)
                 .await?
                 .is_none()
             {
@@ -728,9 +672,6 @@ async fn export_seed(
     a: &Attempt,
     base: &str,
 ) -> Result<Vec<u8>> {
-    if base == project.seed_head {
-        return Ok(Vec::new());
-    }
     let dir = format!(
         "{}/incoming/{}-e{}-seed",
         project.artifact_root.trim_end_matches('/'),
@@ -811,35 +752,8 @@ async fn upload_proposal(
     }
     Ok(file)
 }
-fn qualify_stage(project: &FleetProject) -> Result<()> {
-    let meta = std::fs::symlink_metadata(&project.staging_dir)
-        .map_err(|_| Error::Invalid("qualified hub-local staging project is unavailable".into()))?;
-    if !meta.is_dir() || meta.file_type().is_symlink() {
-        return Err(Error::Invalid(
-            "fleet staging project must be an operator-owned real directory".into(),
-        ));
-    }
-    for name in [
-        "agentbox.yaml",
-        "agentbox.yml",
-        ".agentbox/bots",
-        ".agentbox/seed",
-        ".agentbox/secrets.env",
-    ] {
-        match std::fs::symlink_metadata(project.staging_dir.join(name)) {
-            Ok(_) => return Err(Error::Conflict(
-                "fleet staging refuses AgentBox service/autostart or custody seed configuration"
-                    .into(),
-            )),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(_) => {
-                return Err(Error::Invalid(
-                    "fleet staging configuration cannot be inspected".into(),
-                ));
-            }
-        }
-    }
-    path(&project.worker_workdir)?;
+fn qualify_project(project: &FleetProject) -> Result<()> {
+    path(&project.repository)?;
     path(&project.artifact_root)?;
     Ok(())
 }

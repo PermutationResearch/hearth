@@ -1,0 +1,291 @@
+{
+  "source_checkout": "/Users/cno/hearth",
+  "source_head": "1d26f432842cbc3e8e03c8a200b3f3193e28d9a3",
+  "kind": "pre-existing uncommitted source input snapshot; not phase1 implementation",
+  "files": {
+    "AGENTS.md": {
+      "sha256": "626e11338803308c30a416e167b2d79a81341c0c8c4285b231de1dca6c12f890",
+      "bytes": 1100
+    },
+    "Cargo.lock": {
+      "sha256": "f476eb1ccd03d056905f09cca43cc08dda9aa22cb7845cc55c2fd5cd40100b53",
+      "bytes": 98055
+    },
+    "Cargo.toml": {
+      "sha256": "6832848bb2a88a708800b83d3c71b6fa158431d9f50667d31569a3ed6e3759b1",
+      "bytes": 2829
+    },
+    "crates/hearth-control/Cargo.toml": {
+      "sha256": "c5cdfda97a591df195ad005089c24601c991794e5bf20bfb50905b6c7bc96b7a",
+      "bytes": 2732
+    },
+    "crates/hearth-control/migrations/0058_pact_brands.sql": {
+      "sha256": "6d7df01d26df52611981e85db758c417bd832ff62476b6cb9cf0afb86e2bc4e8",
+      "bytes": 471
+    },
+    "crates/hearth-control/migrations/0059_pact_device_codes.sql": {
+      "sha256": "93e6ba88e5ec05ee80d02de137be7a0f3f7e3da9cc2bc1725d1a8c44eb6ddc84",
+      "bytes": 934
+    },
+    "crates/hearth-control/migrations/0060_heartbox.sql": {
+      "sha256": "bbdc49bc189b59d354aa7d6b323aa8eb45715477d177776260b5abc2d9d4da57",
+      "bytes": 889
+    },
+    "crates/hearth-control/src/config.rs": {
+      "sha256": "46bc692a784c73517e8d2a06ece70a31c0359fa558c56110d1064c81902e4ad4",
+      "bytes": 10668
+    },
+    "crates/hearth-control/src/db.rs": {
+      "sha256": "e0449f660ea618842d80567de0cb753aaf176b16c9c23dd1e39244b96ef94cf0",
+      "bytes": 27630
+    },
+    "crates/hearth-control/src/fleet/agentbox.rs": {
+      "deleted": true
+    },
+    "crates/hearth-control/src/fleet/agentbox_io.rs": {
+      "deleted": true
+    },
+    "crates/hearth-control/src/fleet/cleanup.rs": {
+      "sha256": "0e0449cefc2a27b6ca04f0e47641db30a0363b4c49673cc038834e25fbf412b4",
+      "bytes": 6223
+    },
+    "crates/hearth-control/src/fleet/heartbox.rs": {
+      "sha256": "82af0a7552d1bff9385506a1d5dd004800c1b381586d08edfc9907212654330e",
+      "bytes": 10692
+    },
+    "crates/hearth-control/src/fleet/heartbox/access.rs": {
+      "sha256": "636f28973fa9c0f5c95b077386461f61f0a3076374d0b1eba4d6a4561414cc79",
+      "bytes": 1573
+    },
+    "crates/hearth-control/src/fleet/mod.rs": {
+      "sha256": "584c57ef295517d7e3b1008fb27bc34490122b838bdcfcb55276bd320b549a9b",
+      "bytes": 312
+    },
+    "crates/hearth-control/src/fleet/runtime.rs": {
+      "sha256": "5d12de4b6efbae2dfe0b0a27f3b1bb9ae70e75570d98d57c552e55618ba31efd",
+      "bytes": 7154
+    },
+    "crates/hearth-control/src/fleet/store.rs": {
+      "sha256": "d89cf2a40dc19f3a252c1ac095320cd0c5b8f79213e75ebc35b3e28113e42866",
+      "bytes": 35806
+    },
+    "crates/hearth-control/src/fleet/supervisor.rs": {
+      "sha256": "34da14ef3549c57085b02cdbb3a2f9c557c9378b1b828015760d8b3d4769623b",
+      "bytes": 17387
+    },
+    "crates/hearth-control/src/fleet/transport.rs": {
+      "sha256": "c7812ade4e0d0fbd5aea8fa8156e8816c5ef8bf7e5a88718e04b58c2c96d9997",
+      "bytes": 7760
+    },
+    "crates/hearth-control/src/fleet/worker.rs": {
+      "sha256": "f6a98f8310c159cb3cd4e3e2309a30cd238be5f69af8ae10c5c81b5180c1375e",
+      "bytes": 31287
+    },
+    "crates/hearth-control/src/fleet/worker_scripts.rs": {
+      "sha256": "8ee1c11f8f963567cc23e0914c3e15368196ac34293f2052e1788c3749c6362a",
+      "bytes": 9068
+    },
+    "crates/hearth-control/src/gateway_grants.rs": {
+      "sha256": "9463970941c746156b7bc68c0a46f782804df118e04d6214a38df86501a12e71",
+      "bytes": 13874
+    },
+    "crates/hearth-control/src/http.rs": {
+      "sha256": "0232cfa81c8339a3a2f7e11e0b05c87b509fdb5eff2bc17aa1717e2838374fda",
+      "bytes": 104012
+    },
+    "crates/hearth-control/src/lib.rs": {
+      "sha256": "382e4a073a7426b0ac27a1ebb79b5e77c5fc4b371ff9a164f20e5a36f3dd7cb0",
+      "bytes": 2017
+    },
+    "crates/hearth-control/src/main.rs": {
+      "sha256": "532ca63e2d82a05e407a8bd3de1c0f0474932e9f2f58718df982283098e64537",
+      "bytes": 39131
+    },
+    "crates/hearth-control/src/pact/device.rs": {
+      "sha256": "d18566756978adefb2e75e60a7a002c257806ab55c3abe8e1374cd9cecfb8cdc",
+      "bytes": 16432
+    },
+    "crates/hearth-control/src/pact/http.rs": {
+      "sha256": "d5a5146aa60a2d99ce5112906caca677a383af754fa07900a7e49eec3224686a",
+      "bytes": 5017
+    },
+    "crates/hearth-control/src/pact/keys.rs": {
+      "sha256": "e11f275152c6d745016ccebe06eddb2607b51556f881638478f2eaa31162d7fa",
+      "bytes": 11724
+    },
+    "crates/hearth-control/src/pact/mod.rs": {
+      "sha256": "6d77e9f20f898e032b0ce8d671bea098f6424d8fb4de7a1a5243dd6f150b0550",
+      "bytes": 10721
+    },
+    "crates/hearth-control/src/service.rs": {
+      "sha256": "43169fb538323d9e5886c8354617bc3cd476d611e9bc1a2416b7fe358e8732a0",
+      "bytes": 138022
+    },
+    "crates/hearth-control/src/service/heartbox.rs": {
+      "sha256": "3aff1693b84b3ed0798668b9c86b6c0c53b782dde8c2ce59049dcb0a56cec007",
+      "bytes": 11973
+    },
+    "crates/hearth-control/src/threads/heartbox.rs": {
+      "sha256": "e07d519a1728ba6e52dfcaad14e066ad46d8231c0375000c7ae140182ef040c8",
+      "bytes": 9168
+    },
+    "crates/hearth-control/src/threads/mod.rs": {
+      "sha256": "4b08a68d9b897713c62450f66f1010bb4fe0d04e476a18004998f85ae3034f8f",
+      "bytes": 86929
+    },
+    "crates/hearth-control/src/threads/native_runtime.rs": {
+      "sha256": "e60e8bc91fe51a5767519215d96e1b3b8490a0a816af0d0ce06cdaafa148f2a2",
+      "bytes": 3858
+    },
+    "crates/hearth-control/src/threads/native_runtime/prompt.rs": {
+      "sha256": "a53428ca0b2f6bbcf5e6341c62dfd402d4e63cbb6a7c99aeb407a92c5152e806",
+      "bytes": 5872
+    },
+    "crates/hearth-control/src/threads/native_runtime/runner.rs": {
+      "sha256": "fcacf48eac20677e3f48757602bdcc0d3dd1bef265224f85296d4433d5bebb16",
+      "bytes": 34532
+    },
+    "crates/hearth-control/tests/agentbox_fleet_backend.rs": {
+      "deleted": true
+    },
+    "crates/hearth-control/tests/common/mod.rs": {
+      "sha256": "6faf55f15bc1c05f4db94ed7daffb4e30a358a675bbf851ac2a536812446c4c9",
+      "bytes": 19807
+    },
+    "crates/hearth-control/tests/fixtures/fleet_driver_cli.py": {
+      "deleted": true
+    },
+    "crates/hearth-control/tests/fixtures/fleet_driver_support.rs": {
+      "sha256": "e77d6a17702361557e2ac271ee30c4e12d389def421327fc8e06495dcea53104",
+      "bytes": 31116
+    },
+    "crates/hearth-control/tests/fixtures/real_agentbox_evidence.rs": {
+      "deleted": true
+    },
+    "crates/hearth-control/tests/fixtures/real_agentbox_model.rs": {
+      "deleted": true
+    },
+    "crates/hearth-control/tests/fixtures/real_heartbox_evidence.rs": {
+      "sha256": "f5e72d5a213364fdd29543b8344813d79667e2ab59f2fdc3450ac53bbf8b1e93",
+      "bytes": 2841
+    },
+    "crates/hearth-control/tests/fixtures/real_heartbox_model.rs": {
+      "sha256": "487e9c2311e856ca24339f689792a54d22347e30bc2821f6bc1b50e9a809a0bf",
+      "bytes": 7295
+    },
+    "crates/hearth-control/tests/fleet_driver.rs": {
+      "sha256": "6474ed41bcd94d1b49de55a4cceeb12c60ec5a6cf74866cde4b7f3a4ebb1f0e5",
+      "bytes": 29356
+    },
+    "crates/hearth-control/tests/fleet_failures.rs": {
+      "sha256": "9088e227ab0704c48176c32adbb329c4d1e5b188d2af7ffb2022103419986efd",
+      "bytes": 19340
+    },
+    "crates/hearth-control/tests/fleet_http.rs": {
+      "sha256": "417aa943f8630e50526bebdc31fd0f4b40abf98242910e6efb2d22c7eba1c8d8",
+      "bytes": 5454
+    },
+    "crates/hearth-control/tests/fleet_retention.rs": {
+      "sha256": "b2e0e1a68021b87f6d719e9d30e64861e9a8405241e7fbe6a128f50eb3fc5749",
+      "bytes": 25977
+    },
+    "crates/hearth-control/tests/fleet_store.rs": {
+      "sha256": "9cf309b73753654b242e20d8de6e98c0ab7f0535a7be4349fbfc285de8e4051b",
+      "bytes": 30412
+    },
+    "crates/hearth-control/tests/fleet_supervisor.rs": {
+      "sha256": "d390371e5f7f57294b81ac7d60902a077cd02d23ed932c463d04eaa97e9d0a44",
+      "bytes": 22289
+    },
+    "crates/hearth-control/tests/fleet_tools.rs": {
+      "sha256": "5c39c4541203ae43242a9b915091c8dcf99122b602e53cb608f5d60b3fb5370a",
+      "bytes": 13198
+    },
+    "crates/hearth-control/tests/fleet_transport.rs": {
+      "sha256": "4e00ac1de7288ca3766f994deaf8583754ecae88b7993f6bb100908a196354b4",
+      "bytes": 2546
+    },
+    "crates/hearth-control/tests/fleet_worker.rs": {
+      "sha256": "d70221a948dc70ee5c3e3a26bbc5cb9821d723f54a15132f25d7b7e9bbebec55",
+      "bytes": 12992
+    },
+    "crates/hearth-control/tests/heartbox_client.rs": {
+      "sha256": "3a833052a83be178494da2b5ad246401676324e2f1b4a9816ae7fd47381b9c60",
+      "bytes": 15193
+    },
+    "crates/hearth-control/tests/heartbox_migration.rs": {
+      "sha256": "39a69bd4545ed9f28cca38f7a5cc53a52bc9ef2e225da149ad16f5056ce8c789",
+      "bytes": 7396
+    },
+    "crates/hearth-control/tests/heartbox_native.rs": {
+      "sha256": "868761aee30407714cf252856513fe263da80dc1fd4ef516abb003cdce23f7d6",
+      "bytes": 24960
+    },
+    "crates/hearth-control/tests/pact_gateway.rs": {
+      "sha256": "b01768398b6b7e738f1cc9c1b1d53fbba917d00597e701bc23c54c45f2092d8d",
+      "bytes": 26572
+    },
+    "crates/hearth-control/tests/real_agentbox_fleet.rs": {
+      "deleted": true
+    },
+    "crates/hearth-control/tests/real_agentbox_recovery.rs": {
+      "deleted": true
+    },
+    "crates/hearth-control/tests/real_heartbox_fleet.rs": {
+      "sha256": "d9c58702ab340c79b8826a9fafb0248b49c48a38f0c00cc7cee7756e17f05940",
+      "bytes": 36411
+    },
+    "crates/hearth-control/tests/thread_fleet.rs": {
+      "sha256": "3dd1b05efb9bed4d26a7dc29c82db869f9f4eabe5ca81c5dec4e59e78a05af95",
+      "bytes": 11104
+    },
+    "crates/hearth-host/src/host.rs": {
+      "sha256": "da73cce41138d3386b9fb5f318d8963a4af532c92270ff16ec1dd39cd603a790",
+      "bytes": 36291
+    },
+    "crates/hearth-host/src/host/presence.rs": {
+      "sha256": "faf3ae41d706a212109ba646054eb73d1e0260ae4ef392e19aa13ec860541e0d",
+      "bytes": 1212
+    },
+    "crates/hearth-host/src/rpc.rs": {
+      "sha256": "fcd10efd413fe718e145d186489bf6022151940d7324dd4fe52ea9f89dc6fd9c",
+      "bytes": 6362
+    },
+    "crates/hearth-host/src/sys/fake.rs": {
+      "sha256": "f270387bc50fb03c6b3342ab0f6bdd18476d17d92dd700b4d5cb07344ea28ca8",
+      "bytes": 18472
+    },
+    "crates/hearth-host/tests/resource_presence.rs": {
+      "sha256": "330a963603ed7e9da0a5db6a099f3c4df2858d0cd5f5eff4c40a652bb7827927",
+      "bytes": 4832
+    },
+    "crates/hearth-optchat/src/lib.rs": {
+      "sha256": "d0a667b189c168ef89e06e9d8bdce510ef4f2f43373264f0c309f657a133d961",
+      "bytes": 27719
+    },
+    "crates/hearth-optchat/tests/persisted_view.rs": {
+      "sha256": "694f48fb01ea09b31c90539912afd0ec2331be718f83bd48f1f6e9437fe57259",
+      "bytes": 6052
+    },
+    "crates/hearth-pact/Cargo.toml": {
+      "sha256": "114728978ffedcd785943598b5e4e104ad66b2aa5c960ff9e5f60187da166df1",
+      "bytes": 228
+    },
+    "crates/hearth-pact/src/lib.rs": {
+      "sha256": "74e1f7282406e7f23f37d6cc5e047b849e8ea4faa274d83f51b7a7688b081f75",
+      "bytes": 12230
+    },
+    "crates/hearth-pact/src/wire.rs": {
+      "sha256": "d7cd0aa2f342888c041b543add0edf4ebc4e5d0e722b983fec7635ddcbfd747c",
+      "bytes": 19460
+    },
+    "docs/operations/heartbox.md": {
+      "sha256": "f7b9f60fb6faba9217d3eeb0d92eaeed4c43f0a3e643dfb0e77f4536828f6f93",
+      "bytes": 10762
+    },
+    "docs/plans/heartbox.md": {
+      "sha256": "2a1e454209cc46a2d151cbd060c2192f1d579e154114899271e4609a76352b6b",
+      "bytes": 5234
+    }
+  }
+}

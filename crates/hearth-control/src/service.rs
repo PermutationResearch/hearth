@@ -26,6 +26,7 @@ use crate::secret::random_bytes;
 use crate::sshca::{SshCa, VALID_AFTER_SECS, VALID_BEFORE_SECS, validate_user_key};
 use crate::{Error, Result};
 
+mod heartbox;
 mod notes;
 mod skills;
 mod templates;
@@ -40,6 +41,7 @@ pub(crate) use templates::TemplateHost;
 pub struct Control<R: HostRpc> {
     pub(crate) pool: Pool,
     pub(crate) wallet_proof: Option<crate::wallets::ProofVerifier>,
+    pub(crate) pact: Option<crate::pact::Gateway>,
     pub(crate) payments: Option<crate::commerce::PaymentsConfig>,
     rpc: Arc<R>,
     ssh_ca: Option<SshCa>,
@@ -435,6 +437,7 @@ impl<R: HostRpc> Control<R> {
             pool,
             wallet_proof: None,
             payments: None,
+            pact: None,
             rpc: Arc::new(rpc),
             ssh_ca: None,
             activity: Arc::new(Activity::default()),
@@ -444,6 +447,12 @@ impl<R: HostRpc> Control<R> {
             prices: crate::billing::Prices::default(),
             usage_every: std::time::Duration::from_secs(15),
         }
+    }
+
+    /// Enable the personal-agent PACT gateway with installation-owned keys.
+    pub fn with_pact(mut self, gateway: Option<crate::pact::Gateway>) -> Self {
+        self.pact = gateway;
+        self
     }
 
     /// Configure the operator-owned payment helper and service catalog.
@@ -1307,7 +1316,8 @@ impl<R: HostRpc> Control<R> {
         team_slug: &str,
         req: &NewMachine,
     ) -> Result<Machine> {
-        self.create_machine_from(who, team_slug, req, None).await
+        self.create_machine_from(who, team_slug, req, None, None)
+            .await
     }
 
     /// Create a machine from the team's template `template` (see
@@ -1320,7 +1330,7 @@ impl<R: HostRpc> Control<R> {
         template: &str,
         req: &NewMachine,
     ) -> Result<Machine> {
-        self.create_machine_from(who, team_slug, req, Some(template))
+        self.create_machine_from(who, team_slug, req, Some(template), None)
             .await
     }
 
@@ -1330,6 +1340,7 @@ impl<R: HostRpc> Control<R> {
         team_slug: &str,
         req: &NewMachine,
         template: Option<&str>,
+        reserved_id: Option<Uuid>,
     ) -> Result<Machine> {
         validate_label("machine", &req.name)?;
         let team = self.visible_team(who, team_slug).await?;
@@ -1349,7 +1360,7 @@ impl<R: HostRpc> Control<R> {
         let req = &spec;
 
         let mut client = self.pool.get().await?;
-        let id = Uuid::new_v4();
+        let id = reserved_id.unwrap_or_else(Uuid::new_v4);
         let host_name = host_machine_name(id);
         let host = self
             .place_and_reserve(
@@ -1449,6 +1460,7 @@ impl<R: HostRpc> Control<R> {
             Action::Start
         };
         let (machine, host, target) = self.machine_for(who, team, name, action).await?;
+        self.require_heartbox_machine_current(machine.id).await?;
         if reprovision && machine.state != "stopped" {
             return Err(Error::Conflict(
                 "stop the machine before reprovisioning its accounts".into(),
@@ -1545,6 +1557,19 @@ impl<R: HostRpc> Control<R> {
 
     pub async fn stop_machine(&self, who: &Principal, team: &str, name: &str) -> Result<Machine> {
         let (machine, host, target) = self.machine_for(who, team, name, Action::Stop).await?;
+        self.stop_admitted_machine(who, &machine, &host, target, json!({}))
+            .await
+    }
+
+    /// Fixed internal callers must establish ownership before entering here.
+    async fn stop_admitted_machine(
+        &self,
+        who: &Principal,
+        machine: &Machine,
+        host: &Host,
+        target: Target,
+        mut detail: Value,
+    ) -> Result<Machine> {
         let mut client = self.pool.get().await?;
         let guard = client.transaction().await?;
         guard
@@ -1556,37 +1581,23 @@ impl<R: HostRpc> Control<R> {
         let reply = match self
             .rpc
             .call(
-                &host,
+                host,
                 &json!({"op": "stop", "name": machine.host_machine_name}),
             )
             .await
         {
             Ok(reply) => reply,
             Err(error) => {
-                self.audit_in(
-                    &guard,
-                    who,
-                    Action::Stop,
-                    Outcome::Failed,
-                    target,
-                    json!({"error": error.message()}),
-                )
-                .await?;
+                detail["error"] = json!(error.message());
+                self.audit_in(&guard, who, Action::Stop, Outcome::Failed, target, detail)
+                    .await?;
                 guard.commit().await?;
                 return Err(error);
             }
         };
         let view = reply.get("machine").cloned().unwrap_or(Value::Null);
         let stopped = self
-            .finish_in(
-                &guard,
-                who,
-                Action::Stop,
-                target,
-                machine.id,
-                &view,
-                json!({}),
-            )
+            .finish_in(&guard, who, Action::Stop, target, machine.id, &view, detail)
             .await?;
         // A successful RPC is not by itself stop proof. Retain all uncertain
         // guest holds unless the authenticated host confirms the guest stopped.
@@ -1796,27 +1807,45 @@ impl<R: HostRpc> Control<R> {
 
     pub async fn delete_machine(&self, who: &Principal, team: &str, name: &str) -> Result<()> {
         let (machine, host, target) = self.machine_for(who, team, name, Action::Delete).await?;
-        self.host_call(
-            who,
-            Action::Delete,
-            target,
-            &host,
-            json!({"op": "delete", "name": machine.host_machine_name}),
-        )
-        .await?;
+        self.delete_admitted_machine(who, &machine, &host, target, json!({"name": name}))
+            .await
+    }
+
+    /// Share lifecycle mechanics without granting general machine authority.
+    async fn delete_admitted_machine(
+        &self,
+        who: &Principal,
+        machine: &Machine,
+        host: &Host,
+        target: Target,
+        mut detail: Value,
+    ) -> Result<()> {
+        let heartbox = self.require_heartbox_delete(machine.id).await?;
+        // Recovery probes first: a lost delete reply must not replay a mutation.
+        let exists = !heartbox || self.heartbox_live_view(host, machine).await?.is_some();
+        if exists
+            && let Err(error) = self
+                .rpc
+                .call(
+                    host,
+                    &json!({"op": "delete", "name": machine.host_machine_name}),
+                )
+                .await
+        {
+            detail["error"] = json!(error.message());
+            self.audit(who, Action::Delete, Outcome::Failed, target, detail)
+                .await?;
+            return Err(error);
+        }
+        if heartbox {
+            self.verify_heartbox_absent(host, machine).await?;
+        }
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
         tx.execute("DELETE FROM machines WHERE id = $1", &[&machine.id])
             .await?;
-        self.audit_in(
-            &tx,
-            who,
-            Action::Delete,
-            Outcome::Ok,
-            target,
-            json!({"name": name}),
-        )
-        .await?;
+        self.audit_in(&tx, who, Action::Delete, Outcome::Ok, target, detail)
+            .await?;
         tx.commit().await?;
         Ok(())
     }
@@ -2000,6 +2029,7 @@ impl<R: HostRpc> Control<R> {
         R: 'static,
     {
         let (machine, host, target) = self.machine_for(who, team, name, Action::Ssh).await?;
+        self.require_heartbox_machine_current(machine.id).await?;
         let lock = self.activity.lock_for(machine.id);
         let _serial = lock.lock().await;
         self.activity.opened(machine.id);
@@ -3195,30 +3225,6 @@ impl<R: HostRpc> Control<R> {
             .host
             .ok_or_else(|| Error::Internal(format!("machine {name} points at a missing host")))?;
         Ok((machine, host, target))
-    }
-
-    async fn host_call(
-        &self,
-        who: &Principal,
-        action: Action,
-        target: Target,
-        host: &Host,
-        request: Value,
-    ) -> Result<Value> {
-        match self.rpc.call(host, &request).await {
-            Ok(reply) => Ok(reply),
-            Err(err) => {
-                self.audit(
-                    who,
-                    action,
-                    Outcome::Failed,
-                    target,
-                    json!({"error": err.message()}),
-                )
-                .await?;
-                Err(err)
-            }
-        }
     }
 
     async fn finish(

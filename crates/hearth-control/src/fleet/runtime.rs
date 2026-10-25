@@ -1,9 +1,8 @@
 //! Installation-owned backend composition. Repository prompts cannot choose infrastructure.
 use super::{
-    agentbox::{AgentBoxClient, AgentBoxConfig},
-    agentbox_io::AgentBoxIoConfig,
+    heartbox::{HeartboxClient, HeartboxConfig},
     store::{Attempt, FleetStore, validate_hash},
-    transport::AgentBoxCommand,
+    transport::{HeartboxCommand, HeartboxIoConfig},
 };
 use crate::{
     Error, Result,
@@ -21,19 +20,15 @@ use uuid::Uuid;
 pub struct FleetProject {
     pub machine: Uuid,
     pub repository: String,
-    pub project_id: String,
-    pub staging_dir: std::path::PathBuf,
-    /// Qualified hub-local snapshot from which fresh workers can be created.
+    /// Canonical repository ancestor required before exporting a complete worker bundle.
     pub seed_head: String,
-    pub worker_workdir: String,
-    /// Durable canonical-machine storage, never an AgentBox volume.
+    /// Durable canonical-machine storage, never a disposable worker volume.
     pub artifact_root: String,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FleetConfig {
-    pub agentbox: AgentBoxConfig,
-    pub io: AgentBoxIoConfig,
+    pub heartbox: HeartboxConfig,
     pub projects: Vec<FleetProject>,
     pub lease_secs: i32,
     pub tick_secs: u64,
@@ -44,7 +39,7 @@ pub struct FleetConfig {
 pub struct FleetRuntime {
     pub(crate) pool: Pool,
     pub store: FleetStore,
-    pub client: AgentBoxClient,
+    pub client: HeartboxClient,
     pub(crate) config: FleetConfig,
 }
 impl FleetRuntime {
@@ -63,11 +58,6 @@ impl FleetRuntime {
             validate_hash(&p.seed_head)?;
             if p.machine.is_nil()
                 || !p.repository.starts_with('/')
-                || p.project_id.is_empty()
-                || !p.staging_dir.is_absolute()
-                || !p.worker_workdir.starts_with('/')
-                || p.worker_workdir == "/root"
-                || p.worker_workdir.starts_with("/root/")
                 || !p.artifact_root.starts_with('/')
                 || p.artifact_root == p.repository
                 || p.artifact_root
@@ -79,7 +69,7 @@ impl FleetRuntime {
                 ));
             }
         }
-        let client = AgentBoxClient::from_config(config.agentbox.clone())?;
+        let client = HeartboxClient::new(pool.clone(), config.heartbox.clone())?;
         Ok(Self {
             store: FleetStore::new(pool.clone()),
             pool,
@@ -90,18 +80,12 @@ impl FleetRuntime {
     /// Non-secret installation identity, sealed before any remote create.
     pub fn environment_binding(&self, project: &FleetProject) -> String {
         let identity = serde_json::json!({
-            "hub": self.config.agentbox.base_url,
-            "provider": self.config.agentbox.provider,
-            "version": self.config.agentbox.pinned_version,
-            "cli": self.config.io.executable,
-            "cli_version": self.config.io.pinned_version,
-            "operator_home": self.config.io.operator_home,
+            "backend": "heartbox",
+            "native": self.config.heartbox,
             "machine": project.machine,
             "repository": project.repository,
-            "project": project.project_id,
-            "staging": project.staging_dir,
             "seed": project.seed_head,
-            "workdir": project.worker_workdir,
+            "workspace_layout": "person-home/.heartbox/workspace",
             "artifacts": project.artifact_root,
         });
         crate::tools::sha256_hex(identity.to_string().as_bytes())
@@ -113,16 +97,12 @@ impl FleetRuntime {
             .find(|p| p.machine == machine && p.repository == repository)
             .ok_or_else(|| {
                 Error::Conflict(
-                    "no qualified AgentBox project is configured for this canonical repository"
+                    "no qualified Heartbox project is configured for this canonical repository"
                         .into(),
                 )
             })
     }
-    pub(crate) async fn io_for(
-        &self,
-        user: Uuid,
-        project: &FleetProject,
-    ) -> Result<AgentBoxIoConfig> {
+    pub(crate) async fn io_for(&self, user: Uuid) -> Result<HeartboxIoConfig> {
         let c = self.pool.get().await?;
         let r = c
             .query_one("SELECT unix_name,unix_uid FROM users WHERE id=$1", &[&user])
@@ -137,11 +117,14 @@ impl FleetRuntime {
                 ));
             }
         };
-        let mut io = self.config.io.clone();
-        io.login = login.clone();
-        io.expected_uid = uid;
-        io.worker_home = crate::people::home(&login).into();
-        io.project_dir = project.staging_dir.clone();
+        let io = HeartboxIoConfig {
+            login: login.clone(),
+            expected_uid: uid,
+            worker_home: crate::people::home(&login),
+            workdir: format!("{}/.heartbox/workspace", crate::people::home(&login)),
+            timeout_secs: 120,
+            max_output_bytes: 4 * 1024 * 1024,
+        };
         Ok(io)
     }
 }
@@ -150,6 +133,7 @@ impl FleetTools for FleetRuntime {
     async fn command_for(&self, thread: Uuid) -> Result<Option<BoundFleetCommand>> {
         let c = self.pool.get().await?;
         let row=c.query_opt("SELECT a.id,a.item_id,i.run_id,i.task_id,a.epoch,a.holder,i.paths,r.machine_id,r.repo,r.started_by,e.resource_id,a.worker_thread,t.started_by,t.machine_id FROM fleet_attempts a JOIN fleet_items i ON i.id=a.item_id JOIN fleet_runs r ON r.id=i.run_id LEFT JOIN fleet_environments e ON e.attempt_id=a.id LEFT JOIN threads t ON t.id=$1 WHERE a.id=$1 OR a.worker_thread=$1", &[&thread]).await?;
+        drop(c);
         let Some(r) = row else { return Ok(None) };
         let user: Uuid = r.get(9);
         let machine: Uuid = r.get(7);
@@ -180,13 +164,13 @@ impl FleetTools for FleetRuntime {
         self.store
             .ensure_environment_binding(&a, &self.environment_binding(project))
             .await?;
-        let io = self.io_for(user, project).await?;
+        let io = self.io_for(user).await?;
         let login = io.login.clone();
-        let command = AgentBoxCommand::new(
+        let command = HeartboxCommand::new(
             a,
             self.store.clone(),
             self.client.clone(),
-            project.project_id.clone(),
+            project.machine,
             resource,
             io,
         )?;

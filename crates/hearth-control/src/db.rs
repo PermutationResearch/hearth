@@ -305,6 +305,21 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "purchase_broker",
         sql: include_str!("../migrations/0057_purchase_broker.sql"),
     },
+    Migration {
+        version: 58,
+        name: "pact_brands",
+        sql: include_str!("../migrations/0058_pact_brands.sql"),
+    },
+    Migration {
+        version: 59,
+        name: "pact_device_codes",
+        sql: include_str!("../migrations/0059_pact_device_codes.sql"),
+    },
+    Migration {
+        version: 60,
+        name: "heartbox",
+        sql: include_str!("../migrations/0060_heartbox.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the

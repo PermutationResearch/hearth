@@ -1,54 +1,88 @@
-//! Transport outcomes preserve remote uncertainty across Hearth's public seam.
-use hearth_control::fleet::agentbox_io::WorkerOutput;
-use hearth_control::fleet::transport::command_output;
-
-fn worker(status: Option<i32>, uncertain: bool, truncated: bool) -> WorkerOutput {
-    WorkerOutput {
-        exit_code: status,
+//! Native command evidence remains intact across the fleet's public transport seam.
+use hearth_control::{
+    fleet::transport::{HeartboxIoConfig, command_output},
+    sshexec::Output,
+};
+fn complete() -> Output {
+    Output {
+        status: Some(0),
         stdout: vec![0, 255, b'\n'],
         stderr: b"worker evidence".to_vec(),
-        uncertain,
-        truncated,
+        group_started: true,
+        cleanup_confirmed: true,
+        ..Output::default()
     }
 }
 #[test]
-fn a_completed_command_preserves_binary_output_without_claiming_cleanup() {
-    let output = command_output(worker(Some(0), false, false), false, false);
+fn completed_native_command_preserves_binary_output_and_authenticated_group_evidence() {
+    let output = command_output(complete(), false, false);
     assert_eq!(output.status, Some(0));
     assert_eq!(output.stdout, vec![0, 255, b'\n']);
+    assert!(output.group_started);
+    assert!(output.cleanup_confirmed);
     assert!(!output.completion_uncertain());
-    assert!(!output.cleanup_confirmed);
-    assert!(
-        !output.group_started,
-        "CLI transport supplies no authenticated process-group evidence"
-    );
 }
 #[test]
-fn an_uncertain_worker_cannot_become_a_successful_machine_call() {
-    let output = command_output(worker(Some(0), true, false), false, false);
+fn uncertain_native_completion_cannot_become_success() {
+    let output = command_output(
+        Output {
+            status: None,
+            ..complete()
+        },
+        false,
+        false,
+    );
     assert_eq!(output.status, None);
     assert!(output.completion_uncertain());
-    assert!(!output.cleanup_confirmed);
 }
 #[test]
 fn truncated_evidence_cannot_commit_success() {
-    let output = command_output(worker(Some(0), false, true), false, false);
+    let output = command_output(
+        Output {
+            dropped: 1,
+            ..complete()
+        },
+        false,
+        false,
+    );
     assert_eq!(output.status, None);
-    assert!(output.dropped > 0);
     assert!(output.completion_uncertain());
 }
 #[test]
-fn cancellation_and_timeout_remain_visible_even_after_a_zero_exit() {
-    let output = command_output(worker(Some(0), false, false), true, true);
+fn cancellation_and_timeout_remain_visible_after_zero_exit() {
+    let output = command_output(complete(), true, true);
     assert_eq!(output.status, None);
-    assert!(output.cancelled);
-    assert!(output.timed_out);
+    assert!(output.cancelled && output.timed_out);
+}
+#[test]
+fn native_ssh_connection_failure_remains_uncertain() {
+    let output = command_output(
+        Output {
+            status: Some(255),
+            group_started: false,
+            cleanup_confirmed: false,
+            ..Output::default()
+        },
+        false,
+        false,
+    );
     assert!(output.completion_uncertain());
     assert!(!output.cleanup_confirmed);
 }
 #[test]
-fn a_connection_failure_exit_is_uncertain_without_process_group_evidence() {
-    let output = command_output(worker(Some(255), false, false), false, false);
-    assert_eq!(output.status, None);
-    assert!(output.completion_uncertain());
+fn worker_execution_refuses_root_identity_and_unbounded_io() {
+    let mut config = HeartboxIoConfig {
+        login: "alice".into(),
+        expected_uid: 2000,
+        worker_home: "/home/alice".into(),
+        workdir: "/home/alice/work".into(),
+        timeout_secs: 120,
+        max_output_bytes: 4 * 1024 * 1024,
+    };
+    assert!(config.validate().is_ok());
+    config.expected_uid = 0;
+    assert!(config.validate().is_err());
+    config.expected_uid = 2000;
+    config.max_output_bytes = usize::MAX;
+    assert!(config.validate().is_err());
 }

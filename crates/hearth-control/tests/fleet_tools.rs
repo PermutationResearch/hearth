@@ -346,7 +346,7 @@ async fn a_recorded_worker_cannot_recursively_create_a_fleet() {
         .unwrap()
         .unwrap();
     store
-        .reserve_environment(&attempt, "agentbox", &format!("worker-{}", attempt.id))
+        .reserve_environment(&attempt, "heartbox", &format!("worker-{}", attempt.id))
         .await
         .unwrap();
     store

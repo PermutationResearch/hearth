@@ -226,6 +226,7 @@ pub struct FakeRpc {
     calls: Mutex<Vec<Value>>,
     fail_next: Mutex<Option<String>>,
     reply_next: Mutex<Option<Value>>,
+    partial_resources: Mutex<std::collections::BTreeSet<String>>,
     start_reply: Mutex<Option<std::result::Result<Value, String>>>,
     /// Where `connect` (the host's vsock relay) leads, when set.
     relay_to: Mutex<Option<std::net::SocketAddr>>,
@@ -269,6 +270,7 @@ impl FakeRpc {
             calls: Mutex::new(Vec::new()),
             fail_next: Mutex::new(None),
             reply_next: Mutex::new(None),
+            partial_resources: Mutex::new(Default::default()),
             start_reply: Mutex::new(None),
             relay_to: Mutex::new(None),
             _dir: dir,
@@ -303,6 +305,16 @@ impl FakeRpc {
 
     pub fn fail_next(&self, error: &str) {
         *self.fail_next.lock().unwrap() = Some(error.to_string());
+    }
+
+    /// Model an exact unrecorded dataset/state resource after failed creation.
+    pub fn set_partial_resource(&self, name: &str, present: bool) {
+        let mut resources = self.partial_resources.lock().unwrap();
+        if present {
+            resources.insert(name.to_owned());
+        } else {
+            resources.remove(name);
+        }
     }
 
     /// Make the VMM of `host_name` die, as a crash would.
@@ -358,6 +370,22 @@ impl HostRpc for FakeRpc {
         }
         if let Some(error) = self.fail_next.lock().unwrap().take() {
             return Err(Error::Host(error));
+        }
+        if request["op"] == "resource_presence" {
+            let name = request["name"]
+                .as_str()
+                .ok_or_else(|| Error::Host("resource presence needs a native name".into()))?;
+            let committed = self
+                .host
+                .lock()
+                .unwrap()
+                .list()
+                .map_err(|error| Error::Host(error.message().to_owned()))?
+                .iter()
+                .any(|machine| machine.name == name);
+            return Ok(Value::Bool(
+                committed || self.partial_resources.lock().unwrap().contains(name),
+            ));
         }
         let reply = {
             let host = self.host.lock().unwrap();
