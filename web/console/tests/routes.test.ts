@@ -8,10 +8,12 @@ const leaf = (path: string) => {
 };
 
 describe("navigation", () => {
-  it("limits team and audit links while keeping personal usage available", () => {
+  it("keeps workspace sections discoverable while restricting privileged links", () => {
     const shown = (c: Parameters<(typeof nav)[number]["show"]>[0]) => nav.filter((n) => n.show(c)).map((n) => n.label);
     expect(shown({})).toContain("Usage");
-    expect(shown({})).not.toContain("Machines");
+    expect(shown({})).toContain("Machines");
+    expect(shown({})).toContain("Teams");
+    expect(shown({ instanceAdmin: true })).toContain("Audit");
     expect(shown({})).not.toContain("Audit");
     expect(shown({ team: "acme", teamRole: "member" })).not.toContain("Audit");
     for (const teamRole of ["admin", "owner"] as const) {
@@ -20,7 +22,7 @@ describe("navigation", () => {
   });
 
   it("points every entry at a real page", () => {
-    const paths = [...nav.map((n) => n.to("acme")), ...accountNav.map((n) => n.to)];
+    const paths = [...nav.flatMap((n) => [n.to("acme"), n.to("")]), ...accountNav.map((n) => n.to)];
     for (const path of paths) {
       const route = leaf(path);
       expect(route, path).toBeDefined();

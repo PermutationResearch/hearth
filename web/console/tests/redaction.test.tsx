@@ -170,7 +170,9 @@ describe("the Redaction page", () => {
     expect(within(profiles).getByText("Published")).toBeTruthy();
     // The published profile has a run that has not finished: no "Run again".
     expect(within(profiles).queryByRole("button", { name: "Run again" })).toBeNull();
+    await userEvent.click(screen.getByText("Scope and limitations"));
     expect(screen.getByRole("heading", { name: "Not reached" })).toBeTruthy();
+    expect(screen.getByText(/base backups and WAL archives/)).toBeTruthy();
   });
 
   it("publishes a draft only once asked twice", async () => {

@@ -1,0 +1,317 @@
+{
+  "scope": "Built console with account/data/API fixtures. No live redaction, account or financial action.",
+  "results": [
+    {
+      "variant": "desktop-dark",
+      "scene": "usage-empty",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-dark",
+      "scene": "usage-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-dark",
+      "scene": "usage-error",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-dark",
+      "scene": "redaction-empty",
+      "overflow": 0,
+      "writes": [
+        {
+          "path": "/api/v1/redaction/profiles",
+          "method": "POST",
+          "body": {}
+        }
+      ]
+    },
+    {
+      "variant": "desktop-dark",
+      "scene": "redaction-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-dark",
+      "scene": "overview-empty",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-dark",
+      "scene": "machines-setup",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-dark",
+      "scene": "teams-empty",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-dark",
+      "scene": "overview-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-dark",
+      "scene": "machines-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-dark",
+      "scene": "tasks-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-dark",
+      "scene": "teams-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-dark",
+      "scene": "usage-empty",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-dark",
+      "scene": "usage-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-dark",
+      "scene": "usage-error",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-dark",
+      "scene": "redaction-empty",
+      "overflow": 0,
+      "writes": [
+        {
+          "path": "/api/v1/redaction/profiles",
+          "method": "POST",
+          "body": {}
+        }
+      ]
+    },
+    {
+      "variant": "phone-dark",
+      "scene": "redaction-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-dark",
+      "scene": "overview-empty",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-dark",
+      "scene": "machines-setup",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-dark",
+      "scene": "teams-empty",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-dark",
+      "scene": "overview-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-dark",
+      "scene": "machines-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-dark",
+      "scene": "tasks-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-dark",
+      "scene": "teams-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-light",
+      "scene": "usage-empty",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-light",
+      "scene": "usage-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-light",
+      "scene": "usage-error",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-light",
+      "scene": "redaction-empty",
+      "overflow": 0,
+      "writes": [
+        {
+          "path": "/api/v1/redaction/profiles",
+          "method": "POST",
+          "body": {}
+        }
+      ]
+    },
+    {
+      "variant": "desktop-light",
+      "scene": "redaction-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-light",
+      "scene": "overview-empty",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-light",
+      "scene": "machines-setup",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-light",
+      "scene": "teams-empty",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-light",
+      "scene": "overview-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-light",
+      "scene": "machines-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-light",
+      "scene": "tasks-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "desktop-light",
+      "scene": "teams-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-light",
+      "scene": "usage-empty",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-light",
+      "scene": "usage-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-light",
+      "scene": "usage-error",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-light",
+      "scene": "redaction-empty",
+      "overflow": 0,
+      "writes": [
+        {
+          "path": "/api/v1/redaction/profiles",
+          "method": "POST",
+          "body": {}
+        }
+      ]
+    },
+    {
+      "variant": "phone-light",
+      "scene": "redaction-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-light",
+      "scene": "overview-empty",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-light",
+      "scene": "machines-setup",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-light",
+      "scene": "teams-empty",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-light",
+      "scene": "overview-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-light",
+      "scene": "machines-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-light",
+      "scene": "tasks-populated",
+      "overflow": 0,
+      "writes": []
+    },
+    {
+      "variant": "phone-light",
+      "scene": "teams-populated",
+      "overflow": 0,
+      "writes": []
+    }
+  ]
+}

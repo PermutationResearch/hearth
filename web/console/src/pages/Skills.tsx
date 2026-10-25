@@ -1,3 +1,5 @@
+import { Puzzle } from "lucide-react";
+import { ConsolePage } from "../components/ConsolePage";
 import { useState } from "react";
 import { useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
@@ -34,13 +36,7 @@ export function TeamSkills() {
   const skills = useTeamSkills(team);
   const membership = me.data?.teams.find((t) => t.slug === team);
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1>Skills</h1>
-          <p className="sub">{membership?.name ?? team}</p>
-        </div>
-      </div>
+    <ConsolePage title="Skills" description="Reusable procedures your agents can learn and apply." icon={Puzzle} area={membership?.name ?? team}>
       <p className="dim">
         A skill is a procedure for one kind of task. Every new thread in this team is given the published skills as an
         index, one line each, and loads a skill's procedure when its task comes up. A version is published only on a
@@ -52,7 +48,7 @@ export function TeamSkills() {
       {skills.isPending && !skills.error && <p role="status">Loading skills…</p>}
       {skills.data && <SkillList team={team} listing={skills.data} />}
       {skills.data && <AddDraft team={team} />}
-    </>
+    </ConsolePage>
   );
 }
 

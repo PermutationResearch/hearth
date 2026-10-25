@@ -1,3 +1,5 @@
+import { Building2 } from "lucide-react";
+import { ConsolePage } from "../components/ConsolePage";
 import { useState } from "react";
 import { useParams } from "react-router";
 import { Dialog } from "../components/Dialog";
@@ -28,13 +30,7 @@ export function Team() {
   const error = actions.setRole.error;
 
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1>Members</h1>
-          <p className="sub">{membership?.name ?? team}</p>
-        </div>
-      </div>
+    <ConsolePage title="Members" description="The people and permissions in your shared workspace." icon={Building2} area={membership?.name ?? team}>
       {members.error && <ErrorNote error={members.error} what={`team ${team}`} />}
       {members.isPending && <p role="status">Loading members…</p>}
       {members.data && (
@@ -106,7 +102,7 @@ export function Team() {
       <Dialog open={removing !== null} onClose={() => setRemoving(null)} title="Remove from team">
         {removing && <RemoveForm team={team} member={removing} onClose={() => setRemoving(null)} />}
       </Dialog>
-    </>
+    </ConsolePage>
   );
 }
 

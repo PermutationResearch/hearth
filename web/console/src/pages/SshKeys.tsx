@@ -1,3 +1,5 @@
+import { KeyRound } from "lucide-react";
+import { ConsolePage } from "../components/ConsolePage";
 import { Link } from "react-router";
 import { Copy } from "../components/Copy";
 import { ErrorNote } from "../components/ErrorNote";
@@ -11,10 +13,7 @@ export function SshKeys() {
   const certs = useCertificates();
   const now = Date.now() / 1000;
   return (
-    <>
-      <div className="page-head">
-        <h1>SSH keys</h1>
-      </div>
+    <ConsolePage title="SSH keys" area="Account" icon={KeyRound} description="Short-lived access to the machines you use.">
       <section className="card" aria-labelledby="how">
         <h2 id="how">How SSH works here</h2>
         <p>
@@ -77,6 +76,6 @@ export function SshKeys() {
           </TableWrap>
         )}
       </section>
-    </>
+    </ConsolePage>
   );
 }

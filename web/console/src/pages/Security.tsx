@@ -1,3 +1,5 @@
+import { ShieldCheck } from "lucide-react";
+import { ConsolePage } from "../components/ConsolePage";
 import { ErrorNote } from "../components/ErrorNote";
 import { ago, clientName, timestamp } from "../format";
 import { useMe, useSessionActions, useSessions } from "../queries";
@@ -12,10 +14,7 @@ export function Security() {
   const others = sessions.data?.filter((s) => !s.current).length ?? 0;
 
   return (
-    <>
-      <div className="page-head">
-        <h1>Security</h1>
-      </div>
+    <ConsolePage title="Security" area="Account" icon={ShieldCheck} description="Your identity, signed-in devices and active sessions.">
       {user && (
         <section className="card" aria-labelledby="identity">
           <h2 id="identity">Your identity</h2>
@@ -99,6 +98,6 @@ export function Security() {
           </TableWrap>
         )}
       </section>
-    </>
+    </ConsolePage>
   );
 }

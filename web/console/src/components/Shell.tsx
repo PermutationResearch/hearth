@@ -21,7 +21,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 import { ApiError } from "../api";
 import { shortAgo } from "../format";
@@ -159,15 +159,19 @@ export function Shell() {
               {icon(ChevronDown, 14)}
             </label>
           )}
+          {teams.length === 0 && <Link className="team-setup-link" to="/teams">Set up team {icon(ChevronDown, 12)}</Link>}
         </div>
         <nav aria-label="Workspace" className="side-nav">
           {nav
             .filter((item) => item.show(context))
             .map((item) => (
-              <NavLink key={item.label} to={item.to(team ?? "")} end>
+              <Fragment key={item.label}>
+              {item.section && <span className="side-nav-label">{item.section}</span>}
+              <NavLink to={item.to(team ?? "")} end={item.label !== "Teams"}>
                 {icon(NAV_ICON[item.label] ?? House)}
                 {item.label}
               </NavLink>
+              </Fragment>
             ))}
         </nav>
         {membership && (

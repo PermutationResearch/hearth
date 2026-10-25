@@ -1,3 +1,5 @@
+import { ListChecks } from "lucide-react";
+import { ConsolePage } from "../components/ConsolePage";
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
@@ -46,13 +48,7 @@ export function TeamTasks() {
     machineOf,
   };
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1>Tasks</h1>
-          <p className="sub">{membership?.name ?? team}</p>
-        </div>
-      </div>
+    <ConsolePage title="Tasks" description="Work across your machines, from queued to complete." icon={ListChecks} area={membership?.name ?? team}>
       <p className="dim">
         Open tasks, and those closed in the last 7 days, on every machine you hold a role on. Add tasks, and see what
         blocks what, on a machine's own Tasks page.
@@ -114,6 +110,6 @@ export function TeamTasks() {
         />
       )}
       <PendingDialog team={team} pending={pending} onDone={() => setPending(null)} />
-    </>
+    </ConsolePage>
   );
 }

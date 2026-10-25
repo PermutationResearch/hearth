@@ -1,3 +1,5 @@
+import { ScrollText } from "lucide-react";
+import { ConsolePage } from "../components/ConsolePage";
 import { useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
@@ -28,13 +30,7 @@ export function Audit() {
   const filtered = Boolean(filter.machine || filter.actor || filter.outcome);
 
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1>Audit log</h1>
-          <p className="sub">{name}</p>
-        </div>
-      </div>
+    <ConsolePage title="Audit log" description="Actions, changes and decisions across your team." icon={ScrollText} area={name}>
       <Filters
         key={params.toString()}
         initial={filter}
@@ -59,7 +55,7 @@ export function Audit() {
         </p>
       )}
       {log.data && !log.hasNextPage && rows.length > 0 && <p className="dim small">That's the beginning of the log.</p>}
-    </>
+    </ConsolePage>
   );
 }
 

@@ -1,0 +1,2 @@
+- 2026-10-25T08:44:37Z [manual] Hearth UI redesign: rendered GitHub src tree was stale; pinned API tree identified src/styles/index.css. Browser fixture initially had a stray parenthesis; node --check then final48 scenarios passed. Testing Library rejected Playwright-only exact options; removed options before TypeScript passed. Full-page mobile screenshots after disclosure clicks retained sticky-header position; reset scroll before capture and verified the actual render.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII

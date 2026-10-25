@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
+import { ArrowDown, CircleDashed, FileKey2, ScanLine } from "lucide-react";
 import { Link } from "react-router";
+import { ConsolePage } from "../components/ConsolePage";
 import { Dialog } from "../components/Dialog";
 import { ErrorNote } from "../components/ErrorNote";
 import { Field } from "../components/Field";
@@ -17,22 +19,23 @@ const OPEN = ["queued", "running", "paused", "cancelling"];
 export function Redaction() {
   const overview = useRedaction();
   const data = overview.data;
+  const active = data?.runs.filter(run => OPEN.includes(run.state)) ?? [];
+  const failed = data?.runs.filter(run => run.state === "failed") ?? [];
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1>Redaction</h1>
-          <p className="sub">Find secrets in stored history and replace them with markers, across every team.</p>
-        </div>
-      </div>
+    <ConsolePage title="Redaction" area="Security" icon={ScanLine} description="Find and replace secrets in stored history, across every team.">
       {overview.error && <ErrorNote error={overview.error} what="redaction" />}
-      {overview.isPending && <p role="status">Loading redaction…</p>}
+      {overview.isPending && <div className="console-skeleton" role="status" aria-label="Loading redaction"><span>Loading redaction…</span><i /><i /></div>}
       {data && (
         <>
-          <section className="card" aria-labelledby="runs">
-            <h2 id="runs">Runs</h2>
+          <section className="redaction-overview" aria-label="Redaction status">
+            <div><span className="console-eyebrow"><CircleDashed size={14} aria-hidden="true" />Stored history</span><h2>{active.length ? `${active.length} ${active.length === 1 ? "run" : "runs"} in progress` : failed.length ? "Review failed runs" : data.runs.length ? "No active run" : "Ready for your first scan"}</h2><p>{data.runs.length ? "Review run results and manage the rules that find secrets." : "Create a rule profile, then publish it to scan your stored conversations."}</p><span className="console-status-label">Instance-wide · Admin access</span></div>
+            <div className="redaction-signal" aria-hidden="true"><span><FileKey2 size={14} />Stored text</span><div><i /><i /><i /><i /><i /></div><ArrowDown size={16} /><code>[REDACTED]</code></div>
+          </section>
+          <div className="redaction-setup-grid"><NewProfile rules={data.rules} /><aside className="redaction-guide" aria-label="Redaction workflow"><h2>From rules to results</h2><ol><li><span>01</span><div><strong>Create a profile</strong><p>Choose the token formats to detect.</p></div></li><li><span>02</span><div><strong>Publish and scan</strong><p>Review the warning before permanently replacing matches.</p></div></li><li><span>03</span><div><strong>Review the run</strong><p>Follow progress, replacements and deferred work.</p></div></li></ol></aside></div>
+          <section className="console-panel redaction-history" aria-labelledby="runs">
+            <header className="console-section-head"><h2 id="runs">Runs</h2><span>{data.runs.length} total</span></header>
             {data.runs.length === 0 ? (
-              <p className="empty">No runs yet. Publishing a profile starts one.</p>
+              <div className="console-empty-row"><ScanLine size={20} aria-hidden="true" /><div><strong>No runs yet</strong><p>Publishing a profile starts one. Your run history will appear here.</p></div></div>
             ) : (
               <ul className="redaction-runs" aria-label="Run list">
                 {data.runs.map((run) => (
@@ -42,11 +45,10 @@ export function Redaction() {
             )}
           </section>
           <Profiles profiles={data.profiles} runs={data.runs} />
-          <NewProfile rules={data.rules} />
-          <NotReached />
+          <details className="console-inline-details redaction-limitations"><summary>Scope and limitations</summary><NotReached /></details>
         </>
       )}
-    </>
+    </ConsolePage>
   );
 }
 
@@ -74,13 +76,10 @@ function Profiles({ profiles, runs }: { profiles: RedactionProfile[]; runs: Reda
   const [asking, setAsking] = useState<{ p: RedactionProfile; action: "publish" | "retire" } | null>(null);
   const open = new Set(runs.filter((r) => OPEN.includes(r.state)).map((r) => r.profile_id));
   return (
-    <section className="card redaction-profiles" aria-labelledby="profiles">
-      <h2 id="profiles">Profiles</h2>
-      <p className="dim">
-        A profile names the rules a run applies, one by one. It never changes once created; publishing it starts a run.
-      </p>
+    <section className="console-panel redaction-profiles" aria-labelledby="profiles">
+      <header className="console-section-head"><h2 id="profiles">Profiles</h2><span>{profiles.length} rule sets</span></header>
       {profiles.length === 0 ? (
-        <p className="empty">No profiles yet.</p>
+        <div className="console-empty-row"><FileKey2 size={20} aria-hidden="true" /><div><strong>No profiles yet</strong><p>Create a draft above. Publishing it starts a scan.</p></div></div>
       ) : (
         <TableWrap label="Profile list">
           <table>
@@ -134,6 +133,7 @@ function Profiles({ profiles, runs }: { profiles: RedactionProfile[]; runs: Reda
           </table>
         </TableWrap>
       )}
+      <p className="console-section-note">Profiles are fixed rule sets. Publishing a profile starts a run; existing profiles cannot be edited.</p>
       {start.error && <ErrorNote error={start.error} what="the run" />}
       <Dialog
         open={asking !== null}
@@ -185,12 +185,14 @@ function NewProfile({ rules }: { rules: RedactionRule[] }) {
   const shown = usable.filter((r) => r.id.includes(filter.trim().toLowerCase()));
   const nameOk = name.trim().length >= 1 && name.trim().length <= 100;
   return (
-    <section className="card" aria-labelledby="new-profile">
+    <section className="console-panel redaction-setup" aria-labelledby="new-profile">
+      <span className="console-eyebrow"><FileKey2 size={14} aria-hidden="true" />Rule configuration</span>
       <h2 id="new-profile">New profile</h2>
+      <div className="redaction-rule-count"><strong>{defaults.length}</strong><span>default detection rules</span></div>
       <p className="dim">
-        The default profile names {defaults.length} rules for token formats a scan can tell apart from prose. Of the{" "}
-        {rules.length} rules, {rules.length - usable.length} match file paths only and can never be enabled.
+        Start with token formats the scan can distinguish from prose, or choose your own rules.
       </p>
+      <p className="console-section-note">{rules.length} rules in the catalog · {rules.length - usable.length} file-path-only rules cannot be enabled.</p>
       {!choosing ? (
         <div className="button-row">
           <button type="button" disabled={create.isPending} onClick={() => create.mutate({})}>

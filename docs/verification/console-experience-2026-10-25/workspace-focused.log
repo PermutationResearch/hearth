@@ -1,0 +1,17 @@
+
+> hearth-console@0.0.0 test
+> vitest run --maxWorkers=1 tests/workspace-discovery.test.tsx tests/routes.test.ts tests/machine-usage.test.tsx tests/pages.test.tsx tests/team-tasks.test.tsx tests/notes.test.tsx tests/skills.test.tsx
+
+
+ RUN  v5.0.5 /private/tmp/hearth-universal-implementation/web/console
+
+
+ Test Files  7 passed (7)
+      Tests  102 passed (102)
+   Start at  04:33:55
+   Duration  11.40s (tests 53%, environment 26%, import 18%, transform 2%)
+
+Environment  jsdom was created 7 times · 2.85s total, 26% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+

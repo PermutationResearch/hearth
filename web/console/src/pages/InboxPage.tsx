@@ -1,3 +1,5 @@
+import { Inbox } from "lucide-react";
+import { ConsolePage } from "../components/ConsolePage";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
@@ -52,26 +54,8 @@ export function InboxPage() {
   const read = useReadNotifications();
   const unread = inbox.data?.unread ?? 0;
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1>Inbox</h1>
-          <p className="sub">
-            Decisions agents wait for, notes they propose, threads that failed or ran out of budget, work teammates
-            finished for you, and routines Hearth paused.
-          </p>
-        </div>
-        <div className="head-actions">
-          <label className="inline-form small">
-            <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show read
-          </label>
-          {unread > 0 && (
-            <button type="button" className="secondary" disabled={read.isPending} onClick={() => read.mutate(undefined)}>
-              Mark all read
-            </button>
-          )}
-        </div>
-      </div>
+    <ConsolePage title="Inbox" area="Account" icon={Inbox} description="Decisions, proposals and updates that need your attention."
+      actions={<div className="head-actions"><label className="inline-form small"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} />Show read</label>{unread > 0 && <button type="button" className="secondary" disabled={read.isPending} onClick={() => read.mutate(undefined)}>Mark all read</button>}</div>}>
       <BrowserAlerts />
       {inbox.error && <ErrorNote error={inbox.error} what="your notifications" />}
       {read.error && <ErrorNote error={read.error} what="your notifications" />}
@@ -99,7 +83,7 @@ export function InboxPage() {
           </ul>
         </section>
       )}
-    </>
+    </ConsolePage>
   );
 }
 

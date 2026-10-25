@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { Plus, Server } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
+import { ConsolePage } from "../components/ConsolePage";
 import { MachineCard } from "../components/MachineCard";
 import { MachineMap } from "../components/MachineMap";
 import { useMachineUsage, useMachines, useMe, useTeamThreads } from "../queries";
@@ -33,10 +35,8 @@ export function MachinesList() {
   };
 
   return (
-    <div className="fleet-page">
-      <div className="fleet-head">
-        <div>
-          <h1>Machines</h1>
+    <ConsolePage title="Machines" description="Persistent environments for your code and agents." icon={Server} area={membership?.name ?? team}
+      actions={<div className="fleet-actions"><Link className="button secondary" to={`/usage?team=${encodeURIComponent(team)}`}>Usage &amp; cost</Link>{membership && <button type="button" onClick={() => setCreating(true)}><Plus size={14} aria-hidden="true" />New machine</button>}</div>}>
           {list.length > 0 && (
             <p className="fleet-summary">
               {running} of {list.length} running, {working} of {allThreads.length} {allThreads.length === 1 ? "thread" : "threads"} working.
@@ -46,27 +46,17 @@ export function MachinesList() {
               </span>
             </p>
           )}
-        </div>
-        <div className="fleet-actions">
-          <Link className="button secondary" to={`/usage?team=${encodeURIComponent(team)}`}>
-            Usage &amp; cost
-          </Link>
-          {membership && (
-            <button type="button" onClick={() => setCreating(true)}>
-              + New machine
-            </button>
-          )}
-        </div>
-      </div>
 
       {machines.error && <ErrorNote error={machines.error} what={`team ${team}`} />}
       {machines.isPending && <p role="status">Loading machines…</p>}
       {machines.data?.length === 0 && (
-        <section className="empty">
+        <section className="console-panel console-empty">
+          <span className="console-empty-symbol" aria-hidden="true"><Server size={26} strokeWidth={1.3} /></span>
+          <h2>Your next project starts here</h2>
           <p>No machines you can see in this team yet.</p>
           {membership && (
             <p>
-              Create one here, or from a terminal: <code>hearth machine create {team}/dev --image ubuntu</code>
+              Choose New machine to create a persistent environment. Your files stay with it between sessions.
             </p>
           )}
         </section>
@@ -84,6 +74,6 @@ export function MachinesList() {
         </>
       )}
       <CreateMachineDialog team={team} open={creating} onClose={() => setCreating(false)} />
-    </div>
+    </ConsolePage>
   );
 }

@@ -1,3 +1,5 @@
+import { Users } from "lucide-react";
+import { ConsolePage } from "../components/ConsolePage";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
@@ -18,21 +20,7 @@ export function Teammates() {
   const homes = new Set((mates.data ?? []).map((m) => m.machine));
   const free = (machines.data ?? []).filter((m) => can(m.my_role, "steer") && !homes.has(m.name));
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1>Teammates</h1>
-          <p className="sub">
-            Named agents with a machine of their own. Hand one work and it takes it in turn; each of its threads acts as
-            the person who asked.
-          </p>
-        </div>
-        {free.length > 0 && !adding && (
-          <button type="button" onClick={() => setAdding(true)}>
-            New teammate
-          </button>
-        )}
-      </div>
+    <ConsolePage title="Teammates" description="Named agents with a machine, a role and work of their own." icon={Users} actions={free.length > 0 && !adding && <button type="button" onClick={() => setAdding(true)}>New teammate</button>}>
       {adding && <NewTeammate team={team} machines={free} onDone={() => setAdding(false)} />}
       {mates.error && <ErrorNote error={mates.error} what="the teammates" />}
       {mates.isPending && <p role="status">Loading…</p>}
@@ -61,7 +49,7 @@ export function Teammates() {
           ))}
         </ul>
       )}
-    </>
+    </ConsolePage>
   );
 }
 

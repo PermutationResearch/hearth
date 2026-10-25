@@ -1,7 +1,8 @@
-import { ArrowUp, Box, ChevronDown, Server, SlidersHorizontal } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Box, Building2, ChevronDown, House, ListChecks, Server, SlidersHorizontal, Users } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
+import { ConsolePage } from "../components/ConsolePage";
 import { STROKE } from "../components/Glyphs";
 import { ModeControl } from "../components/ModeControl";
 import { useWorkspace } from "../components/Shell";
@@ -21,27 +22,23 @@ export function Overview() {
   const teams = me.data?.teams ?? [];
   if (teams.length === 0) {
     return (
-      <section className="empty">
-        <h1>No teams yet</h1>
-        <p>You're signed in, but not a member of any team. A team owner can add you by your email address.</p>
-        {me.data?.user.instance_admin && (
-          <p>
-            As an instance admin you can create one: <code>hearth team create &lt;slug&gt; &lt;name&gt;</code>
-          </p>
-        )}
-      </section>
+      <ConsolePage title="Overview" description="A home for your agents and the work ahead." icon={House}>
+        <section className="workspace-welcome"><span className="console-eyebrow"><Building2 size={14} aria-hidden="true" />Your workspace starts here</span><h2>Build a place for your agents to work.</h2><p>Machines, conversations and shared knowledge live in a team. {me.data?.user.instance_admin ? "Create your first team to bring them together." : "Ask a team owner to add you by your account email."}</p><Link className="button" to="/teams">Set up workspace<ArrowUpRight size={14} aria-hidden="true" /></Link></section>
+        <div className="workspace-feature-grid">{[
+          { name: "Machines", to: "/machines", icon: Server, text: "Persistent environments for your code and agents." },
+          { name: "Tasks", to: "/tasks", icon: ListChecks, text: "Follow work from the first idea to the final check." },
+          { name: "Teammates", to: "/teammates", icon: Users, text: "Give agents repeatable roles and responsibilities." },
+        ].map(item => <Link key={item.to} to={item.to}><item.icon size={20} strokeWidth={1.5} aria-hidden="true" /><h3>{item.name}<ArrowUpRight size={13} aria-hidden="true" /></h3><p>{item.text}</p></Link>)}</div>
+      </ConsolePage>
     );
   }
   return (
-    <>
-      <StartThread fallback={teams[0].slug} />
-      <div className="page-head">
-        <h2 className="section-title">Overview</h2>
-      </div>
+    <ConsolePage title="Overview" description="Your machines, agents and recent work, together." icon={House}>
+      <StartThread fallback={teams[0].slug} headingLevel={2} />
       {teams.map((t) => (
         <TeamSummary key={t.slug} team={t} />
       ))}
-    </>
+    </ConsolePage>
   );
 }
 
@@ -101,7 +98,7 @@ function TeamSummary({ team }: { team: Me["teams"][number] }) {
 
 /** "What should your agents work on?": the task, the machine it runs on
  * (one the person can steer), its mode and model, and where it starts. */
-export function StartThread({ fallback, threadBase = "/threads" }: { fallback: string; threadBase?: "/threads" | "/chat" }) {
+export function StartThread({ fallback, threadBase = "/threads", headingLevel = 1 }: { fallback: string; threadBase?: "/threads" | "/chat"; headingLevel?: 1 | 2 }) {
   const { team = fallback } = useWorkspace();
   const machines = useMachines(team);
   const models = useModels();
@@ -120,6 +117,7 @@ export function StartThread({ fallback, threadBase = "/threads" }: { fallback: s
   const steerable = (machines.data ?? []).filter((m) => can(m.my_role, "steer"));
   const on = steerable.find((m) => m.name === machine)?.name ?? steerable[0]?.name ?? "";
   const badDir = !isWorkdir(workdir);
+  const Heading = headingLevel === 1 ? "h1" : "h2";
   useEffect(() => { setProvider("builtin"); }, [team, on]);
 
   function submit(e?: FormEvent) {
@@ -152,7 +150,7 @@ export function StartThread({ fallback, threadBase = "/threads" }: { fallback: s
 
   return (
     <section className="home" aria-labelledby="home-title">
-      <h1 id="home-title">What should your agents work on?</h1>
+      <Heading id="home-title">What should your agents work on?</Heading>
       {machines.error && <ErrorNote error={machines.error} what={`team ${team}`} />}
       {machines.data && steerable.length === 0 ? (
         <p className="dim">

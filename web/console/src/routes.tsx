@@ -1,3 +1,4 @@
+import { ListChecks, NotebookPen, Puzzle, Scissors, ScrollText, Server, Users } from "lucide-react";
 import { Suspense, lazy } from "react";
 import type { RouteObject } from "react-router";
 import { Shell } from "./components/Shell";
@@ -21,6 +22,8 @@ import { Security } from "./pages/Security";
 import { SignedOut } from "./pages/SignedOut";
 import { SshKeys } from "./pages/SshKeys";
 import { Team } from "./pages/Team";
+import { TeamsPage } from "./pages/TeamsPage";
+import { WorkspaceSection } from "./pages/WorkspaceSection";
 import { TeammatePage } from "./pages/TeammatePage";
 import { Teammates } from "./pages/Teammates";
 import { ThreadView } from "./pages/ThreadView";
@@ -37,6 +40,14 @@ export const routes: RouteObject[] = [
     element: <Shell />,
     children: [
       { index: true, element: <Overview /> },
+      { path: "teams", element: <TeamsPage /> },
+      { path: "machines", element: <WorkspaceSection title="Machines" section="machines" description="Your persistent machines and the agents working on them." icon={Server} /> },
+      { path: "tasks", element: <WorkspaceSection title="Tasks" section="tasks" description="Plan, follow and review work across your machines." icon={ListChecks} /> },
+      { path: "teammates", element: <WorkspaceSection title="Teammates" section="teammates" description="Reusable agents with their own instructions and responsibilities." icon={Users} /> },
+      { path: "notes", element: <WorkspaceSection title="Notes" section="notes" description="Shared knowledge for your team and its agents." icon={NotebookPen} /> },
+      { path: "skills", element: <WorkspaceSection title="Skills" section="skills" description="Reusable capabilities for your agents." icon={Puzzle} /> },
+      { path: "papercuts", element: <WorkspaceSection title="Papercuts" section="papercuts" description="Capture friction and turn it into better workflows." icon={Scissors} /> },
+      { path: "audit", element: <WorkspaceSection title="Audit" section="audit" description="A record of actions and changes in your team." icon={ScrollText} /> },
       { path: "machines/:team", element: <MachinesList /> },
       { path: "machines/:team/:name", element: <MachineDetail /> },
       { path: "machines/:team/:name/threads", element: <MachineThreads /> },
@@ -82,20 +93,19 @@ export interface NavContext {
   instanceAdmin?: boolean;
 }
 
-/** The workspace navigation, below the threads in the sidebar. A page is
- * listed only once its data exists (DESIGN rule) and only to people the
- * server would show it to. */
-export const nav: { label: string; to: (team: string) => string; show: (c: NavContext) => boolean }[] = [
+/** Product sections stay discoverable before team setup. Teamless routes
+ * explain prerequisites; privileged sections still follow account roles. */
+export const nav: { label: string; to: (team: string) => string; section?: string; show: (c: NavContext) => boolean }[] = [
   { label: "Overview", to: () => "/", show: () => true },
   { label: "Usage", to: (team) => `/usage${team ? `?team=${encodeURIComponent(team)}` : ""}`, show: () => true },
-  { label: "Machines", to: (team) => `/machines/${encodeURIComponent(team)}`, show: (c) => !!c.team },
-  { label: "Tasks", to: (team) => `/tasks/${encodeURIComponent(team)}`, show: (c) => !!c.team },
-  { label: "Teammates", to: (team) => `/teammates/${encodeURIComponent(team)}`, show: (c) => !!c.team },
-  { label: "Notes", to: (team) => `/notes/${encodeURIComponent(team)}`, show: (c) => !!c.team },
-  { label: "Skills", to: (team) => `/skills/${encodeURIComponent(team)}`, show: (c) => !!c.team },
-  { label: "Teams", to: (team) => `/teams/${encodeURIComponent(team)}`, show: (c) => !!c.team },
-  { label: "Papercuts", to: (team) => `/papercuts/${encodeURIComponent(team)}`, show: (c) => !!c.team },
-  { label: "Audit", to: (team) => `/audit/${encodeURIComponent(team)}`, show: (c) => !!c.team && isTeamAdmin(c.teamRole) },
+  { label: "Machines", section: "Build", to: (team) => `/machines${team ? `/${encodeURIComponent(team)}` : ""}`, show: () => true },
+  { label: "Tasks", to: (team) => `/tasks${team ? `/${encodeURIComponent(team)}` : ""}`, show: () => true },
+  { label: "Teammates", to: (team) => `/teammates${team ? `/${encodeURIComponent(team)}` : ""}`, show: () => true },
+  { label: "Notes", section: "Knowledge", to: (team) => `/notes${team ? `/${encodeURIComponent(team)}` : ""}`, show: () => true },
+  { label: "Skills", to: (team) => `/skills${team ? `/${encodeURIComponent(team)}` : ""}`, show: () => true },
+  { label: "Teams", to: () => "/teams", section: "Manage", show: () => true },
+  { label: "Papercuts", to: (team) => `/papercuts${team ? `/${encodeURIComponent(team)}` : ""}`, show: () => true },
+  { label: "Audit", to: (team) => `/audit${team ? `/${encodeURIComponent(team)}` : ""}`, show: (c) => c.team ? isTeamAdmin(c.teamRole) : !!c.instanceAdmin },
   { label: "Redaction", to: () => "/redaction", show: (c) => !!c.instanceAdmin },
 ];
 

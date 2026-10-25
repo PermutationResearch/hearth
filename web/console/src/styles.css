@@ -3,9 +3,9 @@
    13–14 px medium text, icon controls; colour marks status only.
    Dark by default, light when the system asks for it. No gradients. */
 :root {
-  --bg: #060606;
-  --shell: #0d0d0d;
-  --card: #0e0e0e;
+  --bg: #121314;
+  --shell: #18191b;
+  --card: #181a1c;
   --dialog: #151516;
   --raised: #343438;
   --input: rgb(52 52 56 / 0.72);
@@ -1003,3 +1003,8 @@ pre.code code span { color: var(--d, var(--text)); }
 @media (prefers-reduced-motion: reduce) {
   .fleet-live i, .fleet-node.working .fleet-halo, .fleet-ripple { animation: none; }
 }
+
+/* Keep the whole product discoverable, including before the first team. */
+.side-nav-label { padding: 14px 8px 4px; color: var(--muted); font-size: 10px; }
+.team-setup-link { display: inline-flex; align-items: center; gap: 5px; text-decoration: none; font-size: 10px; color: var(--muted); padding: 4px 5px; border: 1px solid var(--border); border-radius: 5px; }
+.team-setup-link:hover { color: var(--text); background: var(--hover); }

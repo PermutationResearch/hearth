@@ -1,0 +1,2 @@
+PASS 8 built-console UI scenarios; runtime/payment qualification excluded. Screens: /private/tmp/hearth-workspace-harness
+PASS 36 Chrome scenarios and 16 explicit wallet actions; no live funds. Screens: /private/tmp/hearth-workspace-purchase

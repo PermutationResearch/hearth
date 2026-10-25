@@ -1,3 +1,5 @@
+import { NotebookPen } from "lucide-react";
+import { ConsolePage } from "../components/ConsolePage";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
@@ -19,13 +21,7 @@ export function TeamNotes() {
   const membership = me.data?.teams.find((t) => t.slug === team);
   const canWrite = isTeamAdmin(membership?.role);
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1>Notes</h1>
-          <p className="sub">{membership?.name ?? team}</p>
-        </div>
-      </div>
+    <ConsolePage title="Notes" area={membership?.name ?? team} icon={NotebookPen} description="Shared context for every new conversation.">
       <p className="dim">
         Every new thread in this team starts with these notes: commands, conventions, where things live, mistakes not
         to repeat. A change reaches the next thread, not one already started.
@@ -39,7 +35,7 @@ export function TeamNotes() {
         canWrite={canWrite}
         what={`team ${team}'s notes`}
       />
-    </>
+    </ConsolePage>
   );
 }
 
@@ -47,10 +43,7 @@ export function TeamNotes() {
 export function MyNotes() {
   const notes = useMyNotes();
   return (
-    <>
-      <div className="page-head">
-        <h1>Notes</h1>
-      </div>
+    <ConsolePage title="Notes" area="Account" icon={NotebookPen} description="The preferences and context your agents start with.">
       <p className="dim">
         Every thread you start, in any team, begins with these notes about how you like to work. Only your threads see
         them. A change reaches your next thread, not one already started.
@@ -62,7 +55,7 @@ export function MyNotes() {
         canWrite
         what="your notes"
       />
-    </>
+    </ConsolePage>
   );
 }
 

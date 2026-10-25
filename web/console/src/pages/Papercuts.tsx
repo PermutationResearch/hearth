@@ -1,3 +1,5 @@
+import { Scissors } from "lucide-react";
+import { ConsolePage } from "../components/ConsolePage";
 import { type FormEvent, useState } from "react";
 import { Link, useParams } from "react-router";
 import { Dialog } from "../components/Dialog";
@@ -18,19 +20,7 @@ export function Papercuts() {
   const [resolving, setResolving] = useState<Papercut | null>(null);
   const admin = isTeamAdmin(me.data?.teams.find((t) => t.slug === team)?.role);
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1>Papercuts</h1>
-          <p className="sub">
-            Friction agents ran into, recorded by the control plane or reported by the agent. A papercut seen again after
-            it was resolved reopens.
-          </p>
-        </div>
-        <label className="inline-form small">
-          <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show resolved
-        </label>
-      </div>
+    <ConsolePage title="Papercuts" description="Find the friction. Make the next run better." icon={Scissors} actions={<label className="inline-form small"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} />Show resolved</label>}>
       {cuts.error && <ErrorNote error={cuts.error} what="the papercuts" />}
       {cuts.isPending && <p role="status">Loading…</p>}
       {cuts.data && cuts.data.length === 0 && <p className="dim empty">{all ? "No papercuts." : "No open papercuts."}</p>}
@@ -71,7 +61,7 @@ export function Papercuts() {
         </ul>
       )}
       {admin && <ResolveDialog team={team} cut={resolving} onClose={() => setResolving(null)} />}
-    </>
+    </ConsolePage>
   );
 }
 
