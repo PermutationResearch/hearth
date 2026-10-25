@@ -1,0 +1,117 @@
+[
+  {
+    "strictness": "omitted",
+    "http_status": 200,
+    "seconds": 2.79,
+    "calls": [
+      {
+        "name": "task_add",
+        "arguments": {
+          "title": "Slug utility",
+          "parent": 0
+        }
+      }
+    ],
+    "usage": {
+      "attribution": {
+        "items": {
+          "msg_0cd1ec8589b9f83e016addbcf7663087d28cb16c608d6bc3ab": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "content": [
+              {
+                "cache_write_tokens": 0,
+                "cached_tokens": 0,
+                "input_tokens": 27,
+                "output_tokens": 0
+              }
+            ],
+            "input_tokens": 27,
+            "output_tokens": 0
+          },
+          "fc_0cd1ec8589b9f83e016addbcf8d76487d2a19ee8bd142f9f16": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "input_tokens": 2,
+            "output_tokens": 23
+          }
+        },
+        "request_fields": {
+          "tools": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "input_tokens": 46,
+            "output_tokens": 0
+          }
+        }
+      },
+      "input_tokens": 75,
+      "input_tokens_details": {
+        "cache_write_tokens": 0,
+        "cached_tokens": 0
+      },
+      "output_tokens": 23,
+      "output_tokens_details": {
+        "reasoning_tokens": 0
+      },
+      "total_tokens": 98
+    }
+  },
+  {
+    "strictness": "explicit_false",
+    "http_status": 200,
+    "seconds": 2.533,
+    "calls": [
+      {
+        "name": "task_add",
+        "arguments": {
+          "title": "Slug utility"
+        }
+      }
+    ],
+    "usage": {
+      "attribution": {
+        "items": {
+          "msg_088ead5836f5995e016addbcfa149887d2b97102ec21a19d64": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "content": [
+              {
+                "cache_write_tokens": 0,
+                "cached_tokens": 0,
+                "input_tokens": 27,
+                "output_tokens": 0
+              }
+            ],
+            "input_tokens": 27,
+            "output_tokens": 0
+          },
+          "fc_088ead5836f5995e016addbcfb734087d28583996a43b7c7d1": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "input_tokens": 2,
+            "output_tokens": 19
+          }
+        },
+        "request_fields": {
+          "tools": {
+            "cache_write_tokens": 0,
+            "cached_tokens": 0,
+            "input_tokens": 46,
+            "output_tokens": 0
+          }
+        }
+      },
+      "input_tokens": 75,
+      "input_tokens_details": {
+        "cache_write_tokens": 0,
+        "cached_tokens": 0
+      },
+      "output_tokens": 19,
+      "output_tokens_details": {
+        "reasoning_tokens": 0
+      },
+      "total_tokens": 94
+    }
+  }
+]

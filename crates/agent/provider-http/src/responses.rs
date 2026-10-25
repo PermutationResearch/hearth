@@ -119,6 +119,8 @@ impl HttpCodec for ResponsesCodec {
                 "name": tool.name,
                 "description": tool.description,
                 "parameters": tool.parameters,
+                // Preserve optional host fields instead of Responses making them required.
+                "strict": false,
             })).collect::<Vec<_>>(),
             "reasoning": { "effort": self.reasoning_effort },
             "include": ["reasoning.encrypted_content"],

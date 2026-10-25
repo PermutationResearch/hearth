@@ -1,0 +1,4 @@
+- 2026-10-25T08:17:06Z [manual] 2026-10-25: Full combined workspace test compilation exceeded the practical 20 GiB fcnest cache capacity. The immutable workspace build passed; test compile was interrupted before tests. Verified cold archival reclaimed exact superseded outputs; remaining verification uses bounded target groups. Do not read /usr/bin/time Exit status:0 as success when its preceding line says Command terminated by signal2 (actual command exit130).
+  - Working directory: /Users/cno/hearth
+- 2026-10-25T08:17:07Z [manual] 2026-10-25: Real physical setup stalled while dd was unchanged at725614592 bytes; observed near98% full IO pressure, dirty-page and ZFS sync waits, and hung-task kernel warnings. Preserve process/kernel/import evidence; use a new boot and Hearth guarded image recovery. Do not infer a fleet deadlock from this environment. The fresh import succeeded after recovery and reducing competing disk IO.
+  - Working directory: /Users/cno/hearth

@@ -1,0 +1,84 @@
+   Compiling hearth-agent-provider-http v0.1.0 (/home/cno.guest/hearth-fleet-ecda44b77957/crates/agent/provider-http)
+    Finished `release` profile [optimized] target(s) in 36.61s
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/release/deps/hearth_agent_provider_http-75136ce3e5f718a0)
+
+running 18 tests
+test anthropic::tests::cache_blocks_become_text_blocks_with_one_breakpoint_only_when_caching ... ok
+test anthropic::tests::max_tokens_stop_reason_marks_the_response_truncated ... ok
+test anthropic::tests::streamed_max_tokens_stop_reason_emits_truncation ... ok
+test openai::tests::cache_blocks_become_text_parts_with_one_breakpoint_only_when_caching ... ok
+test generic::sse_properties::any_bytes_decode_the_same_however_cut ... ok
+test openai::tests::content_filter_marks_the_reply_filtered_buffered_and_streamed ... ok
+test openai::tests::interrupting_finish_reasons_mark_the_reply_interrupted_buffered_and_streamed ... ok
+test openai::tests::length_finish_reason_marks_the_response_truncated ... ok
+test openai::tests::ordinary_finish_reasons_stop_nothing ... ok
+test openai::tests::streamed_length_finish_reason_emits_truncation ... ok
+test responses::tests::decodes_responses_output_and_function_calls ... ok
+test responses::tests::completed_stream_event_captures_reasoning_items ... ok
+test responses::tests::incomplete_at_max_output_tokens_is_truncated_in_body_and_stream ... ok
+test responses::tests::maps_system_messages_to_developer_input_and_omits_sampling_controls ... ok
+test responses::tests::stateless_reasoning_items_are_replayed_verbatim_before_their_calls ... ok
+test transport::tests::response_headers_are_case_insensitive ... ok
+test responses::tests::decodes_text_and_function_argument_stream_events ... ok
+test generic::sse_properties::frames_do_not_depend_on_chunking ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/adapters.rs (/home/cno.guest/hearth-target/release/deps/adapters-b3db8f7acd395c01)
+
+running 9 tests
+test anthropic_adapter_maps_headers_messages_and_content_blocks ... ok
+test anthropic_adapter_decodes_native_sse ... ok
+test anthropic_signed_thinking_is_replayed_as_a_native_content_block ... ok
+test anthropic_stream_merges_cache_usage_from_start_and_delta ... ok
+test anthropic_stream_preserves_thinking_and_signature_without_surface_delta ... ok
+test anthropic_prompt_cache_marks_system_prefix_and_conversation_tail ... ok
+test anthropic_usage_splits_cache_classes_and_totals_the_full_prompt ... ok
+test generic_codec_adapter_uses_the_shared_http_contract ... ok
+test local_adapter_is_keyless_and_openai_compatible ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/openai.rs (/home/cno.guest/hearth-target/release/deps/openai-c1a4c41f33c20893)
+
+running 14 tests
+test journal_intent_failure_prevents_http_dispatch ... ok
+test completed_empty_sse_is_retryable_and_durably_settled ... ok
+test maps_neutral_request_headers_and_response ... ok
+test classifies_429_and_permanent_4xx_without_blind_ambiguity ... ok
+test openai_adapter_implements_provider_neutral_model ... ok
+test post_acceptance_journal_failure_is_ambiguous ... ok
+test openai_compatible_reasoning_is_private_round_trip_state ... ok
+test an_empty_reply_that_would_come_back_the_same_is_final ... ok
+test sse_finish_marker_completes_without_waiting_for_connection_eof ... ok
+test sse_bounds_and_missing_finish_are_ambiguous ... ok
+test sse_reconstructs_fragmented_tool_arguments_exactly ... ok
+test usage_splits_cached_prompt_tokens_into_billing_classes ... ok
+test timeout_and_malformed_success_are_ambiguous ... ok
+test sse_emits_first_delta_before_completion_and_orders_journal_evidence ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+     Running tests/responses_optional_tools.rs (/home/cno.guest/hearth-target/release/deps/responses_optional_tools-b3c213973b962fb9)
+
+running 1 test
+test optional_tool_arguments_are_not_promoted_to_required_by_responses ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/transport.rs (/home/cno.guest/hearth-target/release/deps/transport-b3aabed359f4ad50)
+
+running 4 tests
+test body_failure_after_acceptance_is_ambiguous ... ok
+test adapter_boundary_classification_survives_the_seam ... ok
+test generic_module_owns_request_mapping_across_host_adapters ... ok
+test finish_marker_stops_host_stream_without_waiting_for_eof ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hearth_agent_provider_http
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

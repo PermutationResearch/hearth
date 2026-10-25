@@ -1,0 +1,26 @@
+   Compiling hearth-agent-tools v0.1.0 (/home/cno.guest/hearth-fleet-ecda44b77957/crates/agent/tools)
+   Compiling hearth-agent-transport v0.1.0 (/home/cno.guest/hearth-fleet-ecda44b77957/crates/agent/transport)
+   Compiling hearth-agent-provider-http v0.1.0 (/home/cno.guest/hearth-fleet-ecda44b77957/crates/agent/provider-http)
+    Finished `release` profile [optimized] target(s) in 43.33s
+     Running tests/responses_optional_tools.rs (/home/cno.guest/hearth-target/release/deps/responses_optional_tools-b3c213973b962fb9)
+
+running 1 test
+test optional_tool_arguments_are_not_promoted_to_required_by_responses ... FAILED
+
+failures:
+
+---- optional_tool_arguments_are_not_promoted_to_required_by_responses stdout ----
+
+thread 'optional_tool_arguments_are_not_promoted_to_required_by_responses' (14979) panicked at crates/agent/provider-http/tests/responses_optional_tools.rs:76:5:
+assertion `left == right` failed: Responses otherwise normalizes optional integer fields into required ones
+  left: Null
+ right: false
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    optional_tool_arguments_are_not_promoted_to_required_by_responses
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p hearth-agent-provider-http --test responses_optional_tools`

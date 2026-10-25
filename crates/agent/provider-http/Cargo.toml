@@ -26,6 +26,7 @@ default = ["native-http"]
 native-http = ["dep:reqwest", "dep:rustls"]
 
 [dev-dependencies]
+hearth-agent-tools = { path = "../tools" }
 async-stream = "0.3"
 proptest.workspace = true
 futures-executor = "0.3"

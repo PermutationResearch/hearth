@@ -1037,6 +1037,7 @@ dependencies = [
  "futures-executor",
  "futures-util",
  "hearth-agent-core",
+ "hearth-agent-tools",
  "hearth-agent-transport",
  "proptest",
  "reqwest",
