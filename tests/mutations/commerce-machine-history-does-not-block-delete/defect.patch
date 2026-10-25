@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/migrations/0055_commerce.sql b/crates/hearth-control/migrations/0055_commerce.sql
+--- a/crates/hearth-control/migrations/0055_commerce.sql
++++ b/crates/hearth-control/migrations/0055_commerce.sql
+@@ -4,8 +4,7 @@
+     person_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+     thread_id uuid NOT NULL REFERENCES threads(id) ON DELETE RESTRICT,
+     team_id uuid NOT NULL REFERENCES teams(id) ON DELETE RESTRICT,
+-    -- Historical identity survives machine deletion, as it does for threads.
+-    machine_id uuid NOT NULL,
++    machine_id uuid NOT NULL REFERENCES machines(id) ON DELETE RESTRICT,
+     protocol text NOT NULL CHECK (protocol IN ('x402','mpp')),
+     network text NOT NULL CHECK (length(network) BETWEEN 1 AND 200),
+     asset text NOT NULL CHECK (length(asset) BETWEEN 1 AND 200),

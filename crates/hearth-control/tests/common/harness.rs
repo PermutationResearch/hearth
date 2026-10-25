@@ -74,6 +74,7 @@ impl Harness {
             Console::Embedded,
             false,
             |pool, _| make(pool),
+            None,
         )
         .await
     }
@@ -82,7 +83,19 @@ impl Harness {
         console: Console,
         make: impl FnOnce(deadpool_postgres::Pool, &std::path::Path) -> Threads,
     ) -> Harness {
-        Self::assemble(TestDb::new().await, console, true, make).await
+        Self::assemble(TestDb::new().await, console, true, make, None).await
+    }
+
+    /// An explicitly configured offline ownership verifier, before application sharing.
+    pub async fn with_wallet_proof(verifier: hearth_control::wallets::ProofVerifier) -> Harness {
+        Self::assemble(
+            TestDb::new().await,
+            Console::Embedded,
+            true,
+            |pool, _| Threads::new(pool, Models::default(), std::time::Duration::from_secs(30)),
+            Some(verifier),
+        )
+        .await
     }
 
     async fn assemble(
@@ -90,10 +103,13 @@ impl Harness {
         console: Console,
         enroll: bool,
         make: impl FnOnce(deadpool_postgres::Pool, &std::path::Path) -> Threads,
+        wallet_proof: Option<hearth_control::wallets::ProofVerifier>,
     ) -> Harness {
         let keys = TempDir::new();
         let ca = hearth_control::sshca::SshCa::ensure(&keys.0.join("user_ca")).unwrap();
-        let control = Control::new(db.pool.clone(), FakeRpc::new()).with_ssh_ca(ca);
+        let control = Control::new(db.pool.clone(), FakeRpc::new())
+            .with_ssh_ca(ca)
+            .with_wallet_proof(wallet_proof);
         if enroll {
             control
                 .enroll_host(

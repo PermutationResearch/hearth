@@ -128,7 +128,7 @@ export function Shell() {
   const membership = teams.find((t) => t.slug === team);
   const context = { team, teamRole: membership?.role, instanceAdmin: me.data?.user.instance_admin };
   const unread = inbox.data?.unread ?? 0;
-  const chat = pathname.startsWith("/threads/");
+  const chat = pathname.startsWith("/threads/") || pathname.startsWith("/chat/");
   return (
     <div className="workspace" data-drawer={drawer ? "open" : undefined}>
       <aside ref={sidebar} className="sidebar" id="sidebar" aria-label="Sidebar" tabIndex={-1}>

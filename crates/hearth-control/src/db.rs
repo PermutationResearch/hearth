@@ -275,6 +275,21 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "unprivileged_accounts",
         sql: include_str!("../migrations/0051_unprivileged_accounts.sql"),
     },
+    Migration {
+        version: 54,
+        name: "ui_profiles",
+        sql: include_str!("../migrations/0054_ui_profiles.sql"),
+    },
+    Migration {
+        version: 55,
+        name: "commerce",
+        sql: include_str!("../migrations/0055_commerce.sql"),
+    },
+    Migration {
+        version: 56,
+        name: "wallet_links",
+        sql: include_str!("../migrations/0056_wallet_links.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the
@@ -621,6 +636,22 @@ pub async fn apply_runtime_grants(client: &impl tokio_postgres::GenericClient) -
         client
             .batch_execute(&format!(
                 "GRANT EXECUTE ON FUNCTION native_gateway_grant_lock(uuid, boolean) TO {role}"
+            ))
+            .await?;
+    }
+    // Purchase history is append-only. Acquire its row lock as the owner,
+    // without granting serving permission to update the purchase itself.
+    let has_purchase_lock: bool = client
+        .query_one(
+            "SELECT to_regprocedure('commerce_purchase_lock(uuid, uuid)') IS NOT NULL",
+            &[],
+        )
+        .await?
+        .get(0);
+    if has_purchase_lock {
+        client
+            .batch_execute(&format!(
+                "GRANT EXECUTE ON FUNCTION commerce_purchase_lock(uuid, uuid) TO {role}"
             ))
             .await?;
     }

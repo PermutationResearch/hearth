@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDown,
-  ArrowUp,
   Columns2,
   ChevronDown,
   ChevronRight,
@@ -11,12 +10,9 @@ import {
   PanelRight,
   Search,
   ShieldAlert,
-  Square,
   X,
 } from "lucide-react";
 import {
-  type FormEvent,
-  type KeyboardEvent,
   type RefObject,
   useCallback,
   useEffect,
@@ -36,23 +32,18 @@ import { ErrorNote } from "../components/ErrorNote";
 import { useMedia, useOverlay } from "../components/useOverlay";
 import { PixelSpinner, STROKE, StatusGlyph, ToolIcon } from "../components/Glyphs";
 import { HtmlRenderFrame } from "../components/HtmlRenderFrame";
-import { ModeControl } from "../components/ModeControl";
 import { useWorkspace } from "../components/Shell";
 import { statusEntries } from "../diff";
 import { ago } from "../format";
 import {
   keys,
-  useMachine,
   useMe,
   useNativePermissionDecision,
   useNativePermissions,
   useRefreshChanges,
-  useTeammates,
   useThread,
-  useThreadActions,
   useThreads,
 } from "../queries";
-import { can } from "../roles";
 import {
   type Item,
   type NativePermissionItem,
@@ -61,21 +52,25 @@ import {
   type RecordedChanges,
   type Shown,
   THREAD_STATE,
-  acceptsMessages,
   callDetail,
   callKind,
   callRow,
   fold,
   itemKey,
-  lastSeq,
-  latestChanges,
   nativeScope,
-  pendingCalls,
-  timeline,
   workSummary,
 } from "../threads";
-import type { NativePermission, Thread, ThreadMode } from "../types";
-import { useThreadEvents } from "../useThreadEvents";
+import type { NativePermission, Thread } from "../types";
+import { useHarnessSession } from "../harness/useHarnessSession";
+import { useUiProfile } from "../harness/useUiProfile";
+import { ControlStrip } from "../harness/ControlStrip";
+import { WalletConnect } from "../payments/WalletConnect";
+import { HarnessLayout } from "../harness/layout";
+import { hasSlot } from "../harness/profile";
+import { useProfileAuthoring } from "../harness/useProfileAuthoring";
+import { Composer } from "../harness/Composer";
+import { ExecutionContext } from "../harness/ExecutionContext";
+import "../harness/styles.css";
 
 /** One thread, live, as a chat (docs/plans/console-c2-chat.md C2-D5): what
  * was said, what the agent ran and showed, how each turn ended; a composer
@@ -204,28 +199,16 @@ type CallItem = Extract<Item, { kind: "call" }>;
 function Loaded({ t, secondary, draft, onDraft, onCompare }: { t: Thread } & PaneProps) {
   const { setTeam } = useWorkspace();
   useEffect(() => { if (!secondary) setTeam(t.team); }, [t.team, setTeam, secondary]);
-  const machine = useMachine(t.team, t.machine ?? "");
-  const me = useMe();
-  const edit = can(machine.data?.my_role, "steer");
-  const steer = edit && me.data?.user.id === t.started_by;
-  const { live, connected, error: historyError } = useThreadEvents(t.id);
-  const actions = useThreadActions(t.id);
-  const qc = useQueryClient();
-  // The journal moved: the thread's state, mode or tokens may have too.
-  const newest = lastSeq(live);
-  useEffect(() => {
-    if (newest > t.last_seq) void qc.invalidateQueries({ queryKey: keys.thread(t.id) });
-  }, [newest, t.last_seq, t.id, qc]);
-  // The sidebar's pill follows this thread's state now, not at its next poll.
-  useEffect(() => {
-    void qc.invalidateQueries({ queryKey: keys.teamThreads(t.team) });
-  }, [t.state, t.team, qc]);
-  const all = useMemo(() => timeline(live.events), [live.events]);
+  const { me, edit, steer, live, connected, historyError, actions, newest, all, waiting, changes } = useHarnessSession(t);
+  const presentation = useUiProfile(me.data?.user.id ?? "signed-out");
+  const { profile } = presentation;
+  const panelArtifacts = profile.renderers.artifact === "panel" && hasSlot(profile.layout, "artifacts");
+  const describeWorkspace = useProfileAuthoring({ thread: t.id, person: me.data?.user.id ?? "", events: live.events,
+    enabled: steer && t.state === "idle" && connected && newest >= t.last_seq && !t.requires_verify_review && !t.requires_workspace_migration,
+    send: text => actions.send.mutateAsync(text) });
   const [finding, setFinding] = useState(false);
   const [query, setQuery] = useState("");
-  const items = useMemo(() => query.trim() ? all : fold(all), [all, query]);
-  const waiting = useMemo(() => pendingCalls(all), [all]);
-  const changes = useMemo(() => latestChanges(live.events), [live.events]);
+  const items = useMemo(() => query.trim() || profile.renderers.tool === "expanded" ? all : fold(all), [all, query, profile.renderers.tool]);
   const [params, setParams] = useSearchParams();
   const panelKey = secondary ? "compareChanges" : "changes";
   const panel = params.get(panelKey) === "1";
@@ -256,7 +239,7 @@ function Loaded({ t, secondary, draft, onDraft, onCompare }: { t: Thread } & Pan
   const files = changes?.snapshot.repo ? (changes.snapshot.status ?? []).length : 0;
 
   return (
-    <div className={panel ? "chat with-panel" : "chat"} onKeyDownCapture={(e) => {
+    <div className={panel ? "chat with-panel harness-chat" : "chat harness-chat"} data-interface={profile.id} data-palette={profile.appearance.palette} data-density={profile.appearance.density} data-messages={profile.renderers.messages} data-tools={profile.renderers.tool} style={{ "--reply-width": `${profile.appearance.replyWidth}px` } as React.CSSProperties} onKeyDownCapture={(e) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "f") {
         e.preventDefault(); setFinding(true);
       }
@@ -313,46 +296,15 @@ function Loaded({ t, secondary, draft, onDraft, onCompare }: { t: Thread } & Pan
           </div>
         </header>
 
-        {finding && <ConversationFind items={all} streaming={live.streaming} list={list}
-          complete={connected && newest >= t.last_seq} error={historyError} query={query} onQuery={setQuery}
-          onClose={() => { setFinding(false); setQuery(""); findButton.current?.focus(); }} />}
-
-        <ThreadProgress events={live.events} connected={connected && newest >= t.last_seq} error={historyError} />
-        <div className="timeline" ref={scroll} tabIndex={0} role="region" aria-label="Conversation history">
-          <Intro t={t} />
-          {failed?.error && <ErrorNote error={failed.error} what="that change" />}
-          <ol className="journal" aria-label="Thread" ref={list}>
-            {items.map((item) => (
-              <ShownItem
-                key={`${item.kind}-${item.seq}-${item.kind === "call" ? item.id : ""}`}
-                item={item}
-                steer={steer}
-                team={t.team}
-                onChanges={() => showPanel(true)}
-              />
-            ))}
-            {live.streaming && (
-              <li className="j-agent streaming" aria-live="polite" data-search-key="streaming">
-                <AgentText text={live.streaming} streaming />
-              </li>
-            )}
-            {running && !live.streaming && !liveCall && (
-              <li className="j-working" role="status">
-                <PixelSpinner />
-                Working…
-              </li>
-            )}
-          </ol>
-          {t.machine && <Subagents t={t} onCompare={onCompare} />}
-        </div>
-
-        <div className="composer-dock">
-          {!atEnd && (
-            <button type="button" className="to-end" onClick={toEnd}>
-              <ArrowDown size={14} strokeWidth={STROKE} aria-hidden="true" />
-              Scroll to end
-            </button>
-          )}
+        <ControlStrip profile={profile} onApply={next => void presentation.apply(next)} onRestore={() => void presentation.restore()}
+          commerce={<WalletConnect person={me.data?.user.id ?? "signed-out"} />}
+          runtime={`${providerLabel(t.provider ?? "builtin")} · ${t.model ?? "configured model"}`}
+          workspace={`${t.machine ?? "deleted machine"} · ${t.workdir}`} connected={connected} pending={waiting.length}
+          onDescribeWorkspace={describeWorkspace} authoringNote="To create a layout from a description, use an idle, synchronized thread you can steer. You can still edit or import profile JSON."
+          canStop={edit && (running || t.state === "waiting_approval")} onStop={() => actions.cancel.mutate()} stopBusy={actions.cancel.isPending} busy={presentation.saving || presentation.storage === "loading"} />
+        {presentation.error && <p role="alert" className="harness-notice">{presentation.error}</p>}
+        {presentation.storage === "local" && <p className="harness-notice small dim">Appearance is local to this browser. Server profile storage is unavailable.</p>}
+        <div className="harness-approval-dock" role="region" aria-label="Thread approvals">
           {isNative(t.provider) && (
             <NativeApprovals
               t={t}
@@ -402,8 +354,47 @@ function Loaded({ t, secondary, draft, onDraft, onCompare }: { t: Thread } & Pan
               onApprove={() => actions.approve.mutate(waiting[0].id)}
               onDeny={() => actions.deny.mutate(waiting[0].id)}
             />
-          ) : (
-            <Composer
+          ) : null}
+        </div>
+        <HarnessLayout profile={profile} slots={{
+          conversation: <div className="harness-conversation-body">        {finding && <ConversationFind items={all} streaming={live.streaming} list={list}
+          complete={connected && newest >= t.last_seq} error={historyError} query={query} onQuery={setQuery}
+          onClose={() => { setFinding(false); setQuery(""); findButton.current?.focus(); }} />}
+
+        <ThreadProgress events={live.events} connected={connected && newest >= t.last_seq} error={historyError} />
+        <div className="timeline" ref={scroll} tabIndex={0} role="region" aria-label="Conversation history">
+          <Intro t={t} />
+          {failed?.error && <ErrorNote error={failed.error} what="that change" />}
+          <ol className="journal" aria-label="Thread" ref={list}>
+            {items.map((item) => item.kind === "render" && panelArtifacts ? (
+              <li key={`render-${item.seq}`} className="dim small">{item.title} · available in the Artifacts panel</li>
+            ) : (
+              <ShownItem
+                key={`${item.kind}-${item.seq}-${item.kind === "call" ? item.id : ""}`}
+                item={item}
+                steer={steer}
+                team={t.team}
+                onChanges={() => showPanel(true)}
+              />
+            ))}
+            {live.streaming && (
+              <li className="j-agent streaming" aria-live="polite" data-search-key="streaming">
+                <AgentText text={live.streaming} streaming />
+              </li>
+            )}
+            {running && !live.streaming && !liveCall && (
+              <li className="j-working" role="status">
+                <PixelSpinner />
+                Working…
+              </li>
+            )}
+          </ol>
+          {t.machine && <Subagents t={t} onCompare={onCompare} />}
+        </div>
+</div>,
+          composer: <div className="composer-dock">
+          {!atEnd && <button type="button" className="to-end" onClick={toEnd}><ArrowDown size={14} strokeWidth={STROKE} aria-hidden="true" />Scroll to end</button>}
+          {!t.requires_verify_review && !t.requires_workspace_migration && steer && waiting.length === 0 && (            <Composer
               t={t}
               text={draft}
               setText={onDraft}
@@ -414,8 +405,13 @@ function Loaded({ t, secondary, draft, onDraft, onCompare }: { t: Thread } & Pan
               onMode={(mode) => actions.mode.mutate(mode)}
               modeBusy={actions.mode.isPending}
             />
-          )}
-        </div>
+)}
+        </div>,
+          changes: <Changes id={t.id} heading={`${changesHeading}-workspace`} changes={changes} steer={edit && !t.requires_workspace_migration && !t.requires_verify_review} />,
+          artifacts: profile.renderers.artifact === "panel" ? <>{all.filter((item): item is Extract<Item, {kind: "render"}> => item.kind === "render").map(item => <HtmlRenderFrame key={item.id} id={item.id} title={item.title} height={item.height} />)}{!all.some(item => item.kind === "render") && <p className="dim small">No recorded artifacts. Generated content remains available in the conversation.</p>}</> : <p className="dim small">This profile shows artifacts inline. Choose panel rendering to move them here.</p>,
+          usage: <><Usage t={t} /><ContextUsage events={live.events} connected={connected} threadState={t.state} /></>,
+          "tool-details": <ol className="journal">{all.filter(item => item.kind === "call" || item.kind === "native-tool").map(item => <ShownItem key={`${item.kind}-${item.seq}`} item={item} steer={steer} team={t.team} onChanges={() => showPanel(true)} />)}</ol>,
+        }} />
       </div>
 
       {panel && (
@@ -853,175 +849,6 @@ function Approval({
   );
 }
 
-/** The handle being typed at the end of the message: `rev` of "ask @rev".
- * Handles that open a message address it to teammates; one in passing asks
- * them too (TM-D8). */
-function typingMention(text: string): string | null {
-  const m = /(?:^|\s)@([a-z0-9-]*)$/.exec(text);
-  return m ? m[1] : null;
-}
-
-/** The composer (C2-D5): Enter sends, Shift+Enter starts a new line, Stop
- * ends the turn. A message that opens with @handle goes to teammates, so it
- * can be sent while this agent works (TM-D8); typing @ suggests them, and
- * Enter or Tab takes the first. */
-function Composer({
-  t,
-  text,
-  setText,
-  files,
-  login,
-  onSend,
-  onStop,
-  onMode,
-  modeBusy,
-}: {
-  t: Thread;
-  text: string;
-  setText: (text: string) => void;
-  files: string[];
-  login: string;
-  onSend: (text: string) => Promise<unknown>;
-  onStop: () => void;
-  onMode: (mode: ThreadMode) => void;
-  modeBusy: boolean;
-}) {
-  const [fileQuery, setFileQuery] = useState("");
-  const navigate = useNavigate();
-  const [sending, setSending] = useState(false);
-  const pending = useRef(false);
-  const picker = useRef<HTMLDetailsElement>(null);
-  const box = useRef<HTMLTextAreaElement>(null);
-  const field = useId();
-  const mates = useTeammates(t.team);
-  const references = [...new Set(files)].filter((path) => path.toLocaleLowerCase().includes(fileQuery.toLocaleLowerCase())).slice(0, 30);
-  const addressed = /^\s*@[a-z]/.test(text);
-  const busy = t.state === "running" || t.state === "waiting_approval";
-  const localUsage = text.trim() === "/usage";
-  const open = localUsage || acceptsMessages(t.state) || addressed;
-  const typing = typingMention(text);
-  const suggestions =
-    typing === null
-      ? []
-      : (mates.data ?? [])
-          .map((m) => m.handle)
-          .filter((h) => h.startsWith(typing) && h !== typing)
-          .slice(0, 5);
-
-  function complete(handle: string) {
-    setText(text.replace(/@[a-z0-9-]*$/, `@${handle} `));
-    box.current?.focus();
-  }
-  async function send() {
-    if (!open || !text.trim() || pending.current) return;
-    if (localUsage) {
-      navigate(`/usage?team=${encodeURIComponent(t.team)}`);
-      setText("");
-      return;
-    }
-    pending.current = true;
-    setSending(true);
-    try {
-      await onSend(text);
-      setText("");
-    } catch {
-      // The mutation's error is displayed by Loaded; retain the unsent draft.
-    } finally {
-      pending.current = false;
-      setSending(false);
-    }
-  }
-  function reference(path: string) {
-    const start = box.current?.selectionStart ?? text.length;
-    const end = box.current?.selectionEnd ?? start;
-    // JSON preserves unusual paths; no literal backtick can end the code span
-    // and turn an @ in a filename into a teammate mention.
-    const token = `\`file:${JSON.stringify(path).replaceAll("`", "\\u0060")}\` `;
-    const before = text.slice(0, start);
-    const inserted = `${before && !/\s$/.test(before) ? " " : ""}${token}`;
-    setText(`${before}${inserted}${text.slice(end)}`);
-    if (picker.current) picker.current.open = false;
-    requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(start + inserted.length, start + inserted.length); });
-  }
-  function onKey(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.nativeEvent.isComposing) return;
-    if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey && suggestions.length > 0) {
-      e.preventDefault();
-      complete(suggestions[0]);
-    } else if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      void send();
-    }
-  }
-  return (
-    <form
-      className="composer"
-      aria-busy={sending}
-      onSubmit={(e: FormEvent) => {
-        e.preventDefault();
-        void send();
-      }}
-    >
-      <ExecutionContext t={t} login={login} />
-      <label htmlFor={field} className="visually-hidden">
-        Message
-      </label>
-      <textarea
-        id={field}
-        ref={box}
-        rows={2}
-        value={text}
-        disabled={sending}
-        placeholder={busy ? "Working… @handle hands a message to a teammate" : "Ask anything, or @handle a teammate"}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={onKey}
-      />
-      {suggestions.length > 0 && (
-        <div className="mentions" role="group" aria-label="Teammates">
-          {suggestions.map((h) => (
-            <button
-              key={h}
-              type="button"
-              className="quiet small"
-              disabled={sending}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => complete(h)}
-            >
-              @{h}
-            </button>
-          ))}
-        </div>
-      )}
-      <details className="file-references" ref={picker}>
-        <summary>Reference a recorded file</summary>
-        <p className="small dim">Paths from this thread's latest authorized changes snapshot, not a filesystem browser. File contents are not attached; reads still use this thread's account.</p>
-        <input type="search" aria-label="Filter recorded files" placeholder="Filter recorded files" value={fileQuery} maxLength={500} disabled={sending}
-          onChange={(e) => setFileQuery(e.target.value)} onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return;
-            if (e.key === "Enter") { e.preventDefault(); if (references[0]) reference(references[0]); }
-            if (e.key === "Escape" && picker.current) { e.preventDefault(); picker.current.open = false; box.current?.focus(); }
-          }} />
-        {references.length ? <ul>{references.map((path) => <li key={path}>
-          <button type="button" className="quiet small mono" disabled={sending} onClick={() => reference(path)}>{path}</button>
-        </li>)}</ul> : <p className="small dim">{files.length ? "No matching recorded files." : "No recorded files yet. Open Changes and refresh to capture a listing if you have permission."}</p>}
-        {files.length > 30 && <p className="small dim">Showing up to 30 matching paths; type to narrow the list.</p>}
-      </details>
-      <div className="composer-foot">
-        <ModeControl mode={t.mode} disabled={modeBusy} onChange={onMode} />
-        <span className="composer-status" />
-        {busy && (
-          <button type="button" className="round stop" aria-label="Stop" title="Stop" onClick={onStop}>
-            <Square size={11} strokeWidth={0} fill="currentColor" aria-hidden="true" />
-          </button>
-        )}
-        <button type="submit" className="round send" aria-label="Send" title="Send" disabled={!open || !text.trim() || sending}>
-          <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
-        </button>
-      </div>
-    </form>
-  );
-}
-
 /** What the thread changed, from its latest snapshot. Editors can take a
  * fresh one; it reaches every open page through the journal. */
 function Changes({
@@ -1130,16 +957,6 @@ function Subagents({ t, onCompare }: { t: Thread; onCompare: (id: string) => voi
   );
 }
 
-function ExecutionContext({ t, login }: { t: Thread; login: string }) {
-  return <div className="composer-context" role="group" aria-label="Execution context">
-    <span>Machine <code>{t.machine ?? "deleted"}</code></span>
-    <span>Account <code>{login}</code></span>
-    <span>Directory <code>{t.workdir}</code></span>
-    <span>Provider <code>{providerLabel(t.provider ?? "builtin")}</code></span>
-    <span>Model <code>{t.model}</code></span>
-    <span>Mode <code>{t.mode}</code></span>
-  </div>;
-}
 
 function Usage({ t }: { t: Thread }) {
   return <details className="thread-usage">

@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation, useRoutes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { routes } from "../src/routes";
+import { BUNDLED_PROFILES } from "../src/harness/profile";
 import type { UsageSnapshot } from "../src/telemetry";
 import type {
   AuditRow,
@@ -75,7 +76,7 @@ function show(path: string) {
   );
 }
 
-beforeEach(() => vi.unstubAllGlobals());
+beforeEach(() => { vi.unstubAllGlobals(); localStorage.removeItem("hearth.ui-profile.v1.u1"); });
 afterEach(cleanup);
 
 const members: Member[] = [
@@ -441,6 +442,42 @@ describe("the chat", () => {
     expect(document.body.textContent).not.toContain("native-secret-session");
     expect(document.body.textContent).not.toContain("secret-provider-token");
     expect(document.body.textContent).not.toContain("binding-digest-internal");
+  });
+
+  it("changes the harness layout mid-stream without changing its session or draft", async () => {
+    await chat("running");
+    await screen.findByText("Appearance is local to this browser. Server profile storage is unavailable.");
+    const source = FakeEventSource.last!;
+    source.emit("delta", { text: "A live answer" });
+    const message = screen.getByRole("textbox", { name: "Message" });
+    await userEvent.type(message, "@reviewer unsent draft");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Interface" }), "workbench");
+    expect(FakeEventSource.last).toBe(source);
+    expect(screen.getByRole("textbox", { name: "Message" })).toBe(message);
+    expect(message).toHaveProperty("value", "@reviewer unsent draft");
+    expect(screen.getByText("A live answer")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Stop session" })).toBeTruthy();
+  });
+
+  it("keeps an outstanding approval outside the customizable layout", async () => {
+    await chat("waiting_approval");
+    for (const event of journal) FakeEventSource.last?.emit("event", event);
+    await screen.findByRole("button", { name: "Approve" });
+    await screen.findByText("Appearance is local to this browser. Server profile storage is unavailable.");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Interface" }), "claude-style");
+    const approvals = screen.getByRole("region", { name: "Thread approvals" });
+    expect(within(approvals).getByRole("button", { name: "Approve" })).toBeTruthy();
+    expect(within(approvals).getByRole("button", { name: "Deny" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Hearth session controls" })).toBeTruthy();
+  });
+
+  it("keeps generated reports inline when a custom panel profile has no artifacts slot", async () => {
+    localStorage.setItem("hearth.ui-profile.v1.u1", JSON.stringify({ ...BUNDLED_PROFILES[0], renderers: { ...BUNDLED_PROFILES[0].renderers, artifact: "panel" } }));
+    await chat("idle");
+    FakeEventSource.last?.emit("event", { seq: 5, at_unix: 5, kind: "render.shown", payload: { render: 9, title: "Fallback report", height: 300 } });
+    const frame = await screen.findByTitle("Fallback report");
+    expect(frame.closest("[hidden]")).toBeNull();
+    expect(frame.getAttribute("src")).toBe("/api/v1/renders/9?policy=inert-v1");
   });
 
   it("keeps drafts with their thread while swapping a read-only comparison", async () => {

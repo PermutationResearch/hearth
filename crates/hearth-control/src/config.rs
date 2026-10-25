@@ -39,6 +39,9 @@ use crate::{Error, Result};
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    /// Fixed offline ownership verifier. Absence disables wallet linking.
+    #[serde(default)]
+    pub wallet_proof: Option<crate::wallets::ProofVerifier>,
     pub state_dir: PathBuf,
     pub database_url: String,
     /// Where `migrate` connects, as the login that owns the schema. Set it

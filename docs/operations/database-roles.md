@@ -21,11 +21,17 @@ and serving runs as the owner.
 A row lock (`SELECT … FOR SHARE` or `FOR UPDATE`) needs UPDATE on the table,
 so the role cannot lock a row of an append-only table either. Where serving
 needs such a lock, a `SECURITY DEFINER` function takes it as the owner and
-writes nothing. The one case so far is gateway grants:
+writes nothing. For gateway grants,
 `native_gateway_grant_lock(jti, exclusive)` (migration 49) share-locks a grant
 to verify it and locks it exclusively to revoke it. Before revoking UPDATE on
 another table, look for locking reads of it in the code and in invoker-rights
 functions.
+
+Immutable commerce purchases use `commerce_purchase_lock(id, person_id)`
+(migration 55). The function locks a matching purchase and writes nothing;
+serving reads its latest event in a separate statement after the lock. This
+keeps concurrent transitions serialized without granting purchase UPDATE or
+DELETE. `migrate` grants execution only to the serving role.
 
 Create the role once, as a superuser:
 

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Run inside an isolated Linux candidate, never sync over a shared checkout.
+set -uo pipefail
+: "${HEARTH_TEST_DATABASE_URL:?set the disposable PostgreSQL test database URL}"
+out=$(cargo test --offline --release -j1 --config profile.release.package.hearth-control.opt-level=0 -p hearth-control --test commerce_ledger restricted_serving_role_runs_commerce_lifecycle_without_direct_purchase_write_access -- --exact --nocapture 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

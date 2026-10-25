@@ -26,6 +26,7 @@ pub mod audit;
 pub mod auth;
 pub mod authz;
 pub mod billing;
+pub mod commerce;
 pub mod config;
 pub mod console;
 pub mod db;
@@ -68,6 +69,8 @@ pub mod terminal;
 pub mod threads;
 pub mod tls;
 pub mod tools;
+pub mod ui_profiles;
+pub mod wallets;
 pub mod warfare;
 
 pub use error::{Error, Result};

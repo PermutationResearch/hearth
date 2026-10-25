@@ -101,7 +101,7 @@ function TeamSummary({ team }: { team: Me["teams"][number] }) {
 
 /** "What should your agents work on?": the task, the machine it runs on
  * (one the person can steer), its mode and model, and where it starts. */
-function StartThread({ fallback }: { fallback: string }) {
+export function StartThread({ fallback, threadBase = "/threads" }: { fallback: string; threadBase?: "/threads" | "/chat" }) {
   const { team = fallback } = useWorkspace();
   const machines = useMachines(team);
   const models = useModels();
@@ -138,7 +138,7 @@ function StartThread({ fallback }: { fallback: string }) {
         ...(verify.trim() ? { verify: verify.trim() } : {}),
       },
       {
-        onSuccess: (t) => navigate(`/threads/${encodeURIComponent(t.id)}`),
+        onSuccess: (t) => navigate(`${threadBase}/${encodeURIComponent(t.id)}`),
         onSettled: () => { pending.current = false; },
       },
     );

@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/commerce/store.rs b/crates/hearth-control/src/commerce/store.rs
+--- a/crates/hearth-control/src/commerce/store.rs
++++ b/crates/hearth-control/src/commerce/store.rs
+@@ -172,7 +172,7 @@
+     if lock
+         && client
+             .query_opt(
+-                "SELECT id FROM commerce_purchase_lock($1,$2)",
++                "SELECT id FROM commerce_purchases WHERE id=$1 AND person_id=$2 FOR UPDATE",
+                 &[&id, &person],
+             )
+             .await?

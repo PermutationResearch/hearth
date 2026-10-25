@@ -1,0 +1,21 @@
+Command: cargo test --offline --release -j1 --config profile.release.package.hearth-control.opt-level=0 -p hearth-control --test commerce_ledger restricted_serving_role_runs_commerce_lifecycle_without_direct_purchase_write_access -- --exact --nocapture
+Source: original direct SELECT commerce_purchases FOR UPDATE, before commerce_purchase_lock composition.
+    Finished `release` profile [optimized] target(s) in 36.53s
+     Running tests/commerce_ledger.rs (/home/cno.guest/hearth-target/release/deps/commerce_ledger-6d08c1fbc1760895)
+
+running 1 test
+
+thread 'restricted_serving_role_runs_commerce_lifecycle_without_direct_purchase_write_access' (4732) panicked at crates/hearth-control/tests/commerce_ledger.rs:875:10:
+called `Result::unwrap()` on an `Err` value: Internal("database: db error")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test restricted_serving_role_runs_commerce_lifecycle_without_direct_purchase_write_access ... FAILED
+
+failures:
+
+failures:
+    restricted_serving_role_runs_commerce_lifecycle_without_direct_purchase_write_access
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.64s
+
+error: test failed, to rerun pass `-p hearth-control --test commerce_ledger`
+Exit status: 101

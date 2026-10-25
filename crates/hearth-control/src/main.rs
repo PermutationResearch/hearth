@@ -283,7 +283,8 @@ fn admin_control(config: &Config) -> Result<Control<SshHostRpc>> {
         },
     )
     .with_placement(config.placement.clone())
-    .with_billing(config.billing.clone()))
+    .with_billing(config.billing.clone())
+    .with_wallet_proof(config.wallet_proof.clone()))
 }
 
 /// `--flag N` or `--flag none`; absent leaves the current value.
@@ -522,6 +523,7 @@ async fn serve(config: &Config) -> Result<()> {
     .with_placement(config.placement.clone())
     .with_guest_route(config.guest_route)
     .with_billing(config.billing.clone())
+    .with_wallet_proof(config.wallet_proof.clone())
     .with_usage_interval(std::time::Duration::from_secs(
         config.usage_sample_secs.max(5),
     ));
@@ -822,6 +824,11 @@ async fn serve(config: &Config) -> Result<()> {
             Ok(())
         }
     };
+    if let Some(verifier) = &config.wallet_proof
+        && let Err(error) = verifier.shutdown().await
+    {
+        eprintln!("hearth-control: wallet verifier shutdown: {error}");
+    }
     relay.stop().await;
     result
 }

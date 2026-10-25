@@ -12,6 +12,7 @@ import { MyNotes, TeamNotes } from "./pages/Notes";
 import { TeamSkills } from "./pages/Skills";
 import { TeamTasks } from "./pages/TeamTasks";
 import { Overview } from "./pages/Overview";
+import { Chat } from "./pages/Chat";
 import { Papercuts } from "./pages/Papercuts";
 import { Redaction } from "./pages/Redaction";
 import { RedactionRun } from "./pages/RedactionRun";
@@ -48,6 +49,8 @@ export const routes: RouteObject[] = [
         ),
       },
       { path: "threads/:id", element: <ThreadView /> },
+      { path: "chat", element: <Chat /> },
+      { path: "chat/:id", element: <ThreadView /> },
       { path: "usage", element: <UsagePage /> },
       { path: "teammates/:team", element: <Teammates /> },
       { path: "notes/:team", element: <TeamNotes /> },

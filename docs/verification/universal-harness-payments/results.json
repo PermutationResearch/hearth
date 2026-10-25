@@ -1,0 +1,13 @@
+{
+  "scope": "built console with mocked API only",
+  "results": [
+    "desktop/hearth: draft, controls, no sideways overflow",
+    "desktop/chatgpt-style: draft, controls, no sideways overflow",
+    "desktop/claude-style: draft, controls, no sideways overflow",
+    "desktop/workbench: draft, controls, no sideways overflow",
+    "phone/hearth: draft, controls, no sideways overflow",
+    "phone/chatgpt-style: draft, controls, no sideways overflow",
+    "phone/claude-style: draft, controls, no sideways overflow",
+    "phone/workbench: draft, controls, no sideways overflow"
+  ]
+}

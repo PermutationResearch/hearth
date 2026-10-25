@@ -1,0 +1,15 @@
+Command: bash scripts/check-before-commit.sh (complete staged candidate)
+check for merge conflicts.....................................................Passed
+check for case conflicts......................................................Passed
+check for added large files...................................................Passed
+check yaml................................................(no files to check)Skipped
+check toml................................................(no files to check)Skipped
+check json....................................................................Passed
+shellcheck................................................(no files to check)Skipped
+gitleaks (staged diff)........................................................Passed
+rustfmt --check (each file only)..............................................Passed
+guarded-table column changes revisit their trigger............................Passed
+migration numbers are unique and registered in db.rs..........................Passed
+a changed configuration digest carries its eval verdict...(no files to check)Skipped
+Exit status: 0
+Pre-push: skipped; no push requested or performed.

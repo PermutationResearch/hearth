@@ -1,0 +1,27 @@
+Machine-deletion commerce regression — RED (original foreign key retained)
+UTC: 2026-10-25T00:05:27.118052+00:00
+Command: ["limactl", "shell", "fcnest", "--", "bash", "-lc", "source ~/.cargo/env && cd /home/cno.guest/hearth-universal-candidate-01a17010 && export CARGO_TARGET_DIR=/home/cno.guest/hearth-target CARGO_INCREMENTAL=0 HEARTH_TEST_DATABASE_URL=\"host=/var/run/postgresql dbname=postgres\" && cargo test --offline --release -j1 -p hearth-control --test commerce_ledger deleting_a_machine_preserves_its_commerce_history_and_settlement_accounting -- --exact --nocapture"]
+crates/hearth-control/migrations/0055_commerce.sql sha256 38f956e58be22fe11d7f7045084feb7834668b2d288a5fff91497cda0660ca22
+crates/hearth-control/tests/commerce_ledger.rs sha256 1f8d79752048d2148ce87ba5dbb7627e9f679ee5a21f9edcfc4cb8e225fc07f0
+    Blocking waiting for file lock on build directory
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 5m 16s
+     Running tests/commerce_ledger.rs (/home/cno.guest/hearth-target/release/deps/commerce_ledger-405331133af8c3f0)
+
+running 1 test
+
+thread 'deleting_a_machine_preserves_its_commerce_history_and_settlement_accounting' (4297) panicked at crates/hearth-control/tests/commerce_ledger.rs:781:5:
+historical commerce cannot block machine deletion after its guest is removed: Err(Internal("database: db error"))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test deleting_a_machine_preserves_its_commerce_history_and_settlement_accounting ... FAILED
+
+failures:
+
+failures:
+    deleting_a_machine_preserves_its_commerce_history_and_settlement_accounting
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.77s
+
+error: test failed, to rerun pass `-p hearth-control --test commerce_ledger`
+
+EXIT_STATUS=101
