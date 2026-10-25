@@ -1,0 +1,749 @@
+{
+  "head_before": "2d3d0768b540730564743a78ac02ee1e04333528",
+  "head_after": "54e829fa2835df22f3606c56a63cb4235d667370",
+  "unrelated_paths_preserved": 185,
+  "index_clean": true,
+  "before": {
+    "docs/verification/repair-2026-10-23/README.md": {
+      "sha256": "27ee95434dad89986067310a75341ba1a9bf8c6909624597e585d55073249f3b",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_failures.rs": {
+      "sha256": "f086c4016618b5607fe06dfb5d7e98597e83fb4c4ecc7983edf72b2a0b345438",
+      "mode": 420
+    },
+    "docs/verification/usage-accounting-2026-10-19/green/source.tar.gz": {
+      "sha256": "0732ce6ac7d5997808ac19d38600ac6f92291837e360f2e1112ee7fc1698ea2f",
+      "mode": 420
+    },
+    "crates/hearth-control/src/main.rs": {
+      "sha256": "1bb23c01fb3fcf700f60b074318936202916b9b0886d262f7cdad56321578405",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/f3cb2af4-3de7-4871-8110-36f1c6ccfaac-proposal.bundle": {
+      "sha256": "d5baffb9eefbda28c45d77d6c178d07bcb661a6ca4343d96787a9a984ae739ad",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/qemu-permission-red.log": {
+      "sha256": "69ecd7c340a4ea4a674ade61da608327ec68218975736cf51a23ba3e1666de56",
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/publication_recovery.rs": {
+      "sha256": "3b9be304be10627704972f5050b8cfdb7fe340028132e8668a90c58f99a889b5",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/fleet_driver_locked_cancel.rs": {
+      "sha256": "06baaca5c678219462130173d2734ba6ed97e19d61227c89fe66021ec6151a54",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/bad-dropin.conf": {
+      "sha256": "cdb63567aec937a856cb914e8fdd1a51a11d52b981fe489b4c79c4bedeeeae8c",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_transport.rs": {
+      "sha256": "58e6c2021b54a8035c06c0af073e0566620330be5a2449e4296c6432f532745a",
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/diagnostics.rs": {
+      "sha256": "0d2c244c164daa1db27d24a7f418c5dbedeaa0a3645849fe40335beb51f09bd4",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/real_agentbox_fleet.rs": {
+      "sha256": "5c4ebad5f563900c039facb08b110dca217318b8363276d1c51f520049abd7d4",
+      "mode": 420
+    },
+    "crates/hearth-control/src/tools/executor.rs": {
+      "sha256": "b65b85c9ae2d96b303ea4485946633c8e0604ab55d8a2bf105da053ba7fcaa29",
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/integration_recovery.rs": {
+      "sha256": "97e3cefe36aa122546ba31b3a59575da4fd14409d19e95dd86ac928b349bc747",
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/supervisor.rs": {
+      "sha256": "52c080273f110a7385dd60736ab0ede7c876efa41910d41ce3b0a61a503f0f7a",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/completion-route-red.log": {
+      "sha256": "ab0471721e4b71e372a9c6b8464569e00531a0c700fae7f0bf3ae1016e34c5f5",
+      "mode": 420
+    },
+    "docs/verification/usage-accounting-2026-10-19/tool-red/source.tar.gz": {
+      "sha256": "543c21e98d048b42f5c9f424c3005804d29f8b7ecfde5297399ac030d8aace3c",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/fleet_driver_cli.py": {
+      "sha256": "c6fca9d40c74a8d1866a30f232e352b8cd47d9d49637fe3707c5f99d3cfde018",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/shared-fleet-insertions.patch": {
+      "sha256": "5210494a86877883e201d2d8f79345177b4658dc30e4ce1c723a47e67d38310b",
+      "mode": 420
+    },
+    "tests/mutations/native-prompt-budget-counts-json-escaping/expect": {
+      "sha256": "62a449ad80c5235512ad6bbbeab13f37af33c0c137d05c5003505c773c640da2",
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/worker_scripts.rs": {
+      "sha256": "e8b9e2faf2b61d67d87d41efbcddc17fc5e4a7276ece205a395dd79b56fe78da",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/second-recovery.json": {
+      "sha256": "e68b7844ac00370cafd081ac47203fc0810083206e9357707d24e41cfbf2e663",
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/failures.rs": {
+      "sha256": "2f4575a65b67fde1c6507d710edf9593492072049d4b4bc9ebcfd7ff1b30acf3",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/native-firecracker-launch-error.json": {
+      "sha256": "f8e765b2e3f211f2eeaf6acd54c7db9abe467474c12851d2d1a0accb93c96c14",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_retention.rs": {
+      "sha256": "6ca05e027a784d1cd90306c68b053573ff9bbda5c58f1b4b7067c4e4a2a81050",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-refreshed.log": {
+      "sha256": "7605107d8b13cda4d6860bb6b3b00c4160b0b22d9a8b01a734b4c27ccba5c5de",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/real_agentbox_probe.rs": {
+      "sha256": "35f320819c61cd2754fd2acdd971d9f0d6e9d2173cc83f37591fe17c30a54b69",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-smoke.sh": {
+      "sha256": "256e04415014f3f3adebc34151811afdd1916c89c69234fcc676a1ac9cd722c9",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/postgres-publications.json": {
+      "sha256": "8cf43ee89625a2ad79a753d04f2ce42cadcc1e047a553b7275739f6951781c23",
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/integration_scripts.rs": {
+      "sha256": "572710a69d93b31dfa389a30b249ccd87ad5c90c97f0d4e192e8dcd7c7a13b81",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-first-boot.log": {
+      "sha256": "f83eee1a29adcb51e4641da4fec5c8162996b24e73f9ddc779a196a4f5b66b54",
+      "mode": 420
+    },
+    "crates/hearth-cli/tests/fleet.rs": {
+      "sha256": "932d38addf55c62ab1a1348a651306355838b3457339656e5fad19c8b3f0b399",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/nix-listener-evaluation.log": {
+      "sha256": "6a7b28c787c07f6de1332b459779d619ce9e99e6bbd178daea2f04f65a553b0b",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/serial-green.log": {
+      "sha256": "5713811b1b4736628a6a075c51534ed1708c3fa80e2fec3de7227e93b6a77117",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/f3cb2af4-3de7-4871-8110-36f1c6ccfaac-receipt.json": {
+      "sha256": "10b0223bd4592c038fd3ec1cadc7f826a691809fb0ea4e2472cce36a5ac1cdc3",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/vsock-diagnostic.sh": {
+      "sha256": "5fb290a7db079499ffcd8199610db5cc32be53cfb12f041d144775b15dc0910e",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/current-console-check.json": {
+      "sha256": "890941cf9abdf63fc403fd8ed2fab5204144b35aa3f7e88b7cb987a79f59de0b",
+      "mode": 420
+    },
+    "docs/verification/optchat-durability-2026-10-19/budget-red/source.tar.gz": {
+      "sha256": "c1eecbc2c5c3edef1f38d15c2eb604868751312b3959eb193d336a507f77f0f8",
+      "mode": 420
+    },
+    "crates/hearth-control/src/http.rs": {
+      "sha256": "be067fc97fc288a17cb19ec23a3066075ed240d72138ba7ca0a4928fb38f0003",
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/agents.rs": {
+      "sha256": "836b9ef434608cfa29e18359cd774b13f333a1bfbc18d077681ef23b42b140b0",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-complete.sh": {
+      "sha256": "3f3e70c2fb2a4faa6f49035934e6930bb60b42a2f41781327e5c6419065827fb",
+      "mode": 420
+    },
+    "crates/hearth-control/src/tasks.rs": {
+      "sha256": "909d49d1a0c8cc25ff374bd088fce1d926002cd6f20ee2108a98783e6b1d8211",
+      "mode": 420
+    },
+    "crates/hearth-control/src/tools.rs": {
+      "sha256": "0f47c48029db8ec10fec5041ef838948c26da68bf4aac9f0ee239fa472e36d72",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-smoke-attempt5.log": {
+      "sha256": "920defb05a4b5e4171c6430b8b4357f6339d2508c23ae7769636071401bce884",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/result.json": {
+      "sha256": "6a4fbb72da8185b23fde86dccc67510b494c3de377e9ab8f449e3eb967d006c6",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-smoke-attempt1.log": {
+      "sha256": "daa62652243496b6064b4b92b2d0b0cb113f79d90b741238beee443e622f3b16",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/result.json": {
+      "sha256": "6eadd72fce53a372337a211932d1746b71131cabc3f247e3c6b583b723a423f3",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_store.rs": {
+      "sha256": "7ce302728610c707c0f7043560fd3c25ba05a0e9d83175a9115f77ec56efd50f",
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/mod.rs": {
+      "sha256": "79dd17cdbe3f4bb344bd9ea4c02dbe1104dc2b0e1095185342112b7be981707a",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/red.log": {
+      "sha256": "ebc0fc7b0c0847e2472f471308e5af71005cf56ef5cc4c59441a617ff0b01ec2",
+      "mode": 420
+    },
+    "crates/hearth-control/src/db.rs": {
+      "sha256": "97169dbeb38f54e8e14c2bbb43d6cdffa674764d7a701afa629f4eda05e590af",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/real_agentbox_recovery.rs": {
+      "sha256": "97d60bb9a5294d443e39641d7df6f4647124794c852461e0dbdd452dbe46a72b",
+      "mode": 420
+    },
+    "crates/hearth-host/src/sys/filesystem.rs": {
+      "sha256": "9b82bd836acabdfe160804bbac0e842cb8268a980197e8dfa1db55ecb00c4381",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/api-bind-permission-proof.json": {
+      "sha256": "f2d7fc785bfc191598c12584e5775241dda26af2466c79dcdcdb3c1011405c54",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/retention-cleanup-green.log": {
+      "sha256": "14d9dc3e839ebd5bc7734af0cf5b88e2e179f357f91937e5d7a9c1171e2f77d4",
+      "mode": 420
+    },
+    "crates/hearth-control/migrations/0052_fleet.sql": {
+      "sha256": "ed0c664270b87778cd761ff3122fd578fcae175cc5f5b4664b684352e731c454",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/first-recovery.json": {
+      "sha256": "3c2d59afb0fcad5e0ed9b2239246fc72b5bcf4cf0521bb0ad4a735c76c0029dc",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_worker.rs": {
+      "sha256": "aa52150ee05a8d6754e97ae8652e4857509ccb47bc3b2962de6b5a816b9bc894",
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/worker.rs": {
+      "sha256": "20d0158eea0dd5bb047270b76ff31ffcd9c20f1b15c69d9c287329a8b4770946",
+      "mode": 420
+    },
+    "docs/verification/optchat-durability-2026-10-19/final/source.tar.gz": {
+      "sha256": "fcfa280878eefb914a0b4e262493ab96447b9597c2179c52f4d2418a6b931e4a",
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/store.rs": {
+      "sha256": "f62654435d6f4a475ef02d95df8d6025e99206b6b5d1a1f13c5c3ce9513a3449",
+      "mode": 420
+    },
+    "docs/verification/usage-accounting-2026-10-19/red/source.tar.gz": {
+      "sha256": "7368fba386c9f97ce1cd2a70c3263e07fee9cc7042710de0728af76c83793d2f",
+      "mode": 420
+    },
+    "docs/plans/implementation-completion.md": {
+      "sha256": "6a12b5316de3f8048dc5b1c5a45a42728b1430acb9be098396cba1b3ee6e2e3e",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/README.md": {
+      "sha256": "5afbf5cd2c0890ef4b3b384eba3fd2aaea87142e897e9c4ecf3e94dfa04f8d21",
+      "mode": 420
+    },
+    "crates/hearth-optchat/tests/persisted_view.rs": {
+      "sha256": "694f48fb01ea09b31c90539912afd0ec2331be718f83bd48f1f6e9437fe57259",
+      "mode": 420
+    },
+    "tests/mutations/README.md": {
+      "sha256": "faa7eab8ea12ee97c19f1c861e55258c292805357cd0515189a1807dd41aa3e2",
+      "mode": 420
+    },
+    "crates/hearth-cli/src/main.rs": {
+      "sha256": "b861ef30108caeb405eb550e17e830df121f338ebfb7927e95ebef575bf4708c",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_http.rs": {
+      "sha256": "10812fee92c971adb64ff881f3c168bd79f2df32ce7fc434a7e1ebf0de9cb469",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_integration.rs": {
+      "sha256": "401dc8c585a4be59c92790949420985140fdd927fbe2e814f381f78e50b17757",
+      "mode": 420
+    },
+    "docs/plans/provider-registry-acp.md": {
+      "sha256": "86e3278cc1da0cd6040801a6125bea545e190b5d045353aa1592ebdce4f57a77",
+      "mode": 384
+    },
+    "crates/hearth-control/src/threads/native_runtime/prompt.rs": {
+      "sha256": "a53428ca0b2f6bbcf5e6341c62dfd402d4e63cbb6a7c99aeb407a92c5152e806",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/vsock-diagnostic.log": {
+      "sha256": "081f0bc69f2960360f79a07e1f5b64053a922c6d2c385320bf6ca123422dde4c",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/base.service": {
+      "sha256": "0d37f743380210e374db3e74b56e0651b18f828226facc0c327e46121cc3ce00",
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/changes.rs": {
+      "sha256": "c06dbbd85e3431b5aabf18b511c25ab2b5a944d48d8a33446823e0dd440d8a97",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/pg-observation.jsonl": {
+      "sha256": "265dd24e242034dd36b5d911334627a5f2ed11f518cb170dbb47dbf5e65dc8d0",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-vsock-reset-failed.log": {
+      "sha256": "1e3965fb2512d2e13be9952311db8b8437b89efe27485088119b456f2019251c",
+      "mode": 420
+    },
+    "docs/ARCHITECTURE.md": {
+      "sha256": "736205d60f470d79e94a2ec6b86fcb531a2b9e19e36d06ebf244dc978adee331",
+      "mode": 420
+    },
+    "tests/mutations/native-view-tightens-persisted-batches/expect": {
+      "sha256": "aeec43463ffcea8d83d6a6eef39c90622b60136722321f79afbdda35f5c9a97c",
+      "mode": 420
+    },
+    "AGENTS.md": {
+      "sha256": "626e11338803308c30a416e167b2d79a81341c0c8c4285b231de1dca6c12f890",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-smoke-failed.log": {
+      "sha256": "aaf3c05c583ac0f105caf0ceb1f797048b4eb3d842c7a7412e44183a452406d1",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/fleet_driver_support.rs": {
+      "sha256": "205f220dab97e60dc63da36f5e3e4b394b62ae35f4c892df4db93f2bed0c0a3d",
+      "mode": 420
+    },
+    "images/nixos/guest.nix": {
+      "sha256": "100bdd2a73470dfb3728d14c9bb402337685f88791996963c86457f5cb950794",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/agentbox_fleet_backend.rs": {
+      "sha256": "6f8df1c88e2e675b70fd8935371ac6eb4561328029dff6ed7e3d5e51807b0b04",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/passed-manifest.json": {
+      "sha256": "b43d330d74cad7443412c1fc0be74e83b233fe997418b56eb07f84d0c162ffe3",
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/http.rs": {
+      "sha256": "cd3590b2258e4f7cc2d68749f8c334a4fb4223e16e84757454b7bde754004b2e",
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/native_runtime.rs": {
+      "sha256": "e60e8bc91fe51a5767519215d96e1b3b8490a0a816af0d0ce06cdaafa148f2a2",
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/agentbox.rs": {
+      "sha256": "abd5e1ec10143aec454da1bf32772f0c1bdd9a0d459edd671dfc48edf5ed6318",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/completion-route-proof.py": {
+      "sha256": "4febd3c11e8cc119c3827249af3b7bba4a1e435aa8b16df0d7b26787ba687be7",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/tested-sources.json": {
+      "sha256": "bd490ece836d937f5ec12aa245ba3f0d6c9e7a383b92b3b912fff528ba614b95",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/reconciled-smoke-cleanup.json": {
+      "sha256": "73353ba75da3c6152e6a667be53a2155d734a06d82a58df661bebdfae770c7b0",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/fleet_quarantine.rs": {
+      "sha256": "ee49d6b4a9b5032cff32437beae05fab5390a4762b80b503f059ee009c00c6d2",
+      "mode": 420
+    },
+    "tests/mutations/fleet-hidden-index-changes/check": {
+      "sha256": "37af9e6aac51e0d8ddcda7e38156497bf147ed8794259167cda06ddf5bb3338f",
+      "mode": 493
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/appliance-probe-provenance.json": {
+      "sha256": "2ffeff4662a64d3f229160f12b8051f99964863e81f848f7710d13cacc94588a",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/green.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mode": 420
+    },
+    "tests/mutations/native-view-tightens-persisted-batches/check": {
+      "sha256": "60f24bdfb1df3bd5012651e7143a1d86638347f700a8c0fabafe6f3a3074104c",
+      "mode": 493
+    },
+    "crates/hearth-control/src/threads/calls.rs": {
+      "sha256": "83c724f4e718b3d2c1f166b4ab887bd10761cdfa734059b0467d01a11734a33f",
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/mod.rs": {
+      "sha256": "8bfa22346b398f9072ee5398363fbbbe7d745bacbbf4c80b84c0751fb56c09d7",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/papercuts.md": {
+      "sha256": "a621bec6c5dc542fb1e7892cefa275b1d902a5881edb9de203ffda3e35d7be98",
+      "mode": 384
+    },
+    "docs/verification/optchat-durability-2026-10-19/budget-green/source.tar.gz": {
+      "sha256": "a716d632c14eb8af5aaa28b57515d7853c598d7c81c26e3d9eb6b2c13c91e4e7",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-retained-intent-summary.json": {
+      "sha256": "27c60b1e01e07b233c04bbbe7b5ad0032ab5013eb8c0056e959cd8c43620e440",
+      "mode": 420
+    },
+    "crates/hearth-host/src/host/jail.rs": {
+      "sha256": "98434f1301be3891141acde2ca9834bff38c125d4171a2eb3cacc25949263b54",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/machine_command.rs": {
+      "sha256": "bc4e6b0893a17d59bcdd60689ae8994e1a25299effcab19de0c5834170fb4226",
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/transport.rs": {
+      "sha256": "d80697ada9ec35b996f6db891cbbd8e811d9350ebce7b801bf68a723616566e0",
+      "mode": 420
+    },
+    "crates/hearth-control/src/tools/dap.rs": {
+      "sha256": "121193de78f6c6c14ff3140a7d73a98990cfe0263a4cb6df6210bb840feca34b",
+      "mode": 420
+    },
+    "web/console/src/types.ts": {
+      "sha256": "abb04a40607d46dfcf779ddebc7f356dee63c50523455aaad4d0143a2498aa14",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/candidate-checks.log": {
+      "sha256": "874e54c4b0c2379e4a33cd5426d08a41662c8ddb4ee9e9442e234e93be74ea1d",
+      "mode": 420
+    },
+    "crates/hearth-control/src/tools/lsp.rs": {
+      "sha256": "71bc82e5eb5dcd57a41fbd6b65a8f1644f3eac170745f2e6a90f1ab0ffbb7382",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/appliance-probe.redacted.log": {
+      "sha256": "4f4dca022d17d133a003786fe2dbafb4357145f993b4c5c07e262e885af0af9e",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-vsock-reset.sh": {
+      "sha256": "5e0d91878610767fe13e28e8bc777a7a3f1703b14efe90441fb8959bda551f5e",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/common/mod.rs": {
+      "sha256": "f4545788a3649bc6a2e97af4df13ed5b345354b63a5cce434bc4a19e8ad9ea67",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/first-failed-manifest.json": {
+      "sha256": "39f13e6e3839c240a2bf810b50d711bf90f8012c9814d09b8e9be4967a750035",
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/recovery.rs": {
+      "sha256": "1df7f1e3658e28c5cc97beb9759dae2bd02d1238ee216cf75ff74c51e24994a6",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/Dockerfile.box": {
+      "sha256": "acb080dcd1906bb2319dd6997509ca9c98527f5141b76d4e73052eba98d82494",
+      "mode": 420
+    },
+    "web/console/src/components/TaskViews.tsx": {
+      "sha256": "7f33568cd8b51ca6567100a2a4acba21b5ab978c084accf96fddd00d54e1210b",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_driver.rs": {
+      "sha256": "bd0ea4a5d334f5ec83d325a4bd8a92d4d404faaec20f48cbca260fbd6e8ba100",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/build-vm-storage-plan.md": {
+      "sha256": "a967a291f81aeb1ce8bdf77296f0d0466e03da882d9714c42bc98dcac3b44af3",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-smoke-attempt4.log": {
+      "sha256": "68aeda328df0dd9252358ff76238f49200dd0aff58aec5b9b66098d3424cd507",
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/native_runtime/runner.rs": {
+      "sha256": "fcacf48eac20677e3f48757602bdcc0d3dd1bef265224f85296d4433d5bebb16",
+      "mode": 420
+    },
+    "docs/reviews/architecture-conformance-2026-10-20.md": {
+      "sha256": "0f3de7213591084ca86e5461424c7522e9fa18373b8d0e78c816e967cca69734",
+      "mode": 420
+    },
+    "crates/hearth-control/src/tools/fleet.rs": {
+      "sha256": "9fb3a1d190b92cad877ec17ae1f62f97e8ff36886ce0f74bacf815bf64a7a248",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-unitdiag.log": {
+      "sha256": "27210eac246a5d8e01d08d1c12be563f97d847eb2a53980ca4e1bd615ec4d90b",
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/fleet.rs": {
+      "sha256": "956554a83ed726265584b3e1d8440ff874d5ec951ef734b84e9e5f2180d17ad0",
+      "mode": 420
+    },
+    "docs/plans/agentbox-build-vm-storage.md": {
+      "sha256": "cbd319c0b4f98608a6465bd27e7a797075d20e2212d15e6fae7677c86f94218a",
+      "mode": 420
+    },
+    "tests/mutations/native-context-fits-the-prompt-frame/defect.patch": {
+      "sha256": "7a7a44355bf6fcd0a185839fcd63fe81656505bc2ccf5d05ecf658e557974d9c",
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/agentbox_io.rs": {
+      "sha256": "dd781f02a0915bf573c7f8421075a2807622125386604f38fb6de47d3ed8cd83",
+      "mode": 420
+    },
+    "crates/hearth-control/src/threads/fleet_tools.rs": {
+      "sha256": "e22c255fc4ed17607d783fab3369b058b7d3502b6b9b7d9363c50eff47b9bcc8",
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/retention.rs": {
+      "sha256": "102c67a14c539fbff81154f38f338d099efbc22c48dd64825e750d6345c1bc15",
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/cleanup.rs": {
+      "sha256": "04a3cad6aa00a069359d1f09b80aa7097026c60ee3f25f40cd06745cc34c16a3",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/real_agentbox_model.rs": {
+      "sha256": "a71ac900b9124ee636f624d357c5a86f7755b05ba7699668076e71d31a035a0c",
+      "mode": 420
+    },
+    "crates/hearth-optchat/src/lib.rs": {
+      "sha256": "d0a667b189c168ef89e06e9d8bdce510ef4f2f43373264f0c309f657a133d961",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/appliance-isolation-probe.log": {
+      "sha256": "9e116f860500ce37a5cbd9a4ef5a6ba9a1680f6fb52bfcb528dd70ad8210dec7",
+      "mode": 420
+    },
+    "crates/hearth-cli/src/fleet.rs": {
+      "sha256": "c9367816f4beb8f3730bcb0572e328c629009f8e90ce3d0a251ac9fb1b60aa17",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/thread_fleet.rs": {
+      "sha256": "f8c85d4f06704960086a82f05265760ec1ca4af4d88a6815323552edcf43cd2c",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_diagnostics.rs": {
+      "sha256": "9e1f979a120dc6a9ca8fb326b13f1ca3e9281386e00b6a1e1be589a2c04f1cb4",
+      "mode": 420
+    },
+    "tests/mutations/native-context-fits-the-prompt-frame/expect": {
+      "sha256": "9cf2c6002db327c681e07717160929a38a6eefdc6c53badeee18806baaa26496",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fixtures/real_agentbox_evidence.rs": {
+      "sha256": "f5014c8ab37e38f230beef5860802bc3cc1e0a5705f585fd990bd0ef5402709c",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/qemu-permission-restored-red.log": {
+      "sha256": "3e66f1b83dc027e9fdc4ea8f28ab1e7e7ea5b4f9a9c26ea007468f7b7bc4aacb",
+      "mode": 420
+    },
+    "docs/verification/optchat-durability-2026-10-19/snapshot-fix/source.tar.gz": {
+      "sha256": "49ad91457631d7d7686982fe290ab2af4915e8ba0be75df941ef38e1ca2f25a5",
+      "mode": 420
+    },
+    "tests/mutations/native-prompt-budget-counts-json-escaping/defect.patch": {
+      "sha256": "33365dc43ae8782a0a4b54c7de04b7dc4641810de571a642d0de0a70c065e6c8",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/nixos-vsock-build.log": {
+      "sha256": "6827ebaec9805d5f4f59b091122da567449094b137bd40a2143c74e07bc4cf80",
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/integration.rs": {
+      "sha256": "6e358dd61ca06d9b59fe288fc2c42aadf2c80574a511d04896d25f3ccbf1741d",
+      "mode": 420
+    },
+    "crates/hearth-control/src/fleet/runtime.rs": {
+      "sha256": "54186c818231aec4632983b7e4c902d9dafb59fe855bcc65cc369b6e0f87024b",
+      "mode": 420
+    },
+    "crates/hearth-control/migrations/0053_diagnostic_retention.sql": {
+      "sha256": "68eba25b46b99b788538a2e9c5e1f4226e1bd185a908b3e15ee4d385dd5713c0",
+      "mode": 420
+    },
+    "docs/verification/optchat-durability-2026-10-19/baseline/source.tar.gz": {
+      "sha256": "c920f1774da2fbb8c49eb9eee3dad981b23d6468e9ab2d0e41fd94bc30d4e182",
+      "mode": 420
+    },
+    "tests/mutations/fleet-hidden-index-changes/expect": {
+      "sha256": "6bb0dc99a8a253209754b070137b7ac3ad24bf154f5229104ba17d1463accf04",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/appliance-isolation-probe-argv.json": {
+      "sha256": "ebc94a857570bb2aab425d38fd126a6b18726bf9c724666477c5e11ab8c9805b",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/54f06d38-d428-482e-8fbd-3f520ea3e588-proposal.bundle": {
+      "sha256": "231eb8daefda6887bc61e68538821f260e5f2f08427fc463271eec9a269e68c7",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/source-manifest.json": {
+      "sha256": "ecdc8c4a870e1c5c2fef64a5f33738fa6270c3d6f4610083cefd45d7d78db6f0",
+      "mode": 420
+    },
+    "web/console/tests/fleet-panel.test.tsx": {
+      "sha256": "6571bbfb3ffea32a8faef5988120ec2820756007fe90375042bb20e8e83f1451",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/cold-backup-attempt.json": {
+      "sha256": "f95f5411fa8802f2aa38203fca184b624a3692768ddea4304d814d046f016e65",
+      "mode": 420
+    },
+    "docs/plans/agentbox-fleet.md": {
+      "sha256": "5e74486b4598b601e693dbda0deabd29814c171e0e5a4c4099e219f2034497e5",
+      "mode": 420
+    },
+    "docs/operations/agentbox-fleet.md": {
+      "sha256": "620be8cb8155f278daf7e52add38ca6a9508762ae48fd0afbc4b3c818de62140",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/summary.json": {
+      "sha256": "bfde2a69eba88c13f62bbaa0e983c44171d81d8a3a78f8d34fabf38f1c6ae1fc",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_supervisor.rs": {
+      "sha256": "0826511ffc3730c9e80438ed8d8d9aa0f13419cdb5394e82904c9317276558b0",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-smoke-attempt2.log": {
+      "sha256": "02784620258fc8e4de931884246da4ac79621ff820e849c163f6b317f0614801",
+      "mode": 420
+    },
+    "tests/mutations/native-prompt-budget-counts-json-escaping/check": {
+      "sha256": "a24f9947aa48a2d273f2150081eaae401ba7c4d1dbab5d2fbf2af7c870979f96",
+      "mode": 493
+    },
+    "docs/verification/usage-accounting-2026-10-19/final/source.tar.gz": {
+      "sha256": "20b12535750cfb945fdb06c5b5208fa6e65af0f149ffdf34f347cc1c0cc2d5ab",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/build-vm-migration.json": {
+      "sha256": "64e57a984d0b0c1c4743ab72292bb12171e08632441e2cddccdbcca550340218",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-smoke-attempt3.log": {
+      "sha256": "d6544798ef51489dace40500607a72482f2547633a1883d34ce12b89a658c562",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/README.md": {
+      "sha256": "f499c0dbdee9d1a92980eac90380dc1524fe99d38cf0ed92a30d6ef43825c7c5",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/home_fleet_executor.rs": {
+      "sha256": "16de425002546673324bd7387153e66da69a34f670ee24a467e5e48a66481cc0",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-refreshed.sh": {
+      "sha256": "f5fd3a176de1571424c11b5c32bdef344e8fc8634fe16a94e28df630ea097d27",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/retention-cleanup-red.log": {
+      "sha256": "ab0e4badf7e4ce060a65764a358d28e280c9ab4849847e808db642c0da82c912",
+      "mode": 420
+    },
+    "web/console/src/components/FleetPanel.tsx": {
+      "sha256": "80b8f7e3b16360fafbbddaad5cc2013b370013e0fdac385d951edde487bff6aa",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/restored-red.log": {
+      "sha256": "ebc0fc7b0c0847e2472f471308e5af71005cf56ef5cc4c59441a617ff0b01ec2",
+      "mode": 420
+    },
+    "tests/mutations/native-view-tightens-persisted-batches/defect.patch": {
+      "sha256": "50e6f171493b54003fc9866fee69a8cdf74ecdf76ea8a8f55554c0db263bd7dc",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/qemu-permission-green.log": {
+      "sha256": "3ced4c97eb4f79e0c8e075d5641f65852dae35e5eca29e4e0ec89b3c33ce0d2c",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/second-failed-manifest.json": {
+      "sha256": "b183cbf9876aaf797228ae69882042ecc61177467173a804235c006156d1ec8d",
+      "mode": 420
+    },
+    "crates/hearth-control/Cargo.toml": {
+      "sha256": "e98e94e89bef9b52c69e77bfd93e0186f4feea463e16b9fb2c6432cf73f1069f",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-nixos-complete.log": {
+      "sha256": "e00ef3811a5d861d07edaffa582fd409e5ca67ef4b9f95904c57c32f3550f608",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/prepared-image.json": {
+      "sha256": "57a8edaf162ec6eaacec8daef7294404e6d75f415283ceea985c8f067fefdca7",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/physical-reconcile.log": {
+      "sha256": "80fe169281a4893749be6fbda3b6bf233858a25fccabad1cc872e05a1fcb2e16",
+      "mode": 420
+    },
+    "web/console/src/pages/ThreadView.tsx": {
+      "sha256": "abdf7f3b4e6690111364a42825ff9454eb7d2b1c2ccd353a8138a77e57605f65",
+      "mode": 420
+    },
+    "tests/mutations/fleet-hidden-index-changes/defect.patch": {
+      "sha256": "6c9347a625351d523fec0aac867bb21e38b8289986a5197e1e577a9583382900",
+      "mode": 420
+    },
+    "crates/hearth-control/src/lib.rs": {
+      "sha256": "53d6ed91147deff3741633ce3aa8ee5c57c853ff2a65a3265f10088bdafa6471",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/nixos-vsock-complete-build.log": {
+      "sha256": "75ddc60f5930159e540eb6b6028cde7bd6d81cbe9a9d92f840090c41e88f91f3",
+      "mode": 420
+    },
+    "scripts/smoke-slice1.sh": {
+      "sha256": "5885c0cd9c942546b341d82e03050722fa1707e9bc8ca6f1056bbe6700632231",
+      "mode": 493
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/completion-audit.md": {
+      "sha256": "96d699e6c64508648b8f103807ceb9706a5318954969da2718737a2f30413298",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/live-docker/54f06d38-d428-482e-8fbd-3f520ea3e588-receipt.json": {
+      "sha256": "6bedc8996f8faa40070f7feafe82c2fd805c5ebd375691cf55cf15cbd31f6e0d",
+      "mode": 420
+    },
+    "tests/mutations/native-context-fits-the-prompt-frame/check": {
+      "sha256": "019ee21618107016394f7d090cacaf55f762f9ab5cef82c9967fbc153c910dfb",
+      "mode": 493
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/vsock-service-proof/fixed-dropin.conf": {
+      "sha256": "b7dc89e5e58abbb6a8ef8787fe5b53b1dcdf6431e637874a800b9260f62eb451",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/post-drift-checks/affected-green.log": {
+      "sha256": "45b4690adcc61287d17df663e5007c6897ebabf20c0a4b8487f8dd2194c83e94",
+      "mode": 420
+    },
+    "crates/hearth-control/src/config.rs": {
+      "sha256": "36b07dfc9c553bafa107fe3d5519297a71d973cb3f2f579c8b8ca670b87b4a82",
+      "mode": 420
+    },
+    "docs/verification/agentbox-fleet-2026-10-24/retention-cleanup.patch": {
+      "sha256": "0472f8ba5e59ef702f3f5e8b2bfbbb91a0b5d257343348dbbfbdd753805dd727",
+      "mode": 420
+    },
+    "crates/hearth-control/tests/fleet_tools.rs": {
+      "sha256": "eb3bebe7240ad89a2e5a522282b219ae53db0abee7c4df34cc27c3ea5d095ab9",
+      "mode": 420
+    }
+  },
+  "changed": []
+}
