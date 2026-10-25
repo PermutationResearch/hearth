@@ -1,0 +1,41 @@
+{
+  "at": "2026-10-25T09:08:22.623958+00:00",
+  "first_integration": {
+    "at": "2026-10-25T08:51:16.398749+00:00",
+    "previous_head": "a31f8d12dabe93ea90ddfe456fe5093a545e6180",
+    "source_commit": "55607940852cbecc18031a8531ecd2b333d416b3",
+    "integrated_head": "7d873b6e5db877da17894a2e695260def64f9118",
+    "preserved_unrelated_paths": 53,
+    "concurrent_differences": {},
+    "index_empty": true,
+    "checkpoint": "/Users/cno/Library/Application Support/Hearth/verification/console-experience-01a17010"
+  },
+  "compact_integration": {
+    "at": "2026-10-25T09:07:22.603941+00:00",
+    "previous_head": "7d873b6e5db877da17894a2e695260def64f9118",
+    "source_commit": "cf3aa889471093d5d07283e0ef88c55e6c1b8e1f",
+    "integrated_head": "8b3ed36c79f3d062cb79acd2ab82953376c16c5b",
+    "preserved_unrelated_paths": 55,
+    "concurrent_differences": {},
+    "index_empty": true,
+    "checkpoint": "/Users/cno/Library/Application Support/Hearth/verification/console-experience-01a17010/compact-cf3aa8894710"
+  },
+  "qualified_console_files_matching_primary": 195,
+  "local_build_setting_matches": true,
+  "served_archive": {
+    "sha256": "6ace81b612aa7b7522714ff4c08a137e166a83adc85fba736500e76b3d2467ea",
+    "bytes": 11765760
+  },
+  "public_origin": "http://127.0.0.1:5199",
+  "local_runtime": "/home/cno.guest/.local/share/hearth/wallet-ui-01a17010",
+  "health": "ok",
+  "readiness": "ready",
+  "retained_prior_assets": true,
+  "real_browser_observations": [
+    "Full navigation visible after first static update",
+    "Machines section opens its team-setup destination",
+    "Teams directory opens for actual account",
+    "User continued browsing personal Notes and SSH pages; no form was submitted by the agent"
+  ],
+  "scope": "Local static console only; database, services, accounts, machines and funds unchanged by this update"
+}
