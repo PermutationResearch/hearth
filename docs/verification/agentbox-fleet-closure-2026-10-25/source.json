@@ -1,0 +1,9 @@
+{
+  "commit": "ecda44b779578b00d45d3470f6c40e3df5e34461",
+  "tree": "2a35b49a95cd5debb6b17ce4b1ee78a066a981c0",
+  "bundle": "/Volumes/HearthVM/abx-01a16eaa/closure-20261025/source-ecda44b77957.bundle",
+  "bundle_sha256": "17da1d4006f877d145c095224595ba1dbe0166390b98bd308f69d02034fd936c",
+  "mac_checkout": "/private/tmp/hearth-fleet-ecda44b77957",
+  "working_tree_clean": true,
+  "dependency_cache": "existing node_modules; package and lock hashes match committed source"
+}

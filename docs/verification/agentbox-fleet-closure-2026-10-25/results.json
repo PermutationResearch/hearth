@@ -1,0 +1,17 @@
+[
+  {
+    "name": "single",
+    "returncode": 0,
+    "seconds": 29.521
+  },
+  {
+    "name": "parallel",
+    "returncode": 0,
+    "seconds": 35.083
+  },
+  {
+    "name": "serial",
+    "returncode": 0,
+    "seconds": 29.871
+  }
+]

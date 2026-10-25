@@ -1,0 +1,13 @@
+
+running 8 tests
+test a_coordinator_cannot_cancel_another_threads_fleet ... ok
+test a_recorded_worker_cannot_recursively_create_a_fleet ... ok
+test approved_creation_is_bound_to_the_current_coordinator_and_person ... ok
+test complete_tool_reaches_the_ledger_and_refuses_an_empty_fleet ... ok
+test coordinator_creation_and_enqueue_require_spend_approval_and_never_replay ... ok
+test create_waits_in_auto_and_refuses_an_unconfigured_backend_after_approval ... ok
+test fleet_status_is_safe_read_and_cancel_retains_change_approval ... ok
+test status_reads_this_coordinators_fleets_without_a_configured_backend ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 29.41s
+

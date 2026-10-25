@@ -1,0 +1,63 @@
+{
+  "route": "existing user-selected ChatGPT OAuth bridge; private qualification exception",
+  "http_status": 200,
+  "seconds": 6.854,
+  "event_types": [
+    "response.completed",
+    "response.content_part.added",
+    "response.content_part.done",
+    "response.created",
+    "response.in_progress",
+    "response.metadata",
+    "response.output_item.added",
+    "response.output_item.done",
+    "response.output_text.delta",
+    "response.output_text.done"
+  ],
+  "ready_response": true,
+  "text_characters": 5,
+  "usage": {
+    "attribution": {
+      "items": {
+        "msg_0d74aae7a612f900016addaf5baa0c87d28a2759dee917266e": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0,
+          "content": [
+            {
+              "cache_write_tokens": 0,
+              "cached_tokens": 0,
+              "input_tokens": 11,
+              "output_tokens": 0
+            }
+          ],
+          "input_tokens": 11,
+          "output_tokens": 0
+        },
+        "msg_0d74aae7a612f900016addaf5d5b9887d29ff2b186f48600b0": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 0,
+          "content": [
+            {
+              "cache_write_tokens": 0,
+              "cached_tokens": 0,
+              "input_tokens": 2,
+              "output_tokens": 5
+            }
+          ],
+          "input_tokens": 2,
+          "output_tokens": 5
+        }
+      }
+    },
+    "input_tokens": 13,
+    "input_tokens_details": {
+      "cache_write_tokens": 0,
+      "cached_tokens": 0
+    },
+    "output_tokens": 5,
+    "output_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "total_tokens": 18
+  }
+}
