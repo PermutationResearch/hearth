@@ -1,0 +1,26 @@
+{
+  "at": "2026-10-25T07:16:31.402734+00:00",
+  "scope": "Genuine local Hearth account, real Privy personal_sign ownership proof; no payment",
+  "public_origin": "http://127.0.0.1:5199",
+  "oidc_issuer": "http://127.0.0.1:15557/dex",
+  "serving_role": "hearth_app",
+  "wallet_address_sha256": "ee7e7306427244efcfc075435fd63980d9276cd4eae5c482569ab4a6a9fb7b6c",
+  "browser_observations": [
+    "Ownership message matched origin, account, wallet and Base chain; explicitly denied spending",
+    "User approved ownership verification only",
+    "Privy Sign and continue completed",
+    "Verified in Hearth appeared",
+    "Page reload retained Wallet verified",
+    "Embedded source restored and activated again with real 0.00 USDC balance"
+  ],
+  "database": {
+    "active_wallet_links": 1,
+    "base_links": 1,
+    "consumed_challenges": 1,
+    "wallet_link_audit_events": 1,
+    "purchase_requests": 0
+  },
+  "wallet_proof_helper_sha256": "b33b64a0897ab4f46865f8bcff0cc5e5e0705f03cf03466ba0fc9c56a9896c69",
+  "backend_sha256": "b273c640aec6f09d973cc966869acd1cfd5089112c0e589ccc6a18901a551267",
+  "payment_services_configured": false
+}

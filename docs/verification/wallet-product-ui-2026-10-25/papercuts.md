@@ -1,0 +1,6 @@
+- 2026-10-25T07:17:15Z [manual] Hearth wallet qualification: host OIDC port 15556 was occupied by a forward to a different Hearth VM, although fcnest guest port was free. Sign-in returned Invalid client_id. Inspected listener destination and issuer, preserved other instance, moved only task-owned Dex/config/forward to 15557; host issuer and real browser login then passed.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII
+- 2026-10-25T07:17:15Z [manual] Chrome extension tab inspection timed out at Page.getFrameTree. Native Chrome AX exposed the actual sign-in error and completed the authorized local login/ownership flow. No extension workaround or security check bypass used.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII
+- 2026-10-25T07:17:15Z [manual] Console test attempt failed before tests because Vite could not write the existing symlinked cache outside sandbox roots. Authorized rerun passed 379 tests. An ownership-account SQL probe used nonexistent users.name; schema inspection corrected it to display_name before signing.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII
