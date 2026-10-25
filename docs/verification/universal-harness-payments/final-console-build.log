@@ -1,0 +1,69 @@
+
+> hearth-console@0.0.0 build
+> tsc --noEmit && vite build --outDir /private/tmp/hearth-payments-console-dist
+
+vite v8.3.4 building client environment for production...
+transforming...
+✓ 2459 modules transformed.
+rendering chunks...
+computing gzip size...
+../../../hearth-payments-console-dist/index.html                                                   0.95 kB │ gzip:   0.41 kB
+../../../hearth-payments-console-dist/assets/diff.worker-BuqfyoSG.js                               1.04 kB
+../../../hearth-payments-console-dist/assets/geist-mono-symbols2-wght-normal-CO5SzqOn.woff2        5.81 kB
+../../../hearth-payments-console-dist/assets/geist-mono-cyrillic-ext-wght-normal-X_5orZeX.woff2    6.17 kB
+../../../hearth-payments-console-dist/assets/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2         7.42 kB
+../../../hearth-payments-console-dist/assets/geist-mono-vietnamese-wght-normal-DadHysG0.woff2      7.69 kB
+../../../hearth-payments-console-dist/assets/geist-vietnamese-wght-normal-6IgcOCM7.woff2           8.00 kB
+../../../hearth-payments-console-dist/assets/geist-mono-cyrillic-wght-normal-DiZS0aHC.woff2       12.94 kB
+../../../hearth-payments-console-dist/assets/geist-mono-latin-ext-wght-normal-Bwz-egvJ.woff2      14.69 kB
+../../../hearth-payments-console-dist/assets/geist-cyrillic-wght-normal-BEAKL7Jp.woff2            15.08 kB
+../../../hearth-payments-console-dist/assets/nix-Cl_7024t.js                                      15.51 kB
+../../../hearth-payments-console-dist/assets/geist-latin-ext-wght-normal-DC-KSUi6.woff2           16.51 kB
+../../../hearth-payments-console-dist/assets/geist-mono-latin-wght-normal-XN7g48iV.woff2          23.12 kB
+../../../hearth-payments-console-dist/assets/geist-latin-wght-normal-BgDaEnEv.woff2               29.40 kB
+../../../hearth-payments-console-dist/assets/html-DWKHDKj3.js                                     57.25 kB
+../../../hearth-payments-console-dist/assets/highlight.worker-Ccn1P8Qb.js                        164.70 kB
+../../../hearth-payments-console-dist/assets/cpp-Nqgepe6t.js                                     637.58 kB
+../../../hearth-payments-console-dist/assets/mermaid.worker-CaDNTnN_.js                          658.18 kB
+../../../hearth-payments-console-dist/assets/TerminalPage-BrP-ENHg.css                             3.93 kB │ gzip:   1.01 kB
+../../../hearth-payments-console-dist/assets/index-OsielYb_.css                                   64.16 kB │ gzip:  13.72 kB
+../../../hearth-payments-console-dist/assets/c-Cz4nF6n_.js                                         0.04 kB │ gzip:   0.06 kB
+../../../hearth-payments-console-dist/assets/css-BN7bbgzh.js                                       0.04 kB │ gzip:   0.06 kB
+../../../hearth-payments-console-dist/assets/sql-DOnR2rig.js                                       0.04 kB │ gzip:   0.06 kB
+../../../hearth-payments-console-dist/assets/javascript-CpIGwZ_Y.js                                0.05 kB │ gzip:   0.07 kB
+../../../hearth-payments-console-dist/assets/dockerfile-IyjqRm3v.js                                1.73 kB │ gzip:   0.59 kB
+../../../hearth-payments-console-dist/assets/diff-woXpYk--.js                                      2.56 kB │ gzip:   0.68 kB
+../../../hearth-payments-console-dist/assets/json-qhed-kSA.js                                      2.81 kB │ gzip:   0.77 kB
+../../../hearth-payments-console-dist/assets/toml-CcmNWLt0.js                                      6.41 kB │ gzip:   1.28 kB
+../../../hearth-payments-console-dist/assets/yaml-rwi0_p6S.js                                     10.49 kB │ gzip:   2.26 kB
+../../../hearth-payments-console-dist/assets/github-light-default-BXViO-2h.js                     14.15 kB │ gzip:   3.02 kB
+../../../hearth-payments-console-dist/assets/github-dark-default-DXG-b-1a.js                      14.43 kB │ gzip:   3.12 kB
+../../../hearth-payments-console-dist/assets/rust-Cfkwpbl8.js                                     15.06 kB │ gzip:   2.71 kB
+../../../hearth-payments-console-dist/assets/nix-IvuFDN5E.js                                      15.50 kB │ gzip:   2.47 kB
+../../../hearth-payments-console-dist/assets/sql-CP0rg-5b.js                                      23.41 kB │ gzip:   7.45 kB
+../../../hearth-payments-console-dist/assets/java-BXcb2rRD.js                                     27.21 kB │ gzip:   4.25 kB
+../../../hearth-payments-console-dist/assets/bash-CLZ0U2zV.js                                     41.47 kB │ gzip:   6.07 kB
+../../../hearth-payments-console-dist/assets/go-rLFTqkRN.js                                       46.81 kB │ gzip:   5.14 kB
+../../../hearth-payments-console-dist/assets/css-LbU1hoFO.js                                      49.02 kB │ gzip:  11.90 kB
+../../../hearth-payments-console-dist/assets/html-CVO8wu9Q.js                                     57.24 kB │ gzip:  11.74 kB
+../../../hearth-payments-console-dist/assets/markdown-BYOwaDjH.js                                 59.32 kB │ gzip:   5.66 kB
+../../../hearth-payments-console-dist/assets/python-gzcpVVnB.js                                   69.94 kB │ gzip:   9.09 kB
+../../../hearth-payments-console-dist/assets/c-SSSlmE39.js                                        72.10 kB │ gzip:  10.49 kB
+../../../hearth-payments-console-dist/assets/highlightCore-aM3wvGnZ.js                           145.11 kB │ gzip:  47.79 kB
+../../../hearth-payments-console-dist/assets/javascript-BzbQS41l.js                              174.81 kB │ gzip:  16.62 kB
+../../../hearth-payments-console-dist/assets/tsx-udAQXfEw.js                                     175.52 kB │ gzip:  16.62 kB
+../../../hearth-payments-console-dist/assets/jsx-Bz0zcwM4.js                                     177.78 kB │ gzip:  16.71 kB
+../../../hearth-payments-console-dist/assets/typescript-bsJCZSQ-.js                              181.07 kB │ gzip:  16.23 kB
+../../../hearth-payments-console-dist/assets/TerminalPage-CmdhdOmQ.js                            336.98 kB │ gzip:  85.37 kB
+../../../hearth-payments-console-dist/assets/cpp-zisvnbdJ.js                                     637.55 kB │ gzip:  50.48 kB
+../../../hearth-payments-console-dist/assets/mermaidRender-DhK95wZu.js                           652.86 kB │ gzip: 238.13 kB
+../../../hearth-payments-console-dist/assets/index-C5XuJsEf.js                                   769.37 kB │ gzip: 227.20 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1.01s
+
+End of captured output.

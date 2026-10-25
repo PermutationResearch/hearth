@@ -1,0 +1,967 @@
+Warning: truncated output (original token count: 9392)
+Total output lines: 1052
+
+ ❯ tests/purchase-controls.test.tsx (28 tests | 2 failed | 26 skipped) 2184ms
+   × finishes restored paid access for x402 in state submitted without another wallet action 1161ms
+   × finishes restored paid access for mpp in state uncertain without another wallet action 1021ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/purchase-controls.test.tsx > finishes restored paid access for x402 in state submitted without another wallet action
+TestingLibraryElementError: Unable to find role="button" and name "Finish paid access"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"purchase-controls"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-connection"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mtitle[39m=[32m"0x1111111111111111111111111111111111111111 · chain 8453"[39m
+          [36m>[39m
+            [0m0x1111[0m
+            [0m…[0m
+            [0m1111[0m
+          [36m</span>[39m
+          [0m [0m
+          [36m<button[39m
+            [33mclass[39m=[32m"quiet small"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mUnlink wallet[0m
+          [36m</button>[39m
+        [36m</span>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary small"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mConnect wallet[0m
+        [36m</button>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small dim"[39m
+          [33mtitle[39m=[32m"Ownership links do not authorize payments. Every purchase needs separate approval."[39m
+        [36m>[39m
+          [0mPer-purchase approval[0m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"secondary small"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mPayments[0m
+      [36m</button>[39m
+      [36m<dialog[39m
+        [33maria-labelledby[39m=[32m"_r_0_"[39m
+        [33mclass[39m=[32m"wide"[39m
+        [33mopen[39m=[32m""[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"dialog-head"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mid[39m=[32m"_r_0_"[39m
+          [36m>[39m
+            [0mPayments[0m
+          [36m</h2>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"Close"[39m
+            [33mclass[39m=[32m"quiet"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0m×[0m
+          [36m</button>[39m
+        [36m</header>[39m
+        [36m<p>[39m
+          [0mReview one purchase, then approve its exact terms in your wallet. Wallet ownership alone never pays.[0m
+        [36m</p>[39m
+        [36m<form[39m
+          [33mclass[39m=[32m"purchase-form"[39m
+        [36m>[39m
+          [36m<label>[39m
+            [0mPaid service[0m
+            [36m<select[39m
+              [33maria-label[39m=[32m"Paid service"[39m
+            [36m>[39m
+              [36m<optgroup[39m
+                [33mlabel[39m=[32m"Pay vendor directly"[39m
+              [36m/>[39m
+              [36m<optgroup[39m
+                [33mlabel[39m=[32m"Hearth MCP access"[39m
+              [36m>[39m
+                [36m<option[39m
+                  [33mvalue[39m=[32m"research"[39m
+                [36m>[39m
+                  [0mResearch data[0m
+                  [0m · [0m
+                  [0mX402[0m
+                [36m</option>[39m
+              [36m</optgroup>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label>[39m
+            [0mPayer wallet[0m
+            [36m<select[39m
+              [33maria-label[39m=[32m"Payer wallet"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"wallet-1"[39m
+              [36m>[39m
+                [0m0x1111111111111111111111111111111111111111[0m
+                [0m · chain [0m
+                [0m8453[0m
+              [36m</option>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"purchase-arguments"[39m
+          [36m>[39m
+            [0mTool arguments (JSON)[0m
+            [36m<textarea[39m
+              [33maria-label[39m=[32m"Tool arguments (JSON)"[39m
+              [33mrows[39m=[32m"3"[39m
+            [36m>[39m
+              [0m{}[0m
+            [36m</textarea>[39m
+          [36m</label>[39m
+          [36m<button[39m
+            [33mtype[39m=[32m"submit"[39m
+          [36m>[39m
+            [0mGet quote[0m
+          [36m</button>[39m
+        [36m</form>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"purchase-history-head"[39m
+        [36m>[39m
+          [36m<h3>[39m
+            [0mPurchase history[0m
+          [36m</h3>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"quiet small"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mRefresh status[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"purchase-history"[39m
+        [36m>[39m
+          [36m<article[39m
+            [33maria-label[39m=[32m"Research data purchase"[39m
+            [33mclass[39m=[32m"purchase-card"[39m
+          [36m>[39m
+            [36m<header>[39m
+              [36m<h3>[39m
+                [0mResearch data[0m
+              [36m</h3>[39m
+              [36m<span[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [0mSubmitted[0m
+              [36m</span>[39m
+            [36m</header>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"small dim"[39m
+            [36m>[39m
+              [0mHearth MCP access[0m
+              [0m · [0m
+              [0mX402[0m
+            [36m</p>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"purchase-total mono"[39m
+            [36m>[39m
+              [0m15000[0m
+              [0m atomic units[0m
+            [36m</p>[39m
+            [36m<dl[39m
+              [33mclass[39m=[32m"purchase-terms"[39m
+            [36m>[39m
+              [36m<dt>[39m
+                [0mRecipient[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m0x3333333333333333333333333333333333333333[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mToken[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m0x2222222222222222222222222222222222222222[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNetwork[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0meip155:8453[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mPayer[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m0x1111111111111111111111111111111111111111[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mQuote expires[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0m12/31/1969, 7:00:00 PM[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mVendor cost[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0m10000[0m
+                [0m atomic units[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mHearth margin[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0m5000[0m
+                [0m atomic units[0m
+              [36m</dd>[39m
+            [36m</dl>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"small dim"[39m
+            [36m>[39m
+              [0mNetwork fees are excluded from this token amount and are shown by your wallet.[0m
+            [36m</p>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"small"[39m
+            [36m>[39m
+              [0mPayment may have moved. This purchase will not be paid again; refresh for its recorded outcome.[0m
+            [36m</p>[39m
+            [36m<details[39m
+              [33mopen[39m=[32m""[39m
+            [36m>[39m
+              [36m<summary>[39m
+                [0mPayment receipt[0m
+              [36m</summary>[39m
+              [36m<pre>[39m
+                [0m{
+  "reference": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+}[0m
+              [36m</pre>[39m
+            [36m</details>[39m
+          [36m</article>[39m
+        [36m</div>[39m
+      [36m</dialog>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"purchase-controls"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-connection"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mtitle[39m=[32m"0x1111111111111111111111111111111111111111 · chain 8453"[39m
+          [36m>[39m
+            [0m0x1111[0m
+            [0m…[0m
+            [0m1111[0m
+          [36m</span>[39m
+          [0m [0m
+          [36m<button[39m
+            [33mclass[39m=[32m"quiet small"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mUnlink wallet[0m
+          [36m</button>[39m
+        [36m</span>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary small"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mConnect wallet[0m
+        [36m</button>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small dim"[39m
+          [33mtitle[39m=[32m"Ownership links do not authorize payments. Every purchase needs separate approval."[39m
+        [36m>[39m
+          [0mPer-purchase approval[0m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"secondary small"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mPayments[0m
+      [36m</button>[39m
+      [36m<dialog[39m
+        [33maria-labelledby[39m=[32m"_r_0_"[39m
+        [33mclass[39m=[32m"wide"[39m
+        [33mopen[39m=[32m""[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"dialog-head"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mid[39m=[32m"_r_0_"[39m
+          [36m>[39m
+            [0mPayments[0m
+          [36m</h2>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"Close"[39m
+            [33mclass[39m=[32m"quiet"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0m×[0m
+          [36m</button>[39m
+        [36m</header>[39m
+        [36m<p>[39m
+          [0mReview one purchase, then approve its exact terms in your wallet. Wallet ownership alone never pays.[0m
+        [36m</p>[39m
+        [36m<form[39m
+          [33mclass[39m=[32m"purchase-form"[39m
+        [36m>[39m
+          [36m<label>[39m
+            [0mPaid service[0m
+            [36m<select[39m
+              [33maria-label[39m=[32m"Paid service"[39m
+            [36m>[39m
+              [36m<optgroup[39m
+                [33mlabel[39m=[32m"Pay vendor directly"[39m
+              [36m/>[39m
+              [36m<optgroup[39m
+                [33mlabel[39m=[32m"Hearth MCP access"[39m
+              [36m>[39m
+                [36m<option[39m
+                  [33mvalue[39m=[32m"research"[39m
+                [36m>[39m
+                  [0mResearch data[0m
+                  [0m · [0m
+                  [0mX402[0m
+                [36m</option>[39m
+              [36m</optgroup>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label>[39m
+            [0mPayer wallet[0m
+            [36m<select[39m
+              [33maria-label[39m=[32m"Payer wallet"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"wallet-1"[39m
+              [36m>[39m
+                [0m0x1111111111111111111111111111111111111111[0m
+                [0m · chain [0m
+                [0m8453[0m
+              [36m</option>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"purchase-arguments"[39m
+          [36m>[39m
+            [0mTool arguments (JSON)[0m
+            [36m<textarea[39m
+              [33maria-label[39m=[32m"Tool arguments (JSON)"[39m
+              [33mrows[39m=[32m"3"[39m
+            [36m>[39m
+              [0m{}[0m
+            [36m</textarea>[39m
+          [36m</label>[39m
+          [36m<button[39m
+            [33mtype[39m=[32m"submit"[39m
+          [36m>[39m
+            [0mGet quote[0m
+          [36m</button>[39m
+        [36m</form>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"purchase-history-head"[39m
+        [36m>[39m
+          [36m<h3>[39m
+            [0mPurchase history[0m
+          [36m</h3>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"quiet small"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mRefresh status[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"purchase-history"[39m
+        [36m>[39m
+          [36m<article[39m
+            [33maria-label[39m=[32m"Research data purchase"[39m
+            [33mclass[39m=[32m"purchase-card"[39m
+          [36m>[39m
+            [36m<header>[39m
+              [36m<h3>[39m
+                [0mResearch data[0m
+              [36m</h3>[39m
+              [36m<span[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [0mSubmitted[0m
+              [36m</span>[39m
+            [36m</header>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"small dim"[39m
+            [36m>[39m
+              [0mHearth MCP access[0m
+              [0m · [0m
+              [0mX402[0m
+            [36m</p>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"purchase-total mono"[39m
+            [36m>[39m
+              [0m15000[0m
+              [0m atomic units[0m
+            [36m</p>[39m
+            [36m<dl[39m
+              [33mclass[39m=[32m"purchase-terms"[39m
+            [36m>[39m
+              [36m<dt>[39m
+                [0mRecipient[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m0x3333333333333333333333333333333333333333[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mToken[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m0x2222222222222222222222222222222222222222[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNetwork[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0meip155:8453[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mPayer[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m0x1111111111111111111111111111111111111111[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mQuote expires[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0m12/31/1969, 7:00:00 PM[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mVendor cost[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0m10000[0m
+                [0m atomic units[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mHearth margin[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0m5000[0m
+                [0m atomic units[0m
+          …892 tokens truncated…6m>[39m
+        [0mPayments[0m
+      [36m</button>[39m
+      [36m<dialog[39m
+        [33maria-labelledby[39m=[32m"_r_1_"[39m
+        [33mclass[39m=[32m"wide"[39m
+        [33mopen[39m=[32m""[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"dialog-head"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mid[39m=[32m"_r_1_"[39m
+          [36m>[39m
+            [0mPayments[0m
+          [36m</h2>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"Close"[39m
+            [33mclass[39m=[32m"quiet"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0m×[0m
+          [36m</button>[39m
+        [36m</header>[39m
+        [36m<p>[39m
+          [0mReview one purchase, then approve its exact terms in your wallet. Wallet ownership alone never pays.[0m
+        [36m</p>[39m
+        [36m<form[39m
+          [33mclass[39m=[32m"purchase-form"[39m
+        [36m>[39m
+          [36m<label>[39m
+            [0mPaid service[0m
+            [36m<select[39m
+              [33maria-label[39m=[32m"Paid service"[39m
+            [36m>[39m
+              [36m<optgroup[39m
+                [33mlabel[39m=[32m"Pay vendor directly"[39m
+              [36m/>[39m
+              [36m<optgroup[39m
+                [33mlabel[39m=[32m"Hearth MCP access"[39m
+              [36m>[39m
+                [36m<option[39m
+                  [33mvalue[39m=[32m"research"[39m
+                [36m>[39m
+                  [0mResearch data[0m
+                  [0m · [0m
+                  [0mMPP[0m
+                [36m</option>[39m
+              [36m</optgroup>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label>[39m
+            [0mPayer wallet[0m
+            [36m<select[39m
+              [33maria-label[39m=[32m"Payer wallet"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"wallet-1"[39m
+              [36m>[39m
+                [0m0x1111111111111111111111111111111111111111[0m
+                [0m · chain [0m
+                [0m8453[0m
+              [36m</option>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"purchase-arguments"[39m
+          [36m>[39m
+            [0mTool arguments (JSON)[0m
+            [36m<textarea[39m
+              [33maria-label[39m=[32m"Tool arguments (JSON)"[39m
+              [33mrows[39m=[32m"3"[39m
+            [36m>[39m
+              [0m{}[0m
+            [36m</textarea>[39m
+          [36m</label>[39m
+          [36m<button[39m
+            [33mtype[39m=[32m"submit"[39m
+          [36m>[39m
+            [0mGet quote[0m
+          [36m</button>[39m
+        [36m</form>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"purchase-history-head"[39m
+        [36m>[39m
+          [36m<h3>[39m
+            [0mPurchase history[0m
+          [36m</h3>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"quiet small"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mRefresh status[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"purchase-history"[39m
+        [36m>[39m
+          [36m<article[39m
+            [33maria-label[39m=[32m"Research data purchase"[39m
+            [33mclass[39m=[32m"purchase-card"[39m
+          [36m>[39m
+            [36m<header>[39m
+              [36m<h3>[39m
+                [0mResearch data[0m
+              [36m</h3>[39m
+              [36m<span[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [0mPayment uncertain[0m
+              [36m</span>[39m
+            [36m</header>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"small dim"[39m
+            [36m>[39m
+              [0mHearth MCP access[0m
+              [0m · [0m
+              [0mMPP[0m
+            [36m</p>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"purchase-total mono"[39m
+            [36m>[39m
+              [0m15000[0m
+              [0m atomic units[0m
+            [36m</p>[39m
+            [36m<dl[39m
+              [33mclass[39m=[32m"purchase-terms"[39m
+            [36m>[39m
+              [36m<dt>[39m
+                [0mRecipient[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m0x3333333333333333333333333333333333333333[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mToken[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m0x2222222222222222222222222222222222222222[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNetwork[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0meip155:8453[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mPayer[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m0x1111111111111111111111111111111111111111[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mQuote expires[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0m12/31/1969, 7:00:00 PM[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mVendor cost[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0m10000[0m
+                [0m atomic units[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mHearth margin[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0m5000[0m
+                [0m atomic units[0m
+              [36m</dd>[39m
+            [36m</dl>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"small dim"[39m
+            [36m>[39m
+              [0mNetwork fees are excluded from this token amount and are shown by your wallet.[0m
+            [36m</p>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"small"[39m
+            [36m>[39m
+              [0mPayment may have moved. This purchase will not be paid again; refresh for its recorded outcome.[0m
+            [36m</p>[39m
+            [36m<details[39m
+              [33mopen[39m=[32m""[39m
+            [36m>[39m
+              [36m<summary>[39m
+                [0mPayment receipt[0m
+              [36m</summary>[39m
+              [36m<pre>[39m
+                [0m{
+  "reference": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+}[0m
+              [36m</pre>[39m
+            [36m</details>[39m
+          [36m</article>[39m
+        [36m</div>[39m
+      [36m</dialog>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"purchase-controls"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"wallet-connection"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mtitle[39m=[32m"0x1111111111111111111111111111111111111111 · chain 8453"[39m
+          [36m>[39m
+            [0m0x1111[0m
+            [0m…[0m
+            [0m1111[0m
+          [36m</span>[39m
+          [0m [0m
+          [36m<button[39m
+            [33mclass[39m=[32m"quiet small"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mUnlink wallet[0m
+          [36m</button>[39m
+        [36m</span>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"secondary small"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mConnect wallet[0m
+        [36m</button>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small dim"[39m
+          [33mtitle[39m=[32m"Ownership links do not authorize payments. Every purchase needs separate approval."[39m
+        [36m>[39m
+          [0mPer-purchase approval[0m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"secondary small"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mPayments[0m
+      [36m</button>[39m
+      [36m<dialog[39m
+        [33maria-labelledby[39m=[32m"_r_1_"[39m
+        [33mclass[39m=[32m"wide"[39m
+        [33mopen[39m=[32m""[39m
+      [36m>[39m
+        [36m<header[39m
+          [33mclass[39m=[32m"dialog-head"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mid[39m=[32m"_r_1_"[39m
+          [36m>[39m
+            [0mPayments[0m
+          [36m</h2>[39m
+          [36m<button[39m
+            [33maria-label[39m=[32m"Close"[39m
+            [33mclass[39m=[32m"quiet"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0m×[0m
+          [36m</button>[39m
+        [36m</header>[39m
+        [36m<p>[39m
+          [0mReview one purchase, then approve its exact terms in your wallet. Wallet ownership alone never pays.[0m
+        [36m</p>[39m
+        [36m<form[39m
+          [33mclass[39m=[32m"purchase-form"[39m
+        [36m>[39m
+          [36m<label>[39m
+            [0mPaid service[0m
+            [36m<select[39m
+              [33maria-label[39m=[32m"Paid service"[39m
+            [36m>[39m
+              [36m<optgroup[39m
+                [33mlabel[39m=[32m"Pay vendor directly"[39m
+              [36m/>[39m
+              [36m<optgroup[39m
+                [33mlabel[39m=[32m"Hearth MCP access"[39m
+              [36m>[39m
+                [36m<option[39m
+                  [33mvalue[39m=[32m"research"[39m
+                [36m>[39m
+                  [0mResearch data[0m
+                  [0m · [0m
+                  [0mMPP[0m
+                [36m</option>[39m
+              [36m</optgroup>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label>[39m
+            [0mPayer wallet[0m
+            [36m<select[39m
+              [33maria-label[39m=[32m"Payer wallet"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"wallet-1"[39m
+              [36m>[39m
+                [0m0x1111111111111111111111111111111111111111[0m
+                [0m · chain [0m
+                [0m8453[0m
+              [36m</option>[39m
+            [36m</select>[39m
+          [36m</label>[39m
+          [36m<label[39m
+            [33mclass[39m=[32m"purchase-arguments"[39m
+          [36m>[39m
+            [0mTool arguments (JSON)[0m
+            [36m<textarea[39m
+              [33maria-label[39m=[32m"Tool arguments (JSON)"[39m
+              [33mrows[39m=[32m"3"[39m
+            [36m>[39m
+              [0m{}[0m
+            [36m</textarea>[39m
+          [36m</label>[39m
+          [36m<button[39m
+            [33mtype[39m=[32m"submit"[39m
+          [36m>[39m
+            [0mGet quote[0m
+          [36m</button>[39m
+        [36m</form>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"purchase-history-head"[39m
+        [36m>[39m
+          [36m<h3>[39m
+            [0mPurchase history[0m
+          [36m</h3>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"quiet small"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mRefresh status[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"purchase-history"[39m
+        [36m>[39m
+          [36m<article[39m
+            [33maria-label[39m=[32m"Research data purchase"[39m
+            [33mclass[39m=[32m"purchase-card"[39m
+          [36m>[39m
+            [36m<header>[39m
+              [36m<h3>[39m
+                [0mResearch data[0m
+              [36m</h3>[39m
+              [36m<span[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [0mPayment uncertain[0m
+              [36m</span>[39m
+            [36m</header>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"small dim"[39m
+            [36m>[39m
+              [0mHearth MCP access[0m
+              [0m · [0m
+              [0mMPP[0m
+            [36m</p>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"purchase-total mono"[39m
+            [36m>[39m
+              [0m15000[0m
+              [0m atomic units[0m
+            [36m</p>[39m
+            [36m<dl[39m
+              [33mclass[39m=[32m"purchase-terms"[39m
+            [36m>[39m
+              [36m<dt>[39m
+                [0mRecipient[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m0x3333333333333333333333333333333333333333[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mToken[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m0x2222222222222222222222222222222222222222[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mNetwork[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0meip155:8453[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mPayer[0m
+              [36m</dt>[39m
+              [36m<dd[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0m0x1111111111111111111111111111111111111111[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mQuote expires[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0m12/31/1969, 7:00:00 PM[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mVendor cost[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0m10000[0m
+                [0m atomic units[0m
+              [36m</dd>[39m
+              [36m<dt>[39m
+                [0mHearth margin[0m
+              [36m</dt>[39m
+              [36m<dd>[39m
+                [0m5000[0m
+                [0m atomic units[0m
+              [36m</dd>[39m
+            [36m</dl>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"small dim"[39m
+            [36m>[39m
+              [0mNetwork fees are excluded from this token amount and are shown by your wallet.[0m
+            [36m</p>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"small"[39m
+            [36m>[39m
+              [0mPayment may have moved. This purchase will not be paid again; refresh for its recorded outcome.[0m
+            [36m</p>[39m
+            [36m<details[39m
+              [33mopen[39m=[32m""[39m
+            [36m>[39m
+              [36m<summary>[39m
+                [0mPayment receipt[0m
+              [36m</summary>[39m
+              [36m<pre>[39m
+                [0m{
+  "reference": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+}[0m
+              [36m</pre>[39m
+            [36m</details>[39m
+          [36m</article>[39m
+        [36m</div>[39m
+      [36m</dialog>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../../Users/cno/hearth/web/console/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../Users/cno/hearth/web/console/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/purchase-controls.test.tsx:343:38
+    341|   record.quote.expiresAt = 0; // Access is already paid; this is not a…
+    342|   delete window.ethereum; show(); await open();
+    343|   await userEvent.click(await screen.findByRole("button", { name: "Fin…
+       |                                      ^
+    344|   await screen.findByText("Vendor result"); await screen.findByText("C…
+    345|   expect(calls.filter(call => call.path.endsWith("/submit"))).toEqual([
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 26 skipped (28)
+   Start at  21:33:15
+   Duration  4.97s (tests 45%, environment 41%, import 13%, transform 1%)
+Exit status: 1

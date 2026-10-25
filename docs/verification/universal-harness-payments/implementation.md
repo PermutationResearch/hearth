@@ -1,3 +1,5 @@
+> Historical foundation checkpoint at `4c29a46`. The implemented purchase broker, wallet handoff and paid MCP continuation is recorded in [continuation.md](continuation.md). Earlier unfinished-scope statements below apply to that foundation checkpoint.
+
 # Universal harness and payments implementation evidence
 
 Owner authorization: 2026-10-24. Candidate `/private/tmp/hearth-universal-implementation`, branch `codex/universal-harness-payments`, baseline `96634453121474995b39aaeba02ce9e2e0688229`. Source changes are isolated from the original checkout's concurrent fleet and repair work. Reviews included that baseline plus the implementation working tree.

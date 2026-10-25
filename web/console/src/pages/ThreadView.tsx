@@ -64,7 +64,7 @@ import type { NativePermission, Thread } from "../types";
 import { useHarnessSession } from "../harness/useHarnessSession";
 import { useUiProfile } from "../harness/useUiProfile";
 import { ControlStrip } from "../harness/ControlStrip";
-import { WalletConnect } from "../payments/WalletConnect";
+import { PurchaseControls } from "../payments/PurchaseControls";
 import { HarnessLayout } from "../harness/layout";
 import { hasSlot } from "../harness/profile";
 import { useProfileAuthoring } from "../harness/useProfileAuthoring";
@@ -297,7 +297,7 @@ function Loaded({ t, secondary, draft, onDraft, onCompare }: { t: Thread } & Pan
         </header>
 
         <ControlStrip profile={profile} onApply={next => void presentation.apply(next)} onRestore={() => void presentation.restore()}
-          commerce={<WalletConnect person={me.data?.user.id ?? "signed-out"} />}
+          commerce={<PurchaseControls person={me.data?.user.id ?? "signed-out"} thread={t.id} canPurchase={steer && t.started_by === me.data?.user.id} />}
           runtime={`${providerLabel(t.provider ?? "builtin")} · ${t.model ?? "configured model"}`}
           workspace={`${t.machine ?? "deleted machine"} · ${t.workdir}`} connected={connected} pending={waiting.length}
           onDescribeWorkspace={describeWorkspace} authoringNote="To create a layout from a description, use an idle, synchronized thread you can steer. You can still edit or import profile JSON."

@@ -1,0 +1,44 @@
+Command: cargo test --offline --release -j1 --config profile.release.package.hearth-control.opt-level=0 -p hearth-control --test purchase_broker quote_signing_material_cannot_change_the_configured_amount -- --exact --nocapture
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/hearth-control)
+warning: function `same` is never used
+   --> crates/hearth-control/src/commerce/broker_store.rs:181:4
+    |
+181 | fn same(value: &Value, expected: &str) -> bool {
+    |    ^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `integer` is never used
+   --> crates/hearth-control/src/commerce/broker_store.rs:186:4
+    |
+186 | fn integer(value: &Value) -> Option<i64> {
+    |    ^^^^^^^
+
+warning: function `validate_signing` is never used
+   --> crates/hearth-control/src/commerce/broker_store.rs:192:4
+    |
+192 | fn validate_signing(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: `hearth-control` (lib) generated 3 warnings
+    Finished `release` profile [optimized] target(s) in 30.49s
+     Running tests/purchase_broker.rs (/home/cno.guest/hearth-target/release/deps/purchase_broker-8380ef00bb868adf)
+
+running 1 test
+
+thread 'quote_signing_material_cannot_change_the_configured_amount' (1700) panicked at crates/hearth-control/tests/purchase_broker.rs:205:5:
+assertion `left == right` failed: a helper cannot ask the wallet to sign a different amount
+  left: String("quoted")
+ right: "failed"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test quote_signing_material_cannot_change_the_configured_amount ... FAILED
+
+failures:
+
+failures:
+    quote_signing_material_cannot_change_the_configured_amount
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.68s
+
+error: test failed, to rerun pass `-p hearth-control --test purchase_broker`
+EXIT_STATUS=101

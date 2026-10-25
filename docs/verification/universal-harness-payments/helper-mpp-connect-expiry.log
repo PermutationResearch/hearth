@@ -1,0 +1,50 @@
+RED command: node --test --test-name-pattern='MPP expiry while MCP connects' tests/helper.test.ts
+Source: original executeMpp without a post-connect beforeCall guard.
+✖ MPP expiry while MCP connects preserves settlement without an expired paid tool call (113.133167ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 89612.571792
+
+✖ failing tests:
+
+test at tests/helper.test.ts:113:1
+✖ MPP expiry while MCP connects preserves settlement without an expired paid tool call (113.133167ms)
+  AssertionError [ERR_ASSERTION]: expired MPP credentials must not reach tools/call after connection
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:123:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+Exit status: 1
+
+GREEN commands: node --test --test-name-pattern='MPP expiry while MCP connects|direct.*MCP|MPP payment broadcast after' tests/helper.test.ts; node tests/helper-mutation-check.ts mpp-expiry-after-connect
+✔ an MPP payment broadcast after quote expiry is accounted without an expired paid vendor retry (37.40375ms)
+✔ MPP expiry while MCP connects preserves settlement without an expired paid tool call (27.025666ms)
+✔ direct x402 MCP uses the official connected transport and returns verified data (17.099458ms)
+✔ direct mpp MCP uses the official connected transport and returns verified data (8.980792ms)
+✔ a direct MCP challenge for a different configured resource cannot reach wallet signing (4.819333ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 28379.395666
+CAUGHT mpp-expiry-after-connect
+Exit status: 0
+Separate command: npm run typecheck — exit status 0.

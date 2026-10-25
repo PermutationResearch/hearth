@@ -1,0 +1,30 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 34.50s
+     Running tests/purchase_broker.rs (/home/cno.guest/hearth-target/release/deps/purchase_broker-8380ef00bb868adf)
+
+running 9 tests
+test failed_helper_submission_is_uncertain_and_cannot_be_replayed ... ok
+test direct_purchase_is_approved_reserved_and_dispatched_once_across_retries ... ok
+test own_account_csrf_and_arguments_remain_required_after_quote ... ok
+test quote_signing_material_cannot_change_the_configured_amount ... ok
+test settled_payment_does_not_claim_failed_upstream_work_succeeded ... ok
+test retail_payment_and_wholesale_fulfillment_are_distinct_and_replays_are_reads ... ok
+test unpaid_mcp_discovery_and_challenges_never_reach_wholesale ... ok
+test unsubmitted_cancel_releases_cap_but_armed_wallet_cancel_keeps_exposure ... ok
+test expired_consent_denies_a_new_nonbroadcast_submission ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.37s
+
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/hearth-control)
+error: redundant reference in `format!` argument
+   --> crates/hearth-control/src/commerce/broker_store.rs:237:13
+    |
+237 |             &quote.recipient[2..].to_ascii_lowercase(),
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: remove the redundant `&`: `quote.recipient[2..].to_ascii_lowercase()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#useless_borrows_in_formatting
+    = note: `-D clippy::useless-borrows-in-formatting` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::useless_borrows_in_formatting)]`
+
+error: could not compile `hearth-control` (lib) due to 1 previous error
+EXIT_STATUS=101

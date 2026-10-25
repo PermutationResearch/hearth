@@ -1,0 +1,22 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 34.66s
+     Running tests/purchase_broker.rs (/home/cno.guest/hearth-target/release/deps/purchase_broker-8380ef00bb868adf)
+
+running 1 test
+test verified_direct_payment_survives_unknown_vendor_outcome_without_payment_replay ... FAILED
+
+failures:
+
+---- verified_direct_payment_survives_unknown_vendor_outcome_without_payment_replay stdout ----
+
+thread 'verified_direct_payment_survives_unknown_vendor_outcome_without_payment_replay' (2231) panicked at crates/hearth-control/tests/purchase_broker.rs:763:9:
+a failed vendor response cannot erase a verified payment receipt: {"chain_id":84532,"error":"Payment outcome is uncertain. The helper returned an incomplete result.","id":"1ab8d08a-c8bc-47ea-a0d6-bb2d589f1fdf","mode":"direct","protocol":"x402","quote":{"amount":"10","asset":"0x2222222222222222222222222222222222222222","expiresAt":1792892453,"network":"eip155:84532","offerDigest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","protocol":"x402","recipient":"0x3333333333333333333333333333333333333333","requestDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"receipt":null,"result":null,"retail":null,"service_id":"vendor","service_name":"vendor","signing":null,"state":"uncertain","thread_id":"dd2ccc6b-6b5d-4643-bc39-a39200ee60b4","wallet_address":"0x1111111111111111111111111111111111111111","wallet_id":"ade4bc1f-a178-431f-97bf-bc3d36a4139a"}
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    verified_direct_payment_survives_unknown_vendor_outcome_without_payment_replay
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.68s
+
+error: test failed, to rerun pass `-p hearth-control --test purchase_broker`

@@ -39,6 +39,9 @@ use crate::{Error, Result};
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    /// Fixed protocol helper and operator-owned paid data catalog.
+    #[serde(default)]
+    pub payments: Option<crate::commerce::PaymentsConfig>,
     /// Fixed offline ownership verifier. Absence disables wallet linking.
     #[serde(default)]
     pub wallet_proof: Option<crate::wallets::ProofVerifier>,

@@ -1,0 +1,11 @@
+Command: cargo test --offline --release -j1 --config profile.release.package.hearth-control.opt-level=0 -p hearth-control --test purchase_gateway_e2e -- --nocapture
+Candidate: /home/cno.guest/hearth-universal-candidate-01a17010
+PostgreSQL role: hearth_app; Node24.21.0 and pinned production dependencies.
+Finished release build in 30.16s.
+running 1 test
+test direct_and_retail_payments_cross_real_broker_sdk_wallet_and_paid_mcp_boundaries ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.14s
+Exit status: 0
+
+Four browser-API and four official MCP-client journeys used actual Rust auth/routing, PostgreSQL, EOA ownership/signature proofs and production helper subprocesses. Chain, vendor and facilitator were local fixtures; no real transfer is claimed.
+The first attempt used a legacy x402 JSON-RPC error extractor on a structured tool-result challenge. The test was corrected to the official parsePaymentRequired schema parser; production remained unchanged.

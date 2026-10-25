@@ -1,0 +1,16 @@
+// UI-only API fixtures; no real provider or wallet.
+const thread = {
+  id: 'th1', team_id: 't', machine_id: 'm', started_by: 'u1', title: 'Research workspace',
+  model: 'chat', provider: 'builtin', mode: 'ask', state: 'idle', token_budget: null, tokens_used: 1200,
+  created_at_unix: 1800000000, updated_at_unix: 1800000000, workdir: '/workspace', verify: null,
+  last_seq: 2, requires_workspace_migration: false, requires_verify_review: false,
+  team: 'acme', machine: 'dev', parent_thread_id: null, depth: 0, routine_id: null,
+  routine_name: null, teammate_id: null, teammate_handle: null, preamble: null,
+};
+const machine = { id: 'm', team_id: 't', name: 'dev', state: 'running', my_role: 'owner', can_share: true, vcpus: 2, mem_mib: 2048, disk_gib: 10 };
+const me = { user: { id: 'u1', email: 'alice@example.test', display_name: 'Alice', instance_admin: false, issuer: 'https://idp.test' }, teams: [{ slug: 'acme', name: 'Acme', role: 'owner' }], login: 'alice' };
+const events = [
+  { seq: 1, at_unix: 1, actor_kind: 'user', actor_user: 'u1', kind: 'user.message', payload: { text: 'Compare these research results.' } },
+  { seq: 2, at_unix: 2, actor_kind: 'agent', actor_user: null, kind: 'assistant.message', payload: { text: 'The workspace is ready. Switch interface layouts while keeping this conversation and your draft.\n\n| Measure | Result |\n| --- | --- |\n| Sources | 12 |\n| Reports | 3 |' } },
+];
+export { thread, machine, me, events };

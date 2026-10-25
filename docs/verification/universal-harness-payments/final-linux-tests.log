@@ -1,0 +1,87 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 1m 09s
+     Running tests/commerce_ledger.rs (/home/cno.guest/hearth-target/release/deps/commerce_ledger-6d08c1fbc1760895)
+
+running 10 tests
+test parallel_purchases_share_one_allowance_and_retry_does_not_authorize_again ... ok
+test deleting_a_machine_preserves_its_commerce_history_and_settlement_accounting ... ok
+test an_uncertainty_writer_waiting_for_settlement_cannot_regress_the_payment ... ok
+test commerce_operations_release_connections_before_authorizing_on_a_single_connection_pool ... ok
+test revocation_denies_submission_and_another_editor_cannot_use_the_starters_allowance ... ok
+test restricted_serving_role_runs_commerce_lifecycle_without_direct_purchase_write_access ... ok
+test parallel_submission_admits_one_intent_only ... ok
+test recorded_terms_and_exposure_cannot_be_rewritten_and_evidence_is_not_reused ... ok
+test uncertain_payment_holds_exposure_and_settlement_releases_only_unused_cap_once ... ok
+test revoked_machine_access_stops_spending_but_does_not_prevent_system_settlement_accounting ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.22s
+
+     Running tests/commerce_policy.rs (/home/cno.guest/hearth-target/release/deps/commerce_policy-bbce3eb6f3c0703f)
+
+running 5 tests
+test another_person_or_thread_cannot_use_the_allowance ... ok
+test changed_payment_terms_need_new_consent ... ok
+test retail_prices_keep_atomic_precision_and_round_the_markup_once ... ok
+test permits_expire_with_the_quote_and_keep_its_exact_amount ... ok
+test revoked_authority_stops_a_previously_valid_purchase ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/purchase_broker.rs (/home/cno.guest/hearth-target/release/deps/purchase_broker-8380ef00bb868adf)
+
+running 17 tests
+test configured_mcp_resource_is_a_bounded_uri_separate_from_the_request_endpoint ... ok
+test cancelled_prepare_joins_its_child_and_does_not_probe_the_identity_again ... ok
+test broadcast_approval_accepts_one_wallet_proof_without_reissuing_the_action ... ok
+test direct_receipt_and_known_result_become_visible_in_the_same_commit ... ok
+test direct_purchase_is_approved_reserved_and_dispatched_once_across_retries ... ok
+test failed_helper_submission_is_uncertain_and_cannot_be_replayed ... ok
+test own_account_csrf_and_arguments_remain_required_after_quote ... ok
+test interrupted_claimed_retail_fulfillment_is_not_repeated_after_restart ... ok
+test quote_signing_material_cannot_change_the_configured_amount ... ok
+test settled_payment_does_not_claim_failed_upstream_work_succeeded ... ok
+test retail_payment_and_wholesale_fulfillment_are_distinct_and_replays_are_reads ... ok
+test unpaid_mcp_discovery_and_challenges_never_reach_wholesale ... ok
+test unlinked_wallet_allows_armed_mpp_accounting_but_denies_new_x402_spending ... ok
+test settled_retail_purchase_resumes_unclaimed_fulfillment_after_request_cancellation_and_restart ... ok
+test unsubmitted_cancel_releases_cap_but_armed_wallet_cancel_keeps_exposure ... ok
+test verified_direct_payment_survives_unknown_vendor_outcome_without_payment_replay ... ok
+test expired_consent_denies_a_new_nonbroadcast_submission ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.30s
+
+     Running tests/purchase_gateway_e2e.rs (/home/cno.guest/hearth-target/release/deps/purchase_gateway_e2e-7c0a7e73116be204)
+
+running 1 test
+test direct_and_retail_payments_cross_real_broker_sdk_wallet_and_paid_mcp_boundaries ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.32s
+
+     Running tests/ui_profiles.rs (/home/cno.guest/hearth-target/release/deps/ui_profiles-4245a464cb261323)
+
+running 6 tests
+test presentation_configuration_round_trips_without_authority_fields ... ok
+test required_controls_cannot_be_hidden_in_optional_layout_nodes ... ok
+test browser_profile_mutations_keep_existing_origin_and_csrf_checks ... ok
+test profiles_and_selected_revisions_belong_only_to_the_signed_in_person ... ok
+test revisions_are_immutable_and_builtin_selection_does_not_need_a_revision ... ok
+test populated_pre_feature_database_preserves_login_and_accepts_new_routes_after_upgrade ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.60s
+
+     Running tests/wallet_links.rs (/home/cno.guest/hearth-target/release/deps/wallet_links-6d5fac87f873d00f)
+
+running 8 tests
+test cancelled_request_stops_its_child_and_verifier_shutdown_joins_the_job ... ok
+test malformed_accounts_and_server_side_message_substitution_are_rejected ... ok
+test configured_wallet_link_is_personal_one_use_and_grants_no_spending ... ok
+test invalid_or_expired_proofs_do_not_link_an_account ... ok
+test proof_verification_does_not_hold_a_database_pool_connection ... ok
+test verifier_errors_and_malformed_output_are_infrastructure_failures ... ok
+test unconfigured_wallet_linking_and_browser_mutations_remain_closed ... ok
+test timeout_terminates_and_joins_the_owned_verifier ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.58s
+
+
+End of captured output.

@@ -1,5 +1,7 @@
 # Hearth payment SDK compatibility — 2026-10-24
 
+> Continuation: the composed Rust broker, foreground wallet handoff and both direct/retail HTTP/MCP flows are now implemented and tested with local fixtures. The original spike matrix below records the earlier checkpoint; see [current continuation evidence](continuation.md) and [helper qualification](helper-handoff.md) for current capabilities and limits. Live financial qualification remains open.
+
 Candidate: `codex/universal-harness-payments`, based on Hearth `96634453121474995b39aaeba02ce9e2e0688229`. This is local, deterministic SDK evidence, not a deployed payment service or financial settlement qualification.
 
 ## Pinned dependencies

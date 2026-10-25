@@ -40,6 +40,7 @@ pub(crate) use templates::TemplateHost;
 pub struct Control<R: HostRpc> {
     pub(crate) pool: Pool,
     pub(crate) wallet_proof: Option<crate::wallets::ProofVerifier>,
+    pub(crate) payments: Option<crate::commerce::PaymentsConfig>,
     rpc: Arc<R>,
     ssh_ca: Option<SshCa>,
     activity: Arc<Activity>,
@@ -433,6 +434,7 @@ impl<R: HostRpc> Control<R> {
         Control {
             pool,
             wallet_proof: None,
+            payments: None,
             rpc: Arc::new(rpc),
             ssh_ca: None,
             activity: Arc::new(Activity::default()),
@@ -442,6 +444,12 @@ impl<R: HostRpc> Control<R> {
             prices: crate::billing::Prices::default(),
             usage_every: std::time::Duration::from_secs(15),
         }
+    }
+
+    /// Configure the operator-owned payment helper and service catalog.
+    pub fn with_payments(mut self, payments: Option<crate::commerce::PaymentsConfig>) -> Self {
+        self.payments = payments;
+        self
     }
 
     /// Configure an operator-owned offline wallet ownership verifier.

@@ -1,0 +1,22 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 37.54s
+     Running tests/purchase_broker.rs (/home/cno.guest/hearth-target/release/deps/purchase_broker-8380ef00bb868adf)
+
+running 1 test
+
+thread 'unsubmitted_cancel_releases_cap_but_armed_wallet_cancel_keeps_exposure' (2399) panicked at crates/hearth-control/tests/purchase_broker.rs:273:5:
+assertion `left == right` failed: broadcasting approval must expose durable submission before the wallet action
+  left: String("approved")
+ right: "submitted"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test unsubmitted_cancel_releases_cap_but_armed_wallet_cancel_keeps_exposure ... FAILED
+
+failures:
+
+failures:
+    unsubmitted_cancel_releases_cap_but_armed_wallet_cancel_keeps_exposure
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.75s
+
+error: test failed, to rerun pass `-p hearth-control --test purchase_broker`
+EXIT_STATUS=101

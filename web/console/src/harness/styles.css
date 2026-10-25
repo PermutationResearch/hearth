@@ -42,5 +42,5 @@
   .harness-composer { flex: none; max-height: none; order: 1; }
   .harness-optional { flex: none; max-height: 30vh; order: 2; border-left: 0; border-top: 1px solid var(--border); }
   .harness-control-strip { padding: 6px 10px; gap: 6px; }
-  .harness-control-strip .mono { display: none; }
+  .harness-control-strip > .mono { display: none; }
 }

@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit && tsc --noEmit -p e2e",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "test:purchase-mutations": "node tests/purchase-mutation-check.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.0",

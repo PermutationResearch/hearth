@@ -1,0 +1,18 @@
+diff --git a/crates/hearth-control/src/commerce/broker_store.rs b/crates/hearth-control/src/commerce/broker_store.rs
+--- a/crates/hearth-control/src/commerce/broker_store.rs
++++ b/crates/hearth-control/src/commerce/broker_store.rs
+@@ -148,13 +148,7 @@
+         request.id,
+         now,
+     )?;
+-    validate_signing(
+-        &prepared.signing,
+-        quote,
+-        &request.wallet_address,
+-        request.chain_id,
+-        now,
+-    )?;
++    // Deliberate mutation: omit wallet instruction term validation.
+     let retail = if service.mode == "retail" {
+         let wholesale = service
+             .wholesale_amount

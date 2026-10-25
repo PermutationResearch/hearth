@@ -1,0 +1,45 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 31.21s
+     Running tests/purchase_broker.rs (/home/cno.guest/hearth-target/release/deps/purchase_broker-8380ef00bb868adf)
+
+running 14 tests
+test configured_mcp_resource_is_a_bounded_uri_separate_from_the_request_endpoint ... ok
+test cancelled_prepare_joins_its_child_and_does_not_probe_the_identity_again ... ok
+test direct_purchase_is_approved_reserved_and_dispatched_once_across_retries ... ok
+test broadcast_approval_accepts_one_wallet_proof_without_reissuing_the_action ... ok
+test quote_signing_material_cannot_change_the_configured_amount ... ok
+test failed_helper_submission_is_uncertain_and_cannot_be_replayed ... ok
+test own_account_csrf_and_arguments_remain_required_after_quote ... ok
+test retail_payment_and_wholesale_fulfillment_are_distinct_and_replays_are_reads ... ok
+test settled_payment_does_not_claim_failed_upstream_work_succeeded ... ok
+test settled_retail_purchase_resumes_unclaimed_fulfillment_after_request_cancellation_and_restart ... FAILED
+test unpaid_mcp_discovery_and_challenges_never_reach_wholesale ... ok
+test unlinked_wallet_allows_armed_mpp_accounting_but_denies_new_x402_spending ... FAILED
+test unsubmitted_cancel_releases_cap_but_armed_wallet_cancel_keeps_exposure ... ok
+test expired_consent_denies_a_new_nonbroadcast_submission ... ok
+
+failures:
+
+---- settled_retail_purchase_resumes_unclaimed_fulfillment_after_request_cancellation_and_restart stdout ----
+
+thread 'settled_retail_purchase_resumes_unclaimed_fulfillment_after_request_cancellation_and_restart' (1363) panicked at crates/hearth-control/tests/purchase_broker.rs:664:5:
+assertion `left == right` failed: a settled purchase must finish its never-started wholesale access after restart
+  left: String("submitted")
+ right: "completed"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- unlinked_wallet_allows_armed_mpp_accounting_but_denies_new_x402_spending stdout ----
+
+thread 'unlinked_wallet_allows_armed_mpp_accounting_but_denies_new_x402_spending' (1394) panicked at crates/hearth-control/tests/purchase_broker.rs:187:9:
+assertion `left == right` failed: {"error":"an active personal wallet link is required"}
+  left: 403
+ right: 200
+
+
+failures:
+    settled_retail_purchase_resumes_unclaimed_fulfillment_after_request_cancellation_and_restart
+    unlinked_wallet_allows_armed_mpp_accounting_but_denies_new_x402_spending
+
+test result: FAILED. 12 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.11s
+
+error: test failed, to rerun pass `-p hearth-control --test purchase_broker`

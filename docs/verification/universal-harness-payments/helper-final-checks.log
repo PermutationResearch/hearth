@@ -1,0 +1,67 @@
+Commands: npm test; npm run test:handoff-mutations
+✔ foreground prepare returns a durable exact EIP712 handoff without contacting upstream (8.325958ms)
+✔ a signature for another wallet is rejected before facilitator or vendor effects (11.304083ms)
+✔ direct_x402 foreground flow verifies settlement independently and keeps retail fulfillment separate (28.723875ms)
+✔ retail_x402 foreground flow verifies settlement independently and keeps retail fulfillment separate (18.834958ms)
+✔ direct_mpp foreground flow verifies settlement independently and keeps retail fulfillment separate (7.916792ms)
+✔ retail_mpp foreground flow verifies settlement independently and keeps retail fulfillment separate (4.974625ms)
+✔ an official external x402 SDK client may choose its own nonce while preserving frozen terms (8.761334ms)
+✔ official MPP MCP credential objects are verified against the stored retail challenge (4.5835ms)
+✔ an MPP payment broadcast after quote expiry is accounted without an expired paid vendor retry (4.520875ms)
+✔ direct x402 MCP uses the official connected transport and returns verified data (28.252084ms)
+✔ direct mpp MCP uses the official connected transport and returns verified data (10.27425ms)
+✔ a successful facilitator JSON receipt without the approved chain transfer cannot fulfill retail (9.245459ms)
+✔ a configured MCP resource identifier is distinct from its fetched HTTP endpoint (10.438709ms)
+✔ a direct MCP challenge for a different configured resource cannot reach wallet signing (4.727458ms)
+✔ expiry during asynchronous facilitator verification prevents a new settlement (6.793375ms)
+✔ an expired MPP hash from another challenge is rejected even when wallet and amount match (8.145042ms)
+✔ GET vendor arguments are encoded as query values without replacing fixed operator parameters (14.953ms)
+✔ pending x402 receipt can confirm without repeating the paid request (10.444ms)
+✔ pending mpp receipt can confirm without repeating the paid request (5.253625ms)
+✔ one-command CLI emits one bounded JSON reply and never echoes oversized input (3365.602208ms)
+✔ marked-up MCP tool requires payment, records retail amount, and invokes upstream once (19.969833ms)
+✔ official x402 exact HTTP flow probes without signing and pays only the approved request (26.096875ms)
+✔ official x402 MCP metadata carries payment and merchant receipt (1.96975ms)
+✔ x402 MCP rejects a challenge for a different configured resource before signing (0.530917ms)
+✔ x402 wallet delay crossing expiry cannot send a signed payment (1.03825ms)
+✔ x402 revocation during wallet signing prevents the paid send (0.939834ms)
+✔ official MPP HTTP transport separates prepare and credential creation (2.136ms)
+✔ official MPP MCP transport handles JSON-RPC payment errors and receipt metadata (0.44825ms)
+✔ MPP revocation during credential creation prevents the paid send (0.363417ms)
+✔ replacement payment challenge is returned as failure without another signature (0.935167ms)
+✔ MPP session payment is unavailable until its funding and settlement path is qualified (0.195541ms)
+✔ x402 cancels the response body when its challenge header is malformed (0.535916ms)
+✔ MPP cancels the response body when challenge preparation fails (0.150042ms)
+✔ x402 cancels the paid response body when its receipt header is malformed (0.82ms)
+✔ MPP cancels the paid response body when its receipt header is malformed (0.688416ms)
+✔ a changed quote cannot reach the signer (0.724625ms)
+✔ the caller authorization gate runs before credential creation (0.195875ms)
+✔ a permit cannot exceed its authorized amount cap (0.109166ms)
+✔ a permit that expires while authorization waits never reaches the signer (0.093875ms)
+✔ one prepared purchase is submitted at most once, including after a lost response (0.11575ms)
+✔ parallel execution cannot sign twice after asynchronous authorization (0.102333ms)
+✔ retail markup is exact at values beyond safe floating-point integers (0.098584ms)
+✔ official session channel encoding survives a store restart without losing bigint amounts (0.751125ms)
+✔ offline EOA proof verifies the exact message and account only (22.187292ms)
+✔ CLI accepts one bounded proof and emits no proof material (444.961292ms)
+ℹ tests 45
+ℹ suites 0
+ℹ pass 45
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 34164.622292
+
+> @hearth/payment-adapter@0.1.0 test:handoff-mutations
+> node tests/helper-mutation-check.ts
+
+CAUGHT linked-wallet-proof
+CAUGHT independent-chain-evidence
+CAUGHT expiry-before-settlement
+CAUGHT expired-transfer-memo-binding
+CAUGHT bounded-cli-input
+CAUGHT get-query-input
+CAUGHT wait-existing-transaction
+Exit status: 0
+Separate command: npm run typecheck — exit status 0.

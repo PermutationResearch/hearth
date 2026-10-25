@@ -1,0 +1,63 @@
+    Checking opentelemetry v0.33.1
+    Checking opentelemetry_sdk v0.33.1
+    Checking hearth-agent-context v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/agent/context)
+    Checking hearth-agent-core v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/agent/core)
+    Checking hearth-agent-tools v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/agent/tools)
+    Checking opentelemetry-proto v0.33.1
+    Checking hearth-agent-transport v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/agent/transport)
+    Checking opentelemetry-http v0.33.1
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/hearth-control)
+    Checking opentelemetry-otlp v0.33.1
+    Checking hearth-agent-provider-http v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/agent/provider-http)
+    Checking tracing-opentelemetry v0.34.0
+    Checking hearth-guest-session v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/hearth-guest-session)
+    Checking hearth-provider-registry v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/hearth-provider-registry)
+    Checking hearth-acp-client v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/hearth-acp-client)
+    Checking hearth-optchat v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/hearth-optchat)
+ Documenting hearth-control v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/hearth-control)
+warning: public documentation for `Connect` links to private item `Tapped`
+  --> crates/hearth-control/src/otel/pg.rs:45:55
+   |
+45 | /// Opens pooled connections whose traffic is read ([`Tapped`]).
+   |                                                       ^^^^^^ this item is private
+   |
+   = note: this link will resolve properly if you pass `--document-private-items`
+   = note: `#[warn(rustdoc::private_intra_doc_links)]` on by default
+
+warning: public documentation for `hooks` links to private item `CREATED`
+   --> crates/hearth-control/src/otel/pg.rs:280:31
+    |
+280 | /// other post-create hook ([`CREATED`]).
+    |                               ^^^^^^^ this item is private
+    |
+    = note: this link will resolve properly if you pass `--document-private-items`
+
+warning: public documentation for `dropped` links to private item `KEEP_BYTES`
+  --> crates/hearth-control/src/sshexec.rs:56:22
+   |
+56 |     /// Bytes past [`KEEP_BYTES`] that were dropped.
+   |                      ^^^^^^^^^^ this item is private
+   |
+   = note: this link will resolve properly if you pass `--document-private-items`
+
+warning: public documentation for `advance_evals` links to private item `CALLS_PER_TICK`
+    --> crates/hearth-control/src/threads/evals.rs:1050:11
+     |
+1050 |     /// [`CALLS_PER_TICK`] results and settles the run once all are in.
+     |           ^^^^^^^^^^^^^^ this item is private
+     |
+     = note: this link will resolve properly if you pass `--document-private-items`
+
+warning: public documentation for `after` links to private item `ends_reply`
+   --> crates/hearth-control/src/threads/mod.rs:157:62
+    |
+157 |         /// that already has a later event ending a reply ([`ends_reply`]) has
+    |                                                              ^^^^^^^^^^ this item is private
+    |
+    = note: this link will resolve properly if you pass `--document-private-items`
+
+warning: `hearth-control` (lib doc) generated 5 warnings
+    Finished `release` profile [optimized] target(s) in 4.96s
+   Generated /home/cno.guest/hearth-target/doc/hearth_control/index.html
+
+End of captured output.

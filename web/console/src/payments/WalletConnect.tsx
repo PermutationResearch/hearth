@@ -2,17 +2,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";
 
-interface WalletProvider {
-  request(input: { method: string; params?: unknown[] }): Promise<unknown>;
-}
-declare global { interface Window { ethereum?: WalletProvider } }
-
-interface LinkedWallet { id: string; address: string; chain_id: number }
-interface Wallets { available: boolean; wallets: LinkedWallet[] }
+import type { Wallets } from "./types";
 const hexMessage = (text: string) => `0x${[...new TextEncoder().encode(text)].map(byte => byte.toString(16).padStart(2, "0")).join("")}`;
 
 /** A wallet link proves ownership only. Spending requires a separate authorization. */
-export function WalletConnect({ person }: { person: string }) {
+export function WalletConnect({ person, spendingAvailable = false }: { person: string; spendingAvailable?: boolean }) {
   const client = useQueryClient();
   const key = ["wallet-links", person];
   const wallets = useQuery({ queryKey: key, queryFn: () => api.get<Wallets>("/api/v1/wallets"), retry: false });
@@ -50,7 +44,7 @@ export function WalletConnect({ person }: { person: string }) {
       <button type="button" className="quiet small" disabled={busy} onClick={() => void unlink(wallet.id)}>Unlink wallet</button>
     </span>)}
     {wallets.data?.available && <button type="button" className="secondary small" disabled={busy} onClick={() => void connect()}>{busy ? "Connecting…" : "Connect wallet"}</button>}
-    <span className="small dim" title="Ownership links do not authorize payments. Spending is not yet configured.">Spending unavailable</span>
+    <span className="small dim" title="Ownership links do not authorize payments. Every purchase needs separate approval.">{spendingAvailable ? "Per-purchase approval" : "Spending unavailable"}</span>
     {error && <span role="alert" className="small">{error}</span>}
   </div>;
 }

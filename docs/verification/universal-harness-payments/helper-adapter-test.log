@@ -1,0 +1,52 @@
+Command: npm test (full adapter/helper matrix before the read-only receipt-waiter addition)
+✔ foreground prepare returns a durable exact EIP712 handoff without contacting upstream (7.67625ms)
+✔ a signature for another wallet is rejected before facilitator or vendor effects (9.762333ms)
+✔ direct_x402 foreground flow verifies settlement independently and keeps retail fulfillment separate (29.211167ms)
+✔ retail_x402 foreground flow verifies settlement independently and keeps retail fulfillment separate (18.350208ms)
+✔ direct_mpp foreground flow verifies settlement independently and keeps retail fulfillment separate (9.013125ms)
+✔ retail_mpp foreground flow verifies settlement independently and keeps retail fulfillment separate (9.492916ms)
+✔ an official external x402 SDK client may choose its own nonce while preserving frozen terms (169.848083ms)
+✔ official MPP MCP credential objects are verified against the stored retail challenge (15.240625ms)
+✔ an MPP payment broadcast after quote expiry is accounted without an expired paid vendor retry (6.336791ms)
+✔ direct x402 MCP uses the official connected transport and returns verified data (42.811917ms)
+✔ direct mpp MCP uses the official connected transport and returns verified data (9.284584ms)
+✔ a successful facilitator JSON receipt without the approved chain transfer cannot fulfill retail (8.408417ms)
+✔ expiry during asynchronous facilitator verification prevents a new settlement (6.81725ms)
+✔ an expired MPP hash from another challenge is rejected even when wallet and amount match (4.01575ms)
+✔ GET vendor arguments are encoded as query values without replacing fixed operator parameters (8.850334ms)
+✔ one-command CLI emits one bounded JSON reply and never echoes oversized input (31270.772708ms)
+✔ marked-up MCP tool requires payment, records retail amount, and invokes upstream once (28.013875ms)
+✔ official x402 exact HTTP flow probes without signing and pays only the approved request (25.192084ms)
+✔ official x402 MCP metadata carries payment and merchant receipt (1.847792ms)
+✔ x402 MCP rejects a challenge for a different configured resource before signing (0.488875ms)
+✔ x402 wallet delay crossing expiry cannot send a signed payment (0.970875ms)
+✔ x402 revocation during wallet signing prevents the paid send (1.056041ms)
+✔ official MPP HTTP transport separates prepare and credential creation (2.233ms)
+✔ official MPP MCP transport handles JSON-RPC payment errors and receipt metadata (0.466334ms)
+✔ MPP revocation during credential creation prevents the paid send (0.378042ms)
+✔ replacement payment challenge is returned as failure without another signature (1.017167ms)
+✔ MPP session payment is unavailable until its funding and settlement path is qualified (0.201417ms)
+✔ x402 cancels the response body when its challenge header is malformed (0.534334ms)
+✔ MPP cancels the response body when challenge preparation fails (0.150708ms)
+✔ x402 cancels the paid response body when its receipt header is malformed (0.837958ms)
+✔ MPP cancels the paid response body when its receipt header is malformed (0.36475ms)
+✔ a changed quote cannot reach the signer (0.536ms)
+✔ the caller authorization gate runs before credential creation (0.112542ms)
+✔ a permit cannot exceed its authorized amount cap (0.063042ms)
+✔ a permit that expires while authorization waits never reaches the signer (0.064833ms)
+✔ one prepared purchase is submitted at most once, including after a lost response (0.087ms)
+✔ parallel execution cannot sign twice after asynchronous authorization (0.080416ms)
+✔ retail markup is exact at values beyond safe floating-point integers (0.079834ms)
+✔ official session channel encoding survives a store restart without losing bigint amounts (1.010167ms)
+✔ offline EOA proof verifies the exact message and account only (27.861167ms)
+✔ CLI accepts one bounded proof and emits no proof material (439.590917ms)
+ℹ tests 41
+ℹ suites 0
+ℹ pass 41
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 54383.682958
+Exit status: 0
+Later waiter change: two focused pending-receipt tests passed and its one-shot-read mutation was caught.

@@ -1,0 +1,15 @@
+
+> @hearth/payment-adapter@0.1.0 test:mutations
+> node tests/mutation-check.ts
+
+CAUGHT quote-binding
+CAUGHT authorization
+CAUGHT amount-cap
+CAUGHT expiry-after-authorization
+CAUGHT submission-once
+CAUGHT mcp-resource-binding
+CAUGHT wallet-proof-verification
+CAUGHT wallet-proof-input-bound
+CAUGHT response-body-cleanup
+
+End of captured output.

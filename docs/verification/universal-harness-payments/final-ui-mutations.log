@@ -1,0 +1,22 @@
+
+> hearth-console@0.0.0 test:purchase-mutations
+> node tests/purchase-mutation-check.mjs
+
+CAUGHT approved quote is unchanged
+CAUGHT linked payer account matches
+CAUGHT wallet chain matches
+CAUGHT signed amount matches quote
+CAUGHT wallet methods are whitelisted
+CAUGHT known broadcast survives navigation
+CAUGHT MPP requires durable arming
+CAUGHT x402 requires approval state
+CAUGHT unmounted signature cancellation is accounted
+CAUGHT known transfer survives submit transport failure
+CAUGHT transfer recovery is account scoped
+CAUGHT transfer recovery is thread scoped
+CAUGHT pending transfer waits for broker acknowledgement
+CAUGHT broadcast requires available recovery storage
+CAUGHT storage failure cannot suppress known broadcast accounting
+All 15 purchase handoff defects caught.
+
+End of captured output.

@@ -75,6 +75,7 @@ impl Harness {
             false,
             |pool, _| make(pool),
             None,
+            None,
         )
         .await
     }
@@ -83,7 +84,7 @@ impl Harness {
         console: Console,
         make: impl FnOnce(deadpool_postgres::Pool, &std::path::Path) -> Threads,
     ) -> Harness {
-        Self::assemble(TestDb::new().await, console, true, make, None).await
+        Self::assemble(TestDb::new().await, console, true, make, None, None).await
     }
 
     /// An explicitly configured offline ownership verifier, before application sharing.
@@ -94,6 +95,52 @@ impl Harness {
             true,
             |pool, _| Threads::new(pool, Models::default(), std::time::Duration::from_secs(30)),
             Some(verifier),
+            None,
+        )
+        .await
+    }
+
+    /// A broker-enabled application, configured before sharing the control plane.
+    pub async fn with_payments(payments: hearth_control::commerce::PaymentsConfig) -> Harness {
+        Self::assemble(
+            TestDb::new().await,
+            Console::Embedded,
+            true,
+            |pool, _| Threads::new(pool, Models::default(), std::time::Duration::from_secs(30)),
+            None,
+            Some(payments),
+        )
+        .await
+    }
+
+    /// Restart a payment-enabled application over an existing durable database.
+    pub async fn attach_with_payments(
+        url: &str,
+        payments: hearth_control::commerce::PaymentsConfig,
+    ) -> Harness {
+        Self::assemble(
+            TestDb::existing(url),
+            Console::Embedded,
+            false,
+            |pool, _| Threads::new(pool, Models::default(), std::time::Duration::from_secs(30)),
+            None,
+            Some(payments),
+        )
+        .await
+    }
+
+    /// Configure both real ownership verification and purchase execution before sharing.
+    pub async fn with_payments_and_wallet_proof(
+        payments: hearth_control::commerce::PaymentsConfig,
+        verifier: hearth_control::wallets::ProofVerifier,
+    ) -> Harness {
+        Self::assemble(
+            TestDb::new().await,
+            Console::Embedded,
+            true,
+            |pool, _| Threads::new(pool, Models::default(), std::time::Duration::from_secs(30)),
+            Some(verifier),
+            Some(payments),
         )
         .await
     }
@@ -104,12 +151,14 @@ impl Harness {
         enroll: bool,
         make: impl FnOnce(deadpool_postgres::Pool, &std::path::Path) -> Threads,
         wallet_proof: Option<hearth_control::wallets::ProofVerifier>,
+        payments: Option<hearth_control::commerce::PaymentsConfig>,
     ) -> Harness {
         let keys = TempDir::new();
         let ca = hearth_control::sshca::SshCa::ensure(&keys.0.join("user_ca")).unwrap();
         let control = Control::new(db.pool.clone(), FakeRpc::new())
             .with_ssh_ca(ca)
-            .with_wallet_proof(wallet_proof);
+            .with_wallet_proof(wallet_proof)
+            .with_payments(payments);
         if enroll {
             control
                 .enroll_host(

@@ -33,6 +33,7 @@ pub struct NewAllowance {
 #[serde(rename_all = "snake_case")]
 pub enum PaymentState {
     Reserved,
+    Cancelled,
     Submitted,
     Uncertain,
     Settled,
@@ -83,7 +84,7 @@ pub struct CommerceLedger {
     pool: Pool,
 }
 
-async fn context<R: HostRpc>(
+pub(super) async fn context<R: HostRpc>(
     control: &Control<R>,
     threads: &Threads,
     who: &Principal,
@@ -106,7 +107,7 @@ async fn context<R: HostRpc>(
     Ok(thread)
 }
 
-async fn now(client: &impl GenericClient) -> Result<i64> {
+pub(super) async fn now(client: &impl GenericClient) -> Result<i64> {
     Ok(client
         .query_one(
             "SELECT floor(extract(epoch FROM clock_timestamp()))::bigint",
@@ -116,7 +117,7 @@ async fn now(client: &impl GenericClient) -> Result<i64> {
         .get(0))
 }
 
-async fn append(
+pub(super) async fn append(
     client: &impl GenericClient,
     id: Uuid,
     payment: PaymentState,
@@ -129,7 +130,7 @@ async fn append(
     Ok(())
 }
 
-async fn record(
+pub(super) async fn record(
     client: &impl GenericClient,
     who: &Principal,
     thread: &Thread,
@@ -163,7 +164,7 @@ fn decode(row: Row) -> Result<Purchase> {
     })
 }
 
-async fn find(
+pub(super) async fn find(
     client: &impl GenericClient,
     id: Uuid,
     person: Uuid,
@@ -187,7 +188,7 @@ async fn find(
         WHERE p.id=$1 AND p.person_id=$2", &[&id,&person]).await?.map(decode).transpose()
 }
 
-async fn record_settlement(
+pub(super) async fn record_settlement(
     client: &impl GenericClient,
     purchase: &Purchase,
     evidence: &SettlementEvidence,

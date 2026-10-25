@@ -1,0 +1,73 @@
+
+> @hearth/payment-adapter@0.1.0 test
+> node --test tests/*.test.ts
+
+✔ foreground prepare returns a durable exact EIP712 handoff without contacting upstream (7.936583ms)
+✔ a signature for another wallet is rejected before facilitator or vendor effects (14.338417ms)
+✔ direct_x402 foreground flow verifies settlement independently and keeps retail fulfillment separate (35.575583ms)
+✔ retail_x402 foreground flow verifies settlement independently and keeps retail fulfillment separate (20.329042ms)
+✔ direct_mpp foreground flow verifies settlement independently and keeps retail fulfillment separate (12.613625ms)
+✔ retail_mpp foreground flow verifies settlement independently and keeps retail fulfillment separate (6.867167ms)
+✔ an official external x402 SDK client may choose its own nonce while preserving frozen terms (12.729333ms)
+✔ official MPP MCP credential objects are verified against the stored retail challenge (10.41575ms)
+✔ an MPP payment broadcast after quote expiry is accounted without an expired paid vendor retry (4.87525ms)
+✔ verified MPP settlement survives missing vendor credentials without invoking the vendor (7.457375ms)
+✔ verified MPP settlement survives rotated vendor credentials without invoking the vendor (5.864083ms)
+✔ x402 receipt survives oversized body failure only after independent settlement verification (9.350667ms)
+✔ x402 receipt survives reset body failure only after independent settlement verification (36.389292ms)
+✔ x402 unreadable body cannot turn missing_receipt into a verified settlement (15.056417ms)
+✔ x402 unreadable body cannot turn corrupt_chain into a verified settlement (15.579042ms)
+✔ verified MPP settlement survives http_reset with uncertain fulfillment and no retry (6.266791ms)
+✔ verified MPP settlement survives mcp_reset with uncertain fulfillment and no retry (45.545625ms)
+✔ verified MPP settlement survives oversized_body with uncertain fulfillment and no retry (19.731917ms)
+✔ MPP expiry while MCP connects preserves settlement without an expired paid tool call (29.423291ms)
+✔ direct x402 MCP uses the official connected transport and returns verified data (24.724708ms)
+✔ direct mpp MCP uses the official connected transport and returns verified data (82.809625ms)
+✔ a successful facilitator JSON receipt without the approved chain transfer cannot fulfill retail (12.177125ms)
+✔ a configured MCP resource identifier is distinct from its fetched HTTP endpoint (12.225791ms)
+✔ a direct MCP challenge for a different configured resource cannot reach wallet signing (6.142375ms)
+✔ expiry during asynchronous facilitator verification prevents a new settlement (5.792334ms)
+✔ an expired MPP hash from another challenge is rejected even when wallet and amount match (4.273417ms)
+✔ GET vendor arguments are encoded as query values without replacing fixed operator parameters (12.415541ms)
+✔ pending x402 receipt can confirm without repeating the paid request (10.471083ms)
+✔ pending mpp receipt can confirm without repeating the paid request (28.654958ms)
+✔ one-command CLI emits one bounded JSON reply and never echoes oversized input (9964.174542ms)
+✔ marked-up MCP tool requires payment, records retail amount, and invokes upstream once (38.204083ms)
+✔ official x402 exact HTTP flow probes without signing and pays only the approved request (27.961542ms)
+✔ official x402 MCP metadata carries payment and merchant receipt (2.193708ms)
+✔ x402 MCP rejects a challenge for a different configured resource before signing (0.523334ms)
+✔ x402 wallet delay crossing expiry cannot send a signed payment (1.064417ms)
+✔ x402 revocation during wallet signing prevents the paid send (1.123542ms)
+✔ official MPP HTTP transport separates prepare and credential creation (2.413458ms)
+✔ official MPP MCP transport handles JSON-RPC payment errors and receipt metadata (0.513666ms)
+✔ MPP revocation during credential creation prevents the paid send (0.425083ms)
+✔ replacement payment challenge is returned as failure without another signature (1.3145ms)
+✔ MPP session payment is unavailable until its funding and settlement path is qualified (0.35625ms)
+✔ x402 cancels the response body when its challenge header is malformed (0.70725ms)
+✔ MPP cancels the response body when challenge preparation fails (0.191417ms)
+✔ x402 cancels the paid response body when its receipt header is malformed (0.947875ms)
+✔ MPP cancels the paid response body when its receipt header is malformed (0.398167ms)
+✔ a changed quote cannot reach the signer (0.553584ms)
+✔ the caller authorization gate runs before credential creation (0.109667ms)
+✔ a permit cannot exceed its authorized amount cap (0.068042ms)
+✔ a permit that expires while authorization waits never reaches the signer (0.064917ms)
+✔ one prepared purchase is submitted at most once, including after a lost response (0.099541ms)
+✔ parallel execution cannot sign twice after asynchronous authorization (0.0785ms)
+✔ retail markup is exact at values beyond safe floating-point integers (0.080584ms)
+✔ official session channel encoding survives a store restart without losing bigint amounts (1.531042ms)
+✔ offline EOA proof verifies the exact message and account only (30.691792ms)
+✔ CLI accepts one bounded proof and emits no proof material (483.48325ms)
+ℹ tests 55
+ℹ suites 0
+ℹ pass 55
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 26545.000875
+
+> @hearth/payment-adapter@0.1.0 typecheck
+> tsc --noEmit
+
+
+End of captured output.

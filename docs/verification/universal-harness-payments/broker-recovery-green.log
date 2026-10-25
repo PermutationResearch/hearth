@@ -1,0 +1,52 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 31.11s
+     Running tests/purchase_broker.rs (/home/cno.guest/hearth-target/release/deps/purchase_broker-8380ef00bb868adf)
+
+running 15 tests
+test configured_mcp_resource_is_a_bounded_uri_separate_from_the_request_endpoint ... ok
+test cancelled_prepare_joins_its_child_and_does_not_probe_the_identity_again ... ok
+test broadcast_approval_accepts_one_wallet_proof_without_reissuing_the_action ... ok
+test direct_purchase_is_approved_reserved_and_dispatched_once_across_retries ... ok
+test failed_helper_submission_is_uncertain_and_cannot_be_replayed ... ok
+test interrupted_claimed_retail_fulfillment_is_not_repeated_after_restart ... ok
+test own_account_csrf_and_arguments_remain_required_after_quote ... ok
+test quote_signing_material_cannot_change_the_configured_amount ... ok
+test settled_payment_does_not_claim_failed_upstream_work_succeeded ... ok
+test retail_payment_and_wholesale_fulfillment_are_distinct_and_replays_are_reads ... ok
+test unlinked_wallet_allows_armed_mpp_accounting_but_denies_new_x402_spending ... ok
+test settled_retail_purchase_resumes_unclaimed_fulfillment_after_request_cancellation_and_restart ... ok
+test unpaid_mcp_discovery_and_challenges_never_reach_wholesale ... ok
+test unsubmitted_cancel_releases_cap_but_armed_wallet_cancel_keeps_exposure ... ok
+test expired_consent_denies_a_new_nonbroadcast_submission ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.80s
+
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/hearth-control)
+error: this `if` statement can be collapsed
+   --> crates/hearth-control/src/commerce/config.rs:139:9
+    |
+139 | /         if let Some(resource) = &self.resource_url {
+140 | |             if resource.is_empty()
+141 | |                 || resource.len() > 2048
+142 | |                 || resource
+...   |
+149 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+    = note: `-D clippy::collapsible-if` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::collapsible_if)]`
+help: collapse nested if block
+    |
+139 ~         if let Some(resource) = &self.resource_url
+140 ~             && (resource.is_empty()
+141 |                 || resource.len() > 2048
+...
+144 |                     .any(|b| b.is_ascii_whitespace() || b.is_ascii_control())
+145 ~                 || url::Url::parse(resource).is_err())
+146 |             {
+147 |                 return Err(Error::Invalid("invalid payment resource URI".into()));
+148 ~             }
+    |
+
+error: could not compile `hearth-control` (lib) due to 1 previous error

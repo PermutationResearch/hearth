@@ -342,3 +342,9 @@ The owner requested implementation on 2026-10-24: “Start implementing the plan
 The deterministic SDK boundary and live payment qualification are tracked separately. Implementation may proceed using local merchants and offline/mock signers behind disabled financial-execution paths; enabling real purchases still requires the supported wallet/signer, durable broker composition, vendor and protocol qualification. This does not treat channel serialization as a paid-session pass or a parsed receipt as verified settlement.
 
 Candidate: `/private/tmp/hearth-universal-implementation`, branch `codex/universal-harness-payments`, based on `9663445`. Existing shared-checkout changes are preserved separately until integration.
+
+## Implementation continuation: broker, foreground signing and paid MCP
+
+The continuation composes the fixed one-command SDK helper over owned stdin/stdout with Rust authority, replacing the proposed private socket server. It adds the configured catalog, durable broker, foreground EOA wallet handoff, receipt/recovery UI, direct vendor purchases and authenticated direct/retail MCP serving for x402 EIP-3009 and MPP Tempo push charge. Both outcome tracks retain independent settlement evidence; paid unclaimed fulfillment resumes without another payment, while claimed vendor calls never replay.
+
+This closes the local foreground composition work, not the full release roadmap. Paid sessions, delegated spending, additional harness qualification, refunds/invoices and live vendor/facilitator/wallet release checks remain open. Current evidence is [continuation.md](../verification/universal-harness-payments/continuation.md).

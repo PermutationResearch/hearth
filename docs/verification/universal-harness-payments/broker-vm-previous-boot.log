@@ -1,0 +1,50 @@
+Oct 25 01:15:15 lima-fcnest systemd[1]: Stopped systemd-sysctl.service - Apply Kernel Variables.
+Oct 25 01:15:15 lima-fcnest systemd[1]: systemd-modules-load.service: Deactivated successfully.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Stopped systemd-modules-load.service - Load Kernel Modules.
+Oct 25 01:15:15 lima-fcnest systemd[1]: systemd-tmpfiles-setup.service: Deactivated successfully.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Stopped systemd-tmpfiles-setup.service - Create Volatile Files and Directories.
+Oct 25 01:15:15 lima-fcnest systemd[1]: finalrd.service: Deactivated successfully.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Stopped finalrd.service - Create final runtime dir for shutdown pivot root.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Stopped target local-fs.target - Local File Systems.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Stopped target snapd.mounts.target - Mounted snaps.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Stopped target snapd.mounts-pre.target - Mounting snaps.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Unmounting boot-efi.mount - /boot/efi...
+Oct 25 01:15:15 lima-fcnest systemd[1]: Unmounting mnt-lima\x2dcidata.mount - /mnt/lima-cidata...
+Oct 25 01:15:15 lima-fcnest systemd[1]: boot-efi.mount: Deactivated successfully.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Unmounted boot-efi.mount - /boot/efi.
+Oct 25 01:15:15 lima-fcnest systemd[1]: mnt-lima\x2dcidata.mount: Deactivated successfully.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Unmounted mnt-lima\x2dcidata.mount - /mnt/lima-cidata.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Unmounting boot.mount - /boot...
+Oct 25 01:15:15 lima-fcnest systemd[1]: systemd-fsck@dev-disk-by\x2dlabel-UEFI.service: Deactivated successfully.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Stopped systemd-fsck@dev-disk-by\x2dlabel-UEFI.service - File System Check on /dev/disk/by-label/UEFI.
+Oct 25 01:15:15 lima-fcnest kernel: EXT4-fs (vda16): unmounting filesystem 8d2af26a-ef09-46e8-993f-096cd830adb0.
+Oct 25 01:15:15 lima-fcnest systemd[1]: boot.mount: Deactivated successfully.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Unmounted boot.mount - /boot.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Reached target umount.target - Unmount All Filesystems.
+Oct 25 01:15:15 lima-fcnest systemd[1]: systemd-fsck@dev-disk-by\x2dlabel-BOOT.service: Deactivated successfully.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Stopped systemd-fsck@dev-disk-by\x2dlabel-BOOT.service - File System Check on /dev/disk/by-label/BOOT.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Removed slice system-systemd\x2dfsck.slice - Slice /system/systemd-fsck.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Stopped target local-fs-pre.target - Preparation for Local File Systems.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Stopping lvm2-monitor.service - Monitoring of LVM2 mirrors, snapshots etc. using dmeventd or progress polling...
+Oct 25 01:15:15 lima-fcnest systemd[1]: Stopping multipathd.service - Device-Mapper Multipath Device Controller...
+Oct 25 01:15:15 lima-fcnest systemd[1]: systemd-tmpfiles-setup-dev.service: Deactivated successfully.
+Oct 25 01:15:15 lima-fcnest multipathd[361]: multipathd: shut down
+Oct 25 01:15:15 lima-fcnest systemd[1]: Stopped systemd-tmpfiles-setup-dev.service - Create Static Device Nodes in /dev.
+Oct 25 01:15:15 lima-fcnest systemd[1]: systemd-tmpfiles-setup-dev-early.service: Deactivated successfully.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Stopped systemd-tmpfiles-setup-dev-early.service - Create Static Device Nodes in /dev gracefully.
+Oct 25 01:15:15 lima-fcnest systemd[1]: multipathd.service: Deactivated successfully.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Stopped multipathd.service - Device-Mapper Multipath Device Controller.
+Oct 25 01:15:15 lima-fcnest systemd[1]: systemd-remount-fs.service: Deactivated successfully.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Stopped systemd-remount-fs.service - Remount Root and Kernel File Systems.
+Oct 25 01:15:15 lima-fcnest systemd[1]: lvm2-monitor.service: Deactivated successfully.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Stopped lvm2-monitor.service - Monitoring of LVM2 mirrors, snapshots etc. using dmeventd or progress polling.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Reached target shutdown.target - System Shutdown.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Reached target final.target - Late Shutdown Services.
+Oct 25 01:15:15 lima-fcnest systemd[1]: systemd-poweroff.service: Deactivated successfully.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Finished systemd-poweroff.service - System Power Off.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Reached target poweroff.target - System Power Off.
+Oct 25 01:15:15 lima-fcnest systemd[1]: Shutting down.
+Oct 25 01:15:15 lima-fcnest systemd-shutdown[1]: Syncing filesystems and block devices.
+Oct 25 01:15:15 lima-fcnest systemd-shutdown[1]: Sending SIGTERM to remaining processes...
+Oct 25 01:15:15 lima-fcnest systemd-journald[313]: Received SIGTERM from PID 1 (systemd-shutdow).
+Oct 25 01:15:15 lima-fcnest systemd-journald[313]: Journal stopped

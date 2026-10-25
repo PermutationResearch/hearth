@@ -1,0 +1,175 @@
+MPP verified settlement retention regression
+
+Scope: independent MPP chain receipt remains authoritative when subsequent vendor I/O fails. No request or payment retry. Ordinary response failures return fulfillment:uncertain and result:null; intentional expiry before paid MCP invocation remains failed. Verification failures before vendor access still reject.
+
+RED, original production code:
+node --test --test-name-pattern='verified MPP settlement survives' tests/helper.test.ts
+Exit 1
+✖ verified MPP settlement survives http_reset with uncertain fulfillment and no retry (48.015416ms)
+✖ verified MPP settlement survives mcp_reset with uncertain fulfillment and no retry (27.145709ms)
+✖ verified MPP settlement survives oversized_body with uncertain fulfillment and no retry (9.299084ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 0
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 35791.299458
+
+✖ failing tests:
+
+test at tests/helper.test.ts:114:3
+✖ verified MPP settlement survives http_reset with uncertain fulfillment and no retry (48.015416ms)
+  AssertionError [ERR_ASSERTION]: Got unwanted rejection: a vendor response failure cannot discard an independently verified transfer
+  Actual message: "fetch failed"
+      at async TestContext.<anonymous> (file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:123:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [TypeError: fetch failed] {
+      [cause]: SocketError: other side closed
+          at Socket.onHttpSocketEnd (node:internal/deps/undici/undici:7878:26)
+          at Socket.emit (node:events:526:24)
+          at endReadableNT (node:internal/streams/readable:1783:12)
+          at process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+    },
+    expected: undefined,
+    operator: 'doesNotReject',
+    diff: 'simple'
+  }
+
+test at tests/helper.test.ts:114:3
+✖ verified MPP settlement survives mcp_reset with uncertain fulfillment and no retry (27.145709ms)
+  AssertionError [ERR_ASSERTION]: Got unwanted rejection: a vendor response failure cannot discard an independently verified transfer
+  Actual message: "fetch failed"
+      at async TestContext.<anonymous> (file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:123:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [TypeError: fetch failed] {
+      [cause]: SocketError: other side closed
+          at Socket.onHttpSocketEnd (node:internal/deps/undici/undici:7878:26)
+          at Socket.emit (node:events:526:24)
+          at endReadableNT (node:internal/streams/readable:1783:12)
+          at process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+    },
+    expected: undefined,
+    operator: 'doesNotReject',
+    diff: 'simple'
+  }
+
+test at tests/helper.test.ts:114:3
+✖ verified MPP settlement survives oversized_body with uncertain fulfillment and no retry (9.299084ms)
+  AssertionError [ERR_ASSERTION]: Got unwanted rejection: a vendor response failure cannot discard an independently verified transfer
+  Actual message: "vendor response exceeds its limit"
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:123:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: Error: vendor response exceeds its limit
+        at body (file:///private/tmp/hearth-universal-implementation/adapters/payments/src/helper-io.ts:46:36)
+        at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+        at async executeMpp (file:///private/tmp/hearth-universal-implementation/adapters/payments/src/helper-mpp.ts:119:14)
+        at async file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:124:22
+        at async waitForActual (node:assert:646:5)
+        at async strict.doesNotReject (node:assert:789:33)
+        at async TestContext.<anonymous> (file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:123:5)
+        at async Test.run (node:internal/test_runner/test:1409:7)
+        at async Test.processPendingSubtests (node:internal/test_runner/test:974:7),
+    expected: undefined,
+    operator: 'doesNotReject',
+    diff: 'simple'
+  }
+
+GREEN, fixed code:
+node --test --test-name-pattern='verified MPP settlement survives|MPP expiry while MCP connects|expired MPP hash from another' tests/helper.test.ts
+Exit 0
+✔ verified MPP settlement survives http_reset with uncertain fulfillment and no retry (62.1735ms)
+✔ verified MPP settlement survives mcp_reset with uncertain fulfillment and no retry (30.188167ms)
+✔ verified MPP settlement survives oversized_body with uncertain fulfillment and no retry (11.962917ms)
+✔ MPP expiry while MCP connects preserves settlement without an expired paid tool call (15.107875ms)
+✔ an expired MPP hash from another challenge is rejected even when wallet and amount match (6.907042ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 36223.730584
+
+TypeScript: npm run typecheck, exit 0.
+
+Full adapter suite after fix:
+npm test
+Exit 0
+✔ foreground prepare returns a durable exact EIP712 handoff without contacting upstream (9.287792ms)
+✔ a signature for another wallet is rejected before facilitator or vendor effects (13.122375ms)
+✔ direct_x402 foreground flow verifies settlement independently and keeps retail fulfillment separate (43.571375ms)
+✔ retail_x402 foreground flow verifies settlement independently and keeps retail fulfillment separate (27.787709ms)
+✔ direct_mpp foreground flow verifies settlement independently and keeps retail fulfillment separate (10.509208ms)
+✔ retail_mpp foreground flow verifies settlement independently and keeps retail fulfillment separate (8.782375ms)
+✔ an official external x402 SDK client may choose its own nonce while preserving frozen terms (11.62375ms)
+✔ official MPP MCP credential objects are verified against the stored retail challenge (7.9305ms)
+✔ an MPP payment broadcast after quote expiry is accounted without an expired paid vendor retry (4.329792ms)
+✔ verified MPP settlement survives http_reset with uncertain fulfillment and no retry (6.246041ms)
+✔ verified MPP settlement survives mcp_reset with uncertain fulfillment and no retry (41.8865ms)
+✔ verified MPP settlement survives oversized_body with uncertain fulfillment and no retry (8.243334ms)
+✔ MPP expiry while MCP connects preserves settlement without an expired paid tool call (12.201792ms)
+✔ direct x402 MCP uses the official connected transport and returns verified data (14.244625ms)
+✔ direct mpp MCP uses the official connected transport and returns verified data (9.870792ms)
+✔ a successful facilitator JSON receipt without the approved chain transfer cannot fulfill retail (10.970125ms)
+✔ a configured MCP resource identifier is distinct from its fetched HTTP endpoint (13.158959ms)
+✔ a direct MCP challenge for a different configured resource cannot reach wallet signing (5.413125ms)
+✔ expiry during asynchronous facilitator verification prevents a new settlement (11.302041ms)
+✔ an expired MPP hash from another challenge is rejected even when wallet and amount match (3.903459ms)
+✔ GET vendor arguments are encoded as query values without replacing fixed operator parameters (10.672584ms)
+✔ pending x402 receipt can confirm without repeating the paid request (6.678833ms)
+✔ pending mpp receipt can confirm without repeating the paid request (4.9145ms)
+✔ one-command CLI emits one bounded JSON reply and never echoes oversized input (34068.442167ms)
+✔ marked-up MCP tool requires payment, records retail amount, and invokes upstream once (20.419041ms)
+✔ official x402 exact HTTP flow probes without signing and pays only the approved request (31.264416ms)
+✔ official x402 MCP metadata carries payment and merchant receipt (2.0165ms)
+✔ x402 MCP rejects a challenge for a different configured resource before signing (0.505792ms)
+✔ x402 wallet delay crossing expiry cannot send a signed payment (1.125917ms)
+✔ x402 revocation during wallet signing prevents the paid send (1.069292ms)
+✔ official MPP HTTP transport separates prepare and credential creation (2.725167ms)
+✔ official MPP MCP transport handles JSON-RPC payment errors and receipt metadata (0.527458ms)
+✔ MPP revocation during credential creation prevents the paid send (0.399834ms)
+✔ replacement payment challenge is returned as failure without another signature (1.055792ms)
+✔ MPP session payment is unavailable until its funding and settlement path is qualified (0.215792ms)
+✔ x402 cancels the response body when its challenge header is malformed (0.587375ms)
+✔ MPP cancels the response body when challenge preparation fails (0.161542ms)
+✔ x402 cancels the paid response body when its receipt header is malformed (0.874917ms)
+✔ MPP cancels the paid response body when its receipt header is malformed (0.764542ms)
+✔ a changed quote cannot reach the signer (0.5975ms)
+✔ the caller authorization gate runs before credential creation (0.128375ms)
+✔ a permit cannot exceed its authorized amount cap (0.069542ms)
+✔ a permit that expires while authorization waits never reaches the signer (0.0725ms)
+✔ one prepared purchase is submitted at most once, including after a lost response (0.17ms)
+✔ parallel execution cannot sign twice after asynchronous authorization (0.128084ms)
+✔ retail markup is exact at values beyond safe floating-point integers (0.110667ms)
+✔ official session channel encoding survives a store restart without losing bigint amounts (0.850167ms)
+✔ offline EOA proof verifies the exact message and account only (23.750209ms)
+✔ CLI accepts one bounded proof and emits no proof material (525.543625ms)
+ℹ tests 49
+ℹ suites 0
+ℹ pass 49
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 61273.806
+
+Isolated guard mutation:
+node tests/helper-mutation-check.ts retain-verified-mpp-settlement
+Exit 0
+CAUGHT retain-verified-mpp-settlement
+
+
+

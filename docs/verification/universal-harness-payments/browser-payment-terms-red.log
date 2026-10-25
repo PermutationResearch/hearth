@@ -1,0 +1,5 @@
+Dark Chrome: desktop-dark/claude-style text contrast expected >=4.5, actual 1.2497836279051977. Exit 1.
+Mobile Chrome: Direct x402 .purchase-total expected visible, actual hidden. DOM contained 10000 atomic units. Exit 1.
+
+The mobile .harness-control-strip .mono selector hid nested prices/addresses. It now targets only the direct workspace-summary child. Payment-dialog background/input tokens now follow its palette.
+The extended Chrome fixture asserts visible money terms and >=4.5 text contrast across both system themes and viewport sizes. No real funds.

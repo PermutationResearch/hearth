@@ -284,7 +284,8 @@ fn admin_control(config: &Config) -> Result<Control<SshHostRpc>> {
     )
     .with_placement(config.placement.clone())
     .with_billing(config.billing.clone())
-    .with_wallet_proof(config.wallet_proof.clone()))
+    .with_wallet_proof(config.wallet_proof.clone())
+    .with_payments(config.payments.clone()))
 }
 
 /// `--flag N` or `--flag none`; absent leaves the current value.
@@ -489,6 +490,9 @@ async fn host_command(config: &Config, words: &[&str], mut args: Vec<String>) ->
 }
 
 async fn serve(config: &Config) -> Result<()> {
+    if let Some(payments) = &config.payments {
+        payments.validate()?;
+    }
     let (public_url, oidc_config) = config.check_serving()?;
     let secret = std::fs::read_to_string(&oidc_config.client_secret_file).map_err(|e| {
         Error::Invalid(format!(
@@ -524,6 +528,7 @@ async fn serve(config: &Config) -> Result<()> {
     .with_guest_route(config.guest_route)
     .with_billing(config.billing.clone())
     .with_wallet_proof(config.wallet_proof.clone())
+    .with_payments(config.payments.clone())
     .with_usage_interval(std::time::Duration::from_secs(
         config.usage_sample_secs.max(5),
     ));
@@ -824,6 +829,11 @@ async fn serve(config: &Config) -> Result<()> {
             Ok(())
         }
     };
+    if let Some(payments) = &config.payments
+        && let Err(error) = payments.shutdown().await
+    {
+        eprintln!("hearth-control: payment helper shutdown: {error}");
+    }
     if let Some(verifier) = &config.wallet_proof
         && let Err(error) = verifier.shutdown().await
     {

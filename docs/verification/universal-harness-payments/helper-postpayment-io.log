@@ -1,0 +1,284 @@
+Post-payment request/body failure settlement retention
+
+Scope: MPP missing/rotated credential references after broadcast preserve the independently verified transfer with failed fulfillment and no vendor invocation. HTTP x402 receipt headers remain collectible when body reading fails, but only successful independent chain transfer and authorization-nonce verification can return a settlement; fulfillment is uncertain and result null. No retry, background scan or extra payment.
+
+RED, before fixes:
+node --test --test-name-pattern='verified MPP settlement survives.*vendor credentials|x402 receipt survives|x402 unreadable body' tests/helper.test.ts
+Exit 1
+✖ verified MPP settlement survives missing vendor credentials without invoking the vendor (38.3445ms)
+✖ verified MPP settlement survives rotated vendor credentials without invoking the vendor (12.258416ms)
+✖ x402 receipt survives oversized body failure only after independent settlement verification (9.026541ms)
+✖ x402 receipt survives reset body failure only after independent settlement verification (27.293625ms)
+✖ x402 unreadable body cannot turn missing_receipt into a verified settlement (6.630291ms)
+✖ x402 unreadable body cannot turn corrupt_chain into a verified settlement (5.646375ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 0
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19181.641208
+
+✖ failing tests:
+
+test at tests/helper.test.ts:114:3
+✖ verified MPP settlement survives missing vendor credentials without invoking the vendor (38.3445ms)
+  AssertionError [ERR_ASSERTION]: Got unwanted rejection: request configuration changes cannot erase verified payment evidence
+  Actual message: "configured vendor credentials unavailable"
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:124:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: Error: configured vendor credentials unavailable
+        at requireThat (file:///private/tmp/hearth-universal-implementation/adapters/payments/src/helper-types.ts:32:109)
+        at credentials (file:///private/tmp/hearth-universal-implementation/adapters/payments/src/helper-io.ts:11:3)
+        at resolved (file:///private/tmp/hearth-universal-implementation/adapters/payments/src/helper-io.ts:27:74)
+        at assertRequest (file:///private/tmp/hearth-universal-implementation/adapters/payments/src/helper-io.ts:30:19)
+        at executeMpp (file:///private/tmp/hearth-universal-implementation/adapters/payments/src/helper-mpp.ts:100:19)
+        at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+        at async file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:125:22
+        at async waitForActual (node:assert:646:5)
+        at async strict.doesNotReject (node:assert:789:33)
+        at async TestContext.<anonymous> (file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:124:5),
+    expected: undefined,
+    operator: 'doesNotReject',
+    diff: 'simple'
+  }
+
+test at tests/helper.test.ts:114:3
+✖ verified MPP settlement survives rotated vendor credentials without invoking the vendor (12.258416ms)
+  AssertionError [ERR_ASSERTION]: Got unwanted rejection: request configuration changes cannot erase verified payment evidence
+  Actual message: "configured vendor request changed"
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:124:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: Error: configured vendor request changed
+        at requireThat (file:///private/tmp/hearth-universal-implementation/adapters/payments/src/helper-types.ts:32:109)
+        at assertRequest (file:///private/tmp/hearth-universal-implementation/adapters/payments/src/helper-io.ts:31:3)
+        at executeMpp (file:///private/tmp/hearth-universal-implementation/adapters/payments/src/helper-mpp.ts:100:19)
+        at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+        at async file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:125:22
+        at async waitForActual (node:assert:646:5)
+        at async strict.doesNotReject (node:assert:789:33)
+        at async TestContext.<anonymous> (file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:124:5)
+        at async Test.run (node:internal/test_runner/test:1409:7)
+        at async Test.processPendingSubtests (node:internal/test_runner/test:974:7),
+    expected: undefined,
+    operator: 'doesNotReject',
+    diff: 'simple'
+  }
+
+test at tests/helper.test.ts:137:3
+✖ x402 receipt survives oversized body failure only after independent settlement verification (9.026541ms)
+  AssertionError [ERR_ASSERTION]: Got unwanted rejection: an unreadable body cannot discard the received settlement hash
+  Actual message: "vendor response exceeds its limit"
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:143:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: Error: vendor response exceeds its limit
+        at body (file:///private/tmp/hearth-universal-implementation/adapters/payments/src/helper-io.ts:46:36)
+        at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+        at async executeX402 (file:///private/tmp/hearth-universal-implementation/adapters/payments/src/helper-x402.ts:135:16)
+        at async file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:144:22
+        at async waitForActual (node:assert:646:5)
+        at async strict.doesNotReject (node:assert:789:33)
+        at async TestContext.<anonymous> (file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:143:5)
+        at async Test.run (node:internal/test_runner/test:1409:7)
+        at async Test.processPendingSubtests (node:internal/test_runner/test:974:7),
+    expected: undefined,
+    operator: 'doesNotReject',
+    diff: 'simple'
+  }
+
+test at tests/helper.test.ts:137:3
+✖ x402 receipt survives reset body failure only after independent settlement verification (27.293625ms)
+  AssertionError [ERR_ASSERTION]: Got unwanted rejection: an unreadable body cannot discard the received settlement hash
+  Actual message: "terminated"
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:143:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: TypeError: terminated
+        at Fetch.onAborted (node:internal/deps/undici/undici:13933:53)
+        at Fetch.emit (node:events:514:28)
+        at Fetch.terminate (node:internal/deps/undici/undici:13063:14)
+        at Object.onError (node:internal/deps/undici/undici:14067:38)
+        at Request.onError (node:internal/deps/undici/undici:3150:31)
+        at Object.errorRequest (node:internal/deps/undici/undici:1943:17)
+        at Socket.onHttpSocketClose (node:internal/deps/undici/undici:7905:14)
+        at Socket.emit (node:events:526:24)
+        at TCP.<anonymous> (node:net:362:12) {
+      [cause]: SocketError: other side closed
+          at Socket.onHttpSocketEnd (node:internal/deps/undici/undici:7878:26)
+          at Socket.emit (node:events:526:24)
+          at endReadableNT (node:internal/streams/readable:1783:12)
+          at process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+    },
+    expected: undefined,
+    operator: 'doesNotReject',
+    diff: 'simple'
+  }
+
+test at tests/helper.test.ts:158:3
+✖ x402 unreadable body cannot turn missing_receipt into a verified settlement (6.630291ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /without a verified settlement/. Input:
+  
+  'Error: vendor response exceeds its limit'
+  
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:165:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: Error: vendor response exceeds its limit
+        at body (file:///private/tmp/hearth-universal-implementation/adapters/payments/src/helper-io.ts:46:36)
+        at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+        at async executeX402 (file:///private/tmp/hearth-universal-implementation/adapters/payments/src/helper-x402.ts:135:16)
+        at async waitForActual (node:assert:646:5)
+        at async strict.rejects (node:assert:769:25)
+        at async TestContext.<anonymous> (file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:165:5)
+        at async Test.run (node:internal/test_runner/test:1409:7)
+        at async Test.processPendingSubtests (node:internal/test_runner/test:974:7),
+    expected: /without a verified settlement/,
+    operator: 'rejects',
+    diff: 'simple'
+  }
+
+test at tests/helper.test.ts:158:3
+✖ x402 unreadable body cannot turn corrupt_chain into a verified settlement (5.646375ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /chain settlement does not match/. Input:
+  
+  'Error: vendor response exceeds its limit'
+  
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:165:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: Error: vendor response exceeds its limit
+        at body (file:///private/tmp/hearth-universal-implementation/adapters/payments/src/helper-io.ts:46:36)
+        at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+        at async executeX402 (file:///private/tmp/hearth-universal-implementation/adapters/payments/src/helper-x402.ts:135:16)
+        at async waitForActual (node:assert:646:5)
+        at async strict.rejects (node:assert:769:25)
+        at async TestContext.<anonymous> (file:///private/tmp/hearth-universal-implementation/adapters/payments/tests/helper.test.ts:165:5)
+        at async Test.run (node:internal/test_runner/test:1409:7)
+        at async Test.processPendingSubtests (node:internal/test_runner/test:974:7),
+    expected: /chain settlement does not match/,
+    operator: 'rejects',
+    diff: 'simple'
+  }
+
+GREEN, after fixes:
+node --test --test-name-pattern='verified MPP settlement survives|x402 receipt survives|x402 unreadable body|MPP expiry while MCP connects|expired MPP hash from another' tests/helper.test.ts
+Exit 0
+✔ verified MPP settlement survives missing vendor credentials without invoking the vendor (37.232333ms)
+✔ verified MPP settlement survives rotated vendor credentials without invoking the vendor (9.51875ms)
+✔ x402 receipt survives oversized body failure only after independent settlement verification (10.081333ms)
+✔ x402 receipt survives reset body failure only after independent settlement verification (28.024333ms)
+✔ x402 unreadable body cannot turn missing_receipt into a verified settlement (5.79825ms)
+✔ x402 unreadable body cannot turn corrupt_chain into a verified settlement (5.54375ms)
+✔ verified MPP settlement survives http_reset with uncertain fulfillment and no retry (3.939ms)
+✔ verified MPP settlement survives mcp_reset with uncertain fulfillment and no retry (19.077667ms)
+✔ verified MPP settlement survives oversized_body with uncertain fulfillment and no retry (7.767167ms)
+✔ MPP expiry while MCP connects preserves settlement without an expired paid tool call (11.94ms)
+✔ an expired MPP hash from another challenge is rejected even when wallet and amount match (6.803458ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21840.967209
+
+TypeScript: npm run typecheck, exit 0.
+
+Full adapter suite after fixes:
+npm test
+Exit 0
+✔ foreground prepare returns a durable exact EIP712 handoff without contacting upstream (7.957791ms)
+✔ a signature for another wallet is rejected before facilitator or vendor effects (9.670667ms)
+✔ direct_x402 foreground flow verifies settlement independently and keeps retail fulfillment separate (39.832083ms)
+✔ retail_x402 foreground flow verifies settlement independently and keeps retail fulfillment separate (21.411542ms)
+✔ direct_mpp foreground flow verifies settlement independently and keeps retail fulfillment separate (8.435ms)
+✔ retail_mpp foreground flow verifies settlement independently and keeps retail fulfillment separate (5.086917ms)
+✔ an official external x402 SDK client may choose its own nonce while preserving frozen terms (8.430875ms)
+✔ official MPP MCP credential objects are verified against the stored retail challenge (3.816083ms)
+✔ an MPP payment broadcast after quote expiry is accounted without an expired paid vendor retry (3.201708ms)
+✔ verified MPP settlement survives missing vendor credentials without invoking the vendor (4.775583ms)
+✔ verified MPP settlement survives rotated vendor credentials without invoking the vendor (4.078667ms)
+✔ x402 receipt survives oversized body failure only after independent settlement verification (6.865584ms)
+✔ x402 receipt survives reset body failure only after independent settlement verification (28.118375ms)
+✔ x402 unreadable body cannot turn missing_receipt into a verified settlement (5.647208ms)
+✔ x402 unreadable body cannot turn corrupt_chain into a verified settlement (6.285ms)
+✔ verified MPP settlement survives http_reset with uncertain fulfillment and no retry (4.564791ms)
+✔ verified MPP settlement survives mcp_reset with uncertain fulfillment and no retry (19.258083ms)
+✔ verified MPP settlement survives oversized_body with uncertain fulfillment and no retry (5.629625ms)
+✔ MPP expiry while MCP connects preserves settlement without an expired paid tool call (8.406667ms)
+✔ direct x402 MCP uses the official connected transport and returns verified data (10.066666ms)
+✔ direct mpp MCP uses the official connected transport and returns verified data (12.144917ms)
+✔ a successful facilitator JSON receipt without the approved chain transfer cannot fulfill retail (7.676667ms)
+✔ a configured MCP resource identifier is distinct from its fetched HTTP endpoint (9.555875ms)
+✔ a direct MCP challenge for a different configured resource cannot reach wallet signing (2.999208ms)
+✔ expiry during asynchronous facilitator verification prevents a new settlement (4.911375ms)
+✔ an expired MPP hash from another challenge is rejected even when wallet and amount match (3.032959ms)
+✔ GET vendor arguments are encoded as query values without replacing fixed operator parameters (8.123125ms)
+✔ pending x402 receipt can confirm without repeating the paid request (5.296667ms)
+✔ pending mpp receipt can confirm without repeating the paid request (3.816458ms)
+✔ one-command CLI emits one bounded JSON reply and never echoes oversized input (5415.629875ms)
+✔ marked-up MCP tool requires payment, records retail amount, and invokes upstream once (18.244125ms)
+✔ official x402 exact HTTP flow probes without signing and pays only the approved request (27.864875ms)
+✔ official x402 MCP metadata carries payment and merchant receipt (2.249125ms)
+✔ x402 MCP rejects a challenge for a different configured resource before signing (0.549417ms)
+✔ x402 wallet delay crossing expiry cannot send a signed payment (1.067042ms)
+✔ x402 revocation during wallet signing prevents the paid send (1.576791ms)
+✔ official MPP HTTP transport separates prepare and credential creation (5.141833ms)
+✔ official MPP MCP transport handles JSON-RPC payment errors and receipt metadata (0.919375ms)
+✔ MPP revocation during credential creation prevents the paid send (0.4865ms)
+✔ replacement payment challenge is returned as failure without another signature (1.298583ms)
+✔ MPP session payment is unavailable until its funding and settlement path is qualified (0.35875ms)
+✔ x402 cancels the response body when its challenge header is malformed (0.808959ms)
+✔ MPP cancels the response body when challenge preparation fails (0.199833ms)
+✔ x402 cancels the paid response body when its receipt header is malformed (1.684958ms)
+✔ MPP cancels the paid response body when its receipt header is malformed (0.544ms)
+✔ a changed quote cannot reach the signer (0.572333ms)
+✔ the caller authorization gate runs before credential creation (0.12175ms)
+✔ a permit cannot exceed its authorized amount cap (0.070542ms)
+✔ a permit that expires while authorization waits never reaches the signer (0.069208ms)
+✔ one prepared purchase is submitted at most once, including after a lost response (0.092208ms)
+✔ parallel execution cannot sign twice after asynchronous authorization (0.092167ms)
+✔ retail markup is exact at values beyond safe floating-point integers (0.087791ms)
+✔ official session channel encoding survives a store restart without losing bigint amounts (0.705291ms)
+✔ offline EOA proof verifies the exact message and account only (19.28975ms)
+✔ CLI accepts one bounded proof and emits no proof material (452.445125ms)
+ℹ tests 55
+ℹ suites 0
+ℹ pass 55
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 22530.909625
+
+Isolated guard mutations:
+node tests/helper-mutation-check.ts retain-mpp-request-resolution-settlement retain-x402-body-settlement
+Exit 0
+CAUGHT retain-mpp-request-resolution-settlement
+CAUGHT retain-x402-body-settlement
+
+
+

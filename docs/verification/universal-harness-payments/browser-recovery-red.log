@@ -1,0 +1,8 @@
+Command: node web/console/e2e/purchase-ui-fixture.mjs
+Target: prior production UI bundle, before public MPP hash recovery was added.
+Scope: local fixture transfer, proof submission deliberately dropped before broker receipt, page reload.
+Expected regression reproduced:
+locator.click: Timeout 30000ms exceeded.
+waiting for getByRole('dialog', { name: 'Payments', exact: true }).getByRole('button', { name: 'Recover payment', exact: true })
+Exit status: 1
+An earlier attempt asserted reload persistence of existing unsent text. That assumption was incorrect: drafts are memory-only. The unrelated assertion was removed before this focused recovery red proof.

@@ -1,0 +1,17 @@
+
+> @hearth/payment-adapter@0.1.0 test:handoff-mutations
+> node tests/helper-mutation-check.ts
+
+CAUGHT linked-wallet-proof
+CAUGHT independent-chain-evidence
+CAUGHT expiry-before-settlement
+CAUGHT expired-transfer-memo-binding
+CAUGHT bounded-cli-input
+CAUGHT get-query-input
+CAUGHT wait-existing-transaction
+CAUGHT mpp-expiry-after-connect
+CAUGHT retain-verified-mpp-settlement
+CAUGHT retain-mpp-request-resolution-settlement
+CAUGHT retain-x402-body-settlement
+
+End of captured output.

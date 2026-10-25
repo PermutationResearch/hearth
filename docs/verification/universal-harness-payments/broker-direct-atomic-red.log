@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-universal-candidate-01a17010/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 32.94s
+     Running tests/purchase_broker.rs (/home/cno.guest/hearth-target/release/deps/purchase_broker-8380ef00bb868adf)
+
+running 1 test
+test direct_receipt_and_known_result_become_visible_in_the_same_commit ... FAILED
+
+failures:
+
+---- direct_receipt_and_known_result_become_visible_in_the_same_commit stdout ----
+
+thread 'direct_receipt_and_known_result_become_visible_in_the_same_commit' (2977) panicked at crates/hearth-control/tests/purchase_broker.rs:812:9:
+assertion `left == right` failed: receipt and known outcome must commit together: {"chain_id":84532,"error":"Payment evidence needs reconciliation. Upstream fulfillment was not repeated.","id":"a97d36ff-5086-45aa-b106-bb4c96afac81","mode":"direct","protocol":"x402","quote":{"amount":"10","asset":"0x2222222222222222222222222222222222222222","expiresAt":1792892651,"network":"eip155:84532","offerDigest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","protocol":"x402","recipient":"0x3333333333333333333333333333333333333333","requestDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"receipt":null,"result":null,"retail":null,"service_id":"vendor","service_name":"vendor","signing":null,"state":"uncertain","thread_id":"381305f5-e60c-4a9f-8326-35af25b09e96","wallet_address":"0x1111111111111111111111111111111111111111","wallet_id":"af2ad0fa-310b-49f9-9ba8-c1cdde246580"}
+  left: String("uncertain")
+ right: "completed"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    direct_receipt_and_known_result_become_visible_in_the_same_commit
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.67s
+
+error: test failed, to rerun pass `-p hearth-control --test purchase_broker`
