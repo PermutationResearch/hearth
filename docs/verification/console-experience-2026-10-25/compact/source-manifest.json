@@ -1,0 +1,13 @@
+{
+  "baseline": "55607940852cbecc18031a8531ecd2b333d416b3",
+  "source_files": {
+    "web/console/e2e/console-design-fixture.mjs": "9f13ef465e52b55bf92d315a473daa566b9d56a1404cd0ae4e4774391946a262",
+    "web/console/src/components/ConsolePage.css": "c3b5adc0f2bf64ee2d0882ddd08b228c54f7a5f0e018e529845fd673c49a4cbd",
+    "web/console/src/components/CreateTeam.tsx": "75a3e0832857583ecca7b4cb0be466205cb4480c901cfb50e8ddbacde64d0dd9",
+    "web/console/src/components/TeamSetupNotice.tsx": "8e6eec82a1c9ee8f2a0da7a7938a40a522053aabe25e780df576d55559931376",
+    "web/console/src/pages/Overview.tsx": "dc2ddc535f9f3f8c5a43557dd99c4a984cf690999074b8714e679650d126d0e1",
+    "web/console/src/pages/TeamsPage.tsx": "ca3c57a2b9dda27ab62b94706a8eab8a706988bd793a1c94de27d7dfa124fe1c",
+    "web/console/src/pages/WorkspaceSection.tsx": "f76158a6ffa1b2b3747fb403253ee0a40580c19dd825da5c213af04e4e6a149c",
+    "web/console/tests/workspace-discovery.test.tsx": "ddf53d56c21c02000cd58a21a8ebfe27116fe3d753717607f725286551313315"
+  }
+}

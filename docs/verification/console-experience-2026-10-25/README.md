@@ -1,5 +1,7 @@
 # Hearth console experience
 
+Latest: the owner rejected the oversized prerequisite card from this first pass. The [compact workspace revision](compact/README.md) supersedes that layout; historical screenshots below describe the first iteration.
+
 The owner asked for a coherent product UI inspired by Monocode, Vercel and Robinhood, then identified the missing Machines and other sections. This pass changes console presentation and workspace discovery. It neither installs Monocode nor changes Hearth's server, permissions, schema, dependencies, wallet authority or purchase handlers.
 
 ## Design and behavior

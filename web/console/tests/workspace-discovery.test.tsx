@@ -31,8 +31,8 @@ it("keeps team sections discoverable and explains the missing prerequisite witho
   const { gets } = show("/machines");
   const nav = await screen.findByRole("navigation", { name: "Workspace" });
   for (const name of ["Machines", "Tasks", "Teammates", "Notes", "Skills", "Teams", "Papercuts"]) expect(within(nav).getByRole("link", { name })).toBeTruthy();
-  expect(await screen.findByRole("heading", { name: "Machines need a team" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Go to teams" }).getAttribute("href")).toBe("/teams");
+  expect(await screen.findByRole("table", { name: "Machines" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "View teams" }).getAttribute("href")).toBe("/teams");
   expect(gets.filter(url => url.includes("/api/v1/teams/"))).toEqual([]);
   expect(within(nav).queryByRole("link", { name: "Audit" })).toBeNull();
 });
@@ -58,4 +58,14 @@ it("preserves server refusal and offers no creation authority to ordinary users"
   cleanup(); show("/teams");
   expect(await screen.findByRole("heading", { name: "Teams" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Create team" })).toBeNull();
+});
+it("shows the teammate workspace and offers setup in place instead of a gate page", async () => {
+  const { posts } = show("/teammates", true);
+  expect(await screen.findByRole("table", { name: "Teammates" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Teammates need a team" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Create team" }));
+  expect(screen.getByRole("dialog", { name: "Create a team" })).toBeTruthy();
+  expect(posts).toEqual([]);
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByRole("table", { name: "Teammates" })).toBeTruthy();
 });

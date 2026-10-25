@@ -1,7 +1,8 @@
-import { ArrowUp, ArrowUpRight, Box, Building2, ChevronDown, House, ListChecks, Server, SlidersHorizontal, Users } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Box, ChevronDown, House, ListChecks, Server, SlidersHorizontal, Users } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
+import { TeamSetupNotice } from "../components/TeamSetupNotice";
 import { ConsolePage } from "../components/ConsolePage";
 import { STROKE } from "../components/Glyphs";
 import { ModeControl } from "../components/ModeControl";
@@ -23,8 +24,8 @@ export function Overview() {
   if (teams.length === 0) {
     return (
       <ConsolePage title="Overview" description="A home for your agents and the work ahead." icon={House}>
-        <section className="workspace-welcome"><span className="console-eyebrow"><Building2 size={14} aria-hidden="true" />Your workspace starts here</span><h2>Build a place for your agents to work.</h2><p>Machines, conversations and shared knowledge live in a team. {me.data?.user.instance_admin ? "Create your first team to bring them together." : "Ask a team owner to add you by your account email."}</p><Link className="button" to="/teams">Set up workspace<ArrowUpRight size={14} aria-hidden="true" /></Link></section>
-        <div className="workspace-feature-grid">{[
+        <TeamSetupNotice />
+        <div className="workspace-overview-links">{[
           { name: "Machines", to: "/machines", icon: Server, text: "Persistent environments for your code and agents." },
           { name: "Tasks", to: "/tasks", icon: ListChecks, text: "Follow work from the first idea to the final check." },
           { name: "Teammates", to: "/teammates", icon: Users, text: "Give agents repeatable roles and responsibilities." },

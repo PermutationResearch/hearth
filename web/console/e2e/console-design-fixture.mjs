@@ -30,7 +30,7 @@ const run={id:'r1',profile_id:'p2',profile_name:'Default token rules',state:'run
 const dev={...machine,name:'dev',team_id:'studio',image:'ubuntu',vcpus:4,mem_mib:8192,disk_gib:40,idle_stop_minutes:30,last_stop:'clean',guest_ip:'172.30.0.2',host_id:'h1',host_machine_name:'m1',guest_host_key:null,cloned_from:null};
 const devUsage={machine:dev.id,name:'dev',sampled_at_unix:now,stale:false,running:true,cpu_percent:27,cpu_recent:[12,18,14,32,27],memory_bytes:3.2*2**30,memory_allocated_bytes:8*2**30,disk_bytes:8.7*2**30,disk_provisioned_bytes:40*2**30,host_build:'same'};
 const tasks=['ready','claimed','blocked','done'].map((state,i)=>({id:i+1,machine_id:dev.id,machine:'dev',title:['Build the research index','Review source citations','Publish the report','Connect data sources'][i],detail:'',parent:null,status:state==='done'?'done':'open',state,ready:state==='ready',claimed_by:state==='claimed'?'th1':null,claim_stale:false,open_blockers:state==='blocked'?[2]:[],unblocks:0,note:null,created_at_unix:now-600,closed_at_unix:state==='done'?now-60:null}));
-const extraScenes={'overview-empty':['/','Overview'],'machines-setup':['/machines','Machines'],'teams-empty':['/teams','Teams'],'overview-populated':['/','Overview'],'machines-populated':['/machines/studio','Machines'],'tasks-populated':['/tasks/studio','Tasks'],'teams-populated':['/teams','Teams']};
+const extraScenes={'overview-empty':['/','Overview'],'machines-setup':['/machines','Machines'],'teammates-setup':['/teammates','Teammates'],'teams-empty':['/teams','Teams'],'overview-populated':['/','Overview'],'machines-populated':['/machines/studio','Machines'],'tasks-populated':['/tasks/studio','Tasks'],'teams-populated':['/teams','Teams']};
 let browser;const results=[];
 try{
   server.listen(port,'127.0.0.1');await once(server,'listening');
@@ -56,7 +56,8 @@ try{
         await page.goto(extra?`${origin}${extra[0]}`:`${origin}/${isRedaction?'redaction':'usage'}`);
         await expect(page.getByRole('heading',{name:extra?extra[1]:isRedaction?'Redaction':'Usage',exact:true})).toBeVisible();
         if(extra){
-          if(scene==='machines-setup')await expect(page.getByRole('heading',{name:'Machines need a team'})).toBeVisible();
+          if(scene==='machines-setup')await expect(page.getByRole('table',{name:'Machines',exact:true})).toBeVisible();
+          if(scene==='teammates-setup')await expect(page.getByRole('table',{name:'Teammates',exact:true})).toBeVisible();
           if(scene==='machines-populated')await expect(page.getByRole('list',{name:'Machines',exact:true})).toBeVisible();
           if(scene==='tasks-populated'){
             await expect(page.getByRole('button',{name:'#1 Build the research index',exact:true})).toBeVisible();
