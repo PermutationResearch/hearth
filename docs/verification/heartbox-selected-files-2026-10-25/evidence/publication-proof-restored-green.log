@@ -1,0 +1,75 @@
+COMMAND: cargo test -p hearth-control --test heartbox_review --offline --locked -j 1 publication_cases:: -- --test-threads=1 --nocapture
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 54.78s
+     Running tests/heartbox_review.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_review-24cbaa6d816eeef6)
+
+running 9 tests
+test publication_cases::an_old_effect_cannot_execute_after_another_instance_claims_observation ... ok
+test publication_cases::canonical_revocation_cancels_and_joins_the_owned_remote_execution ... ok
+test publication_cases::canonical_staging_refuses_bytes_that_differ_from_the_approved_review ... fixture canonical execution Some(1): review bytes differ from Git proposal
+
+ok
+test publication_cases::configured_verification_rejection_never_changes_the_canonical_checkout ... fixture canonical execution Some(52): hint: Using 'master' as the name for the initial branch. This default branch name
+hint: is subject to change. To configure the initial branch name to use in all
+hint: of your new repositories, which will suppress this warning, call:
+hint: 
+hint: 	git config --global init.defaultBranch <name>
+hint: 
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint: 
+hint: 	git branch -m <name>
+
+ok
+test publication_cases::known_dirty_checkout_refusal_preserves_edits_and_is_terminal_conflict ... fixture canonical execution Some(63): hint: Using 'master' as the name for the initial branch. This default branch name
+hint: is subject to change. To configure the initial branch name to use in all
+hint: of your new repositories, which will suppress this warning, call:
+hint: 
+hint: 	git config --global init.defaultBranch <name>
+hint: 
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint: 
+hint: 	git branch -m <name>
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: is subject to change. To configure the initial branch name to use in all
+hint: of your new repositories, which will suppress this warning, call:
+hint: 
+hint: 	git config --global init.defaultBranch <name>
+hint: 
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint: 
+hint: 	git branch -m <name>
+
+ok
+test publication_cases::lost_publication_reply_is_reconciled_without_verification_or_publication_replay ... ok
+test publication_cases::overlapping_canonical_edits_produce_a_visible_conflict_without_overwriting_them ... fixture canonical execution Some(1): hint: Using 'master' as the name for the initial branch. This default branch name
+hint: is subject to change. To configure the initial branch name to use in all
+hint: of your new repositories, which will suppress this warning, call:
+hint: 
+hint: 	git config --global init.defaultBranch <name>
+hint: 
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint: 
+hint: 	git branch -m <name>
+/var/folders/bc/_hmrgqjs4xdbn66pr415v39c0000gn/T/tmp.cn1GL46oJp/received.bundle is okay
+
+ok
+test publication_cases::selected_import_and_current_policy_undo_preserve_later_unrelated_history ... ok
+test publication_cases::verification_that_edits_the_candidate_cannot_publish_even_when_it_exits_zero ... fixture canonical execution Some(1): hint: Using 'master' as the name for the initial branch. This default branch name
+hint: is subject to change. To configure the initial branch name to use in all
+hint: of your new repositories, which will suppress this warning, call:
+hint: 
+hint: 	git config --global init.defaultBranch <name>
+hint: 
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint: 
+hint: 	git branch -m <name>
+
+ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 17 filtered out; finished in 47.84s
+

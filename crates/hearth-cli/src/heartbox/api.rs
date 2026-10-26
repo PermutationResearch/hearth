@@ -11,12 +11,19 @@ pub const CHUNK_BYTES: u64 = 65_536;
 pub const MAX_FILE_BYTES: usize = 1024 * 1024;
 
 pub async fn call(name: &str, args: &Value) -> Result<Value> {
+    if let Some(result) = super::exports::call(name, args).await? {
+        return Ok(result);
+    }
     let local = if name == "heartbox_create" && args.get("repo").is_some() {
         Some(local_seed(args).await?)
     } else {
         None
     };
-    let (method, path, body) = request(name, local.as_ref().unwrap_or(args))?;
+    remote(name, local.as_ref().unwrap_or(args)).await
+}
+
+pub(super) async fn remote(name: &str, args: &Value) -> Result<Value> {
+    let (method, path, body) = request(name, args)?;
     Session::load()?.request(method, &path, body).await
 }
 
@@ -71,6 +78,9 @@ fn request(name: &str, args: &Value) -> Result<(Method, String, Option<Value>)> 
             "/api/v1/heartboxes".into(),
             Some(json!({"id":id,"team":team,"seed_head":head,"bundle_base64":encoded})),
         ));
+    }
+    if let Some(request) = super::review_api::request(name, args)? {
+        return Ok(request);
     }
     let session = id(args, "session_id")?;
     let base = format!("/api/v1/heartboxes/{session}");
@@ -224,7 +234,7 @@ pub fn number(args: &Value, key: &str, default: u64, min: u64, max: u64) -> Resu
     }
     Ok(value)
 }
-fn fields(args: &Value, allowed: &[&str]) -> Result<()> {
+pub(super) fn fields(args: &Value, allowed: &[&str]) -> Result<()> {
     for key in args
         .as_object()
         .ok_or("arguments must be an object")?

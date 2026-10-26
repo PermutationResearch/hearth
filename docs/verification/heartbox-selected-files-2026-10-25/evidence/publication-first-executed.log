@@ -1,0 +1,40 @@
+
+running 8 tests
+test an_old_effect_cannot_execute_after_another_instance_claims_observation ... 
+thread 'an_old_effect_cannot_execute_after_another_instance_claims_observation' (11225649) panicked at crates/hearth-control/tests/heartbox_publication.rs:348:14:
+called `Result::unwrap()` on an `Err` value: Elapsed(())
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test canonical_revocation_cancels_and_joins_the_owned_remote_execution ... ok
+test canonical_staging_refuses_bytes_that_differ_from_the_approved_review ... ok
+test configured_verification_rejection_never_changes_the_canonical_checkout ... 
+thread 'configured_verification_rejection_never_changes_the_canonical_checkout' (11227349) panicked at crates/hearth-control/tests/heartbox_publication.rs:67:9:
+assertion `left == right` failed: Some("conflict: proposal inspection failed (status Some(64)); inspect retained evidence")
+  left: "conflict"
+ right: "rejected"
+FAILED
+test known_dirty_checkout_refusal_preserves_edits_and_is_terminal_conflict ... ok
+test lost_publication_reply_is_reconciled_without_verification_or_publication_replay ... 
+thread 'lost_publication_reply_is_reconciled_without_verification_or_publication_replay' (11228548) panicked at crates/hearth-control/tests/heartbox_publication.rs:198:9:
+assertion `left == right` failed: Some("conflict: proposal inspection failed (status Some(64)); inspect retained evidence")
+  left: "conflict"
+ right: "uncertain"
+FAILED
+test overlapping_canonical_edits_produce_a_visible_conflict_without_overwriting_them ... ok
+test selected_import_and_current_policy_undo_preserve_later_unrelated_history ... 
+thread 'selected_import_and_current_policy_undo_preserve_later_unrelated_history' (11229780) panicked at crates/hearth-control/tests/heartbox_publication.rs:27:9:
+assertion `left == right` failed: Some("conflict: proposal inspection failed (status Some(64)); inspect retained evidence")
+  left: "conflict"
+ right: "published"
+FAILED
+
+failures:
+
+failures:
+    an_old_effect_cannot_execute_after_another_instance_claims_observation
+    configured_verification_rejection_never_changes_the_canonical_checkout
+    lost_publication_reply_is_reconciled_without_verification_or_publication_replay
+    selected_import_and_current_policy_undo_preserve_later_unrelated_history
+
+test result: FAILED. 4 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.90s
+

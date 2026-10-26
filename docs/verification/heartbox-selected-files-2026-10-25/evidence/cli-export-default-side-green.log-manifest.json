@@ -1,0 +1,20 @@
+{
+  "command": [
+    "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+    "test",
+    "-p",
+    "hearth-cli",
+    "--test",
+    "heartbox",
+    "--test",
+    "heartbox_phase2",
+    "--offline",
+    "--locked",
+    "-j1"
+  ],
+  "exit_code": 0,
+  "elapsed_secs": 9.888,
+  "disk_free_bytes": 1591279616,
+  "reserve_aborted": false,
+  "log": "/private/tmp/heartbox-phase2-design/cli-export-default-side-green.log"
+}

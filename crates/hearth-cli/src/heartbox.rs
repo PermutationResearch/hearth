@@ -2,7 +2,12 @@
 mod api;
 mod artifact;
 mod bundle;
+mod export_journal;
+mod exports;
 mod mcp;
+mod review_api;
+mod review_cli;
+mod review_tools;
 
 use crate::{Result, done, positional, print_json, take_flag, take_num, take_switch};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -18,6 +23,9 @@ pub async fn run(mut args: Vec<String>) -> Result<()> {
     if command == "mcp" {
         done(&args)?;
         return mcp::serve().await;
+    }
+    if review_cli::handles(&command) {
+        return review_cli::run(&command, args).await;
     }
     let argv = if command == "exec" {
         let index = args

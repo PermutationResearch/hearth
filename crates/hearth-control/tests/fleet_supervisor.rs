@@ -449,7 +449,7 @@ async fn successful_publication_is_not_reclassified_by_a_renewal_race() {
 
 fn receipt_for(a: &Attempt) -> (Proposal, ArtifactReceipt) {
     let proposal = Proposal {
-        task: a.task,
+        task: Some(a.task),
         attempt: a.id,
         epoch: a.epoch,
         base: "a".repeat(40),

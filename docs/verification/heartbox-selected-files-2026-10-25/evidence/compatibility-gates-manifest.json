@@ -1,0 +1,126 @@
+{
+  "targets": [
+    {
+      "target": "fleet_integration",
+      "exit": 0,
+      "log": "/private/tmp/heartbox-phase2-design/baseline-fleet_integration.log",
+      "summaries": [
+        [
+          "26",
+          "0",
+          "0"
+        ]
+      ],
+      "executable_sha256": "8c5152b1c11a7f1dc76053ebbdfd8a85535ae0829cc14d5b0837fcc91bdb12a2",
+      "fixture_path_compatibility": true
+    },
+    {
+      "target": "heartbox_native",
+      "exit": 0,
+      "log": "/private/tmp/heartbox-phase2-design/baseline-heartbox_native.log",
+      "summaries": [
+        [
+          "17",
+          "0",
+          "0"
+        ]
+      ],
+      "executable_sha256": "4aeddc36b77865f9826db509a1246bb6523a2a143f19ddaa7d93a576d6e3e348",
+      "fixture_path_compatibility": false
+    },
+    {
+      "target": "heartbox_runtime",
+      "exit": 0,
+      "log": "/private/tmp/heartbox-phase2-design/baseline-heartbox_runtime.log",
+      "summaries": [
+        [
+          "20",
+          "0",
+          "0"
+        ]
+      ],
+      "executable_sha256": "7cab6a95eb00447ebd80056fed002c121c7bd74c1ab18ff396b1cb5b72bf751b",
+      "fixture_path_compatibility": false
+    },
+    {
+      "target": "heartbox_store",
+      "exit": 0,
+      "log": "/private/tmp/heartbox-phase2-design/baseline-heartbox_store.log",
+      "summaries": [
+        [
+          "12",
+          "0",
+          "0"
+        ]
+      ],
+      "executable_sha256": "06f244524972812556addd57aa9a5e96c7bb45689e49b6dcc3c9d3d8fc9133de",
+      "fixture_path_compatibility": false
+    },
+    {
+      "target": "heartbox_sessions_migration",
+      "exit": 0,
+      "log": "/private/tmp/heartbox-phase2-design/baseline-heartbox_sessions_migration.log",
+      "summaries": [
+        [
+          "2",
+          "0",
+          "0"
+        ]
+      ],
+      "executable_sha256": "00bef98d5da1cd9926f283ccb63b4a5acfef46709487464e8f97168909f90a63",
+      "fixture_path_compatibility": false
+    }
+  ],
+  "reclaimed": [
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/fleet_integration-af162a5c90262524",
+      "bytes": 4447936,
+      "sha256": "8c5152b1c11a7f1dc76053ebbdfd8a85535ae0829cc14d5b0837fcc91bdb12a2"
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/fleet_integration-af162a5c90262524.d",
+      "bytes": 490,
+      "sha256": "d0c1739c806907a90935863993dc535594abc743779224d8283c64f50e162f6c"
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_native-925b259a7330c3d4",
+      "bytes": 90999504,
+      "sha256": "4aeddc36b77865f9826db509a1246bb6523a2a143f19ddaa7d93a576d6e3e348"
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_native-925b259a7330c3d4.d",
+      "bytes": 1320,
+      "sha256": "ef534441d017116c1b54c928141f224e7c65a3cda3e24156a3728ab673fc6f88"
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73",
+      "bytes": 94411184,
+      "sha256": "7cab6a95eb00447ebd80056fed002c121c7bd74c1ab18ff396b1cb5b72bf751b"
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73.d",
+      "bytes": 1880,
+      "sha256": "8308d24fae57efc0cf9ac46068a0c84c90529634550aee2e23801943f46e665a"
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_store-a71bc5d6cbf28527",
+      "bytes": 9780512,
+      "sha256": "06f244524972812556addd57aa9a5e96c7bb45689e49b6dcc3c9d3d8fc9133de"
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_store-a71bc5d6cbf28527.d",
+      "bytes": 1315,
+      "sha256": "19367c20dda11c249a8e80a9d2d3ec44a0c3b2830513b540ae68db487102ccca"
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_sessions_migration-05d909d43287d9d6",
+      "bytes": 8150928,
+      "sha256": "00bef98d5da1cd9926f283ccb63b4a5acfef46709487464e8f97168909f90a63"
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_sessions_migration-05d909d43287d9d6.d",
+      "bytes": 1380,
+      "sha256": "ced568422660b2f49a19f6094e4df245b72f88ce6f519ac77b928b9a7ed2e2b7"
+    }
+  ]
+}

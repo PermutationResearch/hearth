@@ -1,0 +1,679 @@
+[
+  {
+    "description": "Create from this MCP process's local repo committed HEAD, or an explicit complete seed_head/bundle_base64 pair. repo is never sent to the server. Supply one stable UUID per request; poll heartbox_status. Uncommitted files/config/hooks are not imported.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "seed_head"
+                ]
+              },
+              {
+                "required": [
+                  "bundle_base64"
+                ]
+              }
+            ]
+          },
+          "required": [
+            "repo"
+          ]
+        },
+        {
+          "not": {
+            "required": [
+              "repo"
+            ]
+          },
+          "required": [
+            "seed_head",
+            "bundle_base64"
+          ]
+        }
+      ],
+      "properties": {
+        "bundle_base64": {
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "seed_head": {
+          "type": "string"
+        },
+        "team": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "team"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_create"
+  },
+  {
+    "description": "Run argv in the disposable workspace. Returns an operation ID promptly. Poll status; an uncertain result must not be replayed with a new ID.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "argv": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "timeout_secs": {
+          "maximum": 3600,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "session_id",
+        "id",
+        "argv"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_exec"
+  },
+  {
+    "description": "Read a relative guest file through a retained asynchronous operation; poll status and output.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "id",
+        "path"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_read_file"
+  },
+  {
+    "description": "Write at most 1 MiB of base64-decoded bytes to a relative guest file only. Returns an operation ID; poll status.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "content_base64": {
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "id",
+        "path",
+        "content_base64"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_write_file"
+  },
+  {
+    "description": "Capture the guest changes through an asynchronous operation. This never applies or publishes changes.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_diff"
+  },
+  {
+    "description": "Persist a bounded archive and manifest outside the disposable guest. Poll status for artifact_id; never assume a queued collection completed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_collect"
+  },
+  {
+    "description": "Inspect an owned session or its retained command; no execution is replayed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "operation_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_status"
+  },
+  {
+    "description": "Persist cancellation for an exact operation. Poll status for observed completion and cleanup.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "operation_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "operation_id"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_cancel"
+  },
+  {
+    "description": "Read one bounded output chunk. Follow next_offset; dropped_bytes reports uncaptured output.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 65536,
+          "maximum": 1048576,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "operation_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "stream": {
+          "default": "stdout",
+          "enum": [
+            "stdout",
+            "stderr"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "operation_id"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_output"
+  },
+  {
+    "description": "Read one base64 retained-archive chunk. Follow next_offset and verify the full SHA256. Does not write local files.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "limit": {
+          "default": 65536,
+          "maximum": 1048576,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "artifact_id"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_artifact"
+  },
+  {
+    "description": "Request exact cleanup after collection. discard_uncollected_changes explicitly authorizes loss of uncollected changes. Poll status; admission is not deletion proof.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "discard_uncollected_changes": {
+          "default": false,
+          "type": "boolean"
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_destroy"
+  },
+  {
+    "description": "Capture 1\u201364 exact selected files against the admitted seed. Returns operation id == review id promptly; poll heartbox_status, then review_status. No paths expand directories or globs.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "paths": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "id",
+        "paths"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_review"
+  },
+  {
+    "description": "Inspect immutable selected-file metadata and bounded text previews. Historical reads remain available after guest deletion.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "review_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "review_id"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_review_status"
+  },
+  {
+    "description": "Read one canonical review package JSON chunk. Follow next_offset and verify sha256. Does not apply files or publish.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 65536,
+          "maximum": 1048576,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "review_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "review_id"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_review_content"
+  },
+  {
+    "description": "Read exact bytes of one selected before/after image. A missing side is absent, not an empty file. Follow chunk offsets and SHA256.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 65536,
+          "maximum": 1048576,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        },
+        "review_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "side": {
+          "enum": [
+            "before",
+            "after"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "review_id",
+        "path",
+        "side"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_review_file"
+  },
+  {
+    "description": "Download a review package, or path plus side, and verify SHA256 before writing a local output on this MCP computer. Local fields never reach HTTP. Stable id; default refuses existing files. replace explicitly saves a durable before-image for undo_export. No repository import occurs.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "path",
+            "side"
+          ]
+        },
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "path"
+                ]
+              },
+              {
+                "required": [
+                  "side"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "output": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "replace": {
+          "default": false,
+          "type": "boolean"
+        },
+        "review_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "side": {
+          "enum": [
+            "before",
+            "after"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "review_id",
+        "id",
+        "output"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_export"
+  },
+  {
+    "description": "Restore a local export's durable before-image, or remove its newly created file. Refuses changed postimages so later edits survive. Uses only the local receipt, without server access.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_undo_export"
+  },
+  {
+    "description": "Verify and publish an immutable review to an operator-configured canonical project. No caller repository path or verification script. Returns accepted publication promptly; poll publication_status.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "review_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "review_id",
+        "id",
+        "project"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_import"
+  },
+  {
+    "description": "Propose a reverse commit for a previously published change, merge on the latest target and rerun configured verification. Preserves unrelated later commits; overlaps can conflict. Returns accepted publication promptly.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "publication_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "publication_id",
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_undo"
+  },
+  {
+    "description": "Read retained publication state, verification evidence and receipt. uncertain is not success and must not be replayed with a new id.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "publication_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "publication_id"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_publication_status"
+  },
+  {
+    "description": "Persist cancellation for the exact publication; poll status for observed completion. A cancellation request cannot unpublish a commit already published.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "publication_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "publication_id"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_publication_cancel"
+  },
+  {
+    "description": "Observe a recorded uncertain publication. Never reruns verification or publication; moved targets can remain uncertain. Poll publication_status.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "publication_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "publication_id"
+      ],
+      "type": "object"
+    },
+    "name": "heartbox_publication_reconcile"
+  }
+]

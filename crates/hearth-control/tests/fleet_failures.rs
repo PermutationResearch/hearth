@@ -232,7 +232,7 @@ impl GitFixture {
         let digest = format!("{:x}", Sha256::digest(std::fs::read(&bundle).unwrap()));
         (
             Proposal {
-                task: 1,
+                task: Some(1),
                 attempt: id,
                 epoch: 1,
                 base: self.base.clone(),
@@ -267,7 +267,7 @@ fn git(repo: &Path, args: &[&str]) -> String {
 }
 fn receipt_for(a: &Attempt) -> (Proposal, ArtifactReceipt) {
     let proposal = Proposal {
-        task: a.task,
+        task: Some(a.task),
         attempt: a.id,
         epoch: a.epoch,
         base: "a".repeat(40),

@@ -71,6 +71,7 @@ impl Fixture {
             region: None,
             max_sessions: 4,
             max_timeout_secs: 60,
+            projects: Vec::new(),
         }
     }
     fn new_session() -> NewSession {

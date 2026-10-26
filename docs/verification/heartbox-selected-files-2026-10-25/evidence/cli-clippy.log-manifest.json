@@ -1,0 +1,25 @@
+{
+  "command": [
+    "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+    "clippy",
+    "-p",
+    "hearth-cli",
+    "--bin",
+    "hearth",
+    "--test",
+    "heartbox",
+    "--test",
+    "heartbox_phase2",
+    "--offline",
+    "--locked",
+    "-j1",
+    "--",
+    "-D",
+    "warnings"
+  ],
+  "exit_code": 101,
+  "elapsed_secs": 1.783,
+  "disk_free_bytes": 1565990912,
+  "reserve_aborted": false,
+  "log": "/private/tmp/heartbox-phase2-design/cli-clippy.log"
+}

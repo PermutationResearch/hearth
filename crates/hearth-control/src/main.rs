@@ -662,6 +662,9 @@ async fn serve(config: &Config) -> Result<()> {
     if let Some(runtime) = app.control.heartboxes() {
         let native: Arc<dyn hearth_control::fleet::heartbox::HeartboxHost> = app.clone();
         runtime.attach(Arc::downgrade(&native))?;
+        let canonical: Arc<dyn hearth_control::heartbox::publication_io::PublicationHost> =
+            app.clone();
+        runtime.publications.attach(Arc::downgrade(&canonical))?;
     }
     let access: Arc<dyn hearth_control::threads::MachineAccess> = app.clone();
     app.threads.attach(Arc::downgrade(&access));

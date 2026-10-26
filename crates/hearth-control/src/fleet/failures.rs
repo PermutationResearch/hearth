@@ -64,7 +64,7 @@ impl FleetStore {
         let proposal = candidate.proposal();
         if proposal.attempt != a.id
             || proposal.epoch != a.epoch
-            || proposal.task != a.task
+            || proposal.task != Some(a.task)
             || proposal.allowed_paths != a.paths
         {
             return Err(Error::Conflict(

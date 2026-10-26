@@ -1,0 +1,551 @@
+{
+  "captured_at_utc": "2026-10-26T01:02:55.750393+00:00",
+  "files": [
+    {
+      "original": "/private/tmp/heartbox-phase2-design/akv-target-cache-reclamation.json",
+      "path": "evidence/akv-target-cache-reclamation-manifest.json",
+      "sha256": "10dab4f06891615b3fae5239f57ee84d017af1dfd7e2dc33b25b75b6a9778596",
+      "bytes": 868
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/baseline-fleet_integration-build-runner.log",
+      "path": "evidence/baseline-fleet_integration-build-runner.log",
+      "sha256": "1a49a8e653676a2be5b67679c4ab888cb7174afef6b2143ad5d195674dd455d5",
+      "bytes": 438
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/baseline-fleet_integration-build.log",
+      "path": "evidence/baseline-fleet_integration-build.log",
+      "sha256": "be7cfc55ce5445eaf664ffe705a71bc95390b7cb07a70a26ad4c85ef57db709c",
+      "bytes": 382
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/baseline-fleet_integration.log",
+      "path": "evidence/baseline-fleet_integration.log",
+      "sha256": "abddcbcab52a61a289b8de7c39ef413347490a85a89d5390cfd62e68874a26a0",
+      "bytes": 14687
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/baseline-heartbox_native-runner.log",
+      "path": "evidence/baseline-heartbox_native-runner.log",
+      "sha256": "4b9f7ade9140cf983e36c077e38791cae30fadd60fd99049c56c6d09505969ae",
+      "bytes": 1925
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/baseline-heartbox_native.log",
+      "path": "evidence/baseline-heartbox_native.log",
+      "sha256": "7135cec02afe6814f94098b97ff1bb5703e5ea494d1cde9199ad3ddeab4bc1f0",
+      "bytes": 1869
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/baseline-heartbox_runtime-runner.log",
+      "path": "evidence/baseline-heartbox_runtime-runner.log",
+      "sha256": "4f80ea07dde32556a971a7d4292d4d969f14fd7eec937f5aee7c737eb5d2afc2",
+      "bytes": 2278
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/baseline-heartbox_runtime.log",
+      "path": "evidence/baseline-heartbox_runtime.log",
+      "sha256": "f6e9acdf58c5a4a87d6a08b202beb1fbf1e9a400023565db4d6d1f03e3c10864",
+      "bytes": 2222
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/baseline-heartbox_sessions_migration-runner.log",
+      "path": "evidence/baseline-heartbox_sessions_migration-runner.log",
+      "sha256": "7778e029e7f01c11542a18ac39a41dd1842977533a1f22d88d70012b5eb11c29",
+      "bytes": 778
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/baseline-heartbox_sessions_migration.log",
+      "path": "evidence/baseline-heartbox_sessions_migration.log",
+      "sha256": "2905f4297ba95f8943ac314f40d0e50f0c5c76271f776d2a4427eba887cf7a01",
+      "bytes": 722
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/baseline-heartbox_store-runner.log",
+      "path": "evidence/baseline-heartbox_store-runner.log",
+      "sha256": "7c2ab81aa88abd31fb98f25fcda2b8113aba77f7d5e4683771699d5c4b244f6b",
+      "bytes": 1560
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/baseline-heartbox_store.log",
+      "path": "evidence/baseline-heartbox_store.log",
+      "sha256": "e23ec02d9e900270ca84ca484b989a33cda31af11abf418f3b184e791fc74538",
+      "bytes": 1504
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/capture-store-first.log",
+      "path": "evidence/capture-store-first.log",
+      "sha256": "5dc19a2b0e5fe3ab398767ad8d958fc91f7e3f7dbdfb8437302aa4e291d78f8c",
+      "bytes": 2336
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/capture-store-second.log",
+      "path": "evidence/capture-store-second.log",
+      "sha256": "9ae868c8260d61d13156779e094fdf358a2b54b3f777287790957175f6007d89",
+      "bytes": 2171
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/capture-store-third.log",
+      "path": "evidence/capture-store-third.log",
+      "sha256": "7d1d0f75b1b6dfee6fdceb0b84d7a5c3ca05dd578628d89f18b73391257e4b6e",
+      "bytes": 1786
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-clippy-final.log",
+      "path": "evidence/cli-clippy-final.log",
+      "sha256": "7970fac3313c4a20feaa6e47f4ee1e3ce5dae894c1535131334fc837347d1a87",
+      "bytes": 152
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-clippy-final.log.json",
+      "path": "evidence/cli-clippy-final.log-manifest.json",
+      "sha256": "b90a5774e2ae14c47bdf29b9564a2043fc0fb5c9050fe057cf13b2e4de5bcbe1",
+      "bytes": 486
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-clippy.log",
+      "path": "evidence/cli-clippy.log",
+      "sha256": "f0baec31078bbcb86f2d7701860cd3c7c96cfc07aaad3b06e8c2510c3edb330e",
+      "bytes": 891
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-clippy.log.json",
+      "path": "evidence/cli-clippy.log-manifest.json",
+      "sha256": "94fdf00bb2d8b49e05f4bc207de6ef40e8f992d3e927347e21b5f24ff1306dc4",
+      "bytes": 482
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-export-default-side-clippy.log",
+      "path": "evidence/cli-export-default-side-clippy.log",
+      "sha256": "85769189feacc1e8ff2f425b9d41a87ad3b187d78a367e93a2a06c19e0234979",
+      "bytes": 152
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-export-default-side-clippy.log.json",
+      "path": "evidence/cli-export-default-side-clippy.log-manifest.json",
+      "sha256": "52c3299aac62885ec5b84eb8f933424f9980b7a73aae5ae827481da3c33bfcf2",
+      "bytes": 500
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-export-default-side-green.log",
+      "path": "evidence/cli-export-default-side-green.log",
+      "sha256": "354d2b6327b4741d1b907234770d10f8d3300f09f7280ed6864a2e7c18fd38ad",
+      "bytes": 5044
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-export-default-side-green.log.json",
+      "path": "evidence/cli-export-default-side-green.log-manifest.json",
+      "sha256": "bfc858e243352c8849b9f89ecdfa1619077b6b64d588eed5a7f79639a2e1540c",
+      "bytes": 434
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-export-default-side-premature-rerun.log",
+      "path": "evidence/cli-export-default-side-premature-rerun.log",
+      "sha256": "5e8335d69a522dfb0d344f104226bd7a649ea4729a1a25fc5b8b7f70e397fc47",
+      "bytes": 5749
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-export-default-side-premature-rerun.log.json",
+      "path": "evidence/cli-export-default-side-premature-rerun.log-manifest.json",
+      "sha256": "2ee8eb4732f083993c4353da56cb3f9bcb0e69c7c7891c75383392f1fc6a88bd",
+      "bytes": 789
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-export-default-side-proof.json",
+      "path": "evidence/cli-export-default-side-proof-manifest.json",
+      "sha256": "34a1021495009334178bf94cb7047cbe70ad078376cf515bc9674bc46f368bb3",
+      "bytes": 3274
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-export-default-side-red.log",
+      "path": "evidence/cli-export-default-side-red.log",
+      "sha256": "f72130a8ee578d169e668e976f98f5f7f984d734a4feb0cdf7f53aedcfe5be9d",
+      "bytes": 3112
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-export-default-side-red.log.json",
+      "path": "evidence/cli-export-default-side-red.log-manifest.json",
+      "sha256": "357093bf27f35207c572b29e52030cc8e9c591c8ac9a42cdc3e9ef0409739033",
+      "bytes": 509
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-final-help.log",
+      "path": "evidence/cli-final-help.log",
+      "sha256": "e3090553f11bc9436450f4ebec18a63d292742c2937174176bad0c36adb02e60",
+      "bytes": 10911
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-mcp-tools-before-default-side.json",
+      "path": "evidence/cli-mcp-tools-before-default-side-manifest.json",
+      "sha256": "8c85390bea65b37955eedf2e5007bbf9c81b38532ec76e5513040129f0fb7ffc",
+      "bytes": 16566
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-mcp-tools.json",
+      "path": "evidence/cli-mcp-tools-manifest.json",
+      "sha256": "6239939b9096ad9e43f97ec5917a96a13522f7a67f116ba66eb5024812000dee",
+      "bytes": 16602
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-papercuts.md",
+      "path": "evidence/cli-papercuts.md",
+      "sha256": "9898df687f0671813589f96cba2a6664ac407d7d8c86e8565c57792315110360",
+      "bytes": 1166
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-tests.log",
+      "path": "evidence/cli-tests.log",
+      "sha256": "5f17d875ae67558c7b1225c5e2adaa738358baa7ff449a2f45d52a1e513fdd68",
+      "bytes": 5042
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-tests.log.json",
+      "path": "evidence/cli-tests.log-manifest.json",
+      "sha256": "2b78a25fdf4751b1ee1b0c5e0adfde45feb75ca7f24810c2dfb8c7f14cbc41f6",
+      "bytes": 415
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-undo-guard-green.log",
+      "path": "evidence/cli-undo-guard-green.log",
+      "sha256": "e78853110fa42f47d4c7496f8ba18be55dc2d6feae20489f01fab9d3478da154",
+      "bytes": 2312
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-undo-guard-green.log.json",
+      "path": "evidence/cli-undo-guard-green.log-manifest.json",
+      "sha256": "5f649dfc4a89887cf7f1c66359eaaa4c96807095f40900be9caaf999c4a7b2f0",
+      "bytes": 498
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-undo-guard-proof.json",
+      "path": "evidence/cli-undo-guard-proof-manifest.json",
+      "sha256": "237b010aeb141b4baa65c5d6700fdbb79a96291ce22e5fad436f37ec47ef687d",
+      "bytes": 345
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-undo-guard-red.log",
+      "path": "evidence/cli-undo-guard-red.log",
+      "sha256": "e3e8e10764cd444d5b2574a07b641d185fb9155d5839cd526d2b5dad046bf06d",
+      "bytes": 2856
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-undo-guard-red.log.json",
+      "path": "evidence/cli-undo-guard-red.log-manifest.json",
+      "sha256": "ca78d125b6a6f810ae887d6ebaf70f99848c4a6549ec7dca8732e42e723c8f05",
+      "bytes": 498
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-undo-guard.patch",
+      "path": "evidence/cli-undo-guard.patch",
+      "sha256": "c5d1f1f1307deac9d165413cebd1cd9e4e0650dd53be9322beba8c69ab86e469",
+      "bytes": 642
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-verification-before-default-side.json",
+      "path": "evidence/cli-verification-before-default-side-manifest.json",
+      "sha256": "a020a7c215ab7b9430697d7ed0c509adccd67e7f238de7a76d5c22d648f45e25",
+      "bytes": 7325
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/cli-verification.json",
+      "path": "evidence/cli-verification-manifest.json",
+      "sha256": "fcd55946a7e908cd4d8b8ea7a96f1766eaee7ff1356e0675b0cca7103094b737",
+      "bytes": 14261
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/collect-delivery.py",
+      "path": "evidence/collect-delivery.py",
+      "sha256": "2e40429952709ba12e305292db3e6c2e761ca3c73e4ddf0194025c3084604ead",
+      "bytes": 2367
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/commit-hooks.log",
+      "path": "evidence/commit-hooks.log",
+      "sha256": "5eb40ad316b0b8df5e732bfe203f3e638965f2dd266a61b5ef5bc6fd4d61ec3b",
+      "bytes": 1020
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/compatibility-gates-manifest.json",
+      "path": "evidence/compatibility-gates-manifest.json",
+      "sha256": "10f6b3bf17a8bb4ca2eb100be3affa59f89485b000f56d0a80391a32450eae63",
+      "bytes": 4153
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/contract.md",
+      "path": "evidence/contract.md",
+      "sha256": "6070bea6f09c1a76ced59f7ddd7b1fdbf67a3882fc75e28b317c7cfefc5d2bdc",
+      "bytes": 7474
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/control-build-final.log",
+      "path": "evidence/control-build-final.log",
+      "sha256": "fc2be9672f4e6cc497878f2063267c404d4c1fe746665b5e117d62bae5421fc7",
+      "bytes": 245
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/control-check-first.log",
+      "path": "evidence/control-check-first.log",
+      "sha256": "ac294e4a4e0b1f8a4c065bb4846d5503200cd1aee78efe6872b09e686a9660de",
+      "bytes": 605
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/control-clippy-final.log",
+      "path": "evidence/control-clippy-final.log",
+      "sha256": "fc4683d7554d13c18632668b0e4385e7c669979266dc9b40bda83aa3abb327a3",
+      "bytes": 6674
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/control-clippy-first.log",
+      "path": "evidence/control-clippy-first.log",
+      "sha256": "11ce1a22ceefed32d5659d7afd32910cdf048cc0b3e6a27a9d3d5dcc4afa2ffd",
+      "bytes": 10033
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/control-help-final.log",
+      "path": "evidence/control-help-final.log",
+      "sha256": "b0f1eb55394dd268139b5dcc2c4d88613e7fbea612ee56ed4d2cbbb35b4a6d47",
+      "bytes": 3213
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/final-rust-source-review-before-lint.json",
+      "path": "evidence/final-rust-source-review-before-lint-manifest.json",
+      "sha256": "8fc5ff5a5c2509aa3e6af7b8627315d268ef9cb88a29d80b9fac7c669f179ab1",
+      "bytes": 3453
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/final-rust-source-review.json",
+      "path": "evidence/final-rust-source-review-manifest.json",
+      "sha256": "ea7f9000e07157d4f3ef3067b86ff3f175a7c94261af0864365ef7d7726cad02",
+      "bytes": 4298
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/final-store-source-review-before-final-clippy-confirmation.json",
+      "path": "evidence/final-store-source-review-before-final-clippy-confirmation-manifest.json",
+      "sha256": "535a02031dc1f8d5d14ce8fc28fb8958326ab8bdad2589d5964330ca14944885",
+      "bytes": 6739
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/final-store-source-review.json",
+      "path": "evidence/final-store-source-review-manifest.json",
+      "sha256": "ece1b593c5e3282a102df90370163a127672628fcba87b6070adc92f3a755d49",
+      "bytes": 7718
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/macos-bundle-fd-probe.json",
+      "path": "evidence/macos-bundle-fd-probe-manifest.json",
+      "sha256": "fd14ce4cbbaafbc9fcb1c4fd694fd5cd1792f98d2c9af8cebb733dcf22df5c3b",
+      "bytes": 498
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/macos-du-precondition.json",
+      "path": "evidence/macos-du-precondition-manifest.json",
+      "sha256": "446d50ef3095d8018421be0ea0d71412f543aca072e94ebeda68fd45d0f6d5b6",
+      "bytes": 308
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/papercuts.md",
+      "path": "evidence/papercuts.md",
+      "sha256": "b5c707a139757e677b4f8fa95069b4558c992998c9ffbe575a86e211cd7ecb32",
+      "bytes": 325
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/parent-red-squigglies.log",
+      "path": "evidence/parent-red-squigglies.log",
+      "sha256": "5540bc5ab7ff32c69a6474e2c98e9c49795db2c4ebc9c3993f4f6c36f25d902c",
+      "bytes": 27
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/parent-shared-tree-doctor.log",
+      "path": "evidence/parent-shared-tree-doctor.log",
+      "sha256": "a731e05e407a0bc7bbb87095803edf8a52b33dcde0c1a74409cfd84d5289228a",
+      "bytes": 40
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/portable-bin/bash",
+      "path": "evidence/portable-bin/bash",
+      "sha256": "72170b7c36017d55d611215992a7708271e9cbdca15d3df4dc136d89b1fde9b9",
+      "bytes": 126
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/portable-bin/du",
+      "path": "evidence/portable-bin/du",
+      "sha256": "2a2ced6e2140a470072b2638895b07e71809cddb9f5ff6db4fa6c21352f5fc4b",
+      "bytes": 440
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/portable-bin/flock",
+      "path": "evidence/portable-bin/flock",
+      "sha256": "c4bf6b04ea5ed4d623af25de43bbdb462b6a017ec07b1756110a99ee3f51647e",
+      "bytes": 329
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/portable-bin/git",
+      "path": "evidence/portable-bin/git",
+      "sha256": "26329eb20924f4be5f624cbe914d063bb565019581885c626a36bd66267bc75e",
+      "bytes": 256
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/portable-bin/setsid",
+      "path": "evidence/portable-bin/setsid",
+      "sha256": "53181d1b60a14f45a38e406cc3fae5feeb4eb04af2c5a5df1a633491c4716593",
+      "bytes": 127
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/portable-bin/sync",
+      "path": "evidence/portable-bin/sync",
+      "sha256": "75047db32485da3d180e19c3f80dfce91c1813958e3de861b0516c94bc0e91bb",
+      "bytes": 168
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/portable-fixture-manifest.json",
+      "path": "evidence/portable-fixture-manifest.json",
+      "sha256": "76e528c0f74627cbf32fed9e08936bc2b9ea6441283bb4b39d56d21c05a7862b",
+      "bytes": 1047
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/preconsolidation-heartbox_publication.rs",
+      "path": "evidence/preconsolidation-heartbox_publication.rs",
+      "sha256": "226adf93e99c12f832fad59b004f50de09138b874781b55d744de7cb63238612",
+      "bytes": 15516
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/preconsolidation-heartbox_review_store.rs",
+      "path": "evidence/preconsolidation-heartbox_review_store.rs",
+      "sha256": "621240d10df5b50d9dfa067c59cf4c6dda3fca7acb6f953865fd57cb67e6a2a8",
+      "bytes": 16085
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/private-pg-stop.log",
+      "path": "evidence/private-pg-stop.log",
+      "sha256": "62d019ffc3ee018aac321741dc5ab4ebff49625cf316333931a54f88f8f846ff",
+      "bytes": 82
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/prove-publication-regressions.py",
+      "path": "evidence/prove-publication-regressions.py",
+      "sha256": "46601066115d1aa842e5ac5e2e3a00b0e9e315b17e0e8fc77317e7f8c5f00c7c",
+      "bytes": 3224
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/prove_undo_guard.py",
+      "path": "evidence/prove_undo_guard.py",
+      "sha256": "f473e609727b781e35fc1de4bc711a0662a862bb730bde0f41ab71d4e9edab9e",
+      "bytes": 1753
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/publication-first-executed.log",
+      "path": "evidence/publication-first-executed.log",
+      "sha256": "ddd8eee37181e9ca76ec874a461a831dc0e86dd547a05e4550517e88306833eb",
+      "bytes": 2428
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/publication-first.log",
+      "path": "evidence/publication-first.log",
+      "sha256": "b861a35abe4512d7cbcd7a457c77ba4b45c8323e345e4f55cbd7109fb1186eb0",
+      "bytes": 2098
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/publication-proof-red.log",
+      "path": "evidence/publication-proof-red.log",
+      "sha256": "fee86208229c8b6e079a63a4721d7669ced070f9fd27eefef83e94feb7c7260f",
+      "bytes": 5637
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/publication-proof-restored-green.log",
+      "path": "evidence/publication-proof-restored-green.log",
+      "sha256": "e446e964f71577a742ef278e57429224a7b8eb20d1d81435645ea93a18e15504",
+      "bytes": 4213
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/publication-regression-proof-manifest.json",
+      "path": "evidence/publication-regression-proof-manifest.json",
+      "sha256": "9e4386560ff5683350085c2a549d8f19514cfc33e87ccd17d661a8a554fddf4b",
+      "bytes": 3195
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/reclaimed-phase1-metadata-manifest.json",
+      "path": "evidence/reclaimed-phase1-metadata-manifest.json",
+      "sha256": "3367172c0ba95f8a42503b72335815bbd611eb0172a1060524ecef58e0e162e9",
+      "bytes": 1170
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/reclaimed-phase1-tests-manifest.json",
+      "path": "evidence/reclaimed-phase1-tests-manifest.json",
+      "sha256": "eea54b9c789f0c184d5508141964f8b5dfd155a86b1e3dd86b252cf3ea7a5b14",
+      "bytes": 1115
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/reclaimed-preconsolidation-tests-manifest.json",
+      "path": "evidence/reclaimed-preconsolidation-tests-manifest.json",
+      "sha256": "1fb920b8dea8171837882bfa8a0dbcdedde3b748a6b1a7dc0c2afd25ec5ccd32",
+      "bytes": 1180
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/recovery-fd-green.log",
+      "path": "evidence/recovery-fd-green.log",
+      "sha256": "6c3db38d8e8e2f51b2d509d4d844836de177e39f82c1b0885f0f8e977ffed5de",
+      "bytes": 730
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/run-compatibility-gates.py",
+      "path": "evidence/run-compatibility-gates.py",
+      "sha256": "5bc086eb5f9545dd3e0dc16661e6ebf22ba157f3226196dd38bc6c31f4ef75db",
+      "bytes": 3895
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/run_cli_check.py",
+      "path": "evidence/run_cli_check.py",
+      "sha256": "ebf5c4c1efb4a3bb27b7e2a82b37054b8a20701f6f3530a337521549f0abaa1d",
+      "bytes": 1570
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/scoped-rustfmt-check.log",
+      "path": "evidence/scoped-rustfmt-check.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/selected-full-final.log",
+      "path": "evidence/selected-full-final.log",
+      "sha256": "beeda185a0f2cea14f1c91207b847b49a70ac235c89c7986436801a36bb26dae",
+      "bytes": 5779
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/selected-full-first.log",
+      "path": "evidence/selected-full-first.log",
+      "sha256": "0d7fd212e9ddc53849727bde4457efd05daf439ab9fab17d9f3e7445dd7e12ec",
+      "bytes": 7050
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/store-evidence/check-schema.py",
+      "path": "evidence/store-evidence/check-schema.py",
+      "sha256": "bda5144b6d2698bde3fcb31a8ac0e89cbb84a0a181f90ed84d9e198faa8f84ae",
+      "bytes": 1333
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/store-evidence/schema-check.log",
+      "path": "evidence/store-evidence/schema-check.log",
+      "sha256": "898401afe9a1c56a1bf2abaf1e4431d87d183a526e2f1470852a16cd5b9d025b",
+      "bytes": 7063
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/store-evidence/schema-input.sql",
+      "path": "evidence/store-evidence/schema-input.sql",
+      "sha256": "b2c084a9d4740307ac08b279facf419f9a1a967026281013e50aeab4985c8413",
+      "bytes": 228621
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/store-first-executed.log",
+      "path": "evidence/store-first-executed.log",
+      "sha256": "717fcdfe8480f23970f602cf5051a61939feb7931d55fb93f7fcb120ad49d321",
+      "bytes": 1211
+    },
+    {
+      "original": "/private/tmp/heartbox-phase2-design/validation-manifest.json",
+      "path": "evidence/validation-manifest.json",
+      "sha256": "2ded779f8217efb9b25993234d55adc7e962f1fabc9d4f1945e97c2943f749b5",
+      "bytes": 11321
+    }
+  ]
+}

@@ -19,6 +19,7 @@ mod scripts;
 
 const GIT_TIMEOUT: Duration = Duration::from_secs(120);
 const MAX_OUTPUT: usize = 1_048_576;
+const PUBLICATION_STAGE: &str = "publication (target moved, dirty, or uncertain)";
 
 #[derive(Debug)]
 pub struct CommandResult {
@@ -47,7 +48,8 @@ pub struct IntegrationTarget {
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Proposal {
-    pub task: i64,
+    /// Fleet task identity; standalone review proposals have no task row.
+    pub task: Option<i64>,
     pub attempt: Uuid,
     pub epoch: i64,
     pub base: String,
@@ -57,7 +59,7 @@ pub struct Proposal {
     pub allowed_paths: Vec<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ArtifactReceipt {
     pub attempt: Uuid,
     pub epoch: i64,
@@ -183,6 +185,14 @@ pub struct Publication {
     pub candidate: String,
     pub observed_target: String,
     pub intent_path: String,
+}
+
+/// A joined fixed publication command can prove refusal before its write intent.
+/// Refusal describes this invocation; it does not reconcile an earlier attempt.
+#[derive(Clone, Debug, Serialize)]
+pub enum PublicationOutcome {
+    Published(Publication),
+    Refused { exit_code: i32 },
 }
 
 pub struct Integrator<E> {
@@ -452,6 +462,24 @@ impl<E: IntegrationExecutor> Integrator<E> {
         verified: &VerifiedCandidate,
         current_epoch: i64,
     ) -> Result<Publication> {
+        match self.publish_outcome(verified, current_epoch).await? {
+            PublicationOutcome::Published(publication) => Ok(publication),
+            PublicationOutcome::Refused { exit_code } => Err(Error::Conflict(format!(
+                "{PUBLICATION_STAGE} failed (status {:?}); inspect retained evidence",
+                Some(exit_code)
+            ))),
+        }
+    }
+
+    /// Distinguish fixed pre-intent refusals from potentially ambiguous effects.
+    /// The executor must uphold its joined-completion contract. Only the fixed
+    /// script's exits 60..=68 precede the durable intent; all other failures retain
+    /// the existing error semantics and must not authorize a publication replay.
+    pub async fn publish_outcome(
+        &self,
+        verified: &VerifiedCandidate,
+        current_epoch: i64,
+    ) -> Result<PublicationOutcome> {
         let candidate = &verified.candidate;
         self.check_epoch(&candidate.proposal, current_epoch)?;
         self.check_candidate(candidate)?;
@@ -498,14 +526,21 @@ impl<E: IntegrationExecutor> Integrator<E> {
                 scripts::PUBLISH
             )
         );
-        let out = self
-            .run(
-                &script,
-                GIT_TIMEOUT,
-                "publication (target moved, dirty, or uncertain)",
-            )
-            .await?;
-        self.publication(candidate, &out)
+        let result = self.executor.execute(&script, GIT_TIMEOUT).await?;
+        if result.stdout.len() > MAX_OUTPUT || result.stderr.len() > MAX_OUTPUT {
+            return Err(Error::Host(format!(
+                "{PUBLICATION_STAGE}: output exceeded its bound"
+            )));
+        }
+        if let Some(exit_code @ 60..=68) = result.status {
+            return Ok(PublicationOutcome::Refused { exit_code });
+        }
+        checked(&result, PUBLICATION_STAGE)?;
+        let out = String::from_utf8(result.stdout)
+            .map_err(|_| Error::Host(format!("{PUBLICATION_STAGE}: invalid result encoding")))?;
+        Ok(PublicationOutcome::Published(
+            self.publication(candidate, &out)?,
+        ))
     }
 
     pub async fn reconcile(&self, candidate: &Candidate) -> Result<Publication> {
@@ -668,13 +703,14 @@ fn digest(value: &str) -> Result<()> {
 fn validate_proposal(proposal: &Proposal) -> Result<()> {
     oid(&proposal.base)?;
     oid(&proposal.head)?;
-    if proposal.task <= 0
+    if proposal.task.is_some_and(|task| task <= 0)
         || proposal.epoch <= 0
         || proposal.allowed_paths.is_empty()
         || proposal.allowed_paths.len() > 100
     {
         return Err(Error::Invalid(
-            "proposal needs a task, positive epoch and bounded path scope".into(),
+            "proposal needs a positive task when present, positive epoch and bounded path scope"
+                .into(),
         ));
     }
     super::store::validate_paths(&proposal.allowed_paths)?;

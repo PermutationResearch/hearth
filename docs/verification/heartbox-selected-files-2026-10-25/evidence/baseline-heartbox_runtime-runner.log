@@ -1,0 +1,30 @@
+COMMAND: cargo test -p hearth-control --test heartbox_runtime --offline --locked -j 1 -- --include-ignored --test-threads=1 --nocapture
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 52.68s
+     Running tests/heartbox_runtime.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73)
+
+running 20 tests
+test admitted_command_outlives_the_call_and_preserves_nonzero_binary_output ... ok
+test collection_survives_exact_stop_and_deletion_of_its_disposable_machine ... ok
+test configured_http_deadline_retry_preserves_the_admitted_operation ... ok
+test failed_collection_keeps_its_observed_exit_and_diagnostic_bytes ... ok
+test frontdoors::actual_cli_process_uses_the_real_http_session_and_artifact_lifecycle ... ok
+test frontdoors::actual_mcp_process_uses_the_real_http_session_and_artifact_lifecycle ... ok
+test guest::corrupt_seed_is_refused_before_the_workspace_is_created ... ok
+test guest::guest_file_operations_cannot_reach_git_metadata_through_an_internal_alias ... ok
+test guest::guest_file_operations_refuse_symlink_escape_without_touching_the_target ... ok
+test guest::guest_helpers_ignore_workspace_python_modules_for_read_and_collection ... ok
+test guest::guest_seed_files_diff_and_archive_round_trip_actual_binary_bytes ... ok
+test heartbox_http_refuses_anonymous_foreign_owner_and_cookie_csrf_requests ... ok
+test one_active_operation_cancels_and_joins_without_losing_cleanup_evidence ... ok
+test ordinary_machine_routes_cannot_revive_uncertain_or_destroying_sessions ... ok
+test real_http_front_door_runs_the_standalone_journey_and_preserves_artifacts ... ok
+test reserved_create_intent_can_finish_admission_once_without_replaying_native_create ... ok
+test revocation_stops_current_execution_but_retains_owned_cleanup ... ok
+test shutdown_joins_admitted_work_and_refuses_new_dispatch ... ok
+test supervision::execution_completes_while_supervision_waits_for_its_admission_transaction ... ok
+test transport_timeout_preserves_partial_output_and_requires_diagnostic_cleanup ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.82s
+
+cargo_exit=0; reserve_stop=False; free_bytes=1472819200

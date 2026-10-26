@@ -1,0 +1,102 @@
+{
+  "before_source_sha256": "82c2b7e54a9d453d737847e56daf2a8670b9724f37c411357f6f370093e678a0",
+  "after_source_sha256": "68b2a7ca8740bf697f312560fa7018a9e8ad1d09308ea69eecbc893d939ce3e5",
+  "test": "binary_file_export_checks_bytes_mode_and_undo_removes_only_its_new_file",
+  "red_exit": 101,
+  "red_diagnostic": "file export requires both path and side (before or after)",
+  "green_exit": 0,
+  "mcp_omitted_side_and_side_without_path_covered": true,
+  "schema_default": "after",
+  "schema_accepts_path_without_side": true,
+  "logs": {
+    "cli-export-default-side-red": {
+      "command": [
+        "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+        "test",
+        "-p",
+        "hearth-cli",
+        "--test",
+        "heartbox_phase2",
+        "--offline",
+        "--locked",
+        "-j1",
+        "binary_file_export_checks_bytes_mode_and_undo_removes_only_its_new_file",
+        "--",
+        "--exact"
+      ],
+      "exit_code": 101,
+      "elapsed_secs": 15.465,
+      "disk_free_bytes": 1602195456,
+      "reserve_aborted": false,
+      "log": "/private/tmp/heartbox-phase2-design/cli-export-default-side-red.log"
+    },
+    "cli-export-default-side-premature-rerun": {
+      "command": [
+        "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+        "test",
+        "-p",
+        "hearth-cli",
+        "--test",
+        "heartbox",
+        "--test",
+        "heartbox_phase2",
+        "--offline",
+        "--locked",
+        "-j1"
+      ],
+      "exit_code": 101,
+      "elapsed_secs": 14.45,
+      "disk_free_bytes": 1599078400,
+      "reserve_aborted": false,
+      "log": "/private/tmp/heartbox-phase2-design/cli-export-default-side-premature-rerun.log",
+      "original_log_path_at_run": "/private/tmp/heartbox-phase2-design/cli-export-default-side-green.log",
+      "log_renamed_after_run": true,
+      "log_rename_note": "The failed unchanged-code rerun log was renamed before the green filename was reused. log points to the preserved raw failure; original_log_path_at_run is historical provenance only."
+    },
+    "cli-export-default-side-green": {
+      "command": [
+        "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+        "test",
+        "-p",
+        "hearth-cli",
+        "--test",
+        "heartbox",
+        "--test",
+        "heartbox_phase2",
+        "--offline",
+        "--locked",
+        "-j1"
+      ],
+      "exit_code": 0,
+      "elapsed_secs": 9.888,
+      "disk_free_bytes": 1591279616,
+      "reserve_aborted": false,
+      "log": "/private/tmp/heartbox-phase2-design/cli-export-default-side-green.log"
+    },
+    "cli-export-default-side-clippy": {
+      "command": [
+        "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+        "clippy",
+        "-p",
+        "hearth-cli",
+        "--bin",
+        "hearth",
+        "--test",
+        "heartbox",
+        "--test",
+        "heartbox_phase2",
+        "--offline",
+        "--locked",
+        "-j1",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "elapsed_secs": 3.306,
+      "disk_free_bytes": 1589047296,
+      "reserve_aborted": false,
+      "log": "/private/tmp/heartbox-phase2-design/cli-export-default-side-clippy.log"
+    }
+  }
+}

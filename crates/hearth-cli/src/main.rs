@@ -112,6 +112,14 @@ HEARTBOXES (standalone disposable workspaces; operator-prepared clean images)
   heartbox write <id> <relative-path> --file LOCAL_PATH [--id UUID]
   heartbox diff|collect <id> [--id UUID]
   heartbox artifact <id> <artifact> --output NEW_PATH
+  heartbox review <session> --path FILE [--path FILE] [--id REVIEW]
+  heartbox review <session> --review REVIEW
+  heartbox export <session> <review> --output DEST [--id EXPORT] [--replace]
+                                        --path FILE exports its after-image; --side before selects the seed
+  heartbox undo-export <export>
+  heartbox import <session> <review> --project NAME [--id PUBLICATION]
+  heartbox undo <session> <publication> [--id REVERSE]
+  heartbox publication|cancel-publication|reconcile <session> <publication>
   heartbox destroy <id> [--discard-uncollected-changes]
   heartbox mcp                         compact JSONL stdio tools using this login
                                         effects print IDs before waiting; --wait-secs N

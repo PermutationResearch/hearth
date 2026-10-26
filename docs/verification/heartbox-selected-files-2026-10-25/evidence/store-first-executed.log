@@ -1,0 +1,23 @@
+
+running 7 tests
+test cancelling_unclaimed_publication_releases_repository_without_uncertain_effects ... ok
+test fresh_review_requires_the_active_uncancelled_exact_selection ... ok
+test immutable_review_bytes_and_selected_images_survive_disposal_and_revocation ... ok
+test publication_retries_are_owner_bound_and_a_queued_operation_is_claimed_once ... ok
+test recovered_expired_publication_is_observed_without_replaying_effects ... ok
+test restricted_sql_cannot_rewrite_selected_history_or_publication_binding ... 
+thread 'restricted_sql_cannot_rewrite_selected_history_or_publication_binding' (11165234) panicked at crates/hearth-control/tests/heartbox_review_store.rs:350:13:
+assertion `left == right` failed: database guard for UPDATE heartbox_reviews SET metadata='{}' WHERE id=$1: db error
+  left: Some(SqlState(E42501))
+ right: Some(SqlState(EP0001))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test standalone_and_fleet_publications_share_repository_admission ... ok
+
+failures:
+
+failures:
+    restricted_sql_cannot_rewrite_selected_history_or_publication_binding
+
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.47s
+

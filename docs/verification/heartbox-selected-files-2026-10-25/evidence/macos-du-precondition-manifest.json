@@ -1,0 +1,11 @@
+{
+  "command": [
+    "/usr/bin/du",
+    "-sb",
+    "--",
+    "/private/tmp/heartbox-phase2-design"
+  ],
+  "exit_code": 64,
+  "stdout": "",
+  "stderr": "du: invalid option -- b\nusage: du [-Aclnx] [-H | -L | -P] [-g | -h | -k | -m] [-a | -s | -d depth] [-B blocksize] [-I mask] [-t threshold] [file ...]\n"
+}

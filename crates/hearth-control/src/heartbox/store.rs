@@ -702,7 +702,7 @@ fn chunk(bytes: &[u8], offset: usize, limit: usize) -> Result<(&[u8], usize)> {
     let end = bytes.len().min(offset.saturating_add(limit));
     Ok((&bytes[offset..end], end))
 }
-async fn current(c: &impl GenericClient, s: &Session, epoch: i64) -> Result<()> {
+pub(super) async fn current(c: &impl GenericClient, s: &Session, epoch: i64) -> Result<()> {
     if s.epoch != epoch || !matches!(s.state.as_str(), "creating" | "initializing" | "ready") {
         return Err(Error::Conflict(
             "Heartbox session is no longer current".into(),
@@ -721,7 +721,11 @@ async fn current(c: &impl GenericClient, s: &Session, epoch: i64) -> Result<()> 
     }
     Ok(())
 }
-async fn load_session(c: &impl GenericClient, id: Uuid, lock: bool) -> Result<Option<Session>> {
+pub(super) async fn load_session(
+    c: &impl GenericClient,
+    id: Uuid,
+    lock: bool,
+) -> Result<Option<Session>> {
     let query = if lock {
         "SELECT * FROM heartbox_sessions WHERE id=$1 FOR UPDATE"
     } else {

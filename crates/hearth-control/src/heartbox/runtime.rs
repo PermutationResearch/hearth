@@ -31,6 +31,8 @@ struct Task {
 pub struct Heartboxes {
     pub store: HeartboxStore,
     pub settings: Settings,
+    pub reviews: super::review_store::ReviewStore,
+    pub publications: Arc<super::publisher::Publications>,
     host: OnceLock<Weak<dyn HeartboxHost>>,
     tasks: Mutex<HashMap<Uuid, Task>>,
     stopping: std::sync::atomic::AtomicBool,
@@ -40,7 +42,12 @@ impl Heartboxes {
     pub fn new(pool: deadpool_postgres::Pool, settings: Settings) -> Result<Self> {
         settings.validate()?;
         Ok(Self {
-            store: HeartboxStore::new(pool),
+            store: HeartboxStore::new(pool.clone()),
+            reviews: super::review_store::ReviewStore::new(pool.clone()),
+            publications: Arc::new(super::publisher::Publications::new(
+                pool,
+                settings.projects.clone(),
+            )),
             settings,
             host: OnceLock::new(),
             tasks: Mutex::new(HashMap::new()),
@@ -123,7 +130,7 @@ impl Heartboxes {
         self: &Arc<Self>,
         who: &Principal,
         id: Uuid,
-        request: OperationRequest,
+        mut request: OperationRequest,
     ) -> Result<Command> {
         self.accepting()?;
         self.host()?;
@@ -134,6 +141,11 @@ impl Heartboxes {
             ));
         }
         let session = self.store.get(who, id).await?;
+        if request.kind == CommandKind::Review {
+            let paths: Vec<String> = serde_json::from_value(request.payload["paths"].clone())?;
+            request.payload["paths"] = json!(super::review_types::normalize_paths(paths)?);
+            request.payload["base"] = json!(session.seed_head);
+        }
         // Validate before durable admission, so malformed argv/file requests do not consume work.
         let (argv, _) =
             scripts::arguments(request.kind.as_str(), &request.payload, &session.workdir())?;
@@ -321,6 +333,13 @@ impl Heartboxes {
                     "Heartbox initialization seed does not match admission".into(),
                 ));
             }
+        }
+        if command.kind == CommandKind::Review {
+            checked(output, "selected review")?;
+            let package = super::review_capture::from_capture(session, command, &output.stdout)?;
+            self.reviews
+                .persist(session.id, command.id, &package)
+                .await?;
         }
         if command.kind == CommandKind::Collect {
             checked(output, "collection")?;
@@ -543,6 +562,7 @@ impl Heartboxes {
 
     /// Cancel and join runtime-owned tasks before the application releases authority.
     pub fn request_stop(&self) {
+        self.publications.request_stop();
         self.stopping
             .store(true, std::sync::atomic::Ordering::Release);
         for task in self
@@ -577,6 +597,9 @@ impl Heartboxes {
                     });
                 }
             }
+        }
+        if let Err(error) = self.publications.shutdown().await {
+            join_error.get_or_insert(error);
         }
         match join_error {
             Some(error) => Err(error),

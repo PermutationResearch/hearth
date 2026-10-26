@@ -1,0 +1,8 @@
+{
+  "source": "/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-cli/src/heartbox/export_journal.rs",
+  "restored_sha256": "03d56018d76608a4b12f57abd871a4479edc5b50763641adae12da06672e8d7a",
+  "restored_exact": true,
+  "red_exit": 101,
+  "green_exit": 0,
+  "test": "replace_saves_beforeimage_and_undo_refuses_later_content_or_mode_edits"
+}

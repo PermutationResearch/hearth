@@ -1,0 +1,32 @@
+{
+  "path": "/private/tmp/heartbox-phase2-design/portable-bin",
+  "source": "tests/fixtures/heartbox_review_support.rs",
+  "helpers": [
+    {
+      "name": "du",
+      "sha256": "2a2ced6e2140a470072b2638895b07e71809cddb9f5ff6db4fa6c21352f5fc4b"
+    },
+    {
+      "name": "setsid",
+      "sha256": "53181d1b60a14f45a38e406cc3fae5feeb4eb04af2c5a5df1a633491c4716593"
+    },
+    {
+      "name": "sync",
+      "sha256": "75047db32485da3d180e19c3f80dfce91c1813958e3de861b0516c94bc0e91bb"
+    },
+    {
+      "name": "flock",
+      "sha256": "c4bf6b04ea5ed4d623af25de43bbdb462b6a017ec07b1756110a99ee3f51647e"
+    },
+    {
+      "name": "bash",
+      "sha256": "72170b7c36017d55d611215992a7708271e9cbdca15d3df4dc136d89b1fde9b9"
+    },
+    {
+      "name": "git",
+      "sha256": "26329eb20924f4be5f624cbe914d063bb565019581885c626a36bd66267bc75e"
+    }
+  ],
+  "scope": "fixture-only legacy integration script conformance on macOS; not Linux resource-limit, /proc semantics, native VM or UID isolation qualification",
+  "global_environment_changed": false
+}

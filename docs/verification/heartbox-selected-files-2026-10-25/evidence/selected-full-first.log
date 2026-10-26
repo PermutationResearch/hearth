@@ -1,0 +1,119 @@
+COMMAND: cargo test -p hearth-control --test heartbox_review --offline --locked -j 1 -- --include-ignored --test-threads=1 --nocapture
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 1m 01s
+     Running tests/heartbox_review.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_review-24cbaa6d816eeef6)
+
+running 25 tests
+test capture_refuses_directory_expansion_aliases_and_nonliteral_selections ... ok
+test capture_refuses_gitlinks_and_export_limits_without_partial_packages ... ok
+test exactly_sixty_four_selected_files_preserve_explicit_unchanged_entries ... ok
+test formatter_binary_delete_rename_and_mode_review_use_the_seed_without_mutating_checkout ... ok
+test frontdoors::actual_cli_selected_review_export_local_undo_import_and_verified_reverse ... ok
+test frontdoors::actual_mcp_selected_review_export_local_undo_import_and_verified_reverse ... ok
+test frontdoors::real_http_review_download_verified_import_and_reverse_journey ... ok
+test portable_package_validation_refuses_forged_identity_bytes_and_selection ... ok
+test publication_cases::an_old_effect_cannot_execute_after_another_instance_claims_observation ... ok
+test publication_cases::canonical_revocation_cancels_and_joins_the_owned_remote_execution ... ok
+test publication_cases::canonical_staging_refuses_bytes_that_differ_from_the_approved_review ... fixture canonical execution Some(1): review bytes differ from Git proposal
+
+ok
+test publication_cases::configured_verification_rejection_never_changes_the_canonical_checkout ... fixture canonical execution Some(52): hint: Using 'master' as the name for the initial branch. This default branch name
+hint: is subject to change. To configure the initial branch name to use in all
+hint: of your new repositories, which will suppress this warning, call:
+hint: 
+hint: 	git config --global init.defaultBranch <name>
+hint: 
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint: 
+hint: 	git branch -m <name>
+
+ok
+test publication_cases::known_dirty_checkout_refusal_preserves_edits_and_is_terminal_conflict ... fixture canonical execution Some(63): hint: Using 'master' as the name for the initial branch. This default branch name
+hint: is subject to change. To configure the initial branch name to use in all
+hint: of your new repositories, which will suppress this warning, call:
+hint: 
+hint: 	git config --global init.defaultBranch <name>
+hint: 
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint: 
+hint: 	git branch -m <name>
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: is subject to change. To configure the initial branch name to use in all
+hint: of your new repositories, which will suppress this warning, call:
+hint: 
+hint: 	git config --global init.defaultBranch <name>
+hint: 
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint: 
+hint: 	git branch -m <name>
+
+ok
+test publication_cases::lost_publication_reply_is_reconciled_without_verification_or_publication_replay ... fixture canonical execution Some(1): hint: Using 'master' as the name for the initial branch. This default branch name
+hint: is subject to change. To configure the initial branch name to use in all
+hint: of your new repositories, which will suppress this warning, call:
+hint: 
+hint: 	git config --global init.defaultBranch <name>
+hint: 
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint: 
+hint: 	git branch -m <name>
+Traceback (most recent call last):
+  File "<stdin>", line 100, in <module>
+  File "<stdin>", line 77, in git
+  File "<stdin>", line 13, in require
+ValueError: retained proof failed validation
+
+
+thread 'publication_cases::lost_publication_reply_is_reconciled_without_verification_or_publication_replay' (11261448) panicked at crates/hearth-control/tests/fixtures/heartbox_publication_cases.rs:206:9:
+assertion `left == right` failed: Some("conflict: retained publication observation failed (status Some(1)); inspect retained evidence")
+  left: "uncertain"
+ right: "published"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test publication_cases::overlapping_canonical_edits_produce_a_visible_conflict_without_overwriting_them ... fixture canonical execution Some(1): hint: Using 'master' as the name for the initial branch. This default branch name
+hint: is subject to change. To configure the initial branch name to use in all
+hint: of your new repositories, which will suppress this warning, call:
+hint: 
+hint: 	git config --global init.defaultBranch <name>
+hint: 
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint: 
+hint: 	git branch -m <name>
+/var/folders/bc/_hmrgqjs4xdbn66pr415v39c0000gn/T/tmp.VFnBKNHl1k/received.bundle is okay
+
+ok
+test publication_cases::selected_import_and_current_policy_undo_preserve_later_unrelated_history ... ok
+test publication_cases::verification_that_edits_the_candidate_cannot_publish_even_when_it_exits_zero ... fixture canonical execution Some(1): hint: Using 'master' as the name for the initial branch. This default branch name
+hint: is subject to change. To configure the initial branch name to use in all
+hint: of your new repositories, which will suppress this warning, call:
+hint: 
+hint: 	git config --global init.defaultBranch <name>
+hint: 
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint: 
+hint: 	git branch -m <name>
+
+ok
+test review_metadata_bounds_unicode_diff_and_classifies_exact_binary_images ... ok
+test store_cases::cancelling_unclaimed_publication_releases_repository_without_uncertain_effects ... ok
+test store_cases::fresh_review_requires_the_active_uncancelled_exact_selection ... ok
+test store_cases::immutable_review_bytes_and_selected_images_survive_disposal_and_revocation ... ok
+test store_cases::publication_retries_are_owner_bound_and_a_queued_operation_is_claimed_once ... ok
+test store_cases::recovered_expired_publication_is_observed_without_replaying_effects ... ok
+test store_cases::restricted_sql_cannot_rewrite_selected_history_or_publication_binding ... ok
+test store_cases::standalone_and_fleet_publications_share_repository_admission ... ok
+
+failures:
+
+failures:
+    publication_cases::lost_publication_reply_is_reconciled_without_verification_or_publication_replay
+
+test result: FAILED. 24 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 77.23s
+
+error: test failed, to rerun pass `-p hearth-control --test heartbox_review`

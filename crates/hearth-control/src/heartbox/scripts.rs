@@ -109,6 +109,13 @@ pub fn arguments(kind: &str, payload: &Value, workspace: &str) -> Result<(Vec<St
                 Vec::new(),
             ))
         }
+        "review" => {
+            let base = payload["base"]
+                .as_str()
+                .ok_or_else(|| Error::Invalid("review needs admitted seed".into()))?;
+            let paths: Vec<String> = serde_json::from_value(payload["paths"].clone())?;
+            super::review_capture::arguments(workspace, base, &paths)
+        }
         "collect" => Ok((python(COLLECT, Vec::new()), Vec::new())),
         _ => Err(Error::Invalid("unsupported standalone operation".into())),
     }

@@ -101,7 +101,7 @@ impl Fixture {
         let digest = format!("{:x}", Sha256::digest(std::fs::read(&bundle).unwrap()));
         (
             Proposal {
-                task: 1,
+                task: Some(1),
                 attempt: id,
                 epoch: 1,
                 base: self.base.clone(),

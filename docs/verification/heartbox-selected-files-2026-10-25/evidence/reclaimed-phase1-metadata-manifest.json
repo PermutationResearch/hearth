@@ -1,0 +1,28 @@
+{
+  "reason": "Phase1 hearth-control check metadata superseded by current phase2 source edits; dependency libraries, rlibs, runnable CLI/Control and source preserved",
+  "free_before": 1464045568,
+  "files": [
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/libhearth_control-ba8b36d604cfc73d.rmeta",
+      "bytes": 34833154,
+      "sha256": "17713fc812b8d3847b3b1d592a1f18e8ee4ff7661a8bcc89d2e4c5e1e61bb367"
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/libhearth_control-303a1eff14f69c30.rmeta",
+      "bytes": 36738982,
+      "sha256": "b23be72ecff09439c744b4eff7c1b89b63283e1f9f804ac6109903b763647738"
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/libhearth_control-23247b4e314160a7.rmeta",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/libhearth_control-f0b4edea4705ae33.rmeta",
+      "bytes": 34833180,
+      "sha256": "f69de187819c0e81b7ba35216550f499b2d21860dfef2e5bcbf1a02fee15df1d"
+    }
+  ],
+  "removed_bytes": 106405316,
+  "free_after": 1564241920
+}

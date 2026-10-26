@@ -1,0 +1,12 @@
+#!/usr/bin/env python3
+import os,stat,sys
+assert len(sys.argv)==4 and sys.argv[1:3]==['-sb','--'],sys.argv
+pending=[sys.argv[3]];seen=set();total=0
+while pending:
+ p=pending.pop();s=os.lstat(p);key=(s.st_dev,s.st_ino)
+ if key in seen: continue
+ seen.add(key);total+=s.st_size
+ if total>268435456: break
+ if stat.S_ISDIR(s.st_mode):
+  with os.scandir(p) as entries: pending.extend(e.path for e in entries)
+print(str(total)+'\t'+sys.argv[3])

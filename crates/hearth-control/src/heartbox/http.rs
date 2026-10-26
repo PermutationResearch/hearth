@@ -1,4 +1,6 @@
 //! Authenticated standalone sandbox operations, independent of fleet conversations.
+#[path = "review_http.rs"]
+mod review;
 use super::{CommandKind, Heartboxes, NewSession, OperationRequest, types::MAX_SEED_BYTES};
 use crate::{
     Error,
@@ -22,6 +24,7 @@ type Response = Result<(StatusCode, Json<Value>), ApiError>;
 
 pub fn routes<R: HostRpc + 'static, P: IdentityProvider + 'static>() -> Router<Arc<App<R, P>>> {
     Router::new()
+        .merge(review::routes::<R, P>())
         .route("/api/v1/heartboxes", get(list::<R, P>).post(create::<R, P>))
         .route("/api/v1/heartboxes/{id}", get(status::<R, P>))
         .route("/api/v1/heartboxes/{id}/exec", post(exec::<R, P>))

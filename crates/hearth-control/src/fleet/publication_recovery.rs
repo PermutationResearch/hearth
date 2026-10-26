@@ -34,7 +34,7 @@ impl FleetRuntime {
             Error::Conflict("publication recovery requires the admitted person identity".into())
         })?;
         let proposal = Proposal {
-            task: a.task,
+            task: Some(a.task),
             attempt: a.id,
             epoch: a.epoch,
             base: row.get(5),

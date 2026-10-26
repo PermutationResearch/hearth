@@ -64,7 +64,7 @@ impl<E: IntegrationExecutor> Integrator<E> {
             "intent": intent, "intent_path": intent_path,
         });
         let script = format!(
-            "{}\nREPO={}\nREF={}\n{}\npython3 -I - \"$view\" \"$REPO\" \"$REF\" {} <<'HEARTH_RETAINED_PROOF'\n{}\nHEARTH_RETAINED_PROOF\n",
+            "{}\nREPO={}\nREF={}\n{}\nexec 9>\"$common/hearth-fleet-publication.lock\"\nflock -x -w 30 9\npython3 -I - \"$view\" \"$REPO\" \"$REF\" {} <<'HEARTH_RETAINED_PROOF'\n{}\nHEARTH_RETAINED_PROOF\n",
             scripts::ENVIRONMENT,
             quote(&self.target.repository),
             quote(&self.target.target_ref),

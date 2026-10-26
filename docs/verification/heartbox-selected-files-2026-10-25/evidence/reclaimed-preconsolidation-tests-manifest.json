@@ -1,0 +1,28 @@
+{
+  "reason": "Obsolete pre-consolidation phase2 publication/store targets after consolidated26-case green; current consolidated executable, CLI/Control, source and evidence retained",
+  "free_before": 1519673344,
+  "files": [
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_publication-040268f508b7a9f4",
+      "bytes": 91172400,
+      "sha256": "42069f9cadfa49215f79feecbfdcd2015a499b54230b2cb32896cd1364ce3447"
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_review_store-4eb263342afff836",
+      "bytes": 11272976,
+      "sha256": "2cb42fc9e747050cf2f82cfe40ae96d87aa04ce503e0a3a44e5956a1ba826d7c"
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_publication-040268f508b7a9f4.d",
+      "bytes": 1924,
+      "sha256": "e705c426622512b7606480a0cf005f25094821a0f7730475041ea6b6e0904a90"
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_review_store-4eb263342afff836.d",
+      "bytes": 1721,
+      "sha256": "423edba846524b66faeeebe44972e5ac4f257b504352b2552da3cf66f8c7e0a5"
+    }
+  ],
+  "removed_bytes": 102449021,
+  "free_after": 1622523904
+}

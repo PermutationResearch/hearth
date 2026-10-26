@@ -1,0 +1,2 @@
+- 2026-10-26T00:17:14Z [manual] Phase2 private build process inventory: pgrep cannot get process list in managed sandbox (sysmon service unavailable); used owned Cargo runner/agent slot coordination and joined child receipts, no host-wide process inference.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII

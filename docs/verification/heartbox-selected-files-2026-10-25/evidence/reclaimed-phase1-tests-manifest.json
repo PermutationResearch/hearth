@@ -1,0 +1,28 @@
+{
+  "reason": "Superseded phase1 test executables; source and prior passing receipts retained; runnable CLI/Control preserved",
+  "free_before": 1267175424,
+  "files": [
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_runtime-d8917aa6fada1e73",
+      "bytes": 92659696,
+      "sha256": "78023ad8dd4da5efd6d940252363e47bbb0287a3d30b8ed16636e6eed6fd7191"
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_native-925b259a7330c3d4",
+      "bytes": 89285040,
+      "sha256": "8a4d1844b17f9aef426f6e2db060282fc8d7d91764ab42550f4a516629b2cf71"
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_store-a71bc5d6cbf28527",
+      "bytes": 9693216,
+      "sha256": "656932d5e2a5c456ad9903302a0208a0e74409b90448d2bb1a74c4ee240bf729"
+    },
+    {
+      "path": "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_sessions_migration-05d909d43287d9d6",
+      "bytes": 8134464,
+      "sha256": "4867fae974aad36cd7370227a14b047af34bc72357a6ccdf7be14e708f3dc711"
+    }
+  ],
+  "removed_bytes": 199772416,
+  "free_after": 1464967168
+}

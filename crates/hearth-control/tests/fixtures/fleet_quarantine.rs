@@ -63,7 +63,7 @@ async fn rejected_independent_bundle_never_imports_objects_into_the_canonical_re
     );
     let sha = format!("{:x}", Sha256::digest(std::fs::read(&bundle).unwrap()));
     let proposal = Proposal {
-        task: 1,
+        task: Some(1),
         attempt: Uuid::new_v4(),
         epoch: 1,
         base: fixture.base.clone(),

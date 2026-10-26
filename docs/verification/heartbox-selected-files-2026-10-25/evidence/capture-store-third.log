@@ -1,0 +1,27 @@
+COMMAND: cargo test -p hearth-control --test heartbox_review --test heartbox_review_store --offline --locked -j 1 -- --test-threads=1 --nocapture
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 59.06s
+     Running tests/heartbox_review.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_review-24cbaa6d816eeef6)
+
+running 5 tests
+test capture_refuses_directory_expansion_aliases_and_nonliteral_selections ... ok
+test capture_refuses_gitlinks_and_export_limits_without_partial_packages ... ok
+test formatter_binary_delete_rename_and_mode_review_use_the_seed_without_mutating_checkout ... ok
+test portable_package_validation_refuses_forged_identity_bytes_and_selection ... ok
+test review_metadata_bounds_unicode_diff_and_classifies_exact_binary_images ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.75s
+
+     Running tests/heartbox_review_store.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_review_store-4eb263342afff836)
+
+running 7 tests
+test cancelling_unclaimed_publication_releases_repository_without_uncertain_effects ... ok
+test fresh_review_requires_the_active_uncancelled_exact_selection ... ok
+test immutable_review_bytes_and_selected_images_survive_disposal_and_revocation ... ok
+test publication_retries_are_owner_bound_and_a_queued_operation_is_claimed_once ... ok
+test recovered_expired_publication_is_observed_without_replaying_effects ... ok
+test restricted_sql_cannot_rewrite_selected_history_or_publication_binding ... ok
+test standalone_and_fleet_publications_share_repository_admission ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.11s
+

@@ -1,0 +1,12 @@
+COMMAND: cargo check -p hearth-control --lib --bin hearth-control --offline --locked -j 1
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+warning: unused import: `Value`
+ --> crates/hearth-control/src/heartbox/publisher.rs:7:18
+  |
+7 | use serde_json::{Value,json};
+  |                  ^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `hearth-control` (lib) generated 1 warning (run `cargo fix --lib -p hearth-control` to apply 1 suggestion)
+    Finished `dev` profile [unoptimized] target(s) in 18.64s

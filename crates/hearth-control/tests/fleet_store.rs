@@ -361,7 +361,7 @@ async fn environment_deletion_requires_join_and_durable_receipt() {
 
 fn receipt_for(a: &Attempt) -> (Proposal, ArtifactReceipt) {
     let proposal = Proposal {
-        task: a.task,
+        task: Some(a.task),
         attempt: a.id,
         epoch: a.epoch,
         base: "a".repeat(40),

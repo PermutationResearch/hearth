@@ -24,10 +24,21 @@ pub struct Settings {
     pub max_sessions: u32,
     #[serde(default = "default_timeout")]
     pub max_timeout_secs: u32,
+    #[serde(default)]
+    pub projects: Vec<super::publication_types::Project>,
 }
 impl Settings {
     pub fn validate(&self) -> Result<()> {
         self.native().validate()?;
+        let mut names = std::collections::HashSet::new();
+        for project in &self.projects {
+            project.validate()?;
+            if !names.insert(&project.name) {
+                return Err(Error::Invalid(
+                    "duplicate Heartbox publication project".into(),
+                ));
+            }
+        }
         if !(1..=32).contains(&self.max_sessions) || !(1..=3600).contains(&self.max_timeout_secs) {
             return Err(Error::Invalid(
                 "Heartbox limits require 1..=32 sessions and 1..=3600 seconds".into(),
@@ -102,6 +113,7 @@ pub enum CommandKind {
     Write,
     Diff,
     Collect,
+    Review,
 }
 impl CommandKind {
     pub const fn as_str(self) -> &'static str {
@@ -112,6 +124,7 @@ impl CommandKind {
             Self::Write => "write",
             Self::Diff => "diff",
             Self::Collect => "collect",
+            Self::Review => "review",
         }
     }
     pub const fn changes_generation(self) -> bool {

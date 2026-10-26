@@ -1,0 +1,4 @@
+COMMAND: cargo test -p hearth-control --test fleet_integration --offline --locked -j 1 --no-run
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 42.02s
+  Executable tests/fleet_integration.rs (/private/tmp/hearth-heartbox-target/debug/deps/fleet_integration-af162a5c90262524)

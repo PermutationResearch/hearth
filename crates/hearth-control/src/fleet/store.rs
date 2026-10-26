@@ -356,7 +356,7 @@ impl FleetStore {
         let head = &proposal.head;
         validate_hash(head)?;
         if proposal.allowed_paths != lease.paths
-            || proposal.task != lease.task
+            || proposal.task != Some(lease.task)
             || proposal.attempt != lease.id
             || proposal.epoch != lease.epoch
             || receipt.attempt != lease.id
@@ -418,7 +418,7 @@ impl FleetStore {
             &[&key],
         )
         .await?;
-        let busy:bool=tx.query_one("SELECT EXISTS(SELECT 1 FROM fleet_integrations g JOIN fleet_attempts a ON a.id=g.attempt_id JOIN fleet_items i ON i.id=a.item_id JOIN fleet_runs r ON r.id=i.run_id WHERE r.machine_id=$1 AND r.repo=$2 AND g.state IN ('preparing','verified','uncertain'))", &[&machine,&repo]).await?.get(0);
+        let busy:bool=tx.query_one("SELECT EXISTS(SELECT 1 FROM fleet_integrations g JOIN fleet_attempts a ON a.id=g.attempt_id JOIN fleet_items i ON i.id=a.item_id JOIN fleet_runs r ON r.id=i.run_id WHERE r.machine_id=$1 AND r.repo=$2 AND g.state IN ('preparing','verified','uncertain')) OR EXISTS(SELECT 1 FROM heartbox_publications p WHERE p.machine_id=$1 AND p.repository=$2 AND p.state IN ('queued','preparing','verified','reconciling','uncertain'))", &[&machine,&repo]).await?.get(0);
         if busy {
             return Err(Error::Conflict(
                 "repository already has an integration in progress".into(),

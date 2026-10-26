@@ -377,7 +377,7 @@ fn mcp_compact_handshake_effects_status_and_cancellation_share_authenticated_api
         replies[0]["result"]["serverInfo"]["name"],
         "hearth-heartbox"
     );
-    assert_eq!(replies[1]["result"]["tools"].as_array().unwrap().len(), 11);
+    assert_eq!(replies[1]["result"]["tools"].as_array().unwrap().len(), 22);
     assert_eq!(replies[2]["result"]["structuredContent"]["state"], "queued");
     assert_eq!(
         replies[4]["result"]["isError"], false,

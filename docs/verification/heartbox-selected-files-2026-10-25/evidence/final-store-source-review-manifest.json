@@ -1,0 +1,121 @@
+{
+  "reviewed_at_utc": "2026-10-26T00:35:00.593610+00:00",
+  "checkout": "/Users/cno/hearth-wt/heartbox-standalone",
+  "head": "3d2606e6062cd6a2c74187f1ae04432b6c74874c",
+  "diff_base": "3d2606e6062cd6a2c74187f1ae04432b6c74874c",
+  "working_tree_changes_included": true,
+  "review_kind": "Author source correctness review of persistence/schema scope; complements the separate root runtime/transport source review.",
+  "primary_files": [
+    {
+      "path": "crates/hearth-control/migrations/0062_heartbox_reviews.sql",
+      "sha256": "ce2ae7ffb01b3eaddbdf078b8abf5fcb6451022de1842a9d854ecfed5c38ab67",
+      "bytes": 7376,
+      "lines": 91
+    },
+    {
+      "path": "crates/hearth-control/src/heartbox/review_store.rs",
+      "sha256": "927d327cfcf6d364a6c9ff56aca13bd1bc023600be217c10d345e2307a6c2c29",
+      "bytes": 7899,
+      "lines": 200
+    },
+    {
+      "path": "crates/hearth-control/src/heartbox/publication_store.rs",
+      "sha256": "abb6e0ab8d0e582c4c2fefab7993d05ae4d3af85033eab963903856d85b0f9b0",
+      "bytes": 26922,
+      "lines": 679
+    },
+    {
+      "path": "crates/hearth-control/src/heartbox/publication_types.rs",
+      "sha256": "f8234b4e8dcb35547c844391e04b82d6c28d81b206155b44d8f56bed6107f028",
+      "bytes": 2834,
+      "lines": 86
+    }
+  ],
+  "supporting_files": [
+    {
+      "path": "crates/hearth-control/src/heartbox/store.rs",
+      "sha256": "92c7bb9376ad211d1d8a5113174e62181d8d843357e9e7de24fca767fc8c30ed",
+      "bytes": 34677,
+      "lines": 840
+    },
+    {
+      "path": "crates/hearth-control/src/fleet/store.rs",
+      "sha256": "99604166195121c4247e6084980fd42a55f539eec5d991b99238032f20da0a34",
+      "bytes": 35978,
+      "lines": 899
+    },
+    {
+      "path": "crates/hearth-control/src/db.rs",
+      "sha256": "b8dd9e9a7c7fd968338f0934b8dd8715d0dd1433f0617a7709be30aa0eb628c7",
+      "bytes": 27928,
+      "lines": 839
+    },
+    {
+      "path": "crates/hearth-control/migrations/0061_heartbox_sessions.sql",
+      "sha256": "2a795961f7b57fd1221a2c60e39a01329a5cc5ee9e1781cc11296f30565a3334",
+      "bytes": 8486,
+      "lines": 117
+    }
+  ],
+  "record_proof_rules_reviewed": [
+    "Fresh review persistence validates canonical package bytes/digests and exact session/review identity, seed, generation, active running uncancelled review command and selected paths; requires ready/current team+worker editor access and admitted Unix identity. Existing identical immutable receipts and owner-scoped reads survive guest disposal/revocation.",
+    "Publication admission binds original person/team/login/UID/session epoch, exact request hash, review or published reverse source, and operator project snapshot. Per-ID advisory locks make concurrent exact-ID retries return original records; new operations require current team/person/canonical editor authority and exclude disposable canonical targets.",
+    "New undo operations retain original name/machine/repository/ref/artifact-root identity while capturing current configured verification policy; cached-ID retries retain stored policy.",
+    "Canonical repository admission uses the same machine:repository PostgreSQL advisory key and mutually visible standalone/Fleet busy records, plus a standalone partial unique busy index. No transaction performs host effects.",
+    "Queued claim is single-use. Queued cancellation atomically becomes terminal cancelled. Original cancellation remains sticky; reconciliation has a separate resettable observation cancellation bit. Expiry becomes uncertain and never authorizes replay.",
+    "Completion roles constrain artifact receipt/verification callbacks to preparing, effect completion to queued/preparing/verified, and observation completion to reconciling. Wrong-phase/late callbacks append evidence without replacing records.",
+    "Artifact receipts bind publication ID/epoch, exact durable artifact paths, bounded bytes and SHA-256 fields. Verified records require a prior artifact receipt and the six-field bound sealed-candidate evidence produced by the core runtime.",
+    "Published completion requires artifact/proof/observation records, matching candidate and expected parent, a complete observed Git OID, and actual snake_case published/already_published receipt state. Git ancestry and retained filesystem proof validation remain the core Integrator/executor responsibility, not assertions inferred from JSON alone.",
+    "Schema guards freeze review history, publication person/project binding, nonnull receipts/proof and terminal outcomes; enforce lifecycle transitions and deadline reset only for a newly admitted observer. Append-only events survive terminal completion; machine deletion cannot cascade publication history."
+  ],
+  "remaining_actionable_findings": [],
+  "checks_performed_in_this_followup": [
+    "Read-only current source inspection and SHA-256 receipt generation."
+  ],
+  "checks_not_run_in_this_followup": [
+    "Cargo build/test/clippy",
+    "Migration execution",
+    "Native VM/service calls",
+    "Production source edits"
+  ],
+  "limitations": [
+    "Author source review is not an independent review of this agent's own code; root runtime/admission review and validation evidence are separate.",
+    "Source inspection does not replace restricted-role PostgreSQL tests, mutation proofs, real transport execution, or native VM qualification.",
+    "Root reported a macOS-only /proc/self/fd fixture issue in lost-reply observation; this receipt does not claim that test passed or qualify the pending fixture adapter.",
+    "Hashes identify these bytes only and must be compared after any later source edits."
+  ],
+  "post_review_refactor": {
+    "reason": "Repair five scoped Clippy warnings without suppressions or policy changes.",
+    "changes": [
+      "Private PublicationUpdate payload replaces positional update arguments with identical role/state/receipt/proof/error semantics.",
+      "Three immutable-evidence comparisons use equivalent let chains.",
+      "Public ReviewFileSelection groups the selected path and before/after side; HTTP and public test callers updated to the new signature."
+    ],
+    "verification": "Source semantics rechecked after caller formatting; rustfmt --check passed for both stores, HTTP caller and public test caller. Inspected parent-produced control-clippy-final.log: build finished and neither owned store file appears in warnings. This review agent executed no Cargo/Clippy/tests; validation owns runtime/test evidence.",
+    "completed_at_utc": "2026-10-26T00:35:00.593610+00:00"
+  },
+  "reviewed_callers_after_refactor": [
+    {
+      "path": "crates/hearth-control/src/heartbox/review_http.rs",
+      "sha256": "9d5ec5082a0625311df0275b3f015c111f9530ba25e1f283e9aa34970c6a6753",
+      "bytes": 6548
+    },
+    {
+      "path": "crates/hearth-control/tests/fixtures/heartbox_review_store_cases.rs",
+      "sha256": "b631b473fce0e7531011c41d503ea270db3cf55bc2237020251f863c9601f159",
+      "bytes": 16172
+    }
+  ],
+  "receipt_lineage": {
+    "previous_post_refactor_receipt": {
+      "path": "/private/tmp/heartbox-phase2-design/final-store-source-review-before-final-clippy-confirmation.json",
+      "sha256": "535a02031dc1f8d5d14ce8fc28fb8958326ab8bdad2589d5964330ca14944885"
+    },
+    "original_pre_lint_store_receipt": "Superseded by an earlier requested hash refresh before the preservation instruction; no reconstructed receipt is represented as the original."
+  },
+  "clippy_log_inspected": {
+    "path": "/private/tmp/heartbox-phase2-design/control-clippy-final.log",
+    "sha256": "fc4683d7554d13c18632668b0e4385e7c669979266dc9b40bda83aa3abb327a3",
+    "scope": "No warnings mention publication_store.rs or review_store.rs; unrelated existing warnings remain."
+  }
+}

@@ -3,8 +3,9 @@
 Standalone Heartboxes use the signed-in person's existing Hearth account and
 operator-prepared clean image. They do not require a coordinator thread or fleet.
 The control plane owns provisioning, command execution, cancellation, captured
-output and cleanup after a client disconnects. This phase does not apply changes
-back to a host repository, publish commits, grant network access or expose ports.
+output and cleanup after a client disconnects. Selected reviews can be exported
+locally or verified and published to an operator-configured canonical project. Network access and exposed ports remain
+operator policy.
 
 ## Sign in and create
 
@@ -133,7 +134,9 @@ against the official [Codex](https://developers.openai.com/codex/mcp),
 The advertised tools are `heartbox_create`, `heartbox_exec`,
 `heartbox_read_file`, `heartbox_write_file`, `heartbox_diff`, `heartbox_collect`,
 `heartbox_status`, `heartbox_cancel`, `heartbox_output`, `heartbox_artifact` and
-`heartbox_destroy`. File paths refer to the disposable guest workspace.
+`heartbox_destroy`, plus the selected-review and publication tools below. Guest
+file paths are relative to the disposable workspace; export output paths are
+local to the computer running the MCP process.
 
 Every create/effect tool requires a stable caller-chosen `id`. For creation,
 pass `team` and `repo`, an absolute repository path on the computer running this
@@ -168,3 +171,113 @@ server's operation IDs or imply guest shutdown.
 These examples document configuration and protocol behavior. Local mock tests do
 not qualify a real Codex, Claude Code or Cursor installation, OIDC login, host,
 image or disposable VM journey; record those integration checks separately.
+
+
+## Review selected files
+
+Capture an immutable proposal against the admitted seed, then inspect it by its
+stable review ID. The review command ID equals the review ID:
+
+```bash
+hearth heartbox review SESSION --path src/app.py --path tests/test_app.py --id REVIEW
+hearth heartbox review SESSION --review REVIEW
+```
+
+Select exact normalized file paths, up to 64. Directories, glob patterns,
+symlinks, submodules and `.git` paths are refused. For a rename, select both the
+old path and the new path; deletion is an absent after-image. Each image is at
+most 1 MiB and the complete encoded JSON package is at most 2 MiB. Oversize
+reviews fail explicitly. Review does not advance the workspace generation or
+change its HEAD, index, configuration or unselected files. Before-images come
+from the admitted seed, even if commands moved the guest's HEAD.
+
+Metadata includes before/after hashes, byte lengths and modes, text/binary kind,
+and bounded text previews with explicit truncation. A preview is not the entire
+file. MCP `heartbox_review` requires `{session_id,id,paths}` and returns an
+accepted operation promptly; poll `heartbox_status`, then
+`heartbox_review_status` with `{session_id,review_id}`. For complete bytes use
+`heartbox_review_content` or `heartbox_review_file` with
+`{session_id,review_id,path,side:"before"|"after",offset,limit}`. Follow
+`next_offset` and verify the final SHA256. Historical review reads survive guest
+deletion and do not grant permission to publish.
+
+## Export locally and undo an export
+
+Export the portable `hearth-heartbox-review-v1` JSON package, or one exact selected
+file image. A selected path defaults to its after-image; use `--side before` for
+the seed image. A side without a path is refused. Output directories must already exist:
+
+```bash
+hearth heartbox export SESSION REVIEW --output /new/path/review.json --id EXPORT
+hearth heartbox export SESSION REVIEW --path src/app.py --output /new/path/app.py --id EXPORT_FILE
+hearth heartbox undo-export EXPORT_FILE
+```
+
+Exports verify chunk identity and the final SHA256 before writing. By default an
+existing destination is refused. `--replace` explicitly permits replacing a
+regular local file up to 2 MiB after saving its bytes and mode. Symlink and
+directory outputs are refused. Package outputs are private (0600); individual
+file exports preserve the reviewed executable bit. Export only writes the named
+file; it does not apply a package to a repository or publish a commit.
+
+Before-images and receipts are private, durable files under
+`$XDG_STATE_HOME/hearth/heartbox-exports`, defaulting to
+`~/.local/state/hearth/heartbox-exports`. Keep this directory outside a Git
+checkout and retain it for undo. Receipts can contain the original destination's
+content. Use the same export ID and arguments after an interrupted export; the
+journal recovers completed writes without downloading again. Reusing an ID with
+different arguments is refused. After undo, that same ID remains undone; a new
+export needs a new ID. The output uses an atomic individual-file replacement;
+its receipt records whether export or undo completed.
+
+`undo-export` restores the saved before-image, or removes a file that this export
+created, only while the destination's bytes **and mode** still match the exported
+postimage. A later edit makes undo fail and leaves that edit intact. It uses the
+local receipt and needs no server connection. Retain the printed export ID and
+receipt path when an operation reports an I/O failure.
+
+MCP `heartbox_export` accepts
+`{session_id,review_id,id,output,replace?:false,path?,side?:"after"}`; `path`
+selects one image, defaulting to `after`. Use `side:"before"` for its seed image;
+`side` without `path` is refused. `heartbox_undo_export` accepts `{id}`. These
+local output, replacement and export-ID fields never reach HTTP. They refer to
+the MCP subprocess's computer, which may differ from the editor's computer.
+
+## Verify and publish to a canonical project
+
+An operator must configure a project with its canonical machine, repository,
+target branch and verification command. The signed-in person must still have
+editor/owner access to that canonical machine at execution time:
+
+```bash
+hearth heartbox import SESSION REVIEW --project canonical --id PUBLICATION
+hearth heartbox publication SESSION PUBLICATION
+hearth heartbox cancel-publication SESSION PUBLICATION
+hearth heartbox reconcile SESSION PUBLICATION
+hearth heartbox undo SESSION PUBLICATION --id REVERSE
+```
+
+`import` targets that configured project and runs verification in an isolated
+candidate before publication. It does not accept a local repository path or a
+caller-provided verification command. An unchanged proposal cannot import.
+Publication outcomes and check evidence remain available by ID. The waiting CLI
+returns nonzero for rejected checks, conflicts, cancellation, a definitely
+unpublished result or uncertainty, after printing the retained JSON record.
+A local wait timeout leaves server work owned and does not replay it.
+
+`undo` proposes a reverse commit and runs the same merge, verification and
+publication pipeline against the latest target. It does not reset or rewrite
+the branch. Unrelated later commits survive; overlapping changes may conflict.
+Cancellation is a request: inspect the retained outcome, since a commit already
+published cannot be cancelled retroactively. For an uncertain publication,
+`reconcile` observes recorded evidence; it never reruns checks or publication.
+A moved target can remain uncertain. Keep the original stable IDs.
+
+MCP `heartbox_import` requires `{session_id,review_id,id,project}`;
+`heartbox_undo` requires `{session_id,publication_id,id}`. They return accepted
+records promptly. Poll `heartbox_publication_status` with
+`{session_id,publication_id}`; use the same fields for
+`heartbox_publication_cancel` and `heartbox_publication_reconcile`. An uncertain
+status is evidence to inspect, not success. All new tools use the same login and
+project-local client configuration shown above; no extra credential belongs in
+assistant configuration.

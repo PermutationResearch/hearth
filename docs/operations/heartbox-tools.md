@@ -5,6 +5,9 @@ execute commands, inspect files, collect results and destroy the exact resource
 without creating a fleet or an agent conversation. The REST API, `hearth heartbox`
 CLI and stdio MCP adapter use the same durable sessions and operations.
 
+Selected-file review, local export/undo and canonical verified import/reversal
+are documented in [selected files](heartbox-selected-files.md).
+
 ## Enable on a qualified installation
 
 Deploy matching Control/Host/CLI source and apply the normal owner-role migration
@@ -186,5 +189,6 @@ are project-local and contain no copied credentials. This implementation does no
 modify an assistant's configuration automatically.
 
 Network grants, dev-server ports, warm pools, memory snapshots, credential proxying
-and canonical apply/publish belong to later phases. The current host-enforced
+belong to later phases. Canonical selected-file import/reversal follows the
+separate verified publication contract linked above. The current host-enforced
 restricted network and prepared dependency image are preserved.

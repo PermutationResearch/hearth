@@ -131,17 +131,17 @@ fn error(id: Value, code: i64, message: &str) -> Value {
 fn result(id: Value, value: Value) -> Value {
     json!({"jsonrpc":"2.0","id":id,"result":value})
 }
-fn tool(name: &str, description: &str, properties: Value, required: &[&str]) -> Value {
+pub(super) fn tool(name: &str, description: &str, properties: Value, required: &[&str]) -> Value {
     json!({"name":name,"description":description,"inputSchema":{"type":"object",
         "properties":properties,"required":required,"additionalProperties":false}})
 }
-fn uuid() -> Value {
+pub(super) fn uuid() -> Value {
     json!({"type":"string","format":"uuid"})
 }
-fn string() -> Value {
+pub(super) fn string() -> Value {
     json!({"type":"string"})
 }
-fn chunk(mut properties: Value) -> Value {
+pub(super) fn chunk(mut properties: Value) -> Value {
     properties["offset"] = json!({"type":"integer","minimum":0,"default":0});
     properties["limit"] = json!({"type":"integer","minimum":1,"maximum":1048576,"default":65536});
     properties
@@ -157,7 +157,7 @@ fn tools() -> Vec<Value> {
         {"required":["repo"],"not":{"anyOf":[{"required":["seed_head"]},{"required":["bundle_base64"]}]}},
         {"required":["seed_head","bundle_base64"],"not":{"required":["repo"]}}
     ]);
-    vec![
+    let mut tools = vec![
         create,
         tool(
             "heartbox_exec",
@@ -222,10 +222,18 @@ fn tools() -> Vec<Value> {
             json!({"session_id":uuid(),"discard_uncollected_changes":{"type":"boolean","default":false}}),
             &["session_id"],
         ),
-    ]
+    ];
+    tools.extend(super::review_tools::tools());
+    tools
 }
 
 fn operation_failed(name: &str, value: &Value) -> bool {
+    if matches!(name, "heartbox_import" | "heartbox_undo") {
+        return matches!(
+            value["state"].as_str(),
+            Some("uncertain" | "not_published" | "rejected" | "conflict" | "cancelled")
+        );
+    }
     matches!(
         name,
         "heartbox_create"
@@ -234,6 +242,7 @@ fn operation_failed(name: &str, value: &Value) -> bool {
             | "heartbox_write_file"
             | "heartbox_diff"
             | "heartbox_collect"
+            | "heartbox_review"
     ) && (value["state"] == "uncertain"
         || value["timed_out"] == true
         || value["cancelled"] == true

@@ -1,0 +1,15 @@
+--- /Users/cno/hearth-wt/heartbox-standalone/crates/hearth-cli/src/heartbox/export_journal.rs
++++ /Users/cno/hearth-wt/heartbox-standalone/crates/hearth-cli/src/heartbox/export_journal.rs
+@@ -248,12 +248,6 @@
+         record.state = State::Undone;
+         journal.save(&record)?;
+         return journal.result(&record);
+-    }
+-    if current.as_ref() != Some(&record.after) {
+-        return Err(format!(
+-            "undo-export refused: {} differs from the exported postimage; later edits were preserved",
+-            record.request.output.display()
+-        ));
+     }
+     record.state = State::Undoing;
+     journal.save(&record)?;

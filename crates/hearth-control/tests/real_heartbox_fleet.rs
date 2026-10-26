@@ -799,7 +799,7 @@ async fn qualify(
         assert!(row.get::<_, bool>(5));
         let receipt: Value = row.get::<_, Option<Value>>(2).unwrap();
         let proposal = Proposal {
-            task: row.get(6),
+            task: Some(row.get(6)),
             attempt: resource.attempt,
             epoch: resource.epoch,
             base: row.get::<_, Option<String>>(0).unwrap(),

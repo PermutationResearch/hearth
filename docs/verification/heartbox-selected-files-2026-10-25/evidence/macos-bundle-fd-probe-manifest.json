@@ -1,0 +1,18 @@
+[
+  {
+    "command": "verify",
+    "exit": 0,
+    "offset_before": 0,
+    "offset_after": 63,
+    "stdout": "The bundle contains this ref:\nf19191c425601216799812ab89d7ce4b5c691964 HEAD\nThe bundle records a complete history.\nThe bundle uses this hash algorithm: sha1\n",
+    "stderr": "/dev/fd/3 is okay\n"
+  },
+  {
+    "command": "list-heads",
+    "exit": 0,
+    "offset_before": 0,
+    "offset_after": 63,
+    "stdout": "f19191c425601216799812ab89d7ce4b5c691964 HEAD\n",
+    "stderr": ""
+  }
+]

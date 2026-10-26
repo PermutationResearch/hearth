@@ -1,0 +1,86 @@
+{
+  "reviewed_at_utc": "2026-10-26T00:15:28.263311+00:00",
+  "checkout": "/Users/cno/hearth-wt/heartbox-standalone",
+  "head": "3d2606e6062cd6a2c74187f1ae04432b6c74874c",
+  "diff_base": "3d2606e6062cd6a2c74187f1ae04432b6c74874c",
+  "working_tree_changes_included": true,
+  "files": [
+    {
+      "path": "crates/hearth-control/src/heartbox/review_capture.rs",
+      "sha256": "9b52aab50db19592a8a6b39e1924efa7068d8d27695f2093d2300058a589b90d",
+      "bytes": 8052
+    },
+    {
+      "path": "crates/hearth-control/src/heartbox/review_types.rs",
+      "sha256": "b57b28ac88fcfd32a0007b3c010c0e1890df797af5014e4593261cd8ae07ab04",
+      "bytes": 9809
+    },
+    {
+      "path": "crates/hearth-control/src/heartbox/publication_io.rs",
+      "sha256": "59339c7152369eb9f789158aff499d356a4ab58213eb5900646d22e0cc642126",
+      "bytes": 7614
+    },
+    {
+      "path": "crates/hearth-control/src/heartbox/publisher.rs",
+      "sha256": "485fa4adc6c5eac21939420c2edf3af7b0760d74d5a0c979973f84722ac37612",
+      "bytes": 24200
+    },
+    {
+      "path": "crates/hearth-control/src/heartbox/review_http.rs",
+      "sha256": "9d5ec5082a0625311df0275b3f015c111f9530ba25e1f283e9aa34970c6a6753",
+      "bytes": 6548
+    },
+    {
+      "path": "crates/hearth-control/src/heartbox/runtime.rs",
+      "sha256": "47c56ee5fb427d4cd0d77614b23deb799dde72c8b6290315bffc6343aec66862",
+      "bytes": 22697
+    },
+    {
+      "path": "crates/hearth-control/src/heartbox/mod.rs",
+      "sha256": "aaad8c01c3f2fa406f2425e9970bd59152b9a40235396c9083405e352ca63b52",
+      "bytes": 474
+    },
+    {
+      "path": "crates/hearth-control/src/heartbox/types.rs",
+      "sha256": "ebc207dd6e1d3b7bd92275be90124575ad5bd72b69ca980c7caca937088471d8",
+      "bytes": 5199
+    },
+    {
+      "path": "crates/hearth-control/src/threads/heartbox.rs",
+      "sha256": "c0e50b6a54a32db071792fb19caae3731ccaba95d3af1303a3ce8d87c6930640",
+      "bytes": 11055
+    },
+    {
+      "path": "crates/hearth-control/src/main.rs",
+      "sha256": "7632e3b28a9d2014867f966104828ebefe6c487a4a6f12d6942a59d17cf77a0f",
+      "bytes": 39957
+    },
+    {
+      "path": "crates/hearth-control/src/fleet/integration.rs",
+      "sha256": "5813f03a33f0aa38fb4ffbe64cd2b94a684c2f60b558103877216925885e8635",
+      "bytes": 26358
+    },
+    {
+      "path": "crates/hearth-control/src/fleet/integration_recovery.rs",
+      "sha256": "60d375c9715b419945b35c1fcc8ffec4c976ee1b44da509bda8671c7fc99bd00",
+      "bytes": 9636
+    }
+  ],
+  "scope": "Independent source review of root Phase 2 production paths: selected capture/type integrity, current authority/person-bound transport, import/undo verification/publication, completion-role fences, observation-only reconciliation, task ownership/shutdown, HTTP ownership/chunk routes.",
+  "resolved_finding": "Clean joined verification refusal before any publication was propagated to uncertain and permanently occupied repository admission without recovery proof. Current publisher maps Conflict/Invalid/Denied/NotFound at verification boundary to terminal conflict; ambiguous transport remains uncertain.",
+  "remaining_actionable_findings": [],
+  "verification": "Read-only source inspection. No production edits, Cargo builds/tests, native VM or live service calls in this final review. Test evidence is separately owned by validation agent.",
+  "limits": "This receipt identifies the reviewed file bytes, not files subsequently changed or native VM qualification.",
+  "narrow_refresh": {
+    "reviewed_at_utc": "2026-10-26T00:35:00.593610+00:00",
+    "original_receipt": {
+      "path": "/private/tmp/heartbox-phase2-design/final-rust-source-review-before-lint.json",
+      "sha256": "8fc5ff5a5c2509aa3e6af7b8627315d268ef9cb88a29d80b9fac7c669f179ab1"
+    },
+    "scope": [
+      "crates/hearth-control/src/heartbox/review_http.rs"
+    ],
+    "finding": "No additional finding. The file handler preserves principal lookup, session/review binding, path/side values, offsets, limit and awaited result; it now passes the same path/side through ReviewFileSelection. No HTTP behavior changed.",
+    "checks": "Read current caller and checked formatting. No Cargo/Clippy/test or production edits by this reviewer. Other file entries retain their original review hashes; later bytes are not silently requalified."
+  }
+}

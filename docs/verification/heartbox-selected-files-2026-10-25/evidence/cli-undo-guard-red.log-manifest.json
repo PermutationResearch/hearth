@@ -1,0 +1,21 @@
+{
+  "command": [
+    "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+    "test",
+    "-p",
+    "hearth-cli",
+    "--test",
+    "heartbox_phase2",
+    "--offline",
+    "--locked",
+    "-j1",
+    "replace_saves_beforeimage_and_undo_refuses_later_content_or_mode_edits",
+    "--",
+    "--exact"
+  ],
+  "exit_code": 101,
+  "elapsed_secs": 5.563,
+  "disk_free_bytes": 1561063424,
+  "reserve_aborted": false,
+  "log": "/private/tmp/heartbox-phase2-design/cli-undo-guard-red.log"
+}

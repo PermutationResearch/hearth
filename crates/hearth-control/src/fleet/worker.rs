@@ -478,7 +478,7 @@ impl FleetRuntime {
             .await?;
         let incoming = upload_proposal(&home, &project, a, &collected).await?;
         let proposal = Proposal {
-            task: a.task,
+            task: Some(a.task),
             attempt: a.id,
             epoch: a.epoch,
             base,

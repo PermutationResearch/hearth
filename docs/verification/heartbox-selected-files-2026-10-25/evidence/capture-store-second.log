@@ -1,0 +1,46 @@
+COMMAND: cargo test -p hearth-control --test heartbox_review --test heartbox_review_store --offline --locked -j 1 -- --test-threads=1 --nocapture
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+warning: field `host` is never read
+  --> crates/hearth-control/tests/fixtures/heartbox_review_db.rs:31:9
+   |
+21 | pub struct Database {
+   |            -------- field in this struct
+...
+31 |     pub host: Uuid,
+   |         ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `commit` is never used
+   --> crates/hearth-control/tests/fixtures/heartbox_review_support.rs:110:8
+    |
+110 | pub fn commit(repo: &Path, message: &str) -> String {
+    |        ^^^^^^
+
+warning: `hearth-control` (test "heartbox_review_store") generated 2 warnings
+    Finished `test` profile [unoptimized] target(s) in 1m 14s
+     Running tests/heartbox_review.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_review-24cbaa6d816eeef6)
+
+running 5 tests
+test capture_refuses_directory_expansion_aliases_and_nonliteral_selections ... ok
+test capture_refuses_gitlinks_and_export_limits_without_partial_packages ... ok
+test formatter_binary_delete_rename_and_mode_review_use_the_seed_without_mutating_checkout ... 
+thread 'formatter_binary_delete_rename_and_mode_review_use_the_seed_without_mutating_checkout' (11161105) panicked at crates/hearth-control/tests/heartbox_review.rs:36:5:
+assertion `left == right` failed: capture: selected review Git command failed: fatal: this operation must be run in a work tree
+
+
+  left: Some(1)
+ right: Some(0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test portable_package_validation_refuses_forged_identity_bytes_and_selection ... ok
+test review_metadata_bounds_unicode_diff_and_classifies_exact_binary_images ... ok
+
+failures:
+
+failures:
+    formatter_binary_delete_rename_and_mode_review_use_the_seed_without_mutating_checkout
+
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.88s
+
+error: test failed, to rerun pass `-p hearth-control --test heartbox_review`

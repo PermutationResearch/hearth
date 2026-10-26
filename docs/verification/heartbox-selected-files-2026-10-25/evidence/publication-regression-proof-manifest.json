@@ -1,0 +1,37 @@
+{
+  "source": "/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control/src/heartbox/publisher.rs",
+  "original_sha256": "485fa4adc6c5eac21939420c2edf3af7b0760d74d5a0c979973f84722ac37612",
+  "mutated_sha256": "cd3d35c414e7a0d7663e0f4e2c1fc22e312ef638b0f7a0dd1f7ec2c1f1ce8876",
+  "inversions": [
+    {
+      "behavior": "effect phase excludes observer ownership",
+      "before": "matches!(current.state.as_str(), \"preparing\" | \"verified\")",
+      "after": "matches!(current.state.as_str(), \"preparing\" | \"verified\" | \"reconciling\")"
+    },
+    {
+      "behavior": "joined prepublication verification refusal is terminal conflict",
+      "before": "        let verification = match integrator\n            .verify_outcome(candidate, &p.project.verification)\n            .await\n        {\n            Ok(outcome) => outcome,\n            Err(\n                error @ (Error::Conflict(_)\n                | Error::Invalid(_)\n                | Error::Denied(_)\n                | Error::NotFound(_)),\n            ) => {\n                self.store\n                    .finish(\n                        p.session_id,\n                        p.id,\n                        \"conflict\",\n                        Some(&error.to_string()),\n                        None,\n                    )\n                    .await?;\n                return Ok(());\n            }\n            Err(error) => return Err(error),\n        };\n",
+      "after": "        let verification = integrator.verify_outcome(candidate, &p.project.verification).await?;\n"
+    },
+    {
+      "behavior": "joined preintent publication refusal releases target",
+      "before": "            PublicationOutcome::Refused { exit_code } => {\n                let why = format!(\n                    \"canonical publication precondition refused (exit {exit_code}); target was not changed by this publication\"\n                );\n                self.store\n                    .finish(p.session_id, p.id, \"conflict\", Some(&why), None)\n                    .await?;\n                return Ok(());\n            }",
+      "after": "            PublicationOutcome::Refused { exit_code } => {\n                return Err(Error::Host(format!(\"removed known refusal classification {exit_code}\")));\n            }"
+    }
+  ],
+  "expected_failures": [
+    "publication_cases::an_old_effect_cannot_execute_after_another_instance_claims_observation",
+    "publication_cases::known_dirty_checkout_refusal_preserves_edits_and_is_terminal_conflict",
+    "publication_cases::verification_that_edits_the_candidate_cannot_publish_even_when_it_exits_zero"
+  ],
+  "cargo_exit": 101,
+  "observed_failures": [
+    "publication_cases::an_old_effect_cannot_execute_after_another_instance_claims_observation",
+    "publication_cases::known_dirty_checkout_refusal_preserves_edits_and_is_terminal_conflict",
+    "publication_cases::verification_that_edits_the_candidate_cannot_publish_even_when_it_exits_zero"
+  ],
+  "log": "/private/tmp/heartbox-phase2-design/publication-proof-red.log",
+  "established": true,
+  "restored_sha256": "485fa4adc6c5eac21939420c2edf3af7b0760d74d5a0c979973f84722ac37612",
+  "restored_exactly": true
+}

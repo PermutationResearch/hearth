@@ -1,0 +1,10 @@
+COMMAND: cargo test -p hearth-control --test heartbox_review --offline --locked -j 1 publication_cases::lost_publication_reply_is_reconciled_without_verification_or_publication_replay -- --exact --test-threads=1 --nocapture
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 52.25s
+     Running tests/heartbox_review.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_review-24cbaa6d816eeef6)
+
+running 1 test
+test publication_cases::lost_publication_reply_is_reconciled_without_verification_or_publication_replay ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 7.70s
+

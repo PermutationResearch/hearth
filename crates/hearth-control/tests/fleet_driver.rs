@@ -91,7 +91,7 @@ async fn two_builtin_workers_overlap_then_publish_verified_results_sequentially(
         let base: String = r.get::<_, Option<String>>(0).unwrap();
         let head: String = r.get::<_, Option<String>>(1).unwrap();
         let proposal = Proposal {
-            task: a.task,
+            task: Some(a.task),
             attempt: a.id,
             epoch: a.epoch,
             base,
@@ -450,7 +450,7 @@ async fn lost_home_publication_reply_is_reconciled_without_repeating_the_merge()
     );
     let digest = format!("{:x}", Sha256::digest(std::fs::read(&bundle).unwrap()));
     let proposal = Proposal {
-        task: a.task,
+        task: Some(a.task),
         attempt: a.id,
         epoch: a.epoch,
         base: f.base.clone(),

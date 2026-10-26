@@ -1,0 +1,25 @@
+COMMAND: cargo test -p hearth-control --test heartbox_review --test heartbox_review_store --offline --locked -j 1 -- --test-threads=1 --nocapture
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+error: future cannot be sent between threads safely
+   --> crates/hearth-control/tests/fixtures/heartbox_review_support.rs:250:5
+    |
+250 |     async fn execute(&self, script: &str, timeout: Duration) -> Result<CommandResult> {
+    |     ^^^^^ future created by async block is not `Send`
+    |
+    = help: within `{async block@crates/hearth-control/tests/fixtures/heartbox_review_support.rs:250:5: 250:10}`, the trait `std::marker::Send` is not implemented for `std::sync::RwLockReadGuard<'_, bool>`
+note: future is not `Send` as this value is used across an await
+   --> crates/hearth-control/tests/fixtures/heartbox_review_support.rs:214:91
+    |
+211 | /             tokio::select! {
+212 | |                 result = &mut exchange, if transferred.is_none() => transferred = Some(result),
+213 | |                 result = child.wait() => break result,
+214 | |                 _ = &mut deadline => { timed_out = true; group.kill(); break child.wait().await; },
+    | |                                                                                           ^^^^^ await occurs here, with `mut output` maybe used later
+215 | |                 _ = cancel.wait_for(|value|*value) => { cancelled = true; group.kill(); break child.wait().await; },
+216 | |             }
+    | |_____________- has type `Out<(Result<(), std::io::Error>, Result<(Vec<u8>, usize), std::io::Error>, Result<(Vec<u8>, usize), std::io::Error>), Result<ExitStatus, std::io::Error>, (), Result<tokio::sync::watch::Ref<'_, bool>, tokio::sync::watch::error::RecvError>>` which is not `Send`
+    = note: required for the cast from `Pin<Box<{async block@heartbox_review_support.rs:250:5}>>` to `Pin<Box<dyn Future<Output = Result<CommandResult, Error>> + Send>>`
+    = note: the full name for the type has been written to '/private/tmp/hearth-heartbox-target/debug/deps/heartbox_review_store-4eb263342afff836.long-type-2726104224543592331.txt'
+    = note: consider using `--verbose` to print the full type name to the console
+
+error: could not compile `hearth-control` (test "heartbox_review_store") due to 1 previous error

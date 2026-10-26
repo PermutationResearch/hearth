@@ -1,0 +1,17 @@
+    Checking hearth-cli v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-cli)
+error: the following explicit lifetimes could be elided: 'a
+  --> crates/hearth-cli/tests/heartbox_phase2.rs:93:16
+   |
+93 | fn export_args<'a>(output: &'a str, replace: bool) -> Vec<&'a str> {
+   |                ^^           ^^                             ^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#needless_lifetimes
+   = note: `-D clippy::needless-lifetimes` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[allow(clippy::needless_lifetimes)]`
+help: elide the lifetimes
+   |
+93 - fn export_args<'a>(output: &'a str, replace: bool) -> Vec<&'a str> {
+93 + fn export_args(output: &str, replace: bool) -> Vec<&str> {
+   |
+
+error: could not compile `hearth-cli` (test "heartbox_phase2") due to 1 previous error

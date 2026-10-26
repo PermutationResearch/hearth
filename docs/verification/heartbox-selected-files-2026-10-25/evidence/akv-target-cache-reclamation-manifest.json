@@ -1,0 +1,29 @@
+{
+  "time": "2026-10-26T00:12:40.116654+00:00",
+  "preserved_driver": "/private/tmp/hearth-akv-target/debug/hearth-akv-prototype-driver",
+  "driver_sha256_before": "3580cae2bf681d6105a48be73f1dfc09de739a0abadb184913f7fb829db7d8f4",
+  "removed": [
+    {
+      "path": "/private/tmp/hearth-akv-target/debug/build",
+      "bytes": 23044530
+    },
+    {
+      "path": "/private/tmp/hearth-akv-target/debug/deps",
+      "bytes": 465281399
+    },
+    {
+      "path": "/private/tmp/hearth-akv-target/debug/.fingerprint",
+      "bytes": 204492
+    },
+    {
+      "path": "/private/tmp/hearth-akv-target/debug/incremental",
+      "bytes": 0
+    },
+    {
+      "path": "/private/tmp/hearth-akv-target/debug/examples",
+      "bytes": 0
+    }
+  ],
+  "driver_sha256_after": "3580cae2bf681d6105a48be73f1dfc09de739a0abadb184913f7fb829db7d8f4",
+  "preserved_driver_identical": true
+}

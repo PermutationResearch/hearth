@@ -1,0 +1,177 @@
+hearth: sign in to a Hearth control plane and manage machines
+
+USAGE
+  hearth <command> [args]
+
+SIGN-IN
+  login --server <url> [--no-browser]   sign in through your organisation's identity
+                                        provider; prints a link if no browser opens
+  logout                                end this session on the server and forget it here
+  whoami                                who you are and which teams you are in
+
+TEAMS
+  team list
+  team create <slug> <name>             instance admins only; you become the owner
+  team add <team> <email> [--role member|admin|owner]
+                                        the person must have signed in once
+  team audit <team> [--limit 100]       team admins only
+
+MACHINES (named <team>/<machine>)
+  machine list <team>
+  machine create <team>/<name> --image <image> [--vcpus 2] [--mem-mib 1024] [--disk-gib N]
+  machine show <team>/<name>
+  machine start <team>/<name>           boots it and waits for SSH
+  machine stop <team>/<name>
+  machine resize <team>/<name> [--vcpus N] [--mem-mib N] [--disk-gib N]   stopped only
+  machine clone <team>/<name> <new-name>                                   stopped only
+  machine delete <team>/<name>
+  machine share <team>/<name> <email> --role viewer|editor|owner
+  machine unshare <team>/<name> <email>
+  machine accounts <team>/<name>        account status, including required re-provisioning
+  machine reprovision-accounts <team>/<name>
+                                        owner-only; requires a stopped machine; rewrites
+                                        unprivileged accounts and starts the guest
+
+PROVIDERS (availability on a machine, as the signed-in person)
+  provider list <team>/<machine>
+
+THREADS (the machine's agent; a thread is named by its id)
+  thread new <team>/<machine> '<task>' [--mode auto|ask] [--workdir DIR] [--verify CMD]
+             [--provider ID] [--model NAME] [--budget TOKENS] [--title T] [--attach]
+                                        start the agent; prints the thread id. In `ask`
+                                        (the default) every change but a task update waits
+                                        for a person; in
+                                        `auto` work inside the machine runs and anything
+                                        that leaves it waits. --verify is a command that
+                                        must pass before the agent is done. --provider selects
+                                        its runtime; --model selects a managed model route.
+                                        A provider change requires a new thread.
+  thread list <team>/<machine>
+  thread show <id>
+  thread attach <id> [--follow]         print the thread and follow its turn (--follow: keep
+                                        following later turns)
+  thread send <id> '<message>' [--attach]
+  thread calls <id>                     tool calls, with the ids approve and deny take
+  thread approve <id> <call> [--attach]
+  thread deny <id> <call> [--attach]
+  thread mode <id> auto|ask
+  thread budget <id> <tokens>|none
+  thread cancel <id>
+
+TASKS (a machine's task graph; a task is ready when nothing it waits on is open)
+  task list <team>[/<machine>] [--ready | --all] [--json]
+                                        a team's list covers every machine you hold a role on,
+                                        with tasks closed in the last 7 days; --all (one
+                                        machine only) shows every closed task
+  task show <team>/<machine> <id> [--json]
+                                        detail, what it waits on, its claim and its history
+  task add <team>/<machine> '<title>' [--detail TEXT] [--blocked-by 3,4] [--parent 2]
+  task close <team>/<machine> <id> done|dropped '<note>'
+                                        the note says what verified it, or why it was dropped;
+                                        a closed task stays closed
+  task release <team>/<machine> <id>    let go of a stopped or stuck thread's claim
+  task start <team>/<machine> <id> [--mode ask|auto] [--message TEXT] [--attach]
+                                        start a thread that holds the task from its first
+                                        moment; prints the thread id
+
+HEARTBOXES (standalone disposable workspaces; operator-prepared clean images)
+  heartbox create <team> --repo PATH [--id UUID] [--json]
+  heartbox list [--json]
+  heartbox exec <id> [--id UUID] [--timeout SECONDS] -- <argv...>
+  heartbox status <id> [--command UUID] [--json]
+  heartbox cancel <id> <operation>
+  heartbox output <id> <operation> [--stream stdout|stderr] [--offset 0] [--limit 65536]
+  heartbox read <id> <relative-path> [--id UUID]
+  heartbox write <id> <relative-path> --file LOCAL_PATH [--id UUID]
+  heartbox diff|collect <id> [--id UUID]
+  heartbox artifact <id> <artifact> --output NEW_PATH
+  heartbox review <session> --path FILE [--path FILE] [--id REVIEW]
+  heartbox review <session> --review REVIEW
+  heartbox export <session> <review> --output DEST [--id EXPORT] [--replace]
+                                        --path FILE exports its after-image; --side before selects the seed
+  heartbox undo-export <export>
+  heartbox import <session> <review> --project NAME [--id PUBLICATION]
+  heartbox undo <session> <publication> [--id REVERSE]
+  heartbox publication|cancel-publication|reconcile <session> <publication>
+  heartbox destroy <id> [--discard-uncollected-changes]
+  heartbox mcp                         compact JSONL stdio tools using this login
+                                        effects print IDs before waiting; --wait-secs N
+                                        bounds the client wait, not server work
+
+FLEETS (disposable workers; Hearth verifies and merges proposals sequentially)
+  fleet list <thread-uuid> [--json]
+  fleet show <fleet-uuid> [--json]
+  fleet create <thread-uuid> --repo /absolute/repo --target refs/heads/main --verify SCRIPT
+               [--parallel 2] [--attempts 2] [--timeout 3600]
+  fleet enqueue <fleet-uuid> <task-number> --paths src/file,other/directory
+  fleet complete <fleet-uuid>          seal a fully integrated fleet against further enqueues
+  fleet cancel <fleet-uuid>            request cancellation; cleanup remains separately observed
+  fleet retain <fleet-uuid> <attempt-uuid> --resource ID --hours N
+               --discard-uncollected-changes
+                                        authorize deletion after 1..168 hours; diagnostic records remain
+
+ROUTINES (scheduled prompts; each firing starts a fresh thread)
+  routine list <team>/<machine>
+  routine add <team>/<machine> <name> '<schedule>' '<task>' [--zone TZ] [--mode auto|ask]
+              [--workdir DIR] [--verify CMD] [--provider ID] [--model NAME] [--budget TOKENS] [--teammate H]
+                                        the schedule is cron (minute hour day month weekday,
+                                        e.g. '0 9 * * 1-5') or @hourly/@daily/@weekly, in
+                                        --zone (default UTC); firings run as you
+  routine edit <id> [--schedule S] [--message M] [--zone TZ] [--name N] [--mode ...]
+               [--provider ID] [--model NAME]
+                                        changing what it does makes it run as you
+  routine pause <id>
+  routine resume <id>                   resuming makes it run as you
+  routine run <id> [--attach]           fire it now, as you
+  routine firings <id>                  when it fired, what happened, and the threads
+  routine rm <id>
+
+INBOX (what needs you: approvals, failures, finished asks, paused routines)
+  inbox [--all]                         unread notifications (--all: read ones too)
+  inbox read [ID...]                    mark these read, or all of them
+
+TEAMMATES (named agents: a home machine, a brief, an inbox; each thread acts as whoever asked)
+  teammate list <team>
+  teammate add <team>/<machine> <handle> --brief '<what it is for>' [--name N] [--mode auto|ask]
+              [--workdir DIR] [--verify CMD] [--provider ID] [--model NAME] [--budget TOKENS]
+                                        the machine becomes its home (one teammate per machine)
+  teammate show <team> <handle>         its status, inbox and recent work
+  teammate edit <team> <handle> [--brief B] [--name N] [--mode ...]
+                [--provider ID] [--model NAME]
+  teammate ask <team> <handle> '<message>' [--title T] [--attach]
+                                        starts now if it is free; otherwise waits its turn
+  teammate cancel <team> <handle> <ask> take back an ask that has not started
+  teammate rm <team> <handle>           its machine, threads and history stay
+
+EVALS (cases rebuilt from your team's threads; a run compares a candidate with the baseline)
+  eval suites <team>
+  eval suite <team> <name>              create an empty suite
+  eval cases <team> <suite>             its dev cases you may view; held-out ones are counted
+  eval add <team> <suite> <case.json>   its tested replies must prove its grader
+  eval rm <team> <suite> <case>
+  eval run <team> <suite> --mode improve|hold --budget TOKENS [--candidate FILE.json]
+           [--model NAME] [--repeats 3] [--wait]
+                                        --wait follows it and exits 1 unless it passes
+  eval show <team> <suite> <run>
+  eval verdict <team> <suite> --candidate DIGEST --model NAME [--save FILE]
+                                        the passing run that still holds, if any; --save
+                                        writes it as JSON, the record a prompt change commits
+
+SSH (short-lived certificates; nothing to copy onto machines)
+  ssh <team>/<name> [-- command...]     ssh in as yourself with a fresh 5-minute certificate
+  config ssh [--install]                write an ssh config so plain `ssh <name>.<team>.hearth`,
+                                        scp and VS Code Remote-SSH work; --install adds an
+                                        Include line to the top of ~/.ssh/config (backup kept)
+  cert <name>.<team>.hearth             fetch a certificate (ssh config `Match exec` hook)
+  proxy <name>.<team>.hearth            ssh ProxyCommand used by the above
+
+WARFARE (one Secure Enclave key per Mac; sync public keys across devices)
+  warfare init --device <name>         create this Mac's key, register it, and enable it for SSH
+  warfare list                         list your devices and revoked keys
+  warfare sync [--github]               cache public keys; --github reconciles keys using gh
+  warfare revoke <id>                   stop new Hearth certificates for this device key
+  warfare agent                        run the native SSH agent in the foreground
+
+The session is kept in $XDG_CONFIG_HOME/hearth/session.json (or
+~/.config/hearth/session.json), readable only by you. Exit status is 0 on
+success and 1 on any error, with the reason on stderr.

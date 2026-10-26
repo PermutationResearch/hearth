@@ -152,7 +152,7 @@ impl Fixture {
             .await
             .unwrap();
         let proposal = Proposal {
-            task: self.attempt.task,
+            task: Some(self.attempt.task),
             attempt: self.attempt.id,
             epoch: self.attempt.epoch,
             base: "a".repeat(40),

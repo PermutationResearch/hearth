@@ -26,18 +26,23 @@ impl Config {
         }).to_string()).unwrap();
         Self(root)
     }
-    pub fn spawn(&self, args: &[&str]) -> std::process::Child {
-        Command::new(env!("CARGO_BIN_EXE_hearth"))
+    pub fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_hearth"));
+        command
             .env("XDG_CONFIG_HOME", &self.0)
             .args(args)
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped())
-            .spawn()
-            .unwrap()
+            .stderr(std::process::Stdio::piped());
+        command
+    }
+    pub fn spawn(&self, args: &[&str]) -> std::process::Child {
+        self.command(args).spawn().unwrap()
     }
     pub fn run(&self, args: &[&str]) -> Output {
-        let mut child = self.spawn(args);
+        Self::wait(self.spawn(args))
+    }
+    pub fn wait(mut child: std::process::Child) -> Output {
         drop(child.stdin.take());
         let deadline = Instant::now() + Duration::from_secs(15);
         while child.try_wait().unwrap().is_none() {

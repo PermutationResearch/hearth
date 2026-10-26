@@ -1,0 +1,393 @@
+{
+  "worktree": "/Users/cno/hearth-wt/heartbox-standalone",
+  "base": "3d2606e6062cd6a2c74187f1ae04432b6c74874c",
+  "source_review": {
+    "scope": [
+      "crates/hearth-cli/src/heartbox.rs",
+      "crates/hearth-cli/src/heartbox/api.rs",
+      "crates/hearth-cli/src/heartbox/mcp.rs",
+      "crates/hearth-cli/src/heartbox/review_api.rs",
+      "crates/hearth-cli/src/heartbox/review_cli.rs",
+      "crates/hearth-cli/src/heartbox/review_tools.rs",
+      "crates/hearth-cli/src/heartbox/exports.rs",
+      "crates/hearth-cli/src/heartbox/export_journal.rs",
+      "crates/hearth-cli/src/main.rs",
+      "crates/hearth-cli/tests/common/mod.rs",
+      "crates/hearth-cli/tests/heartbox.rs",
+      "crates/hearth-cli/tests/heartbox_phase2.rs",
+      "docs/operations/heartbox-tools-clients.md"
+    ],
+    "dirty_changes_included": true,
+    "result": "No remaining behavioral defects found in owned client scope after default-side correction and matching schema/docs review; server/runtime outside scope."
+  },
+  "source_sha256": {
+    "crates/hearth-cli/src/heartbox.rs": "58a05087d271dd527cdbf3debc10cb69a44f25bfcfec46d31588b5cb1250e067",
+    "crates/hearth-cli/src/heartbox/api.rs": "fe57a2d1dad6e19732a160161c3cec3c6c86738905ffe1dde7719554d7b8d870",
+    "crates/hearth-cli/src/heartbox/mcp.rs": "3838bb3c096087eef95910e8057a05deab3985c3a199224c5bee0717f84e5d93",
+    "crates/hearth-cli/src/heartbox/review_api.rs": "b04605c08d336a6540d988f5c48c8fb2701465bdb29aca63530ba5a8466209b3",
+    "crates/hearth-cli/src/heartbox/review_cli.rs": "3715f2c3e4965e6f95187aed9d504b1bf7ab586eebf45e19ccbfb6dcb6c20c03",
+    "crates/hearth-cli/src/heartbox/review_tools.rs": "8d6436922962d5c0b7ff96c0878444af57a71184e7f6bce818dee987c89435dc",
+    "crates/hearth-cli/src/heartbox/exports.rs": "68b2a7ca8740bf697f312560fa7018a9e8ad1d09308ea69eecbc893d939ce3e5",
+    "crates/hearth-cli/src/heartbox/export_journal.rs": "03d56018d76608a4b12f57abd871a4479edc5b50763641adae12da06672e8d7a",
+    "crates/hearth-cli/src/main.rs": "a72195eae98326ca842bf1ac6f7c9e74dce082608d030f3c015809134d25159b",
+    "crates/hearth-cli/tests/common/mod.rs": "bb815bda9410dbb703414803025488bf4448113979e93e99ae2c019610f90982",
+    "crates/hearth-cli/tests/heartbox.rs": "cfb35e96a4108104353809ddc6545e4f0a018f836dd9a30c6d27a03a684bcd6c",
+    "crates/hearth-cli/tests/heartbox_phase2.rs": "69fd4a5c0f9ea956ba81ad9b1a78b6c070d2f10d8d0b0afd11de7a1a283c743d",
+    "docs/operations/heartbox-tools-clients.md": "3ed7db205c5ddce03e8726337aff232c1f87ed9af3e1227418ea594ef8e46793"
+  },
+  "binary": "/private/tmp/hearth-heartbox-target/debug/hearth",
+  "binary_sha256": "765068edce443b423ace60ebd06b9b14d6f05242107516e73ca1154a6dce7c3f",
+  "checks": {
+    "cli-tests": {
+      "command": [
+        "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+        "test",
+        "-p",
+        "hearth-cli",
+        "--test",
+        "heartbox",
+        "--test",
+        "heartbox_phase2",
+        "--offline",
+        "--locked",
+        "-j1"
+      ],
+      "exit_code": 0,
+      "elapsed_secs": 13.445,
+      "disk_free_bytes": 1567207424,
+      "reserve_aborted": false,
+      "log": "/private/tmp/heartbox-phase2-design/cli-tests.log"
+    },
+    "cli-clippy": {
+      "command": [
+        "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+        "clippy",
+        "-p",
+        "hearth-cli",
+        "--bin",
+        "hearth",
+        "--test",
+        "heartbox",
+        "--test",
+        "heartbox_phase2",
+        "--offline",
+        "--locked",
+        "-j1",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 101,
+      "elapsed_secs": 1.783,
+      "disk_free_bytes": 1565990912,
+      "reserve_aborted": false,
+      "log": "/private/tmp/heartbox-phase2-design/cli-clippy.log"
+    },
+    "cli-clippy-final": {
+      "command": [
+        "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+        "clippy",
+        "-p",
+        "hearth-cli",
+        "--bin",
+        "hearth",
+        "--test",
+        "heartbox",
+        "--test",
+        "heartbox_phase2",
+        "--offline",
+        "--locked",
+        "-j1",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "elapsed_secs": 3.555,
+      "disk_free_bytes": 1563672576,
+      "reserve_aborted": false,
+      "log": "/private/tmp/heartbox-phase2-design/cli-clippy-final.log"
+    },
+    "cli-undo-guard-red": {
+      "command": [
+        "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+        "test",
+        "-p",
+        "hearth-cli",
+        "--test",
+        "heartbox_phase2",
+        "--offline",
+        "--locked",
+        "-j1",
+        "replace_saves_beforeimage_and_undo_refuses_later_content_or_mode_edits",
+        "--",
+        "--exact"
+      ],
+      "exit_code": 101,
+      "elapsed_secs": 5.563,
+      "disk_free_bytes": 1561063424,
+      "reserve_aborted": false,
+      "log": "/private/tmp/heartbox-phase2-design/cli-undo-guard-red.log"
+    },
+    "cli-undo-guard-green": {
+      "command": [
+        "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+        "test",
+        "-p",
+        "hearth-cli",
+        "--test",
+        "heartbox_phase2",
+        "--offline",
+        "--locked",
+        "-j1",
+        "replace_saves_beforeimage_and_undo_refuses_later_content_or_mode_edits",
+        "--",
+        "--exact"
+      ],
+      "exit_code": 0,
+      "elapsed_secs": 3.049,
+      "disk_free_bytes": 1560743936,
+      "reserve_aborted": false,
+      "log": "/private/tmp/heartbox-phase2-design/cli-undo-guard-green.log"
+    },
+    "cli-export-default-side-red": {
+      "command": [
+        "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+        "test",
+        "-p",
+        "hearth-cli",
+        "--test",
+        "heartbox_phase2",
+        "--offline",
+        "--locked",
+        "-j1",
+        "binary_file_export_checks_bytes_mode_and_undo_removes_only_its_new_file",
+        "--",
+        "--exact"
+      ],
+      "exit_code": 101,
+      "elapsed_secs": 15.465,
+      "disk_free_bytes": 1602195456,
+      "reserve_aborted": false,
+      "log": "/private/tmp/heartbox-phase2-design/cli-export-default-side-red.log"
+    },
+    "cli-export-default-side-premature-rerun": {
+      "command": [
+        "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+        "test",
+        "-p",
+        "hearth-cli",
+        "--test",
+        "heartbox",
+        "--test",
+        "heartbox_phase2",
+        "--offline",
+        "--locked",
+        "-j1"
+      ],
+      "exit_code": 101,
+      "elapsed_secs": 14.45,
+      "disk_free_bytes": 1599078400,
+      "reserve_aborted": false,
+      "log": "/private/tmp/heartbox-phase2-design/cli-export-default-side-premature-rerun.log",
+      "original_log_path_at_run": "/private/tmp/heartbox-phase2-design/cli-export-default-side-green.log",
+      "log_renamed_after_run": true,
+      "log_rename_note": "The failed unchanged-code rerun log was renamed before the green filename was reused. log points to the preserved raw failure; original_log_path_at_run is historical provenance only."
+    },
+    "cli-export-default-side-green": {
+      "command": [
+        "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+        "test",
+        "-p",
+        "hearth-cli",
+        "--test",
+        "heartbox",
+        "--test",
+        "heartbox_phase2",
+        "--offline",
+        "--locked",
+        "-j1"
+      ],
+      "exit_code": 0,
+      "elapsed_secs": 9.888,
+      "disk_free_bytes": 1591279616,
+      "reserve_aborted": false,
+      "log": "/private/tmp/heartbox-phase2-design/cli-export-default-side-green.log"
+    },
+    "cli-export-default-side-clippy": {
+      "command": [
+        "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+        "clippy",
+        "-p",
+        "hearth-cli",
+        "--bin",
+        "hearth",
+        "--test",
+        "heartbox",
+        "--test",
+        "heartbox_phase2",
+        "--offline",
+        "--locked",
+        "-j1",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "elapsed_secs": 3.306,
+      "disk_free_bytes": 1589047296,
+      "reserve_aborted": false,
+      "log": "/private/tmp/heartbox-phase2-design/cli-export-default-side-clippy.log"
+    }
+  },
+  "tests": {
+    "legacy_passed": 12,
+    "phase2_passed": 9,
+    "failed": 0,
+    "ignored": 0,
+    "legacy_duration_secs": 3.21,
+    "phase2_duration_secs": 0.3,
+    "latest_log": "/private/tmp/heartbox-phase2-design/cli-export-default-side-green.log"
+  },
+  "formatting": "Scoped rustfmt --check passed after exact guard restoration",
+  "diff_check": "Scoped git diff --check passed",
+  "initial_owned_failure": {
+    "check": "strict Clippy",
+    "diagnostic": "needless_lifetimes at tests/heartbox_phase2.rs export_args",
+    "status": "fixed by eliding explicit lifetime; strict rerun passed",
+    "raw_log": "/private/tmp/heartbox-phase2-design/cli-clippy.log"
+  },
+  "mutation_proof": {
+    "source": "/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-cli/src/heartbox/export_journal.rs",
+    "restored_sha256": "03d56018d76608a4b12f57abd871a4479edc5b50763641adae12da06672e8d7a",
+    "restored_exact": true,
+    "red_exit": 101,
+    "green_exit": 0,
+    "test": "replace_saves_beforeimage_and_undo_refuses_later_content_or_mode_edits"
+  },
+  "mcp_discovery": {
+    "tools": 22,
+    "output": "/private/tmp/heartbox-phase2-design/cli-mcp-tools.json",
+    "network": false,
+    "credential_load": false
+  },
+  "warnings": [
+    {
+      "tool": "rust-objcopy",
+      "detail": "Debug stripping SIGABRT due missing @rpath/libLLVM.dylib; Cargo compilation/test exit0 preserved",
+      "papercut": "/private/tmp/heartbox-phase2-design/cli-papercuts.md"
+    }
+  ],
+  "evidence_classification": "Actual CLI and stdio MCP subprocesses; authenticated joined mock HTTP; actual local files and durable receipts. No live Hearth, canonical machine, VM, model inference, deployment, or external assistant client connection.",
+  "hooks": "Not run by this worker; parent owns final staged-file hooks and integration.",
+  "prior_receipt": "/private/tmp/heartbox-phase2-design/cli-verification-before-default-side.json",
+  "default_side_regression": {
+    "before_source_sha256": "82c2b7e54a9d453d737847e56daf2a8670b9724f37c411357f6f370093e678a0",
+    "after_source_sha256": "68b2a7ca8740bf697f312560fa7018a9e8ad1d09308ea69eecbc893d939ce3e5",
+    "test": "binary_file_export_checks_bytes_mode_and_undo_removes_only_its_new_file",
+    "red_exit": 101,
+    "red_diagnostic": "file export requires both path and side (before or after)",
+    "green_exit": 0,
+    "mcp_omitted_side_and_side_without_path_covered": true,
+    "schema_default": "after",
+    "schema_accepts_path_without_side": true,
+    "logs": {
+      "cli-export-default-side-red": {
+        "command": [
+          "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+          "test",
+          "-p",
+          "hearth-cli",
+          "--test",
+          "heartbox_phase2",
+          "--offline",
+          "--locked",
+          "-j1",
+          "binary_file_export_checks_bytes_mode_and_undo_removes_only_its_new_file",
+          "--",
+          "--exact"
+        ],
+        "exit_code": 101,
+        "elapsed_secs": 15.465,
+        "disk_free_bytes": 1602195456,
+        "reserve_aborted": false,
+        "log": "/private/tmp/heartbox-phase2-design/cli-export-default-side-red.log"
+      },
+      "cli-export-default-side-premature-rerun": {
+        "command": [
+          "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+          "test",
+          "-p",
+          "hearth-cli",
+          "--test",
+          "heartbox",
+          "--test",
+          "heartbox_phase2",
+          "--offline",
+          "--locked",
+          "-j1"
+        ],
+        "exit_code": 101,
+        "elapsed_secs": 14.45,
+        "disk_free_bytes": 1599078400,
+        "reserve_aborted": false,
+        "log": "/private/tmp/heartbox-phase2-design/cli-export-default-side-premature-rerun.log",
+        "original_log_path_at_run": "/private/tmp/heartbox-phase2-design/cli-export-default-side-green.log",
+        "log_renamed_after_run": true,
+        "log_rename_note": "The failed unchanged-code rerun log was renamed before the green filename was reused. log points to the preserved raw failure; original_log_path_at_run is historical provenance only."
+      },
+      "cli-export-default-side-green": {
+        "command": [
+          "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+          "test",
+          "-p",
+          "hearth-cli",
+          "--test",
+          "heartbox",
+          "--test",
+          "heartbox_phase2",
+          "--offline",
+          "--locked",
+          "-j1"
+        ],
+        "exit_code": 0,
+        "elapsed_secs": 9.888,
+        "disk_free_bytes": 1591279616,
+        "reserve_aborted": false,
+        "log": "/private/tmp/heartbox-phase2-design/cli-export-default-side-green.log"
+      },
+      "cli-export-default-side-clippy": {
+        "command": [
+          "/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo",
+          "clippy",
+          "-p",
+          "hearth-cli",
+          "--bin",
+          "hearth",
+          "--test",
+          "heartbox",
+          "--test",
+          "heartbox_phase2",
+          "--offline",
+          "--locked",
+          "-j1",
+          "--",
+          "-D",
+          "warnings"
+        ],
+        "exit_code": 0,
+        "elapsed_secs": 3.306,
+        "disk_free_bytes": 1589047296,
+        "reserve_aborted": false,
+        "log": "/private/tmp/heartbox-phase2-design/cli-export-default-side-clippy.log"
+      }
+    }
+  },
+  "correction_failure_provenance": {
+    "inline_patch_script": "SyntaxError before any edits; raw error retained only in original tool transcript",
+    "premature_unchanged_code_rerun": "/private/tmp/heartbox-phase2-design/cli-export-default-side-premature-rerun.log",
+    "result": "20passed1known omitted-side failure",
+    "prevention": "set -e now stops dependent commands after edit failure",
+    "papercut": "/private/tmp/heartbox-phase2-design/cli-papercuts.md"
+  }
+}

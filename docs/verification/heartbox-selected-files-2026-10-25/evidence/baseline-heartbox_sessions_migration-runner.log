@@ -1,0 +1,12 @@
+COMMAND: cargo test -p hearth-control --test heartbox_sessions_migration --offline --locked -j 1 -- --include-ignored --test-threads=1 --nocapture
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 45.54s
+     Running tests/heartbox_sessions_migration.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_sessions_migration-05d909d43287d9d6)
+
+running 2 tests
+test fresh_schema_installs_separate_standalone_tables_without_fleet_rows ... ok
+test upgrade_preserves_existing_identity_and_migration_sixty_receipt ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.19s
+
+cargo_exit=0; reserve_stop=False; free_bytes=1563545600

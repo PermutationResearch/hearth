@@ -1,0 +1,26 @@
+COMMAND: cargo test -p hearth-control --test heartbox_native --offline --locked -j 1 -- --include-ignored --test-threads=1 --nocapture
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 50.99s
+     Running tests/heartbox_native.rs (/private/tmp/hearth-heartbox-target/debug/deps/heartbox_native-925b259a7330c3d4)
+
+running 17 tests
+test a_cancelled_native_command_does_not_open_a_worker_or_canonical_tunnel ... ok
+test a_clean_failed_native_create_can_retire_after_resource_absence_is_proven ... ok
+test a_lost_completed_delete_reply_can_finish_without_replaying_host_deletion ... ok
+test a_missing_catalog_without_cleanup_authority_is_not_successful_deletion ... ok
+test historical_binding_allows_owned_cleanup_after_membership_revocation ... ok
+test native_create_refuses_an_unrelated_person_before_contacting_the_host ... ok
+test native_create_reserves_the_attempt_identity_and_never_replays_it ... ok
+test native_creation_refuses_an_expired_attempt_before_reserving_a_machine ... ok
+test native_deletion_proves_host_absence_and_preserves_the_fleet_receipt ... ok
+test native_observation_propagates_transport_failure_and_rejects_wrong_image ... ok
+test native_observation_rejects_live_disk_drift ... ok
+test native_power_observation_does_not_trust_the_running_registry_cache ... ok
+test native_start_refuses_cancellation_while_the_environment_is_still_creating ... ok
+test ordinary_machine_deletion_cannot_bypass_heartbox_artifact_preservation ... ok
+test ordinary_start_cannot_revive_a_cancelled_native_worker ... ok
+test ordinary_tunnel_cannot_wake_a_cancelled_native_worker ... ok
+test uncommitted_native_create_absence_cannot_retire_the_reserved_catalog ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.00s
+

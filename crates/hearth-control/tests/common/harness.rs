@@ -159,8 +159,16 @@ impl Harness {
 
     /// Standalone runtime is configured before sharing; caller attaches its qualified host.
     pub async fn with_heartboxes(settings: hearth_control::heartbox::Settings) -> Harness {
+        Self::with_heartboxes_and_db(TestDb::new().await, settings).await
+    }
+
+    /// Reuse an isolated application database and attach only fixture external hosts.
+    pub async fn with_heartboxes_and_db(
+        db: TestDb,
+        settings: hearth_control::heartbox::Settings,
+    ) -> Harness {
         Self::assemble_with_heartboxes(
-            TestDb::new().await,
+            db,
             Console::Embedded,
             true,
             |pool, _| Threads::new(pool, Models::default(), std::time::Duration::from_secs(30)),

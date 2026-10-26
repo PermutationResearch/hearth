@@ -1,0 +1,143 @@
+{
+  "recorded_at": "2026-10-26T01:00:04.413766+00:00",
+  "candidate": "/Users/cno/hearth-wt/heartbox-standalone",
+  "phase2_input_commit": "3d2606e6062cd6a2c74187f1ae04432b6c74874c",
+  "tests": {
+    "distinct_executed": 124,
+    "failed": 0,
+    "ignored": 0,
+    "new_control": 26,
+    "cli_public_process": 21,
+    "compatibility": 77,
+    "compatibility_groups": {
+      "fleet_integration": 26,
+      "heartbox_native": 17,
+      "heartbox_runtime": 20,
+      "heartbox_store": 12,
+      "heartbox_sessions_migration": 2
+    },
+    "new_control_log": "/private/tmp/heartbox-phase2-design/selected-full-final.log",
+    "cli_receipt": "/private/tmp/heartbox-phase2-design/cli-verification.json",
+    "compatibility_receipt": "/private/tmp/heartbox-phase2-design/compatibility-gates-manifest.json",
+    "frontdoors": "Actual HTTP/CLI/MCP selected review, export, verified import and undo; CLI journey specifies side=after, MCP journey omits side; separate CLI process suite covers omitted-side behavior"
+  },
+  "regression_proof": {
+    "established": true,
+    "expected_failures": [
+      "publication_cases::an_old_effect_cannot_execute_after_another_instance_claims_observation",
+      "publication_cases::known_dirty_checkout_refusal_preserves_edits_and_is_terminal_conflict",
+      "publication_cases::verification_that_edits_the_candidate_cannot_publish_even_when_it_exits_zero"
+    ],
+    "red_result": "6 passed,3 expected failures",
+    "green_result": "9 passed,0 failed",
+    "manifest": "/private/tmp/heartbox-phase2-design/publication-regression-proof-manifest.json",
+    "green_log": "/private/tmp/heartbox-phase2-design/publication-proof-restored-green.log",
+    "source_restored_exactly": true
+  },
+  "clippy": {
+    "exit_code": 0,
+    "baseline_warnings": 8,
+    "owned_warnings": 0,
+    "log": "/private/tmp/heartbox-phase2-design/control-clippy-final.log",
+    "strict_control_gate": "not_run; baseline warnings retained",
+    "cli_strict": "passed per CLI worker receipt"
+  },
+  "build": {
+    "control_exit": 0,
+    "seconds": 39.35,
+    "log": "/private/tmp/heartbox-phase2-design/control-build-final.log",
+    "help_exit": 0,
+    "help_log": "/private/tmp/heartbox-phase2-design/control-help-final.log",
+    "server_started": false
+  },
+  "resources": {
+    "private_postgres": "stopped cleanly; data retained",
+    "postgres_data": "/private/tmp/heartbox-phase1-pg-01a1744e/data",
+    "stop_log": "/private/tmp/heartbox-phase2-design/private-pg-stop.log",
+    "lab_or_live_hearth_access": "none in Phase2",
+    "model_requests": "none",
+    "cargo": "idle after final build"
+  },
+  "qualification": "Software integration only: real private PostgreSQL, real Git/Python and actual CLI/MCP processes; external guest/canonical IO uses owned local fixtures. macOS fixture helpers adapt GNU utility and /proc FD behavior; no native Linux VM/UID/resource-limit qualification or deployment claim.",
+  "platform_fixture_manifest": "/private/tmp/heartbox-phase2-design/portable-fixture-manifest.json",
+  "initial_failures": {
+    "fixture_send_compile": "capture-store-first.log;0 tests executed;fixed fixture watch guard lifetime",
+    "capture_deletion": "capture-store-second.log;4passed1failed;production private-index deletion fixed;final26 includes green",
+    "restricted_sql_assertion": "store-first-executed.log;6passed1failed;fixed expected42501 permission refusal",
+    "disk_reserve": "publication-first.log;compile interrupted before tests;owned cached AKV/obsolete test artifacts reclaimed with receipts",
+    "macos_utilities": "publication-first-executed.log4passed4failed (GNUdu absent);selected-full-first.log24passed1failed (/proc absent);fixture-only adapters fixed, final26 green"
+  },
+  "sources": {
+    "crates/hearth-cli/src/heartbox.rs": "58a05087d271dd527cdbf3debc10cb69a44f25bfcfec46d31588b5cb1250e067",
+    "crates/hearth-cli/src/heartbox/api.rs": "fe57a2d1dad6e19732a160161c3cec3c6c86738905ffe1dde7719554d7b8d870",
+    "crates/hearth-cli/src/heartbox/export_journal.rs": "03d56018d76608a4b12f57abd871a4479edc5b50763641adae12da06672e8d7a",
+    "crates/hearth-cli/src/heartbox/exports.rs": "68b2a7ca8740bf697f312560fa7018a9e8ad1d09308ea69eecbc893d939ce3e5",
+    "crates/hearth-cli/src/heartbox/mcp.rs": "3838bb3c096087eef95910e8057a05deab3985c3a199224c5bee0717f84e5d93",
+    "crates/hearth-cli/src/heartbox/review_api.rs": "b04605c08d336a6540d988f5c48c8fb2701465bdb29aca63530ba5a8466209b3",
+    "crates/hearth-cli/src/heartbox/review_cli.rs": "3715f2c3e4965e6f95187aed9d504b1bf7ab586eebf45e19ccbfb6dcb6c20c03",
+    "crates/hearth-cli/src/heartbox/review_tools.rs": "8d6436922962d5c0b7ff96c0878444af57a71184e7f6bce818dee987c89435dc",
+    "crates/hearth-cli/src/main.rs": "a72195eae98326ca842bf1ac6f7c9e74dce082608d030f3c015809134d25159b",
+    "crates/hearth-cli/tests/common/mod.rs": "bb815bda9410dbb703414803025488bf4448113979e93e99ae2c019610f90982",
+    "crates/hearth-cli/tests/heartbox.rs": "cfb35e96a4108104353809ddc6545e4f0a018f836dd9a30c6d27a03a684bcd6c",
+    "crates/hearth-cli/tests/heartbox_phase2.rs": "69fd4a5c0f9ea956ba81ad9b1a78b6c070d2f10d8d0b0afd11de7a1a283c743d",
+    "crates/hearth-control/migrations/0062_heartbox_reviews.sql": "ce2ae7ffb01b3eaddbdf078b8abf5fcb6451022de1842a9d854ecfed5c38ab67",
+    "crates/hearth-control/src/db.rs": "b8dd9e9a7c7fd968338f0934b8dd8715d0dd1433f0617a7709be30aa0eb628c7",
+    "crates/hearth-control/src/fleet/failures.rs": "04e26f39ab08887dcd91daf51dc888256ed475b1ed6926445c37d23e2ef7786b",
+    "crates/hearth-control/src/fleet/integration.rs": "5813f03a33f0aa38fb4ffbe64cd2b94a684c2f60b558103877216925885e8635",
+    "crates/hearth-control/src/fleet/integration_recovery.rs": "60d375c9715b419945b35c1fcc8ffec4c976ee1b44da509bda8671c7fc99bd00",
+    "crates/hearth-control/src/fleet/publication_recovery.rs": "aa118dac185cd8c0503ac504a2aca343e8e4a656c1a714c1d59861e38ad0883e",
+    "crates/hearth-control/src/fleet/store.rs": "99604166195121c4247e6084980fd42a55f539eec5d991b99238032f20da0a34",
+    "crates/hearth-control/src/fleet/worker.rs": "0f04c08a0ac59decad833f30470793a72edc32b424402f1e4a335f9db5e1bf8d",
+    "crates/hearth-control/src/heartbox/http.rs": "138dfcace85933bc4e09ca7769836c9ff95ded40ea36a03d5289e0da90863cf0",
+    "crates/hearth-control/src/heartbox/mod.rs": "aaad8c01c3f2fa406f2425e9970bd59152b9a40235396c9083405e352ca63b52",
+    "crates/hearth-control/src/heartbox/publication_io.rs": "59339c7152369eb9f789158aff499d356a4ab58213eb5900646d22e0cc642126",
+    "crates/hearth-control/src/heartbox/publication_store.rs": "abb6e0ab8d0e582c4c2fefab7993d05ae4d3af85033eab963903856d85b0f9b0",
+    "crates/hearth-control/src/heartbox/publication_types.rs": "f8234b4e8dcb35547c844391e04b82d6c28d81b206155b44d8f56bed6107f028",
+    "crates/hearth-control/src/heartbox/publisher.rs": "485fa4adc6c5eac21939420c2edf3af7b0760d74d5a0c979973f84722ac37612",
+    "crates/hearth-control/src/heartbox/review_capture.rs": "9b52aab50db19592a8a6b39e1924efa7068d8d27695f2093d2300058a589b90d",
+    "crates/hearth-control/src/heartbox/review_http.rs": "9d5ec5082a0625311df0275b3f015c111f9530ba25e1f283e9aa34970c6a6753",
+    "crates/hearth-control/src/heartbox/review_store.rs": "927d327cfcf6d364a6c9ff56aca13bd1bc023600be217c10d345e2307a6c2c29",
+    "crates/hearth-control/src/heartbox/review_types.rs": "b57b28ac88fcfd32a0007b3c010c0e1890df797af5014e4593261cd8ae07ab04",
+    "crates/hearth-control/src/heartbox/runtime.rs": "47c56ee5fb427d4cd0d77614b23deb799dde72c8b6290315bffc6343aec66862",
+    "crates/hearth-control/src/heartbox/scripts.rs": "0e9504010bca61db0a20f76cbc5ddc3ae33d2085f1e0445f1bec2b0af0de2c93",
+    "crates/hearth-control/src/heartbox/store.rs": "92c7bb9376ad211d1d8a5113174e62181d8d843357e9e7de24fca767fc8c30ed",
+    "crates/hearth-control/src/heartbox/types.rs": "ebc207dd6e1d3b7bd92275be90124575ad5bd72b69ca980c7caca937088471d8",
+    "crates/hearth-control/src/main.rs": "7632e3b28a9d2014867f966104828ebefe6c487a4a6f12d6942a59d17cf77a0f",
+    "crates/hearth-control/src/threads/heartbox.rs": "c0e50b6a54a32db071792fb19caae3731ccaba95d3af1303a3ce8d87c6930640",
+    "crates/hearth-control/tests/common/harness.rs": "e41897d77c34291329610f02c41c82502420588de345291b8dc537dfa318a644",
+    "crates/hearth-control/tests/fixtures/fleet_quarantine.rs": "cb78ccc97bd2b13bef47d6a679fd9011a5ce11477d813e58cac5694cfefe343a",
+    "crates/hearth-control/tests/fixtures/heartbox_publication_cases.rs": "a02107505220f2767a53c8857c5d9f16dc95daca8ac121f78d3ea2e10abd7476",
+    "crates/hearth-control/tests/fixtures/heartbox_publication_support.rs": "bf0ef5f3da3d054b8c59ccb53b1e92bf9442d013488bd068ec3734233d63f7a8",
+    "crates/hearth-control/tests/fixtures/heartbox_review_db.rs": "76bb616b447a1c59bb21f69a113b14785bfcae216d995f28f6edc4cc190eec96",
+    "crates/hearth-control/tests/fixtures/heartbox_review_frontdoors.rs": "c7fdeb90290a1dd5cbee97a3c8129497d6ecf32690fc837b1487a6ed0d74d79b",
+    "crates/hearth-control/tests/fixtures/heartbox_review_migration_cases.rs": "fabd954435fe75db884644e7469a19c7854b8b255e7ab22c2f2f1da91352fc54",
+    "crates/hearth-control/tests/fixtures/heartbox_review_store_cases.rs": "b631b473fce0e7531011c41d503ea270db3cf55bc2237020251f863c9601f159",
+    "crates/hearth-control/tests/fixtures/heartbox_review_support.rs": "f0b442bc7571cc40891a57ce26f3fc735fc239df6665cf20c25b809abbf8f8b7",
+    "crates/hearth-control/tests/fleet_driver.rs": "220f17356be336b7be955793fc4ccada2b97ea34ddd2b72607cd842980a6889b",
+    "crates/hearth-control/tests/fleet_failures.rs": "201733fc6b1e199190a38b4a16d50a2e450ddc77fed79cf9eedc3ed995f3e223",
+    "crates/hearth-control/tests/fleet_integration.rs": "3f57041f3de24fc281616b55b3571973f8696b59cdb78afd70b9145197d799f7",
+    "crates/hearth-control/tests/fleet_store.rs": "182954d8b1f935032a1ebe2d565d2653b7fe87522e74fdcdd872d27d8867e476",
+    "crates/hearth-control/tests/fleet_supervisor.rs": "f88debdf66ac637fff4588edbc54e646e8c23b62389690e76680cd57e054be0e",
+    "crates/hearth-control/tests/heartbox_native.rs": "b26bc9fb14315d78a49d81de1de1499b3c074960e549e7c303cf5dd157e8d01d",
+    "crates/hearth-control/tests/heartbox_review.rs": "3642919096e6a8c487c7a770fec824d886676538257ca3c6a4c4b371c03438f4",
+    "crates/hearth-control/tests/heartbox_runtime.rs": "b6d6d891e5f9ac25bcb063d1592672ab53b1c99175544862c04735fa92e4641a",
+    "crates/hearth-control/tests/heartbox_sessions_migration.rs": "935c86e580670db2be9ee1677381690effccd4d43d4b5568e0d6df7cf757934f",
+    "crates/hearth-control/tests/heartbox_store.rs": "ba93ebfaf10c73948c45826d3b5ee1493dbb0da56c9057655cfb0a57bf70d862",
+    "crates/hearth-control/tests/real_heartbox_fleet.rs": "03f76e22b9ccdb11802ec323435a4f5d46cb3b7196beba4119cd93e3f00db56b"
+  },
+  "binaries": {
+    "/private/tmp/hearth-heartbox-target/debug/hearth-control": {
+      "sha256": "489e293dff23957ae5640a8c16874a4b6b575cb59cfd8d23e6c4871a1d247cf7",
+      "bytes": 101939696
+    },
+    "/private/tmp/hearth-heartbox-target/debug/hearth": {
+      "sha256": "765068edce443b423ace60ebd06b9b14d6f05242107516e73ca1154a6dce7c3f",
+      "bytes": 20651768
+    },
+    "/private/tmp/hearth-heartbox-target/debug/deps/heartbox_review-24cbaa6d816eeef6": {
+      "sha256": "1a393fd034f54e382407d1e7e393b2fcfb1b7558ae3784e0b5287d760dc650a2",
+      "bytes": 95098320
+    }
+  },
+  "commit_hooks": "parent-owned; validation agent did not commit or push"
+}

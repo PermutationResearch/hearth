@@ -1,6 +1,6 @@
 # Heartbox developer workflow: prioritized implementation plan
 
-Date: 2026-10-25. Status: Phase 1 authorized and implemented in the isolated standalone candidate; verification is recorded separately. Later phases remain a prioritized backlog, not deployment authorization.
+Date: 2026-10-25. Status: Phases 1 and 2 authorized; implementation and scoped verification are recorded in the isolated standalone candidate. Native/rollout qualification remains separate. Later phases remain a prioritized backlog, not deployment authorization.
 
 ## Outcome and first release
 
@@ -93,3 +93,10 @@ This plan is based on source/runbook inspection only. No service, host socket, V
 ## Phase 1 delivery
 
 The standalone implementation, limits and HTTP/CLI/MCP contracts are in [the tools runbook](../operations/heartbox-tools.md). Verification and remaining native qualification gates are in [the delivery receipt](../verification/heartbox-standalone-2026-10-25/README.md). Source is isolated from the shared checkout; no serving installation is changed by this delivery.
+
+## Phase 2 delivery
+
+Selected-file review/export and verified canonical import/reversal are implemented
+in the isolated candidate. See [the operator contract](../operations/heartbox-selected-files.md)
+and [the phase 2 verification receipt](../verification/heartbox-selected-files-2026-10-25/README.md)
+for exact executed checks and remaining gates.

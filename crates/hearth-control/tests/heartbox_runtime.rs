@@ -288,6 +288,7 @@ fn settings() -> Settings {
         region: None,
         max_sessions: 4,
         max_timeout_secs: 60,
+        projects: Vec::new(),
     }
 }
 

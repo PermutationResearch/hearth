@@ -1,0 +1,237 @@
+COMMAND: cargo clippy -p hearth-control --lib --bin hearth-control --test heartbox_review --offline --locked -j 1
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+warning: this `if` statement can be collapsed
+  --> crates/hearth-control/src/fleet/cleanup.rs:64:9
+   |
+64 | /         if let (Some(expected), Some(found)) = (&env.resource_id, &named) {
+65 | |             if expected != &found.id {
+66 | |                 return Err(Error::Conflict(
+67 | |                     "cleanup name and persisted identity disagree".into(),
+...  |
+70 | |         }
+   | |_________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+   = note: `#[warn(clippy::collapsible_if)]` on by default
+help: collapse nested if block
+   |
+64 ~         if let (Some(expected), Some(found)) = (&env.resource_id, &named)
+65 ~             && expected != &found.id {
+66 |                 return Err(Error::Conflict(
+67 |                     "cleanup name and persisted identity disagree".into(),
+68 |                 ));
+69 ~             }
+   |
+
+warning: `format!` in `format!` args
+   --> crates/hearth-control/src/fleet/integration.rs:389:22
+    |
+389 |           let script = format!(
+    |  ______________________^
+390 | |             "{}\nCANDIDATE={}\nCOMMIT={}\nLOG={}\nVERIFY={}\n{}",
+391 | |             scripts::ENVIRONMENT,
+392 | |             quote(&candidate.workdir),
+...   |
+396 | |             format!("{}\n{}", scripts::CANDIDATE_VIEW, scripts::VERIFY)
+397 | |         );
+    | |_________^
+    |
+    = help: combine the `format!(..)` arguments with the outer `format!(..)` call
+    = help: or consider changing `format!` to `format_args!`
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#format_in_format_args
+    = note: `#[warn(clippy::format_in_format_args)]` on by default
+
+warning: `format!` in `format!` args
+   --> crates/hearth-control/src/fleet/integration.rs:506:22
+    |
+506 |   ...   let script = format!(
+    |  ____________________^
+507 | | ...       "{}\nREPO={}\nREF={}\nPARENT={}\nCOMMIT={}\nTREE={}\nCANDIDATE={}\nDIR={}\nINTENT={}\nINTENT_FILE={}\nAUTHOR_NAME={}\nA...
+508 | | ...       scripts::ENVIRONMENT,
+509 | | ...       quote(&self.target.repository),
+...   |
+528 | | ...   );
+    | |_______^
+    |
+    = help: combine the `format!(..)` arguments with the outer `format!(..)` call
+    = help: or consider changing `format!` to `format_args!`
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#format_in_format_args
+
+warning: `format!` in `format!` args
+   --> crates/hearth-control/src/fleet/integration.rs:548:22
+    |
+548 |           let script = format!(
+    |  ______________________^
+549 | |             "{}\nREPO={}\nREF={}\nPARENT={}\nCOMMIT={}\n{}",
+550 | |             scripts::ENVIRONMENT,
+551 | |             quote(&self.target.repository),
+...   |
+555 | |             format!("{}\n{}", scripts::VIEW, scripts::RECONCILE)
+556 | |         );
+    | |_________^
+    |
+    = help: combine the `format!(..)` arguments with the outer `format!(..)` call
+    = help: or consider changing `format!` to `format_args!`
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#format_in_format_args
+
+warning: this `if` statement can be collapsed
+   --> crates/hearth-control/src/fleet/worker.rs:309:13
+    |
+309 | /             if exists {
+310 | |                 if threads.stop_fleet_worker(attempt.id).await.is_err() {
+311 | |                     return Err(Error::Host(
+312 | |                         "fleet worker stop is uncertain; supervised reconciliation required".into(),
+...   |
+315 | |             }
+    | |_____________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+help: collapse nested if block
+    |
+309 ~             if exists
+310 ~                 && threads.stop_fleet_worker(attempt.id).await.is_err() {
+311 |                     return Err(Error::Host(
+312 |                         "fleet worker stop is uncertain; supervised reconciliation required".into(),
+313 |                     ));
+314 ~                 }
+    |
+
+warning: this block may be rewritten with the `?` operator
+   --> crates/hearth-control/src/fleet/worker.rs:648:13
+    |
+648 | /             if let Err(error) = sent {
+649 | |                 return Err(error);
+650 | |             }
+    | |_____________^ help: replace it with: `sent?;`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#question_mark
+    = note: `#[warn(clippy::question_mark)]` on by default
+
+warning: this function has too many arguments (9/7)
+   --> crates/hearth-control/src/heartbox/publication_store.rs:409:5
+    |
+409 | /     async fn update(
+410 | |         &self,
+411 | |         session: Uuid,
+412 | |         id: Uuid,
+...   |
+418 | |         error: Option<&str>,
+419 | |     ) -> Result<Publication> {
+    | |____________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#too_many_arguments
+    = note: `#[warn(clippy::too_many_arguments)]` on by default
+
+warning: this `if` statement can be collapsed
+   --> crates/hearth-control/src/heartbox/publication_store.rs:431:9
+    |
+431 | /         if let (Some(old), Some(new)) = (&p.artifact_receipt, &artifact) {
+432 | |             if old != new {
+433 | |                 return Err(Error::Conflict("artifact receipt is immutable".into()));
+434 | |             }
+435 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+help: collapse nested if block
+    |
+431 ~         if let (Some(old), Some(new)) = (&p.artifact_receipt, &artifact)
+432 ~             && old != new {
+433 |                 return Err(Error::Conflict("artifact receipt is immutable".into()));
+434 ~             }
+    |
+
+warning: this `if` statement can be collapsed
+   --> crates/hearth-control/src/heartbox/publication_store.rs:436:9
+    |
+436 | /         if let (Some(old), Some(new)) = (&p.evidence, &evidence) {
+437 | |             if old != new {
+438 | |                 return Err(Error::Conflict("verified evidence is immutable".into()));
+439 | |             }
+440 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+help: collapse nested if block
+    |
+436 ~         if let (Some(old), Some(new)) = (&p.evidence, &evidence)
+437 ~             && old != new {
+438 |                 return Err(Error::Conflict("verified evidence is immutable".into()));
+439 ~             }
+    |
+
+warning: this `if` statement can be collapsed
+   --> crates/hearth-control/src/heartbox/publication_store.rs:441:9
+    |
+441 | /         if let (Some(old), Some(new)) = (&p.receipt, &receipt) {
+442 | |             if old != new {
+443 | |                 return Err(Error::Conflict("publication receipt is immutable".into()));
+444 | |             }
+445 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+help: collapse nested if block
+    |
+441 ~         if let (Some(old), Some(new)) = (&p.receipt, &receipt)
+442 ~             && old != new {
+443 |                 return Err(Error::Conflict("publication receipt is immutable".into()));
+444 ~             }
+    |
+
+warning: this function has too many arguments (8/7)
+   --> crates/hearth-control/src/heartbox/review_store.rs:151:5
+    |
+151 | /     pub async fn file_chunk(
+152 | |         &self,
+153 | |         who: &Principal,
+154 | |         session: Uuid,
+...   |
+159 | |         limit: usize,
+160 | |     ) -> Result<Value> {
+    | |______________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#too_many_arguments
+
+warning: this `if` statement can be collapsed
+  --> crates/hearth-control/src/threads/fleet.rs:24:9
+   |
+24 | /         if let Some(provider) = &self.inner.fleet_tools {
+25 | |             if let Some(bound) = provider.command_for(id).await? {
+26 | |                 return Ok(Some(bound));
+27 | |             }
+28 | |         }
+   | |_________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+help: collapse nested if block
+   |
+24 ~         if let Some(provider) = &self.inner.fleet_tools
+25 ~             && let Some(bound) = provider.command_for(id).await? {
+26 |                 return Ok(Some(bound));
+27 ~             }
+   |
+
+warning: `hearth-control` (lib) generated 12 warnings (run `cargo clippy --fix --lib -p hearth-control -- ` to apply 7 suggestions)
+warning: this `if` statement can be collapsed
+   --> crates/hearth-control/src/main.rs:931:5
+    |
+931 | /     if let Some(supervisor) = fleet_supervisor.lock().await.take() {
+932 | |         if let Err(error) = supervisor.shutdown().await {
+933 | |             eprintln!("hearth-control: fleet shutdown: {error}");
+934 | |         }
+935 | |     }
+    | |_____^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+    = note: `#[warn(clippy::collapsible_if)]` on by default
+help: collapse nested if block
+    |
+931 ~     if let Some(supervisor) = fleet_supervisor.lock().await.take()
+932 ~         && let Err(error) = supervisor.shutdown().await {
+933 |             eprintln!("hearth-control: fleet shutdown: {error}");
+934 ~         }
+    |
+
+warning: `hearth-control` (bin "hearth-control") generated 1 warning (run `cargo clippy --fix --bin "hearth-control" -p hearth-control -- ` to apply 1 suggestion)
+    Finished `dev` profile [unoptimized] target(s) in 16.31s

@@ -36,7 +36,7 @@ async fn upgrade_preserves_existing_identity_and_migration_sixty_receipt() {
         .unwrap()
         .get(0);
     let applied = migrate_with(&mut c, MIGRATIONS).await.unwrap();
-    assert_eq!(applied, vec![61]);
+    assert_eq!(applied, vec![61, 62]);
     let row=c.query_one("SELECT unix_name,unix_uid,(SELECT sha256 FROM schema_migrations WHERE version=60) FROM users WHERE id=$1",&[&id]).await.unwrap();
     assert_eq!(row.get::<_, String>(0), "retained");
     assert_eq!(row.get::<_, i32>(1), 2000);

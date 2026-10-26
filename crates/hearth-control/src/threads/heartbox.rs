@@ -10,6 +10,51 @@ impl Threads {
         cancel: &mut watch::Receiver<bool>,
     ) -> Result<Output> {
         validate_execution(&request)?;
+        let machine = format!("hb-{}", request.resource.simple());
+        self.execute_person_machine(request, &machine, cancel).await
+    }
+
+    pub(crate) async fn execute_canonical(
+        &self,
+        request: crate::heartbox::publication_io::PublicationExecution,
+        cancel: &mut watch::Receiver<bool>,
+    ) -> Result<Output> {
+        let machine: String = self.inner.pool.get().await?.query_opt(
+            "SELECT m.name FROM machines m JOIN teams t ON t.id=m.team_id WHERE m.id=$1 AND t.slug=$2",
+            &[&request.machine,&request.team],
+        ).await?.ok_or_else(||Error::Denied("canonical machine binding no longer exists".into()))?.get(0);
+        let argv = crate::heartbox::scripts::frame(
+            &[
+                "bash".into(),
+                "--noprofile".into(),
+                "--norc".into(),
+                "-c".into(),
+                request.script,
+            ],
+            &request.repository,
+        )?;
+        let request = HeartboxExecution {
+            user: request.user,
+            team: request.team,
+            resource: request.machine,
+            attempt: request.operation,
+            login: request.login,
+            expected_uid: request.expected_uid,
+            workdir: request.repository,
+            argv,
+            input: request.input,
+            timeout: request.timeout,
+        };
+        validate_person_execution(&request)?;
+        self.execute_person_machine(request, &machine, cancel).await
+    }
+
+    async fn execute_person_machine(
+        &self,
+        request: HeartboxExecution,
+        machine: &str,
+        cancel: &mut watch::Receiver<bool>,
+    ) -> Result<Output> {
         if *cancel.borrow() || cancel.has_changed().is_err() {
             return Ok(Output {
                 cancelled: true,
@@ -44,13 +89,12 @@ impl Threads {
             .agent_key
             .clone()
             .ok_or_else(|| Error::Invalid("this control plane has no agent key".into()))?;
-        let machine = format!("hb-{}", request.resource.simple());
         let who = Principal::User {
             id: request.user,
             instance_admin: false,
         };
         let ticket = tokio::select! {
-            result=timeout_at(deadline,access.open(&who,&request.team,&machine)) => {
+            result=timeout_at(deadline,access.open(&who,&request.team,machine)) => {
                 match result {
                     Ok(ticket) => ticket?,
                     Err(_) => return Ok(Output {timed_out:true,..Output::default()}),
@@ -74,7 +118,7 @@ impl Threads {
         };
         let call = format!("heartbox-{}", Uuid::new_v4().simple());
         let certificate = tokio::select! {
-            result=timeout_at(deadline,access.certificate(&who,&request.team,&machine,&public_key,request.attempt,&call)) => {
+            result=timeout_at(deadline,access.certificate(&who,&request.team,machine,&public_key,request.attempt,&call)) => {
                 match result {
                     Ok(Ok(certificate))=>certificate,
                     Ok(Err(error))=>{ticket.close().await;return Err(error);},
@@ -177,6 +221,15 @@ impl Threads {
 }
 
 fn validate_execution(request: &HeartboxExecution) -> Result<()> {
+    if request.resource != request.attempt {
+        return Err(Error::Invalid(
+            "Heartbox execution requires its exact disposable resource".into(),
+        ));
+    }
+    validate_person_execution(request)
+}
+
+fn validate_person_execution(request: &HeartboxExecution) -> Result<()> {
     let valid_login = !request.login.is_empty()
         && request.login.len() <= 32
         && request.login != "root"
@@ -186,7 +239,7 @@ fn validate_execution(request: &HeartboxExecution) -> Result<()> {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'-'));
     if request.user.is_nil()
         || request.resource.is_nil()
-        || request.resource != request.attempt
+        || request.attempt.is_nil()
         || request.expected_uid == 0
         || !valid_login
         || request.argv.is_empty()
