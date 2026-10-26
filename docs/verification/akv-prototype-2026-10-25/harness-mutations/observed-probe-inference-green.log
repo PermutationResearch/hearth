@@ -1,0 +1,6 @@
+test_rejected_probe_still_records_that_a_response_was_observed (test_benchmark.HarnessTests.test_rejected_probe_still_records_that_a_response_was_observed) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.002s
+
+OK

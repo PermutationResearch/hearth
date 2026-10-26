@@ -1,0 +1,15 @@
+test_grader_uses_current_source_after_same_size_same_timestamp_edit (test_benchmark.HarnessTests.test_grader_uses_current_source_after_same_size_same_timestamp_edit) ... FAIL
+
+======================================================================
+FAIL: test_grader_uses_current_source_after_same_size_same_timestamp_edit (test_benchmark.HarnessTests.test_grader_uses_current_source_after_same_size_same_timestamp_edit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/var/folders/bc/_hmrgqjs4xdbn66pr415v39c0000gn/T/hearth-akv-mutation-kc_5f7ks/test_benchmark.py", line 207, in test_grader_uses_current_source_after_same_size_same_timestamp_edit
+    self.assertNotEqual(grade["exit_code"], 0, "grader reused stale passing bytecode")
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 == 0 : grader reused stale passing bytecode
+
+----------------------------------------------------------------------
+Ran 1 test in 0.102s
+
+FAILED (failures=1)

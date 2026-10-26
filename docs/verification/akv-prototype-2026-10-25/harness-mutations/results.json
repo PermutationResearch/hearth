@@ -1,0 +1,17 @@
+[
+  {
+    "case": "current-source-grading",
+    "red_exit": 1,
+    "green_exit": 0
+  },
+  {
+    "case": "immutable-request-evidence",
+    "red_exit": 1,
+    "green_exit": 0
+  },
+  {
+    "case": "observed-probe-inference",
+    "red_exit": 1,
+    "green_exit": 0
+  }
+]

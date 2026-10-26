@@ -1,0 +1,2 @@
+- 2026-10-24T19:31:49Z [manual] Gitleaks stdin discards file paths, so its existing path-scoped manifest allowlist cannot apply: 13 SHA-256 source-manifest values were flagged. A path-preserving mirror of every changed file passed under the unchanged .gitleaks.toml. Use a path-preserving scan for evidence manifests.
+  - Working directory: /Users/cno/hearth-wt/integrate

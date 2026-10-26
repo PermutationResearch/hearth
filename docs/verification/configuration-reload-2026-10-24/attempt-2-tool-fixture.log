@@ -1,0 +1,42 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-reload-01a16f52/crates/hearth-control)
+   Compiling hearth-testmodel v0.1.0 (/home/cno.guest/hearth-reload-01a16f52/crates/hearth-testmodel)
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth-reload-01a16f52/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 1m 14s
+     Running tests/ahp.rs (/home/cno.guest/hearth-target/release/deps/ahp-a6b7b71e50828934)
+
+running 7 tests
+test a_session_created_over_ahp_becomes_a_thread_and_its_turn_streams ... ok
+test a_tool_call_waits_for_confirmation_and_a_viewer_is_refused ... ok
+test deny_and_cancel_over_ahp ... ok
+test initialize_negotiates_1_x_and_refuses_other_versions ... ok
+test reconnecting_from_every_server_seq_gives_the_same_history ... ok
+test session_directories_resolve_before_the_first_turn_and_stay_consistent ... ok
+test strangers_cannot_connect_and_access_is_checked_while_connected ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.85s
+
+     Running tests/configuration_reload.rs (/home/cno.guest/hearth-target/release/deps/configuration_reload-ed7857743aa2abc2)
+
+running 4 tests
+test an_empty_tool_selection_survives_a_model_successor ... ok
+test disabled_tools_are_not_offered_or_executed_and_the_selection_is_inherited ... FAILED
+test reload_refreshes_private_prompt_fragments_and_journals_a_new_version ... ok
+test reload_requires_the_starter_and_refuses_open_turns_or_unknown_configuration ... ok
+
+failures:
+
+---- disabled_tools_are_not_offered_or_executed_and_the_selection_is_inherited stdout ----
+
+thread 'disabled_tools_are_not_offered_or_executed_and_the_selection_is_inherited' (603490) panicked at crates/hearth-control/tests/configuration_reload.rs:167:5:
+assertion `left == right` failed: {"error":"no registered tool named read"}
+  left: 400
+ right: 201
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    disabled_tools_are_not_offered_or_executed_and_the_selection_is_inherited
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.20s
+
+error: test failed, to rerun pass `-p hearth-control --test configuration_reload`

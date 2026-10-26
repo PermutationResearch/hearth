@@ -1,0 +1,25 @@
+    Checking memchr v2.8.3
+    Checking serde_core v1.0.229
+    Checking generic-array v0.14.7
+    Checking serde_json v1.0.154
+    Checking serde v1.0.229
+    Checking thiserror v1.0.69
+    Checking aho-corasick v1.1.5
+    Checking regex-automata v0.4.18
+    Checking libc v0.2.191
+    Checking crypto-common v0.1.7
+    Checking block-buffer v0.10.4
+    Checking tokio v1.53.3
+    Checking digest v0.10.7
+    Checking cpufeatures v0.2.17
+    Checking regex v1.13.1
+    Checking sha2 v0.10.9
+    Checking tower v0.5.3
+    Checking hearth-agent-tools v0.1.0 (/Users/cno/hearth-wt/akv-prototype/crates/agent/tools)
+    Checking hearth-agent-core v0.1.0 (/Users/cno/hearth-wt/akv-prototype/crates/agent/core)
+    Checking hearth-agent-context v0.1.0 (/Users/cno/hearth-wt/akv-prototype/crates/agent/context)
+    Checking hearth-agent-transport v0.1.0 (/Users/cno/hearth-wt/akv-prototype/crates/agent/transport)
+    Checking hearth-agent-provider-http v0.1.0 (/Users/cno/hearth-wt/akv-prototype/crates/agent/provider-http)
+    Checking hearth-optchat v0.1.0 (/Users/cno/hearth-wt/akv-prototype/crates/hearth-optchat)
+    Checking hearth-akv-prototype-driver v0.1.0 (/Users/cno/hearth-wt/akv-prototype/experiments/akv-prototype/driver)
+    Finished `dev` profile [unoptimized] target(s) in 7.10s

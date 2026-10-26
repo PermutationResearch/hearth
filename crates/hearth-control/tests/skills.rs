@@ -823,3 +823,81 @@ async fn redacting_a_published_version_retires_it() {
         .unwrap_or_default();
     assert!(message.contains("does not change"), "{message}");
 }
+
+#[tokio::test]
+async fn reload_uses_published_skill_versions_and_keeps_its_predecessors_version() {
+    let mut judge = judged(&[loads("deploy"), zooms()], &[Reply::text("done")]);
+    judge.extend(judged(&[loads("deploy"), zooms()], &[Reply::text("done")]));
+    let w = World::new(
+        vec![
+            Reply::text("seed"),
+            loads("deploy"),
+            Reply::text("v1"),
+            loads("deploy"),
+            Reply::text("v2"),
+            Reply::tool("s-again", "skill", json!({"name": "deploy"})),
+            Reply::text("v1 again"),
+        ],
+        judge,
+    )
+    .await;
+    let seed = w.thread("begin before any skill is published").await;
+    w.suite("core", seed).await;
+    let mut predecessors = Vec::new();
+    let mut from = seed;
+    let mut versions = Vec::new();
+    for body in ["Deploy version one.", "Deploy version two."] {
+        let version = w.draft("deploy", "When you deploy.", body).await;
+        assert_eq!(
+            w.run("core", skill("deploy", "When you deploy.", body))
+                .await
+                .1,
+            "passed"
+        );
+        assert_eq!(w.publish(version).await.0, StatusCode::OK);
+        let (status, next) = w
+            .call(
+                "POST",
+                &format!("/api/v1/threads/{from}/configuration/reload"),
+                Some(json!({"message": "load the current deployment procedure"})),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{next}");
+        w.h.app.threads.idle_for_tests().await;
+        let id: Uuid = next["id"].as_str().unwrap().parse().unwrap();
+        assert_eq!(
+            next["configuration"]["skills"],
+            json!([version]),
+            "reload must pin the published skill version"
+        );
+        let results: Vec<Value> =
+            w.h.db
+                .connect()
+                .await
+                .query(
+                    "SELECT payload FROM thread_events WHERE thread_id=$1 AND kind='tool.result'",
+                    &[&id],
+                )
+                .await
+                .unwrap()
+                .iter()
+                .map(|r| r.get(0))
+                .collect();
+        assert!(
+            results.iter().any(|p| p.to_string().contains(body)),
+            "reload must load the body of its indexed version: {results:?}"
+        );
+        predecessors.push(from);
+        versions.push(version);
+        from = id;
+    }
+    let first = predecessors[1];
+    w.message(first, "load deployment again").await;
+    let results: Vec<Value> = w.h.db.connect().await.query("SELECT payload FROM thread_events WHERE thread_id=$1 AND kind='tool.result' ORDER BY seq", &[&first]).await.unwrap().iter().map(|r| r.get(0)).collect();
+    assert_eq!(results.len(), 2);
+    assert!(
+        results[1].to_string().contains("Deploy version one."),
+        "predecessor must keep its skill version: {results:?}"
+    );
+    assert_ne!(versions[0], versions[1]);
+}

@@ -1,0 +1,27 @@
+    Checking h2 v0.4.20
+    Checking hyper v1.12.0
+    Checking tower v0.5.3
+    Checking hyper-util v0.1.21
+    Checking hyper-rustls v0.27.10
+    Checking tower-http v0.6.11
+    Checking reqwest v0.13.5
+    Checking opentelemetry_sdk v0.33.1
+    Checking tokio-tungstenite v0.29.0
+    Checking hearth-agent-tools v0.1.0 (/home/cno.guest/hearth-reload-01a16f52/crates/agent/tools)
+    Checking axum v0.8.9
+    Checking tokio-postgres v0.7.18
+    Checking opentelemetry-proto v0.33.1
+    Checking hearth-agent-transport v0.1.0 (/home/cno.guest/hearth-reload-01a16f52/crates/agent/transport)
+    Checking opentelemetry-http v0.33.1
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-reload-01a16f52/crates/hearth-control)
+    Checking opentelemetry-otlp v0.33.1
+    Checking hearth-agent-provider-http v0.1.0 (/home/cno.guest/hearth-reload-01a16f52/crates/agent/provider-http)
+    Checking deadpool-postgres v0.14.2
+    Checking ahp v1.0.0
+    Checking hearth-guest-session v0.1.0 (/home/cno.guest/hearth-reload-01a16f52/crates/hearth-guest-session)
+    Checking hearth-provider-registry v0.1.0 (/home/cno.guest/hearth-reload-01a16f52/crates/hearth-provider-registry)
+    Checking hearth-acp-client v0.1.0 (/home/cno.guest/hearth-reload-01a16f52/crates/hearth-acp-client)
+    Checking tokio-tungstenite v0.30.0
+    Checking hearth-testmodel v0.1.0 (/home/cno.guest/hearth-reload-01a16f52/crates/hearth-testmodel)
+    Checking hearth-host v0.1.0 (/home/cno.guest/hearth-reload-01a16f52/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 16.78s

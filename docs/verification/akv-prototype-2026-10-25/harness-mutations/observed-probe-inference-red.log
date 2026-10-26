@@ -1,0 +1,15 @@
+test_rejected_probe_still_records_that_a_response_was_observed (test_benchmark.HarnessTests.test_rejected_probe_still_records_that_a_response_was_observed) ... FAIL
+
+======================================================================
+FAIL: test_rejected_probe_still_records_that_a_response_was_observed (test_benchmark.HarnessTests.test_rejected_probe_still_records_that_a_response_was_observed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/var/folders/bc/_hmrgqjs4xdbn66pr415v39c0000gn/T/hearth-akv-mutation-2eg_c__l/test_benchmark.py", line 162, in test_rejected_probe_still_records_that_a_response_was_observed
+    self.assertTrue(result["inference_executed"])
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+----------------------------------------------------------------------
+Ran 1 test in 0.002s
+
+FAILED (failures=1)

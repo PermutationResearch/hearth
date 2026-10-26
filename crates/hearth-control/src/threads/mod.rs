@@ -57,6 +57,7 @@ pub mod bus;
 mod calls;
 mod changes;
 mod compaction;
+mod configuration;
 mod eval;
 mod evals;
 mod fleet;
@@ -99,6 +100,7 @@ pub use sessions::{
 pub use fleet::{BoundFleetCommand, FleetTools, HomeIntegrationExecutor};
 
 pub use compaction::CompactionEnd;
+pub use configuration::ReloadConfiguration;
 pub use eval::Rebuilt;
 pub use evals::{DevCases, DevResult, NewRun, RunView, SuiteView, code_configuration_digest};
 pub use loops::NewLoop;
@@ -246,6 +248,8 @@ pub struct Thread {
     /// The loop it is an iteration of, and its number.
     pub loop_id: Option<Uuid>,
     pub loop_iteration: Option<i32>,
+    /// Immutable configuration metadata from the creation journal; no private text.
+    pub configuration: Option<Value>,
 }
 
 const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model, mode, state, \
@@ -260,7 +264,9 @@ const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model,
     teammate_id, (SELECT handle FROM teammates WHERE teammates.id = threads.teammate_id), preamble,
     requires_workspace_migration, requires_verify_review, provider, provider_binding, \
     predecessor_thread_id, (SELECT text FROM thread_notes WHERE thread_notes.thread_id = threads.id), \
-    loop_id, loop_iteration";
+    loop_id, loop_iteration, \
+    (SELECT payload->'configuration' FROM thread_events WHERE thread_id = threads.id \
+     AND kind = 'thread.created' ORDER BY seq LIMIT 1)";
 
 impl Thread {
     fn from_row(row: &tokio_postgres::Row) -> Thread {
@@ -297,6 +303,7 @@ impl Thread {
             notes: row.get(29),
             loop_id: row.get(30),
             loop_iteration: row.get(31),
+            configuration: row.get(32),
         }
     }
 
@@ -410,6 +417,9 @@ pub(super) struct Origin {
     /// The machine task it was started on; it holds the task's claim from
     /// its creation (docs/plans/tasks-surface.md TS-D2).
     pub task: Option<i64>,
+    /// A reload may choose registered tools; descendants inherit this selection.
+    pub configuration_tools: Option<Vec<String>>,
+    pub configuration_reload: bool,
 }
 
 /// What a person may set when starting a thread on a task (TS-D2); the
@@ -751,6 +761,14 @@ impl Threads {
         if crate::skills::has_index(thread.notes.as_deref()) {
             specs.push(tools::skill_spec());
         }
+        if let Some(configuration) = &thread.configuration {
+            // A malformed recorded selection fails closed, including on recovery.
+            specs.retain(|s| {
+                configuration["tools"]
+                    .as_array()
+                    .is_some_and(|names| names.iter().any(|name| name.as_str() == Some(s.name)))
+            });
+        }
         specs
     }
 
@@ -1033,6 +1051,12 @@ impl Threads {
                 }
             }
         };
+        let configuration = if provider == "builtin" {
+            let names = self.configuration_tools(&tx, &row).await?;
+            Some(self.configuration_snapshot(&row, notes.as_deref(), &skill_ids, names))
+        } else {
+            None
+        };
         tx.execute(
             "INSERT INTO threads (id, team_id, machine_id, started_by, title, model, token_budget,
                                   profile_digest, mode, workdir, verify, parent_thread_id, depth,
@@ -1098,6 +1122,12 @@ impl Threads {
             "title": row.title, "model": row.model, "provider": provider, "provider_binding": binding_json, "mode": row.mode, "token_budget": row.token_budget,
             "workdir": row.workdir, "verify": row.verify,
         });
+        if let Some(configuration) = &configuration {
+            payload["configuration"] = configuration.clone();
+        }
+        if row.origin.configuration_reload {
+            payload["configuration_reload"] = json!(true);
+        }
         if let Some(parent) = row.parent {
             payload["parent"] = json!(parent);
             payload["depth"] = json!(row.depth);
@@ -1138,7 +1168,9 @@ impl Threads {
                     handover.from,
                     actor,
                     "thread.succeeded",
-                    json!({"thread": row.id, "model": row.model, "through_seq": handover.through_seq}),
+                    json!({"thread": row.id, "model": row.model, "through_seq": handover.through_seq,
+                           "configuration_version": row.id, "configuration_sha256": configuration.as_ref().map(|c| &c["sha256"]),
+                           "configuration_reload": row.origin.configuration_reload}),
                 )
                 .await?,
             ),

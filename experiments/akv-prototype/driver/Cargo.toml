@@ -1,0 +1,12 @@
+[package]
+name = "hearth-akv-prototype-driver"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+hearth-optchat = { path = "../../../crates/hearth-optchat" }
+hearth-agent-provider-http = { path = "../../../crates/agent/provider-http", default-features = false }
+serde_json = "1"

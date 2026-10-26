@@ -745,9 +745,7 @@ impl Threads {
                 teammate: Some(m.id),
                 teammate_ask: ask,
                 preamble: Some(preamble),
-                predecessor: None,
-                loop_iteration: None,
-                task: None,
+                ..Origin::default()
             },
             Some(provider),
         )

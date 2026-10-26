@@ -1,0 +1,15 @@
+{
+  "host": "Darwin",
+  "architecture": "arm64",
+  "nvidia_smi_available": false,
+  "upstream_revision": "c567a429a058f1abce3b2879e69978b09e0fda4c",
+  "source_sha256": {
+    "pyproject.toml": "edcc624756c8d4220f7a08a9a55593731d71345343d7946a92df44ae9c06270d",
+    "akv/system/pyproject.toml": "e2fb94f9913459604810ae65439b4ad01ca55357af0f92586b36710ac6e2edbd",
+    "akv/system/sglang/srt/context_system/capabilities.py": "782bf7e066cccd73f7722e4b1f9d0dadcdcd31055e3aced0012d8444eab369a8",
+    "akv/system/sglang/kernels/ops/attention/context_reposition.py": "3bbe4fb695d101fe84ae86c65e391dfb9c07096e9443220089f09247317a907a"
+  },
+  "gpu_server_started": false,
+  "model_inference_executed": false,
+  "decision": "owner confirmed no GPU host; runnable prototype only"
+}

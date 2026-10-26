@@ -1,0 +1,70 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-reload-01a16f52/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 1m 23s
+     Running tests/ahp.rs (/home/cno.guest/hearth-target/release/deps/ahp-a6b7b71e50828934)
+
+running 7 tests
+test a_session_created_over_ahp_becomes_a_thread_and_its_turn_streams ... ok
+test a_tool_call_waits_for_confirmation_and_a_viewer_is_refused ... ok
+test deny_and_cancel_over_ahp ... ok
+test initialize_negotiates_1_x_and_refuses_other_versions ... ok
+test reconnecting_from_every_server_seq_gives_the_same_history ... ok
+test session_directories_resolve_before_the_first_turn_and_stay_consistent ... ok
+test strangers_cannot_connect_and_access_is_checked_while_connected ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.92s
+
+     Running tests/configuration_reload.rs (/home/cno.guest/hearth-target/release/deps/configuration_reload-ed7857743aa2abc2)
+
+running 5 tests
+test a_new_runner_reads_the_recorded_tool_selection ... ok
+test an_empty_tool_selection_survives_a_model_successor ... ok
+test disabled_tools_are_not_offered_or_executed_and_the_selection_is_inherited ... ok
+test reload_refreshes_private_prompt_fragments_and_journals_a_new_version ... ok
+test reload_requires_the_starter_and_refuses_open_turns_or_unknown_configuration ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.34s
+
+     Running tests/notes.rs (/home/cno.guest/hearth-target/release/deps/notes-eb8319c76e785c67)
+
+running 9 tests
+test a_note_never_changes_and_is_never_deleted ... ok
+test a_note_reaches_the_next_thread_not_the_one_already_started ... ok
+test a_scan_redacts_notes_and_the_blocks_threads_started_with ... ok
+test a_subagent_starts_with_its_parents_notes ... ok
+test a_thread_starts_with_its_teams_notes_and_only_its_starters ... ok
+test team_admins_write_team_notes_and_each_person_only_their_own ... ok
+test the_database_keeps_the_cap ... ok
+test the_profile_digest_and_the_journal_cover_the_block ... ok
+test two_entries_added_at_once_cannot_both_fit ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.49s
+
+     Running tests/skills.rs (/home/cno.guest/hearth-target/release/deps/skills-2899f795fe4bbcb0)
+
+running 8 tests
+test a_load_counts_the_reply_it_sends_back_and_the_next_one ... ok
+test an_arm_whose_own_index_lists_a_skill_loads_it_too ... ok
+test no_call_follows_a_load_once_another_control_plane_holds_the_run ... ok
+test publishing_needs_a_passing_improve_run_for_that_very_version ... ok
+test redacting_a_published_version_retires_it ... ok
+test reload_uses_published_skill_versions_and_keeps_its_predecessors_version ... FAILED
+test the_candidate_loads_its_skill_then_its_next_reply_is_graded ... ok
+test the_estimate_counts_the_call_after_a_load ... ok
+
+failures:
+
+---- reload_uses_published_skill_versions_and_keeps_its_predecessors_version stdout ----
+
+thread 'reload_uses_published_skill_versions_and_keeps_its_predecessors_version' (604192) panicked at crates/hearth-control/tests/skills.rs:897:5:
+assertion `left == right` failed
+  left: 1
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    reload_uses_published_skill_versions_and_keeps_its_predecessors_version
+
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.64s
+
+error: test failed, to rerun pass `-p hearth-control --test skills`

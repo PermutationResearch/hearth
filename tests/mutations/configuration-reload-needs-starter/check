@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Run only in a coordinated, isolated Hearth build-VM source copy.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --release --locked --offline -j 1 \
+  --config profile.release.package.hearth-control.opt-level=0 -p hearth-control \
+  --test configuration_reload -- --exact reload_requires_the_starter_and_refuses_open_turns_or_unknown_configuration --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

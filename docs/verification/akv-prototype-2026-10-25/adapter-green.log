@@ -1,0 +1,13 @@
+   Compiling hearth-agent-provider-http v0.1.0 (/Users/cno/hearth-wt/akv-prototype/crates/agent/provider-http)
+    Finished `test` profile [unoptimized] target(s) in 1.04s
+     Running tests/akv.rs (/private/tmp/hearth-akv-target/debug/deps/akv-19c573913c088ce4)
+
+running 5 tests
+test invalid_policy_and_prompt_cache_combination_are_rejected_before_dispatch ... ok
+test malformed_history_cannot_silently_replace_a_schedule_or_dispatch ... ok
+test partial_parallel_group_is_retained_until_its_last_result ... ok
+test adapter_opt_in_adds_operations_without_changing_the_wire_transcript ... ok
+test growing_history_retains_prior_operations_and_retries_and_clones_are_identical ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

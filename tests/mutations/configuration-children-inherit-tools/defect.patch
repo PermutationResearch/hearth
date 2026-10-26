@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/threads/configuration.rs
++++ b/crates/hearth-control/src/threads/configuration.rs
+@@ -43,7 +43,7 @@
+         tx: &impl GenericClient,
+         row: &ThreadRow,
+     ) -> Result<Vec<String>> {
+-        let inherited = match row.parent.or(row.origin.predecessor) {
++        let inherited = match row.origin.predecessor {
+             Some(id) => tx
+                 .query_opt(
+                     "SELECT payload->'configuration' FROM thread_events

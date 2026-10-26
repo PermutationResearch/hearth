@@ -5,6 +5,7 @@
 //! Retry and reconciliation remain in `hearth-agent-transport`; CLIs and product
 //! hosts own configuration and durable journal implementations.
 
+mod akv;
 mod anthropic;
 /// Entry points for the fuzz targets in the repository's `fuzz/` workspace,
 /// compiled only under `cargo fuzz` (`--cfg fuzzing`). Not part of the API.
@@ -19,6 +20,7 @@ mod openai;
 mod responses;
 mod transport;
 
+pub use akv::{AkvCachePolicy, AkvPolicyError};
 pub use anthropic::{AnthropicConfig, AnthropicModel};
 pub use generic::{
     GenericHttpConfig, GenericHttpModel, HttpCodec, HttpResponseMode, ProviderAcceptedEvidence,

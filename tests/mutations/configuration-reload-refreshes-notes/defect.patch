@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -1032,7 +1032,7 @@
+                 (notes, ids)
+             }
+             None => {
+-                let notes = crate::notes::block(&tx, row.team, row.started_by).await?;
++                let notes: Option<String> = None;
+                 match crate::skills::render_index(&crate::skills::published(&tx, row.team).await?) {
+                     Some((index, ids)) => (
+                         Some(crate::skills::with_index(notes.as_deref(), &index)),

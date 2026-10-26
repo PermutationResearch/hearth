@@ -1,0 +1,337 @@
+{
+  "status": "passed",
+  "inference_executed": false,
+  "comparison": "protocol only; custom official policy matching Hearth schedule",
+  "upstream_revision": "c567a429a058f1abce3b2879e69978b09e0fda4c",
+  "upstream_dirty": false,
+  "source_sha256": {
+    "akv/agent/policy.py": "4189954024403638b5c4ef03511b8f1bc3076fe635251d2176ff72cf7b28ecf4",
+    "akv/agent/policies/utils/request.py": "4d8661114bb047d9e8e47f2a0254977b0294d875a05492b7dc56311cb733f62b",
+    "akv/agent/policies/utils/messages.py": "f297388f93da262011f3d9ab40c1ae6fe6a1b4804ec87b47286a0888c092ab14",
+    "akv/agent/types.py": "660b54bd210bcec58b43483670982b95c6d451f1182fa6b51ccf0d964615380f"
+  },
+  "driver_sha256": "3580cae2bf681d6105a48be73f1dfc09de739a0abadb184913f7fb829db7d8f4",
+  "policy": {
+    "retain_tool_results": 12,
+    "reposition_every_completed_groups": 12,
+    "reposition_requires_drop_since_last_reposition": true
+  },
+  "completed_prefixes_compared": 52,
+  "cases": [
+    {
+      "family": "single",
+      "groups": 0,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {},
+      "reposition": []
+    },
+    {
+      "family": "single",
+      "groups": 1,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {},
+      "reposition": []
+    },
+    {
+      "family": "single",
+      "groups": 12,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {},
+      "reposition": []
+    },
+    {
+      "family": "single",
+      "groups": 13,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {
+        "27": [
+          3
+        ]
+      },
+      "reposition": []
+    },
+    {
+      "family": "single",
+      "groups": 24,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {
+        "27": [
+          3
+        ],
+        "29": [
+          5
+        ],
+        "31": [
+          7
+        ],
+        "33": [
+          9
+        ],
+        "35": [
+          11
+        ],
+        "37": [
+          13
+        ],
+        "39": [
+          15
+        ],
+        "41": [
+          17
+        ],
+        "43": [
+          19
+        ],
+        "45": [
+          21
+        ],
+        "47": [
+          23
+        ],
+        "49": [
+          25
+        ]
+      },
+      "reposition": [
+        49
+      ]
+    },
+    {
+      "family": "single",
+      "groups": 36,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {
+        "27": [
+          3
+        ],
+        "29": [
+          5
+        ],
+        "31": [
+          7
+        ],
+        "33": [
+          9
+        ],
+        "35": [
+          11
+        ],
+        "37": [
+          13
+        ],
+        "39": [
+          15
+        ],
+        "41": [
+          17
+        ],
+        "43": [
+          19
+        ],
+        "45": [
+          21
+        ],
+        "47": [
+          23
+        ],
+        "49": [
+          25
+        ],
+        "51": [
+          27
+        ],
+        "53": [
+          29
+        ],
+        "55": [
+          31
+        ],
+        "57": [
+          33
+        ],
+        "59": [
+          35
+        ],
+        "61": [
+          37
+        ],
+        "63": [
+          39
+        ],
+        "65": [
+          41
+        ],
+        "67": [
+          43
+        ],
+        "69": [
+          45
+        ],
+        "71": [
+          47
+        ],
+        "73": [
+          49
+        ]
+      },
+      "reposition": [
+        49,
+        73
+      ]
+    },
+    {
+      "family": "parallel",
+      "groups": 0,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {},
+      "reposition": []
+    },
+    {
+      "family": "parallel",
+      "groups": 1,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {},
+      "reposition": []
+    },
+    {
+      "family": "parallel",
+      "groups": 2,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {},
+      "reposition": []
+    },
+    {
+      "family": "parallel",
+      "groups": 3,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {},
+      "reposition": []
+    },
+    {
+      "family": "parallel",
+      "groups": 4,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {},
+      "reposition": []
+    },
+    {
+      "family": "parallel",
+      "groups": 5,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {},
+      "reposition": []
+    },
+    {
+      "family": "parallel",
+      "groups": 6,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {},
+      "reposition": []
+    },
+    {
+      "family": "parallel",
+      "groups": 7,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {},
+      "reposition": []
+    },
+    {
+      "family": "parallel",
+      "groups": 8,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {},
+      "reposition": []
+    },
+    {
+      "family": "parallel",
+      "groups": 9,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {},
+      "reposition": []
+    },
+    {
+      "family": "parallel",
+      "groups": 10,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {},
+      "reposition": []
+    },
+    {
+      "family": "parallel",
+      "groups": 11,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {},
+      "reposition": []
+    },
+    {
+      "family": "parallel",
+      "groups": 12,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {},
+      "reposition": []
+    },
+    {
+      "family": "parallel",
+      "groups": 13,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {
+        "28": [
+          3,
+          5
+        ]
+      },
+      "reposition": []
+    },
+    {
+      "family": "parallel",
+      "groups": 14,
+      "equal": true,
+      "repeat_equal": true,
+      "drops": {
+        "28": [
+          3,
+          5
+        ],
+        "32": [
+          7,
+          9,
+          11
+        ]
+      },
+      "reposition": []
+    }
+  ],
+  "differences": [
+    "Configured custom official trigger/selector/reposition; not built-in default equivalence.",
+    "Official omits empty operation fields; Rust emits empty map/list. Only empties normalized.",
+    "Official counts complete turns in TurnSelection; custom selector retains tool-result count."
+  ],
+  "partial_parallel": {
+    "official_admission": "rejected",
+    "official_error": "assistant tool-call batch has incomplete tool results",
+    "hearth_preserves_pending_group": true,
+    "equality_claimed": false
+  },
+  "failures": [],
+  "limits": "No model, GPU, token, latency, cost, or coding-quality comparison executed."
+}

@@ -1,0 +1,14 @@
+test_both_arms_run_same_staged_task_but_short_run_is_not_long_evidence (test_benchmark.HarnessTests.test_both_arms_run_same_staged_task_but_short_run_is_not_long_evidence) ... ok
+test_endpoint_that_ignores_akv_is_refused (test_benchmark.HarnessTests.test_endpoint_that_ignores_akv_is_refused) ... ok
+test_failed_model_request_is_recorded_once_without_retry (test_benchmark.HarnessTests.test_failed_model_request_is_recorded_once_without_retry) ... ok
+test_grader_uses_current_source_after_same_size_same_timestamp_edit (test_benchmark.HarnessTests.test_grader_uses_current_source_after_same_size_same_timestamp_edit) ... ok
+test_graders_reject_empty_accept_reference_and_detect_regression (test_benchmark.HarnessTests.test_graders_reject_empty_accept_reference_and_detect_regression) ... ok
+test_probe_accepts_executed_counters_and_preserves_raw_usage (test_benchmark.HarnessTests.test_probe_accepts_executed_counters_and_preserves_raw_usage) ... ok
+test_rejected_probe_still_records_that_a_response_was_observed (test_benchmark.HarnessTests.test_rejected_probe_still_records_that_a_response_was_observed) ... ok
+test_request_evidence_does_not_change_when_conversation_grows (test_benchmark.HarnessTests.test_request_evidence_does_not_change_when_conversation_grows) ... ok
+test_tool_seam_keeps_grader_and_other_paths_unwritable (test_benchmark.HarnessTests.test_tool_seam_keeps_grader_and_other_paths_unwritable) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 1.308s
+
+OK

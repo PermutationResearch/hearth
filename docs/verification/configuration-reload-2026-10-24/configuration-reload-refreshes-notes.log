@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-reload-01a16f52/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 32.44s
+     Running tests/configuration_reload.rs (/home/cno.guest/hearth-target/release/deps/configuration_reload-ed7857743aa2abc2)
+
+running 1 test
+test reload_refreshes_private_prompt_fragments_and_journals_a_new_version ... FAILED
+
+failures:
+
+---- reload_refreshes_private_prompt_fragments_and_journals_a_new_version stdout ----
+
+thread 'reload_refreshes_private_prompt_fragments_and_journals_a_new_version' (607586) panicked at crates/hearth-control/tests/configuration_reload.rs:90:5:
+assertion `left != right` failed
+  left: String("24462e2c1e973c8aac2f9857f9896aa873c58837f593ca16f4d14832165bdc44")
+ right: String("24462e2c1e973c8aac2f9857f9896aa873c58837f593ca16f4d14832165bdc44")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    reload_refreshes_private_prompt_fragments_and_journals_a_new_version
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.66s
+
+error: test failed, to rerun pass `-p hearth-control --test configuration_reload`

@@ -1,0 +1,12 @@
+check for merge conflicts.....................................................Passed
+check for case conflicts......................................................Passed
+check for added large files...................................................Passed
+check yaml................................................(no files to check)Skipped
+check toml................................................(no files to check)Skipped
+check json....................................................................Passed
+shellcheck....................................................................Passed
+gitleaks (staged diff)........................................................Passed
+rustfmt --check (each file only)..............................................Passed
+guarded-table column changes revisit their trigger........(no files to check)Skipped
+migration numbers are unique and registered in db.rs......(no files to check)Skipped
+a changed configuration digest carries its eval verdict...(no files to check)Skipped

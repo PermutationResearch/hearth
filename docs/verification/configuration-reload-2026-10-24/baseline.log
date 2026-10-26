@@ -1,0 +1,113 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-reload-01a16f52/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 1m 11s
+     Running tests/ahp.rs (/home/cno.guest/hearth-target/release/deps/ahp-a6b7b71e50828934)
+
+running 7 tests
+test a_session_created_over_ahp_becomes_a_thread_and_its_turn_streams ... ok
+test a_tool_call_waits_for_confirmation_and_a_viewer_is_refused ... ok
+test deny_and_cancel_over_ahp ... ok
+test initialize_negotiates_1_x_and_refuses_other_versions ... ok
+test reconnecting_from_every_server_seq_gives_the_same_history ... ok
+test session_directories_resolve_before_the_first_turn_and_stay_consistent ... ok
+test strangers_cannot_connect_and_access_is_checked_while_connected ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.91s
+
+     Running tests/configuration_reload.rs (/home/cno.guest/hearth-target/release/deps/configuration_reload-ed7857743aa2abc2)
+
+running 6 tests
+test a_child_inherits_its_parents_selected_tools ... ok
+test a_new_runner_reads_the_recorded_tool_selection ... ok
+test an_empty_tool_selection_survives_a_model_successor ... ok
+test disabled_tools_are_not_offered_or_executed_and_the_selection_is_inherited ... ok
+test reload_refreshes_private_prompt_fragments_and_journals_a_new_version ... ok
+test reload_requires_the_starter_and_refuses_open_turns_or_unknown_configuration ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.32s
+
+     Running tests/notes.rs (/home/cno.guest/hearth-target/release/deps/notes-eb8319c76e785c67)
+
+running 9 tests
+test a_note_never_changes_and_is_never_deleted ... ok
+test a_note_reaches_the_next_thread_not_the_one_already_started ... ok
+test a_scan_redacts_notes_and_the_blocks_threads_started_with ... ok
+test a_subagent_starts_with_its_parents_notes ... ok
+test a_thread_starts_with_its_teams_notes_and_only_its_starters ... ok
+test team_admins_write_team_notes_and_each_person_only_their_own ... ok
+test the_database_keeps_the_cap ... ok
+test the_profile_digest_and_the_journal_cover_the_block ... ok
+test two_entries_added_at_once_cannot_both_fit ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.54s
+
+     Running tests/skills.rs (/home/cno.guest/hearth-target/release/deps/skills-2899f795fe4bbcb0)
+
+running 8 tests
+test a_load_counts_the_reply_it_sends_back_and_the_next_one ... ok
+test an_arm_whose_own_index_lists_a_skill_loads_it_too ... ok
+test no_call_follows_a_load_once_another_control_plane_holds_the_run ... ok
+test publishing_needs_a_passing_improve_run_for_that_very_version ... ok
+test redacting_a_published_version_retires_it ... ok
+test reload_uses_published_skill_versions_and_keeps_its_predecessors_version ... ok
+test the_candidate_loads_its_skill_then_its_next_reply_is_graded ... ok
+test the_estimate_counts_the_call_after_a_load ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.68s
+
+     Running tests/thread_successors.rs (/home/cno.guest/hearth-target/release/deps/thread_successors-cffb7e991a65b87e)
+
+running 6 tests
+test a_memory_that_does_not_match_its_journal_is_not_carried_over ... ok
+test a_successor_continues_on_the_chosen_model_with_the_memory_it_took_over ... ok
+test a_successor_shares_its_predecessors_budget ... ok
+test only_the_starter_switches_between_turns_to_another_known_model ... ok
+test the_link_is_fixed_and_shaped_at_the_storage_boundary ... ok
+test the_predecessor_keeps_its_model_and_resuming_it_reverses_the_switch ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.02s
+
+     Running tests/thread_tools.rs (/home/cno.guest/hearth-target/release/deps/thread_tools-e3425f38a84840d2)
+
+running 39 tests
+test a_call_cut_short_by_a_restart_is_uncertain_and_never_run_again ... ok
+test a_cancel_ends_a_run_that_waits_for_approval ... ok
+test a_denied_call_goes_back_to_the_model_as_denied ... ok
+test a_durable_cancel_request_stops_later_calls_even_without_a_local_signal ... ok
+test a_normal_command_exit_does_not_release_detached_descendant_protection ... ok
+test a_nul_in_a_commands_output_is_recorded_and_the_turn_goes_on ... ok
+test a_persisted_verify_reconciliation_flag_survives_failure_to_finish_the_turn ... ok
+test a_read_cut_short_by_a_restart_runs_again_and_the_turn_goes_on ... ok
+test a_read_cut_short_every_time_is_given_up_without_reconciliation ... ok
+test a_read_that_runs_unasked_finds_only_the_systems_programs ... ok
+test a_recovered_running_mutation_stops_for_reconciliation_before_model_continuation ... ok
+test a_remote_cancel_uses_the_locked_state_when_a_run_pauses_concurrently ... ok
+test a_revoked_starter_cannot_approve_until_access_is_restored ... ok
+test a_thread_rejects_a_bad_definition ... ok
+test a_thread_started_without_a_mode_asks_before_a_change ... ok
+test a_timeout_kills_every_process_the_command_started ... ok
+test agent_calls_run_unable_to_gain_privileges ... ok
+test an_outside_call_waits_for_an_editor_and_runs_exactly_once ... ok
+test an_unknown_tool_fails_without_running_anything ... ok
+test ask_mode_runs_a_command_that_only_reads_and_holds_one_that_writes ... ok
+test ask_mode_waits_for_changes_but_not_for_reads ... ok
+test auto_mode_runs_inside_tools_on_the_machine ... ok
+test cancel_kills_a_running_command ... ok
+test friction_becomes_papercuts_counted_resolved_and_reopened ... ok
+test guest_work_keeps_the_machine_held_until_a_qualified_stop ... ok
+test language_server_startup_waits_for_approval_and_is_not_replayed ... ok
+test legacy_running_calls_become_uncertain_once_even_when_cancel_races_recovery ... ok
+test legacy_threads_remain_readable_and_cancellable_but_cannot_continue ... ok
+test loss_of_activity_authority_holds_cleanup_and_fences_the_remaining_batch ... ok
+test machine_quarantine_during_a_model_wait_blocks_local_effects_and_further_model_calls ... ok
+test mode_changes_during_a_batch_apply_before_the_next_mutation ... ok
+test only_the_starter_steers_while_other_editors_can_watch_and_cancel ... ok
+test recovery_cannot_execute_or_complete_an_unreviewed_legacy_teammate_thread ... ok
+test recovery_retires_legacy_runs_without_tools_models_or_success ... ok
+test revocation_during_a_model_wait_blocks_local_effects_and_further_model_calls ... ok
+test the_verify_command_sends_failures_back_until_it_passes ... ok
+test uncertain_verification_completion_stops_without_another_model_call ... ok
+test unconfirmed_remote_cleanup_stops_the_batch_before_later_effects ... ok
+test write_file_preserves_mode_and_refuses_symlinks ... ok
+
+test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 38.52s
+

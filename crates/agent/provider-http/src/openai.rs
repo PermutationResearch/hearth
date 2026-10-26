@@ -12,6 +12,8 @@ use hearth_agent_transport::{
 };
 use serde_json::json;
 
+use crate::AkvCachePolicy;
+
 use crate::generic::{
     reported_cost_usd, GenericHttpConfig, GenericHttpModel, HttpCodec, HttpResponseMode,
     ProviderDispatchJournal, ProviderStreamEvent, DEFAULT_MAX_ERROR_PREVIEW_BYTES,
@@ -32,6 +34,8 @@ pub struct OpenAiCompatibleConfig {
     /// tail, as OpenRouter accepts for Claude models. Off by default: other
     /// OpenAI-compatible servers cache on their own.
     pub prompt_cache: bool,
+    /// Experimental direct KV operations. Enable only for a qualified AKV server.
+    pub akv_cache_policy: Option<AkvCachePolicy>,
 }
 
 impl OpenAiCompatibleConfig {
@@ -50,6 +54,7 @@ impl OpenAiCompatibleConfig {
             max_response_body_bytes: DEFAULT_MAX_RESPONSE_BODY_BYTES,
             max_error_preview_bytes: DEFAULT_MAX_ERROR_PREVIEW_BYTES,
             prompt_cache: false,
+            akv_cache_policy: None,
         }
     }
 
@@ -65,7 +70,19 @@ impl OpenAiCompatibleConfig {
         self
     }
 
+    /// Explicitly opt into AKV cache operations on a compatible server.
+    #[must_use]
+    pub fn with_akv_cache_policy(mut self, policy: AkvCachePolicy) -> Self {
+        self.akv_cache_policy = Some(policy);
+        self
+    }
+
     fn transport(&self) -> Result<GenericHttpConfig, TransportError> {
+        if self.prompt_cache && self.akv_cache_policy.is_some() {
+            return Err(TransportError::not_dispatched(
+                "AKV operations cannot be combined with Anthropic-style prompt caching",
+            ));
+        }
         let mut config = GenericHttpConfig::new(
             format!("{}/chat/completions", self.base_url.trim_end_matches('/')),
             self.request_timeout,
@@ -89,6 +106,7 @@ impl std::fmt::Debug for OpenAiCompatibleConfig {
             .field("model", &self.model)
             .field("request_timeout", &self.request_timeout)
             .field("prompt_cache", &self.prompt_cache)
+            .field("akv_cache_policy", &self.akv_cache_policy)
             .finish_non_exhaustive()
     }
 }
@@ -97,6 +115,7 @@ impl std::fmt::Debug for OpenAiCompatibleConfig {
 struct OpenAiCodec {
     model: String,
     prompt_cache: bool,
+    akv_cache_policy: Option<AkvCachePolicy>,
 }
 
 /// The codec as the fuzz targets drive it.
@@ -105,6 +124,7 @@ pub(crate) fn fuzz_codec() -> impl HttpCodec {
     OpenAiCodec {
         model: "fuzz".into(),
         prompt_cache: false,
+        akv_cache_policy: None,
     }
 }
 
@@ -152,6 +172,9 @@ impl HttpCodec for OpenAiCodec {
         });
         if self.prompt_cache {
             body["cache_control"] = json!({"type": "ephemeral"});
+        }
+        if let Some(policy) = self.akv_cache_policy {
+            policy.apply(&mut body).map_err(|error| error.to_string())?;
         }
         serde_json::to_vec(&body).map_err(|error| error.to_string())
     }
@@ -382,7 +405,28 @@ impl OpenAiCompatibleModel {
             OpenAiCodec {
                 model: config.model,
                 prompt_cache: config.prompt_cache,
+                akv_cache_policy: config.akv_cache_policy,
             },
+        )?))
+    }
+
+    /// Construct the adapter with a host-supplied HTTP transport.
+    ///
+    /// # Errors
+    /// Returns an error for invalid configuration before any dispatch.
+    pub fn with_transport(
+        config: OpenAiCompatibleConfig,
+        transport: Arc<dyn crate::StreamingHttpTransport>,
+    ) -> Result<Self, TransportError> {
+        let http = config.transport()?;
+        Ok(Self(GenericHttpModel::with_transport(
+            http,
+            OpenAiCodec {
+                model: config.model,
+                prompt_cache: config.prompt_cache,
+                akv_cache_policy: config.akv_cache_policy,
+            },
+            transport,
         )?))
     }
 
@@ -396,6 +440,7 @@ impl OpenAiCompatibleModel {
             OpenAiCodec {
                 model: config.model,
                 prompt_cache: config.prompt_cache,
+                akv_cache_policy: config.akv_cache_policy,
             },
             journal,
         )?))
@@ -424,6 +469,7 @@ mod tests {
         OpenAiCodec {
             model: "local-test".into(),
             prompt_cache: false,
+            akv_cache_policy: None,
         }
     }
 

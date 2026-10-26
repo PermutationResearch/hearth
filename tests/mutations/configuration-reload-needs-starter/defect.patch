@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/threads/configuration.rs
++++ b/crates/hearth-control/src/threads/configuration.rs
+@@ -25,7 +25,7 @@
+         request: ReloadConfiguration,
+     ) -> Result<Thread> {
+         let from = self
+-            .authorized(control, who, id, Action::SetThreadMode)
++            .authorized(control, who, id, Action::ViewThread)
+             .await?;
+         self.continue_with_configuration(
+             control,

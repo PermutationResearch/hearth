@@ -1,0 +1,59 @@
+    Blocking waiting for file lock on build directory
+   Compiling hearth-akv-prototype-driver v0.1.0 (/Users/cno/hearth-wt/akv-prototype/experiments/akv-prototype/driver)
+    Finished `dev` profile [unoptimized] target(s) in 4.98s
+{
+  "kind": "fixture_validation",
+  "inference_executed": false,
+  "summary_source": "scripted fixture, not model-generated",
+  "quality": null,
+  "cost_usd": null,
+  "inference_latency": null,
+  "optchat_view_budget_bytes": 4096,
+  "runs": [
+    {
+      "task": "ledger",
+      "groups": 24,
+      "messages": 73,
+      "original_transcript_bytes": 70402,
+      "optchat_view_bytes": 4030,
+      "optchat_folds": 3,
+      "fixture_compressor_calls": 43,
+      "akv_dropped_tool_messages": 12,
+      "akv_repositions": [
+        72
+      ],
+      "transcript_preserved": true,
+      "task_sha256": "ecb9bd4bcfa33ef068079d254bf17dffdcf99edf1e299e768e8c88f13e3f318b"
+    },
+    {
+      "task": "dependency-planner",
+      "groups": 24,
+      "messages": 73,
+      "original_transcript_bytes": 66398,
+      "optchat_view_bytes": 3778,
+      "optchat_folds": 3,
+      "fixture_compressor_calls": 43,
+      "akv_dropped_tool_messages": 12,
+      "akv_repositions": [
+        72
+      ],
+      "transcript_preserved": true,
+      "task_sha256": "855483dec507f2e93792c1f5955cade91c784445eb960b710d6ac3649fe33cd1"
+    },
+    {
+      "task": "workspace-index",
+      "groups": 24,
+      "messages": 73,
+      "original_transcript_bytes": 69610,
+      "optchat_view_bytes": 3886,
+      "optchat_folds": 3,
+      "fixture_compressor_calls": 43,
+      "akv_dropped_tool_messages": 12,
+      "akv_repositions": [
+        72
+      ],
+      "transcript_preserved": true,
+      "task_sha256": "5d90fe74b4065fc1433804f7d2bc249bb7103d39eedbe9d352abe2321e06b329"
+    }
+  ]
+}

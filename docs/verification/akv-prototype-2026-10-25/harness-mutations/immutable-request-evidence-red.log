@@ -1,0 +1,15 @@
+test_request_evidence_does_not_change_when_conversation_grows (test_benchmark.HarnessTests.test_request_evidence_does_not_change_when_conversation_grows) ... FAIL
+
+======================================================================
+FAIL: test_request_evidence_does_not_change_when_conversation_grows (test_benchmark.HarnessTests.test_request_evidence_does_not_change_when_conversation_grows)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/var/folders/bc/_hmrgqjs4xdbn66pr415v39c0000gn/T/hearth-akv-mutation-kx59zu9n/test_benchmark.py", line 191, in test_request_evidence_does_not_change_when_conversation_grows
+    self.assertEqual(len(evidence["request"]["messages"]), 1)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 2 != 1
+
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+FAILED (failures=1)

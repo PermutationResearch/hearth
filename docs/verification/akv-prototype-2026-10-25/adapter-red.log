@@ -1,0 +1,37 @@
+   Compiling hearth-agent-provider-http v0.1.0 (/Users/cno/hearth-wt/akv-prototype/crates/agent/provider-http)
+warning: field `akv_cache_policy` is never read
+   --> crates/agent/provider-http/src/openai.rs:118:5
+    |
+115 | struct OpenAiCodec {
+    |        ----------- field in this struct
+...
+118 |     akv_cache_policy: Option<AkvCachePolicy>,
+    |     ^^^^^^^^^^^^^^^^
+    |
+    = note: `OpenAiCodec` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `hearth-agent-provider-http` (lib) generated 1 warning
+    Finished `test` profile [unoptimized] target(s) in 2.16s
+     Running tests/akv.rs (/private/tmp/hearth-akv-target/debug/deps/akv-19c573913c088ce4)
+
+running 1 test
+test adapter_opt_in_adds_operations_without_changing_the_wire_transcript ... FAILED
+
+failures:
+
+---- adapter_opt_in_adds_operations_without_changing_the_wire_transcript stdout ----
+
+thread 'adapter_opt_in_adds_operations_without_changing_the_wire_transcript' (10480095) panicked at crates/agent/provider-http/tests/akv.rs:130:5:
+assertion `left == right` failed
+  left: Null
+ right: Object {"5": Array [Number(3)], "7": Array [Number(5)]}
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    adapter_opt_in_adds_operations_without_changing_the_wire_transcript
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p hearth-agent-provider-http --test akv`

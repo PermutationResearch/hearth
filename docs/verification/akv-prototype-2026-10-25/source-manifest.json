@@ -1,0 +1,24 @@
+{
+  "base_commit": "1d26f432842cbc3e8e03c8a200b3f3193e28d9a3",
+  "source_sha256": {
+    "crates/agent/provider-http/src/akv.rs": "239f6cb3e89908b0ce9a666cea6062a1488b5c7757cc33e87910c2f2e49fcfce",
+    "crates/agent/provider-http/src/lib.rs": "3ffc7a3c5761eac805d7129968c5d93838ab6e5f99cd5e171a431f52947e05e9",
+    "crates/agent/provider-http/src/openai.rs": "41d54db8760d961d18a492be120c92522b8573c3cce174c1a390f9dd0012986f",
+    "crates/agent/provider-http/tests/akv.rs": "98b667563ead1b8fa50e84eabd69c5a207cb22d62d57353728861898e3467e58",
+    "docs/plans/heartbox-developer-workflow.md": "43dbdffc451a3d0f6459eecebd59641e4857abc14644d33591d5323db181e595",
+    "experiments/akv-prototype/.gitignore": "40cf97bb02769782cbec978a2832b21627fa3f5cda3a6f8fdf011a540553d08b",
+    "experiments/akv-prototype/README.md": "21dc73f25d8c7ae28fa802ce2fa207c62fd6a5fe2b087d30ef38e71ac461bef9",
+    "experiments/akv-prototype/benchmark.py": "5f6ff4588ed86eae18c14f681d40d310b4a70dab43e1e158a96f9108f3e129aa",
+    "experiments/akv-prototype/driver/Cargo.lock": "3a0b2a7913cf283093a2ade5d75ddfbf4abbe2e365b2b51069bb91274448601b",
+    "experiments/akv-prototype/driver/Cargo.toml": "cf541af7650d086692e0c16c81711698dc8ad34c996cc59037746e52e35e2910",
+    "experiments/akv-prototype/driver/src/main.rs": "4bf000474d7a88c306ba936af43c9f4be8ff5dfd6db5f415edc397acd3fe2e85",
+    "experiments/akv-prototype/run.sh": "6c99d9d74fa096bf1e4f6cdd6d1400cc5e486dd8e2987aa2d9db2d5c7708e3b2",
+    "experiments/akv-prototype/test_benchmark.py": "4926c7ec59523f3780d535157f475b7115fe5617f118c0acc04b460a8e62db90",
+    "experiments/akv-prototype/verify_regressions.py": "3e4deb522b1666b7ea7576703a42edc26459e23932fec365965b7d5e58527af4",
+    "experiments/akv-prototype/verify_upstream.py": "0d195b98abe476adbc60135770e20d27aaceb14681b0e7d97f788d41270edec2",
+    "experiments/akv-prototype/workloads.py": "72e05e9124c55260ad68565c196ebacdf3e4b095d9966926882c395d9f916c6a"
+  },
+  "driver_binary_sha256": "3580cae2bf681d6105a48be73f1dfc09de739a0abadb184913f7fb829db7d8f4",
+  "upstream_commit": "c567a429a058f1abce3b2879e69978b09e0fda4c",
+  "shared_dirty_changes_included": false
+}

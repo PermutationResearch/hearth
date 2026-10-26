@@ -1,0 +1,56 @@
+{
+  "cost_usd": null,
+  "inference_executed": false,
+  "inference_latency": null,
+  "kind": "fixture_validation",
+  "optchat_view_budget_bytes": 4096,
+  "quality": null,
+  "runs": [
+    {
+      "akv_dropped_tool_messages": 12,
+      "akv_repositions": [
+        72
+      ],
+      "fixture_compressor_calls": 43,
+      "groups": 24,
+      "messages": 73,
+      "optchat_folds": 3,
+      "optchat_view_bytes": 4030,
+      "original_transcript_bytes": 70402,
+      "task": "ledger",
+      "task_sha256": "ecb9bd4bcfa33ef068079d254bf17dffdcf99edf1e299e768e8c88f13e3f318b",
+      "transcript_preserved": true
+    },
+    {
+      "akv_dropped_tool_messages": 12,
+      "akv_repositions": [
+        72
+      ],
+      "fixture_compressor_calls": 43,
+      "groups": 24,
+      "messages": 73,
+      "optchat_folds": 3,
+      "optchat_view_bytes": 3778,
+      "original_transcript_bytes": 66398,
+      "task": "dependency-planner",
+      "task_sha256": "855483dec507f2e93792c1f5955cade91c784445eb960b710d6ac3649fe33cd1",
+      "transcript_preserved": true
+    },
+    {
+      "akv_dropped_tool_messages": 12,
+      "akv_repositions": [
+        72
+      ],
+      "fixture_compressor_calls": 43,
+      "groups": 24,
+      "messages": 73,
+      "optchat_folds": 3,
+      "optchat_view_bytes": 3886,
+      "original_transcript_bytes": 69610,
+      "task": "workspace-index",
+      "task_sha256": "5d90fe74b4065fc1433804f7d2bc249bb7103d39eedbe9d352abe2321e06b329",
+      "transcript_preserved": true
+    }
+  ],
+  "summary_source": "scripted fixture, not model-generated"
+}

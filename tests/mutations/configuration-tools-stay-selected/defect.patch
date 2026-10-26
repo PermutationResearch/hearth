@@ -1,0 +1,17 @@
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -751,14 +751,6 @@
+         let mut specs = self.specs();
+         if crate::skills::has_index(thread.notes.as_deref()) {
+             specs.push(tools::skill_spec());
+-        }
+-        if let Some(configuration) = &thread.configuration {
+-            // A malformed recorded selection fails closed, including on recovery.
+-            specs.retain(|s| {
+-                configuration["tools"]
+-                    .as_array()
+-                    .is_some_and(|names| names.iter().any(|name| name.as_str() == Some(s.name)))
+-            });
+         }
+         specs
+     }

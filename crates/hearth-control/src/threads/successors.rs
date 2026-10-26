@@ -33,6 +33,12 @@ pub struct Successor {
     pub turn_id: Option<String>,
 }
 
+/// Both continuations use the same authorization, locking and memory transfer.
+pub(super) enum Continuation {
+    Model(Successor),
+    Reload(ReloadConfiguration),
+}
+
 /// What a successor takes over from its predecessor, checked under the
 /// predecessor's lock.
 pub(super) struct Handover {
@@ -67,7 +73,33 @@ impl Threads {
         let from = self
             .authorized(control, who, id, Action::SetThreadMode)
             .await?;
+        self.continue_with_configuration(control, who, from, Continuation::Model(next))
+            .await
+    }
+
+    /// A reload is a same-model successor; ordinary model changes retain their
+    /// original validation. All admission and transfer checks remain shared.
+    pub(super) async fn continue_with_configuration<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        from: Thread,
+        continuation: Continuation,
+    ) -> Result<Thread> {
         from.require_workspace()?;
+        let id = from.id;
+        let (next, reload, tools) = match continuation {
+            Continuation::Model(next) => (next, false, None),
+            Continuation::Reload(request) => (
+                Successor {
+                    model: from.model.clone(),
+                    message: request.message,
+                    turn_id: request.turn_id,
+                },
+                true,
+                request.tools,
+            ),
+        };
         if from.provider != "builtin" {
             return Err(Error::Conflict(format!(
                 "this thread runs on the {} provider, whose session holds its context; start a new thread",
@@ -87,7 +119,7 @@ impl Threads {
         if self.inner.models.get(&next.model).is_none() {
             return Err(Error::Invalid(format!("no model named {}", next.model)));
         }
-        if next.model == from.model {
+        if !reload && next.model == from.model {
             return Err(Error::Invalid(format!(
                 "this thread already runs on {}",
                 next.model
@@ -115,6 +147,8 @@ impl Threads {
             },
             Origin {
                 predecessor: Some(id),
+                configuration_reload: reload,
+                configuration_tools: tools,
                 ..Origin::default()
             },
             Some("builtin"),

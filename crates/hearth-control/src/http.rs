@@ -323,6 +323,10 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .route("/api/v1/threads/{id}/messages", post(post_message::<R, P>))
         .route("/api/v1/threads/{id}/cancel", post(cancel_thread::<R, P>))
         .route(
+            "/api/v1/threads/{id}/configuration/reload",
+            post(reload_configuration::<R, P>),
+        )
+        .route(
             "/api/v1/threads/{id}/successor",
             post(create_successor::<R, P>),
         )
@@ -2059,6 +2063,20 @@ async fn create_successor<R: HostRpc, P: IdentityProvider>(
                 turn_id: None,
             },
         )
+        .await?;
+    Ok((StatusCode::CREATED, Json(json!(thread))))
+}
+
+async fn reload_configuration<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+    Json(req): Json<crate::threads::ReloadConfiguration>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let thread = app
+        .threads
+        .reload_configuration(&app.control, &who, id, req)
         .await?;
     Ok((StatusCode::CREATED, Json(json!(thread))))
 }

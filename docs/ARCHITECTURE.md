@@ -69,6 +69,19 @@ AHP is the client/control-plane protocol. ACP is the internal adapter protocol. 
 
 Private networking connects clients, control plane and hosts; it does not replace application authorization. A shared machine has several person accounts rather than a team account. Browser/CLI views consume Hearth's authorized journal projections, never unauthenticated guest declarations of progress or success.
 
+## Agent configuration boundary
+
+Agent configuration reload uses an explicit, versioned successor between turns;
+see [the reload contract](plans/agent-configuration-reload.md). It refreshes accepted
+notes/prompt fragments and published skill references, selects registered tools,
+and journals the configuration version and digests. The predecessor and its active
+execution keep their pinned configuration. OptChat memory follows the existing
+checked journal handover. Tool selection retains authorization and approval rules;
+this mechanism cannot replace the control-plane binary or change the host supervisor.
+Additional clients attach through the existing authorized AHP path; ACP remains the
+internal admitted-adapter protocol. These units do not replace PostgreSQL/ZFS as the
+system's storage and authority boundaries.
+
 ## Storage and recovery contract
 
 | PostgreSQL / OptChat | ZFS / pi-durable and guest state |

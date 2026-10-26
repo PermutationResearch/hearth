@@ -1,0 +1,61 @@
+   Compiling serde_core v1.0.229
+   Compiling serde_json v1.0.154
+   Compiling sha2 v0.10.9
+   Compiling hearth-optchat v0.1.0 (/Users/cno/hearth-wt/akv-prototype/crates/hearth-optchat)
+    Finished `test` profile [unoptimized] target(s) in 4.94s
+     Running unittests src/lib.rs (/private/tmp/hearth-akv-target/debug/deps/hearth_optchat-e55b4b712a137c22)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/conformance.rs (/private/tmp/hearth-akv-target/debug/deps/conformance-bf9e5603796800df)
+
+running 3 tests
+test the_fixture_is_the_reference_copy ... ok
+test ranking_matches_the_reference_fixture ... ok
+test the_view_replays_the_reference_scenario ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/persisted_view.rs (/private/tmp/hearth-akv-target/debug/deps/persisted_view-7acb0939cfa78917)
+
+running 3 tests
+test a_stored_view_that_does_not_fit_the_log_is_refused ... ok
+test a_restored_thread_carries_on_as_the_live_one_does ... ok
+test a_restored_thread_has_exactly_the_stored_view ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.49s
+
+     Running tests/prefix.rs (/private/tmp/hearth-akv-target/debug/deps/prefix-fd35f4c28f9717a0)
+
+running 2 tests
+test between_batches_the_next_view_keeps_every_whole_block_of_the_last ... ok
+test between_batches_each_view_extends_the_last_one_byte_for_byte ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.88s
+
+     Running tests/tree.rs (/private/tmp/hearth-akv-target/debug/deps/tree-6bc50750d42bffe9)
+
+running 12 tests
+test a_skipped_leaf_holds_back_the_leaves_after_it ... ok
+test an_exact_tie_goes_to_the_oldest_pair ... ok
+test a_merged_node_carries_the_oldest_time_under_it ... ok
+test helpers_keep_utf8_whole_and_the_scale_line_is_one_node ... ok
+test a_reply_is_cut_to_the_node_size_and_an_empty_one_falls_back ... ok
+test a_view_with_an_unsummarized_line_is_not_rendered ... ok
+test a_node_that_keeps_failing_becomes_a_fixed_cut ... ok
+test leaves_are_built_in_order_with_the_view_before_them_as_context ... ok
+test short_messages_and_pairs_that_fit_need_no_compressor ... ok
+test tool_messages_are_their_own_kind ... ok
+test zoom_opens_a_line_into_its_halves_and_down_to_the_message ... ok
+test the_view_tiles_the_whole_log_and_stays_in_budget ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+   Doc-tests hearth_optchat
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

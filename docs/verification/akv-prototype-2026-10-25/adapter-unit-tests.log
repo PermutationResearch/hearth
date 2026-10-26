@@ -1,0 +1,26 @@
+   Compiling hearth-agent-provider-http v0.1.0 (/Users/cno/hearth-wt/akv-prototype/crates/agent/provider-http)
+    Finished `test` profile [unoptimized] target(s) in 2.24s
+     Running unittests src/lib.rs (/private/tmp/hearth-akv-target/debug/deps/hearth_agent_provider_http-6dc7d56e920895c7)
+
+running 18 tests
+test anthropic::tests::streamed_max_tokens_stop_reason_emits_truncation ... ok
+test openai::tests::length_finish_reason_marks_the_response_truncated ... ok
+test anthropic::tests::max_tokens_stop_reason_marks_the_response_truncated ... ok
+test openai::tests::content_filter_marks_the_reply_filtered_buffered_and_streamed ... ok
+test openai::tests::streamed_length_finish_reason_emits_truncation ... ok
+test openai::tests::interrupting_finish_reasons_mark_the_reply_interrupted_buffered_and_streamed ... ok
+test openai::tests::ordinary_finish_reasons_stop_nothing ... ok
+test responses::tests::completed_stream_event_captures_reasoning_items ... ok
+test responses::tests::decodes_responses_output_and_function_calls ... ok
+test anthropic::tests::cache_blocks_become_text_blocks_with_one_breakpoint_only_when_caching ... ok
+test openai::tests::cache_blocks_become_text_parts_with_one_breakpoint_only_when_caching ... ok
+test responses::tests::decodes_text_and_function_argument_stream_events ... ok
+test responses::tests::incomplete_at_max_output_tokens_is_truncated_in_body_and_stream ... ok
+test responses::tests::maps_system_messages_to_developer_input_and_omits_sampling_controls ... ok
+test transport::tests::response_headers_are_case_insensitive ... ok
+test responses::tests::stateless_reasoning_items_are_replayed_verbatim_before_their_calls ... ok
+test generic::sse_properties::any_bytes_decode_the_same_however_cut ... ok
+test generic::sse_properties::frames_do_not_depend_on_chunking ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
