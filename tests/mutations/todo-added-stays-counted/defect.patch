@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/progress.rs b/crates/hearth-control/src/threads/progress.rs
+index 6c6f788..2624939 100644
+--- a/crates/hearth-control/src/threads/progress.rs
++++ b/crates/hearth-control/src/threads/progress.rs
+@@ -139,7 +139,7 @@ impl Threads {
+                 .phases
+                 .iter()
+                 .flat_map(|p| &p.tasks)
+-                .filter(|t| !old_ids.contains(t.id.as_str()) || before.contains(t.id.as_str()))
++                .filter(|t| !old_ids.contains(t.id.as_str()))
+                 .map(|t| t.id.clone())
+                 .collect();
+         }

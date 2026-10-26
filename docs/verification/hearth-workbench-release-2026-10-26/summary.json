@@ -1,0 +1,184 @@
+{
+  "status": "qualification_passed_merge_and_deployment_pending",
+  "date": "2026-10-26",
+  "source": {
+    "feature_parent": "32f7bbb",
+    "incoming_parent": "61a3e95",
+    "merge_resolution": "resolved_uncommitted",
+    "last_confirmed_remote_default": "61a3e95",
+    "merged": false,
+    "deployed": false
+  },
+  "checks": {
+    "console": {
+      "status": "passed",
+      "tests": 440,
+      "files": 50,
+      "typecheck": "passed",
+      "build": "passed"
+    },
+    "linux_four_test_targets_compilation": "passed",
+    "fleet_tests": {
+      "status": "passed",
+      "count": 5
+    },
+    "configuration_digest_test": {
+      "status": "passed",
+      "count": 1
+    },
+    "migration_tests": {
+      "status": "passed",
+      "count": 2
+    },
+    "pinned_worker_mutation": {
+      "red_exit": 101,
+      "red_failed_tests": 1,
+      "restored_green_exit": 0,
+      "restored_source_sha256_prefix": "f1fc4d",
+      "restored_source_sha256": "f1fc4dbc897dbc120969d601034335e67499d4b8a7b42f7598e74ed592079974"
+    }
+  },
+  "configuration": {
+    "candidate": "sha256:293067118cf2be2b2a1e4e96d6ccf5d2039f1f74d1d2d171127e1d5416034a8b",
+    "baseline": "sha256:3bf704f347797095fda943f44f0ec3a962635664c97e78baacf57c9d2e2b9f87",
+    "record": "new_tool_and_schema_exemption",
+    "model_quality_improvement_claim": false
+  },
+  "native_journeys": {
+    "standalone": {
+      "status": "passed",
+      "failed_attempts": [
+        "ordinary_exit_cleanup_flag_expectation",
+        "read_json_envelope_expectation"
+      ],
+      "corrected_trial": "third_attempt_passed",
+      "run": "real-heartbox-cb415f0c-6e22-4721-b82a-22500d0c03b0",
+      "exit": 0,
+      "passed_tests": 1,
+      "test_seconds": 442.97,
+      "watcher_seconds": 443.075,
+      "min_mac_free_bytes": 2467721216,
+      "min_external_free_bytes": 5124861952,
+      "watcher_stop_condition": null
+    },
+    "browser": {
+      "status": "passed",
+      "first_attempt": "failed_waiting_for_failed_thread_state",
+      "observed_subset": [
+        "both_approved_parameterized_calls_passed",
+        "cancelled_reconciliation_required_tool_journal_passed"
+      ],
+      "corrected_fixture_status": "full_final_native_run_passed_after_cold_launch_fix",
+      "run": "real-heartbox-c8ad1837-8d1d-46d3-993f-f6b0d624d67d",
+      "exit": 0,
+      "passed_tests": 1,
+      "test_seconds": 205.27,
+      "watcher_seconds": 211.599,
+      "min_mac_free_bytes": 2431135744,
+      "min_external_free_bytes": 4421066752,
+      "watcher_stop_condition": null,
+      "second_attempt": "failed_browser_unavailable_during_cold_launch_before_page_dispatch"
+    },
+    "reviewed_fixture_sha256": {
+      "browser": "5c12ed22f401cf5a9e2bf55f426b3d28f14ec861828700fd21c3e5c9df51fcac",
+      "operations": "39d8a82c94fc1bba64682ef6ac22220ee9ca1afe9b816c6b0a011972ece05e14"
+    },
+    "cancellation_cleanup_assertions_preserved": true,
+    "passing_manifests_and_postgres_dumps_retained_off_vm": true
+  },
+  "rtc": {
+    "tiny_same_artifact_native_red_green": "passed",
+    "full_browser_normal_host_import": "passed",
+    "changed_files": [
+      "copied_initrd_only"
+    ],
+    "unchanged_files": [
+      "kernel",
+      "root",
+      "README.fixed"
+    ],
+    "source_initrd_sha256": "7317559508aa342da8e8cd35e19e5b4672a2be073f08f6b05346644a2c3571d7",
+    "qualified_initrd_sha256": "bc2a7748980cf5fcc51b2aaa2429a771ea15ee43097f8bd9c4ddef28254706c5",
+    "module_sha256": "617ea403ee141df783cb7739e913190259ee33ab3a9f7a8de9840a8396debe30",
+    "kernel_version": "7.0.0-28-generic",
+    "module_dependencies": [],
+    "production_runner_limits_changed": false,
+    "installed_in_live_instance": false,
+    "kernel_sha256": "74f021e7c4ff2c03bb1f988c3450f0ae87c403c3bd8b2b7b935cb27aef3e88cd",
+    "root_sha256": "c516624ffb47a79d193dcb700b3231058382938ac616625c0aab72e26be70c00",
+    "live_and_lab_original_baselines_match": true
+  },
+  "evidence_limits": {
+    "identity_subset": {
+      "uid": 2000,
+      "no_new_privs": 1,
+      "tested_credential_variables_absent": 5
+    },
+    "reserved_ip_probe_proves_egress_isolation": false,
+    "separate_namespace_observation": "loopback_only_policy_and_empty_routes",
+    "private_evidence_committed": false,
+    "binary_artifacts_committed": false
+  },
+  "capacity": {
+    "stopped_copied_lab_relocated": true,
+    "verified_bytes": 25769803776,
+    "sha256": "63ff161dd2915703684498a6a004577a836cca187825c549f018ddde84e9247b",
+    "original_lab_disks_preserved": true,
+    "fcnest": "running_ssh_and_postgresql16_verified_no_redundant_restart",
+    "original_lab_stopped_state_restoration": "passed_original_disk_and_exact_yaml_restored",
+    "restoration_receipt_sha256": "9249ca64c3ee2dd932f60084880b88a1ac7d98dbdbf0c3d97a1154b9a1e029f3"
+  },
+  "live_preflight": {
+    "schema_version": 60,
+    "applied_migrations": 59,
+    "applied_checksums_match_candidate": true,
+    "pending_migrations": [
+      48,
+      61,
+      62
+    ],
+    "upgrade_executed": false
+  },
+  "release_artifacts": {
+    "profile": "development_unoptimized_debug_info_disabled",
+    "source_state": "uncommitted",
+    "full_hash_and_final_source_binding": "full_hashes_recorded_final_commit_binding_pending",
+    "off_vm_archive_sha256": "0a2c21d0903907734822b5a162142a8f812f7b99632e3de49a37c3aa7e9059ab",
+    "binaries_sha256": {
+      "hearth-control": "27f74f78164285016b37b9b6541aa23ba17d5753176b7140c76be5f7b187b2bb",
+      "hearth-host": "ef63a552c825d665db9299984925ddcf5d77947a34649b27ff35cd16c91387aa",
+      "hearth": "a54f286bfe6db84a654ad5f1d51eaebcbf35ed56777dd2b9e4baefe642964b16"
+    }
+  },
+  "remaining": [
+    "final_committed_source_binding",
+    "local_commit_and_push_hooks",
+    "merge_and_push",
+    "final_backup_and_off_vm_verification",
+    "restore_copy_migration_audit_rehearsal",
+    "existing_instance_cutover",
+    "http_and_authenticated_browser_acceptance"
+  ],
+  "dns_changes_planned": false,
+  "browser_startup_fix": {
+    "status": "passed",
+    "browser_js_sha256": "6c3bd277c0edcd4f5feef19d264faded5b26d8b6bd5008eebbe415aab8912e04",
+    "startup_uses_existing_total_plan_budget_seconds": 30,
+    "unchanged_action_navigation_budget_seconds": 10,
+    "unchanged_whole_plan_budget_seconds": 30,
+    "unchanged_mcp_budget_seconds": 45,
+    "unchanged_control_budget_seconds": 60,
+    "actual_chrome_public_seam_regression": {
+      "red": "BROWSER_UNAVAILABLE_at_cold_start",
+      "green": "BROWSER_ACTION_FAILED_after_dispatch"
+    },
+    "node_suite": {
+      "passed": 18,
+      "skipped": 0,
+      "seconds": 27.9
+    },
+    "package_check": "passed",
+    "updated_image_qualified_by_full_native_run": true
+  },
+  "public_sanitized_proof": "qualification-proof.json"
+}

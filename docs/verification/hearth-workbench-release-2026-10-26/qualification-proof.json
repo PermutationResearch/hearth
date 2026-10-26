@@ -1,0 +1,86 @@
+{
+  "native_passing_runs": [
+    {
+      "run": "real-heartbox-cb415f0c-6e22-4721-b82a-22500d0c03b0",
+      "status": "passed",
+      "stage": "finished",
+      "checkpoint_names": [
+        "canonical_created",
+        "canonical_retained",
+        "destroyed_with_retained_results",
+        "finished",
+        "host_qualified",
+        "native_composed",
+        "native_specs_edited",
+        "native_specs_first",
+        "native_standalone_identity",
+        "post_dispatch_cancel_joined",
+        "postgres_preserved",
+        "preparing",
+        "selected_review_export",
+        "verified_import_and_undo"
+      ]
+    },
+    {
+      "run": "real-heartbox-c8ad1837-8d1d-46d3-993f-f6b0d624d67d",
+      "status": "passed",
+      "stage": "finished",
+      "checkpoint_names": [
+        "admitted_native_parameterized_calls",
+        "canonical_created",
+        "canonical_retained",
+        "finished",
+        "guest_fixture_artifact_approved",
+        "host_qualified",
+        "native_browser_cancel_joined",
+        "native_composed",
+        "postgres_preserved",
+        "preparing"
+      ]
+    }
+  ],
+  "pinned_worker_mutation": {
+    "source_sha256": "f1fc4dbc897dbc120969d601034335e67499d4b8a7b42f7598e74ed592079974",
+    "source_restored": true,
+    "mutant_exit": 101,
+    "restored_exit": 0,
+    "red_ran_one_failed_test": true
+  },
+  "actual_chrome_startup": {
+    "red": {
+      "tests": 1,
+      "failed": 1,
+      "actual": "BROWSER_UNAVAILABLE",
+      "expected": "BROWSER_ACTION_FAILED"
+    },
+    "green": {
+      "tests": 1,
+      "passed": 1,
+      "skipped": 0
+    },
+    "full_real_chrome_suite": {
+      "tests": 18,
+      "passed": 18,
+      "failed": 0,
+      "skipped": 0
+    },
+    "syntax_check": "passed",
+    "diff_check": "passed",
+    "browser_source_sha256": "6c3bd277c0edcd4f5feef19d264faded5b26d8b6bd5008eebbe415aab8912e04",
+    "old_committed_template_unchanged": true,
+    "normal_import": "passed"
+  },
+  "qualified_binaries_sha256": {
+    "hearth-control": "27f74f78164285016b37b9b6541aa23ba17d5753176b7140c76be5f7b187b2bb",
+    "hearth-host": "ef63a552c825d665db9299984925ddcf5d77947a34649b27ff35cd16c91387aa",
+    "hearth": "a54f286bfe6db84a654ad5f1d51eaebcbf35ed56777dd2b9e4baefe642964b16"
+  },
+  "qualified_console_index_sha256": "b5b8cc01f3f0e5ce8f9571bbc6990bdf1d57e23f239e9663e7e9051aa05f5ab5",
+  "qualified_appliance": {
+    "initrd_sha256": "bc2a7748980cf5fcc51b2aaa2429a771ea15ee43097f8bd9c4ddef28254706c5",
+    "kernel_sha256": "74f021e7c4ff2c03bb1f988c3450f0ae87c403c3bd8b2b7b935cb27aef3e88cd",
+    "root_sha256": "c516624ffb47a79d193dcb700b3231058382938ac616625c0aab72e26be70c00",
+    "baseline_initrd_sha256": "7317559508aa342da8e8cd35e19e5b4672a2be073f08f6b05346644a2c3571d7"
+  },
+  "private_operator_configuration_and_databases_included": false
+}

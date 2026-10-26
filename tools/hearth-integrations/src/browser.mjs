@@ -25,7 +25,7 @@ export class BrowserSession {
   async #launch() {
     try {
       const { chromium } = await import('playwright');
-      this.browser = await chromium.launch({ headless: true, executablePath: this.executablePath, timeout: this.timeout, handleSIGINT: false, handleSIGTERM: false });
+      this.browser = await chromium.launch({ headless: true, executablePath: this.executablePath, timeout: LIMITS.totalTimeout, handleSIGINT: false, handleSIGTERM: false });
       cancelled(this.signal);
       this.context = await this.browser.newContext({ serviceWorkers: 'block', acceptDownloads: false });
       await this.context.route('**/*', route => this.#own(this.#route(route)));

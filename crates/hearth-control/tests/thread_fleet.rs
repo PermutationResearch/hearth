@@ -12,6 +12,9 @@ use hearth_control::{
 };
 use hearth_testmodel::Reply;
 use serde_json::json;
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
+use std::process::Stdio;
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -22,18 +25,45 @@ use uuid::Uuid;
 
 struct WorkerCommand {
     calls: AtomicUsize,
+    project_bin: Option<PathBuf>,
 }
 #[async_trait::async_trait]
 impl MachineCommand for WorkerCommand {
     async fn run(
         &self,
         _: &SshTarget,
-        _: &str,
+        script: &str,
         _: Option<Vec<u8>>,
         _: Duration,
         _: &mut watch::Receiver<bool>,
     ) -> Result<Output> {
         self.calls.fetch_add(1, Ordering::SeqCst);
+        if let Some(bin) = &self.project_bin {
+            // Mock the external worker, but let a real shell resolve programs.
+            // Only controlled fixture variables can reach this observer.
+            let output = tokio::process::Command::new("/bin/sh")
+                .args(["-c", script])
+                .env_clear()
+                .env(
+                    "PATH",
+                    format!("{}:{}", bin.display(), hearth_control::sshexec::PINNED_PATH),
+                )
+                .env("HOME", bin.parent().unwrap())
+                .env("USER", "worker")
+                .env("LOGNAME", "worker")
+                .env("HEARTH_PROJECT_VAR", "set-by-the-worker")
+                .stdin(Stdio::null())
+                .kill_on_drop(true)
+                .output()
+                .await
+                .expect("fixture worker shell must start and complete");
+            return Ok(Output {
+                stdout: output.stdout,
+                stderr: output.stderr,
+                status: output.status.code(),
+                ..Output::default()
+            });
+        }
         Ok(Output {
             stdout: b"disposable worker file\n".to_vec(),
             status: Some(0),
@@ -86,8 +116,17 @@ async fn fixture_with_expiry(
     expire: bool,
     expire_after_command: bool,
 ) -> (World, Threads, Attempt, Arc<WorkerCommand>) {
+    fixture_with_options(replies, expire, expire_after_command, "auto", false).await
+}
+async fn fixture_with_options(
+    replies: Vec<Reply>,
+    expire: bool,
+    expire_after_command: bool,
+    mode: &str,
+    shell: bool,
+) -> (World, Threads, Attempt, Arc<WorkerCommand>) {
     let w = world(replies, Duration::from_secs(30)).await;
-    let parent = w.start("coordinate", json!({"mode":"auto"})).await;
+    let parent = w.start("coordinate", json!({"mode":mode})).await;
     assert_eq!(w.settled(&parent).await["state"], "idle");
     let parent: Uuid = parent.parse().unwrap();
     let c = w.h.db.connect().await;
@@ -151,8 +190,18 @@ async fn fixture_with_expiry(
         .environment_ready(&attempt, "job", "box", &"a".repeat(40))
         .await
         .unwrap();
+    let project_bin = if shell {
+        let bin = w.sshd.work().join("worker-project-bin");
+        std::fs::create_dir(&bin).unwrap();
+        std::fs::write(bin.join("cat"), "#!/bin/sh\necho project-cat-ran\n").unwrap();
+        std::fs::set_permissions(bin.join("cat"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        Some(bin)
+    } else {
+        None
+    };
     let command = Arc::new(WorkerCommand {
         calls: AtomicUsize::new(0),
+        project_bin,
     });
     let provider = Arc::new(Provider {
         attempt: attempt.clone(),
@@ -225,6 +274,77 @@ async fn worker_reads_use_disposable_transport_and_skip_canonical_snapshots() {
     );
     threads.crash_for_tests().await;
 }
+#[tokio::test]
+async fn an_unasked_worker_read_uses_only_system_programs_without_canonical_ssh() {
+    let (w, threads, attempt, command) = fixture_with_options(
+        vec![
+            Reply::text("parent done"),
+            Reply::tool(
+                "read",
+                "bash",
+                json!({"command":"cat /proc/self/environ | tr '[:cntrl:]' ' '"}),
+            ),
+            Reply::text("read disposable")
+                .expecting(format!("PATH={}", hearth_control::sshexec::PINNED_PATH)),
+        ],
+        false,
+        false,
+        "ask",
+        true,
+    )
+    .await;
+    let id = threads
+        .start_fleet_worker(
+            &attempt,
+            w.sshd.work().to_str().unwrap(),
+            "inspect the worker environment",
+        )
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(10), threads.idle_for_tests())
+        .await
+        .unwrap();
+    assert_eq!(threads.fleet_worker_state(id).await.unwrap(), "idle");
+    let results = w.results(&id.to_string()).await;
+    let read = results
+        .iter()
+        .find(|result| result["tool"] == "bash")
+        .unwrap();
+    let output = read["output"].as_str().unwrap();
+    assert!(
+        output.contains(&format!("PATH={}", hearth_control::sshexec::PINNED_PATH)),
+        "{output}"
+    );
+    assert!(
+        !output.contains("project-cat-ran"),
+        "the project's cat must not run: {output}"
+    );
+    assert!(
+        !output.contains("HEARTH_PROJECT_VAR"),
+        "the worker's inherited variables must be scrubbed: {output}"
+    );
+    assert!(
+        command.calls.load(Ordering::SeqCst) > 0,
+        "the disposable transport must run"
+    );
+    let certificates: i64 =
+        w.h.db
+            .connect()
+            .await
+            .query_one(
+                "SELECT count(*) FROM ssh_certificates WHERE key_id LIKE $1",
+                &[&format!("%thread={id}%")],
+            )
+            .await
+            .unwrap()
+            .get(0);
+    assert_eq!(
+        certificates, 0,
+        "no canonical SSH certificate may be opened for the worker"
+    );
+    threads.crash_for_tests().await;
+}
+
 #[tokio::test]
 async fn an_expired_worker_binding_never_falls_back_to_the_home_machine() {
     let (w, threads, attempt, command) = fixture(

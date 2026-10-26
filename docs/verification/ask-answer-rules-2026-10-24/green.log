@@ -1,0 +1,38 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 50.97s
+     Running tests/approval_rules.rs (/home/cno.guest/hearth-target/release/deps/approval_rules-be288b55d54af307)
+
+running 20 tests
+test a_bad_rule_is_refused ... ok
+test a_command_that_does_not_parse_is_never_allowed ... ok
+test a_deny_rule_refuses_a_command_and_the_thread_goes_on ... ok
+test a_prefix_matches_the_first_words_only ... ok
+test a_removed_rule_stops_applying_at_the_next_call ... ok
+test a_rule_is_checked_before_it_is_added ... ok
+test a_rule_never_changes_and_is_removed_once ... ok
+test a_subagents_call_is_held_by_its_teams_ask_rule ... ok
+test a_team_keeps_at_most_200_rules ... ok
+test allow_counts_read_only_commands_in_a_chain ... ok
+test allow_needs_every_command_of_a_plain_chain ... ok
+test an_allow_rule_runs_its_command_in_ask_and_others_still_wait ... ok
+test an_approval_cannot_outrun_a_later_deny ... ok
+test an_ask_rule_holds_a_command_in_auto_and_names_itself ... ok
+test another_teams_rules_never_apply ... ok
+test deny_and_ask_do_not_match_words_that_are_only_arguments ... ok
+test deny_and_ask_find_the_words_wherever_a_command_can_start ... ok
+test every_mode_class_and_rule_combination_is_decided_in_order ... ok
+test members_list_rules_and_only_admins_change_them ... ok
+test with_no_rules_decide_is_exactly_needs_approval ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.30s
+
+     Running tests/questions.rs (/home/cno.guest/hearth-target/release/deps/questions-154fad3df08e6b71)
+
+running 4 tests
+test a_declined_question_tells_the_agent_who_declined ... ok
+test a_malformed_question_goes_back_to_the_agent_without_waiting ... ok
+test a_question_waits_in_auto_mode_and_its_answer_is_the_result ... ok
+test a_waiting_question_obeys_a_later_deny_rule ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.89s
+

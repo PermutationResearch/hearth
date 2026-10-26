@@ -23,11 +23,12 @@ export function usageTotals(groups: UsageGroup[]) {
     knownCost: sum.knownCost + (g.known_cost_micros ?? 0) }), { requests: 0, unsettled: 0, usageUnknown: 0, costUnknown: 0, knownCost: 0 });
 }
 
-export type ProgressState = "pending" | "in_progress" | "done" | "blocked";
-export interface ProgressTask { id: string; text: string; state: ProgressState; reason?: string | null }
+export type ProgressState = "pending" | "in_progress" | "done" | "blocked" | "dropped";
+export interface ProgressTask { id: string; text: string; state: ProgressState; reason?: string | null; detail?: string | null }
 export interface ProgressPhase { id: string; title: string; tasks: ProgressTask[] }
-export interface ThreadProgress { seq: number; at: number; phases: ProgressPhase[] }
-const states = ["pending", "in_progress", "done", "blocked"];
+/** `added`: tasks the thread's first list did not have, as the server counted them. */
+export interface ThreadProgress { seq: number; at: number; phases: ProgressPhase[]; added: string[] }
+const states = ["pending", "in_progress", "done", "blocked", "dropped"];
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const text = (v: unknown, max: number): v is string => typeof v === "string" && !!v.trim() && v.length <= max;
 const count = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
@@ -39,14 +40,21 @@ export function progressFrom(events: ThreadEvent[]): { progress: ThreadProgress 
   const ids = new Set<string>();
   let tasks = 0, active = 0;
   const id = (value: unknown) => { if (!text(value, 80) || ids.has(value)) return false; ids.add(value); return true; };
+  const taskIds = new Set<string>();
+  // Text stays readable up to 500: lists journaled before the 80-character limit still replay.
   const valid = e.payload.source === "agent_report" && Array.isArray(phases) && phases.length > 0 && phases.length <= 12 && phases.every(p =>
     record(p) && id(p.id) && text(p.title, 200) && Array.isArray(p.tasks) && p.tasks.length > 0 && p.tasks.every(t => {
       tasks++; if (record(t) && t.state === "in_progress") active++;
+      if (record(t) && typeof t.id === "string") taskIds.add(t.id);
       return record(t) && id(t.id) && text(t.text, 500) && typeof t.state === "string" && states.includes(t.state)
-        && (t.reason == null || text(t.reason, 2000)) && (t.state !== "blocked" || text(t.reason, 2000));
+        && (t.reason == null || text(t.reason, 2000)) && (t.detail == null || text(t.detail, 2000))
+        && (t.state !== "blocked" && t.state !== "dropped" || text(t.reason, 2000));
     }));
-  if (!valid || tasks > 100 || active > 1) return { progress: null, error: "Task progress could not be read. Reload to replay the journal; no completion is inferred." };
-  return { progress: { seq: e.seq, at: e.at_unix, phases: phases as ProgressPhase[] }, error: null };
+  // Lists journaled before the count existed carry none: nothing is reported added.
+  const added = e.payload.added ?? [];
+  const addedValid = Array.isArray(added) && added.every(a => typeof a === "string" && taskIds.has(a));
+  if (!valid || !addedValid || tasks > 100 || active > 1) return { progress: null, error: "Task progress could not be read. Reload to replay the journal; no completion is inferred." };
+  return { progress: { seq: e.seq, at: e.at_unix, phases: phases as ProgressPhase[], added: added as string[] }, error: null };
 }
 
 export interface RequestContext {

@@ -46,18 +46,33 @@ impl Threads {
         thread: &Thread,
         tool: &str,
         arguments: &Value,
+        pinned: bool,
         cancelled: &mut watch::Receiver<Option<Principal>>,
     ) -> Outcome {
         let (signal, mut flag) = watch::channel(cancelled.borrow().is_some());
-        let run = tools::run_machine_tool_with(
-            &self.inner.tool_setup,
-            bound.command.as_ref(),
-            &bound.target,
-            &thread.workdir,
-            tool,
-            arguments,
-            &mut flag,
-        );
+        let run = async {
+            if pinned {
+                tools::run_pinned_bash(
+                    bound.command.as_ref(),
+                    &bound.target,
+                    &thread.workdir,
+                    arguments,
+                    &mut flag,
+                )
+                .await
+            } else {
+                tools::run_machine_tool_with(
+                    &self.inner.tool_setup,
+                    bound.command.as_ref(),
+                    &bound.target,
+                    &thread.workdir,
+                    tool,
+                    arguments,
+                    &mut flag,
+                )
+                .await
+            }
+        };
         tokio::pin!(run);
         let mut outcome = tokio::select! {
             outcome = &mut run => outcome,

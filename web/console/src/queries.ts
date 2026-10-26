@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, p } from "./api";
+import type { Answer } from "./questions";
 import type {
   AuditFilter,
   AuditPage,
@@ -17,7 +18,9 @@ import type {
   MachineUsage,
   Me,
   Member,
+  NewRule,
   NotesListing,
+  RulesListing,
   SkillsListing,
   SkillVersion,
   NativePermission,
@@ -82,6 +85,7 @@ export const keys = {
   teamNotes: (team: string) => ["notes", team] as const,
   myNotes: ["notes", "mine"] as const,
   skills: (team: string) => ["skills", team] as const,
+  rules: (team: string) => ["approval-rules", team] as const,
 };
 
 /** The audit endpoint for one page: filters left out when empty, `before`
@@ -353,6 +357,27 @@ export function useNoteActions(team?: string) {
   };
 }
 
+// ---- approval rules (docs/plans/approval-rules.md) --------------------------
+
+export function useTeamRules(team: string) {
+  return useQuery({
+    queryKey: keys.rules(team),
+    queryFn: () => api.get<RulesListing>(`/api/v1/teams/${p(team)}/approval-rules`),
+  });
+}
+
+/** A team admin's changes to the team's rules: each applies from every
+ * thread's next call. */
+export function useRuleActions(team: string) {
+  const qc = useQueryClient();
+  const base = `/api/v1/teams/${p(team)}/approval-rules`;
+  const settle = () => qc.invalidateQueries({ queryKey: keys.rules(team) });
+  return {
+    add: useMutation({ mutationFn: (rule: NewRule) => api.post<RulesListing>(base, rule), onSettled: settle }),
+    remove: useMutation({ mutationFn: (id: number) => api.del(`${base}/${id}`), onSettled: settle }),
+  };
+}
+
 // ---- skills (docs/plans/skills.md) -----------------------------------------
 
 export function useTeamSkills(team: string) {
@@ -465,6 +490,8 @@ export function useThreadActions(id: string) {
     send: one((text: string) => api.post(`${threadPath(id)}/messages`, { text })),
     approve: one((call: string) => api.post(`${threadPath(id)}/tool-calls/${p(call)}/approve`)),
     deny: one((call: string) => api.post(`${threadPath(id)}/tool-calls/${p(call)}/deny`)),
+    answer: one(({ call, answers }: { call: string; answers: Answer[] }) =>
+      api.post(`${threadPath(id)}/tool-calls/${p(call)}/answer`, { answers })),
     cancel: one((_: void) => api.post(`${threadPath(id)}/cancel`)),
     mode: one((mode: ThreadMode) => api.patch<Thread>(threadPath(id), { mode })),
   };

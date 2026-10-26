@@ -1,0 +1,13 @@
+diff --git a/web/console/src/rules.ts b/web/console/src/rules.ts
+index 0a44a0b..c45cdcc 100644
+--- a/web/console/src/rules.ts
++++ b/web/console/src/rules.ts
+@@ -26,7 +26,7 @@ export function ruleSummary(rule: Pick<HeldRule, "decision" | "tool" | "command"
+ 
+ /** A word `sh` takes literally outside quotes, as `hearth rules add` and the
+  * server's allow matcher have it. */
+-const PLAIN = /^[\p{L}\p{N}\-_./:,=+@%]+$/u;
++const PLAIN = /^\S+$/u;
+ 
+ /** The words of a rule's command, split as `sh` splits plain words, or what
+  * is wrong with them. Quotes, globs, operators and variables are refused, so

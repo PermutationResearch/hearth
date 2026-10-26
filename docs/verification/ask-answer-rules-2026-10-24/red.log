@@ -1,0 +1,25 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 1m 10s
+     Running tests/questions.rs (/home/cno.guest/hearth-target/release/deps/questions-154fad3df08e6b71)
+
+running 1 test
+test a_waiting_question_obeys_a_later_deny_rule ... FAILED
+
+failures:
+
+---- a_waiting_question_obeys_a_later_deny_rule stdout ----
+
+thread 'a_waiting_question_obeys_a_later_deny_rule' (530349) panicked at crates/hearth-control/tests/questions.rs:183:5:
+assertion `left == right` failed: the later team rule prevents recording an answer
+  left: "done"
+ right: "denied"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_waiting_question_obeys_a_later_deny_rule
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.96s
+
+error: test failed, to rerun pass `-p hearth-control --test questions`

@@ -60,6 +60,33 @@ it("retains stale reported progress and refuses a verified completion claim", ()
   expect(screen.queryByText(/reported done/)).toBeNull();
 });
 
+it("counts only work left to do, names dropped and added tasks, and folds details and finished phases", async () => {
+  const user = userEvent.setup();
+  render(<ThreadProgress events={[event(1, "todo.updated", { source: "agent_report", added: ["new"], phases: [
+    { id: "fix", title: "Fix", tasks: [{ id: "lease", text: "Fix the lease check", state: "done", reason: null }] },
+    { id: "verify", title: "Verify", tasks: [
+      { id: "old", text: "Rerun the old smoke", state: "dropped", reason: "Replaced by the new smoke" },
+      { id: "new", text: "Run the new smoke", state: "in_progress", reason: null, detail: "scripts/smoke-slice2.sh on fcnest" },
+    ] },
+  ] })]} connected={true} error={null} />);
+  expect(screen.getByText("Tasks · 1/2 reported done · 1 added · 1 dropped")).toBeTruthy();
+  const fix = screen.getByRole("region", { name: "Fix" });
+  expect(fix.querySelector("details")?.open, "a finished phase folds").toBe(false);
+  const verify = screen.getByRole("region", { name: "Verify" });
+  expect(verify.querySelector("details")?.open, "a phase with work left stays open").toBe(true);
+  expect(within(verify).getByText("0/1"), "a dropped task is not work left to do").toBeTruthy();
+  expect(within(verify).getByText("Dropped")).toBeTruthy();
+  expect(within(verify).getByText("Replaced by the new smoke")).toBeTruthy();
+  expect(within(verify).getByText("Added")).toBeTruthy();
+  for (const row of within(verify).getAllByRole("listitem")) {
+    expect(row.querySelector('[aria-hidden="true"] svg'), "the state's mark is decoration; its word is read").toBeTruthy();
+  }
+  const detail = within(verify).getByText("scripts/smoke-slice2.sh on fcnest").closest("details");
+  expect(detail?.open, "a task's detail starts folded").toBe(false);
+  await user.click(within(verify).getByText("Run the new smoke"));
+  expect(detail?.open).toBe(true);
+});
+
 it("lets a keyboard user focus and scroll the context disclosure", async () => {
   const user = userEvent.setup();
   render(<ContextUsage events={[request]} connected={true} threadState="idle" />);

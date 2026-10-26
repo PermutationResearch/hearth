@@ -8,3 +8,4 @@
 /docs/.review-*/
 /build/warfare-macos-*/package/
 .DS_Store
+/tools/hearth-integrations/node_modules

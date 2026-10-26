@@ -26,6 +26,7 @@ use crate::secret::random_bytes;
 use crate::sshca::{SshCa, VALID_AFTER_SECS, VALID_BEFORE_SECS, validate_user_key};
 use crate::{Error, Result};
 
+mod approval_rules;
 mod heartbox;
 mod notes;
 mod skills;

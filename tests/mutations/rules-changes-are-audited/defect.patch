@@ -1,0 +1,20 @@
+diff --git a/crates/hearth-control/src/service/approval_rules.rs b/crates/hearth-control/src/service/approval_rules.rs
+index 9f48abe..9a6e472 100644
+--- a/crates/hearth-control/src/service/approval_rules.rs
++++ b/crates/hearth-control/src/service/approval_rules.rs
+@@ -47,15 +47,6 @@ impl<R: HostRpc> Control<R> {
+         let mut client = self.pool.get().await?;
+         let tx = client.transaction().await?;
+         let id = approval_rules::add(&tx, team.id, &rule, who.user_id()).await?;
+-        self.audit_in(
+-            &tx,
+-            who,
+-            Action::ManageApprovalRules,
+-            Outcome::Ok,
+-            scope(&team),
+-            json!({"op": "add", "rule": id, "decision": rule.decision.name()}),
+-        )
+-        .await?;
+         tx.commit().await?;
+         approval_rules::listing(&*client, team.id).await
+     }

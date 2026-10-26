@@ -11,6 +11,7 @@ mod heartbox;
 mod login;
 mod providers;
 mod routines;
+mod rules;
 mod session;
 mod sshcmd;
 mod tasks;
@@ -136,6 +137,17 @@ FLEETS (disposable workers; Hearth verifies and merges proposals sequentially)
   fleet retain <fleet-uuid> <attempt-uuid> --resource ID --hours N
                --discard-uncollected-changes
                                         authorize deletion after 1..168 hours; diagnostic records remain
+
+RULES (a team's approval rules, on top of each thread's mode; deny beats ask beats allow)
+  rules list <team> [--json]            any member; shows why a call waited or was refused
+  rules add <team> deny|ask|allow <tool> [--command 'git push'] --reason '<why>'
+                                        team admins; --command (bash only) matches commands
+                                        that begin with these words. deny refuses in every
+                                        mode, ask holds even in auto, allow skips the wait in
+                                        ask; an outside tool always waits. A rule guards
+                                        against mistakes: a script, a variable or another
+                                        interpreter can still run what it names
+  rules remove <team> <id>              team admins; stops applying at each thread's next call
 
 ROUTINES (scheduled prompts; each firing starts a fresh thread)
   routine list <team>/<machine>
@@ -354,6 +366,7 @@ async fn run(mut args: Vec<String>) -> Result<()> {
         "fleet" => fleet::fleet(args).await,
         "heartbox" => heartbox::run(args).await,
         "teammate" => teammates::teammate(args).await,
+        "rules" => rules::rules(args).await,
         "eval" => evals::eval(args).await,
         "inbox" => inbox(args).await,
         other => Err(format!("unknown command {other:?} (see hearth --help)")),

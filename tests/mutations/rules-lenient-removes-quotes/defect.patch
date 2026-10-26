@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/approval_rules.rs b/crates/hearth-control/src/approval_rules.rs
+index e185473..efece04 100644
+--- a/crates/hearth-control/src/approval_rules.rs
++++ b/crates/hearth-control/src/approval_rules.rs
+@@ -424,7 +424,7 @@ fn simple_commands(text: &str, depth: usize) -> Vec<Vec<String>> {
+                 }
+             }
+             '\'' => {
+-                s.touch();
++                s.push('\'');
+                 i += 1;
+                 while i < chars.len() && chars[i] != '\'' {
+                     s.push(chars[i]);

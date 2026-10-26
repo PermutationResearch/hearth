@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth/crates/hearth-control)
+   Compiling hearth-optchat v0.1.0 (/home/cno.guest/hearth/crates/hearth-optchat)
+    Finished `release` profile [optimized] target(s) in 37.58s
+     Running tests/native_runtime.rs (/home/cno.guest/hearth-target/release/deps/native_runtime-433f0cece84cf2ab)
+
+running 1 test
+test native_prompt_constraint_is_persisted_before_compaction_or_transport ... FAILED
+
+failures:
+
+---- native_prompt_constraint_is_persisted_before_compaction_or_transport stdout ----
+
+thread 'native_prompt_constraint_is_persisted_before_compaction_or_transport' (572799) panicked at crates/hearth-control/tests/native_runtime.rs:565:5:
+the native prompt constraint must survive a reload before any summary completes
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    native_prompt_constraint_is_persisted_before_compaction_or_transport
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 1.50s
+
+error: test failed, to rerun pass `-p hearth-control --test native_runtime`
+VERIFICATION_VM_MIN_FREE_BYTES=4097196032

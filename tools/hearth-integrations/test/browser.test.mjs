@@ -59,6 +59,18 @@ async function approved(root, plan) {
   return candidate;
 }
 
+browserTest('browser startup keeps the plan budget when an action has a short deadline', async t => {
+  const site = await fixture(t);
+  const root = await temporary(t);
+  const candidate = await approved(root, planFor(site.origin, '/slow'));
+  await assert.rejects(runArtifact(candidate.directory, { query: 'short-action' }, { executablePath, timeout: 1 }), error => {
+    assert.equal(error.code, 'BROWSER_ACTION_FAILED');
+    assert.equal(error.details.actionIndex, 0);
+    assert.equal(error.details.possiblyDispatched, true, 'the action deadline applies after browser startup');
+    return true;
+  });
+});
+
 browserTest('actual stdio mint inspection → GET form plan → explicit SHA approval → served MCP multiple inputs', async t => {
   const site = await fixture(t);
   const root = await temporary(t);

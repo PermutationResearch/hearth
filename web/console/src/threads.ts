@@ -1,7 +1,8 @@
 /** A thread's journal as the page shows it: the person's messages, the
  * agent's words, each tool call with its state and result, checks, and how
  * each turn ended. Pure, so it is tested without a browser. */
-import type { ChangesSnapshot, ThreadEvent, ThreadState } from "./types";
+import { heldRule } from "./rules";
+import type { ChangesSnapshot, HeldRule, ThreadEvent, ThreadState } from "./types";
 
 export type CallStatus =
   | "queued"
@@ -26,9 +27,11 @@ export type Item =
       args: unknown;
       status: CallStatus;
       output?: string;
+      /** The team's approval rule that held or refused it, if one did. */
+      rule?: HeldRule;
     }
   | { kind: "verify"; seq: number; command: string; passed: boolean; output: string; exit?: number | null }
-  | { kind: "waiting"; seq: number; agent: string; title: string; call: string; what: string }
+  | { kind: "waiting"; seq: number; agent: string; title: string; call: string; what: string; rule?: HeldRule }
   | { kind: "end"; seq: number; outcome: "completed" | "failed" | "cancelled" | "stopped"; reason?: string }
   | { kind: "changes"; seq: number; files: number; repo: boolean }
   | { kind: "render"; seq: number; id: number; title: string; height: number }
@@ -284,7 +287,11 @@ export function timeline(events: ThreadEvent[]): Item[] {
       }
       case "tool.pending": {
         const c = call(str(p.call_id));
-        if (c) c.status = "pending";
+        if (c) {
+          c.status = "pending";
+          const rule = heldRule(p.rule);
+          if (rule) c.rule = rule;
+        }
         break;
       }
       case "tool.approved": {
@@ -294,7 +301,12 @@ export function timeline(events: ThreadEvent[]): Item[] {
       }
       case "tool.denied": {
         const c = call(str(p.call_id));
-        if (c) c.status = "denied";
+        if (c) {
+          c.status = "denied";
+          // A person's denial names no rule: the one that held the call stays.
+          const rule = heldRule(p.rule);
+          if (rule) c.rule = rule;
+        }
         break;
       }
       case "tool.started": {
@@ -328,16 +340,20 @@ export function timeline(events: ThreadEvent[]): Item[] {
           exit: typeof p.exit === "number" ? p.exit : null,
         });
         break;
-      case "agent.waiting":
-        items.push({
+      case "agent.waiting": {
+        const waiting: Extract<Item, { kind: "waiting" }> = {
           kind: "waiting",
           seq: e.seq,
           agent: str(p.agent),
           title: str(p.title),
           call: str(p.call_id),
           what: describeCall(str(p.tool), p.arguments),
-        });
+        };
+        const rule = heldRule(p.rule);
+        if (rule) waiting.rule = rule;
+        items.push(waiting);
         break;
+      }
       case "render.shown":
         items.push({
           kind: "render",

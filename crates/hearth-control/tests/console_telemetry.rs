@@ -752,3 +752,54 @@ async fn usage_proves_paired_gateway_zero_without_calling_legacy_zero_or_partial
         );
     }
 }
+
+#[tokio::test]
+async fn dropped_tasks_keep_their_reason_and_added_tasks_stay_counted() {
+    let first = json!({"phases":[{"id":"verify","title":"Verify","tasks":[
+        {"id":"old","text":"Rerun the old smoke","state":"in_progress"}]}]});
+    let replaced = json!({"phases":[{"id":"verify","title":"Verify","tasks":[
+        {"id":"old","text":"Rerun the old smoke","state":"dropped","reason":"Replaced by the new smoke"},
+        {"id":"new","text":"Run the new smoke","state":"in_progress","detail":"scripts/smoke-slice2.sh"}]}]});
+    let mut unexplained = replaced.clone();
+    unexplained["phases"][0]["tasks"][0]["reason"] = serde_json::Value::Null;
+    let mut finished = replaced.clone();
+    finished["phases"][0]["tasks"][1]["state"] = json!("done");
+    let w = world(
+        vec![
+            Reply::tool("p1", "todo", first),
+            Reply::tool("p2", "todo", replaced),
+            Reply::tool("p3", "todo", unexplained),
+            Reply::tool("p4", "todo", finished).expecting("need a reason"),
+            Reply::text("Smoke replaced"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("Replace the old smoke", json!({})).await;
+    assert_eq!(w.settled(&id).await["state"], "idle");
+    let events = w.events(&id).await;
+    let progress: Vec<_> = events
+        .iter()
+        .filter(|(k, _)| k == "todo.updated")
+        .map(|(_, p)| p)
+        .collect();
+    assert_eq!(progress.len(), 3, "a drop without a reason is refused");
+    assert_eq!(
+        progress[0]["added"],
+        json!([]),
+        "the first list is the baseline"
+    );
+    let old = &progress[1]["phases"][0]["tasks"][0];
+    assert_eq!(old["state"], "dropped");
+    assert_eq!(old["reason"], "Replaced by the new smoke");
+    assert_eq!(
+        progress[1]["phases"][0]["tasks"][1]["detail"],
+        "scripts/smoke-slice2.sh"
+    );
+    assert_eq!(progress[1]["added"], json!(["new"]));
+    assert_eq!(
+        progress[2]["added"],
+        json!(["new"]),
+        "a task stays added after a later list repeats it"
+    );
+}

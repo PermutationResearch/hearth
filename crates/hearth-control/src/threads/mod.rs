@@ -69,6 +69,7 @@ mod native_runtime;
 mod note_tool;
 mod progress;
 mod providers;
+mod questions;
 mod recovery;
 mod redaction;
 mod review;
@@ -734,6 +735,14 @@ impl Threads {
         specs
     }
 
+    /// Every tool a thread may be offered ([`Self::specs`] and `skill`): the
+    /// names a team's approval rule may name.
+    pub fn tool_names(&self) -> Vec<&'static str> {
+        let mut names: Vec<&'static str> = self.specs().iter().map(|s| s.name).collect();
+        names.push(tools::skill_spec().name);
+        names
+    }
+
     /// The tools one thread is offered: [`Self::specs`], and `skill` when its
     /// frozen block holds a skill index. A thread without skills is offered
     /// exactly what it was before skills existed.
@@ -1387,6 +1396,13 @@ impl Threads {
                 "tool call {call_id} is not waiting for a decision (it is {call_state})"
             )));
         }
+        // A question is answered (Threads::answer) or declined, never approved:
+        // an approved `ask` would run with nothing to return.
+        if approve && tool == "ask" {
+            return Err(Error::Conflict(format!(
+                "tool call {call_id} is a question; answer it or decline it"
+            )));
+        }
         let decided = if approve { "approved" } else { "denied" };
         tx.execute(
             "UPDATE thread_tool_calls SET state = $3, decided_by = $4, decided_at = clock_timestamp()
@@ -1413,6 +1429,12 @@ impl Threads {
                 .query_opt("SELECT email FROM users WHERE id = $1", &[&user])
                 .await?
                 .and_then(|r| r.get(0));
+            let by = email.unwrap_or_else(|| "a person".into());
+            let output = if tool == "ask" {
+                format!("{by} declined to answer. Go on without the answer, or ask differently.")
+            } else {
+                format!("Denied by {by}. It did not run.")
+            };
             let result = insert_event(
                 &tx,
                 id,
@@ -1420,25 +1442,28 @@ impl Threads {
                 "tool.result",
                 json!({
                     "call_id": call_id, "tool": tool, "is_error": true, "denied": true,
-                    "output": format!("Denied by {}. It did not run.", email.unwrap_or_else(|| "a person".into())),
+                    "output": output,
                 }),
             )
             .await?;
-            papercuts::record(
-                &tx,
-                Sighting {
-                    team: thread.team_id,
-                    machine: Some(thread.machine_id),
-                    thread: Some(id),
-                    seq: Some(result.seq),
-                    kind: "denied",
-                    category: "access",
-                    summary: &format!("a person denied a {tool} call"),
-                    detail: "",
-                    by_agent: false,
-                },
-            )
-            .await?;
+            // A declined question is an answer, not friction.
+            if tool != "ask" {
+                papercuts::record(
+                    &tx,
+                    Sighting {
+                        team: thread.team_id,
+                        machine: Some(thread.machine_id),
+                        thread: Some(id),
+                        seq: Some(result.seq),
+                        kind: "denied",
+                        category: "access",
+                        summary: &format!("a person denied a {tool} call"),
+                        detail: "",
+                        by_agent: false,
+                    },
+                )
+                .await?;
+            }
             events.push(result);
         }
         let owner = self.claim(&tx, id).await?;

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/approval_rules.rs b/crates/hearth-control/src/approval_rules.rs
+index e185473..27d319a 100644
+--- a/crates/hearth-control/src/approval_rules.rs
++++ b/crates/hearth-control/src/approval_rules.rs
+@@ -507,7 +507,7 @@ impl Lexed {
+         } else {
+             closing_backtick(chars, start)
+         };
+-        if depth < DEPTH {
++        if false {
+             let body: String = chars[start.min(end)..end].iter().collect();
+             self.commands.extend(simple_commands(&body, depth + 1));
+         }

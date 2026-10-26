@@ -90,10 +90,13 @@ pub enum Action {
     /// Publish or retire a team skill version, which every new thread of the
     /// team is offered once published.
     ManageSkills,
+    /// Add or remove the team's approval rules (docs/plans/approval-rules.md),
+    /// which every tool call of the team's threads is decided with.
+    ManageApprovalRules,
 }
 
 impl Action {
-    pub const ALL: [Action; 44] = [
+    pub const ALL: [Action; 45] = [
         Action::CreateTeam,
         Action::EnrollHost,
         Action::ViewTeam,
@@ -138,6 +141,7 @@ impl Action {
         Action::ManageNotes,
         Action::DraftSkill,
         Action::ManageSkills,
+        Action::ManageApprovalRules,
     ];
 
     pub fn name(self) -> &'static str {
@@ -186,6 +190,7 @@ impl Action {
             Action::ManageNotes => "team.notes",
             Action::DraftSkill => "skill.draft",
             Action::ManageSkills => "skill.manage",
+            Action::ManageApprovalRules => "team.rules",
         }
     }
 }
@@ -223,7 +228,8 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         Action::ViewAudit
         | Action::ResolvePapercut
         | Action::ManageNotes
-        | Action::ManageSkills => team_admin(subject),
+        | Action::ManageSkills
+        | Action::ManageApprovalRules => team_admin(subject),
         Action::DraftSkill => subject.team_role.is_some(),
         Action::ViewPapercuts => subject.team_role.is_some(),
         Action::CreateMachine => subject.team_role.is_some(),

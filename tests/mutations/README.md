@@ -26,6 +26,8 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
 All 96 replays were run on the repair candidate (tree `0f0bec93`, on `622f8a8`), and every one was caught: the 7 host proofs with `scripts/regression-mutation-check.sh` in a clean clone, the 89 VM proofs in `fcnest`. The [final candidate verification](../../docs/verification/repair-2026-10-23/README.md#final-candidate-verification--omp-fix-2026-10-24) records the harness and its deviations. This is nested-Lima evidence, not production qualification.
 
+The [native prompt repair](../../docs/verification/repair-2026-10-23/README.md#native-prompt-boundary-repair) initially added three retained replays, exercised green/red against actual source in isolated macOS copies. The [combined Linux continuation](../../docs/verification/combined-native-2026-10-24/README.md) now records guarded Cargo-level catches for those three and the runner-persistence replay. The earlier 98-patch applicability check remains historical evidence, not 98 executed red proofs or production qualification.
+
 | Mutation | Guard | Runs on |
 | --- | --- | --- |
 | `authz-owner-actions-need-owner` | `authorize()` keeps resize, clone, share, configure and delete owner-only | VM |
@@ -37,6 +39,10 @@ All 96 replays were run on the repair candidate (tree `0f0bec93`, on `622f8a8`),
 | `model-calls-finish-once` | the `model_calls` trigger refuses changes to a finished ledger row | VM |
 | `identity-writes-never-follow-symlinks` | identity files written into a guest disk replace guest symlinks instead of following them | VM |
 | `thread-budget-stops` | a thread that used its token budget stops before the next model call | VM |
+| `native-context-fits-the-prompt-frame` | restored native history is explicitly compacted before the bounded prompt is admitted | guarded Linux green/red; see combined receipt |
+| `native-prompt-budget-counts-json-escaping` | context budget includes JSON escaping, fixed text and the complete human request | guarded Linux green/red; see combined receipt |
+| `native-view-tightens-persisted-batches` | a tighter view budget also tightens the persisted active batch target | guarded Linux green/red; see combined receipt |
+| `native-prompt-persists-constrained-view` | the native runner persists the constrained view under its current lease before compaction or transport | guarded Linux green/red; see combined receipt |
 | `dirty-builds-do-not-prove-equality` | commit-plus-dirty labels cannot establish matching binary contents | VM |
 | `lsp-start-waits-for-approval` | starting a language server waits for exact approval in ask mode | retained source; current-wrapper result pending from OMP fix |
 | `interrupted-call-replays-only-when-safe` | an interrupted call replays only when both recorded and current policy permit it | retained source; current-wrapper result pending from OMP fix |
@@ -126,8 +132,41 @@ All 96 replays were run on the repair candidate (tree `0f0bec93`, on `622f8a8`),
 | `connection-keeps-its-statements` | a pooled connection prepares a statement once and keeps it | VM |
 | `transaction-keeps-its-statements` | a transaction prepares a statement once on its connection and keeps it | VM |
 | `library-refuses-uncached-queries` | clippy refuses a library query that prepares its statement on every call | VM (clippy) |
+| `rules-deny-refuses-in-every-mode` | a team's deny rule refuses a matching call in every mode (the decision table) | VM |
+| `rules-ask-holds-in-auto` | a team's ask rule holds a matching call even in auto, and the wait names the rule | VM |
+| `rules-deny-before-allow` | deny is decided before allow, so a deny wins wherever both match | VM |
+| `rules-allow-needs-a-parse` | an allow rule never allows a command that does not parse as plain words | VM |
+| `rules-allow-needs-every-command` | an allow rule lets a chain run only when every command of it matches one or only reads | VM |
+| `rules-allow-counts-read-only-commands` | a read-only command in an allowed chain needs no allow rule of its own | VM |
+| `rules-lenient-reads-substitutions` | deny and ask find a rule's words inside `$( … )` and backticks | VM |
+| `rules-lenient-removes-quotes` | deny and ask match a rule's words through quotes | VM |
+| `rules-other-teams-never-apply` | a thread is decided with its own team's rules only | VM |
+| `rules-removed-rules-stop-applying` | a removed rule stops applying at the next call | VM |
+| `rules-recheck-at-approval` | a call approved after a deny rule was added is refused before it runs | VM |
+| `rules-members-cannot-add` | only a team's admins and owners add and remove its rules | VM |
+| `rules-changes-are-audited` | adding a rule writes its audit row in the same transaction | VM |
+| `console-rules-held-call-names-its-rule` | the approval card names the team's rule that holds the call, with its reason | VM (Vitest) |
+| `console-rules-refused-call-names-its-rule` | a call a team's deny rule refused names that rule in the thread | VM (Vitest) |
+| `console-rules-person-denial-keeps-held-rule` | a person's denial keeps the rule that held the call | VM (Vitest) |
+| `console-rules-only-admins-write` | the rules page offers Add and Remove to team admins and owners only | VM (Vitest) |
+| `console-rules-command-plain-words` | the rules page sends a command only as plain words | VM (Vitest) |
+| `console-rules-other-tool-sends-no-command` | a rule on a tool other than bash is sent without a command | VM (Vitest) |
+| `ask-waits-in-every-mode` | an `ask` call waits for a person even in auto | VM |
+| `ask-cannot-be-approved` | an `ask` call is answered or declined, never approved | VM |
+| `ask-answer-must-be-an-option` | an answer must pick an offered option or Other | VM |
+| `console-question-waits-for-every-answer` | the question card sends nothing until every question has an answer (Vitest) | VM |
+| `console-question-replaces-approval` | a waiting `ask` call shows the question card, not Approve (Vitest) | VM |
+| `todo-dropped-needs-reason` | the todo tool refuses a dropped task without a reason | VM |
+| `todo-text-counts-characters` | the 80-character task text limit counts characters, not bytes | VM |
+| `todo-added-stays-counted` | a task added after the first list stays counted when a later list repeats it | VM |
+| `console-progress-dropped-needs-reason` | the console refuses a journaled dropped task without a reason (Vitest) | VM |
+| `console-progress-dropped-not-work-left` | a dropped task leaves the done/total count and is counted apart (Vitest) | VM |
 
 Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and
 run `bash scripts/regression-mutation-check.sh <name>`. A mutation that stops
 applying after a refactor is reported as BROKEN; regenerate it against the new code.
+
+## Combined native-prompt verification — 2026-10-24
+
+The [combined Linux receipt](../../docs/verification/combined-native-2026-10-24/README.md) supersedes the earlier pending behavior checks for `native-context-fits-the-prompt-frame`, `native-prompt-budget-counts-json-escaping`, `native-view-tightens-persisted-batches` and `native-prompt-persists-constrained-view`. All four retained defects were caught at their expected assertions using the exact guarded Cargo selectors; restored native/OptChat checks passed. The coordinator used in-VM commands rather than invoking the Mac outer wrappers. All 129 patches apply; the other 125 mutation checks were not rerun in this continuation.

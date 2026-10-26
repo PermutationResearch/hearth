@@ -282,8 +282,34 @@ pub fn group_script(workdir: &str, command: &str) -> String {
 /// coarse clock (a few milliseconds per tick), so the command starts 20 ms
 /// later: a file it writes at once is still strictly newer than the marker.
 pub fn marked_group_script(workdir: &str, command: &str, marker: &str) -> String {
+    marked(workdir, command, marker, "")
+}
+
+/// The only directories a [`pinned_group_script`] command finds programs in:
+/// the system's, which a person's session or project cannot write.
+pub const PINNED_PATH: &str = "/run/current-system/sw/bin:/usr/bin:/bin";
+
+/// [`marked_group_script`] for a command that runs without a person's
+/// approval because it only reads (`read_only::command`). It runs with
+/// [`PINNED_PATH`] and only `HOME`, `USER`, `LOGNAME`, `TMPDIR`, `LANG` and
+/// `TERM`, so nothing earlier on the session's `PATH` (a project's
+/// `node_modules/.bin`, say) can stand in for `ls` or `cat`, and no variable
+/// such as `LD_PRELOAD` reaches it. `setsid` and `sh` are found there too.
+pub fn pinned_group_script(workdir: &str, command: &str, marker: &str) -> String {
+    marked(
+        workdir,
+        command,
+        marker,
+        &format!(
+            "/usr/bin/env -i PATH={PINNED_PATH} HOME=\"$HOME\" USER=\"$USER\" LOGNAME=\"$LOGNAME\" \
+             TMPDIR=\"${{TMPDIR:-/tmp}}\" LANG=C.UTF-8 TERM=dumb "
+        ),
+    )
+}
+
+fn marked(workdir: &str, command: &str, marker: &str, env: &str) -> String {
     format!(
-        "cd -- {} && exec setsid -w sh -c 'printf \"{PGID_PREFIX}%s\\n\" $$ >&2; : > \"${{TMPDIR:-/tmp}}/$2\" 2>/dev/null; sleep 0.02 2>/dev/null || sleep 1; exec sh -c \"$1\"' sh {} {}",
+        "cd -- {} && exec {env}setsid -w sh -c 'printf \"{PGID_PREFIX}%s\\n\" $$ >&2; : > \"${{TMPDIR:-/tmp}}/$2\" 2>/dev/null; sleep 0.02 2>/dev/null || sleep 1; exec sh -c \"$1\"' sh {} {}",
         quote(workdir),
         quote(command),
         quote(marker)

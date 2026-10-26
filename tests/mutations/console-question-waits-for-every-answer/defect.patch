@@ -1,0 +1,13 @@
+diff --git a/web/console/src/components/QuestionCard.tsx b/web/console/src/components/QuestionCard.tsx
+index 060cdf8..f9301f9 100644
+--- a/web/console/src/components/QuestionCard.tsx
++++ b/web/console/src/components/QuestionCard.tsx
+@@ -39,7 +39,7 @@ export function QuestionCard({
+     const p = pick(q);
+     set(q, q.multi ? { ...p, other: !p.other } : { ...p, choices: [], other: true });
+   };
+-  const ready = questions.every(q => answered(pick(q)));
++  const ready = true;
+   const submit = () => onAnswer(questions.map(q => {
+     const p = pick(q);
+     return { id: q.id, choices: p.choices, other: p.other && p.text.trim() ? p.text : null };

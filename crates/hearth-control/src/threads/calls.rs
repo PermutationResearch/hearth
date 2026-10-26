@@ -269,6 +269,15 @@ impl Threads {
                         .await;
                         continue;
                     }
+                    // A malformed question goes back to the agent at once
+                    // rather than waiting for a person who cannot answer it.
+                    if tool == "ask"
+                        && let Err(why) = super::questions::validate(&arguments)
+                    {
+                        self.call_result(thread, &call_id, &tool, "failed", &Outcome::error(why))
+                            .await?;
+                        continue;
+                    }
                     if let Some(ending) = self
                         .execute(thread, &call_id, &tool, &arguments, specs, cancelled)
                         .await?
@@ -309,7 +318,7 @@ impl Threads {
             .iter()
             .find(|s| s.name == tool)
             .ok_or_else(|| Error::Internal(format!("no tool {tool}")))?;
-        {
+        let pinned = {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
             lock(&tx, thread.id).await?;
@@ -335,7 +344,24 @@ impl Threads {
             if let Some(ending) = starter_access(&tx, thread).await? {
                 return Ok(Some(ending));
             }
-            if state != "approved" && tools::needs_approval(spec, &mode, arguments) {
+            // The team's approval rules are read at each call, as the mode is,
+            // so a rule added or removed applies from the next call
+            // (docs/plans/approval-rules.md). A deny is checked again for an
+            // approved call: an approval cannot outrun a later deny.
+            let rules = crate::approval_rules::active(&tx, thread.team_id).await?;
+            let admission = tools::decide(spec, &mode, arguments, &rules);
+            if let tools::Admission::Refuse(rule) = admission {
+                let events = refuse_by_rule(&tx, thread, call_id, tool, rule).await?;
+                tx.commit().await?;
+                for event in events {
+                    self.publish(thread.id, Live::Event(event));
+                }
+                tracing::Span::current().record("hearth.tool.outcome", "denied");
+                return Ok(None);
+            }
+            if state != "approved"
+                && let tools::Admission::Wait(held_by) = admission
+            {
                 tx.execute(
                     "UPDATE thread_tool_calls SET state = 'pending_approval'
                       WHERE thread_id = $1 AND call_id = $2",
@@ -343,25 +369,43 @@ impl Threads {
                 )
                 .await?;
                 self.pause(&tx, thread.id).await?;
-                let event = insert_event(
-                    &tx,
-                    thread.id,
-                    &Principal::System,
-                    "tool.pending",
-                    json!({
-                        "call_id": call_id, "tool": tool, "arguments": arguments,
-                        "class": spec.class.as_str(), "mode": mode,
-                    }),
-                )
-                .await?;
+                let mut pending = json!({
+                    "call_id": call_id, "tool": tool, "arguments": arguments,
+                    "class": spec.class.as_str(), "mode": mode,
+                });
+                let mut waiting = json!({
+                    "agent": thread.id, "title": thread.title, "call_id": call_id,
+                    "tool": tool, "arguments": arguments,
+                });
+                let mut body = format!("{tool}: {arguments}");
+                if let Some(rule) = held_by {
+                    pending["rule"] = rule.to_json();
+                    waiting["rule"] = rule.to_json();
+                    body = format!(
+                        "Held by the team's rule #{} ({}): {}. {body}",
+                        rule.id,
+                        rule.summary(),
+                        rule.reason.trim_end_matches('.')
+                    );
+                }
+                let event =
+                    insert_event(&tx, thread.id, &Principal::System, "tool.pending", pending)
+                        .await?;
                 notifications::notify(
                     &tx,
                     notifications::Note {
                         user: thread.started_by,
                         team: Some(thread.team_id),
                         kind: "approval",
-                        title: format!("\"{}\" waits for your decision", thread.title),
-                        body: tools::cut(&format!("{tool}: {arguments}"), 300),
+                        title: if tool == "ask" {
+                            format!("\"{}\" has a question for you", thread.title)
+                        } else {
+                            format!("\"{}\" waits for your decision", thread.title)
+                        },
+                        body: match arguments["questions"][0]["question"].as_str() {
+                            Some(question) if tool == "ask" => tools::cut(question, 300),
+                            _ => tools::cut(&body, 300),
+                        },
                         thread: Some(thread.id),
                         teammate: thread.teammate_id,
                         routine: None,
@@ -372,20 +416,14 @@ impl Threads {
                 self.publish(thread.id, Live::Event(event));
                 // A subagent's approval shows in its parent too (T-D7).
                 if let Some(parent) = thread.parent_thread_id {
-                    self.append(
-                        parent,
-                        &Principal::System,
-                        "agent.waiting",
-                        json!({
-                            "agent": thread.id, "title": thread.title, "call_id": call_id,
-                            "tool": tool, "arguments": arguments,
-                        }),
-                    )
-                    .await?;
+                    self.append(parent, &Principal::System, "agent.waiting", waiting)
+                        .await?;
                 }
                 tracing::Span::current().record("hearth.tool.outcome", "pending_approval");
                 return Ok(Some(Ending::WaitingApproval));
             }
+            // Run without approval only because it reads: run it pinned.
+            let pinned = state != "approved" && tools::reads_unasked(spec, &mode, arguments);
             tx.execute(
                 "UPDATE thread_tool_calls SET state = 'running', started_at = clock_timestamp()
                   WHERE thread_id = $1 AND call_id = $2 AND state IN ('proposed', 'approved')",
@@ -405,8 +443,9 @@ impl Threads {
             .await?;
             tx.commit().await?;
             self.publish(thread.id, Live::Event(event));
-        }
-        self.run_admitted(thread, call_id, tool, arguments, spec, cancelled)
+            pinned
+        };
+        self.run_admitted(thread, call_id, tool, arguments, spec, pinned, cancelled)
             .await
     }
 
@@ -514,7 +553,7 @@ impl Threads {
             },
         )
         .await;
-        self.run_admitted(thread, call_id, tool, arguments, spec, cancelled)
+        self.run_admitted(thread, call_id, tool, arguments, spec, false, cancelled)
             .await
     }
 
@@ -549,7 +588,9 @@ impl Threads {
     }
 
     /// Run a call that is admitted and journaled as started, and record its
-    /// result.
+    /// result. A `pinned` call ([`tools::reads_unasked`]) runs with only the
+    /// system's programs.
+    #[allow(clippy::too_many_arguments)]
     async fn run_admitted(
         &self,
         thread: &Thread,
@@ -557,27 +598,39 @@ impl Threads {
         tool: &str,
         arguments: &Value,
         spec: &Spec,
+        pinned: bool,
         cancelled: &mut watch::Receiver<Option<Principal>>,
     ) -> Result<Option<Ending>> {
         let outcome = if spec.machine {
             match self.fleet_command(thread.id).await {
                 Ok(Some(bound)) => {
-                    self.run_fleet_machine_tool(bound, thread, tool, arguments, cancelled)
+                    self.run_fleet_machine_tool(bound, thread, tool, arguments, pinned, cancelled)
                         .await
                 }
                 Err(err) => Outcome::uncertain(format!("fleet execution binding refused: {err}")),
                 Ok(None) => match self.reach(thread, call_id, cancelled).await? {
                     Reach::Ready(mut session) => {
-                        let mut outcome = tools::run_machine_tool_with(
-                            &self.inner.tool_setup,
-                            &session.key,
-                            &session.target,
-                            &thread.workdir,
-                            tool,
-                            arguments,
-                            &mut session.flag,
-                        )
-                        .await;
+                        let mut outcome = if pinned {
+                            tools::run_pinned_bash(
+                                &session.key,
+                                &session.target,
+                                &thread.workdir,
+                                arguments,
+                                &mut session.flag,
+                            )
+                            .await
+                        } else {
+                            tools::run_machine_tool_with(
+                                &self.inner.tool_setup,
+                                &session.key,
+                                &session.target,
+                                &thread.workdir,
+                                tool,
+                                arguments,
+                                &mut session.flag,
+                            )
+                            .await
+                        };
                         if session.ticket.require_activity().await.is_err() {
                             outcome.reconciliation_required = true;
                             outcome.is_error = true;
@@ -1417,6 +1470,50 @@ pub(super) enum Verified {
 
 pub(super) fn lost(why: &str) -> String {
     format!("the person who started this thread can no longer use the machine ({why})")
+}
+
+/// Refuse a call by the team's deny rule (docs/plans/approval-rules.md), in
+/// the caller's transaction: it ends as `denied` with no person deciding,
+/// the model is told the rule and its reason, as a person's denial reads,
+/// and the thread goes on.
+pub(super) async fn refuse_by_rule(
+    tx: &impl GenericClient,
+    thread: &Thread,
+    call_id: &str,
+    tool: &str,
+    rule: &crate::approval_rules::Rule,
+) -> Result<Vec<StoredEvent>> {
+    tx.execute(
+        "UPDATE thread_tool_calls SET state = 'denied', decided_at = clock_timestamp()
+          WHERE thread_id = $1 AND call_id = $2",
+        &[&thread.id, &call_id],
+    )
+    .await?;
+    let denied = insert_event(
+        tx,
+        thread.id,
+        &Principal::System,
+        "tool.denied",
+        json!({"call_id": call_id, "tool": tool, "rule": rule.to_json()}),
+    )
+    .await?;
+    let result = insert_event(
+        tx,
+        thread.id,
+        &Principal::System,
+        "tool.result",
+        json!({
+            "call_id": call_id, "tool": tool, "is_error": true, "denied": true,
+            "rule": rule.id,
+            "output": format!(
+                "Denied by the team's rule #{}: {}. It did not run.",
+                rule.id,
+                rule.reason.trim_end_matches('.')
+            ),
+        }),
+    )
+    .await?;
+    Ok(vec![denied, result])
 }
 
 /// `YYYY-MM-DD HH:MM:SS` for unix seconds (proleptic Gregorian, UTC).

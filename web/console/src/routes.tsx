@@ -17,6 +17,7 @@ import { Overview } from "./pages/Overview";
 import { Chat } from "./pages/Chat";
 import { Papercuts } from "./pages/Papercuts";
 import { Redaction } from "./pages/Redaction";
+import { TeamRules } from "./pages/Rules";
 import { RedactionRun } from "./pages/RedactionRun";
 import { Security } from "./pages/Security";
 import { SignedOut } from "./pages/SignedOut";
@@ -67,6 +68,7 @@ export const routes: RouteObject[] = [
       { path: "teammates/:team", element: <Teammates /> },
       { path: "notes/:team", element: <TeamNotes /> },
       { path: "skills/:team", element: <TeamSkills /> },
+      { path: "rules/:team", element: <TeamRules /> },
       { path: "tasks/:team", element: <TeamTasks /> },
       { path: "teammates/:team/:handle", element: <TeammatePage /> },
       { path: "papercuts/:team", element: <Papercuts /> },
@@ -103,6 +105,7 @@ export const nav: { label: string; to: (team: string) => string; section?: strin
   { label: "Teammates", to: (team) => `/teammates${team ? `/${encodeURIComponent(team)}` : ""}`, show: () => true },
   { label: "Notes", section: "Knowledge", to: (team) => `/notes${team ? `/${encodeURIComponent(team)}` : ""}`, show: () => true },
   { label: "Skills", to: (team) => `/skills${team ? `/${encodeURIComponent(team)}` : ""}`, show: () => true },
+  { label: "Rules", to: (team) => team ? `/rules/${encodeURIComponent(team)}` : "/teams", show: (c) => !!c.team },
   { label: "Teams", to: () => "/teams", section: "Manage", show: () => true },
   { label: "Papercuts", to: (team) => `/papercuts${team ? `/${encodeURIComponent(team)}` : ""}`, show: () => true },
   { label: "Audit", to: (team) => `/audit${team ? `/${encodeURIComponent(team)}` : ""}`, show: (c) => c.team ? isTeamAdmin(c.teamRole) : !!c.instanceAdmin },
@@ -117,7 +120,7 @@ export const accountNav: { label: string; to: string }[] = [
   { label: "Your notes", to: "/account/notes" },
 ];
 
-const TEAM_SECTIONS = ["machines", "tasks", "teams", "audit", "papercuts", "teammates", "notes", "skills"];
+const TEAM_SECTIONS = ["machines", "tasks", "teams", "audit", "papercuts", "teammates", "notes", "skills", "rules"];
 
 /** Where the team switcher goes: the same section for the other team (a
  * machine's page becomes that team's machine list); from a thread, the

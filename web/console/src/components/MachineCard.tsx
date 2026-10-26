@@ -19,7 +19,8 @@ export function usedOf(used: number, total: number): string {
 const BUILD: Record<MachineUsage["host_build"], string> = {
   same: "Same as the control plane",
   different: "Differs from the control plane",
-  unknown: "Not reported",
+  // Not reported, or a `-dirty` build label, which cannot prove equality.
+  unknown: "Not confirmed",
 };
 
 /** One machine at a glance: CPU now and lately, memory and disk against what

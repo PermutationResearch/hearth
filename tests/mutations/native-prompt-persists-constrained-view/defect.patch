@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/native_runtime/runner.rs b/crates/hearth-control/src/threads/native_runtime/runner.rs
+--- a/crates/hearth-control/src/threads/native_runtime/runner.rs
++++ b/crates/hearth-control/src/threads/native_runtime/runner.rs
+@@ -85,7 +85,7 @@
+             telemetry::require_lease(&tx, thread.id, &self.run_owner()).await?;
+             let mut tree = memory::load(&tx, thread.id, self.inner.limits).await?;
+             if tree.constrain_view(view_budget) {
+-                memory::save_view(&tx, thread.id, &tree).await?;
++                // Defect: omit persistence of the constrained context.
+             }
+             tx.commit().await?;
+             tree

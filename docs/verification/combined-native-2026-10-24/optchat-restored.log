@@ -1,0 +1,60 @@
+   Compiling hearth-optchat v0.1.0 (/home/cno.guest/hearth/crates/hearth-optchat)
+    Finished `release` profile [optimized] target(s) in 1.83s
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/release/deps/hearth_optchat-5f406ae04f2573e2)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/conformance.rs (/home/cno.guest/hearth-target/release/deps/conformance-00118127cb3fde39)
+
+running 3 tests
+test ranking_matches_the_reference_fixture ... ok
+test the_fixture_is_the_reference_copy ... ok
+test the_view_replays_the_reference_scenario ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/persisted_view.rs (/home/cno.guest/hearth-target/release/deps/persisted_view-5f4d1ccb6543248a)
+
+running 4 tests
+test a_restored_thread_carries_on_as_the_live_one_does ... ok
+test a_restored_thread_has_exactly_the_stored_view ... ok
+test a_smaller_budget_tightens_a_stored_batch_without_refolding_on_restore ... ok
+test a_stored_view_that_does_not_fit_the_log_is_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/prefix.rs (/home/cno.guest/hearth-target/release/deps/prefix-3c215c7d5a5e788b)
+
+running 2 tests
+test between_batches_each_view_extends_the_last_one_byte_for_byte ... ok
+test between_batches_the_next_view_keeps_every_whole_block_of_the_last ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/tree.rs (/home/cno.guest/hearth-target/release/deps/tree-d55a6a3d4699a3c1)
+
+running 12 tests
+test a_merged_node_carries_the_oldest_time_under_it ... ok
+test a_node_that_keeps_failing_becomes_a_fixed_cut ... ok
+test a_reply_is_cut_to_the_node_size_and_an_empty_one_falls_back ... ok
+test a_skipped_leaf_holds_back_the_leaves_after_it ... ok
+test a_view_with_an_unsummarized_line_is_not_rendered ... ok
+test an_exact_tie_goes_to_the_oldest_pair ... ok
+test helpers_keep_utf8_whole_and_the_scale_line_is_one_node ... ok
+test leaves_are_built_in_order_with_the_view_before_them_as_context ... ok
+test short_messages_and_pairs_that_fit_need_no_compressor ... ok
+test the_view_tiles_the_whole_log_and_stays_in_budget ... ok
+test tool_messages_are_their_own_kind ... ok
+test zoom_opens_a_line_into_its_halves_and_down_to_the_message ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hearth_optchat
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+VERIFICATION_VM_MIN_FREE_BYTES=4081328128

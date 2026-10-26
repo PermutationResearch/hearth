@@ -200,7 +200,11 @@ async fn upgrade_preserves_agentbox_history_without_reinterpreting_it() {
     .unwrap();
     let old = f.environment(a.id).await;
     let applied = migrate_with(&mut c, MIGRATIONS).await.unwrap();
-    assert_eq!(applied, vec![60], "upgrade applies only the new migration");
+    assert_eq!(
+        applied,
+        vec![60, 61, 62],
+        "upgrade applies the forward migrations while preserving legacy history"
+    );
     assert_eq!(
         f.environment(a.id).await,
         old,

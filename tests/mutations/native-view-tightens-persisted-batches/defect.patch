@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-optchat/src/lib.rs b/crates/hearth-optchat/src/lib.rs
+--- a/crates/hearth-optchat/src/lib.rs
++++ b/crates/hearth-optchat/src/lib.rs
+@@ -398,7 +398,7 @@
+         let before = (self.view.len(), self.view_target);
+         self.limits.view_bytes = self.limits.view_bytes.min(bytes);
+         if let Some(target) = &mut self.view_target {
+-            *target = (*target).min(self.limits.view_bytes / 2);
++            *target = (*target).min(self.limits.view_bytes);
+         }
+         self.fit();
+         before != (self.view.len(), self.view_target)

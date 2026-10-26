@@ -1,0 +1,1 @@
+touch \$\(whoami\)|touch a > b

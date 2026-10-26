@@ -113,6 +113,18 @@ Other dated evidence remains historical unless explicitly scoped to a repair sta
 | Prototype | NixOS config requires an architecture-matched fixed appliance and static worker, supplies pinned native runtime paths, and refuses unsupported isolation. Interrupted launch intent has an explicit quiescence reconciliation path. | NixOS evaluation passed 16 checks per architecture on `aarch64-linux` and `x86_64-linux`; no NixOS image build, appliance launch, jailed boot or physical-host proof. Native host builds/tests do not qualify that composition. |
 | Implemented | Shared smoke resources have fresh identities, collision refusal and failure-preserving cleanup. Observed SSH key-file changes refuse restoration; writers must cooperate on `.hearth-e2e.lock`. | Refreshed combined run: all 61 checks passed (28 shared smoke, 22 public smoke, 11 filesystem-controller fixtures). Four isolated green/red runs caught ownership, post-stop helper uncertainty, key-snapshot and appliance required-field guard removals. Noncooperating root editors are outside the lock guarantee. No privileged resources were used. |
 
+**Prototype — native prompt boundary repair:** the native runner now reserves the
+entire current human request plus JSON escaping before explicitly constraining
+the OptChat view. Changed view parts/targets are persisted under the thread lock
+and current run lease; ordinary `Tree::restore` remains byte-preserving. Existing
+summary budget/uncertainty handling and the final 60 KiB body/transport refusals
+remain. The [source-bound evidence](verification/repair-2026-10-23/README.md#native-prompt-boundary-repair)
+records the pre-fix reproduction, actual prompt/core checks and three isolated
+guard-removal proofs. The [combined Linux candidate](verification/combined-native-2026-10-24/README.md)
+now covers the locked preparation/persistence transaction and cancellation. Full
+native execution remains unqualified; providers stay disabled and exact native
+resume unsupported.
+
 **Production-verified:** none of these repairs. No physical NixOS/KVM/ZFS host,
 current jailed/vsock boot, fixed-appliance execution or known-hash file survival
 across stop/start/reboot/crash has been exercised here. Native providers remain
@@ -176,6 +188,7 @@ There are two kinds of red proof:
 | The serving role cannot change or delete history, nor write a record only the owner's functions write. | [`db::apply_runtime_grants`](../crates/hearth-control/src/db.rs) | Recorded: journal-redaction `runtime-may-write-records`; redaction-rules `serving-writes-rule-sets`. README only: integrity-and-roles (revoke dropped). Test: [`runtime_role.rs`](../crates/hearth-control/tests/runtime_role.rs). | Holds only with a separate serving role ([database roles](operations/database-roles.md)); a deployment that serves as the owner has no such split. |
 | Only a recorded redaction changes stored text, and only a published, unchanged profile chooses what is redacted. Memory stays what the journal implies. | `redact_thread_event` ([migration 34](../crates/hearth-control/migrations/0034_redactable_journal.sql)); `redact_stored` and the guards' `redaction_permits` ([migration 37](../crates/hearth-control/migrations/0037_redaction_stores.sql)); [`redaction::profiles`](../crates/hearth-control/src/redaction/profiles.rs) and [migration 36](../crates/hearth-control/migrations/0036_redaction_rules.sql); [`threads/redaction.rs`](../crates/hearth-control/src/threads/redaction.rs) | Recorded: journal-redaction (11 red), redaction-rules (13 red), [redaction-scan](verification/redaction-scan-2026-10-21/README.md) (17 red). | Runs, shards and workers are [plan](plans/historical-redaction.md) slice 4. `audit_events` is not redacted. |
 | A thread keeps the curated notes it started with, and a note added later reaches only the next thread. One person's notes reach only threads they start. The caps are the database's. An agent only proposes a note: it reaches no prompt until the people who may write those notes accept it. | [`notes.rs`](../crates/hearth-control/src/notes.rs); `insert_thread` and `Thread::system` in [`threads/mod.rs`](../crates/hearth-control/src/threads/mod.rs); [`threads/note_tool.rs`](../crates/hearth-control/src/threads/note_tool.rs); migrations [41](../crates/hearth-control/migrations/0041_notes.sql) and [44](../crates/hearth-control/migrations/0044_note_proposals.sql) | Recorded: [notes](verification/notes-2026-10-21/README.md) (13 red), [note-proposals](verification/note-proposals-2026-10-21/README.md) (14 red). | No eval gate checks a team note yet (phase 3). |
+| A team's `deny` rule refuses a matching call in every mode, an `ask` rule holds one even in `auto`, and an `allow` rule lets a matching call run in `ask`; in a `bash` chain each command must match an allow rule or be read-only. An outside call always waits. Rules are read at every call, so a removed rule stops applying at the next one, and a call approved after a deny rule was added is refused before it runs. Only a team's admins change them, and each change is audited. | `tools::decide` in [`tools.rs`](../crates/hearth-control/src/tools.rs); [`approval_rules.rs`](../crates/hearth-control/src/approval_rules.rs) (both matchers, storage); `Threads::execute` and `refuse_by_rule` in [`threads/calls.rs`](../crates/hearth-control/src/threads/calls.rs); [migration 48](../crates/hearth-control/migrations/0048_approval_rules.sql) | Replays `rules-*` and `console-rules-*` (see [tests/mutations](../tests/mutations/README.md)); tests `approval_rules.rs`, the console's `rules.test.tsx`. | A rule matches a command's text, so a script, a variable or another interpreter can run what a deny names ([plan](plans/approval-rules.md)). A read-only call run again after a restart is not decided again. Provider-native sessions (Claude Code, Codex) are not decided by team rules. |
 | A skill reaches a thread only once a team admin publishes it on a passing `improve` eval run for that very version. A thread keeps the index it started with, and its `skill` tool returns the version that index named. An eval arm that loads a skill gets the shipped tool's output and is graded on its next reply. | Migration [46](../crates/hearth-control/migrations/0046_skills.sql) (`skills_rules`, the redaction retirement, one published version per name); [`skills.rs`](../crates/hearth-control/src/skills.rs); `Threads::skill_check`, `loaded_skill` and `after_load` in [`threads/evals.rs`](../crates/hearth-control/src/threads/evals.rs); `Threads::specs_for` | Replays `skills-*`, `eval-loads-*`, `eval-estimate-counts-*` and `eval-follow-up-uses-the-skill-tool` (see [tests/mutations](../tests/mutations/README.md)); tests `skills.rs`. | The review that drafts skills (phase 3) and import and export (phase 4) are not built. A suite's noise floor comes from one-call arms, so a skill's verdict near the floor leans optimistic. |
 | A loop ends only when its exit check passes, a cap or the budget is reached, it stalls, or a person stops it. Never because the model says it is done. Each iteration starts with no memory, and none starts twice. | [`threads/loops.rs`](../crates/hearth-control/src/threads/loops.rs); [migration 42](../crates/hearth-control/migrations/0042_loops.sql) (the moves, the unique iteration index, the fixed loop columns) | Recorded: [loops](verification/loops-2026-10-21/README.md) (15 red). | No console section yet, and no loop has run on a real model. |
 | Memory is made from the journal, and compaction keeps the original events: a summary records what it was made from. | [`threads/memory_check.rs`](../crates/hearth-control/src/threads/memory_check.rs) (`rebuild_entries`, the check, restore); [`memory::node_digest`](../crates/hearth-control/src/memory.rs) | Recorded: [optchat-journal](verification/optchat-journal-2026-10-20/README.md), thread-successors, [thread-properties](verification/thread-properties-2026-10-21/README.md). | optchat-journal `restore-without-prefix-check` is stale: the text it edits has changed. |
@@ -191,7 +204,7 @@ There are two kinds of red proof:
 
 **Known stale proofs** (as of `fc2631f`):
 
-- **Replays.** Ninety-six are committed. Two had stopped applying after
+- **Replays.** One hundred and twenty-nine are committed. Two had stopped applying after
   `b04988b` and `7044d9e` and were remade on 2026-10-21
   ([evidence](verification/regression-replays-2026-10-21/README.md)).
   On 2026-10-22, ten were added (explicit machine grants, agent
@@ -227,6 +240,26 @@ There are two kinds of red proof:
   The 2026-10-23 repair retired `machine-start-sends-each-sudo` with guest
   sudo, added fourteen and remade seven; all ninety-six were run on the
   repair candidate and caught ([evidence](verification/repair-2026-10-23/README.md)).
+  Team approval rules (phase 1) added twelve, `rules-*`; all were run
+  on 2026-10-23 and caught. Phase 2 (the console's rules page and the
+  held-by-rule cards) added six, `console-rules-*`; all were run through
+  `regression-mutation-check.sh` in fcnest on 2026-10-23 and caught.
+  After the branch was rebased onto the repair (`4a4a029`), all eighteen
+  still applied and were run again on 2026-10-24; all were caught.
+  When allow began counting read-only commands (after the read-only
+  restore, `fa365ce`), `rules-allow-needs-a-parse` and
+  `rules-allow-needs-every-command` were remade on the new code and
+  `rules-allow-counts-read-only-commands` was added. All nineteen were run
+  on `fa365ce` on 2026-10-24 and caught.
+  The `ask` tool added five (`ask-*` and `console-question-*`); all were
+  run and caught.
+  The todo tool's dropped state, one-line text and added count added five
+  (`todo-*` and `console-progress-*`); all were run and caught.
+  The integration candidate (`integrate/2026-10-24`) remade three that
+  approval rules had moved (`console-sidebar-icons-distinct`,
+  `skills-manage-needs-a-team-admin`, `tasks-updates-run-unasked-in-ask`).
+  The sixty that patch a file it changes were run on it on 2026-10-24 and
+  caught ([evidence](verification/integrate-2026-10-24/README.md)).
 - **Recorded mutants whose text is gone.** Four of the 168 recorded mutants
   edit text that no longer exists, so they would stop at their own check if
   rerun: drift-check `check-skipped`, edit-hashes `change-not-journaled`,

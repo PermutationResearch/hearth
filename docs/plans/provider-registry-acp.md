@@ -3,6 +3,19 @@
 Status: phases1–6 are authorized. Registry/defaults/immutable selection and synthetic dispatch have functional verification. The latest continuation passed control98, guest43, ACP13, privileged root16, bundle/state10 and provisioned Hearth Firecracker guest16. The current measured native adapter candidate passed Linux74/types, baseline22, admission/policy3, Codex running-effect3 and managed Claude3 after retained failures and fixes. Exact scope/artifact/cleanup evidence is in the [October19 acceptance report](../experiments/provider-registry-verification-2026-10-18/production-acceptance/2026-10-19/README.md). Complete person-certificate guest dispatch with production gateway accounting, approval/effect recovery, client projections and rollout remains open; the human authorized the narrow guest-only forced-relay certificate fixture on October19, and its production composition smoke is in progress. The latest unconditioned guest run failed during root admission before model calls; the current acceptance investigation records cache conditioning separately from cold-start qualification. The latest retry stopped at the4GiB Mac storage floor before certificate issuance/vendor execution and cleaned up; sufficient storage headroom is required before another guest run. Native providers remain disabled. Commit/push/release remain blocked. Nix remains separately blocked on dedicated remote-builder access, with no fcnest builder fallback.
 Date: 2026-10-18. Updated: 2026-10-19. Version: 1.2.
 
+**Prototype — later repair/readiness continuation:** native preparation now
+reserves the full current request and JSON escaping within the existing prompt
+bound, explicitly constrains/persists the OptChat view under its lock/lease, then
+uses the existing summarizer and final refusal. Actual-source macOS component
+checks and three isolated red proofs are recorded in the
+[repair evidence](../verification/repair-2026-10-23/README.md#native-prompt-boundary-repair).
+The [combined Linux candidate](../verification/combined-native-2026-10-24/README.md)
+now exercises the locked preparation/view-persistence transaction and cancellation,
+with passing workspace/synthetic tests and four caught defects. Complete native
+execution, checkpoint/resume, serving composition, physical qualification and
+provider enablement remain open. Its local commits were authorized on October 24;
+push and deployment still require explicit approval.
+
 ## Required architecture validation order
 
 The [canonical architecture contract](../ARCHITECTURE.md) defines PostgreSQL authority, ZFS durability, per-person isolation, protocol boundaries, activity leases and evidence labels. The next acceptance milestone is the physical NixOS + KVM + Firecracker + ZFS proof with stop/start persistence and declared crash tests. Hosted pricing and utilization hypotheses are outside that contract.

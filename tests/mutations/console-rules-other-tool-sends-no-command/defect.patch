@@ -1,0 +1,13 @@
+diff --git a/web/console/src/pages/Rules.tsx b/web/console/src/pages/Rules.tsx
+index e29a239..dd8e518 100644
+--- a/web/console/src/pages/Rules.tsx
++++ b/web/console/src/pages/Rules.tsx
+@@ -137,7 +137,7 @@ function AddRule({ team, listing }: { team: string; listing: RulesListing }) {
+   const [reason, setReason] = useState("");
+   // Only bash rules name a command; the field shows for bash alone.
+   const bash = tool.trim() === "bash";
+-  const made = newRule(decision, tool, bash ? command : "", reason);
++  const made = newRule(decision, tool, command, reason);
+   const full = listing.used >= listing.cap;
+   const words = bash && command.trim() !== "" ? commandWords(command) : null;
+   return (

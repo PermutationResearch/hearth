@@ -37,8 +37,11 @@ import { ErrorNote } from "../components/ErrorNote";
 import { useMedia, useOverlay } from "../components/useOverlay";
 import { PixelSpinner, STROKE, StatusGlyph, ToolIcon } from "../components/Glyphs";
 import { HtmlRenderFrame } from "../components/HtmlRenderFrame";
+import { QuestionCard } from "../components/QuestionCard";
+import { RuleLine } from "../components/RuleLine";
 import { useWorkspace } from "../components/Shell";
 import { statusEntries } from "../diff";
+import { questionsFrom } from "../questions";
 import { ago } from "../format";
 import {
   keys,
@@ -249,7 +252,9 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
   const s = THREAD_STATE[t.state];
   const running = t.state === "running";
   const liveCall = all.some((i) => i.kind === "call" && (i.status === "running" || i.status === "approved"));
-  const failed = [actions.approve, actions.deny, actions.cancel, actions.mode, actions.send].find((a) => a.error);
+  const failed = [actions.approve, actions.deny, actions.answer, actions.cancel, actions.mode, actions.send].find((a) => a.error);
+  // A question the agent asked (the `ask` tool) is answered, not approved.
+  const questions = waiting[0]?.tool === "ask" ? questionsFrom(waiting[0].args) : null;
   const files = changes?.snapshot.repo ? (changes.snapshot.status ?? []).length : 0;
 
   return (
@@ -362,6 +367,14 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
                 </button>
               )}
             </div>
+          ) : questions ? (
+            <QuestionCard
+              questions={questions}
+              count={waiting.length}
+              busy={actions.answer.isPending || actions.deny.isPending}
+              onAnswer={(answers) => actions.answer.mutate({ call: waiting[0].id, answers })}
+              onDecline={() => actions.deny.mutate(waiting[0].id)}
+            />
           ) : waiting.length > 0 ? (
             <Approval
               call={waiting[0]}
@@ -561,7 +574,7 @@ function ShownItem({ item, ...rest }: { item: Shown } & ItemProps) {
 
 /** One call: its kind's icon (or the spinner while it runs), a verb, what
  * it acts on, and its state; the output opens below it. */
-function CallRow({ item, steer }: { item: CallItem; steer: boolean }) {
+function CallRow({ item, steer, team }: { item: CallItem; steer: boolean; team: string }) {
   const { verb, detail } = callRow(item.tool, item.args);
   const live = item.status === "running" || item.status === "approved";
   const bad = ["failed", "uncertain", "denied"].includes(item.status);
@@ -589,6 +602,9 @@ function CallRow({ item, steer }: { item: CallItem; steer: boolean }) {
         </details>
       ) : (
         <div className="work-row">{head}</div>
+      )}
+      {item.rule && (item.status === "pending" || item.status === "denied") && (
+        <RuleLine rule={item.rule} verb={item.rule.decision === "deny" ? "Refused" : "Held"} team={team} />
       )}
       {item.status === "pending" && !steer && <p className="work-note">Waits for the thread starter.</p>}
     </li>
@@ -639,7 +655,7 @@ function JournalItem({ item, steer, team, onChanges }: { item: Item } & ItemProp
         </li>
       );
     case "call":
-      return <CallRow item={item} steer={steer} />;
+      return <CallRow item={item} steer={steer} team={team} />;
     case "render":
       return (
         <li className="j-render">
@@ -673,6 +689,7 @@ function JournalItem({ item, steer, team, onChanges }: { item: Item } & ItemProp
         <li className="j-note" data-search-key={itemKey(item)}>
           Subagent <Link to={`/threads/${encodeURIComponent(item.agent)}`}>{item.title || "a subagent"}</Link> waits for
           a person: <span className="mono">{item.what}</span>
+          {item.rule && <RuleLine rule={item.rule} verb="Held" team={team} className="small" />}
         </li>
       );
     case "end":
@@ -852,6 +869,7 @@ function Approval({
       <h2 id={id}>
         Run <span className="mono">{call.tool}</span>?
       </h2>
+      {call.rule && <RuleLine rule={call.rule} verb="Held" team={t.team} className="approval-rule small" />}
       <pre className="approval-detail" tabIndex={0} aria-label="What it would run">
         {callDetail(call.tool, call.args)}
       </pre>

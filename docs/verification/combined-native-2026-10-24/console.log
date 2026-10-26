@@ -1,0 +1,140 @@
+
+> hearth-console@0.0.0 build
+> tsc --noEmit && vite build
+
+vite v8.3.4 building client environment for production...
+transforming...
+✓ 2447 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                   0.95 kB │ gzip:   0.41 kB
+dist/assets/diff.worker-BuqfyoSG.js                               1.04 kB
+dist/assets/geist-mono-symbols2-wght-normal-CO5SzqOn.woff2        5.81 kB
+dist/assets/geist-mono-cyrillic-ext-wght-normal-X_5orZeX.woff2    6.17 kB
+dist/assets/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2         7.42 kB
+dist/assets/geist-mono-vietnamese-wght-normal-DadHysG0.woff2      7.69 kB
+dist/assets/geist-vietnamese-wght-normal-6IgcOCM7.woff2           8.00 kB
+dist/assets/geist-mono-cyrillic-wght-normal-DiZS0aHC.woff2       12.94 kB
+dist/assets/geist-mono-latin-ext-wght-normal-Bwz-egvJ.woff2      14.69 kB
+dist/assets/geist-cyrillic-wght-normal-BEAKL7Jp.woff2            15.08 kB
+dist/assets/nix-Cl_7024t.js                                      15.51 kB
+dist/assets/geist-latin-ext-wght-normal-DC-KSUi6.woff2           16.51 kB
+dist/assets/geist-mono-latin-wght-normal-XN7g48iV.woff2          23.12 kB
+dist/assets/geist-latin-wght-normal-BgDaEnEv.woff2               29.40 kB
+dist/assets/html-DWKHDKj3.js                                     57.25 kB
+dist/assets/highlight.worker-Ccn1P8Qb.js                        164.70 kB
+dist/assets/cpp-Nqgepe6t.js                                     637.58 kB
+dist/assets/mermaid.worker-CaDNTnN_.js                          658.18 kB
+dist/assets/TerminalPage-BrP-ENHg.css                             3.93 kB │ gzip:   1.01 kB
+dist/assets/index-Dj16olAX.css                                   60.57 kB │ gzip:  12.95 kB
+dist/assets/c-Cz4nF6n_.js                                         0.04 kB │ gzip:   0.06 kB
+dist/assets/css-BN7bbgzh.js                                       0.04 kB │ gzip:   0.06 kB
+dist/assets/sql-DOnR2rig.js                                       0.04 kB │ gzip:   0.06 kB
+dist/assets/javascript-CpIGwZ_Y.js                                0.05 kB │ gzip:   0.07 kB
+dist/assets/dockerfile-IyjqRm3v.js                                1.73 kB │ gzip:   0.59 kB
+dist/assets/diff-woXpYk--.js                                      2.56 kB │ gzip:   0.68 kB
+dist/assets/json-qhed-kSA.js                                      2.81 kB │ gzip:   0.77 kB
+dist/assets/toml-CcmNWLt0.js                                      6.41 kB │ gzip:   1.28 kB
+dist/assets/yaml-rwi0_p6S.js                                     10.49 kB │ gzip:   2.26 kB
+dist/assets/github-light-default-BXViO-2h.js                     14.15 kB │ gzip:   3.02 kB
+dist/assets/github-dark-default-DXG-b-1a.js                      14.43 kB │ gzip:   3.12 kB
+dist/assets/rust-Cfkwpbl8.js                                     15.06 kB │ gzip:   2.71 kB
+dist/assets/nix-IvuFDN5E.js                                      15.50 kB │ gzip:   2.47 kB
+dist/assets/sql-CP0rg-5b.js                                      23.41 kB │ gzip:   7.45 kB
+dist/assets/java-BXcb2rRD.js                                     27.21 kB │ gzip:   4.25 kB
+dist/assets/bash-CLZ0U2zV.js                                     41.47 kB │ gzip:   6.07 kB
+dist/assets/go-rLFTqkRN.js                                       46.81 kB │ gzip:   5.14 kB
+dist/assets/css-LbU1hoFO.js                                      49.02 kB │ gzip:  11.90 kB
+dist/assets/html-CVO8wu9Q.js                                     57.24 kB │ gzip:  11.74 kB
+dist/assets/markdown-BYOwaDjH.js                                 59.32 kB │ gzip:   5.66 kB
+dist/assets/python-gzcpVVnB.js                                   69.94 kB │ gzip:   9.09 kB
+dist/assets/c-SSSlmE39.js                                        72.10 kB │ gzip:  10.49 kB
+dist/assets/highlightCore-DGzo8PGD.js                           145.11 kB │ gzip:  47.79 kB
+dist/assets/javascript-BzbQS41l.js                              174.81 kB │ gzip:  16.62 kB
+dist/assets/tsx-udAQXfEw.js                                     175.52 kB │ gzip:  16.62 kB
+dist/assets/jsx-Bz0zcwM4.js                                     177.78 kB │ gzip:  16.71 kB
+dist/assets/typescript-bsJCZSQ-.js                              181.07 kB │ gzip:  16.23 kB
+dist/assets/TerminalPage-B6sls2XZ.js                            336.98 kB │ gzip:  85.37 kB
+dist/assets/cpp-zisvnbdJ.js                                     637.55 kB │ gzip:  50.48 kB
+dist/assets/mermaidRender-DhK95wZu.js                           652.86 kB │ gzip: 238.13 kB
+dist/assets/index-DEGYGfL9.js                                   744.88 kB │ gzip: 219.13 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1.20s
+
+> hearth-console@0.0.0 typecheck
+> tsc --noEmit && tsc --noEmit -p e2e
+
+
+> hearth-console@0.0.0 test
+> vitest run --maxWorkers=1
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.5 [39m[90m/home/cno.guest/hearth/web/console[39m
+
+[90mstderr[2m | tests/pages.test.tsx[2m > [22m[2maudit log[2m > [22m[2mputs filters in the address and pages back with next_before
+[22m[39m`value` prop on `select` should not be null. Consider using an empty string to clear the component or `undefined` for uncontrolled components.
+
+[90mstderr[2m | tests/pages.test.tsx[2m > [22m[2mhome[2m > [22m[2msends the managed model route alongside the advertised provider
+[22m[39mEach child in a list should have a unique "key" prop.
+
+Check the render method of `StartThread`. See https://react.dev/link/warning-keys for more information.
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `TeamSummary`. See https://react.dev/link/warning-keys for more information.
+
+ [32m✓[39m tests/pages.test.tsx [2m([22m[2m65 tests[22m[2m)[22m[33m 4786[2mms[22m[39m
+   [32m✓[39m team members [2m(4)[22m
+     [33m[2m✓[22m[39m lets an admin change members and admins but leaves owners alone[33m 312[2mms[22m[39m
+ [32m✓[39m tests/rules.test.tsx [2m([22m[2m16 tests[22m[2m)[22m[33m 930[2mms[22m[39m
+ [32m✓[39m tests/team-tasks.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 632[2mms[22m[39m
+ [32m✓[39m tests/question-card.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 356[2mms[22m[39m
+ [32m✓[39m tests/thread-telemetry.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[32m 167[2mms[22m[39m
+ [32m✓[39m tests/telemetry.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m tests/machine-detail.test.tsx [2m([22m[2m21 tests[22m[2m)[22m[33m 1029[2mms[22m[39m
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ [32m✓[39m tests/tasks.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 611[2mms[22m[39m
+ [32m✓[39m tests/notes.test.tsx [2m([22m[2m12 tests[22m[2m)[22m[33m 639[2mms[22m[39m
+ [32m✓[39m tests/redaction.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 779[2mms[22m[39m
+ [32m✓[39m tests/skills.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 520[2mms[22m[39m
+ [32m✓[39m tests/machine-usage.test.tsx [2m([22m[2m9 tests[22m[2m)[22m[33m 812[2mms[22m[39m
+ [32m✓[39m tests/markdown.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[33m 442[2mms[22m[39m
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ [32m✓[39m tests/diagrams.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 371[2mms[22m[39m
+ [32m✓[39m tests/create-machine.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[32m 230[2mms[22m[39m
+ [32m✓[39m tests/terminal.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 235[2mms[22m[39m
+ [32m✓[39m tests/agent-text.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[32m 137[2mms[22m[39m
+ [32m✓[39m tests/providers.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[32m 146[2mms[22m[39m
+ [32m✓[39m tests/durable-state.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[32m 131[2mms[22m[39m
+ [32m✓[39m tests/machines-fleet.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[32m 116[2mms[22m[39m
+ [32m✓[39m tests/render-frame.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[32m 122[2mms[22m[39m
+ [32m✓[39m tests/visuals.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 40[2mms[22m[39m
+ [32m✓[39m tests/field.test.tsx [2m([22m[2m1 test[22m[2m)[22m[32m 66[2mms[22m[39m
+ [32m✓[39m tests/table-chart.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 44[2mms[22m[39m
+ [32m✓[39m tests/session-cache.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m tests/thread-connection.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[32m 17[2mms[22m[39m
+ [32m✓[39m tests/format.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/routes.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/threads.test.ts [2m([22m[2m13 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/service-worker.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/api.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m tests/stream.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/native-threads.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m tests/diff.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m tests/roles.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m tests/audit-path.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 2[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m36 passed[39m[22m[90m (36)[39m
+[2m      Tests [22m [1m[32m307 passed[39m[22m[90m (307)[39m
+[2m   Start at [22m 16:38:17
+[2m   Duration [22m 34.21s[2m (tests 43%, environment 39%, import 16%, transform 2%)[22m
+
+[2mEnvironment [22m [33mjsdom was created 36 times[39m[2m · 12.27s total, 39% of tracked time[22m
+[2m            [22m [2mcreate it once per worker with [22m[33mpool: 'vmThreads'[39m[2m (keeps per-file isolation) or [22m[33misolate: false[39m[2m (shares it across files)[22m
+[2m            [22m [2mlearn more: https://vitest.dev/guide/improving-performance#test-environments[22m
+
+VERIFICATION_VM_MIN_FREE_BYTES=1528406016

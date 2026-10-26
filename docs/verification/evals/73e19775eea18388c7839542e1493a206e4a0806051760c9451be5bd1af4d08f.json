@@ -1,0 +1,6 @@
+{
+  "exempt": "a new ask tool and new todo parameters (dropped, detail) that no configuration can express",
+  "by": "Arnaud Bellemare",
+  "baseline": "sha256:3bf704f347797095fda943f44f0ec3a962635664c97e78baacf57c9d2e2b9f87",
+  "candidate": "sha256:73e19775eea18388c7839542e1493a206e4a0806051760c9451be5bd1af4d08f"
+}

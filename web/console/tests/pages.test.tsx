@@ -345,7 +345,7 @@ const journal: ThreadEvent[] = [
 ];
 
 describe("thread", () => {
-  async function open(role: MachineRole) {
+  async function open(role: MachineRole, events: ThreadEvent[] = journal) {
     vi.stubGlobal("EventSource", FakeEventSource);
     serve({
       "GET /api/v1/me": () => ({ body: me("member") }),
@@ -353,12 +353,50 @@ describe("thread", () => {
       "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs(role) }),
       "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [thread("waiting_approval")] }),
       "POST /api/v1/threads/th1/tool-calls/d1/approve": () => ({ status: 202 }),
+      "POST /api/v1/threads/th1/tool-calls/q1/answer": () => ({ status: 202 }),
+      "POST /api/v1/threads/th1/tool-calls/q1/deny": () => ({ status: 202 }),
     });
     show("/threads/th1");
     await screen.findByRole("heading", { name: "ship it" });
     await waitFor(() => expect(FakeEventSource.last?.url).toBe("/api/v1/threads/th1/events"));
-    for (const e of journal) FakeEventSource.last?.emit("event", e);
+    for (const e of events) FakeEventSource.last?.emit("event", e);
   }
+
+  /** The agent asks instead of running something. */
+  const asked: ThreadEvent[] = [
+    journal[0],
+    {
+      ...journal[1],
+      payload: { text: "", tool_calls: [{ id: "q1", name: "ask", arguments: JSON.stringify({ questions: [{
+        id: "sudo", header: "Privilege boundary", question: "How should I close the remaining human-sudo boundary?",
+        options: [
+          { label: "Remove guest sudo", description: "Fail closed; human sudo stops working.", recommended: true },
+          { label: "Preserve sudo", description: "Keep the capability; keep the gate blocked." },
+        ] }] }) }] },
+    },
+    { ...journal[2], payload: { call_id: "q1" } },
+  ];
+
+  it("lets an editor answer the agent's question where the composer was", async () => {
+    await open("editor", asked);
+    await screen.findByRole("group", { name: /How should I close the remaining human-sudo boundary\?/ });
+    expect(screen.queryByRole("button", { name: "Approve" }), "a question is answered, not approved").toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: /Remove guest sudo/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() =>
+      expect(requests.find((r) => r.method === "POST" && r.url === "/api/v1/threads/th1/tool-calls/q1/answer")?.body).toEqual({
+        answers: [{ id: "sudo", choices: ["Remove guest sudo"], other: null }],
+      }),
+    );
+  });
+
+  it("lets an editor decline the agent's question", async () => {
+    await open("editor", asked);
+    await userEvent.click(await screen.findByRole("button", { name: "Decline" }));
+    await waitFor(() =>
+      expect(requests.some((r) => r.method === "POST" && r.url === "/api/v1/threads/th1/tool-calls/q1/deny")).toBe(true),
+    );
+  });
 
   it("lets an editor approve the call that waits", async () => {
     await open("editor");
@@ -565,6 +603,31 @@ describe("the chat", () => {
     FakeEventSource.last?.emit("event", { ...journal[2], seq: 4, kind: "tool.denied" });
     expect(await screen.findByRole("textbox", { name: "Message" }), "the composer is back").toBeTruthy();
     expect(screen.queryByRole("region", { name: "Run deploy?" })).toBeNull();
+  });
+
+  it("names the team's rule that holds a call, with its reason and a link to the rules", async () => {
+    await chat("waiting_approval");
+    const rule = { id: 7, decision: "ask", tool: "deploy", command: null, reason: "deploys need a second look" };
+    FakeEventSource.last?.emit("event", journal[0]);
+    FakeEventSource.last?.emit("event", journal[1]);
+    FakeEventSource.last?.emit("event", { ...journal[2], payload: { call_id: "d1", rule } });
+    const panel = await screen.findByRole("region", { name: "Run deploy?" });
+    const line = within(panel).getByText(/Held by the team's/);
+    expect(line.textContent).toBe("Held by the team's rule #7 (ask before every deploy call): deploys need a second look");
+    expect(within(line).getByRole("link", { name: "rule #7" }).getAttribute("href")).toBe("/rules/acme");
+  });
+
+  it("names the team's rule that refused a call", async () => {
+    await chat("idle");
+    const rule = { id: 9, decision: "deny", tool: "bash", command: ["rm", "-rf"], reason: "never delete the tree" };
+    FakeEventSource.last?.emit("event", {
+      seq: 1, kind: "assistant.message", at_unix: 1, actor_kind: "system", actor_user: null,
+      payload: { text: "", tool_calls: [{ id: "r1", name: "bash", arguments: '{"command":"rm -rf build"}' }] },
+    });
+    FakeEventSource.last?.emit("event", { seq: 2, kind: "tool.denied", payload: { call_id: "r1", tool: "bash", rule }, at_unix: 2, actor_kind: "system", actor_user: null });
+    FakeEventSource.last?.emit("event", { seq: 3, kind: "tool.result", payload: { call_id: "r1", tool: "bash", is_error: true, denied: true, rule: 9, output: "Denied by the team's rule #9: never delete the tree. It did not run." }, at_unix: 3, actor_kind: "system", actor_user: null });
+    const line = await screen.findByText(/Refused by the team's/);
+    expect(line.textContent).toBe("Refused by the team's rule #9 (deny rm -rf): never delete the tree");
   });
 
   it("lets an owner watch and cancel another starter's thread without steering it", async () => {
