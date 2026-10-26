@@ -1,0 +1,134 @@
+{
+  "status": "deployed_verified",
+  "verified_utc": "2026-10-26T17:13:04.357235+00:00",
+  "deployed_source_revision": "948365d065d257c5ee3d3e9e487168f6d2005f8e",
+  "default_branch": "slice-2/control-plane",
+  "merge_pushed": true,
+  "artifacts": {
+    "binaries_sha256": {
+      "hearth-control": "27f74f78164285016b37b9b6541aa23ba17d5753176b7140c76be5f7b187b2bb",
+      "hearth-host": "ef63a552c825d665db9299984925ddcf5d77947a34649b27ff35cd16c91387aa",
+      "hearth": "a54f286bfe6db84a654ad5f1d51eaebcbf35ed56777dd2b9e4baefe642964b16"
+    },
+    "console_files": 366,
+    "console_index_sha256": "b5b8cc01f3f0e5ce8f9571bbc6990bdf1d57e23f239e9663e7e9051aa05f5ab5",
+    "appliance": {
+      "initrd_sha256": "bc2a7748980cf5fcc51b2aaa2429a771ea15ee43097f8bd9c4ddef28254706c5",
+      "kernel_sha256": "74f021e7c4ff2c03bb1f988c3450f0ae87c403c3bd8b2b7b935cb27aef3e88cd",
+      "root_sha256": "c516624ffb47a79d193dcb700b3231058382938ac616625c0aab72e26be70c00",
+      "baseline_initrd_sha256": "7317559508aa342da8e8cd35e19e5b4672a2be073f08f6b05346644a2c3571d7"
+    },
+    "build_profile": "development_unoptimized_debug_info_disabled"
+  },
+  "database": {
+    "before_version": 60,
+    "before_applied": 59,
+    "applied": [
+      48,
+      61,
+      62
+    ],
+    "after_version": 62,
+    "after_applied": 62,
+    "initial_copy_rehearsal": "passed",
+    "exact_final_dump_rehearsal": "passed",
+    "all_original_rows_unchanged": true,
+    "exact_expected_metadata_addition": "approval_rules entry in redaction_stores",
+    "both_audit_chains": "verified",
+    "ssd_uuid": "810e4b0b-a847-4ec2-ab5b-5fc844b554f7",
+    "durability_settings": [
+      "fsync=on",
+      "full_page_writes=on",
+      "synchronous_commit=on"
+    ],
+    "original_row_check_phase": "after migration before service restart"
+  },
+  "recovery": {
+    "off_vm_backup_verified": true,
+    "files_sha256": {
+      "database.dump": "94c7682431fbb4fa264e04e752108e683c3677c3d3236cc80c6885f888ca0747",
+      "files.tar.gz": "392fccc10e4912e0e9651548c82c286a9c69b3cade0cfbd4f949f0057d10f279",
+      "manifest.json": "062fb57569768e64b0a20a0171bbc1f1f16268af4b6e05fc6219a082591f33e1"
+    },
+    "retained_same_pool_zfs_snapshot": "hearth@workbench-20261026-final-0245b80843d2",
+    "snapshot_scope": "crash-consistent guest disks; guest disks excluded from off-VM archive",
+    "automatic_database_restore": false
+  },
+  "runtime": {
+    "http": {
+      "/healthz": {
+        "status": 200,
+        "bytes": 3
+      },
+      "/readyz": {
+        "status": 200,
+        "bytes": 6
+      },
+      "/": {
+        "status": 200,
+        "bytes": 1524
+      },
+      "login_redirect": {
+        "status": 303,
+        "destination_path": "/dex/auth"
+      }
+    },
+    "local_tunnel_health_and_readiness": 200,
+    "existing_tailnet_https_health_and_readiness": 200,
+    "dex_discovery": 200,
+    "services": {
+      "hearth-live-control": "active",
+      "hearth-live-dex": "active",
+      "postgresql@18-main": "active"
+    },
+    "installed_host_ssh_check": "passed",
+    "installed_heartbox_cli_help": "passed",
+    "running_binary_sha_verified": true,
+    "console_http_index_sha_verified": true,
+    "guest_inventory_and_vmm_pids_preserved": true,
+    "configuration_sha256": "7da00ab33e49e55f91416176990cf3b3dfb9f15521a8154c5d838b0eebd53417",
+    "whole_configuration_unchanged": true,
+    "access_address_unchanged": true,
+    "dns_changed": false,
+    "http_rechecked_after_fcnest_restoration": true
+  },
+  "browser_acceptance": {
+    "sign_in_page_at_existing_address": "verified_after_cutover",
+    "authenticated_workbench_session": "not_run_saved_session_expired"
+  },
+  "integration_factory": {
+    "builtin_bridge": "opt_in_not_enabled_in_existing_control_configuration",
+    "prepared_guest_runtime": "qualified_in_native_lab_not_installed_into_existing_live_guests"
+  },
+  "restoration": {
+    "utc": "2026-10-26T17:17:45.972755+00:00",
+    "states": {
+      "fcnest": "Running",
+      "heartbox01a1722f": "Stopped"
+    },
+    "configuration_sha256": {
+      "fcnest": "24488f5e0e67587babfcf21f12b972fa90cf9ebc083e0cb9f0b5354ddb7c1565",
+      "heartbox01a1722f": "601b1e7fdae783b70128d83657bc19eaa37b04ddafa73c53e43a29c3a3951d22"
+    },
+    "fcnest_ssh_and_postgres16": "passed",
+    "fcnest_stopped_again_at_final_preflight": true,
+    "restart_performed_during_final_check": true,
+    "restart_authorization": "User explicitly requested temporary stop and restoration afterward",
+    "initial_postgresql_boot_probe": {
+      "exit": 3,
+      "stdout": "activating"
+    },
+    "final_postgresql_boot_probe": {
+      "exit": 0,
+      "stdout": "active"
+    }
+  },
+  "private_verification_receipt_sha256": "00988e4600efa2da4fc543956177b2233492a32d5287c8af6f9878778e015edc",
+  "failed_predeployment_check": {
+    "check": "whole_table_digest_preservation_on_restored_copy",
+    "table": "redaction_stores",
+    "cause": "migration 48 appends its declared metadata row",
+    "correction": "preserve exact digest of all original rows and validate only the exact added registry row",
+    "serving_database_untouched_during_failure": true
+  }
+}

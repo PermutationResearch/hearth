@@ -1,11 +1,11 @@
-# Hearth workbench release qualification — draft
+# Hearth workbench release qualification and deployment
 
-**Qualification: PASSED. Merge and deployment remain PENDING.** This record describes
-the resolved, uncommitted candidate combining feature parent `32f7bbb` and
-`origin/slice-2/control-plane` at `61a3e95`. The remote default branch was last
-confirmed at `61a3e95`. It is not a receipt for a deployed release.
-[summary.json](summary.json) distinguishes passing qualification from pending
-release actions.
+**Qualification: PASSED. Merge: PUSHED. Existing instance: DEPLOYED AND VERIFIED.**
+The deployed source is merge commit `948365d065d257c5ee3d3e9e487168f6d2005f8e`,
+combining feature parent `32f7bbb` and incoming default branch `61a3e95`, pushed
+to `slice-2/control-plane`. [deployment.json](deployment.json) records the exact
+installed artifacts and runtime checks; [summary.json](summary.json) records
+qualification and the remaining authenticated-browser check.
 
 ## Completed checks
 
@@ -28,9 +28,9 @@ This records added specification/integration tools plus incoming question and
 checklist schema changes. It makes no model-quality improvement claim.
 
 Final development-profile Linux binaries were built with optimization disabled
-and debug information disabled, from the uncommitted candidate. Their exact
-hashes are recorded in [qualification-proof.json](qualification-proof.json).
-A final committed-source binding will be added with the merge receipt.
+and debug information disabled. Their exact hashes are recorded in
+[qualification-proof.json](qualification-proof.json) and bound to committed
+source `948365d065d257c5ee3d3e9e487168f6d2005f8e` in the deployment receipt.
 No binaries or private artifact archives are committed here.
 
 ## Native failures and fixture corrections
@@ -107,12 +107,11 @@ The original appliance remains preserved.
 | Unchanged kernel | `74f021e7c4ff2c03bb1f988c3450f0ae87c403c3bd8b2b7b935cb27aef3e88cd` |
 | Unchanged root | `c516624ffb47a79d193dcb700b3231058382938ac616625c0aab72e26be70c00` |
 
-This is a recipe for reproducing the reviewed artifact, not an instruction to
-patch a live appliance. Deployment must first verify the actual trusted
-installed path and baseline hashes, preserve the old initrd, stop Control,
-prove filesystem helpers quiescent, and atomically install only the exact
-qualified initrd. Existing guest VMMs remain running. Kernel/root/README must
-remain unchanged. The deployment procedure is still **PENDING** execution.
+Deployment verified the trusted installed appliance path and full baseline
+hashes, preserved the old initrd, stopped Control, proved filesystem helpers
+quiescent, and atomically installed the exact qualified initrd. Kernel, root
+and README remained unchanged; existing guest VMMs kept their original PIDs.
+The installed artifact hashes passed post-cutover verification.
 
 ## Scope of isolation evidence
 
@@ -142,19 +141,43 @@ archives remain outside Git. The retained browser/import evidence manifest
 indexes the RTC preparation, tiny red/green import, full browser import and
 capacity observations. Only sanitized outcomes and hashes are recorded here.
 
-Remaining release actions:
+## Completed deployment and remaining acceptance
 
-- **PENDING:** final committed-source binding and local commit/push hooks.
-- **PENDING:** reviewed final backup and off-VM verification; restore-copy
-  migration/audit rehearsal; live migration and console/binary/initrd cutover;
-  HTTP and authenticated browser acceptance at the existing access address.
-- **PENDING:** merge/push and deployment receipts. The builder/lab's
-  original states have been verified as described above.
+The initial restored-copy rehearsal and a second rehearsal of the exact final
+frozen dump both applied `[48, 61, 62]` and verified both audit chains. The first
+rehearsal attempt had stopped at an overly strict full-table hash assertion:
+migration 48 appends the declared `approval_rules` redaction registry entry.
+The corrected check requires every original row to remain identical and permits
+only that exact new metadata row. The serving schema was unchanged during this
+failed check. Both corrected rehearsals and the live migration passed it.
 
-The current live compatibility observation found schema version 60 with 59
-applied migrations whose checksums match the candidate. Pending migrations are
-`[48, 61, 62]`. This is compatibility preflight evidence, not proof that the live
-upgrade or deployment has run. No public-domain or DNS changes are planned.
+The final database dump, private application/host archive and manifest were
+copied off the VM and their destination hashes verified before installation.
+A retained recursive ZFS snapshot is crash-consistent while guest disks continue
+running; the off-VM archive excludes guest disk contents. No database restore
+was performed or automated. The live database now has all 62 migrations on the
+existing SSD cluster with fsync, full-page writes and synchronous commit on.
+
+The running Control, installed Host/CLI, all 366 console files and the actual
+HTTP-served index match the qualified hashes. Health/readiness passed over the
+local tunnel and existing tailnet HTTPS address. Dex discovery and the login
+redirect passed; Control, Dex and PostgreSQL are active. The deployed Control
+also passed the actual Host check over its existing SSH transport, and the
+installed CLI exposes Heartbox. The entire existing configuration and guest
+inventory/VMM identities were preserved. No DNS or access-address change occurred.
+
+The existing-address browser reached Hearth's sign-in page after cutover.
+Authenticated workbench browser acceptance was **not run** because the saved
+session expired. Both full native workbench journeys above passed separately.
+The browser factory's builtin bridge remains opt-in in operator configuration;
+the prepared browser runtime was qualified in the native lab and was not
+installed into existing live guests during this configuration-preserving update.
+
+At the final deployment check, `fcnest` had stopped again after the earlier
+restoration checkpoint. It was started under the user's existing restoration
+authorization; SSH and PostgreSQL 16 passed. Its original configuration hash is
+unchanged. The original dedicated lab remains stopped with its exact original
+disk and YAML restored.
 
 ## Verification boundaries
 
