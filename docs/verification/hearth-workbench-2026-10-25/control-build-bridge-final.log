@@ -1,0 +1,3 @@
+COMMAND: cargo build -p hearth-control --bin hearth-control --offline --locked -j1
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `dev` profile [unoptimized] target(s) in 37.81s

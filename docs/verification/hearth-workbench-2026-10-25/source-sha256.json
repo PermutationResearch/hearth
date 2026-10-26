@@ -1,0 +1,384 @@
+{
+  "base": "7f09f66adc33a2d8185bdd7de3b543009918a85a",
+  "working_tree_included": true,
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "fa5fcf04653969c013bf88fad20b067acb64359080634d7c33de0e62e3b67179",
+      "bytes": 7917,
+      "lines": 88
+    },
+    {
+      "path": "crates/hearth-control/src/config.rs",
+      "sha256": "53c0e52c502be93a3c6c2793c0c4cfd7a58e105617011d3bba5b10910677ce1c",
+      "bytes": 10941,
+      "lines": 287
+    },
+    {
+      "path": "crates/hearth-control/src/http.rs",
+      "sha256": "1246307a314a7e8959b8d6cddc785bf0f299c8378e11c2e8e72c497607f5312d",
+      "bytes": 104175,
+      "lines": 3226
+    },
+    {
+      "path": "crates/hearth-control/src/lib.rs",
+      "sha256": "5817eb0dd63a15665f751b168e9abf369dc9befbc47888e14051de6447827ed8",
+      "bytes": 2066,
+      "lines": 81
+    },
+    {
+      "path": "crates/hearth-control/src/review/anchors.rs",
+      "sha256": "e9da731ebef66ce0c03ec5d8686753ae7ade58a43cd1fd91c5bb0d8370f06e23",
+      "bytes": 6639,
+      "lines": 182
+    },
+    {
+      "path": "crates/hearth-control/src/review/http.rs",
+      "sha256": "f17edf1f69df5464831595a9cc538aefd38bd1cfafd1b0ab9619566a441d7d00",
+      "bytes": 2842,
+      "lines": 98
+    },
+    {
+      "path": "crates/hearth-control/src/review/mod.rs",
+      "sha256": "e7cc35fb5534ab354fb368fdf32babb5785f68c234418e4ae7a8fa6c1928a493",
+      "bytes": 3592,
+      "lines": 78
+    },
+    {
+      "path": "crates/hearth-control/src/review/types.rs",
+      "sha256": "a097ac63a28a446c0093ea384bc05ff4ef9d05d2b6ce86b60d8f19db84431231",
+      "bytes": 2508,
+      "lines": 91
+    },
+    {
+      "path": "crates/hearth-control/src/service.rs",
+      "sha256": "f586997aa10a373d847a8576cf12745e359b14c8346024d94d34bfa70613c746",
+      "bytes": 138769,
+      "lines": 3775
+    },
+    {
+      "path": "crates/hearth-control/src/specs/graph.rs",
+      "sha256": "5a014e6c8624a9290c9636e7955c58a2b15bd60a2cb639eca990c73fd2230c3f",
+      "bytes": 3885,
+      "lines": 109
+    },
+    {
+      "path": "crates/hearth-control/src/specs/http.rs",
+      "sha256": "869886e5a1c7a075d8caea536ccea5d2518470e2842e7355607b84e096f41346",
+      "bytes": 1379,
+      "lines": 41
+    },
+    {
+      "path": "crates/hearth-control/src/specs/mod.rs",
+      "sha256": "09747da30dcf2ba3db609758bb0ffb37c17f2902814f27be1dd4bcc8223dd6ec",
+      "bytes": 13047,
+      "lines": 376
+    },
+    {
+      "path": "crates/hearth-control/src/specs/scan.py",
+      "sha256": "7ddf82abc4847083ef94b78622e792ca7996bc3d0fceabe5c88186df8bc826ec",
+      "bytes": 2944,
+      "lines": 77
+    },
+    {
+      "path": "crates/hearth-control/src/threads/calls.rs",
+      "sha256": "7f03147f67285e9339f1bd3d58b6dd6836f4f98f06a95c32c793eb01cf7fafc6",
+      "bytes": 60615,
+      "lines": 1498
+    },
+    {
+      "path": "crates/hearth-control/src/threads/mod.rs",
+      "sha256": "2e0e4b56ac7d67f2746419179a54dc9f0bc29ef090ffd13c9942ae13d6e93b72",
+      "bytes": 86952,
+      "lines": 2305
+    },
+    {
+      "path": "crates/hearth-control/src/threads/review.rs",
+      "sha256": "c7abcb7d94305e2077a8f8056b0f5491789a6d1510a34c9f1652c47ebd9f0301",
+      "bytes": 13407,
+      "lines": 366
+    },
+    {
+      "path": "crates/hearth-control/src/threads/specs.rs",
+      "sha256": "6c6280ae8c7d522151fd9c426aa8790289923619fb95aacb0d4bff27fd7dbff8",
+      "bytes": 3980,
+      "lines": 104
+    },
+    {
+      "path": "crates/hearth-control/src/tools.rs",
+      "sha256": "9aa67f14128f6b59939da11980aa6a799f3dc0c2b0965d5cf86b1266464346bf",
+      "bytes": 57505,
+      "lines": 1414
+    },
+    {
+      "path": "crates/hearth-control/src/tools/integration.rs",
+      "sha256": "c1649dc1894f33f1d76300b79c6dbcfc42a2c7b0b39d8a0124f5fb31696a5109",
+      "bytes": 6497,
+      "lines": 155
+    },
+    {
+      "path": "crates/hearth-control/src/tools/spec_catalog.rs",
+      "sha256": "2c03fadd37b70f0f1d4f81cba998e85514cbffd734e5366997608dcb1d405f68",
+      "bytes": 2033,
+      "lines": 17
+    },
+    {
+      "path": "crates/hearth-control/src/tools/specs.rs",
+      "sha256": "995e86d4d69b0ce97484fb546f457d2dcc60b6366bbd4a731cbefb0a2319e6c2",
+      "bytes": 1148,
+      "lines": 31
+    },
+    {
+      "path": "crates/hearth-control/tests/common/agent.rs",
+      "sha256": "9c53a6a0dba6ef2626cbe2860f421c2b59506914b8a4c009258819e8ad69f044",
+      "bytes": 14709,
+      "lines": 490
+    },
+    {
+      "path": "crates/hearth-control/tests/integration_tools.rs",
+      "sha256": "85a74e7edf53e1848b3c3852ae1d3b818833d2c90d1a2c521b616b23f68c1e2f",
+      "bytes": 10493,
+      "lines": 314
+    },
+    {
+      "path": "crates/hearth-control/tests/project_specs.rs",
+      "sha256": "ad9539f64cac854b09c51b0e898d1a592b3e9d08f8a85db1d796451f228ea682",
+      "bytes": 16174,
+      "lines": 460
+    },
+    {
+      "path": "crates/hearth-control/tests/thread_tools.rs",
+      "sha256": "d6c3003db20bc25c786357c7f88c7c4dcd8c4b1d574a6f7bdd7fa3e76d361690",
+      "bytes": 83657,
+      "lines": 2388
+    },
+    {
+      "path": "crates/hearth-control/tests/tool_replay.rs",
+      "sha256": "47d65791fb548f784bbe2b2c3bafbd4e7d9867fe7ccabf0b40819f30fe530a3e",
+      "bytes": 4522,
+      "lines": 156
+    },
+    {
+      "path": "crates/hearth-control/tests/workspace_reviews.rs",
+      "sha256": "39e84b076fe9f73c659675eaa64ddc73b38e045a79a55f34d619df6870d24586",
+      "bytes": 29065,
+      "lines": 843
+    },
+    {
+      "path": "docs/operations/integration-factory.md",
+      "sha256": "90a2ee8485bb08e592f82eb196b6ca48e759ceb0dc79ae87f1c9203ea6a2ac56",
+      "bytes": 9595,
+      "lines": 55
+    },
+    {
+      "path": "docs/operations/project-specs.md",
+      "sha256": "055f38ec3dc52e83d831109efdb0ca244f0156839d132f3d0b5a254a05e7a017",
+      "bytes": 4981,
+      "lines": 93
+    },
+    {
+      "path": "docs/operations/review-feedback.md",
+      "sha256": "0b4e2a6f9f13df3a08948428bf15406ebe3d7762d1cbac25c3f22f88a5d6bfbb",
+      "bytes": 3809,
+      "lines": 57
+    },
+    {
+      "path": "docs/plans/2026-10-25-hearth-workbench-and-integration-factory.md",
+      "sha256": "8c070840d3d4a7de6dfb3ade6a8c21c3cb13b003b9ee2090505ba1843d3fc3ed",
+      "bytes": 12053,
+      "lines": 91
+    },
+    {
+      "path": "docs/specs/project-specs.md",
+      "sha256": "cca197b6807f1821675bb4c81e39e9532571717ce04be7a5427f1f42169523e4",
+      "bytes": 839,
+      "lines": 20
+    },
+    {
+      "path": "tools/hearth-integrations/.gitignore",
+      "sha256": "c3007e8cfe9e6668bf6eaf8e62f44d583c9b86893520d1e4e599db431558b705",
+      "bytes": 25,
+      "lines": 2
+    },
+    {
+      "path": "tools/hearth-integrations/README.md",
+      "sha256": "2f1d0999aa5846a6bb22fa5387505b452ec531c5015300e7e983024bfaa86d42",
+      "bytes": 10998,
+      "lines": 77
+    },
+    {
+      "path": "tools/hearth-integrations/bin/hearth-integrations.mjs",
+      "sha256": "772ee5840f3fe6c7c19686e8b2090e6fb5f59a9577abc338faf4b7ca46ec0b52",
+      "bytes": 3554,
+      "lines": 51
+    },
+    {
+      "path": "tools/hearth-integrations/examples/clients.md",
+      "sha256": "a122edc7f6b0d96c78299939b7d860e5a9b182ce7b94c5791f4cd07a1a443625",
+      "bytes": 4471,
+      "lines": 53
+    },
+    {
+      "path": "tools/hearth-integrations/examples/search.plan.json",
+      "sha256": "c0bc12bd8276cf01b21e841ab6ec48b9d30a9fa9d1cab80f2999161143840b03",
+      "bytes": 1262,
+      "lines": 66
+    },
+    {
+      "path": "tools/hearth-integrations/package-lock.json",
+      "sha256": "1033217b052a2ee4150235ab6ce45de10105472893cde63c1f345228de6f1d7c",
+      "bytes": 1300,
+      "lines": 48
+    },
+    {
+      "path": "tools/hearth-integrations/package.json",
+      "sha256": "821908b5236f192d49c8d1ad9028682491d7d0c5b1bba6de4674ee834245acea",
+      "bytes": 620,
+      "lines": 21
+    },
+    {
+      "path": "tools/hearth-integrations/src/artifact.mjs",
+      "sha256": "b5b0bd956354645f67e11b73316f92f458b9c6f1b6b102570338f49c617f233a",
+      "bytes": 9554,
+      "lines": 133
+    },
+    {
+      "path": "tools/hearth-integrations/src/browser.mjs",
+      "sha256": "5fabd653945246010c5e35ac0c6111c336ea5bf3ac5d9b1d81e0a966f68225ae",
+      "bytes": 10133,
+      "lines": 193
+    },
+    {
+      "path": "tools/hearth-integrations/src/call.mjs",
+      "sha256": "850ad7e54b7942208decc83f6850aaebc2135b5c2f4a49d8a93f61091c0e262e",
+      "bytes": 7778,
+      "lines": 177
+    },
+    {
+      "path": "tools/hearth-integrations/src/errors.mjs",
+      "sha256": "b52a1c514d7715503b371e45d3f4df4575b9e92af0f0f228ed48519f16f08ee6",
+      "bytes": 609,
+      "lines": 17
+    },
+    {
+      "path": "tools/hearth-integrations/src/guardian.mjs",
+      "sha256": "77228c78d23e371320576579cdb5e1116e79fcdb0bb452246f75fcbf1b4d446c",
+      "bytes": 11060,
+      "lines": 166
+    },
+    {
+      "path": "tools/hearth-integrations/src/index.d.ts",
+      "sha256": "0fce0768269af8bc6a580918bc617f2f19fa5eea76e286cc1545c8a78a63f985",
+      "bytes": 2506,
+      "lines": 24
+    },
+    {
+      "path": "tools/hearth-integrations/src/index.mjs",
+      "sha256": "fa259182bd028e33daa3cd15160a7ae8aa68f679263bc2e9ae9a4a2185cd23dc",
+      "bytes": 442,
+      "lines": 5
+    },
+    {
+      "path": "tools/hearth-integrations/src/mcp.mjs",
+      "sha256": "0284f2991c41c064b21eb1b5e486a103ae521a18f3de0870e10ec99480b2f224",
+      "bytes": 9180,
+      "lines": 151
+    },
+    {
+      "path": "tools/hearth-integrations/test/artifact.test.mjs",
+      "sha256": "9987a35a39c6847f9b775501f3a47acdaf7434d5accd724f0e95dd4f95687475",
+      "bytes": 3868,
+      "lines": 57
+    },
+    {
+      "path": "tools/hearth-integrations/test/browser.test.mjs",
+      "sha256": "3b944df942947a82a30d6a7764440016c5e9d3882cd7a7923aeaf734554bb7b8",
+      "bytes": 16572,
+      "lines": 270
+    },
+    {
+      "path": "tools/hearth-integrations/test/guardian.test.mjs",
+      "sha256": "86059c7192c65361e13008d850b0d8368f9d86e3769ac5e64e18a684e2f79d49",
+      "bytes": 2709,
+      "lines": 57
+    },
+    {
+      "path": "tools/hearth-integrations/test/helpers.mjs",
+      "sha256": "e273fb0d70ebee40a6290c2d116a9a47bee562cc2f86b0dc0ee9db7c8e5aa083",
+      "bytes": 2839,
+      "lines": 42
+    },
+    {
+      "path": "web/console/e2e/workbench-ui-fixture.mjs",
+      "sha256": "20692c4d74a32efd9d97d8eb4baa0a5bd6499b7e3268e131036ecf3a05a70394",
+      "bytes": 6525,
+      "lines": 84
+    },
+    {
+      "path": "web/console/src/components/DiffReview.tsx",
+      "sha256": "abcf8c1e5667c5936522ff5a7deb6f68cfcde3407fcd9a51f27c112b8641b4cb",
+      "bytes": 6481,
+      "lines": 112
+    },
+    {
+      "path": "web/console/src/components/ProjectSpecs.tsx",
+      "sha256": "ccd1c66f5aad834b5be41adad723fb1751e51eae765183edde7f5f451bfbd817",
+      "bytes": 3485,
+      "lines": 48
+    },
+    {
+      "path": "web/console/src/components/ReviewFeedback.tsx",
+      "sha256": "8ea4c5cb212c0cde9952c120efbc7d611f4f4f6e1ca91e22efcc4e6b6a2c9041",
+      "bytes": 7537,
+      "lines": 91
+    },
+    {
+      "path": "web/console/src/components/TaskViews.tsx",
+      "sha256": "2ee832cff09ce02b651deded276d27e27b057acda094f3e1f03e07a95d52c9e9",
+      "bytes": 16531,
+      "lines": 456
+    },
+    {
+      "path": "web/console/src/components/Workbench.css",
+      "sha256": "4fe5b73fbb052f2d744937ad63f263c78c24e83d74f6a5055298c5f092bf9e95",
+      "bytes": 1992,
+      "lines": 21
+    },
+    {
+      "path": "web/console/src/diff.ts",
+      "sha256": "bdb373efe85a9de9aea60f0770c62a518154b4cb4248338b0d280f91990fec82",
+      "bytes": 3719,
+      "lines": 97
+    },
+    {
+      "path": "web/console/src/pages/ThreadView.tsx",
+      "sha256": "d497dcdebab8bd49a8becfbea2b1ce483647d89b1a7efff8387c58feca2c8e46",
+      "bytes": 42823,
+      "lines": 995
+    },
+    {
+      "path": "web/console/src/types.ts",
+      "sha256": "2394d200dc7d8f689bbf7040fdeb3e221a477ddfb0014f76b7cd9281b9f13259",
+      "bytes": 18672,
+      "lines": 685
+    },
+    {
+      "path": "web/console/src/workbench.ts",
+      "sha256": "ddf85fb0342c41732db2f64b890f735da4b852df99813decbabb87f448b1b79c",
+      "bytes": 4221,
+      "lines": 78
+    },
+    {
+      "path": "web/console/tests/diff-coordinates.test.ts",
+      "sha256": "6d4486c271a1396962cfca73bd64c869c65a8ae4ca3804575d5a4cd043449231",
+      "bytes": 974,
+      "lines": 15
+    },
+    {
+      "path": "web/console/tests/workbench.test.tsx",
+      "sha256": "f7295f2637284e215c043a4445daaa3d21db9c5ef4fd40de76bce5470e3b83c1",
+      "bytes": 11970,
+      "lines": 164
+    }
+  ]
+}

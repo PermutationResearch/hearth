@@ -1,0 +1,25 @@
+COMMAND: cargo test -p hearth-control --test project_specs --offline --locked -j1 nul_ -- --test-threads=1 --nocapture
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 33.12s
+     Running tests/project_specs.rs (/private/tmp/hearth-heartbox-target/debug/deps/project_specs-61c687129c1a3e81)
+
+running 2 tests
+test nul_refresh_is_refused_and_keeps_the_previous_retained_snapshot_usable ... 
+thread 'nul_refresh_is_refused_and_keeps_the_previous_retained_snapshot_usable' (11615518) panicked at crates/hearth-control/tests/project_specs.rs:431:5:
+NUL refresh must be refused before journaling: {"actor_kind":"user","actor_user":"aa5d07b2-5ea5-4fcc-b8d6-92d7d8e53b11","at_unix":1792980067,"kind":"specs.snapshot","machine_seq":8,"payload":{"bytes":93,"files":1,"format":"hearth.specs.v1","issues":[],"nodes":[{"body":"replacement�hidden","content":"+++\nid=\"project\"\ntype='feature'\ntitle='A specification'\nstatus='draft'\n+++\nreplacement�hidden","depends_on":[],"id":"project","parent":null,"path":"SPEC.md","sha256":"7c06df6124553565499ee4536ebc85f32f4666b4589a2bcdc159a1f4097a79d5","status":"draft","tags":[],"title":"A specification","type":"feature"}],"sources":[{"content":"+++\nid=\"project\"\ntype='feature'\ntitle='A specification'\nstatus='draft'\n+++\nreplacement�hidden","path":"SPEC.md"}],"truncated":false},"seq":8}
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test nul_sources_are_rejected_before_metadata_or_hash_derivation ... 
+thread 'nul_sources_are_rejected_before_metadata_or_hash_derivation' (11615692) panicked at crates/hearth-control/tests/project_specs.rs:399:14:
+NUL sources cannot survive the journal's string sanitization: Snapshot { format: "hearth.specs.v1", nodes: [Node { id: "nul", kind: "feature", title: "A specification", status: "draft", parent: None, depends_on: [], tags: [], path: "SPEC.md", sha256: "66b723b20945b35a7d561ecdd181a59da01d5593f448ff8e5bea6476840202a8", body: "valid Markdown\0hidden", content: "+++\nid=\"nul\"\ntype='feature'\ntitle='A specification'\nstatus='draft'\n+++\nvalid Markdown\0hidden" }], issues: [], truncated: false, files: 1, bytes: 92, sources: [Source { path: "SPEC.md", content: "+++\nid=\"nul\"\ntype='feature'\ntitle='A specification'\nstatus='draft'\n+++\nvalid Markdown\0hidden" }] }
+FAILED
+
+failures:
+
+failures:
+    nul_refresh_is_refused_and_keeps_the_previous_retained_snapshot_usable
+    nul_sources_are_rejected_before_metadata_or_hash_derivation
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 10 filtered out; finished in 1.51s
+
+error: test failed, to rerun pass `-p hearth-control --test project_specs`

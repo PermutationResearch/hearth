@@ -1,0 +1,17 @@
+COMMAND: cargo test -p hearth-control --test workspace_reviews --offline --locked -j1 -- --nocapture
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 48.44s
+     Running tests/workspace_reviews.rs (/private/tmp/hearth-heartbox-target/debug/deps/workspace_reviews-7273944b302eef7e)
+
+running 8 tests
+test core_current_payload_redaction_invalidates_the_original_hash_and_quote ... ok
+test core_forged_quote_hash_path_side_and_missing_coordinates_are_refused ... ok
+test core_ordinary_hunks_validate_both_sides_and_context ... ok
+test core_additions_deletions_and_unplaceable_formats_are_explicit ... ok
+test core_real_git_ordinary_hunks_use_file_coordinates ... ok
+test journal_retry_permissions_and_context_have_no_dispatch_side_effect ... ok
+test redacted_sources_are_withheld_and_task_links_stay_scoped ... ok
+test recent_review_windows_and_draft_limits_are_explicit ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.80s
+

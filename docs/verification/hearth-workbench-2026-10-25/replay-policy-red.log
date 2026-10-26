@@ -1,0 +1,31 @@
+COMMAND: cargo test -p hearth-control --test tool_replay --offline --locked -j1 -- --test-threads=1
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 10.63s
+     Running tests/tool_replay.rs (/private/tmp/hearth-heartbox-target/debug/deps/tool_replay-be6d03dfb3a5feb8)
+
+running 7 tests
+test a_call_runs_again_only_if_it_was_safe_when_started_and_is_safe_now ... ok
+test a_call_started_before_classes_were_recorded_never_runs_again ... ok
+test a_safe_call_runs_again_up_to_the_limit_then_is_given_up ... ok
+test a_tool_that_changes_something_never_runs_again_whatever_it_declares ... ok
+test no_built_in_tool_declares_safe_while_it_changes_something ... ok
+test only_the_reviewed_reading_tools_run_again_after_a_restart ... FAILED
+test project_program_initialization_needs_approval_and_is_never_replayed ... ok
+
+failures:
+
+---- only_the_reviewed_reading_tools_run_again_after_a_restart stdout ----
+
+thread 'only_the_reviewed_reading_tools_run_again_after_a_restart' (11622483) panicked at crates/hearth-control/tests/tool_replay.rs:30:5:
+assertion `left == right` failed: a tool's replay class changed; review it
+  left: ["agent_result", "date", "fleet_status", "list_agents", "read_file", "spec_get", "spec_graph", "spec_list", "spec_refresh", "spec_search", "spec_validate", "task_ready", "task_show", "teammate_result", "thread_search", "zoom"]
+ right: ["agent_result", "date", "list_agents", "read_file", "task_ready", "task_show", "teammate_result", "thread_search", "zoom"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    only_the_reviewed_reading_tools_run_again_after_a_restart
+
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p hearth-control --test tool_replay`

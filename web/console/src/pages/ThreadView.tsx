@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import {
   type RefObject,
+  type ComponentProps,
   useCallback,
   useEffect,
   useId,
@@ -26,6 +27,9 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { AgentText } from "../components/AgentText";
 import { ConversationFind } from "../components/ConversationFind";
 import { DiffReview } from "../components/DiffReview";
+import { ReviewWorkbench } from "../components/ReviewFeedback";
+import { ProjectSpecs } from "../components/ProjectSpecs";
+import { appendReviewContext } from "../workbench";
 import { FleetPanel } from "../components/FleetPanel";
 import { ContextUsage, ThreadProgress } from "../components/ThreadTelemetry";
 import { providerLabel } from "../components/ProviderField";
@@ -162,7 +166,8 @@ function ThreadWorkspace({ id }: { id: string }) {
       <div className={compare ? "thread-panes is-split" : "thread-panes"}>
         {[id, ...(compare ? [compare] : [])].map((key) => <ThreadPane key={key} id={key} secondary={key !== id}
           onTitle={title} onCompare={compareWith} draft={drafts.get(key) ?? ""}
-          onDraft={(text) => setDrafts((old) => new Map(old).set(key, text))} />)}
+          onDraft={(text) => setDrafts((old) => new Map(old).set(key, text))}
+          onReviewContext={text => setDrafts(old => new Map(old).set(key, appendReviewContext(old.get(key) ?? "", text)))} />)}
       </div>
     </div>
   );
@@ -172,6 +177,7 @@ interface PaneProps {
   secondary: boolean;
   draft: string;
   onDraft: (text: string) => void;
+  onReviewContext: (text: string) => void;
   onCompare: (id: string) => void;
 }
 
@@ -197,7 +203,7 @@ function ThreadPane({ id, onTitle, ...props }: { id: string; onTitle: (id: strin
 
 type CallItem = Extract<Item, { kind: "call" }>;
 
-function Loaded({ t, secondary, draft, onDraft, onCompare }: { t: Thread } & PaneProps) {
+function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { t: Thread } & PaneProps) {
   const { setTeam } = useWorkspace();
   useEffect(() => { if (!secondary) setTeam(t.team); }, [t.team, setTeam, secondary]);
   const { me, edit, steer, live, connected, historyError, actions, newest, all, waiting, changes } = useHarnessSession(t);
@@ -212,6 +218,12 @@ function Loaded({ t, secondary, draft, onDraft, onCompare }: { t: Thread } & Pan
   const [query, setQuery] = useState("");
   const items = useMemo(() => query.trim() || profile.renderers.tool === "expanded" ? all : fold(all), [all, query, profile.renderers.tool]);
   const [params, setParams] = useSearchParams();
+  const reviewControls: Omit<ComponentProps<typeof ReviewWorkbench>, "changes"> = {
+    thread: t, observedSeq: newest,
+    canEdit: edit && !t.requires_workspace_migration && !t.requires_verify_review,
+    canCompose: steer && !t.requires_workspace_migration && !t.requires_verify_review,
+    personId: me.data?.user.id, onFeedback: onReviewContext, initialOpen: params.get("review") === "1",
+  };
   const panelKey = secondary ? "compareChanges" : "changes";
   const panel = params.get(panelKey) === "1";
   const panelId = useId();
@@ -413,7 +425,7 @@ function Loaded({ t, secondary, draft, onDraft, onCompare }: { t: Thread } & Pan
             />
 )}
         </div>,
-          changes: <Changes id={t.id} heading={`${changesHeading}-workspace`} changes={changes} steer={edit && !t.requires_workspace_migration && !t.requires_verify_review} />,
+          changes: <Changes id={t.id} heading={`${changesHeading}-workspace`} changes={changes} steer={edit && !t.requires_workspace_migration && !t.requires_verify_review} workspace={reviewControls} />,
           artifacts: profile.renderers.artifact === "panel" ? <>{all.filter((item): item is Extract<Item, {kind: "render"}> => item.kind === "render").map(item => <HtmlRenderFrame key={item.id} id={item.id} title={item.title} height={item.height} />)}{!all.some(item => item.kind === "render") && <p className="dim small">No recorded artifacts. Generated content remains available in the conversation.</p>}</> : <p className="dim small">This profile shows artifacts inline. Choose panel rendering to move them here.</p>,
           usage: <><Usage t={t} /><ContextUsage events={live.events} connected={connected} threadState={t.state} /></>,
           "tool-details": <ol className="journal">{all.filter(item => item.kind === "call" || item.kind === "native-tool").map(item => <ShownItem key={`${item.kind}-${item.seq}`} item={item} steer={steer} team={t.team} onChanges={() => showPanel(true)} />)}</ol>,
@@ -433,7 +445,7 @@ function Loaded({ t, secondary, draft, onDraft, onCompare }: { t: Thread } & Pan
               <X size={16} strokeWidth={STROKE} aria-hidden="true" />
             </button>
           </div>
-          <Changes id={t.id} heading={changesHeading} changes={changes} steer={edit && !t.requires_workspace_migration && !t.requires_verify_review} />
+          <Changes id={t.id} heading={changesHeading} changes={changes} steer={edit && !t.requires_workspace_migration && !t.requires_verify_review} workspace={reviewControls} />
         </aside>
       )}
     </div>
@@ -862,11 +874,13 @@ function Changes({
   heading,
   changes,
   steer,
+  workspace,
 }: {
   id: string;
   heading: string;
   changes: RecordedChanges | null;
   steer: boolean;
+  workspace?: Omit<ComponentProps<typeof ReviewWorkbench>, "changes">;
 }) {
   const refresh = useRefreshChanges(id);
   const s = changes?.snapshot;
@@ -913,9 +927,10 @@ function Changes({
             </>
           )}
           <h3 className="small">Captured changes{s.base ? " since it started" : ""}</h3>
-          <DiffReview key={changes.seq} snapshot={s} />
+          {workspace ? <ReviewWorkbench {...workspace} changes={changes} /> : <DiffReview key={changes.seq} snapshot={s} />}
         </>
       )}
+      {workspace && <ProjectSpecs threadId={id} observedSeq={workspace.observedSeq} canRefresh={steer} />}
     </section>
   );
 }

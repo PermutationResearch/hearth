@@ -80,6 +80,10 @@ type ReviewAnchor = {
 6. Run a genuine local fixture journey: model-facing browser inspection/draft calls → candidate artifact → Guardian refusal cases → explicit digest approval → deterministic MCP calls for multiple different inputs → schema-correct results. Include selector/site breakage diagnostics, origin/non-GET refusal, altered approved artifact refusal and cancellation/cleanup. This qualifies local browser fixtures, not a real external-site/login integration.
 7. Provide commands to mint/inspect/check/approve/serve and add the generated server to Hearth and other clients. No installation into user clients, paid inference, external login or serving deployment is implicit.
 
+### Direct built-in runtime access
+
+Final source inspection found that Hearth Control has no generic stdio MCP client. The local MCP factory alone does not fulfill direct generated-server access from the built-in agent. Add a dedicated `integration_run` tool through the existing person-bound machine command seam, with an operator-configured factory command and explicit artifact/input arguments. Classify it Outside, changing and never replayable, preserving normal approval. The factory's CLI `call` command starts and joins the generated `serve` subprocess, performs MCP initialization/list/call, and returns its validated response. No generic client registry, browser minter bridge or dependency installer is added. Interactive browser minting remains available through MCP-capable clients; live guest dependencies and native transport remain separate qualification gates.
+
 ## Integration and review
 
 Implement independent backend/package slices in separate owned files, preserving others' edits. Root integrates shared registration and console. Run spec-compliance review before independent code-quality review, then final integration review. Fix concrete findings and retain failed/interrupted evidence. Every touched Rust source stays under 1,000 lines where newly created; split deeper modules where needed.

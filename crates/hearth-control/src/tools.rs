@@ -24,7 +24,10 @@ use crate::sshexec::{Output, SshTarget, group_script, marked_group_script, quote
 mod dap;
 mod executor;
 mod fleet;
+mod integration;
 mod lsp;
+mod spec_catalog;
+pub mod specs;
 
 pub use executor::MachineCommand;
 pub use lsp::apply_edits;
@@ -103,6 +106,9 @@ pub struct ToolSetup {
     /// The debug adapter `debug` runs, speaking DAP on stdio. `None` turns
     /// the tool off.
     pub debug_adapter: Option<String>,
+    /// Operator-owned integration factory command on the machine. `None`
+    /// disables `integration_run`; the agent never chooses this command.
+    pub integration_factory: Option<String>,
 }
 
 impl Default for ToolSetup {
@@ -127,6 +133,7 @@ impl Default for ToolSetup {
                 .collect(),
             // `-q`: gdb (15) reports its own banner as the program's output.
             debug_adapter: Some("gdb -q -i=dap".to_owned()),
+            integration_factory: None,
         }
     }
 }
@@ -798,6 +805,8 @@ pub fn builtin() -> Vec<Spec> {
         },
     ];
     specs.extend(fleet::specs());
+    specs.extend(spec_catalog::definitions());
+    specs.push(integration::spec());
     specs
 }
 
@@ -909,6 +918,8 @@ pub async fn run_machine_tool_with(
         "lsp_find" => lsp::find(key, target, workdir, setup, args, cancel).await,
         "lsp_rename" => lsp::rename(key, target, workdir, setup, args, cancel).await,
         "debug" => dap::debug(key, target, workdir, setup, args, cancel).await,
+        "integration_run" => integration::run(setup, key, target, workdir, args, cancel).await,
+        "spec_refresh" => specs::refresh(key, target, workdir, args, cancel).await,
         other => Outcome::error(format!("no machine tool {other}")),
     }
 }

@@ -1,0 +1,4 @@
+- 2026-10-26T02:00:36Z [manual] 2026-10-25 Hearth local validation: built UI phone smoke attempted to fill the composer while Changes sheet covered it; desktop passed, phone draft fill produced empty value. Fixture corrected to write draft before opening Changes and close sheet before checking composer. Kept original failed logs. Run browser fixture after restored source build; do not overlap deliberate mutation proof with builds.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII
+- 2026-10-26T02:17:22Z [manual] 2026-10-25 Hearth validation: default sandbox process inventory returned ps: operation not permitted. Used the owned Cargo session completion and runner exit receipt instead; did not infer process completion from the failed inventory. Private runner finished build exit0, and its current binary help/hash was recaptured afterward.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII

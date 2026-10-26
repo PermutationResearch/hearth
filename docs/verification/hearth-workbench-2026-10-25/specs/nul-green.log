@@ -1,0 +1,21 @@
+COMMAND: cargo test -p hearth-control --test project_specs --offline --locked -j1 -- --test-threads=1 --nocapture
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 49.18s
+     Running tests/project_specs.rs (/private/tmp/hearth-heartbox-target/debug/deps/project_specs-61c687129c1a3e81)
+
+running 12 tests
+test agent_refresh_journals_the_full_snapshot_and_queries_it_locally ... ok
+test exceeded_file_count_and_byte_bounds_fail_without_partial_json ... ok
+test graph_depth_is_bounded_and_covers_both_directions ... ok
+test http_editor_refresh_retains_a_person_bound_snapshot_after_disk_edits ... ok
+test http_viewer_reads_retained_specs_without_machine_calls_and_cannot_refresh ... ok
+test incomplete_command_receipts_never_become_snapshots ... ok
+test malformed_documents_and_graph_failures_are_visible_without_losing_sources ... ok
+test nul_refresh_is_refused_and_keeps_the_previous_retained_snapshot_usable ... ok
+test nul_sources_are_rejected_before_metadata_or_hash_derivation ... ok
+test scanner_reads_edits_ignores_dependencies_and_does_not_import_project_modules ... ok
+test scanner_skips_symlink_files_directories_and_nonregular_files ... ok
+test source_body_hash_and_metadata_survive_a_validated_round_trip ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.97s
+

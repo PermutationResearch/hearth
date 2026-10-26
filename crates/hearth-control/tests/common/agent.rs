@@ -249,6 +249,7 @@ async fn build(
                         format!("python3 {}/fake_lsp.py", fixtures.display()),
                     )]),
                     debug_adapter: Some(format!("python3 {}/fake_dap.py", fixtures.display())),
+                    ..ToolSetup::default()
                 });
             }
             *parts = Some((sshd, key));

@@ -1,0 +1,9 @@
+{
+  "source": "/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control/src/review/anchors.rs",
+  "original_sha256": "3be3eb1572fb6d670939fbef60a20ae29f087a3d6eaf01b4efb3fc1e679c643e",
+  "mutation": "disable exact captured quote comparison",
+  "test": "core_forged_quote_hash_path_side_and_missing_coordinates_are_refused",
+  "mutation_exit_code": 101,
+  "restored_sha256": "3be3eb1572fb6d670939fbef60a20ae29f087a3d6eaf01b4efb3fc1e679c643e",
+  "restored_exactly": true
+}

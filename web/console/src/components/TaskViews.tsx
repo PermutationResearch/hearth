@@ -275,6 +275,14 @@ export function TaskPanel({
             </p>
           )}
           <Actions t={{ ...t, machine }} controls={controls} />
+          {(t.review_feedback?.length ?? 0) > 0 && <section aria-label="Task review feedback">
+            <h3 className="small">Recent review feedback</h3>
+            <ul className="task-history">{t.review_feedback?.map(link => <li key={link.comment_id} className="small">
+              <Link to={`/threads/${encodeURIComponent(link.thread_id)}?changes=1&review=1`}>{link.thread_title}</Link>
+              {" · "}{link.path ?? "source unavailable"}{" · "}{link.status}{" · "}{link.placement}
+            </li>)}</ul>
+            {t.review_feedback?.some(link => link.truncated) && <p className="dim small">Showing the latest 100 review links.</p>}
+          </section>}
           <h3 className="small">History</h3>
           <ol className="task-history">
             {t.events.map((e, i) => (

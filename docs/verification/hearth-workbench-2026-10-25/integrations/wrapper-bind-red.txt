@@ -1,0 +1,38 @@
+✖ typed wrapper binds the expected plan and refuses a different approved plan before browser startup (188.170708ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 245.720208
+
+✖ failing tests:
+
+test at test/artifact.test.mjs:48:1
+✖ typed wrapper binds the expected plan and refuses a different approved plan before browser startup (188.170708ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    Comparison {
+  +   code: 'BROWSER_UNAVAILABLE'
+  -   code: 'DIGEST_MISMATCH'
+    }
+  
+      at async TestContext.<anonymous> (file:///private/tmp/hearth-workbench-design/integrations/factory/test/artifact.test.mjs:55:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: IntegrationError: Cannot launch installed browser; no browser is downloaded automatically
+        at executePlan (file:///private/tmp/hearth-workbench-design/integrations/factory/src/browser.mjs:170:11)
+        at async waitForActual (node:assert:646:5)
+        at async strict.rejects (node:assert:769:25)
+        at async TestContext.<anonymous> (file:///private/tmp/hearth-workbench-design/integrations/factory/test/artifact.test.mjs:55:3)
+        at async Test.run (node:internal/test_runner/test:1409:7)
+        at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3),
+    expected: { code: 'DIGEST_MISMATCH' },
+    operator: 'rejects',
+    diff: 'simple'
+  }

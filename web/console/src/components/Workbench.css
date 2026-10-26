@@ -1,0 +1,21 @@
+.project-specs { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 12px; }
+.workspace-observation, .review-feedback { margin-top: 12px; }
+.spec-list, .review-comments { list-style: none; margin: 12px 0; padding: 0; }
+.spec-list li { margin-bottom: 4px; }
+.spec-list button { text-align: left; width: 100%; }
+.spec-list button[aria-current="true"] { color: var(--text); background: var(--selected); }
+.spec-document { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 8px; }
+.spec-body, .review-quote { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.6; max-height: 32rem; overflow: auto; padding: 12px; background: var(--bg); border-radius: var(--radius); }
+.spec-hash { display: block; overflow-wrap: anywhere; font-size: 11px; }
+.diff.has-review-anchors .dl { display: grid; grid-template-columns: 3.3rem 3.3rem minmax(max-content, 1fr); }
+.diff-anchor-number { font: inherit; font-size: 11px; text-align: right; padding: 0 8px; border: 0; border-right: 1px solid var(--border); border-radius: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.diff-anchor-number:hover, .diff-anchor-number:focus-visible { color: var(--text); background: var(--selected); }
+.diff-line-content { white-space: pre; }
+.review-editor { display: grid; gap: 12px; border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin-top: 12px; }
+.review-editor label { display: grid; gap: 6px; }
+.review-editor textarea { width: 100%; resize: vertical; }
+.review-actions, .review-comment-meta { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.review-comment { border-top: 1px solid var(--border); padding: 12px 0; }
+.review-comment-meta label { display: inline-flex; gap: 6px; align-items: center; }
+.review-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .diff.has-review-anchors .dl { grid-template-columns: 2.6rem 2.6rem minmax(max-content, 1fr); } }

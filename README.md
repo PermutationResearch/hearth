@@ -35,6 +35,12 @@ Not in slice 1:
 - outbound network (guests have no default route);
 - clones of running machines.
 
+## Workspace contracts and reusable tools
+
+The console's Changes panel includes retained [project specs](docs/operations/project-specs.md) and [line-anchored review feedback](docs/operations/review-feedback.md). Comments can link existing tasks and become an unsent message draft. Refreshing workspace observations and sending a message are explicit actions.
+
+The [local integration factory](tools/hearth-integrations/README.md) lets an existing coding agent inspect public read-only sites, mint a parameterized browser tool, and serve an explicitly approved artifact through MCP without model calls during execution. With an operator-configured factory, the built-in agent can call approved tools through `integration_run`, requiring approval and never replaying automatically. See the [operator guide](docs/operations/integration-factory.md) for scope and client configuration.
+
 ## Develop
 
 On a Linux host: `cargo test`. Every host side effect goes through the `Sys` trait, and `FakeSys` simulates it, so the unit tests need no root, KVM or ZFS.

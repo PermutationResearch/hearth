@@ -1,0 +1,13 @@
+{
+  "regression": "project module shadowing under stdin scanner",
+  "red_without_I": {
+    "exit": 1,
+    "stderr": "Traceback (most recent call last):\n  File \"<stdin>\", line 2, in <module>\n  File \"/private/var/folders/bc/_hmrgqjs4xdbn66pr415v39c0000gn/T/tmpjb6oj3j2/json.py\", line 1, in <module>\n    raise RuntimeError('project import executed')\nRuntimeError: project import executed\n",
+    "stdout": ""
+  },
+  "green_with_I": {
+    "exit": 0,
+    "stderr": "",
+    "files": 1
+  }
+}

@@ -1,0 +1,342 @@
+
+ RUN  v5.0.5 /Users/cno/hearth-wt/heartbox-standalone/web/console
+
+ ❯ tests/diff-coordinates.test.ts (2 tests | 1 failed | 1 skipped) 4ms
+   × renamed file anchors retain their before and after paths 3ms
+ ❯ tests/workbench.test.tsx (6 tests | 1 failed | 5 skipped) 1015ms
+   × before-side feedback uses the source path for a renamed file 1014ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/diff-coordinates.test.ts > renamed file anchors retain their before and after paths
+AssertionError: expected [ 'new.txt', undefined, undefined ] to deeply equal [ 'new.txt', 'old.txt', 'new.txt' ]
+
+- Expected
++ Received
+
+  [
+    "new.txt",
+-   "old.txt",
+-   "new.txt",
++   undefined,
++   undefined,
+  ]
+
+ ❯ tests/diff-coordinates.test.ts:14:51
+     12| it("renamed file anchors retain their before and after paths", () => {
+     13|   const [file] = parseDiff("diff --git a/old.txt b/new.txt\nsimilarity…
+     14|   expect([file.path, file.oldPath, file.newPath]).toEqual(["new.txt", …
+       |                                                   ^
+     15| });
+     16|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/workbench.test.tsx > before-side feedback uses the source path for a renamed file
+TestingLibraryElementError: Unable to find role="button" and name "Comment on before old.txt line 1"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"diff-review"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Changed files"[39m
+        [33mclass[39m=[32m"diff-files"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-current[39m=[32m"true"[39m
+          [33mclass[39m=[32m"diff-file-link"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mnew.txt[0m
+          [0m [0m
+          [36m<span[39m
+            [33mclass[39m=[32m"dim"[39m
+          [36m/>[39m
+        [36m</button>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"diff-navigation"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"quiet small"[39m
+          [33mdisabled[39m=[32m""[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mPrevious file[0m
+        [36m</button>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small dim"[39m
+        [36m>[39m
+          [0m1[0m
+          [0m of [0m
+          [0m1[0m
+        [36m</span>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"quiet small"[39m
+          [33mdisabled[39m=[32m""[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNext file[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Diff for new.txt"[39m
+        [33mclass[39m=[32m"selected-diff"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [36m<h3[39m
+          [33mclass[39m=[32m"mono"[39m
+        [36m>[39m
+          [0mnew.txt[0m
+        [36m</h3>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"diff-count small"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"add"[39m
+          [36m>[39m
+            [0m+[0m
+            [0m1[0m
+          [36m</span>[39m
+          [0m [0m
+          [36m<span[39m
+            [33mclass[39m=[32m"del"[39m
+          [36m>[39m
+            [0m−[0m
+            [0m1[0m
+          [36m</span>[39m
+        [36m</p>[39m
+        [36m<pre[39m
+          [33maria-label[39m=[32m"Patch for new.txt"[39m
+          [33mclass[39m=[32m"diff has-review-anchors"[39m
+          [33mtabindex[39m=[32m"0"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"dl dl-hunk"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+            [36m/>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+            [36m/>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"diff-line-content"[39m
+            [36m>[39m
+              [0m@@ -1 +1 @@[0m
+              [0m
+[0m
+            [36m</span>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"dl dl-del"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33maria-label[39m=[32m"Comment on before new.txt line 1"[39m
+              [33mclass[39m=[32m"diff-anchor-number"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0m1[0m
+            [36m</button>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+            [36m/>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"diff-line-content"[39m
+            [36m>[39m
+              [0m-before[0m
+              [0m
+[0m
+            [36m</span>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"dl dl-add"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+            [36m/>[39m
+            [36m<button[39m
+              [33maria-label[39m=[32m"Comment on after new.txt line 1"[39m
+              [33mclass[39m=[32m"diff-anchor-number"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0m1[0m
+            [36m</button>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"diff-line-content"[39m
+            [36m>[39m
+              [0m+after[0m
+              [0m
+[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"diff-review"[39m
+    [36m>[39m
+      [36m<nav[39m
+        [33maria-label[39m=[32m"Changed files"[39m
+        [33mclass[39m=[32m"diff-files"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33maria-current[39m=[32m"true"[39m
+          [33mclass[39m=[32m"diff-file-link"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mnew.txt[0m
+          [0m [0m
+          [36m<span[39m
+            [33mclass[39m=[32m"dim"[39m
+          [36m/>[39m
+        [36m</button>[39m
+      [36m</nav>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"diff-navigation"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"quiet small"[39m
+          [33mdisabled[39m=[32m""[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mPrevious file[0m
+        [36m</button>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"small dim"[39m
+        [36m>[39m
+          [0m1[0m
+          [0m of [0m
+          [0m1[0m
+        [36m</span>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"quiet small"[39m
+          [33mdisabled[39m=[32m""[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mNext file[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-label[39m=[32m"Diff for new.txt"[39m
+        [33mclass[39m=[32m"selected-diff"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [36m<h3[39m
+          [33mclass[39m=[32m"mono"[39m
+        [36m>[39m
+          [0mnew.txt[0m
+        [36m</h3>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"diff-count small"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"add"[39m
+          [36m>[39m
+            [0m+[0m
+            [0m1[0m
+          [36m</span>[39m
+          [0m [0m
+          [36m<span[39m
+            [33mclass[39m=[32m"del"[39m
+          [36m>[39m
+            [0m−[0m
+            [0m1[0m
+          [36m</span>[39m
+        [36m</p>[39m
+        [36m<pre[39m
+          [33maria-label[39m=[32m"Patch for new.txt"[39m
+          [33mclass[39m=[32m"diff has-review-anchors"[39m
+          [33mtabindex[39m=[32m"0"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"dl dl-hunk"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+            [36m/>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+            [36m/>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"diff-line-content"[39m
+            [36m>[39m
+              [0m@@ -1 +1 @@[0m
+              [0m
+[0m
+            [36m</span>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"dl dl-del"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33maria-label[39m=[32m"Comment on before new.txt line 1"[39m
+              [33mclass[39m=[32m"diff-anchor-number"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0m1[0m
+            [36m</button>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+            [36m/>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"diff-line-content"[39m
+            [36m>[39m
+              [0m-before[0m
+              [0m
+[0m
+            [36m</span>[39m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"dl dl-add"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+            [36m/>[39m
+            [36m<button[39m
+              [33maria-label[39m=[32m"Comment on after new.txt line 1"[39m
+              [33mclass[39m=[32m"diff-anchor-number"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0m1[0m
+            [36m</button>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"diff-line-content"[39m
+            [36m>[39m
+              [0m+after[0m
+              [0m
+[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</pre>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../../Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../Library/Caches/Hearth/console-privy-01a17010/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/workbench.test.tsx:145:38
+    143|   const snapshot = {repo: true, diff: "diff --git a/old.txt b/new.txt\…
+    144|   show(<DiffReview snapshot={snapshot} onAnchor={anchor => selected.pu…
+    145|   await userEvent.click(await screen.findByRole("button", {name: "Comm…
+       |                                      ^
+    146|   expect(selected).toEqual([{path: "old.txt", side: "before", line_sta…
+    147| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 6 skipped (8)
+   Start at  21:46:35
+   Duration  1.83s (environment 45%, tests 45%, import 8%, transform 2%)
+

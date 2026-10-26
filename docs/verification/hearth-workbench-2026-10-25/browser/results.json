@@ -1,0 +1,20 @@
+[
+  {
+    "layout": "desktop",
+    "passed": true,
+    "posts": [
+      "/api/v1/threads/th1/review/comments",
+      "/api/v1/threads/th1/review/context"
+    ],
+    "scope": "built console, fixture APIs only"
+  },
+  {
+    "layout": "phone",
+    "passed": true,
+    "posts": [
+      "/api/v1/threads/th1/review/comments",
+      "/api/v1/threads/th1/review/context"
+    ],
+    "scope": "built console, fixture APIs only"
+  }
+]

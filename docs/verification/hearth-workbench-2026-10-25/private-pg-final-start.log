@@ -1,0 +1,3 @@
+waiting for server to start.... done
+server started
+HEARTH_TEST_DATABASE_URL=host=/private/tmp/hb-pg-01a1744e port=55479 dbname=postgres user=cno

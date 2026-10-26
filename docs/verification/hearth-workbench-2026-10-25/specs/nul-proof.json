@@ -1,0 +1,44 @@
+{
+  "finding": "P2 NUL source is rewritten by journal sanitizer after SHA derivation, corrupting retained snapshot reconstruction",
+  "fix": "reject NUL in original source before parse/hash; no global sanitizer changes",
+  "red": {
+    "log": "nul-red-retry.log",
+    "passed": 0,
+    "failed": 2,
+    "actual": "NUL HTTPrefresh accepted201; payload rewrotebody with replacementcharacter; decoder accepted raw NUL source"
+  },
+  "green": {
+    "log": "nul-green.log",
+    "passed": 12,
+    "failed": 0,
+    "context": "realHTTP/privatePG restrictedhearth_app with explicit local admitted-command fixture; not native LinuxSSH qualification"
+  },
+  "interrupted_attempt": {
+    "log": "nul-red.log",
+    "tests_run": false,
+    "reason": "1GiB reserve enforced; recovered only taskowned artifacts with receipts"
+  },
+  "files": [
+    {
+      "path": "crates/hearth-control/src/specs/mod.rs",
+      "sha256": "09747da30dcf2ba3db609758bb0ffb37c17f2902814f27be1dd4bcc8223dd6ec",
+      "bytes": 13047
+    },
+    {
+      "path": "crates/hearth-control/tests/project_specs.rs",
+      "sha256": "ad9539f64cac854b09c51b0e898d1a592b3e9d08f8a85db1d796451f228ea682",
+      "bytes": 16174
+    },
+    {
+      "path": "docs/operations/project-specs.md",
+      "sha256": "055f38ec3dc52e83d831109efdb0ca244f0156839d132f3d0b5a254a05e7a017",
+      "bytes": 4981
+    }
+  ],
+  "before_module_sha256": "0d9a864f48357b2d6f70497a2f4f06792937fdbbca11ba3e8f978a35940f77c1",
+  "after_module_sha256": "09747da30dcf2ba3db609758bb0ffb37c17f2902814f27be1dd4bcc8223dd6ec",
+  "test_executable": {
+    "path": "/private/tmp/hearth-heartbox-target/debug/deps/project_specs-61c687129c1a3e81",
+    "sha256": "3dc4cec9d3616c4b9aa735ddcf801e6374cbc474be8f8244741fd4eb7597fff7"
+  }
+}

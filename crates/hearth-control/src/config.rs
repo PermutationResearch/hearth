@@ -25,6 +25,7 @@ use crate::{Error, Result};
 ///
 /// [tools]
 /// debug_adapter = "gdb -q -i=dap"                  # what `debug` runs (DAP on stdio)
+/// integration_factory = "node /opt/hearth/tools/hearth-integrations/bin/hearth-integrations.mjs" # optional, on the guest
 /// [tools.lsp]                                      # language servers by file extension
 /// rs = "rust-analyzer"                             # (the defaults cover rs, py, go, ts/js, c/c++)
 ///

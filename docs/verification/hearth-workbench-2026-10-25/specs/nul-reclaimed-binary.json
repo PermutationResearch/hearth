@@ -1,0 +1,6 @@
+{
+  "path": "/private/tmp/hearth-heartbox-target/debug/deps/project_specs-61c687129c1a3e81",
+  "sha256": "1ab31c1135e3a3ab6caad7b85cb1b5cb9bb9a4c4233000d198ae36a5501210e5",
+  "bytes": 107146272,
+  "reason": "task-owned prior spec test executable; preserved source/check logs; reclaim to honor1GiB reserve after interrupted NUL test rebuild"
+}

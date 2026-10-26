@@ -669,6 +669,7 @@ async fn language_server_startup_waits_for_approval_and_is_not_replayed() {
             format!("python3 {}", script.display()),
         )]),
         debug_adapter: None,
+        ..hearth_control::tools::ToolSetup::default()
     });
     let access: Arc<dyn MachineAccess> = w.h.app.clone();
     next.attach(Arc::downgrade(&access));

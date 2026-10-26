@@ -1,0 +1,66 @@
+{
+  "format": "hearth.integration.v1",
+  "id": "public_search",
+  "description": "Search an operator-reviewed public site and return bounded result text",
+  "origins": [
+    "https://public.example"
+  ],
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "results": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "maxItems": 10,
+        "minItems": 0
+      }
+    },
+    "required": [
+      "results"
+    ],
+    "additionalProperties": false
+  },
+  "actions": [
+    {
+      "kind": "navigate",
+      "url": {
+        "origin": "https://public.example",
+        "path": "/search",
+        "query": {
+          "q": {
+            "input": "query"
+          }
+        }
+      }
+    },
+    {
+      "kind": "extract",
+      "field": "results",
+      "selector": {
+        "testId": "search-result"
+      },
+      "maxChars": 1000,
+      "maxItems": 10,
+      "emptySelector": {
+        "testId": "search-empty"
+      }
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+
+> @hearth/integrations@0.1.0 test
+> node --test --test-concurrency=1 test/*.test.mjs
+
+✔ Immutable artifact compilation, exact SHA approval and modification refusal (33.786875ms)
+✔ stdio initialize and tools/list do not need a browser or model key; mint cannot approve (34.603292ms)
+✔ typed wrapper binds the expected plan and refuses a different approved plan before browser startup (14.055291ms)
+✔ actual stdio mint inspection → GET form plan → explicit SHA approval → served MCP multiple inputs (5407.773375ms)
+ℹ Minted candidate SHA: 17f2b57d267af4a88fba1a82fdcba82b7e5c30d1ec3c1d716ce1bcc0363104cd
+✔ runtime blocks POST, unknown-origin assets and redirect follow requests before target dispatch (2721.022833ms)
+ℹ Unrelated localhost HEAD health probes: 0
+✔ selector breakage produces structured diagnostics; MCP cancellation joins browser work and exits (2216.686542ms)
+✔ mint cancellation joins inspection work and permits a fresh session (1525.995417ms)
+✔ array extraction returns zero results only with inspected visible empty-state evidence (2918.755084ms)
+✔ empty-result evidence preserves selector drift and contradictory-state diagnostics (5867.653792ms)
+✔ dedicated call command runs the approved served MCP tool and refuses unapproved or changed sources (2540.231ms)
+✔ call cancellation joins its actual served MCP child and browser request before exit (710.457375ms)
+ℹ Owned serve PID 99141 joined after cancellation; browser request closed
+✔ call deadline reports uncertain dispatch and joins the served browser work (3098.290625ms)
+✔ Guardian refuses POST before dispatch (2.540375ms)
+✔ Guardian refuses unapproved exact origins (0.158167ms)
+✔ Guardian accepts bounded parameterized plan and encodes input as URL data (0.777667ms)
+✔ Guardian refuses unknown model code, arbitrary JS/CSS selectors, invalid bindings and origins (0.429084ms)
+✔ Guardian limits empty-state selectors to zero-permitting array extraction (0.293709ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 27228.077958

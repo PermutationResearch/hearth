@@ -1,0 +1,4 @@
+
+> @hearth/integrations@0.1.0 check
+> node --check bin/hearth-integrations.mjs && node --check src/guardian.mjs && node --check src/artifact.mjs && node --check src/browser.mjs && node --check src/mcp.mjs
+

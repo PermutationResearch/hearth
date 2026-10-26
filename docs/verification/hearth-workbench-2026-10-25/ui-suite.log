@@ -1,0 +1,15 @@
+
+ RUN  v5.0.5 /Users/cno/hearth-wt/heartbox-standalone/web/console
+
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+
+ Test Files  48 passed (48)
+      Tests  412 passed (412)
+   Start at  21:53:56
+   Duration  25.87s (tests 46%, environment 34%, import 17%, transform 2%)
+
+Environment  jsdom was created 48 times · 16.50s total, 34% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+

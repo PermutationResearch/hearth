@@ -1,0 +1,6 @@
+{
+  "path": "/private/tmp/hearth-heartbox-target/debug/hearth-control",
+  "sha256": "c1f58cf26822831313117d2991cdd005650e814fd93c639312d7e71d93730559",
+  "bytes": 114730448,
+  "scope": "final local build including integration_run; help only, no serve or deployment"
+}

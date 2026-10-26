@@ -1,0 +1,33 @@
+docs/verification/hearth-workbench-2026-10-25/control-final-combined-tests.log:62: new blank line at EOF.
+docs/verification/hearth-workbench-2026-10-25/control-final-tests.log:30: new blank line at EOF.
+docs/verification/hearth-workbench-2026-10-25/draft-preservation-green.log:9: new blank line at EOF.
+docs/verification/hearth-workbench-2026-10-25/draft-preservation-red.log:289: new blank line at EOF.
+docs/verification/hearth-workbench-2026-10-25/header-anchor-red.log:341: new blank line at EOF.
+docs/verification/hearth-workbench-2026-10-25/integrations/bridge-node-red.txt:17: trailing whitespace.
++  
+docs/verification/hearth-workbench-2026-10-25/integrations/bridge-node-red.txt:20: trailing whitespace.
++  
+docs/verification/hearth-workbench-2026-10-25/integrations/bridge-node-syntax-green.txt:4: new blank line at EOF.
+docs/verification/hearth-workbench-2026-10-25/integrations/bridge-rust-argv-green.log:17: new blank line at EOF.
+docs/verification/hearth-workbench-2026-10-25/integrations/bridge-rust-green.log:17: new blank line at EOF.
+docs/verification/hearth-workbench-2026-10-25/integrations/empty-state-candidate-syntax-green.txt:4: new blank line at EOF.
+docs/verification/hearth-workbench-2026-10-25/integrations/wrapper-bind-red.txt:17: trailing whitespace.
++  
+docs/verification/hearth-workbench-2026-10-25/integrations/wrapper-bind-red.txt:22: trailing whitespace.
++  
+docs/verification/hearth-workbench-2026-10-25/rename-anchor-red.log:342: new blank line at EOF.
+docs/verification/hearth-workbench-2026-10-25/reviews/cargo-all-final2.log:17: new blank line at EOF.
+docs/verification/hearth-workbench-2026-10-25/specs/full-native-fixture.log:7: trailing whitespace.
++test agent_refresh_journals_the_full_snapshot_and_queries_it_locally ... 
+docs/verification/hearth-workbench-2026-10-25/specs/full-native-fixture.log:16: trailing whitespace.
++test http_editor_refresh_retains_a_person_bound_snapshot_after_disk_edits ... 
+docs/verification/hearth-workbench-2026-10-25/specs/nul-green.log:21: new blank line at EOF.
+docs/verification/hearth-workbench-2026-10-25/specs/nul-red-retry.log:7: trailing whitespace.
++test nul_refresh_is_refused_and_keeps_the_previous_retained_snapshot_usable ... 
+docs/verification/hearth-workbench-2026-10-25/specs/nul-red-retry.log:12: trailing whitespace.
++test nul_sources_are_rejected_before_metadata_or_hash_derivation ... 
+docs/verification/hearth-workbench-2026-10-25/ui-build-restored.log:371: trailing whitespace.
++[plugin builtin:vite-reporter] 
+docs/verification/hearth-workbench-2026-10-25/ui-suite.log:15: new blank line at EOF.
+docs/verification/hearth-workbench-2026-10-25/ui-tests-header-fixed.log:9: new blank line at EOF.
+docs/verification/hearth-workbench-2026-10-25/ui-typecheck-final-current.log:4: new blank line at EOF.

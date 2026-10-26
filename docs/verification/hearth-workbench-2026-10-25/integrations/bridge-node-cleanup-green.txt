@@ -1,0 +1,11 @@
+✔ call cancellation joins its actual served MCP child and browser request before exit (957.479875ms)
+ℹ Owned serve PID 97350 joined after cancellation; browser request closed
+✔ call deadline reports uncertain dispatch and joins the served browser work (3122.410459ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4148.069583

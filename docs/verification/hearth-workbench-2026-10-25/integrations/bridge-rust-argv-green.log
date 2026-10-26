@@ -1,0 +1,17 @@
+COMMAND: cargo test -p hearth-control --test integration_tools --offline --locked -j1 -- --test-threads=1
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 16.19s
+     Running tests/integration_tools.rs (/private/tmp/hearth-heartbox-target/debug/deps/integration_tools-588acff4cfc7edb0)
+
+running 8 tests
+test approved_tool_call_uses_the_person_bound_transport_with_quoted_data ... ok
+test cancellation_already_requested_never_dispatches ... ok
+test factory_command_is_operator_configuration_and_disabled_by_default ... ok
+test integration_call_requires_a_person_and_never_replays ... ok
+test interrupted_failed_or_invalid_machine_replies_preserve_dispatch_uncertainty ... ok
+test lost_remote_reply_is_uncertain_and_not_retried ... ok
+test malformed_or_oversized_agent_data_never_reaches_the_machine ... ok
+test unconfigured_factory_refuses_before_machine_dispatch ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+

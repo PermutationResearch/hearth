@@ -1,0 +1,9 @@
+
+ RUN  v5.0.5 /Users/cno/hearth-wt/heartbox-standalone/web/console
+
+
+ Test Files  3 passed (3)
+      Tests  14 passed (14)
+   Start at  21:49:45
+   Duration  1.06s (environment 71%, tests 17%, import 9%, transform 2%)
+

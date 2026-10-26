@@ -2994,7 +2994,10 @@ impl<R: HostRpc> Control<R> {
             .task_scope(who, team, machine, Action::ViewThread)
             .await?;
         let client = self.pool.get().await?;
-        crate::tasks::show(&*client, scope, id).await
+        let mut task = crate::tasks::show(&*client, scope, id).await?;
+        task["review_feedback"] =
+            json!(crate::review::task_review_links(&*client, scope, id).await?);
+        Ok(task)
     }
 
     /// Let go of a thread's claim on a task.

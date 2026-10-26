@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { diffIndex, parseDiff, statusEntries, type DiffFile } from "../diff";
 import type { ChangesSnapshot } from "../types";
 
+import type {AnchorSelection} from "../workbench";
+
 type Result = { file?: DiffFile; error?: string };
 
 /** The existing snapshot is the authority: no new guest filesystem reads.
  * One selected file is parsed at a time, with cancellation on selection or
  * unmount. With two panes there are at most two active diff workers. */
-export function DiffReview({ snapshot }: { snapshot: ChangesSnapshot }) {
+export function DiffReview({ snapshot, onAnchor }: { snapshot: ChangesSnapshot; onAnchor?: (selection: AnchorSelection) => void }) {
   const indexed = useMemo(() => diffIndex(snapshot.diff ?? ""), [snapshot.diff]);
   const status = useMemo(() => statusEntries(snapshot.status ?? []), [snapshot.status]);
   const files = useMemo(() => [...new Set([
@@ -88,8 +90,18 @@ export function DiffReview({ snapshot }: { snapshot: ChangesSnapshot }) {
           <>
             <p className="diff-count small"><span className="add">+{result.file.added}</span>{" "}<span className="del">−{result.file.removed}</span></p>
             {result.file.binary && <p className="small dim">Binary file; no textual diff.</p>}
-            <pre className="diff" tabIndex={0} aria-label={`Patch for ${selected}`}>
-              {result.file.lines.map((line, i) => <span key={i} className={`dl dl-${line.kind}`}>{line.text}{"\n"}</span>)}
+            <pre className={`diff${onAnchor ? " has-review-anchors" : ""}`} tabIndex={0} aria-label={`Patch for ${selected}`}>
+              {result.file.lines.map((line, i) => <span key={i} className={`dl dl-${line.kind}`}>
+                {onAnchor && <>{(["before", "after"] as const).map(side => {
+                  const number = side === "before" ? line.oldLine : line.newLine;
+                  const path = (side === "before" ? result.file!.oldPath : result.file!.newPath) ?? selected;
+                  return number !== undefined && line.quote !== undefined ? <button key={side} type="button" className="diff-anchor-number"
+                    aria-label={`Comment on ${side} ${path} line ${number}`}
+                    onClick={() => onAnchor({path, side, line_start: number, line_end: number, quote: line.quote!})}>{number}</button>
+                    : <span key={side} aria-hidden="true" />;
+                })}</>}
+                <span className="diff-line-content">{line.text}{"\n"}</span>
+              </span>)}
             </pre>
           </>
         )}

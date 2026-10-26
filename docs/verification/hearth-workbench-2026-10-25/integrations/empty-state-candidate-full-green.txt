@@ -1,0 +1,28 @@
+
+> @hearth/integrations@0.1.0 test
+> node --test --test-concurrency=1 test/*.test.mjs
+
+✔ Immutable artifact compilation, exact SHA approval and modification refusal (43.293709ms)
+✔ stdio initialize and tools/list do not need a browser or model key; mint cannot approve (55.699959ms)
+✔ typed wrapper binds the expected plan and refuses a different approved plan before browser startup (12.16875ms)
+✔ actual stdio mint inspection → GET form plan → explicit SHA approval → served MCP multiple inputs (5366.962375ms)
+ℹ Minted candidate SHA: 7d67ee003074d985351d92c5933449470ca4aedce811c93e96682a269a4a7f76
+✔ runtime blocks POST, unknown-origin assets and redirect follow requests before target dispatch (2661.621083ms)
+ℹ Unrelated localhost HEAD health probes: 0
+✔ selector breakage produces structured diagnostics; MCP cancellation joins browser work and exits (2268.439791ms)
+✔ mint cancellation joins inspection work and permits a fresh session (1688.893958ms)
+✔ array extraction returns zero results only with inspected visible empty-state evidence (3186.424167ms)
+✔ empty-result evidence preserves selector drift and contradictory-state diagnostics (6384.601584ms)
+✔ Guardian refuses POST before dispatch (2.563ms)
+✔ Guardian refuses unapproved exact origins (0.15725ms)
+✔ Guardian accepts bounded parameterized plan and encodes input as URL data (0.681375ms)
+✔ Guardian refuses unknown model code, arbitrary JS/CSS selectors, invalid bindings and origins (0.509542ms)
+✔ Guardian limits empty-state selectors to zero-permitting array extraction (0.379583ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21881.131625

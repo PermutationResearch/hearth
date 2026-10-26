@@ -790,6 +790,8 @@ impl Threads {
             "fleet_create" | "fleet_enqueue" | "fleet_status" | "fleet_cancel" | "fleet_complete"
         ) {
             self.fleet_tool(thread, tool, arguments).await
+        } else if tool.starts_with("spec_") {
+            self.spec_tool(thread, tool, arguments).await
         } else if tool.starts_with("task_") {
             self.task_tool(thread, tool, arguments).await
         } else if matches!(
@@ -1284,9 +1286,20 @@ impl Threads {
             &[&thread.id, &call_id, &state],
         )
         .await?;
+        let specs = if tool == "spec_refresh"
+            && state == "done"
+            && !outcome.is_error
+            && !outcome.cancelled
+            && !outcome.reconciliation_required
+        {
+            Some(crate::specs::decode_snapshot(&outcome.text)?)
+        } else {
+            None
+        };
+        let shown = specs.as_ref().map(crate::specs::summary);
         let mut payload = json!({
             "call_id": call_id, "tool": tool, "state": state,
-            "is_error": outcome.is_error, "output": outcome.text,
+            "is_error": outcome.is_error, "output": shown.as_deref().unwrap_or(&outcome.text),
             "reconciliation_required": outcome.reconciliation_required,
         });
         // The files it wrote, with their hashes before and after, as the
@@ -1300,9 +1313,26 @@ impl Threads {
         }
         let event =
             insert_event(&tx, thread.id, &Principal::System, "tool.result", payload).await?;
+        let observed_specs = if let Some(snapshot) = specs {
+            Some(
+                insert_event(
+                    &tx,
+                    thread.id,
+                    &thread.starter(),
+                    "specs.snapshot",
+                    serde_json::to_value(snapshot)?,
+                )
+                .await?,
+            )
+        } else {
+            None
+        };
         tx.commit().await?;
         let seq = event.seq;
         self.publish(thread.id, Live::Event(event));
+        if let Some(observed) = observed_specs {
+            self.publish(thread.id, Live::Event(observed));
+        }
         Ok(seq)
     }
 

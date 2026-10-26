@@ -1,3 +1,5 @@
+import type {ReviewTaskLink} from "./workbench";
+
 export type TeamRole = "member" | "admin" | "owner";
 export type MachineRole = "viewer" | "editor" | "owner";
 export type MachineState = "creating" | "running" | "stopped";
@@ -302,6 +304,8 @@ export interface TaskEvent {
 }
 
 export interface TaskDetail extends Task {
+  /** Recent links are observations, never task completion or verification state. */
+  review_feedback?: ReviewTaskLink[];
   blocked_by: { id: number; status: Task["status"] }[];
   events: TaskEvent[];
 }

@@ -1,0 +1,4 @@
+
+> hearth-console@0.0.0 typecheck
+> tsc --noEmit && tsc --noEmit -p e2e
+

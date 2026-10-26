@@ -1,0 +1,12 @@
+✔ Guardian refuses POST before dispatch (2.322167ms)
+✔ Guardian refuses unapproved exact origins (0.163125ms)
+✔ Guardian accepts bounded parameterized plan and encodes input as URL data (0.822167ms)
+✔ Guardian refuses unknown model code, arbitrary JS/CSS selectors, invalid bindings and origins (0.391792ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 44.687125

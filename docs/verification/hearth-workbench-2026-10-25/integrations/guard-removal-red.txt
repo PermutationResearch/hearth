@@ -1,0 +1,48 @@
+✖ Guardian refuses POST before dispatch (5.560166ms)
+✖ Guardian refuses unapproved exact origins (0.14125ms)
+✔ Guardian accepts bounded parameterized plan and encodes input as URL data (0.792167ms)
+✔ Guardian refuses unknown model code, arbitrary JS/CSS selectors, invalid bindings and origins (0.299542ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 2
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 48.589334
+
+✖ failing tests:
+
+test at test/guardian.test.mjs:5:1
+✖ Guardian refuses POST before dispatch (5.560166ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+      at TestContext.<anonymous> (file:///private/tmp/hearth-workbench-design/integrations/factory/test/guardian.test.mjs:6:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: { code: 'METHOD_DENIED' },
+    operator: 'throws',
+    diff: 'simple'
+  }
+
+test at test/guardian.test.mjs:8:1
+✖ Guardian refuses unapproved exact origins (0.14125ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+      at TestContext.<anonymous> (file:///private/tmp/hearth-workbench-design/integrations/factory/test/guardian.test.mjs:9:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: { code: 'ORIGIN_DENIED' },
+    operator: 'throws',
+    diff: 'simple'
+  }

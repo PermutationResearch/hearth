@@ -1,0 +1,50 @@
+[
+  {
+    "case": "disk_edit",
+    "exit": 0,
+    "stderr": "",
+    "passed": true
+  },
+  {
+    "case": "file_count",
+    "exit": 1,
+    "stderr": "spec scan failed: scan exceeds 64 spec files",
+    "passed": true
+  },
+  {
+    "case": "file_bytes",
+    "exit": 1,
+    "stderr": "spec scan failed: spec file exceeds 32768 bytes: SPEC.md",
+    "passed": true
+  },
+  {
+    "case": "aggregate_bytes",
+    "exit": 1,
+    "stderr": "spec scan failed: scan exceeds 131072 spec bytes",
+    "passed": true
+  },
+  {
+    "case": "symlink_fifo",
+    "exit": 0,
+    "stderr": "",
+    "passed": true
+  },
+  {
+    "case": "ignored_trees",
+    "exit": 0,
+    "stderr": "",
+    "passed": true
+  },
+  {
+    "case": "invalid_utf8",
+    "exit": 1,
+    "stderr": "spec scan failed: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte",
+    "passed": true
+  },
+  {
+    "case": "depth",
+    "exit": 1,
+    "stderr": "spec scan failed: scan exceeds 32 directory levels",
+    "passed": true
+  }
+]

@@ -1,0 +1,10 @@
+✔ array extraction returns zero results only with inspected visible empty-state evidence (3305.612041ms)
+✔ empty-result evidence preserves selector drift and contradictory-state diagnostics (5900.563083ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9267.477709

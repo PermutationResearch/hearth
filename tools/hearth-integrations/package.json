@@ -1,0 +1,21 @@
+{
+  "name": "@hearth/integrations",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "hearth-integrations": "bin/hearth-integrations.mjs"
+  },
+  "exports": "./src/index.mjs",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/*.test.mjs",
+    "check": "node --check bin/hearth-integrations.mjs && node --check src/guardian.mjs && node --check src/artifact.mjs && node --check src/browser.mjs && node --check src/mcp.mjs && node --check src/call.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.63.0"
+  },
+  "types": "./src/index.d.ts"
+}

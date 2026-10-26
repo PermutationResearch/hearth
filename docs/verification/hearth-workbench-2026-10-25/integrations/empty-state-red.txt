@@ -1,0 +1,22 @@
+✖ array extraction returns zero results only with inspected visible empty-state evidence (2812.079708ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2877.91075
+
+✖ failing tests:
+
+test at test/browser.test.mjs:164:1
+✖ array extraction returns zero results only with inspected visible empty-state evidence (2812.079708ms)
+  Error [IntegrationError]: Browser action failed; selector or page may have changed
+      at executePlan (file:///private/tmp/hearth-workbench-design/integrations/factory/src/browser.mjs:178:11)
+      at async TestContext.<anonymous> (file:///private/tmp/hearth-workbench-design/integrations/factory/test/browser.test.mjs:170:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    code: 'BROWSER_ACTION_FAILED',
+    details: { reason: "locator.waitFor: Timeout 1500ms exceeded.\nCall log:\n\x1B[2m  - waiting for getByTestId('result').first()\x1B[22m\n", url: 'http://127.0.0.1:54576/search?q=no-results', possiblyDispatched: true, actionIndex: 1 }
+  }

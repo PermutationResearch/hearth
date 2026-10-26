@@ -1,0 +1,35 @@
+✖ dedicated call command runs the approved served MCP tool and refuses unapproved or changed sources (53.413625ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 115.451458
+
+✖ failing tests:
+
+test at test/browser.test.mjs:197:1
+✖ dedicated call command runs the approved served MCP tool and refuses unapproved or changed sources (53.413625ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'INTERNAL'
+  - 'APPROVAL_REQUIRED'
+  
+      at Object.<anonymous> (file:///private/tmp/hearth-workbench-design/integrations/factory/test/browser.test.mjs:204:12)
+      at expectedException (node:assert:578:17)
+      at expectsError (node:assert:703:21)
+      at strict.rejects (node:assert:769:3)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file:///private/tmp/hearth-workbench-design/integrations/factory/test/browser.test.mjs:203:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'INTERNAL',
+    expected: 'APPROVAL_REQUIRED',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

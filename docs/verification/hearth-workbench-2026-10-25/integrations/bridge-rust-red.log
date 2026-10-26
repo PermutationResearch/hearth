@@ -1,0 +1,32 @@
+COMMAND: cargo test -p hearth-control --test integration_tools --offline --locked -j1 -- --test-threads=1
+   Compiling hearth-control v0.1.0 (/Users/cno/hearth-wt/heartbox-standalone/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 7.99s
+     Running tests/integration_tools.rs (/private/tmp/hearth-heartbox-target/debug/deps/integration_tools-588acff4cfc7edb0)
+
+running 2 tests
+test integration_call_requires_a_person_and_never_replays ... FAILED
+test unconfigured_factory_refuses_before_machine_dispatch ... FAILED
+
+failures:
+
+---- integration_call_requires_a_person_and_never_replays stdout ----
+
+thread 'integration_call_requires_a_person_and_never_replays' (11647179) panicked at crates/hearth-control/tests/integration_tools.rs:62:10:
+approved integrations are a builtin machine tool
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- unconfigured_factory_refuses_before_machine_dispatch stdout ----
+
+thread 'unconfigured_factory_refuses_before_machine_dispatch' (11647180) panicked at crates/hearth-control/tests/integration_tools.rs:82:5:
+assertion `left == right` failed
+  left: "no machine tool integration_run"
+ right: "no integration factory is configured"
+
+
+failures:
+    integration_call_requires_a_person_and_never_replays
+    unconfigured_factory_refuses_before_machine_dispatch
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p hearth-control --test integration_tools`

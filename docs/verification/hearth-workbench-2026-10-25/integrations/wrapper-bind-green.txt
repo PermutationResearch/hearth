@@ -1,0 +1,11 @@
+✔ Immutable artifact compilation, exact SHA approval and modification refusal (39.554125ms)
+✔ stdio initialize and tools/list do not need a browser or model key; mint cannot approve (35.119166ms)
+✔ typed wrapper binds the expected plan and refuses a different approved plan before browser startup (15.476833ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 138.790916
