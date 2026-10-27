@@ -1,0 +1,21 @@
+{
+  "name": "preflight01a16",
+  "image": "heartbox-worker",
+  "vcpus": 1,
+  "mem_mib": 256,
+  "disk_gib": 2,
+  "slot": 1,
+  "power": {
+    "state": "running",
+    "pid": 28463
+  },
+  "cloned_from": null,
+  "created_at_unix": 1793114416,
+  "cert_access": null,
+  "guest_ip": "172.30.0.6",
+  "host_ip": "172.30.0.5",
+  "mac": "06:00:ac:1e:00:06",
+  "tap": "hth1",
+  "dataset": "hbfleet01a16eaa27/machines/preflight01a16",
+  "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIXmKUsK7c83zLG15FZO14L9b2xf7VpdhuMnoR/JLI8J"
+}

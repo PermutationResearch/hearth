@@ -1,0 +1,7 @@
+rustc 1.99.1 (58cf8f9c3 2026-10-13)
+cargo 1.99.1 (5f94df478 2026-08-27)
+0.15.2
+a9c168dbea81a84671c6b7a5c1795cb0eb699020110d107ddfca427bd797e697  rustup-init
+958ed7d1e00d0ea76590d27666efbf7a932281b3d7ba0c6b01b0ff26498f667f  zig.tar.xz
+Filesystem     1024-blocks    Used Available Capacity Mounted on
+/dev/vda1         63911928 6112476  57783068      10% /

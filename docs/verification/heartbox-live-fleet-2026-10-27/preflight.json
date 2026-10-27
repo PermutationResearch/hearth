@@ -1,0 +1,86 @@
+{
+  "source": {
+    "commit": "df404dd41a4f7647cd2e719add837489911dc3b9",
+    "tree": "4cd8139686f15401c2486421da78c2defa75ac5c",
+    "archive": "/Users/cno/Library/Application Support/Hearth/qualification/01a16eaa/native-20261027/source-df404dd.tar",
+    "sha256": "b796cf8b7dd7ff1e2808e01a48eb4853603b439eb2b115e560a51d6dee525c51",
+    "bytes": 43919360,
+    "source": "git archive exact committed tree; foreign RA-JIT work excluded"
+  },
+  "console": {
+    "commit": "df404dd41a4f7647cd2e719add837489911dc3b9",
+    "files_verified": 366,
+    "build": "npm run build passed",
+    "destination_hash_verification": "all366 matched"
+  },
+  "public_image_migration": {
+    "date": "2026-10-27",
+    "scope": "three task-owned immutable public rootfs inputs; no VM roots, backups, diagnostic disks or histories",
+    "lsof_positive_control": true,
+    "no_open_source_handles": true,
+    "files": [
+      {
+        "source": "/Volumes/HearthVM/abx-01a16eaa/nixos-python3.ext4",
+        "archive": "/Volumes/LaCie/HearthQualification-01a16eaa-20261027/public-images/nixos-python3.ext4",
+        "sha256": "09d9efc3eff8851b869532afae0499b37b9105af26af42f2386fb695d0f5d0ea",
+        "bytes": 2074402816,
+        "original_mode": "0o644",
+        "original_mtime_ns": 1792884498757632014,
+        "source_inode": 80174,
+        "copy_verified": true,
+        "state": "original_reclaimed_verified_archive_and_path_link_retained"
+      },
+      {
+        "source": "/Volumes/HearthVM/abx-01a16eaa/nixos-vsock-complete.ext4",
+        "archive": "/Volumes/LaCie/HearthQualification-01a16eaa-20261027/public-images/nixos-vsock-complete.ext4",
+        "sha256": "e87dbf44a7948adab61d8b87b98eb330004344d45b3420f732ef3042bf147f25",
+        "bytes": 2074402816,
+        "original_mode": "0o400",
+        "original_mtime_ns": 1792905116887203685,
+        "source_inode": 113169,
+        "copy_verified": true,
+        "state": "original_reclaimed_verified_archive_and_path_link_retained"
+      },
+      {
+        "source": "/Volumes/HearthVM/abx-01a16eaa/nixos-vsock-reset.ext4",
+        "archive": "/Volumes/LaCie/HearthQualification-01a16eaa-20261027/public-images/nixos-vsock-reset.ext4",
+        "sha256": "9e38e8abcd2ca94747fbf7da2a1fd6b8b945ecb129674b75646751acc20acbdd",
+        "bytes": 2074402816,
+        "original_mode": "0o400",
+        "original_mtime_ns": 1792901843637446697,
+        "source_inode": 113168,
+        "copy_verified": true,
+        "state": "original_reclaimed_verified_archive_and_path_link_retained"
+      }
+    ],
+    "before_free_bytes": 1976741888,
+    "after_free_bytes": 8209186816,
+    "complete": true
+  },
+  "checks": {
+    "workspace_build": "passed",
+    "static_musl_build": "passed after correcting package selection",
+    "focused_tests": {
+      "fleet_driver": 8,
+      "fleet_supervisor": 10,
+      "fleet_tools": 8,
+      "heartbox_migration": 2,
+      "heartbox_native": 17,
+      "failed": 0,
+      "ignored": 0
+    },
+    "live_coordinator": "not started",
+    "live_two_worker_publication": "not performed"
+  },
+  "scope": "committed df404 tree; excludes foreign RA-JIT working-tree edits",
+  "native_preflight": {
+    "image_import": "passed after correcting wrapper runtime provisioning",
+    "personalization": "passed",
+    "jailed_launch": "passed",
+    "stop": "passed",
+    "delete": "passed",
+    "physical_resource_presence": false,
+    "model_calls": 0,
+    "scope": "one disposable hardware preflight only; no live coordinator or two-worker publication"
+  }
+}

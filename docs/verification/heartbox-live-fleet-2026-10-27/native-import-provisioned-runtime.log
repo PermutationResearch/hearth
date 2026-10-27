@@ -1,0 +1,1 @@
+hearth-host: filesystem runtime must enumerate Nix store outputs or conventional runtime directories
