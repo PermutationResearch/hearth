@@ -1,0 +1,89 @@
+{
+  "source_base": "5bb444c6e33c97c0ba81a5954e8c1597a42b1233",
+  "implementation_commit": "4363df46f28cd92795196c637cc29af8bbe598e3",
+  "branch": "codex/eval-hard-budget-01a17afb",
+  "platform": "macOS aarch64, owner-authorized component-only exception",
+  "funding": {
+    "opt_in_evaluation_only": true,
+    "max_pilot_tokens": 500000,
+    "max_thread_tokens": 50000,
+    "reserve_full_call_before_dispatch": true,
+    "missing_or_unknown_usage": "retain reservation; deny further dispatch",
+    "credential_fallback": false
+  },
+  "checks": {
+    "control_component_tests": {
+      "status": "passed",
+      "count": 74
+    },
+    "provider_unit_tests": {
+      "status": "passed",
+      "count": 22
+    },
+    "provider_strict_clippy": "passed",
+    "control_strict_clippy": "failed on pre-existing fleet warnings",
+    "control_final_diagnostic_clippy": {
+      "status": "completed",
+      "existing_warnings": 8,
+      "new_warnings": 0
+    },
+    "mutation_proofs": {
+      "status": "passed",
+      "cases": [
+        "evaluation-grant-required",
+        "evaluation-thread-full-reservation",
+        "evaluation-pilot-full-reservation"
+      ]
+    },
+    "final_restored_funding_tests": {
+      "status": "passed",
+      "count": 24,
+      "failed": 0,
+      "filtered_out": 0,
+      "seconds": 80.1
+    },
+    "mutation_shell_syntax": "passed"
+  },
+  "hook_results": {
+    "merge_conflict": "passed",
+    "case_conflict": "passed",
+    "large_files": "passed",
+    "yaml": "skipped: no matching files",
+    "toml": "skipped: no matching files",
+    "json": "passed",
+    "shellcheck": "skipped: no matching files",
+    "gitleaks_staged": "passed",
+    "rustfmt": "passed",
+    "guarded_table_columns": "passed",
+    "migration_numbers": "passed",
+    "configuration_eval_verdict": "skipped: no matching files"
+  },
+  "pilot": {
+    "status": "blocked",
+    "fcnest": "Stopped after failed SSH readiness and graceful shutdown",
+    "backing_available_gib_approx": 2,
+    "required_available_gib": 16,
+    "live_team_or_machine_created": false,
+    "live_grant_issued": false,
+    "paid_model_calls": 0,
+    "skill_publications": 0,
+    "paid_endpoint_bound_qualification": "not run"
+  },
+  "production_modified_by_this_task": false,
+  "follow_up_automation": {
+    "status": "active",
+    "id": "resume-disposable-hearth-evaluation-pilot",
+    "interval": "hourly",
+    "authorization": "owner explicitly approved hourly follow-up in this chat",
+    "conditions": [
+      "fcnest SSH-ready",
+      "existing capacity guard satisfied",
+      "qualified provider full-call bound",
+      "disposable target only"
+    ],
+    "quiet_when_unchanged": true
+  },
+  "verified_at_utc": "2026-10-27T03:17:31.792862+00:00",
+  "private_test_database": "stopped successfully with pg_ctl -m fast; data retained in private test directory",
+  "private_test_database_remaining_test_databases_before_stop": 0
+}

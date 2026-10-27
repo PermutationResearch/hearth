@@ -33,16 +33,37 @@ The funding suite checks missing/expired/revoked grants, immutable binding and i
 
 Initial fixture failures were corrected: public authorized thread lookup replaced a private test API, scripted cycle keys use the provider's required `session:turn` shape, and uncertain replies are asserted through the public event journal. All corrected cases passed in the 74-test run.
 
-Strict control-plane Clippy failed on existing fleet warnings (collapsible conditionals, nested formatting and question-mark advice). Those four fleet files are byte-identical to the base. A non-strict diagnostic pass also identified an existing main-file conditional and an owned test-helper clone; the helper was corrected. Strict Clippy is not claimed as passed for the control-plane crate.
+Strict control-plane Clippy failed on existing fleet warnings (collapsible conditionals, nested formatting and question-mark advice). Those four fleet files are byte-identical to the base. The final non-strict diagnostic pass completed with exactly eight existing warnings: seven in those fleet files and one pre-existing conditional in `main.rs` (now line 945). It reported no warning in the added funding code or test. An earlier owned test-helper clone warning was corrected. Strict Clippy is not claimed as passed for the control-plane crate.
 
 The declared full-call capacity remains an operator/provider contract. The protected runtime refuses missing capacity and sends an explicit output maximum, but does not make a remote provider obey a falsely declared capacity. A paid endpoint requires separate bound qualification before any pilot call.
 
 ## Regression proofs
 
-Three replayable mutation cases are included under `tests/mutations/`: missing-grant admission, thread full-call reservation and pilot full-call reservation. Execution results will be recorded after the implementation is committed, as the repository runner requires clean mutation targets.
+The repository runner caught all three committed defects, with a passing one-test baseline before each mutation and source restored afterward:
+
+```text
+CAUGHT    evaluation-grant-required
+CAUGHT    evaluation-thread-full-reservation
+CAUGHT    evaluation-pilot-full-reservation
+regression-mutation-check: all 3 defects caught
+```
+
+The missing-grant mutant sent one unauthorized upstream request instead of zero. The thread-limit mutant sent two requests instead of one when only 30,000 tokens remained for a 32,000-token call bound. The pilot-limit mutant allowed another independent thread to spend past its shared remaining reservation allowance. Replay with the private test environment and the explicitly authorized macOS exception:
+
+```sh
+HEARTH_ALLOW_MAC_COMPONENT_TESTS=1 bash scripts/regression-mutation-check.sh \
+  evaluation-grant-required evaluation-thread-full-reservation \
+  evaluation-pilot-full-reservation
+```
+
+The final restored-source funding run passed all 24 tests (zero failures or filtered tests, 80.10 seconds), after the mutations were removed. The private PostgreSQL cluster was then stopped successfully; its data directory was retained.
+
+These proofs concern the three named admission guards. They do not establish arbitrary upstream-provider bound enforcement.
 
 ## Disposable fcnest pilot
 
 The existing capacity gate requires at least 16 GiB; the external backing volume had approximately 2 GiB free. The attempted fcnest start did not become SSH-ready (forwarded SSH refused, guest address unreachable), and Lima exited with `did not receive an event with the running status`. A graceful stop completed and returned the VM to its stopped state. No forced stop, disk repair, capacity-guard reduction or unrelated deletion occurred.
 
 The next runnable pilot step is to restore fcnest boot/network readiness and satisfy the existing capacity guard, then provision a new empty team and one fresh machine, pin a qualified evaluation route, issue its sole grant (at most 500,000 pilot / 50,000 per thread), and run the prepared baseline there. Production/shared targets must not be reused.
+
+An hourly follow-up was created after the owner explicitly authorized it in this chat: `resume-disposable-hearth-evaluation-pilot`. It checks readiness and capacity, stays quiet for unchanged blockers, and only continues on the disposable target after the documented gates pass.
