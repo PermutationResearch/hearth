@@ -3,6 +3,7 @@ import type { ThreadEvent } from "./types";
 export interface UsageGroup {
   day: string; model: string; purpose: string; requests: number; unsettled: number;
   usage_unknown: number; cost_unknown: number;
+  failed?: number; usage_unknown_failed?: number; unpriced_measured?: number;
   input_tokens: number | null; output_tokens: number | null; cache_read_tokens: number | null; cache_write_tokens: number | null;
   known_cost_micros: number | null;
 }
@@ -10,6 +11,7 @@ export interface UsageCall {
   id: number; thread: string; model: string; purpose: string; outcome: string | null;
   input_tokens: number | null; output_tokens: number | null; cache_read_tokens: number | null; cache_write_tokens: number | null;
   cost_micros: number | null; started_at_unix: number;
+  failure_reason?: "plan_limit" | "invalid_response" | "invalid_stream" | "cancelled" | "provider_error" | null;
 }
 export interface UsageSnapshot {
   scope: "me" | "team"; team: string | null; since_unix: number; as_of_unix: number;
@@ -21,6 +23,14 @@ export function usageTotals(groups: UsageGroup[]) {
   return groups.reduce((sum, g) => ({ requests: sum.requests + g.requests, unsettled: sum.unsettled + g.unsettled,
     usageUnknown: sum.usageUnknown + g.usage_unknown, costUnknown: sum.costUnknown + g.cost_unknown,
     knownCost: sum.knownCost + (g.known_cost_micros ?? 0) }), { requests: 0, unsettled: 0, usageUnknown: 0, costUnknown: 0, knownCost: 0 });
+}
+
+/** Older servers omit outcome coverage; absence must not turn into zero. */
+export function usageCoverage(groups: UsageGroup[]) {
+  const sum = (field: "failed" | "usage_unknown_failed" | "unpriced_measured") =>
+    groups.some(g => g[field] === undefined) ? null : groups.reduce((n, g) => n + (g[field] ?? 0), 0);
+  return { measured: groups.reduce((n, g) => n + g.requests - g.usage_unknown, 0),
+    failed: sum("failed"), missingFailed: sum("usage_unknown_failed"), unpricedMeasured: sum("unpriced_measured") };
 }
 
 export type ProgressState = "pending" | "in_progress" | "done" | "blocked" | "dropped";

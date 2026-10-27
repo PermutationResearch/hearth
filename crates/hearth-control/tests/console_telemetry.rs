@@ -185,6 +185,9 @@ async fn usage_distinguishes_pending_failed_unpriced_and_priced_attempts() {
     assert_eq!(group["requests"], 4);
     assert_eq!(group["unsettled"], 1);
     assert_eq!(group["usage_unknown"], 2);
+    assert_eq!(group["failed"], 1);
+    assert_eq!(group["usage_unknown_failed"], 1);
+    assert_eq!(group["unpriced_measured"], 1);
     assert_eq!(group["input_tokens"], 20);
     assert_eq!(group["output_tokens"], 4);
     assert_eq!(group["known_cost_micros"], 42);
@@ -204,6 +207,10 @@ async fn usage_distinguishes_pending_failed_unpriced_and_priced_attempts() {
     assert_eq!(
         calls.iter().find(|c| c["id"] == failed).unwrap()["outcome"],
         "error"
+    );
+    assert_eq!(
+        calls.iter().find(|c| c["id"] == failed).unwrap()["failure_reason"],
+        "provider_error"
     );
     assert_eq!(
         calls.iter().find(|c| c["id"] == priced).unwrap()["cost_micros"],
@@ -801,5 +808,78 @@ async fn dropped_tasks_keep_their_reason_and_added_tasks_stay_counted() {
         progress[2]["added"],
         json!(["new"]),
         "a task stays added after a later list repeats it"
+    );
+}
+
+#[tokio::test]
+async fn usage_exposes_safe_failure_reasons_without_provider_error_bodies() {
+    use hearth_control::ledger;
+    let w = world(vec![Reply::text("ready")], Duration::from_secs(30)).await;
+    let id = w.start("create an accounting owner", json!({})).await;
+    w.settled(&id).await;
+    let client = w.h.db.connect().await;
+    let row = client
+        .query_one(
+            "SELECT id,team_id,machine_id,started_by FROM threads WHERE id=$1::text::uuid",
+            &[&id],
+        )
+        .await
+        .unwrap();
+    let call_for = ledger::CallFor {
+        thread: row.get(0),
+        team: row.get(1),
+        machine: row.get(2),
+        user: row.get(3),
+        purpose: "turn",
+        model: "failure-fixture",
+        owner: "test-provider",
+    };
+    let mut expected = Vec::new();
+    for (error, reason) in [
+        (
+            "provider stream error: The ChatGPT user has reached their Subscription Sharing usage limit. test-only-private-upstream-detail",
+            "plan_limit",
+        ),
+        (
+            "provider accepted the request but the response was unreadable: test-only-private-upstream-detail",
+            "invalid_response",
+        ),
+        (
+            "provider accepted the request but the response stream was invalid: test-only-private-upstream-detail",
+            "invalid_stream",
+        ),
+        (
+            "provider unavailable: test-only-private-upstream-detail",
+            "provider_error",
+        ),
+    ] {
+        let call = ledger::start(&client, call_for).await.unwrap();
+        ledger::finish(&client, call, ledger::Outcome::Error, None, Some(error))
+            .await
+            .unwrap();
+        expected.push((call, reason));
+    }
+    let cancelled = ledger::start(&client, call_for).await.unwrap();
+    ledger::finish(&client, cancelled, ledger::Outcome::Cancelled, None, None)
+        .await
+        .unwrap();
+    expected.push((cancelled, "cancelled"));
+    let (status, data) = w
+        .call(&w.alice, "GET", "/api/v1/usage?team=acme", None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{data}");
+    let calls = data["calls"].as_array().unwrap();
+    for (id, reason) in expected {
+        let call = calls.iter().find(|call| call["id"] == id).unwrap();
+        assert_eq!(call["failure_reason"], reason, "safe reason for call {id}");
+        assert!(
+            call.get("error").is_none(),
+            "raw provider error must stay private"
+        );
+    }
+    assert!(
+        !data
+            .to_string()
+            .contains("test-only-private-upstream-detail")
     );
 }

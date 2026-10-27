@@ -14,6 +14,24 @@
 .console-toolbar.usage-filters label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; min-width: 0; }
 .console-toolbar.usage-filters select { width: auto; max-width: 16rem; height: 30px; padding: 4px 27px 4px 8px; background-color: transparent; font-size: 12px; border-color: transparent; }
 .console-toolbar.usage-filters select:hover { border-color: var(--border); background-color: var(--hover); }
+/* Two scopes stay visible: no platform popup can hide the selected scope. */
+.usage-scope { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+.usage-scope-options { display: flex; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: 7px; background: var(--card); }
+.console-toolbar.usage-filters .usage-scope-options label { position: relative; padding: 5px 9px; border-radius: 4px; cursor: pointer; color: var(--muted); }
+.usage-scope-options input { position: absolute; opacity: 0; width: 1px; height: 1px; padding: 0; }
+.console-toolbar.usage-filters .usage-scope-options label:has(input:checked) { color: var(--text); background: var(--selected); }
+.usage-scope-options label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.console-toolbar.usage-filters .usage-scope-options label:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.usage-scope-help { color: var(--muted); font-size: 11px; margin: 8px 0; }
+.usage-filters select option { color: var(--text); background: var(--dialog); }
+.usage-coverage { margin: 0 0 20px; color: var(--muted); font-size: 12px; }
+.usage-coverage p { margin: 0 0 8px; }
+.usage-coverage .console-text-link { display: inline; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--tool-accent); font: inherit; text-decoration: underline; }
+.usage-price-info summary { padding: 2px 0; }
+.usage-price-info p { margin-top: 8px; }
+.usage-call-filter { display: flex; gap: 7px; align-items: center; margin: 9px 0; color: var(--muted); font-size: 11px; }
+.usage-failure { color: var(--muted); font-size: 11px; }
+@media (forced-colors: active) { .usage-scope-options label:has(input:checked) { outline: 1px solid Highlight; } }
 .console-toolbar .usage-period { flex: none; padding-left: 8px; border-left: 1px solid var(--border); }
 .usage-metrics { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1.2fr; gap: 16px; margin: 0; padding: 29px 0 24px; }
 .usage-metrics > div { min-width: 0; padding-left: 18px; border-left: 1px solid var(--border); }

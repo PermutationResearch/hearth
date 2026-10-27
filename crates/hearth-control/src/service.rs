@@ -2745,17 +2745,27 @@ impl<R: HostRpc> Control<R> {
             count(*) FILTER (WHERE input_tokens IS NULL OR output_tokens IS NULL)::bigint,
             sum(input_tokens)::bigint, sum(output_tokens)::bigint, sum(cache_read_tokens)::bigint, sum(cache_write_tokens)::bigint,
             sum(cost_micros) FILTER (WHERE {known_cost})::bigint,
-            count(*) FILTER (WHERE NOT COALESCE(({known_cost}),false))::bigint
+            count(*) FILTER (WHERE NOT COALESCE(({known_cost}),false))::bigint,
+            count(*) FILTER (WHERE outcome IN ('error','cancelled'))::bigint,
+            count(*) FILTER (WHERE outcome IN ('error','cancelled') AND (input_tokens IS NULL OR output_tokens IS NULL))::bigint,
+            count(*) FILTER (WHERE input_tokens IS NOT NULL AND output_tokens IS NOT NULL AND NOT COALESCE(({known_cost}),false))::bigint
             {filter} GROUP BY 1, 2, 3 ORDER BY 1, 2, 3"), &[&since_micros, &snapshot_micros, &team, &team_scope, &user]).await?;
         let groups: Vec<Value> = groups.iter().map(|r| json!({
             "day":r.get::<_,String>(0),"model":r.get::<_,String>(1),"purpose":r.get::<_,String>(2),"requests":r.get::<_,i64>(3),
             "unsettled":r.get::<_,i64>(4),"usage_unknown":r.get::<_,i64>(5),"input_tokens":r.get::<_,Option<i64>>(6),
             "output_tokens":r.get::<_,Option<i64>>(7),"cache_read_tokens":r.get::<_,Option<i64>>(8),"cache_write_tokens":r.get::<_,Option<i64>>(9),
-            "known_cost_micros":r.get::<_,Option<i64>>(10),"cost_unknown":r.get::<_,i64>(11)
+            "known_cost_micros":r.get::<_,Option<i64>>(10),"cost_unknown":r.get::<_,i64>(11),
+            "failed":r.get::<_,i64>(12),"usage_unknown_failed":r.get::<_,i64>(13),"unpriced_measured":r.get::<_,i64>(14)
         })).collect();
         let rows = tx.query(&format!("SELECT id, thread_id, model, purpose, outcome, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
             CASE WHEN {known_cost} THEN cost_micros END,
-            extract(epoch FROM started_at)::bigint {filter} AND ($6::bigint IS NULL OR id < $6) ORDER BY id DESC LIMIT 51"),
+            extract(epoch FROM started_at)::bigint,
+            CASE WHEN outcome='cancelled' THEN 'cancelled'
+                 WHEN outcome='error' AND error LIKE '%Subscription Sharing usage limit%' THEN 'plan_limit'
+                 WHEN outcome='error' AND error LIKE 'provider accepted the request but the response was unreadable:%' THEN 'invalid_response'
+                 WHEN outcome='error' AND error LIKE 'provider accepted the request but the response stream was invalid:%' THEN 'invalid_stream'
+                 WHEN outcome='error' THEN 'provider_error' END
+            {filter} AND ($6::bigint IS NULL OR id < $6) ORDER BY id DESC LIMIT 51"),
             &[&since_micros, &snapshot_micros, &team, &team_scope, &user, &before]).await?;
         let next_before = if rows.len() > 50 {
             Some(rows[49].get::<_, i64>(0))
@@ -2765,7 +2775,7 @@ impl<R: HostRpc> Control<R> {
         let calls: Vec<Value> = rows.iter().take(50).map(|r| json!({"id":r.get::<_,i64>(0),"thread":r.get::<_,Uuid>(1),
             "model":r.get::<_,String>(2),"purpose":r.get::<_,String>(3),"outcome":r.get::<_,Option<String>>(4),
             "input_tokens":r.get::<_,Option<i64>>(5),"output_tokens":r.get::<_,Option<i64>>(6),"cache_read_tokens":r.get::<_,Option<i64>>(7),
-            "cache_write_tokens":r.get::<_,Option<i64>>(8),"cost_micros":r.get::<_,Option<i64>>(9),"started_at_unix":r.get::<_,i64>(10)})).collect();
+            "cache_write_tokens":r.get::<_,Option<i64>>(8),"cost_micros":r.get::<_,Option<i64>>(9),"started_at_unix":r.get::<_,i64>(10),"failure_reason":r.get::<_,Option<String>>(11)})).collect();
         let budgets = tx.query("SELECT id, title, token_budget, tokens_used FROM threads WHERE token_budget IS NOT NULL AND ($1::uuid IS NULL OR team_id = $1) AND ($2::boolean OR started_by = $3) ORDER BY updated_at DESC, id LIMIT 101", &[&team, &team_scope, &user]).await?;
         let budgets_truncated = budgets.len() > 100;
         let budgets: Vec<Value> = budgets.iter().take(100).map(|r| json!({"thread":r.get::<_,Uuid>(0),"title":r.get::<_,String>(1),"limit":r.get::<_,i64>(2),"used":r.get::<_,i64>(3)})).collect();

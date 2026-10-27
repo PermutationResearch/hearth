@@ -88,7 +88,7 @@ test("real scoped usage, request context and reported tasks survive replay", asy
   expect(postedMessages, "/usage is local navigation, not a thread message").toEqual([]);
   alice.off("request", record);
   await check(alice, "live-data-usage");
-  await alice.getByRole("combobox", { name: /^Scope/ }).selectOption("team");
+  await alice.getByRole("radio", { name: "Whole team", exact: true }).check();
   await expect(alice.getByRole("status")).toContainText("whole team");
   await expect(overview.locator("div").filter({ hasText: /^Requests/ })).toContainText(String(requests(before)));
   const refresh = alice.getByRole("button", { name: "Refresh", exact: true });
@@ -102,7 +102,7 @@ test("real scoped usage, request context and reported tasks survive replay", asy
   const bob = await signIn(bobContext, BOB);
   await bob.goto("/usage?team=acme");
   await expect(bob.getByText("No calls recorded in this scope and period.")).toBeVisible();
-  await expect(bob.getByRole("option", { name: "Whole team · admins only" })).toHaveJSProperty("disabled", true);
+  await expect(bob.getByRole("radio", { name: "Whole team", exact: true })).toHaveJSProperty("disabled", true);
   expect((await bob.request.get("/api/v1/usage?scope=team&team=acme&days=30")).status()).toBe(403);
   await check(bob, "live-data-person-scope");
   await bob.goto("/usage?scope=team&team=acme");
