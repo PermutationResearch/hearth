@@ -1,0 +1,130 @@
+{
+  "checked_utc": "2026-10-27T01:42:43.079487+00:00",
+  "deployed_source": "dfb9f0f2fe8be6d3eb51b63074f5bb20067b842a",
+  "access_address": "https://arnauds-macbook-air.tailef449a.ts.net:8445",
+  "control_sha256": "b0ea776e57509883c0fad401c2b0665da818906f2bd1b814c2a324d4fde5faaa",
+  "console": {
+    "files": 366,
+    "index_sha256": "38c29a23601ae93eb274cea9c08380269a191815ba023af5e80e3ff8e2eb670e",
+    "canonical_manifest_sha256": "5361d6eeb832260e0cdddaacc68f1eeb56865edba0aacaee6f05b429df701227",
+    "private_full_manifest": "/Volumes/LaCie/HearthConsolidation-20261026-01a1744e/usage-fix/deployment/artifacts.json"
+  },
+  "build": {
+    "source_revision": "dfb9f0f2fe8be6d3eb51b63074f5bb20067b842a",
+    "all_committed_regular_files_verified": 3560,
+    "changed_source_files": [
+      "docs/verification/consolidated-deployment-2026-10-26/README.md",
+      "docs/verification/consolidated-deployment-2026-10-26/authenticated-ui.json",
+      "docs/verification/consolidated-deployment-2026-10-26/deployment.json",
+      "web/console/e2e/telemetry.spec.ts",
+      "web/console/src/components/ConsolePage.css",
+      "web/console/src/pages/UsagePage.tsx",
+      "web/console/src/telemetry.ts",
+      "web/console/tests/usage-page.test.tsx"
+    ],
+    "command": [
+      "/home/cno.guest/.cargo/bin/cargo",
+      "build",
+      "-p",
+      "hearth-control",
+      "--bin",
+      "hearth-control",
+      "--locked",
+      "--offline",
+      "-j",
+      "1"
+    ],
+    "profile": "dev; debug=0; incremental=0; jobs=1",
+    "elapsed_seconds": 91.42445707321167,
+    "exit": 0,
+    "log": "/home/cno.guest/hearth-consolidation-20261026-01a1744e/.verification/usage-build.log",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "binary": "/home/cno.guest/hearth-target/debug/hearth-control",
+    "binary_sha256": "b0ea776e57509883c0fad401c2b0665da818906f2bd1b814c2a324d4fde5faaa",
+    "bytes": 111288288,
+    "post_build_source_verified": true
+  },
+  "checks": {
+    "console_tests": 443,
+    "telemetry_integration_tests": 8,
+    "console_typecheck": "passed",
+    "console_build": "passed",
+    "scoped_rust_review": "dfb9f0f; service usage method and console telemetry regressions; no blocking findings"
+  },
+  "regression_proofs": {
+    "UI": "3 new cases failed before production fix",
+    "API_coverage": "failed with Null vs 1 before fix",
+    "API_failure_reason": "failed with Null vs plan_limit before fix"
+  },
+  "runtime_http": {
+    "/healthz": {
+      "status": 200,
+      "bytes": 3
+    },
+    "/readyz": {
+      "status": 200,
+      "bytes": 6
+    },
+    "/": {
+      "status": 200,
+      "bytes": 1524
+    },
+    "login_redirect": {
+      "status": 303,
+      "destination_path": "/dex/auth"
+    }
+  },
+  "schema_version": 62,
+  "history": "All original public rows, migration checksums and audit anchor identical before start; both chains verified",
+  "configuration_sha256": "7da00ab33e49e55f91416176990cf3b3dfb9f15521a8154c5d838b0eebd53417",
+  "guest_processes_preserved": true,
+  "recovery": {
+    "backup": "/home/cno.guest/hearth-live/backups/usage-20261027-final-3765c4917467",
+    "off_vm": "/Volumes/LaCie/HearthConsolidation-20261026-01a1744e/usage-fix/deployment/usage-20261027-final-3765c4917467",
+    "files": {
+      "database.dump": "10747683adac2c3a709f1c71ee40b2ea9f6be74a457f272d9ba0a8b5bcdd80af",
+      "files.tar.gz": "1096a14fcd933d6539dfebe90b075c456e4b062ed2813033564d715277d665b3",
+      "manifest.json": "e3a18a7ae5abbe3597857c2d18eba3207f17630c86f6d5a5bd965cceefcae852"
+    }
+  },
+  "snapshot": "hearth@usage-20261027-final-3765c4917467",
+  "browser": {
+    "authenticated_usage": "passed",
+    "scope_person_and_team": "passed",
+    "token_reports": "15 / 19",
+    "failed_attempts": 4,
+    "failure_review": "3 prior ChatGPT plan-limit errors; 1 unreadable response; filtered to the 4 failed attempts",
+    "prices": "15 measured calls have no recorded price; no dollar charges inferred",
+    "screenshot": "/Users/cno/.codex/visualizations/2026/10/25/01a1744e-96c2-7ad1-96ec-ef5ea74df358/hearth-usage-fixed.png"
+  },
+  "new_live_model_calls": 0,
+  "verification_boundaries": [
+    "No new native guest journey",
+    "No full workspace Rust suite or broad Clippy",
+    "Live-data Playwright telemetry suite not run; actual authenticated browser checked separately"
+  ],
+  "preparation_events": [
+    "Default-sandbox full console run failed with EPERM before tests; approved run passed",
+    "Three new UI regression cases and two API checks failed before fixes, then passed",
+    "Existing React key and jsdom canvas warnings did not fail 443 tests; Vite chunk-size warning did not fail build"
+  ],
+  "hooks": {
+    "passed": [
+      "merge conflicts",
+      "case conflicts",
+      "large files",
+      "gitleaks",
+      "rustfmt"
+    ],
+    "skipped_no_matching_files": [
+      "YAML",
+      "TOML",
+      "JSON",
+      "ShellCheck",
+      "guarded-table",
+      "migration-number",
+      "configuration-eval"
+    ]
+  },
+  "prepush": "passed manually and through actual hook for source commit"
+}
