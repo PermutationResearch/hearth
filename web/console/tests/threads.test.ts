@@ -28,6 +28,13 @@ const ev = (kind: string, payload: Record<string, unknown> = {}): ThreadEvent =>
 });
 
 describe("timeline", () => {
+  it("shows an autonomous fleet wakeup as a system note", () => {
+    seq = 0;
+    expect(timeline([ev("fleet.ready", { text: "Fleet settled: two integrated." })])).toEqual([
+      { kind: "note", seq: 1, text: "Fleet settled: two integrated." },
+    ]);
+  });
+
   it("notes a switch of models in both threads", () => {
     seq = 0;
     const successor = timeline([

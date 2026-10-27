@@ -1,0 +1,10 @@
+--- a/crates/hearth-control/src/threads/recovery.rs
++++ b/crates/hearth-control/src/threads/recovery.rs
+@@ -83,7 +83,6 @@
+             self.spawn_run(id, owner).await?;
+             resumed += 1;
+         }
+-        resumed += self.wake_finished_fleets().await?;
+         Ok(resumed)
+     }
+ }

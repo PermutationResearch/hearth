@@ -156,6 +156,10 @@ export function timeline(events: ThreadEvent[]): Item[] {
   for (const e of events) {
     const p = e.payload;
     switch (e.kind) {
+      case "fleet.ready":
+        ended = false;
+        items.push({ kind: "note", seq: e.seq, text: str(p.text) });
+        break;
       case "user.message":
         ended = false;
         items.push({ kind: "user", seq: e.seq, text: str(p.text), at: e.at_unix });

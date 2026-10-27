@@ -70,7 +70,7 @@ impl Threads {
         let (message_seq, ask): (i64, String) = client
             .query_opt(
                 "SELECT seq, coalesce(payload->>'text', '') FROM thread_events
-                  WHERE thread_id = $1 AND kind = 'user.message' AND seq < $2
+                  WHERE thread_id = $1 AND kind IN ('user.message', 'fleet.ready') AND seq < $2
                   ORDER BY seq DESC LIMIT 1",
                 &[&id, &turn],
             )

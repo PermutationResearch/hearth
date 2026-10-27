@@ -665,7 +665,7 @@ fn person(who: &Principal) -> Result<Uuid> {
     who.user_id()
         .ok_or_else(|| Error::Denied("fleet operations require a person".into()))
 }
-pub(super) async fn authorize(
+pub(crate) async fn authorize(
     tx: &impl GenericClient,
     user: Uuid,
     team: Uuid,

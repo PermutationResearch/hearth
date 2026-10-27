@@ -308,13 +308,13 @@ pub(super) fn now() -> i64 {
         .map_or(0, |d| d.as_secs() as i64)
 }
 
-/// A cancellation belongs to the current user message and survives process loss.
+/// A cancellation belongs to the current run input and survives process loss.
 pub(super) async fn requested_cancel(
     client: &impl GenericClient,
     id: Uuid,
 ) -> Result<Option<Principal>> {
     Ok(client.query_opt(
-        "SELECT actor_user FROM thread_events WHERE thread_id = $1 AND kind = 'turn.cancel_requested' AND seq > coalesce((SELECT max(seq) FROM thread_events WHERE thread_id = $1 AND kind = 'user.message'), 0) ORDER BY seq DESC LIMIT 1",
+        "SELECT actor_user FROM thread_events WHERE thread_id = $1 AND kind = 'turn.cancel_requested' AND seq > coalesce((SELECT max(seq) FROM thread_events WHERE thread_id = $1 AND kind IN ('user.message', 'fleet.ready')), 0) ORDER BY seq DESC LIMIT 1",
         &[&id],
     ).await?.map(|row| match row.get::<_, Option<Uuid>>(0) {
         Some(id) => Principal::User { id, instance_admin: false },

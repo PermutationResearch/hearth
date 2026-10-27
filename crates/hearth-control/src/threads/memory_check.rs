@@ -17,7 +17,7 @@
 use super::run::turn_entries;
 use super::*;
 
-/// The memory log the journal implies. A turn is the latest person's message
+/// The memory log the journal implies. A turn is the latest run input
 /// after the previous end (as `open_run` finds it); its own events start
 /// after its first `turn.started`, and its entries are appended when it ends,
 /// unless the end says the turn left no memory.
@@ -32,7 +32,7 @@ pub(super) fn rebuild_entries(events: &[StoredEvent]) -> Vec<LogEntry> {
     let mut open: Option<Open> = None;
     for event in events {
         let kind = event.kind.as_str();
-        if kind == "user.message" {
+        if RUN_INPUTS.contains(&kind) {
             open = Some(Open {
                 text: event.payload["text"].as_str().unwrap_or_default(),
                 at: event.at_unix,

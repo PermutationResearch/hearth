@@ -62,6 +62,7 @@ mod eval;
 mod evals;
 mod fleet;
 mod fleet_tools;
+mod fleet_wakeup;
 mod heartbox;
 mod history_search;
 mod journal;
@@ -437,6 +438,9 @@ pub struct StartTask {
     #[serde(default)]
     pub workdir: Option<String>,
 }
+
+/// Inputs that start a built-in turn, including durable system notifications.
+const RUN_INPUTS: [&str; 2] = ["user.message", "fleet.ready"];
 
 /// Terminal journal kinds: a run ends with exactly one.
 const TERMINAL: [&str; 4] = [
@@ -2307,7 +2311,7 @@ impl Threads {
         let Some(message) = client
             .query_opt(
                 "SELECT seq, payload->>'text', extract(epoch FROM at)::bigint FROM thread_events
-                  WHERE thread_id = $1 AND kind = 'user.message'
+                  WHERE thread_id = $1 AND kind IN ('user.message', 'fleet.ready')
                     AND seq > coalesce((SELECT max(seq) FROM thread_events
                                          WHERE thread_id = $1 AND kind = ANY($2)), 0)
                   ORDER BY seq DESC LIMIT 1",

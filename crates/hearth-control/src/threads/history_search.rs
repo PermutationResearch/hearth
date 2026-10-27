@@ -19,7 +19,7 @@ pub(super) async fn run(
 ) -> Result<Outcome> {
     let message_seq: i64 = client
         .query_one(
-            "SELECT coalesce(max(seq), 0) FROM thread_events WHERE thread_id = $1 AND kind = 'user.message'",
+            "SELECT coalesce(max(seq), 0) FROM thread_events WHERE thread_id = $1 AND kind IN ('user.message', 'fleet.ready')",
             &[&thread.id],
         )
         .await?

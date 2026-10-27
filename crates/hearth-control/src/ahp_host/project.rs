@@ -169,7 +169,7 @@ impl Projector {
         let mut chat = Vec::new();
         let p = &event.payload;
         match event.kind.as_str() {
-            "user.message" => {
+            "user.message" | "fleet.ready" => {
                 if let Some(turn) = self.turn.take() {
                     // A turn the journal never ended (it cannot happen now:
                     // every run ends with a terminal event).
@@ -183,7 +183,7 @@ impl Projector {
                         "type": "chat/turnStarted",
                         "turnId": id,
                         "startedAt": iso(event.at_unix),
-                        "message": {"text": p["text"].as_str().unwrap_or(""), "origin": {"kind": "user"}},
+                        "message": {"text": p["text"].as_str().unwrap_or(""), "origin": {"kind": if event.kind == "fleet.ready" { "systemNotification" } else { "user" }}},
                     }),
                     Some(Echo::TurnStarted(id.clone())),
                 ));
