@@ -1,0 +1,25 @@
+{
+  "checked_utc": "2026-10-27T00:53:35.999161+00:00",
+  "deployed_source_revision": "90a02b2b2aff4653582205364581f24a030a0628",
+  "access_address": "https://arnauds-macbook-air.tailef449a.ts.net:8445",
+  "normal_Dex_sign_in": "passed using existing login after explicit user authorization",
+  "authenticated_read_only_ui": "passed",
+  "checks": {
+    "overview": "owner role, existing thread sidebar and machine inventory loaded",
+    "workspace": "running, recent resource metrics and active admitted account displayed",
+    "existing_thread": "idle, retained conversation history displayed",
+    "changes": "empty state rendered for selected existing threads",
+    "project_specs": "no-snapshot empty state rendered with refresh control available"
+  },
+  "model_calls": 0,
+  "workspace_commands": 0,
+  "publication_or_reload_writes": "not performed",
+  "boundaries": [
+    "No new native guest journey",
+    "No authenticated live import/undo or model configuration reload",
+    "No AKV GPU execution"
+  ],
+  "screenshot": "/Users/cno/.codex/visualizations/2026/10/25/01a1744e-96c2-7ad1-96ec-ef5ea74df358/hearth-signed-in.png",
+  "temporary_credential_transfer_removed": true,
+  "password_in_chat_or_logs": false
+}

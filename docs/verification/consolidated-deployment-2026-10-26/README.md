@@ -1,6 +1,6 @@
 # Consolidated Hearth deployment — 2026-10-26
 
-**Deployed and server checks passed. Signed-in browser acceptance is pending.**
+**Deployed. Server and authenticated read-only browser checks passed.**
 The existing instance now runs Control built from
 `90a02b2b2aff4653582205364581f24a030a0628`. Its access address remains
 `https://arnauds-macbook-air.tailef449a.ts.net:8445`.
@@ -51,8 +51,12 @@ Those journeys, the full console suite/build, full Rust suite and broad Clippy
 were not rerun for this deployment. MCP discovery and signed-out HTTP probes
 are not evidence of authenticated live publication or tool execution.
 
-The browser reached the real Hearth/Dex sign-in page. No current user session
-was available, so signed-in live UI acceptance remains pending. The browser
+Normal Dex sign-in subsequently passed using the existing login after explicit
+user authorization. The signed-in overview, running workspace with recent
+metrics and an active admitted account, retained thread history, Changes panel
+and project-specs empty state rendered. [authenticated-ui.json](authenticated-ui.json)
+records this read-only smoke. No model run, guest command, publication/import/undo
+or configuration-reload write was started in this browser check. The browser
 factory builtin bridge remains opt-in, and no prepared browser runtime was
 installed in existing live guests. AKV remains a runnable optional prototype;
 no GPU inference or actual AKV/OptChat performance comparison ran.

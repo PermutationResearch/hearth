@@ -242,7 +242,7 @@
     },
     "guest_processes_preserved": true,
     "live_model_calls": 0,
-    "authenticated_live_api_test": "not run; no current saved user session found",
+    "authenticated_live_api_test": "Authenticated read-only browser smoke passed; overview, running workspace, existing thread, Changes and specs empty state. No authenticated publication/reload write performed.",
     "new_native_journeys": "not rerun; unchanged Host, CLI, console, factory and appliance retain prior qualification"
   },
   "host_check": {
@@ -287,5 +287,9 @@
     "AKV": "prototype remains optional; no GPU inference or actual OptChat performance comparison",
     "browser_factory": "builtin bridge remains opt-in; prepared browser image was not installed in existing live guests"
   },
-  "signed_in_live_browser": "pending; existing address reached real Hearth/Dex sign-in page, no valid saved user session found"
+  "signed_in_live_browser": {
+    "status": "read-only UI smoke passed",
+    "evidence": "authenticated-ui.json",
+    "checked_utc": "2026-10-27T00:53:35.999161+00:00"
+  }
 }
