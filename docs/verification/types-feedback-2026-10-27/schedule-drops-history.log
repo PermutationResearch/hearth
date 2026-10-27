@@ -1,0 +1,44 @@
+   Compiling hearth-optchat v0.1.0 (/private/tmp/hearth-feedback-audit/crates/hearth-optchat)
+warning: unused variable: `index`
+   --> crates/hearth-optchat/src/lib.rs:385:13
+    |
+385 |         let index = self.log.len() as u64;
+    |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_index`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `hearth-optchat` (lib) generated 1 warning (run `cargo fix --lib -p hearth-optchat` to apply 1 suggestion)
+    Finished `test` profile [unoptimized] target(s) in 1.64s
+     Running tests/state_properties.rs (/private/tmp/hearth-feedback-target/debug/deps/state_properties-ee2f494aa96f7a04)
+
+running 1 test
+proptest: Saving this and future failures in tests/proptest-regressions/state_properties.txt
+proptest: If this test was run on a CI system, you may wish to add the following line to your copy of the file. (You may need to create it.)
+cc 593c808807c85e4248c45a0664c7e69191d4beae7ccc22a6e9ab4059b3a08138
+
+thread 'generated_memory_schedules_preserve_history_and_replay' (444081) panicked at crates/hearth-optchat/tests/state_properties.rs:9:1:
+Test failed: assertion failed: `(left == right)` 
+  left: `0`, 
+ right: `1`: step 0: [(0, 0, false)] at crates/hearth-optchat/tests/state_properties.rs:74.
+minimal failing input: operations = [
+    (
+        0,
+        0,
+        false,
+    ),
+]
+	successes: 0
+	local rejects: 0
+	global rejects: 0
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test generated_memory_schedules_preserve_history_and_replay ... FAILED
+
+failures:
+
+failures:
+    generated_memory_schedules_preserve_history_and_replay
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p hearth-optchat --test state_properties`

@@ -1,0 +1,17 @@
+[
+  {
+    "name": "fuzz-without-restore-fix",
+    "exit": 1,
+    "caught": true
+  },
+  {
+    "name": "schedule-drops-history",
+    "exit": 101,
+    "caught": true
+  },
+  {
+    "name": "expect-render-changes",
+    "exit": 101,
+    "caught": true
+  }
+]

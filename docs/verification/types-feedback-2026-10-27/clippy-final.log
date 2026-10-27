@@ -1,0 +1,4 @@
+    Checking hearth-optchat v0.1.0 (/private/tmp/hearth-feedback-audit/crates/hearth-optchat)
+    Checking hearth-host v0.1.0 (/private/tmp/hearth-feedback-audit/crates/hearth-host)
+    Checking hearth-provider-registry v0.1.0 (/private/tmp/hearth-feedback-audit/crates/hearth-provider-registry)
+    Finished `dev` profile [unoptimized] target(s) in 6.54s

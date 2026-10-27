@@ -9,14 +9,41 @@ use crate::{Result, bail};
 /// TAP device and `.2` is the guest. The guest MAC encodes the guest IP as
 /// `06:00:<ip bytes>`, which the guest's `fcnet-setup.sh` turns back into its
 /// address, so no DHCP server is needed.
+/// Only machine slots in `1..=MAX_SLOT` can be constructed or deserialized.
+///
+/// ```compile_fail
+/// use hearth_host::net::Slot;
+/// let reserved = Slot(0);
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct Slot(pub u16);
+#[serde(try_from = "u16", into = "u16")]
+pub struct Slot(u16);
 
 pub const MAX_SLOT: u16 = 16_383;
 const SUBNET_BASE: u32 = u32::from_be_bytes([172, 30, 0, 0]);
 
+impl TryFrom<u16> for Slot {
+    type Error = crate::Error;
+
+    fn try_from(value: u16) -> Result<Self> {
+        if !(1..=MAX_SLOT).contains(&value) {
+            bail!("network slot must be in 1..={MAX_SLOT}, got {value}");
+        }
+        Ok(Self(value))
+    }
+}
+
+impl From<Slot> for u16 {
+    fn from(slot: Slot) -> Self {
+        slot.0
+    }
+}
+
 impl Slot {
+    pub const fn get(self) -> u16 {
+        self.0
+    }
+
     fn base(self) -> u32 {
         SUBNET_BASE + u32::from(self.0) * 4
     }
@@ -44,7 +71,7 @@ impl Slot {
 pub fn allocate(used: impl IntoIterator<Item = Slot>) -> Result<Slot> {
     let used: BTreeSet<u16> = used.into_iter().map(|s| s.0).collect();
     match (1..=MAX_SLOT).find(|n| !used.contains(n)) {
-        Some(n) => Ok(Slot(n)),
+        Some(n) => Slot::try_from(n),
         None => bail!("no free network slots: {MAX_SLOT} machines already exist on this host"),
     }
 }

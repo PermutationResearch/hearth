@@ -1,0 +1,23 @@
+   Compiling hearth-provider-registry v0.1.0 (/private/tmp/hearth-feedback-audit/crates/hearth-provider-registry)
+    Finished `test` profile [unoptimized] target(s) in 17.58s
+     Running tests/policy_invariants.rs (/private/tmp/hearth-feedback-target/debug/deps/policy_invariants-7afbea1f40c19cb4)
+
+running 2 tests
+test valid_policy_serialization_and_unknown_field_rejection_are_preserved ... ok
+test deserialization_enforces_the_same_revision_contract_as_construction ... FAILED
+
+failures:
+
+---- deserialization_enforces_the_same_revision_contract_as_construction stdout ----
+
+thread 'deserialization_enforces_the_same_revision_contract_as_construction' (368782) panicked at crates/hearth-provider-registry/tests/policy_invariants.rs:8:9:
+invalid policy revision "" entered through serde
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    deserialization_enforces_the_same_revision_contract_as_construction
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p hearth-provider-registry --test policy_invariants`

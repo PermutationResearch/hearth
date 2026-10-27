@@ -1,0 +1,23 @@
+{
+  "Cargo.lock": "262da9dbf22f1cfc8d9661e36cbdee9a7a33a8c8fae2d55281a514c440d45285",
+  "crates/hearth-host/src/filesystem/worker.rs": "a3974ef8ae4075b41171873bdde72025461e6f329532e354a4701e8fbdb7234b",
+  "crates/hearth-host/src/jail.rs": "c840c9758a1c76a0a619bda6a6fa1dc6e5f083adc3967f2236f3bf4b76028b95",
+  "crates/hearth-host/src/net.rs": "47290b206761bff933d032e20020909bf280c50adef2284f52d493091fb49469",
+  "crates/hearth-host/tests/net_and_config.rs": "cba2a90da3de03f4e3fb5e89180418413b42a143c6f38fbe7616028a49fb49bd",
+  "crates/hearth-host/tests/network_invariants.rs": "b19c94ab8982f75e7dfc09b26bcd2afcea5ce2c727eacf81dd447d06733bc69c",
+  "crates/hearth-optchat/Cargo.toml": "626c7c54a4c8e64156f5c602d140c55fc708f33347191269e20d5a9d863ebd48",
+  "crates/hearth-optchat/src/lib.rs": "c04bcf81995f2e15c1241cf25647f50f2a93c820b21cc8a1a51873202d99b6cf",
+  "crates/hearth-optchat/tests/fixtures/memory-lifecycle.expect": "0b998a7ce9962a63423eb0e872665241bf12a685a7d998c499a6c9626958b14c",
+  "crates/hearth-optchat/tests/output_expectations.rs": "06e83aad133898d83fd5e0b29f6a2b9f56f97a3685ef991414214428ca6db1ab",
+  "crates/hearth-optchat/tests/restore_boundaries.rs": "5854d05197dd0d4a128b9011cb5fdea2b396402c6433c81e9b5adc4f480d8f52",
+  "crates/hearth-optchat/tests/state_properties.rs": "b35ddf7180eee0a8293d2b657a7d51c180b872e42426ecdee191812b0b899dbb",
+  "crates/hearth-provider-registry/src/lib.rs": "4b440ac7b3abc3b096897e5fcf491a8cf9a7e834ea0f07b19422e71081d95281",
+  "crates/hearth-provider-registry/tests/policy_invariants.rs": "f87c0cbafaeb3d58274c32ac1275afced76edeb7faaaafb0e562935a4cd533e4",
+  "fuzz/Cargo.lock": "a17fab461927318d4766dc0ce0b223b86e2c9d3bc13c94f7fbb8e9550f4c1010",
+  "fuzz/Cargo.toml": "48a5e4f1459b5d49b33e09717cb488dda07b3ea90eef72224fd0cf75d78c09b2",
+  "fuzz/fuzz_targets/optchat_restore.rs": "71f76e83cb657bb1cbaf331f8a94ac353b54345ca262827c704faa5a0a0782a5",
+  "fuzz/seeds/optchat_restore/built-leaf": "b53f007cac4b3455575f8ac772a62e90588a5850d5f769653619870f4571977d",
+  "fuzz/seeds/optchat_restore/overflowing-cache": "e46c73e7f6ea4ec33dd882e4ded106997e3449e304a99e6afaad7245b6f26af8",
+  "fuzz/seeds/optchat_restore/overflowing-view": "b45a1c6b5a3845e0ca2865a329579a6a31d2d59dd459ffff62003bc8390ea449",
+  "fuzz/seeds/optchat_restore/preloaded-cache": "5ae06b497071e2d37b803a80c78530cda13f0cb70febd29560a14e1aebc1e6bb"
+}

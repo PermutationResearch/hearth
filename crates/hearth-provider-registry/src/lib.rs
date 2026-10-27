@@ -233,12 +233,25 @@ impl ProviderDescriptor {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PolicySnapshot {
     revision: String,
     allowed: CapabilitySet,
 }
+impl<'de> Deserialize<'de> for PolicySnapshot {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct StoredPolicy {
+            revision: String,
+            allowed: CapabilitySet,
+        }
+        let stored = StoredPolicy::deserialize(deserializer)?;
+        Self::new(&stored.revision, stored.allowed).map_err(serde::de::Error::custom)
+    }
+}
+
 impl PolicySnapshot {
     pub fn new(revision: &str, allowed: CapabilitySet) -> Result<Self, RegistryError> {
         validate_name(revision)?;

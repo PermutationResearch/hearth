@@ -47,7 +47,7 @@ impl JailConfig {
                 "jailed launch requires reserved --jail-uid-base and --jail-gid-base of at least 65536; no unjailed fallback is allowed"
             );
         }
-        self.identity(Slot(crate::net::MAX_SLOT))?;
+        self.identity(Slot::try_from(crate::net::MAX_SLOT)?)?;
         let parent = Path::new(&self.cgroup_parent);
         if self.cgroup_parent.is_empty()
             || parent.is_absolute()
@@ -68,8 +68,8 @@ impl JailConfig {
     }
 
     pub fn identity(&self, slot: Slot) -> Result<(u32, u32)> {
-        let uid = self.uid_base.checked_add(u32::from(slot.0));
-        let gid = self.gid_base.checked_add(u32::from(slot.0));
+        let uid = self.uid_base.checked_add(u32::from(slot.get()));
+        let gid = self.gid_base.checked_add(u32::from(slot.get()));
         match (uid, gid) {
             (Some(uid), Some(gid))
                 if uid != 0 && gid != 0 && uid != u32::MAX && gid != u32::MAX =>

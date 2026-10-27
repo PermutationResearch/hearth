@@ -1,0 +1,43 @@
+   Compiling rand_core v0.10.1
+   Compiling getrandom v0.4.3
+   Compiling autocfg v1.5.1
+   Compiling num-traits v0.2.19
+   Compiling serde_core v1.0.229
+   Compiling rand v0.10.3
+   Compiling chacha20 v0.10.2
+   Compiling rand_xorshift v0.5.0
+   Compiling core_detect v1.0.0
+   Compiling bitflags v2.13.2
+   Compiling unarray v0.1.4
+   Compiling regex-syntax v0.8.11
+   Compiling proptest v1.12.0
+   Compiling serde_json v1.0.154
+   Compiling hearth-optchat v0.1.0 (/private/tmp/hearth-feedback-audit/crates/hearth-optchat)
+    Finished `test` profile [unoptimized] target(s) in 1m 35s
+     Running tests/restore_boundaries.rs (/private/tmp/hearth-feedback-target/debug/deps/restore_boundaries-f0956c3d5e401f04)
+
+running 2 tests
+test malformed_cached_coordinates_are_rejected_even_when_not_in_the_view ... FAILED
+test persisted_coordinates_outside_the_log_are_rejected_without_arithmetic_panics ... FAILED
+
+failures:
+
+---- malformed_cached_coordinates_are_rejected_even_when_not_in_the_view stdout ----
+
+thread 'malformed_cached_coordinates_are_rejected_even_when_not_in_the_view' (367301) panicked at crates/hearth-optchat/tests/restore_boundaries.rs:29:5:
+overflowing cached coordinates must not enter a restored tree
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- persisted_coordinates_outside_the_log_are_rejected_without_arithmetic_panics stdout ----
+
+thread 'persisted_coordinates_outside_the_log_are_rejected_without_arithmetic_panics' (367302) panicked at crates/hearth-optchat/src/lib.rs:156:9:
+attempt to shift left with overflow
+
+
+failures:
+    malformed_cached_coordinates_are_rejected_even_when_not_in_the_view
+    persisted_coordinates_outside_the_log_are_rejected_without_arithmetic_panics
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p hearth-optchat --test restore_boundaries`

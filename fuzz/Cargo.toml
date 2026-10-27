@@ -12,6 +12,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
+hearth-optchat = { path = "../crates/hearth-optchat" }
 hearth-agent-provider-http = { path = "../crates/agent/provider-http", default-features = false }
 hearth-provider-registry = { path = "../crates/hearth-provider-registry" }
 
@@ -35,6 +36,13 @@ bench = false
 [[bin]]
 name = "provider_binding"
 path = "fuzz_targets/provider_binding.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "optchat_restore"
+path = "fuzz_targets/optchat_restore.rs"
 test = false
 doc = false
 bench = false

@@ -1,0 +1,105 @@
+   Compiling hearth-optchat v0.1.0 (/private/tmp/hearth-feedback-audit/crates/hearth-optchat)
+warning: method `checked_range` is never used
+   --> /private/tmp/hearth-feedback-audit/crates/hearth-optchat/src/lib.rs:169:8
+    |
+153 | impl Part {
+    | --------- method in this implementation
+...
+169 |     fn checked_range(self) -> Option<std::ops::Range<u64>> {
+    |        ^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `hearth-optchat` (lib) generated 1 warning
+   Compiling hearth-optchat-fuzz-proof v0.0.0 (/private/tmp/hearth-feedback-fuzz)
+    Finished `dev` profile [unoptimized] target(s) in 2.82s
+warning: method `checked_range` is never used
+   --> /private/tmp/hearth-feedback-audit/crates/hearth-optchat/src/lib.rs:169:8
+    |
+153 | impl Part {
+    | --------- method in this implementation
+...
+169 |     fn checked_range(self) -> Option<std::ops::Range<u64>> {
+    |        ^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `hearth-optchat` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized] target(s) in 0.11s
+     Running `/private/tmp/hearth-feedback-fuzz-target/aarch64-apple-darwin/debug/optchat_restore -artifact_prefix=/private/tmp/hearth-feedback-fuzz/artifacts/optchat_restore/ -runs=0 -seed=271026 /private/tmp/hearth-feedback-audit/fuzz/seeds/optchat_restore`
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 271026
+INFO: Loaded 1 modules   (8658 inline 8-bit counters): 8658 [0x102c205c0, 0x102c22792), 
+INFO: Loaded 1 PC tables (8658 PCs): 8658 [0x102c22798,0x102c444b8), 
+INFO:        4 files found in /private/tmp/hearth-feedback-audit/fuzz/seeds/optchat_restore
+INFO: -max_len is not provided; libFuzzer will not generate inputs larger than 4096 bytes
+INFO: seed corpus: files: 4 min: 14b max: 27b total: 69b rss: 35Mb
+
+thread '<unnamed>' (443785) panicked at /private/tmp/hearth-feedback-audit/crates/hearth-optchat/src/lib.rs:156:9:
+attempt to shift left with overflow
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+==34916== ERROR: libFuzzer: deadly signal
+    #0 0x0001036c3654 in __sanitizer_print_stack_trace+0x28 (librustc-nightly_rt.asan.dylib:arm64+0x87654)
+    #1 0x000102ab091c in fuzzer::PrintStackTrace()+0x54 (optchat_restore:arm64+0x10004091c)
+    #2 0x000102a8716c in fuzzer::Fuzzer::CrashCallback()+0x70 (optchat_restore:arm64+0x10001716c)
+    #3 0x000102a870f0 in fuzzer::Fuzzer::StaticCrashSignalCallback()+0x44 (optchat_restore:arm64+0x1000170f0)
+    #4 0x000102aed6f0 in fuzzer::CrashHandler(int, __siginfo*, void*)+0x18 (optchat_restore:arm64+0x10007d6f0)
+    #5 0x000187e27740 in _sigtramp+0x34 (libsystem_platform.dylib:arm64e+0x3740)
+    #6 0x000187e1d8d4 in pthread_kill+0x124 (libsystem_pthread.dylib:arm64e+0x68d4)
+    #7 0x000187d24640 in abort+0x90 (libsystem_c.dylib:arm64e+0x78640)
+    #8 0x000102bc8e2c in _RNvNtNtNtCsljl1QUoZrG5_3std3sys3pal4unix14abort_internal+0x8 (optchat_restore:arm64+0x100158e2c)
+    #9 0x000102bc8b9c in _RNvNtCsljl1QUoZrG5_3std7process5abort+0x8 (optchat_restore:arm64+0x100158b9c)
+    #10 0x000102a8393c in _RNCNvCs4SEKolN5XuG_13libfuzzer_sys10initialize0B3_+0x10 (optchat_restore:arm64+0x10001393c)
+    #11 0x000102bab09c in _RNvNtCsljl1QUoZrG5_3std9panicking15panic_with_hook+0x26c (optchat_restore:arm64+0x10013b09c)
+    #12 0x000102b9d6e4 in _RNCNvNtCsljl1QUoZrG5_3std9panicking13panic_handler0B5_+0x6c (optchat_restore:arm64+0x10012d6e4)
+    #13 0x000102b972c4 in _RINvNtNtCsljl1QUoZrG5_3std3sys9backtrace26___rust_end_short_backtraceNCNvNtB6_9panicking13panic_handler0zEB6_+0x8 (optchat_restore:arm64+0x1001272c4)
+    #14 0x000102b9dca4 in _RNvCs8aJMRMS55t5_7___rustc17rust_begin_unwind+0x1c (optchat_restore:arm64+0x10012dca4)
+    #15 0x000102bc9754 in _RNvNtCscvG2r6UHBFp_4core9panicking9panic_fmt+0x24 (optchat_restore:arm64+0x100159754)
+    #16 0x000102bc9968 in _RNvNtNtCscvG2r6UHBFp_4core9panicking11panic_const24panic_const_shl_overflow+0x18 (optchat_restore:arm64+0x100159968)
+    #17 0x000102b3ec08 in _RNvMs1_Cs7fXmdL3AJHG_14hearth_optchatNtB5_4Part5start+0x8c (optchat_restore:arm64+0x1000cec08)
+    #18 0x000102b4a0fc in _RNvMs5_Cs7fXmdL3AJHG_14hearth_optchatNtB5_4Tree7restore+0x4c0 (optchat_restore:arm64+0x1000da0fc)
+    #19 0x000102a77990 in _RNvNvCsd9JeVfN64x4_15optchat_restore1__19___libfuzzer_sys_run+0xaec (optchat_restore:arm64+0x100007990)
+    #20 0x000102a80ee8 in rust_fuzzer_test_input+0x2e0 (optchat_restore:arm64+0x100010ee8)
+    #21 0x000102a83a64 in _RNCNvCs4SEKolN5XuG_13libfuzzer_sys15test_input_wrap0B3_+0x124 (optchat_restore:arm64+0x100013a64)
+    #22 0x000102a82fc0 in _RINvNvNtCsljl1QUoZrG5_3std9panicking12catch_unwind7do_callNCNvCs4SEKolN5XuG_13libfuzzer_sys15test_input_wrap0lEBY_+0xd8 (optchat_restore:arm64+0x100012fc0)
+    #23 0x000102a85cd4 in __rust_try+0x34 (optchat_restore:arm64+0x100015cd4)
+    #24 0x000102a82964 in _RINvNtCsljl1QUoZrG5_3std5panic12catch_unwindNCNvCs4SEKolN5XuG_13libfuzzer_sys15test_input_wrap0lEBK_+0x1c4 (optchat_restore:arm64+0x100012964)
+    #25 0x000102a814f4 in LLVMFuzzerTestOneInput+0x1f8 (optchat_restore:arm64+0x1000114f4)
+    #26 0x000102a88e7c in fuzzer::Fuzzer::ExecuteCallback(unsigned char const*, unsigned long)+0x1b8 (optchat_restore:arm64+0x100018e7c)
+    #27 0x000102a8858c in fuzzer::Fuzzer::RunOne(unsigned char const*, unsigned long, bool, fuzzer::InputInfo*, bool, bool*)+0xa0 (optchat_restore:arm64+0x10001858c)
+    #28 0x000102a8b3c8 in fuzzer::Fuzzer::ReadAndExecuteSeedCorpora(std::__1::vector<fuzzer::SizedFile, std::__1::allocator<fuzzer::SizedFile>>&)+0x494 (optchat_restore:arm64+0x10001b3c8)
+    #29 0x000102a8ba78 in fuzzer::Fuzzer::Loop(std::__1::vector<fuzzer::SizedFile, std::__1::allocator<fuzzer::SizedFile>>&)+0x84 (optchat_restore:arm64+0x10001ba78)
+    #30 0x000102ae54ac in fuzzer::FuzzerDriver(int*, char***, int (*)(unsigned char const*, unsigned long))+0x188c (optchat_restore:arm64+0x1000754ac)
+    #31 0x000102aff608 in main+0x30 (optchat_restore:arm64+0x10008f608)
+    #32 0x000187a5fdfc in start+0x1b4c (dyld:arm64e+0x1fdfc)
+
+NOTE: libFuzzer has rudimentary signal handlers.
+      Combine libFuzzer with AddressSanitizer or similar for better crash reports.
+SUMMARY: libFuzzer: deadly signal
+MS: 0 ; base unit: 0000000000000000000000000000000000000000
+0x1,0x0,0x40,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,
+\001\000@\000\000\000\000\000\000\000\000\000\000\000
+artifact_prefix='/private/tmp/hearth-feedback-fuzz/artifacts/optchat_restore/'; Test unit written to /private/tmp/hearth-feedback-fuzz/artifacts/optchat_restore/crash-6d666ecc106571cdfaca3e28ece03e4ff34c1902
+Base64: AQBAAAAAAAAAAAAAAAA=
+
+────────────────────────────────────────────────────────────────────────────────
+
+Failing input:
+
+	/private/tmp/hearth-feedback-fuzz/artifacts/optchat_restore/crash-6d666ecc106571cdfaca3e28ece03e4ff34c1902
+
+Output of `std::fmt::Debug`:
+
+	[1, 0, 64, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+Reproduce with:
+
+	cargo fuzz run --fuzz-dir /private/tmp/hearth-feedback-fuzz -D --target-dir=/private/tmp/hearth-feedback-fuzz-target optchat_restore /private/tmp/hearth-feedback-fuzz/artifacts/optchat_restore/crash-6d666ecc106571cdfaca3e28ece03e4ff34c1902
+
+Minimize test case with:
+
+	cargo fuzz tmin --fuzz-dir /private/tmp/hearth-feedback-fuzz -D --target-dir=/private/tmp/hearth-feedback-fuzz-target optchat_restore /private/tmp/hearth-feedback-fuzz/artifacts/optchat_restore/crash-6d666ecc106571cdfaca3e28ece03e4ff34c1902
+
+────────────────────────────────────────────────────────────────────────────────
+
+Error: Fuzz target exited with exit status: 77

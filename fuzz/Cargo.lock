@@ -227,9 +227,14 @@ name = "hearth-fuzz"
 version = "0.0.0"
 dependencies = [
  "hearth-agent-provider-http",
+ "hearth-optchat",
  "hearth-provider-registry",
  "libfuzzer-sys",
 ]
+
+[[package]]
+name = "hearth-optchat"
+version = "0.1.0"
 
 [[package]]
 name = "hearth-provider-registry"

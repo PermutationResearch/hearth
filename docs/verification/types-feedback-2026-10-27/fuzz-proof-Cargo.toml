@@ -1,0 +1,16 @@
+[package]
+name = "hearth-optchat-fuzz-proof"
+version = "0.0.0"
+edition = "2021"
+[package.metadata]
+cargo-fuzz = true
+[dependencies]
+libfuzzer-sys = "0.4"
+hearth-optchat = { path = "/private/tmp/hearth-feedback-audit/crates/hearth-optchat" }
+[workspace]
+[[bin]]
+name = "optchat_restore"
+path = "/private/tmp/hearth-feedback-audit/fuzz/fuzz_targets/optchat_restore.rs"
+test = false
+doc = false
+bench = false

@@ -201,7 +201,7 @@ mod tests {
                 vcpus: 2,
                 mem_mib: 512,
                 disk_gib: 4,
-                slot: Slot(1),
+                slot: Slot::try_from(1).expect("slot one is a valid fixture address"),
                 power: Power::Stopped { last_stop: None },
                 cloned_from: None,
                 created_at_unix: 0,

@@ -1,0 +1,18 @@
+
+running 1 test
+test persisted_slots_reject_reserved_and_out_of_subnet_values ... FAILED
+
+failures:
+
+---- persisted_slots_reject_reserved_and_out_of_subnet_values stdout ----
+
+thread 'persisted_slots_reject_reserved_and_out_of_subnet_values' (373283) panicked at crates/hearth-host/tests/network_invariants.rs:7:9:
+invalid persisted network slot 0 was accepted
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    persisted_slots_reject_reserved_and_out_of_subnet_values
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

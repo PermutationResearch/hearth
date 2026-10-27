@@ -7,20 +7,26 @@ use hearth_host::net::{MAX_SLOT, Slot, allocate};
 
 #[test]
 fn slot_addresses_match_the_guest_mac_convention() {
-    let slot = Slot(1);
+    let slot = Slot::try_from(1).unwrap();
     assert_eq!(slot.host_ip(), Ipv4Addr::new(172, 30, 0, 5));
     assert_eq!(slot.guest_ip(), Ipv4Addr::new(172, 30, 0, 6));
     // fcnet-setup.sh in the guest reads the IP back out of the last 4 bytes.
     assert_eq!(slot.mac(), "06:00:ac:1e:00:06");
     assert_eq!(slot.tap(), "hth1");
-    assert_eq!(Slot(MAX_SLOT).guest_ip(), Ipv4Addr::new(172, 30, 255, 254));
+    assert_eq!(
+        Slot::try_from(MAX_SLOT).unwrap().guest_ip(),
+        Ipv4Addr::new(172, 30, 255, 254)
+    );
 }
 
 #[test]
 fn allocation_takes_the_lowest_free_slot_and_never_zero() {
-    assert_eq!(allocate([]).unwrap(), Slot(1));
-    assert_eq!(allocate([Slot(1), Slot(3)]).unwrap(), Slot(2));
-    let full: Vec<Slot> = (1..=MAX_SLOT).map(Slot).collect();
+    assert_eq!(allocate([]).unwrap(), Slot::try_from(1).unwrap());
+    assert_eq!(
+        allocate([Slot::try_from(1).unwrap(), Slot::try_from(3).unwrap()]).unwrap(),
+        Slot::try_from(2).unwrap()
+    );
+    let full: Vec<Slot> = (1..=MAX_SLOT).map(|n| Slot::try_from(n).unwrap()).collect();
     assert!(allocate(full).is_err());
 }
 
@@ -32,7 +38,7 @@ fn vm_config_wires_disk_network_and_size() {
         vcpus: 4,
         mem_mib: 2048,
         disk_gib: 8,
-        slot: Slot(7),
+        slot: Slot::try_from(7).unwrap(),
         power: Power::Stopped { last_stop: None },
         cloned_from: None,
         created_at_unix: 0,
@@ -53,7 +59,10 @@ fn vm_config_wires_disk_network_and_size() {
     assert_eq!(cfg["drives"][0]["is_root_device"], true);
     assert_eq!(cfg["drives"][0]["is_read_only"], false);
     assert_eq!(cfg["network-interfaces"][0]["host_dev_name"], "hth7");
-    assert_eq!(cfg["network-interfaces"][0]["guest_mac"], Slot(7).mac());
+    assert_eq!(
+        cfg["network-interfaces"][0]["guest_mac"],
+        Slot::try_from(7).unwrap().mac()
+    );
     assert_eq!(cfg["boot-source"]["kernel_image_path"], "/k/vmlinux");
     // A vsock device for the host's channel into the guest.
     assert_eq!(cfg["vsock"]["guest_cid"], 3);

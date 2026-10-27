@@ -1,0 +1,444 @@
+   Compiling hearth-host v0.1.0 (/private/tmp/hearth-feedback-audit/crates/hearth-host)
+   Compiling hearth-provider-registry v0.1.0 (/private/tmp/hearth-feedback-audit/crates/hearth-provider-registry)
+   Compiling hearth-optchat v0.1.0 (/private/tmp/hearth-feedback-audit/crates/hearth-optchat)
+    Finished `test` profile [unoptimized] target(s) in 2m 07s
+     Running unittests src/lib.rs (/private/tmp/hearth-feedback-target/debug/deps/hearth_host-fa8c1f013d34f2f7)
+
+running 12 tests
+test sys::filesystem::tests::device_allow_names_devices_by_their_dev_paths ... ok
+test sys::filesystem::tests::missing_runtime_or_backend_refuses_without_a_host_parser_fallback ... ok
+test sys::filesystem::tests::rejects_systemd_path_specifiers_and_delimiters ... ok
+test sys::filesystem::tests::retained_output_descriptor_allows_bounded_reader_cancellation ... ok
+test filesystem::worker::tests::invalid_identity_is_rejected_before_any_guest_files_change ... ok
+test sys::filesystem::tests::external_commands_receive_only_fixed_environment ... ok
+test sys::filesystem::tests::enforces_output_bound_without_retaining_unbounded_bytes ... ok
+test sys::filesystem::tests::captures_output_and_reaps_owned_process ... ok
+test sys::filesystem::tests::enforces_wall_deadline_on_owned_process ... ok
+test filesystem::worker::tests::identity_replaces_guest_symlink_directories_without_following_them ... ok
+test filesystem::worker::tests::personalization_writes_supplied_identity_and_removes_inherited_access ... ok
+test filesystem::worker::tests::accounts_reconcile_and_revoke_without_changing_existing_home_content ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+     Running unittests src/bin/hearth-fs-worker.rs (/private/tmp/hearth-feedback-target/debug/deps/hearth_fs_worker-1787010272fbe5d3)
+
+running 5 tests
+test tests::failure_envelope_does_not_include_rejected_request_data ... ok
+test tests::oversized_reply_emits_bounded_failure_and_failure_status ... ok
+test tests::bounded_strict_request_accepts_the_versioned_protocol ... ok
+test tests::request_rejects_oversized_or_nonregular_input ... ok
+test tests::request_rejects_wrong_version_token_action_and_unknown_fields ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/main.rs (/private/tmp/hearth-feedback-target/debug/deps/hearth_host-ed3e1014870038ba)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/accounts.rs (/private/tmp/hearth-feedback-target/debug/deps/accounts-5ee09298e7bfb446)
+
+running 27 tests
+test account_receipts_require_the_policy_and_exact_active_roster ... ok
+test a_failed_write_leaves_the_old_file_in_place ... ok
+test a_failed_root_key_rewrite_cannot_emit_a_policy_receipt ... ok
+test a_nixos_disk_that_never_booted_gets_its_account_files ... ok
+test a_user_or_group_hearth_did_not_make_is_refused_not_overwritten ... ok
+test guest_account_files_with_too_many_rows_are_refused ... ok
+test applying_the_same_list_twice_changes_nothing ... ok
+test guest_managed_names_cannot_escape_the_disk ... ok
+test dispatcher_is_atomically_owned_and_never_follows_guest_links ... ok
+test bad_names_and_uids_are_refused_before_anything_is_written ... ok
+test certificate_access_without_root_principals_trusts_the_ca_only ... ok
+test every_start_limits_key_logins_to_roots_own_file ... ok
+test a_refused_account_list_never_boots_the_vm ... ok
+test a_start_without_accounts_leaves_the_disk_alone ... ok
+test oversized_guest_account_files_are_refused_before_writes ... ok
+test legacy_sudo_fields_are_rejected_before_host_work ... ok
+test links_in_the_guest_are_never_followed ... ok
+test nixos_accounts_use_the_managed_dispatcher ... ok
+test a_start_writes_accounts_before_the_vm_boots ... ok
+test managed_accounts_have_no_inherited_group_membership_or_administration ... ok
+test operator_key_is_rewritten_to_only_the_pinned_poweroff_helper ... ok
+test writes_unprivileged_accounts_homes_and_principals ... ok
+test legacy_schema_is_never_published_without_durable_account_quarantine ... ok
+test someone_who_lost_access_is_locked_and_keeps_their_home ... ok
+test every_account_apply_scrubs_legacy_sudo_grants_without_following_links ... ok
+test the_rpc_start_takes_accounts_and_reports_them ... ok
+test legacy_root_principal_records_migrate_without_losing_identity_or_blocking_stop ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.56s
+
+     Running tests/accounts_recovery.rs (/private/tmp/hearth-feedback-target/debug/deps/accounts_recovery-b4bc8d443f3ff71d)
+
+running 9 tests
+test established_homes_keep_their_owner_mode_and_contents ... ok
+test a_failed_home_preparation_publishes_nothing_and_retries_ownership ... ok
+test an_interrupted_staging_directory_is_not_adopted_or_recursively_removed ... ok
+test marker_creation_failure_prevents_account_mutation ... ok
+test a_helper_completion_failure_retains_the_marker_even_after_successful_apply ... ok
+test a_dangling_marker_is_not_treated_as_absent_or_followed_during_repair ... ok
+test an_interrupted_account_update_retains_the_marker_until_repaired ... ok
+test a_wrong_policy_receipt_never_clears_recovery_or_boots ... ok
+test partial_account_updates_block_direct_start_and_clone_until_explicit_repair ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.05s
+
+     Running tests/cert_and_rpc.rs (/private/tmp/hearth-feedback-target/debug/deps/cert_and_rpc-341906e07d820ce2)
+
+running 10 tests
+test root_certificate_grants_are_rejected_as_unknown_fields ... ok
+test info_reports_cpus_memory_and_pool_size_for_placement ... ok
+test rpc_reports_errors_instead_of_failing ... ok
+test malformed_cert_access_is_refused_before_touching_the_host ... ok
+test rpc_create_then_show_returns_address_and_host_key ... ok
+test removing_cert_files_never_follows_a_symlinked_directory_out_of_the_disk ... ok
+test create_with_cert_access_writes_ca_without_root_principals ... ok
+test rpc_stop_reports_the_outcome ... ok
+test clone_with_ca_never_inherits_root_or_user_principals ... ok
+test clone_without_cert_access_drops_the_sources_principals ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.66s
+
+     Running tests/create_failure.rs (/private/tmp/hearth-feedback-target/debug/deps/create_failure-5cc39a157303f659)
+
+running 13 tests
+test helper_validation_failure_prevents_any_new_dataset_or_state ... ok
+test clone_failure_does_not_destroy_a_target_it_did_not_create ... ok
+test create_refuses_unowned_state_directory_without_removing_it ... ok
+test persistently_busy_rollback_stops_and_reports_the_remaining_dataset ... ok
+test identity_helper_failure_retains_the_dataset_and_owned_state ... ok
+test rollback_failure_reports_the_orphan_and_original_error ... ok
+test machine_clone_does_not_destroy_a_colliding_target_dataset ... ok
+test identity_helper_completion_failure_requires_reboot_before_cleanup ... ok
+test create_with_growth_waits_for_the_cloned_device ... ok
+test device_timeout_rolls_back_without_committing_a_machine ... ok
+test uncertain_helper_teardown_preserves_the_guest_files_and_source_image ... ok
+test failed_create_retries_busy_rollback_and_can_reuse_the_name ... ok
+test stopped_resize_waits_for_the_device_before_isolated_growth ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.27s
+
+     Running tests/filesystem_isolation.rs (/private/tmp/hearth-feedback-target/debug/deps/filesystem_isolation-f0ae53f0db00456b)
+
+running 3 tests
+test import_never_unpacks_guest_files_on_the_host ... ok
+test identity_never_mounts_a_guest_filesystem_on_the_host ... ok
+test growth_never_runs_host_filesystem_parsers ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.81s
+
+     Running tests/filesystem_recovery.rs (/private/tmp/hearth-feedback-target/debug/deps/filesystem_recovery-c851e5c31954ce1a)
+
+running 2 tests
+test unconfigured_real_backend_fails_closed_even_with_unsafe_vmm_mode ... ok
+test uncertain_helper_blocks_every_disk_writer_and_retains_evidence_after_reboot ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.94s
+
+     Running tests/jailed_launch.rs (/private/tmp/hearth-feedback-target/debug/deps/jailed_launch-b8c9ab367831e089)
+
+running 13 tests
+test jail_configuration_rejects_root_ranges_traversal_overflow_and_unbounded_limits ... ok
+test production_jailer_discards_guest_serial_output_and_exposes_joinable_completion ... ok
+test default_launch_requires_explicit_reserved_jailer_identities ... ok
+test invalid_jailer_environment_never_falls_back_to_unjailed_launch ... ok
+test a_jailed_machine_has_its_vsock_socket_inside_its_jail_root ... ok
+test descendants_or_mount_uncertainty_prevent_recursive_jail_cleanup ... ok
+test jailed_launch_stages_only_local_resources_and_drops_to_its_slot_identity ... ok
+test rpc_can_reconcile_a_quiescent_interrupted_launch_after_reboot ... ok
+test unknown_existing_jail_is_preserved_instead_of_adopted_or_removed ... ok
+test failed_jailed_exec_has_no_direct_fallback_and_cleans_owned_staging ... ok
+test staging_failure_is_retryable_without_any_unjailed_execution ... ok
+test launch_reconcile_refuses_mount_cgroup_network_and_duplicate_writer_uncertainty ... ok
+test interrupted_launch_reconciles_only_after_every_writer_is_quiescent ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.18s
+
+     Running tests/lifecycle.rs (/private/tmp/hearth-feedback-target/debug/deps/lifecycle-e69a9132b09c222a)
+
+running 17 tests
+test ext4_image_larger_than_the_volume_is_refused ... ok
+test ext4_import_copies_sparsely_and_grows_to_the_image_size ... ok
+test duplicate_machine_name_is_refused ... ok
+test disk_shrink_is_refused_and_growth_resizes_the_filesystem ... ok
+test clone_of_a_running_machine_is_refused ... ok
+test names_follow_dns_label_rules ... ok
+test deleting_a_running_machine_is_refused ... ok
+test identity_disk_updates_complete_in_the_isolated_helper ... ok
+test a_vanished_vmm_is_reconciled_as_crashed ... ok
+test deleting_waits_out_a_disk_briefly_held_by_a_replication_send ... ok
+test failed_boot_kills_the_vmm_and_reports_stopped ... ok
+test deleting_a_clone_source_promotes_its_clones_first ... ok
+test clone_gets_its_own_identity_and_address ... ok
+test identity_writes_never_follow_symlinks_out_of_the_guest_disk ... ok
+test resize_is_refused_while_running ... ok
+test stop_kills_a_guest_that_ignores_poweroff ... ok
+test machines_get_distinct_addresses_that_survive_stop_and_start ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.95s
+
+     Running tests/lifecycle_recovery.rs (/private/tmp/hearth-feedback-target/debug/deps/lifecycle_recovery-092d600ffe6efad7)
+
+running 9 tests
+test authenticated_command_cannot_outlive_its_overall_deadline ... ok
+test incomplete_launch_without_observed_pid_does_not_authorize_disk_access ... ok
+test clone_refuses_and_preserves_an_unrecorded_target_state_directory ... ok
+test multiple_unrecorded_vmm_writers_require_explicit_reconciliation ... ok
+test leftover_host_mount_blocks_boot_resize_clone_and_delete ... ok
+test unrecorded_vmm_is_adopted_before_another_writer_can_start ... ok
+test interrupted_growth_never_shrinks_the_actual_volume_from_stale_metadata ... ok
+test failed_running_record_save_does_not_leave_an_unrecorded_live_writer ... ok
+test interrupted_filesystem_growth_blocks_boot_until_repaired_at_actual_size ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.49s
+
+     Running tests/materialize.rs (/private/tmp/hearth-feedback-target/debug/deps/materialize-2fe897bf82ce3e42)
+
+running 12 tests
+test an_uncertain_helper_keeps_the_import_until_reboot_and_reconciliation ... ok
+test a_failed_import_leaves_a_dataset_it_did_not_make ... ok
+test a_path_import_that_fails_after_its_volume_removes_what_it_made ... ok
+test asking_again_returns_the_same_receipt_and_imports_nothing ... ok
+test recovery_by_token_finishes_or_rolls_back_a_path_import ... ok
+test a_staged_artifact_becomes_an_image_with_its_receipt ... ok
+test unstage_removes_a_staged_artifact_but_not_one_being_imported ... ok
+test staging_takes_only_a_strict_manifest_and_regular_files_inside_the_artifact ... ok
+test the_staged_copy_is_the_hosts_own ... ok
+test a_materialized_image_is_used_only_by_naming_its_artifact ... ok
+test a_staged_artifact_is_checked_before_anything_is_created ... ok
+test an_interrupted_import_is_finished_or_rolled_back ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.35s
+
+     Running tests/net_and_config.rs (/private/tmp/hearth-feedback-target/debug/deps/net_and_config-4f1f0e0fd3a5e806)
+
+running 3 tests
+test slot_addresses_match_the_guest_mac_convention ... ok
+test vm_config_wires_disk_network_and_size ... ok
+test allocation_takes_the_lowest_free_slot_and_never_zero ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/network_invariants.rs (/private/tmp/hearth-feedback-target/debug/deps/network_invariants-3316df07038ea802)
+
+running 2 tests
+test persisted_slots_reject_reserved_and_out_of_subnet_values ... ok
+test every_raw_slot_obeys_the_range_and_wire_contract ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/network_isolation.rs (/private/tmp/hearth-feedback-target/debug/deps/network_isolation-a80d17aa2138cd10)
+
+running 6 tests
+test unavailable_filter_inventory_prevents_launch ... ok
+test emitted_policy_limits_guest_input_to_ipv4_replies_and_denies_all_forwarding ... ok
+test failed_owned_filter_deletion_reports_uncertainty_and_can_recover ... ok
+test refused_filter_installation_never_starts_an_unprotected_guest ... ok
+test failed_tap_deletion_retains_isolation_and_cleanup_is_retryable ... ok
+test stopping_one_machine_preserves_the_other_machines_filter_and_liveness ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.64s
+
+     Running tests/resource_presence.rs (/private/tmp/hearth-feedback-target/debug/deps/resource_presence-4c98bdfe7a9de6f4)
+
+running 6 tests
+test zfs_inventory_failure_cannot_report_absence ... ok
+test invalid_native_name_is_rejected_before_inspection ... ok
+test successful_pool_inventory_proves_exact_resource_absence ... ok
+test any_state_object_including_dangling_symlink_is_present ... ok
+test failed_rollback_dataset_remains_present_without_a_machine_record ... ok
+test unrecorded_state_directory_is_present_without_recovery ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+
+     Running tests/sshd_dropin.rs (/private/tmp/hearth-feedback-target/debug/deps/sshd_dropin-ed00e933b0c033a3)
+
+running 1 test
+test a_real_sshd_reads_the_guest_drop_in ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.43s
+
+     Running tests/stop_deadline.rs (/private/tmp/hearth-feedback-target/debug/deps/stop_deadline-c9f1ffee42fd3606)
+
+running 1 test
+test stop_deadline_includes_the_authenticated_guest_command ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.40s
+
+     Running tests/usage.rs (/private/tmp/hearth-feedback-target/debug/deps/usage-5793e575b3dc680d)
+
+running 6 tests
+test zfs_space_lines_that_do_not_parse_are_skipped ... ok
+test proc_stat_is_read_after_the_command_name_whatever_it_holds ... ok
+test the_rpc_reports_usage_and_refuses_unknown_fields ... ok
+test a_host_without_machines_reports_none_and_asks_zfs_nothing ... ok
+test a_process_that_cannot_be_read_gives_no_figures_rather_than_zeros ... ok
+test a_running_machine_reports_its_vmm_and_every_machine_its_disk ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.44s
+
+     Running tests/vsock.rs (/private/tmp/hearth-feedback-target/debug/deps/vsock-0ae5f430835e9226)
+
+running 7 tests
+test the_control_plane_may_ask_only_for_ssh_into_a_named_machine ... ok
+test a_connection_reaches_the_guest_port_and_carries_bytes_both_ways ... ok
+test only_a_missing_or_refusing_socket_suggests_the_machine_is_stopped ... ok
+test nobody_listening_is_an_error_not_a_hang ... ok
+test a_socket_path_too_long_for_an_address_is_reached_through_its_directory ... FAILED
+test a_running_machine_is_reached_through_its_own_socket ... ok
+test a_jailed_machine_with_the_longest_name_is_reached_through_its_jail_root ... FAILED
+
+failures:
+
+---- a_socket_path_too_long_for_an_address_is_reached_through_its_directory stdout ----
+
+thread 'a_socket_path_too_long_for_an_address_is_reached_through_its_directory' (392786) panicked at crates/hearth-host/tests/vsock.rs:26:47:
+called `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- a_jailed_machine_with_the_longest_name_is_reached_through_its_jail_root stdout ----
+
+thread 'a_jailed_machine_with_the_longest_name_is_reached_through_its_jail_root' (392784) panicked at crates/hearth-host/tests/vsock.rs:26:47:
+called `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+
+
+failures:
+    a_jailed_machine_with_the_longest_name_is_reached_through_its_jail_root
+    a_socket_path_too_long_for_an_address_is_reached_through_its_directory
+
+test result: FAILED. 5 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.39s
+
+error: test failed, to rerun pass `-p hearth-host --test vsock`
+     Running unittests src/lib.rs (/private/tmp/hearth-feedback-target/debug/deps/hearth_optchat-e2d07a68a74d3974)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/conformance.rs (/private/tmp/hearth-feedback-target/debug/deps/conformance-c281b62cd20defb0)
+
+running 3 tests
+test the_fixture_is_the_reference_copy ... ok
+test ranking_matches_the_reference_fixture ... ok
+test the_view_replays_the_reference_scenario ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/output_expectations.rs (/private/tmp/hearth-feedback-target/debug/deps/output_expectations-e7aee7213343166b)
+
+running 1 test
+test rendered_memory_and_zoom_match_the_reviewed_fixture ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/persisted_view.rs (/private/tmp/hearth-feedback-target/debug/deps/persisted_view-ecdf74cdad7f80bc)
+
+running 4 tests
+test a_smaller_budget_tightens_a_stored_batch_without_refolding_on_restore ... ok
+test a_stored_view_that_does_not_fit_the_log_is_refused ... ok
+test a_restored_thread_carries_on_as_the_live_one_does ... ok
+test a_restored_thread_has_exactly_the_stored_view ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.12s
+
+     Running tests/prefix.rs (/private/tmp/hearth-feedback-target/debug/deps/prefix-1f550d7b3fef9e7f)
+
+running 2 tests
+test between_batches_the_next_view_keeps_every_whole_block_of_the_last ... ok
+test between_batches_each_view_extends_the_last_one_byte_for_byte ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.11s
+
+     Running tests/restore_boundaries.rs (/private/tmp/hearth-feedback-target/debug/deps/restore_boundaries-8d2eb14ae2a47e07)
+
+running 2 tests
+test malformed_cached_coordinates_are_rejected_even_when_not_in_the_view ... ok
+test persisted_coordinates_outside_the_log_are_rejected_without_arithmetic_panics ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/state_properties.rs (/private/tmp/hearth-feedback-target/debug/deps/state_properties-c9240b07ffe3aeed)
+
+running 2 tests
+test persisted_coordinates_are_checked_before_arithmetic ... ok
+test generated_memory_schedules_preserve_history_and_replay ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
+
+     Running tests/tree.rs (/private/tmp/hearth-feedback-target/debug/deps/tree-45037beee2cf19d7)
+
+running 12 tests
+test a_skipped_leaf_holds_back_the_leaves_after_it ... ok
+test a_merged_node_carries_the_oldest_time_under_it ... ok
+test a_node_that_keeps_failing_becomes_a_fixed_cut ... ok
+test a_reply_is_cut_to_the_node_size_and_an_empty_one_falls_back ... ok
+test a_view_with_an_unsummarized_line_is_not_rendered ... ok
+test an_exact_tie_goes_to_the_oldest_pair ... ok
+test helpers_keep_utf8_whole_and_the_scale_line_is_one_node ... ok
+test leaves_are_built_in_order_with_the_view_before_them_as_context ... ok
+test short_messages_and_pairs_that_fit_need_no_compressor ... ok
+test tool_messages_are_their_own_kind ... ok
+test zoom_opens_a_line_into_its_halves_and_down_to_the_message ... ok
+test the_view_tiles_the_whole_log_and_stays_in_budget ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running unittests src/lib.rs (/private/tmp/hearth-feedback-target/debug/deps/hearth_provider_registry-2983ebec3bde10b1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/native_installations.rs (/private/tmp/hearth-feedback-target/debug/deps/native_installations-adae0d8e0e13292c)
+
+running 3 tests
+test native_installation_rejects_ambiguous_or_unqualified_operator_inputs ... ok
+test explicit_installation_keeps_builtin_default_and_other_provider_disabled ... ok
+test native_binding_pins_bundle_identity_and_cannot_claim_unqualified_resume_or_platform ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/policy_invariants.rs (/private/tmp/hearth-feedback-target/debug/deps/policy_invariants-1f3234664f65ccf4)
+
+running 2 tests
+test deserialization_enforces_the_same_revision_contract_as_construction ... ok
+test valid_policy_serialization_and_unknown_field_rejection_are_preserved ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/selection.rs (/private/tmp/hearth-feedback-target/debug/deps/selection-e9df93c0340867cd)
+
+running 7 tests
+test unknown_and_unauthorized_selection_are_rejected ... ok
+test native_candidates_remain_disabled_even_when_authorized ... ok
+test malformed_policy_is_rejected_and_discovery_is_closed ... ok
+test negotiated_policy_intersection_and_platform_route_guards ... ok
+test policy_changes_change_binding_and_tampering_is_rejected ... ok
+test absent_selection_preserves_builtin_and_pins_a_stable_binding ... ok
+test alternate_fixture_api_preserves_production_and_original_fixture_bindings ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests hearth_host
+
+running 1 test
+test crates/hearth-host/src/net.rs - net::Slot (line 14) - compile fail ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.41s
+
+   Doc-tests hearth_optchat
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hearth_provider_registry
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: 1 target failed:
+    `-p hearth-host --test vsock`

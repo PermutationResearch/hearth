@@ -166,6 +166,12 @@ impl Part {
         self.start() + self.span()
     }
 
+    fn checked_range(self) -> Option<std::ops::Range<u64>> {
+        let span = 1_u64.checked_shl(self.level)?;
+        let start = self.index.checked_mul(span)?;
+        Some(start..start.checked_add(span)?)
+    }
+
     const fn parent(self) -> Self {
         Self {
             level: self.level + 1,
@@ -328,6 +334,14 @@ impl Tree {
         state: ViewState,
         limits: Limits,
     ) -> Result<Self, RestoreError> {
+        for part in nodes.keys().chain(&state.parts) {
+            if part.checked_range().is_none() {
+                return Err(RestoreError::NotATiling(format!(
+                    "coordinate level {} index {} overflows",
+                    part.level, part.index
+                )));
+            }
+        }
         let mut next = 0_u64;
         for part in &state.parts {
             if part.start() != next {
