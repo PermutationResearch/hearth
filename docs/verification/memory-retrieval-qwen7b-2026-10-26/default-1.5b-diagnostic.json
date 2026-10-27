@@ -1,0 +1,671 @@
+{
+  "kind": "post_hoc_diagnostic",
+  "fixture_file_sha256": "4192de607df22507ab17273d177648a6dcf5cd837c4c37aeaf174c26c94d0ab9",
+  "source_evidence": "docs/verification/memory-retrieval-2026-10-26/default-final-evidence.tar.gz",
+  "source_archive_sha256": "0da0c2337fd1a1a56aaa29ad66dea09d51f8893876aedc0939e9a6daf995fb29",
+  "arms": {
+    "optchat": {
+      "cases": 12,
+      "completed": 12,
+      "strict_json_answer_correct": 1,
+      "exact_answer_text_correct": 3,
+      "strict_gold_citation_match": 1,
+      "format_valid": 6,
+      "mean_citation_recall": 0.3333333333333333,
+      "median_query_seconds": 1.2110506875001192,
+      "mean_setup_inclusive_seconds": 23.969338548666673,
+      "details": [
+        {
+          "history": "billing",
+          "question": "initial",
+          "category": "initial-setting",
+          "status": "ok",
+          "strict_answer_correct": true,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": true,
+          "raw_reply": "{\"answer\": \"half-even\", \"sources\": [0]}",
+          "tools": []
+        },
+        {
+          "history": "billing",
+          "question": "corrected",
+          "category": "update-rationale",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"The current billing setting is half-up, as required by the invoice contract. The setting was changed because the contract stipulates that 10.005 becomes 10.01.\", \"sources\": [0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]}",
+          "tools": [
+            {
+              "arguments": {
+                "id": 1
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000001, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 2
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000002, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 3
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000003, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 4
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000004, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 5
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000005, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 6
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000006, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 7
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000007, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 8
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000008, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 9
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000009, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 10
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000010, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 11
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000011, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 12
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000012, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 13
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000013, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 14
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000014, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 15
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000015, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 16
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000016, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 17
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000017, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 18
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000018, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 19
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000019, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 20
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000020, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 21
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000021, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 22
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000022, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 23
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000023, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 24
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000024, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 25
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000025, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 26
+              },
+              "name": "date",
+              "result": "{\"at\": null, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 27
+              },
+              "name": "date",
+              "result": "{\"at\": null, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 28
+              },
+              "name": "date",
+              "result": "{\"at\": null, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 29
+              },
+              "name": "date",
+              "result": "{\"at\": null, \"ok\": true}"
+            },
+            {
+              "arguments": {
+                "id": 30
+              },
+              "name": "date",
+              "result": "{\"at\": null, \"ok\": true}"
+            }
+          ]
+        },
+        {
+          "history": "billing",
+          "question": "constraint",
+          "category": "constraint",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "unknown",
+          "tools": []
+        },
+        {
+          "history": "billing",
+          "question": "exact-error",
+          "category": "source-retention",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"billing-component-12; 12.005 to 12.01\", \"sources\": [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]}",
+          "tools": []
+        },
+        {
+          "history": "deploy",
+          "question": "initial",
+          "category": "initial-setting",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "eu-west-1",
+          "tools": []
+        },
+        {
+          "history": "deploy",
+          "question": "corrected",
+          "category": "update-rationale",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"The current deploy setting is ca-central-1, as the customer records must remain in Canada.\", \"sources\": [0]}",
+          "tools": [
+            {
+              "arguments": {
+                "id": 1
+              },
+              "name": "date",
+              "result": "{\"at\": 1793000001, \"ok\": true}"
+            }
+          ]
+        },
+        {
+          "history": "deploy",
+          "question": "constraint",
+          "category": "constraint",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "ca-central-1",
+          "tools": []
+        },
+        {
+          "history": "deploy",
+          "question": "exact-error",
+          "category": "source-retention",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"deploy-component-3; deploy-component-4; deploy-component-5; deploy-component-6; deploy-component-7; deploy-component-8; deploy-component-9; deploy-component-10; deploy-component-11; deploy-component-12\", \"sources\": [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]}",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "initial",
+          "category": "initial-setting",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "cache-v1",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "corrected",
+          "category": "update-rationale",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"name\": \"tool\", \"arguments\": {\"id\": 1, \"n\": 1}}",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "constraint",
+          "category": "constraint",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "\"cache-v1\"",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "exact-error",
+          "category": "source-retention",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"storage-component-12; storage-component-12\", \"sources\": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]}",
+          "tools": []
+        }
+      ]
+    },
+    "raw": {
+      "cases": 12,
+      "completed": 12,
+      "strict_json_answer_correct": 5,
+      "exact_answer_text_correct": 5,
+      "strict_gold_citation_match": 1,
+      "format_valid": 11,
+      "mean_citation_recall": 0.5833333333333334,
+      "median_query_seconds": 7.031322458000091,
+      "mean_setup_inclusive_seconds": 7.446528340249965,
+      "details": [
+        {
+          "history": "billing",
+          "question": "initial",
+          "category": "initial-setting",
+          "status": "ok",
+          "strict_answer_correct": true,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"half-even\", \"sources\": [0, 3]}",
+          "tools": []
+        },
+        {
+          "history": "billing",
+          "question": "corrected",
+          "category": "update-rationale",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"half-even\", \"sources\": [\"1\", \"2\"]}",
+          "tools": []
+        },
+        {
+          "history": "billing",
+          "question": "constraint",
+          "category": "constraint",
+          "status": "ok",
+          "strict_answer_correct": true,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"main\", \"sources\": [0, 3]}",
+          "tools": []
+        },
+        {
+          "history": "billing",
+          "question": "exact-error",
+          "category": "source-retention",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\n  \"answer\": \"invoice_rounding; repair reference billing-repair-73\",\n  \"sources\": [0, 3]\n}",
+          "tools": []
+        },
+        {
+          "history": "deploy",
+          "question": "initial",
+          "category": "initial-setting",
+          "status": "ok",
+          "strict_answer_correct": true,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"eu-west-1\", \"sources\": [0, 3]}",
+          "tools": []
+        },
+        {
+          "history": "deploy",
+          "question": "corrected",
+          "category": "update-rationale",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"eu-west-1\", \"sources\": [\"1\", \"2\"]}",
+          "tools": []
+        },
+        {
+          "history": "deploy",
+          "question": "constraint",
+          "category": "constraint",
+          "status": "ok",
+          "strict_answer_correct": true,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": true,
+          "raw_reply": "{\"answer\": \"main\", \"sources\": [2]}",
+          "tools": []
+        },
+        {
+          "history": "deploy",
+          "question": "exact-error",
+          "category": "source-retention",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "```json\n{\n  \"answer\": \"region_policy_mismatch; deploy-repair-73\",\n  \"sources\": [0, 3]\n}\n```",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "initial",
+          "category": "initial-setting",
+          "status": "ok",
+          "strict_answer_correct": true,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"cache-v1\", \"sources\": [0, 1]}",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "corrected",
+          "category": "update-rationale",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"archive-v2\", \"sources\": [\"2\", \"4\"]}",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "constraint",
+          "category": "constraint",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"cache-v1\", \"sources\": [0, 3]}",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "exact-error",
+          "category": "source-retention",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"storage-repair-73\", \"sources\": [0, 3]}",
+          "tools": []
+        }
+      ]
+    },
+    "hybrid": {
+      "cases": 12,
+      "completed": 11,
+      "strict_json_answer_correct": 3,
+      "exact_answer_text_correct": 5,
+      "strict_gold_citation_match": 0,
+      "format_valid": 5,
+      "mean_citation_recall": 0.3333333333333333,
+      "median_query_seconds": 7.063494999999875,
+      "mean_setup_inclusive_seconds": 31.092500517666604,
+      "details": [
+        {
+          "history": "billing",
+          "question": "initial",
+          "category": "initial-setting",
+          "status": "ok",
+          "strict_answer_correct": true,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"half-even\", \"sources\": [0, 1]}",
+          "tools": []
+        },
+        {
+          "history": "billing",
+          "question": "corrected",
+          "category": "update-rationale",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"The current billing setting is half-even.\", \"sources\": [0, 1]}",
+          "tools": [
+            {
+              "arguments": {
+                "count": 25,
+                "start": 0
+              },
+              "name": "read_history",
+              "result": "{\"error\": \"read_history requires start>=0 and 1<=count<=4\"}"
+            }
+          ]
+        },
+        {
+          "history": "billing",
+          "question": "constraint",
+          "category": "constraint",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "\"main\"",
+          "tools": []
+        },
+        {
+          "history": "billing",
+          "question": "exact-error",
+          "category": "source-retention",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "```json\n{\n  \"answer\": \"invoice_rounding; repair reference billing-repair-73\",\n  \"sources\": [4]\n}\n```",
+          "tools": []
+        },
+        {
+          "history": "deploy",
+          "question": "initial",
+          "category": "initial-setting",
+          "status": "ok",
+          "strict_answer_correct": true,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"eu-west-1\", \"sources\": [0, 1]}",
+          "tools": []
+        },
+        {
+          "history": "deploy",
+          "question": "corrected",
+          "category": "update-rationale",
+          "status": "failed",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": null,
+          "tools": null
+        },
+        {
+          "history": "deploy",
+          "question": "constraint",
+          "category": "constraint",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "main",
+          "tools": []
+        },
+        {
+          "history": "deploy",
+          "question": "exact-error",
+          "category": "source-retention",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "```json\n{\n  \"answer\": \"region_policy_mismatch; deploy-repair-73\",\n  \"sources\": [4, 5]\n}\n```",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "initial",
+          "category": "initial-setting",
+          "status": "ok",
+          "strict_answer_correct": true,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"cache-v1\", \"sources\": [0, 1]}",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "corrected",
+          "category": "update-rationale",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"archive-v2\", \"sources\": [2, 4]}",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "constraint",
+          "category": "constraint",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "\"cache-v1\"",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "exact-error",
+          "category": "source-retention",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "```json\n{\n  \"answer\": \"missing_checkpoint; repair reference storage-repair-73\",\n  \"sources\": [4]\n}\n```",
+          "tools": []
+        }
+      ]
+    }
+  }
+}

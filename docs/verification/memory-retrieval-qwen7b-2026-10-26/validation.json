@@ -1,0 +1,99 @@
+{
+  "scope": "documentation and retained inference evidence only; benchmark and production source unchanged",
+  "benchmark_execution": {
+    "attempted": 72,
+    "completed": 55,
+    "operational_failures": 17,
+    "default_exit_code": 1,
+    "scaled_exit_code": 1,
+    "status": "measurements_finished_with_failures_retained"
+  },
+  "checks": {
+    "benchmark_tests": {
+      "status": "passed",
+      "selected_tests": 14,
+      "command": "PYTHONDONTWRITEBYTECODE=1 HEARTH_MEMORY_TARGET_DIR=/private/tmp/hearth-memory-benchmark-target RUSTC_WRAPPER= bash experiments/memory-retrieval/run.sh test",
+      "note": "Executed earlier in this session; unavailable ra-jit daemon fell back to rustc."
+    },
+    "paired_fixture_history_configuration": {
+      "status": "passed",
+      "case_pairs": 72,
+      "evidence": "paired-verification.json"
+    },
+    "supplemental_adapter_controls": {
+      "status": "passed",
+      "controls": 3,
+      "evidence": "paired-verification.json"
+    },
+    "archive_member_roundtrip": {
+      "status": "passed",
+      "archives": 3,
+      "evidence": "evidence-manifest.json"
+    },
+    "python_ast_and_json_syntax": {
+      "status": "passed"
+    },
+    "raw_evidence_gitleaks": {
+      "status": "passed",
+      "command": "gitleaks dir <run-root> --redact --no-banner",
+      "output": "scanned ~19710562 bytes (19.71 MB); no leaks found",
+      "evidence": "gitleaks-raw.log"
+    },
+    "reranker_post_run_hash": {
+      "status": "passed",
+      "sha256": "6ddab39a36c6c87fdb76f0e5f05657012d5dbc97034c0983c157f17ef9f34d55"
+    },
+    "parent_workspace_shared_tree_doctor": {
+      "status": "passed",
+      "command": "node scripts/shared-tree-doctor.mjs --attribute",
+      "output": "0 fatal, 0 warning",
+      "scope": "HSM parent workspace, not Hearth application qualification"
+    },
+    "parent_workspace_red_squigglies": {
+      "status": "passed",
+      "command": "bash scripts/agent-red-squigglies.sh",
+      "output": "Company OS TypeScript safety: PASS (907 source files, 12 strict tsconfigs); agent red-squigglies: PASS",
+      "scope": "HSM parent workspace, not Hearth application qualification"
+    },
+    "owned_service_cleanup": {
+      "status": "passed",
+      "evidence": "cleanup.json"
+    }
+  },
+  "not_rerun": [
+    "prior six regression mutation proofs",
+    "strict driver Clippy",
+    "full Hearth application tests",
+    "production-history exports",
+    "hosted inference",
+    "deployment"
+  ],
+  "pre_commit_wrapper": {
+    "status": "passed",
+    "command": "PATH=/Users/cno/.local/bin:$PATH bash scripts/check-before-commit.sh",
+    "hooks": {
+      "merge_conflicts": "passed",
+      "case_conflicts": "passed",
+      "added_large_files": "passed",
+      "yaml": "skipped_no_applicable_files",
+      "toml": "skipped_no_applicable_files",
+      "json": "passed",
+      "shellcheck": "skipped_no_applicable_files",
+      "gitleaks_staged": "passed",
+      "per_file_rustfmt": "skipped_no_applicable_files",
+      "guarded_table_columns": "skipped_no_migrations",
+      "migration_numbers": "skipped_no_migrations",
+      "configuration_eval_verdict": "skipped_no_production_configuration_receipts"
+    },
+    "initial_empty_stage_invocation": "No files checked; not counted as a hook pass. Sparse staging was corrected before the recorded run."
+  },
+  "integration": {
+    "status": "qualified_for_primary_fast_forward",
+    "target_branch": "slice-2/control-plane",
+    "primary_checkout": "/Users/cno/hearth",
+    "primary_head_at_qualification": "168c9e53fddc23ed44d1d4e80a095c2aa2d0800d",
+    "unrelated_dirty_file": "AGENTS.md",
+    "unrelated_file_sha256": "eef4086e9cadcc0a43b7d88971e3c419c77df94684fcdb9e59834239ed2fe5c3",
+    "preserve_unrelated_dirty_files": true
+  }
+}

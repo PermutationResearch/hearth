@@ -1,0 +1,6 @@
+- 2026-10-27T03:02:45Z [manual] Stronger-reader rerun: isolated model store initially lacked manifest configuration blobs (HTTP404); linked verified existing config blobs. Qwen2.5 7B on installed Ollama0.40.11 passed a normal weather-tool exchange but repeated calls or truncated on benchmark-shaped JSON/tool canaries. Full preflight calls retained; testing pinned prior runtime0.40.6 before any fixture run. No global models or installed runtime changed.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII
+- 2026-10-27T03:58:29Z [manual] Hearth stronger-reader receipt: HSM-style scripts/check-before-push.sh is absent in Hearth; the repository guard is .githooks/pre-push. No hook was skipped; inspect and use the Hearth guard for any push.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII
+- 2026-10-27T04:04:31Z [manual] Stronger-reader receipt staging: isolated Hearth clone is sparse, so plain git add refused the new verification directory. Retry with git add --sparse on only that directory; the first commit-check wrapper checked zero files and is not counted as a hook pass.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII

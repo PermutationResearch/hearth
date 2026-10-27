@@ -1,0 +1,24 @@
+{
+  "fixture_hash_matches": true,
+  "configuration_differences": {
+    "output": [
+      "experiments/memory-retrieval/results/default-final",
+      "/Users/cno/hyper-stigmergic-morphogenesisII/.cache/hearth-memory-benchmark-qwen7b-01a17afc/runs/default-7b"
+    ],
+    "reader": [
+      "qwen2.5:1.5b",
+      "qwen2.5:7b"
+    ],
+    "corpus": [
+      "/private/tmp/hearth-memory-fixtures-final.json",
+      "/Users/cno/hearth/docs/verification/memory-retrieval-2026-10-26/fixtures.json"
+    ],
+    "ollama_url": [
+      "http://127.0.0.1:11434",
+      "http://127.0.0.1:18090"
+    ]
+  },
+  "published_harness_and_core_unchanged": true,
+  "published_baseline_commit": "fb06f67",
+  "grading": "same frozen corpus.py rubric used by prior corrected comparison reports"
+}

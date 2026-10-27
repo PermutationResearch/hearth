@@ -1,0 +1,7 @@
+{
+  "system_memory_bytes": 17179869184,
+  "free_percentage_observed": 12,
+  "swap_total_mib": 7168,
+  "swap_used_mib": 6691,
+  "note": "Single observation during default profile; shared developer host, no user applications stopped. No orphaned readiness workers found."
+}

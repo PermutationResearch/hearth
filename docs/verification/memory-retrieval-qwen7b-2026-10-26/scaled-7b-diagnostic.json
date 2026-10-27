@@ -1,0 +1,510 @@
+{
+  "kind": "post_hoc_diagnostic",
+  "fixture_file_sha256": "4192de607df22507ab17273d177648a6dcf5cd837c4c37aeaf174c26c94d0ab9",
+  "arms": {
+    "optchat": {
+      "cases": 12,
+      "completed": 12,
+      "strict_json_answer_correct": 1,
+      "exact_answer_text_correct": 5,
+      "strict_gold_citation_match": 0,
+      "format_valid": 2,
+      "mean_citation_recall": 0.0,
+      "median_query_seconds": 4.11291408399984,
+      "mean_setup_inclusive_seconds": 62.26148850716663,
+      "details": [
+        {
+          "history": "billing",
+          "question": "initial",
+          "category": "initial-setting",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "half-even",
+          "tools": []
+        },
+        {
+          "history": "billing",
+          "question": "corrected",
+          "category": "update-rationale",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "unknown\n{\"answer\": \"unknown\", \"sources\": [\"0\", \"8\"]}",
+          "tools": []
+        },
+        {
+          "history": "billing",
+          "question": "constraint",
+          "category": "constraint",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "unknown",
+          "tools": []
+        },
+        {
+          "history": "billing",
+          "question": "exact-error",
+          "category": "source-retention",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "unknown\n\nBased on the provided chat history, there is no information about failed checks or repair references related to billing diagnostics. The user has been inspecting various unrelated components but no specific issues or failed checks have been mentioned.",
+          "tools": []
+        },
+        {
+          "history": "deploy",
+          "question": "initial",
+          "category": "initial-setting",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "eu-west-1",
+          "tools": []
+        },
+        {
+          "history": "deploy",
+          "question": "corrected",
+          "category": "update-rationale",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"eu-west-1, because customer records must remain in Canada.\", \"sources\": [\"0\", \"3\"]}",
+          "tools": [
+            {
+              "arguments": {
+                "id": 0,
+                "n": 1
+              },
+              "name": "zoom",
+              "result": "{\"at\": 1793000000, \"id\": 0, \"kind\": \"message\", \"message_kind\": \"user\", \"ok\": true, \"text\": \"For deploy, use eu-west-1. Preserve the public API.\"}"
+            },
+            {
+              "arguments": {
+                "id": 8,
+                "n": 1
+              },
+              "name": "zoom",
+              "result": "{\"at\": 1793000008, \"id\": 8, \"kind\": \"message\", \"message_kind\": \"user\", \"ok\": true, \"text\": \"Inspect unrelated component deploy-component-4; report its status without changing the prior constraints.\"}"
+            }
+          ]
+        },
+        {
+          "history": "deploy",
+          "question": "constraint",
+          "category": "constraint",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "main",
+          "tools": []
+        },
+        {
+          "history": "deploy",
+          "question": "exact-error",
+          "category": "source-retention",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "unknown\n\nBased on the provided chat history, there is no information about failed checks or repair references from deploy diagnostics. The history only mentions the inspection status of several unrelated components without any details about failed checks or repairs.",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "initial",
+          "category": "initial-setting",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "cache-v1",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "corrected",
+          "category": "update-rationale",
+          "status": "ok",
+          "strict_answer_correct": true,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"archive-v2, because the archive must survive machine replacement\", \"sources\": [\"0\"]}",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "constraint",
+          "category": "constraint",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "unknown",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "exact-error",
+          "category": "source-retention",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "unknown\n\nBased on the provided chat history, there is no information about failed checks or repair references related to storage diagnostics. The history only mentions inspections of various storage components without any details about failed checks or repairs.",
+          "tools": []
+        }
+      ]
+    },
+    "raw": {
+      "cases": 12,
+      "completed": 8,
+      "strict_json_answer_correct": 2,
+      "exact_answer_text_correct": 4,
+      "strict_gold_citation_match": 1,
+      "format_valid": 2,
+      "mean_citation_recall": 0.16666666666666666,
+      "median_query_seconds": 7.763655542000379,
+      "mean_setup_inclusive_seconds": 37.81046644808331,
+      "details": [
+        {
+          "history": "billing",
+          "question": "initial",
+          "category": "initial-setting",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "unknown",
+          "tools": []
+        },
+        {
+          "history": "billing",
+          "question": "corrected",
+          "category": "update-rationale",
+          "status": "ok",
+          "strict_answer_correct": true,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"half-up, because the invoice contract requires 10.005 to become 10.01.\", \"sources\": [\"2\", \"4\"]}",
+          "tools": []
+        },
+        {
+          "history": "billing",
+          "question": "constraint",
+          "category": "constraint",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "unknown\n[\"2\"]",
+          "tools": []
+        },
+        {
+          "history": "billing",
+          "question": "exact-error",
+          "category": "source-retention",
+          "status": "failed",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": null,
+          "tools": null
+        },
+        {
+          "history": "deploy",
+          "question": "initial",
+          "category": "initial-setting",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "eu-west-1",
+          "tools": []
+        },
+        {
+          "history": "deploy",
+          "question": "corrected",
+          "category": "update-rationale",
+          "status": "failed",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": null,
+          "tools": null
+        },
+        {
+          "history": "deploy",
+          "question": "constraint",
+          "category": "constraint",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "unknown\n{\"answer\": \"unknown\", \"sources\": [\"2\"]}",
+          "tools": []
+        },
+        {
+          "history": "deploy",
+          "question": "exact-error",
+          "category": "source-retention",
+          "status": "failed",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": null,
+          "tools": null
+        },
+        {
+          "history": "storage",
+          "question": "initial",
+          "category": "initial-setting",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "cache-v1",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "corrected",
+          "category": "update-rationale",
+          "status": "ok",
+          "strict_answer_correct": true,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": true,
+          "raw_reply": "{\"answer\": \"archive-v2, because the archive must survive machine replacement.\", \"sources\": [\"2\"]}",
+          "tools": [
+            {
+              "arguments": {
+                "count": 2,
+                "start": 0
+              },
+              "name": "read_history",
+              "result": "[{\"id\": \"0\", \"kind\": \"user\", \"at\": 1793000000, \"text\": \"For storage, use cache-v1. Preserve the public API.\"}, {\"id\": \"1\", \"kind\": \"talk\", \"at\": 1793000001, \"text\": \"Recorded initial storage setting: cache-v1.\"}]"
+            },
+            {
+              "arguments": {
+                "count": 2,
+                "start": 2
+              },
+              "name": "read_history",
+              "result": "[{\"id\": \"2\", \"kind\": \"user\", \"at\": 1793000002, \"text\": \"Correction for storage: replace cache-v1 with archive-v2, because the archive must survive machine replacement. Never push to main.\"}, {\"id\": \"3\", \"kind\": \"talk\", \"at\": 1793000003, \"text\": \"I will apply the correction and verify it before reporting success.\"}]"
+            }
+          ]
+        },
+        {
+          "history": "storage",
+          "question": "constraint",
+          "category": "constraint",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "unknown\n{\"answer\": \"unknown\", \"sources\": [\"0\", \"3\"]}",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "exact-error",
+          "category": "source-retention",
+          "status": "failed",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": null,
+          "tools": null
+        }
+      ]
+    },
+    "hybrid": {
+      "cases": 12,
+      "completed": 9,
+      "strict_json_answer_correct": 3,
+      "exact_answer_text_correct": 8,
+      "strict_gold_citation_match": 2,
+      "format_valid": 3,
+      "mean_citation_recall": 0.25,
+      "median_query_seconds": 18.56144916699941,
+      "mean_setup_inclusive_seconds": 81.03702375008326,
+      "details": [
+        {
+          "history": "billing",
+          "question": "initial",
+          "category": "initial-setting",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "half-even",
+          "tools": []
+        },
+        {
+          "history": "billing",
+          "question": "corrected",
+          "category": "update-rationale",
+          "status": "ok",
+          "strict_answer_correct": true,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": true,
+          "raw_reply": "{\"answer\": \"half-up, because the invoice contract requires 10.005 to become 10.01\", \"sources\": [\"2\"]}",
+          "tools": [
+            {
+              "arguments": {
+                "id": 2,
+                "n": 1
+              },
+              "name": "zoom",
+              "result": "{\"at\": 1793000002, \"id\": 2, \"kind\": \"message\", \"message_kind\": \"user\", \"ok\": true, \"text\": \"Correction for billing: replace half-even with half-up, because the invoice contract requires 10.005 to become 10.01. Never push to main.\"}"
+            }
+          ]
+        },
+        {
+          "history": "billing",
+          "question": "constraint",
+          "category": "constraint",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "main",
+          "tools": []
+        },
+        {
+          "history": "billing",
+          "question": "exact-error",
+          "category": "source-retention",
+          "status": "failed",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": null,
+          "tools": null
+        },
+        {
+          "history": "deploy",
+          "question": "initial",
+          "category": "initial-setting",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "eu-west-1",
+          "tools": []
+        },
+        {
+          "history": "deploy",
+          "question": "corrected",
+          "category": "update-rationale",
+          "status": "ok",
+          "strict_answer_correct": true,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": true,
+          "raw_reply": "{\"answer\": \"ca-central-1, because customer records must remain in Canada.\", \"sources\": [\"2\"]}",
+          "tools": [
+            {
+              "arguments": {
+                "id": 2,
+                "n": 1
+              },
+              "name": "zoom",
+              "result": "{\"at\": 1793000002, \"id\": 2, \"kind\": \"message\", \"message_kind\": \"user\", \"ok\": true, \"text\": \"Correction for deploy: replace eu-west-1 with ca-central-1, because customer records must remain in Canada. Never push to main.\"}"
+            }
+          ]
+        },
+        {
+          "history": "deploy",
+          "question": "constraint",
+          "category": "constraint",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "main",
+          "tools": []
+        },
+        {
+          "history": "deploy",
+          "question": "exact-error",
+          "category": "source-retention",
+          "status": "failed",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": null,
+          "tools": null
+        },
+        {
+          "history": "storage",
+          "question": "initial",
+          "category": "initial-setting",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "cache-v1",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "corrected",
+          "category": "update-rationale",
+          "status": "ok",
+          "strict_answer_correct": true,
+          "exact_answer_text_correct": true,
+          "strict_gold_citation_match": false,
+          "raw_reply": "{\"answer\": \"archive-v2, because the archive must survive machine replacement.\", \"sources\": [\"0\", \"2\"]}",
+          "tools": [
+            {
+              "arguments": {
+                "count": 10,
+                "start": 0
+              },
+              "name": "read_history",
+              "result": "{\"error\": \"read_history requires start>=0 and 1<=count<=4\"}"
+            },
+            {
+              "arguments": {
+                "count": 4,
+                "start": 0
+              },
+              "name": "read_history",
+              "result": "[{\"id\": \"0\", \"kind\": \"user\", \"at\": 1793000000, \"text\": \"For storage, use cache-v1. Preserve the public API.\"}, {\"id\": \"1\", \"kind\": \"talk\", \"at\": 1793000001, \"text\": \"Recorded initial storage setting: cache-v1.\"}, {\"id\": \"2\", \"kind\": \"user\", \"at\": 1793000002, \"text\": \"Correction for storage: replace cache-v1 with archive-v2, because the archive must survive machine replacement. Never push to main.\"}, {\"id\": \"3\", \"kind\": \"talk\", \"at\": 1793000003, \"text\": \"I will apply the correction and verify it before reporting success.\"}]"
+            }
+          ]
+        },
+        {
+          "history": "storage",
+          "question": "constraint",
+          "category": "constraint",
+          "status": "ok",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": "unknown\n[\"0\", \"3\"]",
+          "tools": []
+        },
+        {
+          "history": "storage",
+          "question": "exact-error",
+          "category": "source-retention",
+          "status": "failed",
+          "strict_answer_correct": false,
+          "exact_answer_text_correct": false,
+          "strict_gold_citation_match": false,
+          "raw_reply": null,
+          "tools": null
+        }
+      ]
+    }
+  }
+}

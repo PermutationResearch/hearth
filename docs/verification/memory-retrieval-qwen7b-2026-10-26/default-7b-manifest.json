@@ -1,0 +1,53 @@
+{
+  "cache_policy": "shared services, no cache flush; rotating query arm order",
+  "chunk_units": "Unicode characters, not paper-token equivalence",
+  "configuration": {
+    "candidates": 128,
+    "chunk_chars": 1024,
+    "command": "run",
+    "compute_usd_per_hour": null,
+    "corpus": "/Users/cno/hearth/docs/verification/memory-retrieval-2026-10-26/fixtures.json",
+    "driver": "/private/tmp/hearth-memory-benchmark-target/debug/hearth-memory-benchmark-driver",
+    "embedding": "qwen3-embedding:0.6b",
+    "evidence_bytes": 160000,
+    "limit": 0,
+    "ollama_url": "http://127.0.0.1:18090",
+    "output": "/Users/cno/hyper-stigmergic-morphogenesisII/.cache/hearth-memory-benchmark-qwen7b-01a17afc/runs/default-7b",
+    "overlap_chars": 128,
+    "reader": "qwen2.5:7b",
+    "repetitions": 1,
+    "rerank_url": "http://127.0.0.1:18089/v1/rerank",
+    "steps": 5,
+    "timeout": 180,
+    "tool_budget_bytes": 40000,
+    "tool_chars": 30000,
+    "top_k": 15,
+    "view_bytes": 128000
+  },
+  "corpus_sha256": "df2145402e79c5fd3deba8d0e4e5eeb47378f1c304705a78b279cfb6709cd741",
+  "cost_policy": "setup-inclusive per case, not independent cold starts; shared artifacts charged once per arm, actual calls once globally",
+  "provenance": {
+    "description": "Synthetic Hearth-style coding histories; not exported user conversations.",
+    "kind": "fixture"
+  },
+  "reranker_qualification": {
+    "irrelevant_score": 1.366219476039987e-05,
+    "relevant_score": 0.9974761605262756
+  },
+  "source_revision": "168c9e53fddc23ed44d1d4e80a095c2aa2d0800d",
+  "source_sha256": {
+    "../../crates/hearth-optchat/src/lib.rs": "d0a667b189c168ef89e06e9d8bdce510ef4f2f43373264f0c309f657a133d961",
+    "../../crates/hearth-optchat/src/prompts.rs": "9158185caf61359f786fe24257170896741f27d2ed09a3fa1ecef778f9e504da",
+    "benchmark.py": "e0c91c969bd9f95ba0be19ee7421d732ff4f622d1b55dbcaa3e20996fa1f32b1",
+    "corpus.py": "f8696fae3fb3a77f56e4c046745ab70116ba5c6fe6909bc2ca3aa7febaa6dddc",
+    "driver/Cargo.lock": "5b08abdeac5ba64bf9956ab422a4c61f76153c6eb50a012c1817da81ead6fe9b",
+    "driver/src/main.rs": "7af9504d7447ba38277506a91126017a10a50a0f1a8ee217270760093a86c516",
+    "endpoints.py": "4cdca40a3b8566b98883d0f266545f94643e79aadb3dd6e59418b3953b457a3b",
+    "optchat.py": "73105e0ad822a17d5d8f850b63bd1a3d3df273e155cfc9d8493ba89335abd0da",
+    "report.py": "f6bb40fa64d40875bfad9a90fb29eeee4ea24c269b91346a1ded9f40642e79d5",
+    "retrieval.py": "bdf8ab57bd6244867a03e73e007b59e9454c500e4446744ee30cd75beb66e971",
+    "test_benchmark.py": "6abc5f9e8e3932fb86eec9c10472b2296607fc7368ca1fefbec9fb813075b55f",
+    "verify_regressions.py": "04f390aaad4e70e89da8ee6bfc993702722e4538a11b8e24f64d2b83523ffe53"
+  },
+  "status": "incomplete"
+}

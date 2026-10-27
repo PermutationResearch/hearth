@@ -1,0 +1,37 @@
+{
+  "owned_commands": {
+    "77550": "/Users/cno/hyper-stigmergic-morphogenesisII/.cache/hearth-memory-benchmark-qwen7b-01a17afc/runtime-0.40.6/ollama serve",
+    "71056": "/opt/homebrew/bin/llama-server --model /private/tmp/hearth-memory-reranker-corrected.gguf --host 127.0.0.1 --port 18089 --reranking --pooling rank --embedding --ctx-size 4096 --batch-size 2048 --ubatch-size 2048 --parallel 1 --n-gpu-layers 99 --no-webui"
+  },
+  "unload": [
+    {
+      "model": "qwen2.5:7b",
+      "response": {
+        "model": "qwen2.5:7b",
+        "created_at": "2026-10-27T04:02:13.610407Z",
+        "response": "",
+        "done": true,
+        "done_reason": "unload"
+      }
+    },
+    {
+      "model": "qwen3-embedding:0.6b",
+      "response": {
+        "model": "qwen3-embedding:0.6b",
+        "created_at": "2026-10-27T04:02:13.739545Z",
+        "response": "",
+        "done": true,
+        "done_reason": "unload"
+      }
+    }
+  ],
+  "owned_processes_still_running": {
+    "77550": "",
+    "71056": ""
+  },
+  "original_service_version": {
+    "version": "0.40.11"
+  },
+  "original_service_pid_12050": "/Applications/Ollama.app/Contents/Resources/ollama serve",
+  "passed": true
+}
