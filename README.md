@@ -45,6 +45,12 @@ The [local integration factory](tools/hearth-integrations/README.md) lets an exi
 
 On a Linux host: `cargo test`. Every host side effect goes through the `Sys` trait, and `FakeSys` simulates it, so the unit tests need no root, KVM or ZFS.
 
+For a local ra-jit edit loop, use `bash scripts/ra-jit.sh test -p hearth-optchat --lib`.
+`bash scripts/ra-jit.sh gc --dry-run` inspects its function store; `gc` collects
+old packs while retaining Cargo artifacts and the running daemon. See the
+[ra-jit and disk GC guide](docs/operations/ra-jit.md) for cache scope, budgets,
+maintenance output and warm-cache limits.
+
 From a Mac, build and test inside a Lima VM, which is also where the smoke test runs:
 
 ```bash

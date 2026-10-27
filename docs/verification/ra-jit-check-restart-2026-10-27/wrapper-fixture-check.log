@@ -1,0 +1,3 @@
+Hearth ra-jit: using ordinary Cargo for the requested check; set HEARTH_RA_JIT_CHECK=1 to try the JIT checker.
+    Checking hearth-optchat v0.1.0 (/private/tmp/hearth-rajit-share2/a)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.29s

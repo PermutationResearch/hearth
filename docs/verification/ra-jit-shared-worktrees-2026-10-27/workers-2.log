@@ -1,0 +1,15 @@
+spare: 27 crates in 1.9s
+symbols: 2752 in 9.8ms
+spare: workspace added in 227.3ms
+load workspace: 229.7ms
+resolve: 28 crates in 134.6ms
+frozen, of 26 crates: def maps of 26, impls of 26, lang items of 26 from the store, 0 written
+cold: none, the first edits patch what rustc linked (1.3ms)
+watching 6 files
+tier: off (RA_JIT_TIER=off, ra-jit built without `--features llvm`, or not macOS on AArch64)
+request: sync at_us=1793075598820376
+request: sync at_us=1793075599025593
+change: 1 files
+edit (apply 216.0µs): compiled 1 of 1 fns (+0 instances) in 69.9ms (+375.0ns emit)
+link: 117.6ms (spliced: 1 functions redirected, 201136 bytes, 0 copied)
+edit-to-binary: 190.4ms

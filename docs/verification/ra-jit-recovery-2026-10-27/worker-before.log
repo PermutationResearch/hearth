@@ -1,0 +1,70 @@
+spare: 27 crates in 5.1s
+symbols: 208783 in 1.8s
+spare: workspace added in 6.6s
+load workspace: 6.6s
+resolve: 322 crates in 5.4s
+frozen, of 306 crates: def maps of 41, impls of 41, lang items of 41 from the store, 702 written, not frozen: 50 def maps with a procedural macro, 22 impls with a procedural macro, 19 def maps with a crate of procedural macros
+proc macros: 2174 expanded in 2.65s, 0 from the store in 0.00s, 0.17s to key them (1931 derives in 2.36s, 62 attributes in 0.20s, 181 function-like in 0.10s); 1993 kept
+cold: compiled 1606 of 1606 fns (+121932 instances) in 4.9s (+3.3µs emit)
+proc macros: 3011 expanded in 3.18s, 0 from the store in 0.00s, 0.21s to key them (1939 derives in 2.36s, 885 attributes in 0.69s, 187 function-like in 0.13s); 2824 kept
+stats: 0 of 124217 functions compiled, 124217 reused
+patch: 0 functions
+phases: compile 166.9µs, resolve 0.0ns, define 0.0ns, fallback 0.0ns, object 230.3µs, 1 rounds
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[20](25ac62e5b3c53843-curve25519.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[21](0bbbd18bda93c05b-aes_nohw.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[22](00c879ee3285a50d-montgomery.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[23](00c879ee3285a50d-montgomery_inv.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[24](a0330e891e733f4e-ecp_nistz.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[26](a0330e891e733f4e-gfp_p384.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[28](aaa1ba3e455ee2e1-limbs.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[29](a4019cc0736b0423-mem.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[30](d5a9841f3dc6e253-poly1305.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[31](a0330e891e733f4e-p256-nistz.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[32](c322a0bcc369f531-chacha-armv8-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[33](c322a0bcc369f531-chacha20_poly1305_armv8-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[34](c322a0bcc369f531-aesv8-armx-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[35](c322a0bcc369f531-aesv8-gcm-armv8-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[36](c322a0bcc369f531-ghash-neon-armv8-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[37](c322a0bcc369f531-ghashv8-armx-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[38](c322a0bcc369f531-vpaes-armv8-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[39](c322a0bcc369f531-armv8-mont-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[40](c322a0bcc369f531-p256-armv8-asm-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[41](c322a0bcc369f531-sha512-armv8-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[42](c322a0bcc369f531-sha256-armv8-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+link: 22.9s (exit status: 0; not spliced: no executable to add to)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[20](25ac62e5b3c53843-curve25519.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[21](0bbbd18bda93c05b-aes_nohw.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[22](00c879ee3285a50d-montgomery.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[23](00c879ee3285a50d-montgomery_inv.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[24](a0330e891e733f4e-ecp_nistz.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[26](a0330e891e733f4e-gfp_p384.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[28](aaa1ba3e455ee2e1-limbs.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[29](a4019cc0736b0423-mem.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[30](d5a9841f3dc6e253-poly1305.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[31](a0330e891e733f4e-p256-nistz.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[32](c322a0bcc369f531-chacha-armv8-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[33](c322a0bcc369f531-chacha20_poly1305_armv8-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[34](c322a0bcc369f531-aesv8-armx-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[35](c322a0bcc369f531-aesv8-gcm-armv8-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[36](c322a0bcc369f531-ghash-neon-armv8-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[37](c322a0bcc369f531-ghashv8-armx-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[38](c322a0bcc369f531-vpaes-armv8-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[39](c322a0bcc369f531-armv8-mont-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[40](c322a0bcc369f531-p256-armv8-asm-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[41](c322a0bcc369f531-sha512-armv8-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+ld: warning: object file (/private/tmp/hearth-hybrid-target-01a17afc/debug/deps/libring-c23c76bd071accbc.rlib[42](c322a0bcc369f531-sha256-armv8-ios64.o)) was built for newer 'macOS' version (15.5) than being linked (11.0)
+link: 11.6s (exit status: 0; again with -Wl,-headerpad,0x1890000, for the splices to fit)
+watching 618 files
+tier: off (RA_JIT_TIER=off, ra-jit built without `--features llvm`, or not macOS on AArch64)
+request: sync at_us=1793074632833255
+change: 0 files
+request: sync at_us=1793074633735012
+change: 0 files
+store: 56948 functions found, 67561 compiled and added
+entries: 678 found, 120137 added, 0 as stored, 0 not as stored, 0 instances and 1693 requests without a stable name
+not kept: [("rustc's copy of a function of the checkout", 1693)]
+not found: [("no entry", 121830), ("an entry that calls what cannot be used", 66), ("an entry linked against what the program lacks", 36)]
+edit (apply 211.2µs): compiled 1724 of 1724 fns (+128550 instances) in 250.0s (+88.2ms emit)
+stats: 161373 of 135530 functions compiled, 0 reused
+phases: compile 2.3s, resolve 11.1s, define 3.5s, fallback 1.4ms, object 2.2s, 1 rounds
+Error: No such file or directory (os error 2)
