@@ -1,0 +1,6 @@
+test_all_stages_and_failed_attempts_count_and_missing_cost_stays_unknown (test_benchmark.AccountingTests.test_all_stages_and_failed_attempts_count_and_missing_cost_stays_unknown) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+OK

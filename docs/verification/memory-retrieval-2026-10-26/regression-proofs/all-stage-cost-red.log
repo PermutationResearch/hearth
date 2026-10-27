@@ -1,0 +1,15 @@
+test_all_stages_and_failed_attempts_count_and_missing_cost_stays_unknown (test_benchmark.AccountingTests.test_all_stages_and_failed_attempts_count_and_missing_cost_stays_unknown) ... FAIL
+
+======================================================================
+FAIL: test_all_stages_and_failed_attempts_count_and_missing_cost_stays_unknown (test_benchmark.AccountingTests.test_all_stages_and_failed_attempts_count_and_missing_cost_stays_unknown)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/var/folders/bc/_hmrgqjs4xdbn66pr415v39c0000gn/T/hearth-memory-proof-mmv8ze75/test_benchmark.py", line 107, in test_all_stages_and_failed_attempts_count_and_missing_cost_stays_unknown
+    self.assertEqual(result["request_seconds"], 7)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 5.0 != 7
+
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+FAILED (failures=1)

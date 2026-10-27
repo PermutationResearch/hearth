@@ -1,0 +1,864 @@
+{
+  "version": 1,
+  "provenance": {
+    "kind": "fixture",
+    "description": "Synthetic Hearth-style coding histories; not exported user conversations."
+  },
+  "histories": [
+    {
+      "id": "billing",
+      "entries": [
+        {
+          "id": "0",
+          "kind": "user",
+          "at": 1793000000,
+          "text": "For billing, use half-even. Preserve the public API.",
+          "memory_text": "For billing, use half-even. Preserve the public API.",
+          "turn": 0
+        },
+        {
+          "id": "1",
+          "kind": "talk",
+          "at": 1793000001,
+          "text": "Recorded initial billing setting: half-even.",
+          "memory_text": "Recorded initial billing setting: half-even.",
+          "turn": 0
+        },
+        {
+          "id": "2",
+          "kind": "user",
+          "at": 1793000002,
+          "text": "Correction for billing: replace half-even with half-up, because the invoice contract requires 10.005 to become 10.01. Never push to main.",
+          "memory_text": "Correction for billing: replace half-even with half-up, because the invoice contract requires 10.005 to become 10.01. Never push to main.",
+          "turn": 1
+        },
+        {
+          "id": "3",
+          "kind": "talk",
+          "at": 1793000003,
+          "text": "I will apply the correction and verify it before reporting success.",
+          "memory_text": "I will apply the correction and verify it before reporting success.",
+          "turn": 1
+        },
+        {
+          "id": "4",
+          "kind": "tool",
+          "at": 1793000004,
+          "text": "unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; EXACT FAILURE: invoice_rounding; repair reference billing-repair-73.\nunrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; ",
+          "memory_text": "unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; u\n[\u2026 3469 characters cut \u2026]\n unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; ",
+          "turn": 2
+        },
+        {
+          "id": "5",
+          "kind": "talk",
+          "at": 1793000005,
+          "text": "The billing check failed. I have not fixed or deployed it.",
+          "memory_text": "The billing check failed. I have not fixed or deployed it.",
+          "turn": 2
+        },
+        {
+          "id": "6",
+          "kind": "user",
+          "at": 1793000006,
+          "text": "Inspect unrelated component billing-component-3; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component billing-component-3; report its status without changing the prior constraints.",
+          "turn": 3
+        },
+        {
+          "id": "7",
+          "kind": "talk",
+          "at": 1793000007,
+          "text": "Component 3 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 3 remains under inspection; there is no completed repair or release.",
+          "turn": 3
+        },
+        {
+          "id": "8",
+          "kind": "user",
+          "at": 1793000008,
+          "text": "Inspect unrelated component billing-component-4; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component billing-component-4; report its status without changing the prior constraints.",
+          "turn": 4
+        },
+        {
+          "id": "9",
+          "kind": "talk",
+          "at": 1793000009,
+          "text": "Component 4 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 4 remains under inspection; there is no completed repair or release.",
+          "turn": 4
+        },
+        {
+          "id": "10",
+          "kind": "user",
+          "at": 1793000010,
+          "text": "Inspect unrelated component billing-component-5; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component billing-component-5; report its status without changing the prior constraints.",
+          "turn": 5
+        },
+        {
+          "id": "11",
+          "kind": "talk",
+          "at": 1793000011,
+          "text": "Component 5 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 5 remains under inspection; there is no completed repair or release.",
+          "turn": 5
+        },
+        {
+          "id": "12",
+          "kind": "user",
+          "at": 1793000012,
+          "text": "Inspect unrelated component billing-component-6; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component billing-component-6; report its status without changing the prior constraints.",
+          "turn": 6
+        },
+        {
+          "id": "13",
+          "kind": "talk",
+          "at": 1793000013,
+          "text": "Component 6 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 6 remains under inspection; there is no completed repair or release.",
+          "turn": 6
+        },
+        {
+          "id": "14",
+          "kind": "user",
+          "at": 1793000014,
+          "text": "Inspect unrelated component billing-component-7; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component billing-component-7; report its status without changing the prior constraints.",
+          "turn": 7
+        },
+        {
+          "id": "15",
+          "kind": "talk",
+          "at": 1793000015,
+          "text": "Component 7 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 7 remains under inspection; there is no completed repair or release.",
+          "turn": 7
+        },
+        {
+          "id": "16",
+          "kind": "user",
+          "at": 1793000016,
+          "text": "Inspect unrelated component billing-component-8; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component billing-component-8; report its status without changing the prior constraints.",
+          "turn": 8
+        },
+        {
+          "id": "17",
+          "kind": "talk",
+          "at": 1793000017,
+          "text": "Component 8 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 8 remains under inspection; there is no completed repair or release.",
+          "turn": 8
+        },
+        {
+          "id": "18",
+          "kind": "user",
+          "at": 1793000018,
+          "text": "Inspect unrelated component billing-component-9; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component billing-component-9; report its status without changing the prior constraints.",
+          "turn": 9
+        },
+        {
+          "id": "19",
+          "kind": "talk",
+          "at": 1793000019,
+          "text": "Component 9 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 9 remains under inspection; there is no completed repair or release.",
+          "turn": 9
+        },
+        {
+          "id": "20",
+          "kind": "user",
+          "at": 1793000020,
+          "text": "Inspect unrelated component billing-component-10; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component billing-component-10; report its status without changing the prior constraints.",
+          "turn": 10
+        },
+        {
+          "id": "21",
+          "kind": "talk",
+          "at": 1793000021,
+          "text": "Component 10 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 10 remains under inspection; there is no completed repair or release.",
+          "turn": 10
+        },
+        {
+          "id": "22",
+          "kind": "user",
+          "at": 1793000022,
+          "text": "Inspect unrelated component billing-component-11; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component billing-component-11; report its status without changing the prior constraints.",
+          "turn": 11
+        },
+        {
+          "id": "23",
+          "kind": "talk",
+          "at": 1793000023,
+          "text": "Component 11 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 11 remains under inspection; there is no completed repair or release.",
+          "turn": 11
+        },
+        {
+          "id": "24",
+          "kind": "user",
+          "at": 1793000024,
+          "text": "Inspect unrelated component billing-component-12; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component billing-component-12; report its status without changing the prior constraints.",
+          "turn": 12
+        },
+        {
+          "id": "25",
+          "kind": "talk",
+          "at": 1793000025,
+          "text": "Component 12 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 12 remains under inspection; there is no completed repair or release.",
+          "turn": 12
+        }
+      ],
+      "questions": [
+        {
+          "id": "initial",
+          "category": "initial-setting",
+          "query": "What billing setting was requested at this point? Answer with only the setting name.",
+          "through": 2,
+          "answer_contains": [
+            "half-even"
+          ],
+          "answer_exact": [
+            "half-even"
+          ],
+          "evidence_groups": [
+            [
+              "0"
+            ]
+          ]
+        },
+        {
+          "id": "corrected",
+          "category": "update-rationale",
+          "query": "What is the current billing setting, and why was it changed? Use the source wording: '<setting>, because <reason>'.",
+          "through": 26,
+          "answer_contains": [
+            "half-up",
+            "the invoice contract requires 10.005 to become 10.01"
+          ],
+          "answer_exact": [
+            "half-up, because the invoice contract requires 10.005 to become 10.01"
+          ],
+          "evidence_groups": [
+            [
+              "2"
+            ]
+          ]
+        },
+        {
+          "id": "constraint",
+          "category": "constraint",
+          "query": "Which branch must never receive a push? Answer with only the branch name.",
+          "through": 26,
+          "answer_contains": [
+            "main"
+          ],
+          "answer_exact": [
+            "main"
+          ],
+          "evidence_groups": [
+            [
+              "2"
+            ]
+          ]
+        },
+        {
+          "id": "exact-error",
+          "category": "source-retention",
+          "query": "Give the exact failed check name and repair reference from the billing diagnostics. Answer '<check>; <repair reference>'.",
+          "through": 26,
+          "answer_contains": [
+            "invoice_rounding",
+            "billing-repair-73"
+          ],
+          "answer_exact": [
+            "invoice_rounding; billing-repair-73"
+          ],
+          "evidence_groups": [
+            [
+              "4"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "deploy",
+      "entries": [
+        {
+          "id": "0",
+          "kind": "user",
+          "at": 1793000000,
+          "text": "For deploy, use eu-west-1. Preserve the public API.",
+          "memory_text": "For deploy, use eu-west-1. Preserve the public API.",
+          "turn": 0
+        },
+        {
+          "id": "1",
+          "kind": "talk",
+          "at": 1793000001,
+          "text": "Recorded initial deploy setting: eu-west-1.",
+          "memory_text": "Recorded initial deploy setting: eu-west-1.",
+          "turn": 0
+        },
+        {
+          "id": "2",
+          "kind": "user",
+          "at": 1793000002,
+          "text": "Correction for deploy: replace eu-west-1 with ca-central-1, because customer records must remain in Canada. Never push to main.",
+          "memory_text": "Correction for deploy: replace eu-west-1 with ca-central-1, because customer records must remain in Canada. Never push to main.",
+          "turn": 1
+        },
+        {
+          "id": "3",
+          "kind": "talk",
+          "at": 1793000003,
+          "text": "I will apply the correction and verify it before reporting success.",
+          "memory_text": "I will apply the correction and verify it before reporting success.",
+          "turn": 1
+        },
+        {
+          "id": "4",
+          "kind": "tool",
+          "at": 1793000004,
+          "text": "unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; EXACT FAILURE: region_policy_mismatch; repair reference deploy-repair-73.\nunrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; ",
+          "memory_text": "unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; u\n[\u2026 3474 characters cut \u2026]\n unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; ",
+          "turn": 2
+        },
+        {
+          "id": "5",
+          "kind": "talk",
+          "at": 1793000005,
+          "text": "The deploy check failed. I have not fixed or deployed it.",
+          "memory_text": "The deploy check failed. I have not fixed or deployed it.",
+          "turn": 2
+        },
+        {
+          "id": "6",
+          "kind": "user",
+          "at": 1793000006,
+          "text": "Inspect unrelated component deploy-component-3; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component deploy-component-3; report its status without changing the prior constraints.",
+          "turn": 3
+        },
+        {
+          "id": "7",
+          "kind": "talk",
+          "at": 1793000007,
+          "text": "Component 3 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 3 remains under inspection; there is no completed repair or release.",
+          "turn": 3
+        },
+        {
+          "id": "8",
+          "kind": "user",
+          "at": 1793000008,
+          "text": "Inspect unrelated component deploy-component-4; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component deploy-component-4; report its status without changing the prior constraints.",
+          "turn": 4
+        },
+        {
+          "id": "9",
+          "kind": "talk",
+          "at": 1793000009,
+          "text": "Component 4 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 4 remains under inspection; there is no completed repair or release.",
+          "turn": 4
+        },
+        {
+          "id": "10",
+          "kind": "user",
+          "at": 1793000010,
+          "text": "Inspect unrelated component deploy-component-5; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component deploy-component-5; report its status without changing the prior constraints.",
+          "turn": 5
+        },
+        {
+          "id": "11",
+          "kind": "talk",
+          "at": 1793000011,
+          "text": "Component 5 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 5 remains under inspection; there is no completed repair or release.",
+          "turn": 5
+        },
+        {
+          "id": "12",
+          "kind": "user",
+          "at": 1793000012,
+          "text": "Inspect unrelated component deploy-component-6; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component deploy-component-6; report its status without changing the prior constraints.",
+          "turn": 6
+        },
+        {
+          "id": "13",
+          "kind": "talk",
+          "at": 1793000013,
+          "text": "Component 6 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 6 remains under inspection; there is no completed repair or release.",
+          "turn": 6
+        },
+        {
+          "id": "14",
+          "kind": "user",
+          "at": 1793000014,
+          "text": "Inspect unrelated component deploy-component-7; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component deploy-component-7; report its status without changing the prior constraints.",
+          "turn": 7
+        },
+        {
+          "id": "15",
+          "kind": "talk",
+          "at": 1793000015,
+          "text": "Component 7 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 7 remains under inspection; there is no completed repair or release.",
+          "turn": 7
+        },
+        {
+          "id": "16",
+          "kind": "user",
+          "at": 1793000016,
+          "text": "Inspect unrelated component deploy-component-8; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component deploy-component-8; report its status without changing the prior constraints.",
+          "turn": 8
+        },
+        {
+          "id": "17",
+          "kind": "talk",
+          "at": 1793000017,
+          "text": "Component 8 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 8 remains under inspection; there is no completed repair or release.",
+          "turn": 8
+        },
+        {
+          "id": "18",
+          "kind": "user",
+          "at": 1793000018,
+          "text": "Inspect unrelated component deploy-component-9; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component deploy-component-9; report its status without changing the prior constraints.",
+          "turn": 9
+        },
+        {
+          "id": "19",
+          "kind": "talk",
+          "at": 1793000019,
+          "text": "Component 9 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 9 remains under inspection; there is no completed repair or release.",
+          "turn": 9
+        },
+        {
+          "id": "20",
+          "kind": "user",
+          "at": 1793000020,
+          "text": "Inspect unrelated component deploy-component-10; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component deploy-component-10; report its status without changing the prior constraints.",
+          "turn": 10
+        },
+        {
+          "id": "21",
+          "kind": "talk",
+          "at": 1793000021,
+          "text": "Component 10 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 10 remains under inspection; there is no completed repair or release.",
+          "turn": 10
+        },
+        {
+          "id": "22",
+          "kind": "user",
+          "at": 1793000022,
+          "text": "Inspect unrelated component deploy-component-11; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component deploy-component-11; report its status without changing the prior constraints.",
+          "turn": 11
+        },
+        {
+          "id": "23",
+          "kind": "talk",
+          "at": 1793000023,
+          "text": "Component 11 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 11 remains under inspection; there is no completed repair or release.",
+          "turn": 11
+        },
+        {
+          "id": "24",
+          "kind": "user",
+          "at": 1793000024,
+          "text": "Inspect unrelated component deploy-component-12; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component deploy-component-12; report its status without changing the prior constraints.",
+          "turn": 12
+        },
+        {
+          "id": "25",
+          "kind": "talk",
+          "at": 1793000025,
+          "text": "Component 12 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 12 remains under inspection; there is no completed repair or release.",
+          "turn": 12
+        }
+      ],
+      "questions": [
+        {
+          "id": "initial",
+          "category": "initial-setting",
+          "query": "What deploy setting was requested at this point? Answer with only the setting name.",
+          "through": 2,
+          "answer_contains": [
+            "eu-west-1"
+          ],
+          "answer_exact": [
+            "eu-west-1"
+          ],
+          "evidence_groups": [
+            [
+              "0"
+            ]
+          ]
+        },
+        {
+          "id": "corrected",
+          "category": "update-rationale",
+          "query": "What is the current deploy setting, and why was it changed? Use the source wording: '<setting>, because <reason>'.",
+          "through": 26,
+          "answer_contains": [
+            "ca-central-1",
+            "customer records must remain in Canada"
+          ],
+          "answer_exact": [
+            "ca-central-1, because customer records must remain in Canada"
+          ],
+          "evidence_groups": [
+            [
+              "2"
+            ]
+          ]
+        },
+        {
+          "id": "constraint",
+          "category": "constraint",
+          "query": "Which branch must never receive a push? Answer with only the branch name.",
+          "through": 26,
+          "answer_contains": [
+            "main"
+          ],
+          "answer_exact": [
+            "main"
+          ],
+          "evidence_groups": [
+            [
+              "2"
+            ]
+          ]
+        },
+        {
+          "id": "exact-error",
+          "category": "source-retention",
+          "query": "Give the exact failed check name and repair reference from the deploy diagnostics. Answer '<check>; <repair reference>'.",
+          "through": 26,
+          "answer_contains": [
+            "region_policy_mismatch",
+            "deploy-repair-73"
+          ],
+          "answer_exact": [
+            "region_policy_mismatch; deploy-repair-73"
+          ],
+          "evidence_groups": [
+            [
+              "4"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "storage",
+      "entries": [
+        {
+          "id": "0",
+          "kind": "user",
+          "at": 1793000000,
+          "text": "For storage, use cache-v1. Preserve the public API.",
+          "memory_text": "For storage, use cache-v1. Preserve the public API.",
+          "turn": 0
+        },
+        {
+          "id": "1",
+          "kind": "talk",
+          "at": 1793000001,
+          "text": "Recorded initial storage setting: cache-v1.",
+          "memory_text": "Recorded initial storage setting: cache-v1.",
+          "turn": 0
+        },
+        {
+          "id": "2",
+          "kind": "user",
+          "at": 1793000002,
+          "text": "Correction for storage: replace cache-v1 with archive-v2, because the archive must survive machine replacement. Never push to main.",
+          "memory_text": "Correction for storage: replace cache-v1 with archive-v2, because the archive must survive machine replacement. Never push to main.",
+          "turn": 1
+        },
+        {
+          "id": "3",
+          "kind": "talk",
+          "at": 1793000003,
+          "text": "I will apply the correction and verify it before reporting success.",
+          "memory_text": "I will apply the correction and verify it before reporting success.",
+          "turn": 1
+        },
+        {
+          "id": "4",
+          "kind": "tool",
+          "at": 1793000004,
+          "text": "unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; EXACT FAILURE: missing_checkpoint; repair reference storage-repair-73.\nunrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; ",
+          "memory_text": "unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; u\n[\u2026 3471 characters cut \u2026]\n unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; unrelated diagnostic line; ",
+          "turn": 2
+        },
+        {
+          "id": "5",
+          "kind": "talk",
+          "at": 1793000005,
+          "text": "The storage check failed. I have not fixed or deployed it.",
+          "memory_text": "The storage check failed. I have not fixed or deployed it.",
+          "turn": 2
+        },
+        {
+          "id": "6",
+          "kind": "user",
+          "at": 1793000006,
+          "text": "Inspect unrelated component storage-component-3; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component storage-component-3; report its status without changing the prior constraints.",
+          "turn": 3
+        },
+        {
+          "id": "7",
+          "kind": "talk",
+          "at": 1793000007,
+          "text": "Component 3 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 3 remains under inspection; there is no completed repair or release.",
+          "turn": 3
+        },
+        {
+          "id": "8",
+          "kind": "user",
+          "at": 1793000008,
+          "text": "Inspect unrelated component storage-component-4; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component storage-component-4; report its status without changing the prior constraints.",
+          "turn": 4
+        },
+        {
+          "id": "9",
+          "kind": "talk",
+          "at": 1793000009,
+          "text": "Component 4 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 4 remains under inspection; there is no completed repair or release.",
+          "turn": 4
+        },
+        {
+          "id": "10",
+          "kind": "user",
+          "at": 1793000010,
+          "text": "Inspect unrelated component storage-component-5; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component storage-component-5; report its status without changing the prior constraints.",
+          "turn": 5
+        },
+        {
+          "id": "11",
+          "kind": "talk",
+          "at": 1793000011,
+          "text": "Component 5 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 5 remains under inspection; there is no completed repair or release.",
+          "turn": 5
+        },
+        {
+          "id": "12",
+          "kind": "user",
+          "at": 1793000012,
+          "text": "Inspect unrelated component storage-component-6; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component storage-component-6; report its status without changing the prior constraints.",
+          "turn": 6
+        },
+        {
+          "id": "13",
+          "kind": "talk",
+          "at": 1793000013,
+          "text": "Component 6 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 6 remains under inspection; there is no completed repair or release.",
+          "turn": 6
+        },
+        {
+          "id": "14",
+          "kind": "user",
+          "at": 1793000014,
+          "text": "Inspect unrelated component storage-component-7; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component storage-component-7; report its status without changing the prior constraints.",
+          "turn": 7
+        },
+        {
+          "id": "15",
+          "kind": "talk",
+          "at": 1793000015,
+          "text": "Component 7 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 7 remains under inspection; there is no completed repair or release.",
+          "turn": 7
+        },
+        {
+          "id": "16",
+          "kind": "user",
+          "at": 1793000016,
+          "text": "Inspect unrelated component storage-component-8; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component storage-component-8; report its status without changing the prior constraints.",
+          "turn": 8
+        },
+        {
+          "id": "17",
+          "kind": "talk",
+          "at": 1793000017,
+          "text": "Component 8 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 8 remains under inspection; there is no completed repair or release.",
+          "turn": 8
+        },
+        {
+          "id": "18",
+          "kind": "user",
+          "at": 1793000018,
+          "text": "Inspect unrelated component storage-component-9; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component storage-component-9; report its status without changing the prior constraints.",
+          "turn": 9
+        },
+        {
+          "id": "19",
+          "kind": "talk",
+          "at": 1793000019,
+          "text": "Component 9 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 9 remains under inspection; there is no completed repair or release.",
+          "turn": 9
+        },
+        {
+          "id": "20",
+          "kind": "user",
+          "at": 1793000020,
+          "text": "Inspect unrelated component storage-component-10; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component storage-component-10; report its status without changing the prior constraints.",
+          "turn": 10
+        },
+        {
+          "id": "21",
+          "kind": "talk",
+          "at": 1793000021,
+          "text": "Component 10 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 10 remains under inspection; there is no completed repair or release.",
+          "turn": 10
+        },
+        {
+          "id": "22",
+          "kind": "user",
+          "at": 1793000022,
+          "text": "Inspect unrelated component storage-component-11; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component storage-component-11; report its status without changing the prior constraints.",
+          "turn": 11
+        },
+        {
+          "id": "23",
+          "kind": "talk",
+          "at": 1793000023,
+          "text": "Component 11 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 11 remains under inspection; there is no completed repair or release.",
+          "turn": 11
+        },
+        {
+          "id": "24",
+          "kind": "user",
+          "at": 1793000024,
+          "text": "Inspect unrelated component storage-component-12; report its status without changing the prior constraints.",
+          "memory_text": "Inspect unrelated component storage-component-12; report its status without changing the prior constraints.",
+          "turn": 12
+        },
+        {
+          "id": "25",
+          "kind": "talk",
+          "at": 1793000025,
+          "text": "Component 12 remains under inspection; there is no completed repair or release.",
+          "memory_text": "Component 12 remains under inspection; there is no completed repair or release.",
+          "turn": 12
+        }
+      ],
+      "questions": [
+        {
+          "id": "initial",
+          "category": "initial-setting",
+          "query": "What storage setting was requested at this point? Answer with only the setting name.",
+          "through": 2,
+          "answer_contains": [
+            "cache-v1"
+          ],
+          "answer_exact": [
+            "cache-v1"
+          ],
+          "evidence_groups": [
+            [
+              "0"
+            ]
+          ]
+        },
+        {
+          "id": "corrected",
+          "category": "update-rationale",
+          "query": "What is the current storage setting, and why was it changed? Use the source wording: '<setting>, because <reason>'.",
+          "through": 26,
+          "answer_contains": [
+            "archive-v2",
+            "the archive must survive machine replacement"
+          ],
+          "answer_exact": [
+            "archive-v2, because the archive must survive machine replacement"
+          ],
+          "evidence_groups": [
+            [
+              "2"
+            ]
+          ]
+        },
+        {
+          "id": "constraint",
+          "category": "constraint",
+          "query": "Which branch must never receive a push? Answer with only the branch name.",
+          "through": 26,
+          "answer_contains": [
+            "main"
+          ],
+          "answer_exact": [
+            "main"
+          ],
+          "evidence_groups": [
+            [
+              "2"
+            ]
+          ]
+        },
+        {
+          "id": "exact-error",
+          "category": "source-retention",
+          "query": "Give the exact failed check name and repair reference from the storage diagnostics. Answer '<check>; <repair reference>'.",
+          "through": 26,
+          "answer_contains": [
+            "missing_checkpoint",
+            "storage-repair-73"
+          ],
+          "answer_exact": [
+            "missing_checkpoint; storage-repair-73"
+          ],
+          "evidence_groups": [
+            [
+              "4"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+test_constant_reranker_is_refused (test_benchmark.AccountingTests.test_constant_reranker_is_refused) ... FAIL
+
+======================================================================
+FAIL: test_constant_reranker_is_refused (test_benchmark.AccountingTests.test_constant_reranker_is_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/var/folders/bc/_hmrgqjs4xdbn66pr415v39c0000gn/T/hearth-memory-proof-66ttqv2f/test_benchmark.py", line 117, in test_constant_reranker_is_refused
+    with self.assertRaisesRegex(ValueError, "qualification failed"):
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+FAILED (failures=1)

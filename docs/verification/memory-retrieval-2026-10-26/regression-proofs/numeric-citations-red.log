@@ -1,0 +1,15 @@
+test_numeric_source_ids_are_canonical_and_answer_quality_is_independent (test_benchmark.CorpusTests.test_numeric_source_ids_are_canonical_and_answer_quality_is_independent) ... FAIL
+
+======================================================================
+FAIL: test_numeric_source_ids_are_canonical_and_answer_quality_is_independent (test_benchmark.CorpusTests.test_numeric_source_ids_are_canonical_and_answer_quality_is_independent)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/var/folders/bc/_hmrgqjs4xdbn66pr415v39c0000gn/T/hearth-memory-proof-vr50mtfs/test_benchmark.py", line 50, in test_numeric_source_ids_are_canonical_and_answer_quality_is_independent
+    self.assertTrue(grade({"answer": "blue", "sources": [0]}, question)["grounded_correct"])
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (failures=1)

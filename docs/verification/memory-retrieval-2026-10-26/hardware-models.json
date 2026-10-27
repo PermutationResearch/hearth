@@ -1,0 +1,26 @@
+{
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "python": "3.15.0",
+  "models": {
+    "reader": [
+      {
+        "mediaType": "application/vnd.ollama.image.model",
+        "digest": "sha256:183715c435899236895da3869489cc30ac241476b4971a20285b1a462818a5b4",
+        "size": 986048512
+      }
+    ],
+    "embedding": [
+      {
+        "mediaType": "application/vnd.ollama.image.model",
+        "digest": "sha256:06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+        "size": 639150592,
+        "from": "/Users/ollama/.ollama/models/blobs/sha256-06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439"
+      }
+    ],
+    "reranker": {
+      "sha256": "6ddab39a36c6c87fdb76f0e5f05657012d5dbc97034c0983c157f17ef9f34d55",
+      "revision": "eb9ad47d4e53c2a6abd6158b505f1539d1c5650c",
+      "url": "https://huggingface.co/Voodisss/Qwen3-Reranker-0.6B-GGUF-llama_cpp"
+    }
+  }
+}

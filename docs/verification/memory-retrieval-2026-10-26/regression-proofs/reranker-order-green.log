@@ -1,0 +1,6 @@
+test_reranker_can_promote_a_lower_dense_candidate (test_benchmark.RetrievalTests.test_reranker_can_promote_a_lower_dense_candidate) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+OK

@@ -1,0 +1,15 @@
+test_wrong_polarity_and_embedded_gold_words_do_not_pass (test_benchmark.CorpusTests.test_wrong_polarity_and_embedded_gold_words_do_not_pass) ... FAIL
+
+======================================================================
+FAIL: test_wrong_polarity_and_embedded_gold_words_do_not_pass (test_benchmark.CorpusTests.test_wrong_polarity_and_embedded_gold_words_do_not_pass)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/var/folders/bc/_hmrgqjs4xdbn66pr415v39c0000gn/T/hearth-memory-proof-aj6sdsqw/test_benchmark.py", line 43, in test_wrong_polarity_and_embedded_gold_words_do_not_pass
+    self.assertFalse(grade({"answer": "Push to main", "sources": ["2"]}, constraint)["answer_correct"])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+FAILED (failures=1)

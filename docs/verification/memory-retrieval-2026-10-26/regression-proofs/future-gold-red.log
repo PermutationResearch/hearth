@@ -1,0 +1,15 @@
+test_future_gold_and_partial_turn_cutoffs_are_rejected (test_benchmark.CorpusTests.test_future_gold_and_partial_turn_cutoffs_are_rejected) ... FAIL
+
+======================================================================
+FAIL: test_future_gold_and_partial_turn_cutoffs_are_rejected (test_benchmark.CorpusTests.test_future_gold_and_partial_turn_cutoffs_are_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/var/folders/bc/_hmrgqjs4xdbn66pr415v39c0000gn/T/hearth-memory-proof-qbpu3jb3/test_benchmark.py", line 20, in test_future_gold_and_partial_turn_cutoffs_are_rejected
+    with self.assertRaisesRegex(ValueError, "gold evidence"):
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+FAILED (failures=1)

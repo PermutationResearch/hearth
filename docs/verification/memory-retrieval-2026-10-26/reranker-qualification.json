@@ -1,0 +1,93 @@
+{
+  "model_path": "/private/tmp/hearth-memory-reranker-corrected.gguf",
+  "model_sha256": "6ddab39a36c6c87fdb76f0e5f05657012d5dbc97034c0983c157f17ef9f34d55",
+  "revision": "eb9ad47d4e53c2a6abd6158b505f1539d1c5650c",
+  "endpoint": "http://127.0.0.1:18089/v1/rerank",
+  "passed": true,
+  "records": [
+    {
+      "request": {
+        "query": "What is the capital of France?",
+        "documents": [
+          "Paris is the capital of France.",
+          "Bananas contain potassium."
+        ]
+      },
+      "response": {
+        "model": "/private/tmp/hearth-memory-reranker-corrected.gguf",
+        "object": "list",
+        "usage": {
+          "prompt_tokens": 168,
+          "total_tokens": 168
+        },
+        "results": [
+          {
+            "index": 0,
+            "relevance_score": 0.9974761605262756
+          },
+          {
+            "index": 1,
+            "relevance_score": 1.366219476039987e-05
+          }
+        ]
+      },
+      "elapsed_seconds": 0.25569670799995947
+    },
+    {
+      "request": {
+        "query": "What is the capital of France?",
+        "documents": [
+          "Bananas contain potassium.",
+          "Paris is the capital of France."
+        ]
+      },
+      "response": {
+        "model": "/private/tmp/hearth-memory-reranker-corrected.gguf",
+        "object": "list",
+        "usage": {
+          "prompt_tokens": 168,
+          "total_tokens": 168
+        },
+        "results": [
+          {
+            "index": 1,
+            "relevance_score": 0.9974761605262756
+          },
+          {
+            "index": 0,
+            "relevance_score": 1.366219476039987e-05
+          }
+        ]
+      },
+      "elapsed_seconds": 0.10822029200005545
+    },
+    {
+      "request": {
+        "query": "Which fruit contains potassium?",
+        "documents": [
+          "Paris is the capital of France.",
+          "Bananas contain potassium."
+        ]
+      },
+      "response": {
+        "model": "/private/tmp/hearth-memory-reranker-corrected.gguf",
+        "object": "list",
+        "usage": {
+          "prompt_tokens": 164,
+          "total_tokens": 164
+        },
+        "results": [
+          {
+            "index": 1,
+            "relevance_score": 0.9965931177139282
+          },
+          {
+            "index": 0,
+            "relevance_score": 6.9353386606962886e-06
+          }
+        ]
+      },
+      "elapsed_seconds": 0.10713241700000253
+    }
+  ]
+}

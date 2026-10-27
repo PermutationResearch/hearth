@@ -1,0 +1,42 @@
+{
+  "billing": "local services; no API charge",
+  "compute_usd_per_hour": null,
+  "cost_scope": "request wall time at configured compute rate; storage and idle time excluded",
+  "provider_api_usd": 0.0,
+  "request_seconds": 475.50664141800553,
+  "stages": {
+    "compressor": {
+      "calls": 63,
+      "failed": 0,
+      "input_tokens": 80898,
+      "output_tokens": 10251,
+      "seconds": 252.44829579200223,
+      "usage_complete": true
+    },
+    "embedding": {
+      "calls": 45,
+      "failed": 0,
+      "input_tokens": 19869,
+      "output_tokens": 0,
+      "seconds": 22.287760709000395,
+      "usage_complete": true
+    },
+    "reader": {
+      "calls": 39,
+      "failed": 1,
+      "input_tokens": 52298,
+      "output_tokens": 2891,
+      "seconds": 115.81790974800174,
+      "usage_complete": true
+    },
+    "rerank": {
+      "calls": 25,
+      "failed": 0,
+      "input_tokens": 90546,
+      "output_tokens": 0,
+      "seconds": 84.95267516900117,
+      "usage_complete": true
+    }
+  },
+  "total_cost_usd": null
+}

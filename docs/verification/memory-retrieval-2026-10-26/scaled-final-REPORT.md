@@ -1,0 +1,20 @@
+# Fixture benchmark measurement
+
+Corpus: **fixture**. Run status: **complete**.
+
+Exact answers use the frozen accepted-answer rubric, normalized for case and punctuation.
+Numeric source IDs are canonicalized to strings; answer recall is scored independently from citation-format compliance.
+Grounded recall additionally requires every supporting source group and no unrelated citations.
+Failures and unparseable answers receive zero; invalid citations receive zero grounding credit. Latency medians use completed calls.
+
+| Arm | Completed | Exact answer recall | Grounded recall | Citation recall | Median query s | Mean setup + query s | Model API USD |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| optchat | 12/12 | 8.3% | 8.3% | 8.3% | 0.864 | 19.363 | 0.00 |
+| raw | 12/12 | 41.7% | 8.3% | 58.3% | 4.810 | 5.948 | 0.00 |
+| hybrid | 12/12 | 33.3% | 0.0% | 58.3% | 6.318 | 25.417 | 0.00 |
+
+These are local model API charges. Hardware, electricity, storage and idle costs are unpriced; total infrastructure cost is unknown.
+Setup is replayed independently for each question and logically charged to each relevant arm. Actual shared calls are retained once in requests.json.
+No service cache was flushed. Setup-inclusive latency is not an independent cold-start measurement.
+The source-retention category deliberately puts the answer outside the production memory log's tool-output cap; it is separate from summary/compaction quality.
+This small-model fixture run validates the experiment and does not rank production Hearth memory systems.

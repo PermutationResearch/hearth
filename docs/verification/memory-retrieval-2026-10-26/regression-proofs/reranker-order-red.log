@@ -1,0 +1,26 @@
+test_reranker_can_promote_a_lower_dense_candidate (test_benchmark.RetrievalTests.test_reranker_can_promote_a_lower_dense_candidate) ... FAIL
+
+======================================================================
+FAIL: test_reranker_can_promote_a_lower_dense_candidate (test_benchmark.RetrievalTests.test_reranker_can_promote_a_lower_dense_candidate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/var/folders/bc/_hmrgqjs4xdbn66pr415v39c0000gn/T/hearth-memory-proof-bzn43w4c/test_benchmark.py", line 64, in test_reranker_can_promote_a_lower_dense_candidate
+    self.assertEqual(ranked["selected"][0]["source_ids"], ["1"])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['0'] != ['1']
+
+First differing element 0:
+'0'
+'1'
+
+- ['0']
+?   ^
+
++ ['1']
+?   ^
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+FAILED (failures=1)

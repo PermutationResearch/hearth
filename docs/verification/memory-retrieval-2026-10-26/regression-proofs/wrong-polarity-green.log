@@ -1,0 +1,6 @@
+test_wrong_polarity_and_embedded_gold_words_do_not_pass (test_benchmark.CorpusTests.test_wrong_polarity_and_embedded_gold_words_do_not_pass) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+OK

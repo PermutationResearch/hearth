@@ -1,0 +1,44 @@
+[
+  {
+    "name": "numeric-citations",
+    "source_sha256": "f8696fae3fb3a77f56e4c046745ab70116ba5c6fe6909bc2ca3aa7febaa6dddc",
+    "green_exit": 0,
+    "red_exit": 1,
+    "passed": true
+  },
+  {
+    "name": "wrong-polarity",
+    "source_sha256": "f8696fae3fb3a77f56e4c046745ab70116ba5c6fe6909bc2ca3aa7febaa6dddc",
+    "green_exit": 0,
+    "red_exit": 1,
+    "passed": true
+  },
+  {
+    "name": "future-gold",
+    "source_sha256": "f8696fae3fb3a77f56e4c046745ab70116ba5c6fe6909bc2ca3aa7febaa6dddc",
+    "green_exit": 0,
+    "red_exit": 1,
+    "passed": true
+  },
+  {
+    "name": "reranker-order",
+    "source_sha256": "bdf8ab57bd6244867a03e73e007b59e9454c500e4446744ee30cd75beb66e971",
+    "green_exit": 0,
+    "red_exit": 1,
+    "passed": true
+  },
+  {
+    "name": "all-stage-cost",
+    "source_sha256": "4cdca40a3b8566b98883d0f266545f94643e79aadb3dd6e59418b3953b457a3b",
+    "green_exit": 0,
+    "red_exit": 1,
+    "passed": true
+  },
+  {
+    "name": "reranker-qualification",
+    "source_sha256": "4cdca40a3b8566b98883d0f266545f94643e79aadb3dd6e59418b3953b457a3b",
+    "green_exit": 0,
+    "red_exit": 1,
+    "passed": true
+  }
+]

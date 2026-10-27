@@ -1,0 +1,11 @@
+[package]
+name = "hearth-memory-benchmark-driver"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+hearth-optchat = { path = "../../../crates/hearth-optchat" }
+serde_json = "1"

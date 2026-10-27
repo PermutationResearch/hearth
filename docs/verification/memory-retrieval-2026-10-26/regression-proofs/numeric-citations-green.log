@@ -1,0 +1,6 @@
+test_numeric_source_ids_are_canonical_and_answer_quality_is_independent (test_benchmark.CorpusTests.test_numeric_source_ids_are_canonical_and_answer_quality_is_independent) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+OK
