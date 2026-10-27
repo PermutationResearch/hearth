@@ -89,12 +89,76 @@ describe("bridge", () => {
     const out = new TextEncoder().encode("hello\r\n");
     socket.onmessage?.(new MessageEvent("message", { data: out.buffer }));
     socket.onmessage?.(new MessageEvent("message", { data: "ignored text" }));
+    socket.onclose?.(new CloseEvent("close", { code: 1000 }));
     expect(term.written.map(text)).toEqual(["hello\r\n"]);
-    expect(statuses.map((s) => s.kind)).toEqual(["connecting", "open"]);
+    expect(statuses.map((s) => s.kind)).toEqual(["connecting", "open", "ended"]);
     link.dispose();
     expect(socket.closed).toEqual([1000, "closed"]);
     term.type("after");
     expect(socket.sent).toHaveLength(4);
+  });
+
+  it("batches split bytes in order and delivers a small burst after four milliseconds", () => {
+    vi.useFakeTimers();
+    try {
+      const term = fakeTerm();
+      const socket = fakeSocket();
+      socket.readyState = 1;
+      const link = bridge(term, socket, () => {});
+      const send = (bytes: number[]) => socket.onmessage?.(new MessageEvent("message", { data: new Uint8Array(bytes).buffer }));
+      send([0x1b, 0x50, 0x71, 0xc3]);
+      send([0xa9, 0x1b, 0x5c]);
+      term.type("x");
+      expect(text(socket.sent[0])).toBe("x");
+      vi.advanceTimersByTime(3);
+      expect(term.written).toHaveLength(0);
+      vi.advanceTimersByTime(1);
+      expect(term.written).toHaveLength(1);
+      expect(Array.from(term.written[0] as Uint8Array)).toEqual([0x1b, 0x50, 0x71, 0xc3, 0xa9, 0x1b, 0x5c]);
+      link.dispose();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("flushes at the byte and frame limits, including an oversized frame", () => {
+    vi.useFakeTimers();
+    try {
+      const term = fakeTerm();
+      const socket = fakeSocket();
+      const link = bridge(term, socket, () => {});
+      const send = (data: Uint8Array) => socket.onmessage?.(new MessageEvent("message", { data: data.buffer }));
+      for (let i = 0; i < 128; i++) send(new Uint8Array([i]));
+      expect(term.written).toHaveLength(1);
+      expect(Array.from(term.written[0] as Uint8Array)).toEqual(Array.from({ length: 128 }, (_, i) => i));
+      send(new Uint8Array(32768).fill(3));
+      send(new Uint8Array(32768).fill(4));
+      expect((term.written[1] as Uint8Array).length).toBe(65536);
+      expect((term.written[1] as Uint8Array)[32767]).toBe(3);
+      expect((term.written[1] as Uint8Array)[32768]).toBe(4);
+      send(new Uint8Array(10).fill(1));
+      send(new Uint8Array(65536).fill(2));
+      expect(term.written.map((x) => (x as Uint8Array).length)).toEqual([128, 65536, 10, 65536]);
+      vi.runAllTimers();
+      expect(term.written).toHaveLength(4);
+      link.dispose();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("flushes before a socket close and cancels pending output on disposal", () => {
+    vi.useFakeTimers();
+    try {
+      const term = fakeTerm();
+      const socket = fakeSocket();
+      const statuses: Status[] = [];
+      const link = bridge(term, socket, (s) => statuses.push(s));
+      socket.onmessage?.(new MessageEvent("message", { data: new Uint8Array([65]).buffer }));
+      socket.onclose?.(new CloseEvent("close", { code: 1000 }));
+      expect(term.written.map(text)).toEqual(["A"]);
+      expect(statuses.at(-1)?.kind).toBe("ended");
+      socket.onmessage?.(new MessageEvent("message", { data: new Uint8Array([66]).buffer }));
+      link.dispose();
+      vi.runAllTimers();
+      expect(term.written.map(text)).toEqual(["A"]);
+    } finally { vi.useRealTimers(); }
   });
 
   it("says why it ended", () => {

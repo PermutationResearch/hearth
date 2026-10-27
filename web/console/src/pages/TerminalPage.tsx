@@ -7,6 +7,7 @@ import { ErrorNote } from "../components/ErrorNote";
 import { useMachine } from "../queries";
 import { can } from "../roles";
 import { KEY_BAR, type Status, bridge, mirrorInlineStyles, terminalUrl } from "../terminal";
+import { loadTerminalImages } from "../terminal-images";
 
 /** A login shell on the machine, in the browser, as the signed-in person. */
 export function TerminalPage() {
@@ -49,6 +50,7 @@ function Session({ team, name }: { team: string; name: string }) {
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
+    loadTerminalImages(term);
     term.open(el);
     fit.fit();
     const socket = new WebSocket(terminalUrl(window.location, team, name, term.cols, term.rows));

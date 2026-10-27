@@ -66,11 +66,52 @@ export function endReason(ev: { code: number; wasClean: boolean }, opened: boole
 
 const encoder = new TextEncoder();
 
+// Keep the bridge's pending batch small and give interactive output a short
+// path to the parser. This does not bound xterm's own asynchronous write queue.
+const OUTPUT_BATCH_BYTES = 64 * 1024;
+const OUTPUT_BATCH_FRAMES = 128;
+const OUTPUT_BATCH_DELAY_MS = 4;
+
 /** Connect a terminal to a socket. Returns controls; `dispose` closes both
  * directions and the socket. */
 export function bridge(term: TermLike, socket: SocketLike, onStatus: (s: Status) => void) {
   let opened = false;
   let last = "";
+  let pending: Uint8Array[] = [];
+  let pendingBytes = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const flush = () => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    if (!pending.length) return;
+    const chunks = pending;
+    const size = pendingBytes;
+    pending = [];
+    pendingBytes = 0;
+    if (chunks.length === 1) {
+      term.write(chunks[0]);
+      return;
+    }
+    const joined = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+      joined.set(chunk, offset);
+      offset += chunk.length;
+    }
+    term.write(joined);
+  };
+  const enqueue = (data: Uint8Array) => {
+    if (!data.length) return;
+    if (pendingBytes + data.length > OUTPUT_BATCH_BYTES) flush();
+    if (data.length >= OUTPUT_BATCH_BYTES) {
+      term.write(data);
+      return;
+    }
+    pending.push(data);
+    pendingBytes += data.length;
+    if (pendingBytes >= OUTPUT_BATCH_BYTES || pending.length >= OUTPUT_BATCH_FRAMES) flush();
+    else if (timer === undefined) timer = setTimeout(flush, OUTPUT_BATCH_DELAY_MS);
+  };
   socket.binaryType = "arraybuffer";
   onStatus({ kind: "connecting" });
   socket.onopen = () => {
@@ -80,10 +121,11 @@ export function bridge(term: TermLike, socket: SocketLike, onStatus: (s: Status)
   socket.onmessage = (ev) => {
     // Binary frames only; checked by tag so a buffer from another realm counts.
     if (Object.prototype.toString.call(ev.data) === "[object ArrayBuffer]") {
-      term.write(new Uint8Array(ev.data as ArrayBuffer));
+      enqueue(new Uint8Array(ev.data as ArrayBuffer));
     }
   };
   socket.onclose = (ev) => {
+    flush();
     const end = endReason(ev, opened);
     onStatus({ kind: "ended", ...end });
   };
@@ -110,6 +152,10 @@ export function bridge(term: TermLike, socket: SocketLike, onStatus: (s: Status)
     /** Keys from the on-screen key bar. */
     sendKeys: send,
     dispose() {
+      if (timer !== undefined) clearTimeout(timer);
+      timer = undefined;
+      pending = [];
+      pendingBytes = 0;
       typed.dispose();
       binary.dispose();
       socket.onopen = socket.onmessage = socket.onclose = socket.onerror = null;
