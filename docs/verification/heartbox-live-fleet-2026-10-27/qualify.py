@@ -32,7 +32,7 @@ import urllib.request
 import uuid
 
 VERIFY = 'PYTHONDONTWRITEBYTECODE=1 python3 acceptance.py'
-BUDGET = 200000
+BUDGET = 350000
 TERMINAL_ITEMS = {'failed', 'uncertain', 'cancelled'}
 QUIESCENT_THREADS = {'idle', 'waiting_budget'}
 README = '''# Text and byte-size utilities
@@ -570,7 +570,7 @@ def final_review(c):
     c.record('publication-chain', published)
     c.record('verified-receipts', receipts)
     export(c)
-    c.record('terminal', {'at': utc(), 'success': True, 'source_commit': c.d['source_commit'], 'coordinator': d['coordinator'], 'fleet': s['runs'][0]['id'], 'final_head': published[-1]['candidate_head'], 'operator_completion_updates': int((c.root / 'completion-update.json').exists()), 'integration_history_count': len(s['integrations']), 'source_review_required': 'Inspect published.diff and coordinator tool journal; acceptance does not replace code review', 'budget_scope': '200000 parent threshold; no strict reservation across simultaneous model calls; actual usage exported'})
+    c.record('terminal', {'at': utc(), 'success': True, 'source_commit': c.d['source_commit'], 'coordinator': d['coordinator'], 'fleet': s['runs'][0]['id'], 'final_head': published[-1]['candidate_head'], 'operator_completion_updates': int((c.root / 'completion-update.json').exists()), 'integration_history_count': len(s['integrations']), 'source_review_required': 'Inspect published.diff and coordinator tool journal; acceptance does not replace code review', 'budget_scope': f'{BUDGET} initial parent threshold; no strict reservation across simultaneous model calls; actual usage exported'})
     print(json.dumps({'phase': 'composed native gate passed; source diff and coordinator journal retained for review', 'final_head': published[-1]['candidate_head']}), flush=True)
 
 

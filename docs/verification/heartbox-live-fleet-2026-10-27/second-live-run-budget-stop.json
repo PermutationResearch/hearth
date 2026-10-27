@@ -1,0 +1,283 @@
+{
+  "source_commit": "6846c370a26105892a268c4b7a77d2f7e8768e2e",
+  "result": "two native publications completed; final coordinator review stopped at qualification budget; not a full gate pass",
+  "preservation": {
+    "coordinator": "7de48ea3-76b6-4484-b315-ab53df7d2b16",
+    "fleet": "3d3bbf96-50f5-4270-8f92-e4d90e785bc2",
+    "fleet_state": "cancelled",
+    "reason": "350000 will replace insufficient200000 qualification allowance in a fresh realm; no workers replayed",
+    "publications": [
+      "ebb9fbfedb60786d345c54dc572d880c07da9277",
+      "76781a5ab029948ffe8459addf7c444afacad0c1"
+    ],
+    "cleanup": "both joined and destroyed; canonical stopped; history retained"
+  },
+  "failure": {
+    "at": "2026-10-27T17:35:17.731410+00:00",
+    "error_type": "RuntimeError",
+    "reason": "coordinator stopped at budget guard",
+    "success": false
+  },
+  "usage": {
+    "at": "2026-10-27T17:35:17.710892+00:00",
+    "parent_tokens_used": 192823,
+    "token_budget": 200000,
+    "reported": {
+      "input_tokens": 187761,
+      "output_tokens": 5062,
+      "cache_read_tokens": 29952,
+      "cache_write_tokens": 0
+    },
+    "scope": "parent-chain accounting; concurrent in-flight calls are not strictly reserved; monetary cost not inferred from zero configured prices"
+  },
+  "overlap": {
+    "at": "2026-10-27T17:31:07.919626+00:00",
+    "resources": [
+      {
+        "attempt": "016389cf-c9fc-4f80-aaad-dbe4fb88ce04",
+        "resource": "016389cf-c9fc-4f80-aaad-dbe4fb88ce04",
+        "owner": "hb-016389cfc9fc4f80aaaddbe4fb88ce04",
+        "host_machine": "m-016389cfc9fc"
+      },
+      {
+        "attempt": "d3ca2c04-d899-4cab-a7d0-06e2e2655644",
+        "resource": "d3ca2c04-d899-4cab-a7d0-06e2e2655644",
+        "owner": "hb-d3ca2c04d8994caba7d006e2e2655644",
+        "host_machine": "m-d3ca2c04d899"
+      }
+    ],
+    "before": [
+      {
+        "cert_access": {
+          "user_ca": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIfL4QNV56tgaiq+OXuyTwUUNpbh182i6UyndPJIolqX hearth-user-ca"
+        },
+        "cloned_from": null,
+        "created_at_unix": 1793122048,
+        "dataset": "hbfleet01a16eaa27/machines/m-016389cfc9fc",
+        "disk_gib": 2,
+        "guest_ip": "172.30.0.22",
+        "host_ip": "172.30.0.21",
+        "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDmQwwfKycGW2M8ShHPoF/3X2E/9Dy8jXc3F8iPLhoH4",
+        "image": "heartbox-worker",
+        "mac": "06:00:ac:1e:00:16",
+        "mem_mib": 256,
+        "name": "m-016389cfc9fc",
+        "power": {
+          "pid": 37324,
+          "state": "running"
+        },
+        "slot": 5,
+        "tap": "hth5",
+        "vcpus": 1
+      },
+      {
+        "cert_access": {
+          "user_ca": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIfL4QNV56tgaiq+OXuyTwUUNpbh182i6UyndPJIolqX hearth-user-ca"
+        },
+        "cloned_from": null,
+        "created_at_unix": 1793122152,
+        "dataset": "hbfleet01a16eaa27/machines/m-d3ca2c04d899",
+        "disk_gib": 2,
+        "guest_ip": "172.30.0.26",
+        "host_ip": "172.30.0.25",
+        "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHGCbOSyZWrkx1MVAvvPwzFRfKI5sb21VFlPllihsSIg",
+        "image": "heartbox-worker",
+        "mac": "06:00:ac:1e:00:1a",
+        "mem_mib": 256,
+        "name": "m-d3ca2c04d899",
+        "power": {
+          "pid": 37809,
+          "state": "running"
+        },
+        "slot": 6,
+        "tap": "hth6",
+        "vcpus": 1
+      }
+    ],
+    "after": [
+      {
+        "cert_access": {
+          "user_ca": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIfL4QNV56tgaiq+OXuyTwUUNpbh182i6UyndPJIolqX hearth-user-ca"
+        },
+        "cloned_from": null,
+        "created_at_unix": 1793122048,
+        "dataset": "hbfleet01a16eaa27/machines/m-016389cfc9fc",
+        "disk_gib": 2,
+        "guest_ip": "172.30.0.22",
+        "host_ip": "172.30.0.21",
+        "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDmQwwfKycGW2M8ShHPoF/3X2E/9Dy8jXc3F8iPLhoH4",
+        "image": "heartbox-worker",
+        "mac": "06:00:ac:1e:00:16",
+        "mem_mib": 256,
+        "name": "m-016389cfc9fc",
+        "power": {
+          "pid": 37324,
+          "state": "running"
+        },
+        "slot": 5,
+        "tap": "hth5",
+        "vcpus": 1
+      },
+      {
+        "cert_access": {
+          "user_ca": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIfL4QNV56tgaiq+OXuyTwUUNpbh182i6UyndPJIolqX hearth-user-ca"
+        },
+        "cloned_from": null,
+        "created_at_unix": 1793122152,
+        "dataset": "hbfleet01a16eaa27/machines/m-d3ca2c04d899",
+        "disk_gib": 2,
+        "guest_ip": "172.30.0.26",
+        "host_ip": "172.30.0.25",
+        "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHGCbOSyZWrkx1MVAvvPwzFRfKI5sb21VFlPllihsSIg",
+        "image": "heartbox-worker",
+        "mac": "06:00:ac:1e:00:1a",
+        "mem_mib": 256,
+        "name": "m-d3ca2c04d899",
+        "power": {
+          "pid": 37809,
+          "state": "running"
+        },
+        "slot": 6,
+        "tap": "hth6",
+        "vcpus": 1
+      }
+    ],
+    "worker_model_activity": {
+      "016389cf-c9fc-4f80-aaad-dbe4fb88ce04": [
+        {
+          "id": 10,
+          "started_at": "2026-10-27T13:29:25.199892-04:00",
+          "finished_at": "2026-10-27T13:29:29.652413-04:00",
+          "thread_id": "016389cf-c9fc-4f80-aaad-dbe4fb88ce04",
+          "team_id": "b8680b7d-033d-49be-b406-6f93037eb8f8",
+          "machine_id": "0e991e5e-5a6d-4dd3-8a94-0bbf173d68aa",
+          "user_id": "e617a985-c6ef-4a32-81dd-fe71fe43d3e1",
+          "purpose": "turn",
+          "model": "live",
+          "owner": "control-cf13192fe7ea404497cb50774cc31340:29de1e3e-4d7d-4864-9ed1-91494d30d2e7",
+          "outcome": "ok",
+          "input_tokens": 4790,
+          "output_tokens": 63,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": null,
+          "cost_micros": null,
+          "error": null
+        },
+        {
+          "id": 11,
+          "started_at": "2026-10-27T13:30:24.103069-04:00",
+          "finished_at": "2026-10-27T13:30:30.520968-04:00",
+          "thread_id": "016389cf-c9fc-4f80-aaad-dbe4fb88ce04",
+          "team_id": "b8680b7d-033d-49be-b406-6f93037eb8f8",
+          "machine_id": "0e991e5e-5a6d-4dd3-8a94-0bbf173d68aa",
+          "user_id": "e617a985-c6ef-4a32-81dd-fe71fe43d3e1",
+          "purpose": "turn",
+          "model": "live",
+          "owner": "control-cf13192fe7ea404497cb50774cc31340:29de1e3e-4d7d-4864-9ed1-91494d30d2e7",
+          "outcome": "ok",
+          "input_tokens": 5505,
+          "output_tokens": 100,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": null,
+          "cost_micros": null,
+          "error": null
+        },
+        {
+          "id": 12,
+          "started_at": "2026-10-27T13:30:30.544674-04:00",
+          "finished_at": "2026-10-27T13:30:37.686258-04:00",
+          "thread_id": "016389cf-c9fc-4f80-aaad-dbe4fb88ce04",
+          "team_id": "b8680b7d-033d-49be-b406-6f93037eb8f8",
+          "machine_id": "0e991e5e-5a6d-4dd3-8a94-0bbf173d68aa",
+          "user_id": "e617a985-c6ef-4a32-81dd-fe71fe43d3e1",
+          "purpose": "turn",
+          "model": "live",
+          "owner": "control-cf13192fe7ea404497cb50774cc31340:29de1e3e-4d7d-4864-9ed1-91494d30d2e7",
+          "outcome": "ok",
+          "input_tokens": 5752,
+          "output_tokens": 145,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": null,
+          "cost_micros": null,
+          "error": null
+        }
+      ],
+      "d3ca2c04-d899-4cab-a7d0-06e2e2655644": []
+    },
+    "scope": "two exact native VMMs running over a common observation interval; model calls recorded separately"
+  },
+  "integrations": [
+    {
+      "id": "74e3a5a5-9b8a-4296-889a-3e00c2dc8a7c",
+      "attempt_id": "016389cf-c9fc-4f80-aaad-dbe4fb88ce04",
+      "operation_id": "74e3a5a5-9b8a-4296-889a-3e00c2dc8a7c",
+      "generation": 1,
+      "expected_head": "1c0c6e2cf06bff6f1acc029e63ab0b37488dbb14",
+      "candidate_head": "ebb9fbfedb60786d345c54dc572d880c07da9277",
+      "state": "published",
+      "verification": {
+        "status": 0,
+        "log_path": "/home/alice/.local/state/hearth-fleet-qualification/016389cf-c9fc-4f80-aaad-dbe4fb88ce04-1/verification-ebb9fbfedb60786d345c54dc572d880c07da9277-9167cf9441e81b57dc5b9cf0a3650226f606439d0b8cc723ba7fcdc909c6ebcf.log",
+        "candidate": {
+          "tree": "92af3d02f76a375eda35ef2ed13db1e67561b21c",
+          "commit": "ebb9fbfedb60786d345c54dc572d880c07da9277",
+          "parent": "1c0c6e2cf06bff6f1acc029e63ab0b37488dbb14",
+          "workdir": "/home/alice/.local/state/hearth-fleet-qualification/016389cf-c9fc-4f80-aaad-dbe4fb88ce04-1/candidate-1c0c6e2cf06bff6f1acc029e63ab0b37488dbb14",
+          "proposal": {
+            "base": "1c0c6e2cf06bff6f1acc029e63ab0b37488dbb14",
+            "head": "ec3cf2b0cccea323217983007d47223e6971dcab",
+            "task": 1,
+            "epoch": 1,
+            "attempt": "016389cf-c9fc-4f80-aaad-dbe4fb88ce04",
+            "allowed_paths": [
+              "slug.py"
+            ]
+          },
+          "artifact_dir": "/home/alice/.local/state/hearth-fleet-qualification/016389cf-c9fc-4f80-aaad-dbe4fb88ce04-1",
+          "bundle_sha256": "93b41e348792b40cbf421db3553e5c47cfdd2452c01c8cc18285a8b793257f51",
+          "manifest_sha256": "982088ef7c9feb788324598f8d28edd3aa91c7b1fec4384b4e33c9bfbe111c4a"
+        },
+        "log_sha256": "a2af88c18b388a8431f25fb8da2a59282fd6404f3cad3e82254b2cdab503efbb",
+        "intent_path": "/home/alice/.local/state/hearth-fleet-qualification/016389cf-c9fc-4f80-aaad-dbe4fb88ce04-1/publication-ebb9fbfedb60786d345c54dc572d880c07da9277.json",
+        "verification_sha256": "9167cf9441e81b57dc5b9cf0a3650226f606439d0b8cc723ba7fcdc909c6ebcf"
+      },
+      "published_at": "2026-10-27T13:33:16.234575-04:00"
+    },
+    {
+      "id": "b1fbc8f1-d92d-42dc-b617-8a08bf8e1682",
+      "attempt_id": "d3ca2c04-d899-4cab-a7d0-06e2e2655644",
+      "operation_id": "b1fbc8f1-d92d-42dc-b617-8a08bf8e1682",
+      "generation": 1,
+      "expected_head": "ebb9fbfedb60786d345c54dc572d880c07da9277",
+      "candidate_head": "76781a5ab029948ffe8459addf7c444afacad0c1",
+      "state": "published",
+      "verification": {
+        "status": 0,
+        "log_path": "/home/alice/.local/state/hearth-fleet-qualification/d3ca2c04-d899-4cab-a7d0-06e2e2655644-1/verification-76781a5ab029948ffe8459addf7c444afacad0c1-9167cf9441e81b57dc5b9cf0a3650226f606439d0b8cc723ba7fcdc909c6ebcf.log",
+        "candidate": {
+          "tree": "4d90cd14aa64cbe198975078a7155abcda6cab45",
+          "commit": "76781a5ab029948ffe8459addf7c444afacad0c1",
+          "parent": "ebb9fbfedb60786d345c54dc572d880c07da9277",
+          "workdir": "/home/alice/.local/state/hearth-fleet-qualification/d3ca2c04-d899-4cab-a7d0-06e2e2655644-1/candidate-ebb9fbfedb60786d345c54dc572d880c07da9277",
+          "proposal": {
+            "base": "1c0c6e2cf06bff6f1acc029e63ab0b37488dbb14",
+            "head": "543cc4f7f5b635c896a17b86b26f0dfd8597b017",
+            "task": 2,
+            "epoch": 1,
+            "attempt": "d3ca2c04-d899-4cab-a7d0-06e2e2655644",
+            "allowed_paths": [
+              "sizes.py"
+            ]
+          },
+          "artifact_dir": "/home/alice/.local/state/hearth-fleet-qualification/d3ca2c04-d899-4cab-a7d0-06e2e2655644-1",
+          "bundle_sha256": "ad7a407a83e2de01604dbb7d33f5174baf837a1564dc999a397c806317e301de",
+          "manifest_sha256": "3dd3de4302bb6a82b26585522dbf1749c4b23b76155e3beab4ca1e332e807545"
+        },
+        "log_sha256": "d6e47de4913ed34a09ab1d42b536c786e7d06661aaf6497f4e4332b49310652b",
+        "intent_path": "/home/alice/.local/state/hearth-fleet-qualification/d3ca2c04-d899-4cab-a7d0-06e2e2655644-1/publication-76781a5ab029948ffe8459addf7c444afacad0c1.json",
+        "verification_sha256": "9167cf9441e81b57dc5b9cf0a3650226f606439d0b8cc723ba7fcdc909c6ebcf"
+      },
+      "published_at": "2026-10-27T13:33:55.331849-04:00"
+    }
+  ]
+}
