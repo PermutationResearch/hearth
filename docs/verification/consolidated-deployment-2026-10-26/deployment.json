@@ -1,0 +1,291 @@
+{
+  "recorded_utc": "2026-10-27T00:38:06.737873+00:00",
+  "deployed_source_revision": "90a02b2b2aff4653582205364581f24a030a0628",
+  "access_address": "https://arnauds-macbook-air.tailef449a.ts.net:8445",
+  "replacement": "Control binary only",
+  "artifacts": {
+    "source_revision": "90a02b2b2aff4653582205364581f24a030a0628",
+    "binaries": {
+      "hearth-control": "20f1cb2abcd72730de5e8cb61ff608cc6cc41743208f1e188209cdc78ba7f699",
+      "hearth-host": "ef63a552c825d665db9299984925ddcf5d77947a34649b27ff35cd16c91387aa",
+      "hearth": "a54f286bfe6db84a654ad5f1d51eaebcbf35ed56777dd2b9e4baefe642964b16"
+    },
+    "console": {
+      "file_count": 366,
+      "index_sha256": "b5b8cc01f3f0e5ce8f9571bbc6990bdf1d57e23f239e9663e7e9051aa05f5ab5",
+      "canonical_manifest_sha256": "064ae74d50b9926dbf1c7a5c1d76f1203c6d7a61bd2dd040578d5cf90ef95527",
+      "full_manifest_private_path": "/Volumes/LaCie/HearthConsolidation-20261026-01a1744e/deployment-20261027/artifacts.json"
+    },
+    "provenance": {
+      "Control": "new exact-commit Linux build",
+      "Host_CLI_console": "retained qualified artifacts; source trees byte-identical between 2ca3777 and 90a02b2"
+    }
+  },
+  "build": {
+    "source_revision": "90a02b2b2aff4653582205364581f24a030a0628",
+    "all_committed_regular_files_verified": 3557,
+    "changed_source_files": [
+      ".gitignore",
+      "AGENTS.md",
+      "docs/hearth-architecture.svg",
+      "docs/operations/pact.md",
+      "docs/operations/source-integration.md",
+      "docs/positioning.md",
+      "docs/verification/source-consolidation-2026-10-26/README.md",
+      "docs/verification/source-consolidation-2026-10-26/summary.json"
+    ],
+    "command": [
+      "/home/cno.guest/.cargo/bin/cargo",
+      "build",
+      "-p",
+      "hearth-control",
+      "--bin",
+      "hearth-control",
+      "--locked",
+      "--offline",
+      "-j",
+      "1"
+    ],
+    "profile": "dev; debug=0; incremental=0; jobs=1",
+    "elapsed_seconds": 196.0288987159729,
+    "exit": 0,
+    "log": "/home/cno.guest/hearth-consolidation-20261026-01a1744e/.verification/consolidated-build.log",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "binary": "/home/cno.guest/hearth-target/debug/hearth-control",
+    "binary_sha256": "20f1cb2abcd72730de5e8cb61ff608cc6cc41743208f1e188209cdc78ba7f699",
+    "bytes": 111287656
+  },
+  "post_build_source_verification": {
+    "post_build_committed_files_verified": 3557,
+    "source_revision": "90a02b2b2aff4653582205364581f24a030a0628",
+    "restored_console_source": [
+      "web/console/index.html"
+    ],
+    "note": "Initial console archive also wrote index.html outside dist. Tracked input restored; Rust/Cargo inputs and qualified embedded dist unchanged."
+  },
+  "services": {
+    "hearth-live-control": "active",
+    "hearth-live-dex": "active",
+    "postgresql@18-main": "active"
+  },
+  "schema": {
+    "applied_migrations": 62,
+    "max_version": 62,
+    "all_original_checksums_unchanged": true,
+    "migration_output": "schema is up to date"
+  },
+  "history": {
+    "two_restored_database_rehearsals_passed": true,
+    "final_rehearsal_database": "consolidated_rehearsal_23cbe4873dbd4a5e",
+    "all_original_public_rows_identical_before_start": true,
+    "audit_verify": "audit rows 177, head 177:6a7566fd6091be2fe0debc02294b1f9dab4b6e354baab03c3b49e827e3b65be1; threads 8, events 86; checkpoints 0\nboth chains verified"
+  },
+  "configuration_sha256": "7da00ab33e49e55f91416176990cf3b3dfb9f15521a8154c5d838b0eebd53417",
+  "runtime_http": {
+    "/healthz": {
+      "status": 200,
+      "bytes": 3
+    },
+    "/readyz": {
+      "status": 200,
+      "bytes": 6
+    },
+    "/": {
+      "status": 200,
+      "bytes": 1524
+    },
+    "login_redirect": {
+      "status": 303,
+      "destination_path": "/dex/auth"
+    }
+  },
+  "address_verification": {
+    "address": "https://arnauds-macbook-air.tailef449a.ts.net:8445",
+    "tls_verification": true,
+    "checks": {
+      "/healthz": {
+        "status": 200,
+        "bytes": 3
+      },
+      "/readyz": {
+        "status": 200,
+        "bytes": 6
+      },
+      "/": {
+        "status": 200,
+        "bytes": 1524
+      },
+      "/assets/WalletRuntime-DzTGLkCq.js": {
+        "status": 200,
+        "bytes": 4555,
+        "sha256_matched": true
+      },
+      "/assets/index-CjsrzR5R.css": {
+        "status": 200,
+        "bytes": 92512,
+        "sha256_matched": true
+      },
+      "/assets/index-hHQAmI0u.js": {
+        "status": 200,
+        "bytes": 730030,
+        "sha256_matched": true
+      },
+      "/assets/jsx-runtime-CvftCknt.js": {
+        "status": 200,
+        "bytes": 8243,
+        "sha256_matched": true
+      },
+      "/assets/languages-ZfTDvMCs.js": {
+        "status": 200,
+        "bytes": 18850,
+        "sha256_matched": true
+      },
+      "/assets/preload-helper-DHhhL8Zf.js": {
+        "status": 200,
+        "bytes": 1665,
+        "sha256_matched": true
+      },
+      "/assets/react-dom-BZdSsEcb.js": {
+        "status": 200,
+        "bytes": 3908,
+        "sha256_matched": true
+      },
+      "/assets/roles-CpNVAMZl.js": {
+        "status": 200,
+        "bytes": 81543,
+        "sha256_matched": true
+      },
+      "/assets/rolldown-runtime-DLMaRju-.js": {
+        "status": 200,
+        "bytes": 968,
+        "sha256_matched": true
+      },
+      "Dex discovery": {
+        "status": 200,
+        "issuer_unchanged": true
+      }
+    }
+  },
+  "integrations": {
+    "utc": "2026-10-27T00:34:30.155788+00:00",
+    "source_revision": "90a02b2b2aff4653582205364581f24a030a0628",
+    "access_address": "https://arnauds-macbook-air.tailef449a.ts.net:8445",
+    "configuration_unchanged": true,
+    "memory_checks": {
+      "count": 8,
+      "all_passed": true,
+      "model_calls": 0
+    },
+    "unauthenticated_http_routes": {
+      "GET /api/v1/me": {
+        "status": 401,
+        "authentication_enforced": true
+      },
+      "GET /api/v1/heartboxes": {
+        "status": 401,
+        "authentication_enforced": true
+      },
+      "GET /api/v1/threads/2e683f6a-b9e9-4d2c-8883-7583a15d8a2d/specs": {
+        "status": 401,
+        "authentication_enforced": true
+      },
+      "GET /api/v1/threads/2e683f6a-b9e9-4d2c-8883-7583a15d8a2d/review": {
+        "status": 401,
+        "authentication_enforced": true
+      },
+      "POST /api/v1/threads/2e683f6a-b9e9-4d2c-8883-7583a15d8a2d/configuration/reload": {
+        "status": 401,
+        "authentication_enforced": true
+      },
+      "GET /api/v1/heartboxes/00000000-0000-0000-0000-000000000001/reviews/00000000-0000-0000-0000-000000000001": {
+        "status": 401,
+        "authentication_enforced": true
+      },
+      "GET /api/v1/heartboxes/00000000-0000-0000-0000-000000000001/publications/00000000-0000-0000-0000-000000000001": {
+        "status": 401,
+        "authentication_enforced": true
+      }
+    },
+    "mcp": {
+      "protocol": "2025-11-25",
+      "tool_count": 22,
+      "tool_names": [
+        "heartbox_artifact",
+        "heartbox_cancel",
+        "heartbox_collect",
+        "heartbox_create",
+        "heartbox_destroy",
+        "heartbox_diff",
+        "heartbox_exec",
+        "heartbox_export",
+        "heartbox_import",
+        "heartbox_output",
+        "heartbox_publication_cancel",
+        "heartbox_publication_reconcile",
+        "heartbox_publication_status",
+        "heartbox_read_file",
+        "heartbox_review",
+        "heartbox_review_content",
+        "heartbox_review_file",
+        "heartbox_review_status",
+        "heartbox_status",
+        "heartbox_undo",
+        "heartbox_undo_export",
+        "heartbox_write_file"
+      ],
+      "invocation": "installed hearth heartbox mcp; initialize and tools/list; no effects"
+    },
+    "appliance_hashes_unchanged": {
+      "initrd": "bc2a7748980cf5fcc51b2aaa2429a771ea15ee43097f8bd9c4ddef28254706c5",
+      "kernel": "74f021e7c4ff2c03bb1f988c3450f0ae87c403c3bd8b2b7b935cb27aef3e88cd",
+      "root": "c516624ffb47a79d193dcb700b3231058382938ac616625c0aab72e26be70c00"
+    },
+    "guest_processes_preserved": true,
+    "live_model_calls": 0,
+    "authenticated_live_api_test": "not run; no current saved user session found",
+    "new_native_journeys": "not rerun; unchanged Host, CLI, console, factory and appliance retain prior qualification"
+  },
+  "host_check": {
+    "executed_in_this_session": true,
+    "exit": 0,
+    "host": "local",
+    "ssh_rpc_answered": true,
+    "images": [
+      "heartbox-worker",
+      "ubuntu"
+    ],
+    "schedulable": true
+  },
+  "running_control": {
+    "pid": 663663,
+    "sha256": "20f1cb2abcd72730de5e8cb61ff608cc6cc41743208f1e188209cdc78ba7f699",
+    "restarts": 0,
+    "started_utc": "2026-10-27T00:33:00Z"
+  },
+  "guest_inventory_preserved": true,
+  "guest_count": 2,
+  "running_guest_count": 1,
+  "recovery": {
+    "backup": "/home/cno.guest/hearth-live/backups/consolidated-20261027-final-c3a016aa8919",
+    "off_vm": "/Volumes/LaCie/HearthConsolidation-20261026-01a1744e/deployment-20261027/consolidated-20261027-final-c3a016aa8919",
+    "files": {
+      "database.dump": "6e83d2f0667b1cb9c17707f7d09e2ac072c0fb2659f5b3ab30530bbd40bfe794",
+      "files.tar.gz": "14a68d36cd074380cfc4ba61c92c4a62efc781c14131ac77a9abda922be51b06",
+      "manifest.json": "39112e8cb7322b51886f46391b36c00764a43f18fb36e272367c74ce05044861"
+    }
+  },
+  "retained_zfs_snapshot": "hearth@consolidated-20261027-final-c3a016aa8919",
+  "rollback": "deliberate recovery only; no automated database restore or binary rollback after configuration metadata changes",
+  "prior_code_qualification": "87 source-consolidation tests; unchanged native components retain earlier complete KVM journeys",
+  "not_rerun": [
+    "full native journeys",
+    "full workspace Rust suite",
+    "broad Clippy",
+    "full console suite/build"
+  ],
+  "operator_configuration_preserved": {
+    "AKV": "prototype remains optional; no GPU inference or actual OptChat performance comparison",
+    "browser_factory": "builtin bridge remains opt-in; prepared browser image was not installed in existing live guests"
+  },
+  "signed_in_live_browser": "pending; existing address reached real Hearth/Dex sign-in page, no valid saved user session found"
+}
