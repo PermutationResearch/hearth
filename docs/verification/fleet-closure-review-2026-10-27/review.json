@@ -1,0 +1,76 @@
+{
+  "reviewed_commit": "e9768a8ba5c51fd5269d3fb262286a107c32dfc2",
+  "working_tree_rust_changes_included": false,
+  "provenance": {
+    "recovery_stash": "231d6943b4e22e1dfd4af45158eaa1333a3cd443",
+    "untracked_parent": "e5ef87cf0fa25ff036d902a09a095d741b39a1ae",
+    "original_activation_md_sha256": "748bc60af112693251675f09f0ebeb7ef388840066a47b54b29aefc82e4e47a5",
+    "receipts": {
+      "docs/verification/heartbox-2026-10-25/activation/completion.json": {
+        "sha256": "81c1447f258f67fe427fcdddf0e3e4c29356442bd6fdbd598be3af620958139c",
+        "bytes": 2076,
+        "recovered_exact_bytes": true
+      },
+      "docs/verification/heartbox-2026-10-25/activation/fleet-completed.json": {
+        "sha256": "ddbd6f164b7cc2e8c553eac423f9da5d34dafec2fdee6989844f585769d708d8",
+        "bytes": 3770,
+        "recovered_exact_bytes": true
+      },
+      "docs/verification/heartbox-2026-10-25/activation/final-publication-proof.json": {
+        "sha256": "3852be60dd384c82ba3ad5ecc2ed8dcde4b4d07ec19aaed57c920a136dc5a294",
+        "bytes": 2389,
+        "recovered_exact_bytes": true
+      }
+    }
+  },
+  "ancestry_verified": {
+    "ecda44b779578b00d45d3470f6c40e3df5e34461": true,
+    "a31f8d12dabe93ea90ddfe456fe5093a545e6180": true,
+    "c47ec5c49c20229b0b537d95f12d6f3097c875d2": true,
+    "d5d6a58c53364cbcf7de3222e792559da61e2a7f": true,
+    "948365d065d257c5ee3d3e9e487168f6d2005f8e": true
+  },
+  "reviewed_source_sha256": {
+    "crates/hearth-control/src/fleet/supervisor.rs": "34da14ef3549c57085b02cdbb3a2f9c557c9378b1b828015760d8b3d4769623b",
+    "crates/hearth-control/tests/fleet_supervisor.rs": "f88debdf66ac637fff4588edbc54e646e8c23b62389690e76680cd57e054be0e",
+    "crates/hearth-control/tests/fleet_tools.rs": "5c39c4541203ae43242a9b915091c8dcf99122b602e53cb608f5d60b3fb5370a",
+    "crates/hearth-control/tests/real_heartbox_fleet.rs": "03f76e22b9ccdb11802ec323435a4f5d46cb3b7196beba4119cd93e3f00db56b",
+    "crates/hearth-control/tests/fixtures/real_heartbox_model.rs": "487e9c2311e856ca24339f689792a54d22347e30bc2821f6bc1b50e9a809a0bf",
+    "crates/hearth-control/migrations/0060_heartbox.sql": "bbdc49bc189b59d354aa7d6b323aa8eb45715477d177776260b5abc2d9d4da57"
+  },
+  "offline_checks": {
+    "three_historical_receipts_consistent": true,
+    "native_backend": true,
+    "worker_count_in_live_receipts": 1,
+    "published_integrations_in_live_receipts": 1,
+    "reported_successful_worker_model_calls": 3,
+    "complete_coordinator_decomposition_not_established": true,
+    "scripted_two_worker_test_identified": true,
+    "original_ten_second_timeout_still_present": true
+  },
+  "not_run": [
+    "VM access",
+    "model requests",
+    "builds",
+    "Rust tests",
+    "current runtime probes",
+    "physical fleet launch"
+  ],
+  "runtime_release_required": true,
+  "shared_capacity_recheck_required": true,
+  "current_coordination_observations": {
+    "date": "2026-10-27",
+    "host_capacity_read_only": {
+      "HearthVM_available_kib": 1944784,
+      "Mac_available_kib": 8922008,
+      "source": "df -Pk / /Volumes/HearthVM /Volumes/LaCie; host metadata only"
+    },
+    "recovery_thread": "01a1744e-96c2-7ad1-96ec-ef5ea74df358",
+    "recovery_completed_turn": "01a17d9e-3dae-7172-987a-8727704d531b",
+    "recovery_report": "workspace running; guest command/file round trip and live skill drafting passed; cold restart and storage performance remain unqualified",
+    "recovery_observed_by_this_chat": false,
+    "evaluation_thread": "01a17afb-c0ce-7941-9285-8ac63e07f314",
+    "evaluation_activity": "bounded shared-drive I/O probe active; no independent fleet window reserved",
+    "fleet_run_started": false
+  }
+}

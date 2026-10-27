@@ -1,0 +1,11 @@
+# Historical live Heartbox activation — 2026-10-25
+
+Recovered evidence review: 2026-10-27. This is a historical result, not a probe of the current serving installation. The original report and all its files remain in recovery stash `231d6943b4e22e1dfd4af45158eaa1333a3cd443`, untracked parent `^3`. Three credential-free receipts are restored here byte-for-byte; their original SHA-256 values and source provenance are in the [review manifest](../fleet-closure-review-2026-10-27/review.json).
+
+The [completed fleet](activation/fleet-completed.json), [independent publication proof](activation/final-publication-proof.json) and [completion record](activation/completion.json) agree on fleet `43014156-5e1c-41e0-830c-b81790c643e4`, worker attempt `4343149b-a140-436d-8da5-794352898a0b`, and native Heartbox execution. The worker made three reported successful live model calls using the then-configured owner ChatGPT bridge.
+
+The single item integrated and published `1f2dafd73ecb8d359414b40b65eea8a8eccad79b` onto seed `e200e14c59adf2131e21c9f5d13feca43e1c00d9`. Its only allowed change was `.heartbox/live-check-ssd.txt` containing `heartbox-live-ok` and a newline. The recorded canonical checkout is clean; receipt, bundle and verification-log checks matched after worker deletion. Execution joined, the environment was destroyed, and the host presence probe recorded false.
+
+This proves a historical **single live-model worker → native Firecracker lifecycle → verified canonical publication** composition. The existing coordinator was reused and the task was supplied through the activation workflow. These receipts do not prove autonomous task decomposition, two concurrent live-model workers, or review of a substantive combined implementation. They do not establish the current workspace's availability. See the [remaining fleet gates](../fleet-closure-review-2026-10-27/README.md).
+
+The original two-worker native test uses a deterministic model; its scope is explicit in `crates/hearth-control/tests/real_heartbox_fleet.rs`. A separate lease-renewal defect was fixed by continuing to poll the driver while renewal waits for its database lock, with a recorded red proof and 10 supervisor plus 17 native-adapter passes. This review did not rerun those tests and does not identify that defect as the cause of the older approval/idle timeout.

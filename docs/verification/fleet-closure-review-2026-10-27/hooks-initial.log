@@ -1,0 +1,2 @@
+[pre-commit] pre-commit is not installed, so commit checks cannot run.
+  Install it: uv tool install pre-commit && brew install gitleaks shellcheck

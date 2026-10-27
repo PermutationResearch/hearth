@@ -1,0 +1,68 @@
+{
+  "utc": "2026-10-25T18:56:09.150507+00:00",
+  "fleet": "43014156-5e1c-41e0-830c-b81790c643e4",
+  "attempt": "4343149b-a140-436d-8da5-794352898a0b",
+  "canonical_state": "running",
+  "old_dev_state": "stopped",
+  "quarantined_accounts": 0,
+  "active_guest_leases": 0,
+  "running_threads": 0,
+  "live_model": {
+    "worker_thread": "4343149b-a140-436d-8da5-794352898a0b",
+    "model_calls": 3,
+    "successful_model_calls": 3
+  },
+  "audit": "audit rows 159, head 159:07dc1eb2e91dd620940cb420d53506ac8421b990be85fd630d9f58a72114d7a6; threads 8, events 86; checkpoints 0\nboth chains verified",
+  "audit_anchor": "90:11d938e3d42e7f61aad9477684bbe352e7e5ea6bd7f97dfa21407d9785bb8fad",
+  "health": {
+    "health": 200,
+    "ready": 200,
+    "dex": 200
+  },
+  "machines": [
+    {
+      "id": "9b82d9cc-512b-441f-badd-138a02229702",
+      "name": "dev",
+      "state": "stopped",
+      "image": "ubuntu",
+      "vcpus": 2,
+      "mem_mib": 1024,
+      "disk_gib": 4
+    },
+    {
+      "id": "2eb10a63-53fa-4e3b-8f97-1175092e36ab",
+      "name": "hb-2eb10a6353fa4e3b8f971175092e36ab",
+      "state": "stopped",
+      "image": "heartbox-worker",
+      "vcpus": 1,
+      "mem_mib": 256,
+      "disk_gib": 2
+    },
+    {
+      "id": "941fd07f-1fae-4730-a927-31bc13902828",
+      "name": "hb-941fd07f1fae4730a92731bc13902828",
+      "state": "stopped",
+      "image": "heartbox-worker",
+      "vcpus": 1,
+      "mem_mib": 256,
+      "disk_gib": 2
+    },
+    {
+      "id": "25e8defe-76b9-47c1-adfb-6619b7b8ea28",
+      "name": "workspace",
+      "state": "running",
+      "image": "heartbox-worker",
+      "vcpus": 1,
+      "mem_mib": 256,
+      "disk_gib": 2
+    }
+  ],
+  "preserved_pool_guids": {
+    "heartbox01a1722f": "6421232241411257264",
+    "hearth": "10227700296363574362",
+    "hearthclosure6101aac8cbb0": "2835853249232750977",
+    "hearthclosure9b3f6a3db0a7": "13895459334414458581",
+    "hearthsmoke090689f04a673756617fa6ec": "8802426134889583609"
+  },
+  "diagnostics": "two failed attempts remain retained stopped unless their supported retention deadline has elapsed"
+}

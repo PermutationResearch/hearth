@@ -1,0 +1,75 @@
+{
+  "id": "43014156-5e1c-41e0-830c-b81790c643e4",
+  "state": "completed",
+  "created_at": "2026-10-25T18:52:23.568161+00:00",
+  "finished_at": null,
+  "coordinator": "51162cf5-9222-47bc-a8fa-7d9c1976a91f",
+  "item": {
+    "task_id": 4,
+    "state": "integrated"
+  },
+  "attempt": {
+    "id": "4343149b-a140-436d-8da5-794352898a0b",
+    "epoch": 1,
+    "state": "integrated",
+    "worker_thread": "4343149b-a140-436d-8da5-794352898a0b",
+    "base_head": "e200e14c59adf2131e21c9f5d13feca43e1c00d9",
+    "proposal_head": "8bff50ba5b89b47d7ee5f8f2cfa940d07abc1132",
+    "receipt": {
+      "attempt": "4343149b-a140-436d-8da5-794352898a0b",
+      "bundle_bytes": 559,
+      "bundle_path": "/home/enticy1160/.local/state/hearth-fleet/workspace/4343149b-a140-436d-8da5-794352898a0b-1/proposal.bundle",
+      "bundle_sha256": "39461487be3603e222c7bac158be6d6b2c1bb460fdb10da96797a01da9965e5e",
+      "epoch": 1,
+      "manifest_sha256": "fae74540f8cf283c15be35b229bae82de8b8bf387e9cffa2c267934ee9062f8b",
+      "receipt_path": "/home/enticy1160/.local/state/hearth-fleet/workspace/4343149b-a140-436d-8da5-794352898a0b-1/receipt.json"
+    },
+    "environment": {
+      "attempt_id": "4343149b-a140-436d-8da5-794352898a0b",
+      "backend": "heartbox",
+      "job_id": "4343149b-a140-436d-8da5-794352898a0b",
+      "joined": true,
+      "operation_id": "6eab8073-73a7-48a4-b5f5-491dc81dbc64",
+      "ownership_name": "hb-4343149ba140436d8da5794352898a0b",
+      "resource_id": "4343149b-a140-436d-8da5-794352898a0b",
+      "state": "destroyed",
+      "updated_at": "2026-10-25T18:54:32.134855+00:00"
+    },
+    "integration": {
+      "attempt_id": "4343149b-a140-436d-8da5-794352898a0b",
+      "candidate_head": "1f2dafd73ecb8d359414b40b65eea8a8eccad79b",
+      "expected_head": "e200e14c59adf2131e21c9f5d13feca43e1c00d9",
+      "generation": 1,
+      "id": "e9447424-6e82-46cf-b98e-7efbc1a2666f",
+      "operation_id": "e9447424-6e82-46cf-b98e-7efbc1a2666f",
+      "published_at": "2026-10-25T18:54:37.92335+00:00",
+      "state": "published",
+      "verification": {
+        "candidate": {
+          "artifact_dir": "/home/enticy1160/.local/state/hearth-fleet/workspace/4343149b-a140-436d-8da5-794352898a0b-1",
+          "bundle_sha256": "39461487be3603e222c7bac158be6d6b2c1bb460fdb10da96797a01da9965e5e",
+          "commit": "1f2dafd73ecb8d359414b40b65eea8a8eccad79b",
+          "manifest_sha256": "fae74540f8cf283c15be35b229bae82de8b8bf387e9cffa2c267934ee9062f8b",
+          "parent": "e200e14c59adf2131e21c9f5d13feca43e1c00d9",
+          "proposal": {
+            "allowed_paths": [
+              ".heartbox/live-check-ssd.txt"
+            ],
+            "attempt": "4343149b-a140-436d-8da5-794352898a0b",
+            "base": "e200e14c59adf2131e21c9f5d13feca43e1c00d9",
+            "epoch": 1,
+            "head": "8bff50ba5b89b47d7ee5f8f2cfa940d07abc1132",
+            "task": 4
+          },
+          "tree": "922365a1eff259b1daa3716659ff7079a1668cff",
+          "workdir": "/home/enticy1160/.local/state/hearth-fleet/workspace/4343149b-a140-436d-8da5-794352898a0b-1/candidate-e200e14c59adf2131e21c9f5d13feca43e1c00d9"
+        },
+        "intent_path": "/home/enticy1160/.local/state/hearth-fleet/workspace/4343149b-a140-436d-8da5-794352898a0b-1/publication-1f2dafd73ecb8d359414b40b65eea8a8eccad79b.json",
+        "log_path": "/home/enticy1160/.local/state/hearth-fleet/workspace/4343149b-a140-436d-8da5-794352898a0b-1/verification-1f2dafd73ecb8d359414b40b65eea8a8eccad79b-367d702686a61daa250064e49d893c72fc3de2a91438deb392dfb7d7f93f2ba8.log",
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "status": 0,
+        "verification_sha256": "367d702686a61daa250064e49d893c72fc3de2a91438deb392dfb7d7f93f2ba8"
+      }
+    }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "utc": "2026-10-25T18:55:08.781856+00:00",
+  "fleet": "43014156-5e1c-41e0-830c-b81790c643e4",
+  "attempt": "4343149b-a140-436d-8da5-794352898a0b",
+  "item_state": "integrated",
+  "fleet_state": "completed",
+  "environment_state": "destroyed",
+  "host_resource_present": false,
+  "guest": {
+    "uid": 2000,
+    "no_new_privs": 1,
+    "repository": "/home/enticy1160/workspace",
+    "head": "1f2dafd73ecb8d359414b40b65eea8a8eccad79b",
+    "seed": "e200e14c59adf2131e21c9f5d13feca43e1c00d9",
+    "clean_tree": true,
+    "expected_only_file_published": true,
+    "receipt_matches_control": true,
+    "bundle_checksum_matches": true,
+    "verification_log_checksum_matches": true,
+    "artifacts_after_worker_deletion": {
+      "verification-1f2dafd73ecb8d359414b40b65eea8a8eccad79b-367d702686a61daa250064e49d893c72fc3de2a91438deb392dfb7d7f93f2ba8.log": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "candidate-e200e14c59adf2131e21c9f5d13feca43e1c00d9.json": {
+        "bytes": 818,
+        "sha256": "e507e92a4542204539ad8b3bc304c8db920fb9551c1adcb24a5fdee75817237c"
+      },
+      "verified-1f2dafd73ecb8d359414b40b65eea8a8eccad79b-367d702686a61daa250064e49d893c72fc3de2a91438deb392dfb7d7f93f2ba8.json": {
+        "bytes": 1229,
+        "sha256": "5429dfae290a4916761d40812505cdbeab2ba0f1a465b94ed20a6c76287d509c"
+      },
+      "verification-1f2dafd73ecb8d359414b40b65eea8a8eccad79b-367d702686a61daa250064e49d893c72fc3de2a91438deb392dfb7d7f93f2ba8.log.sha256": {
+        "bytes": 65,
+        "sha256": "38acb15d02d5ac0f2a2789602e9df950c380d2799b4bdb59394e4eeabdd3a662"
+      },
+      "verification-1f2dafd73ecb8d359414b40b65eea8a8eccad79b-367d702686a61daa250064e49d893c72fc3de2a91438deb392dfb7d7f93f2ba8.log.lock": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "proposal.bundle": {
+        "bytes": 559,
+        "sha256": "39461487be3603e222c7bac158be6d6b2c1bb460fdb10da96797a01da9965e5e"
+      },
+      "publication-1f2dafd73ecb8d359414b40b65eea8a8eccad79b.json": {
+        "bytes": 637,
+        "sha256": "96b8246604f9835a65a6c35266847de6047b94135f15bee5821a9b3ffc814f21"
+      },
+      "receipt.json": {
+        "bytes": 494,
+        "sha256": "513b2144c2703a1e741d00037fa0933e9186cb9fd4a6f8430e0628ae64f3d79f"
+      }
+    }
+  }
+}

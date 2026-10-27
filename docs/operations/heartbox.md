@@ -1,9 +1,11 @@
 # Heartbox disposable workers
 
-Status: native backend qualified on the recorded Ubuntu 26.04/ARM nested lab.
-The serving Lima installation now uses schema 60, a configured clean workspace
-and image, and an admitted owner account. A real live-model Fleet run published
-and deleted its worker; see [activation](../verification/heartbox-2026-10-25/activation.md).
+Historical qualification: native backend on the recorded Ubuntu 26.04/ARM
+nested lab; one live-model worker published and was deleted on 2026-10-25.
+See the recovered [activation record](../verification/heartbox-2026-10-25/activation.md).
+These records do not establish current serving readiness or live two-worker
+coordinator qualification. The [2026-10-27 review](../verification/fleet-closure-review-2026-10-27/README.md)
+tracks the remaining composed gate and recovery resource prerequisite.
 Use this runbook for the native fleet backend; see its verification record for
 platform, model and deployment scope. Historical AgentBox results do not establish Heartbox
 qualification; see the [implementation plan](../plans/heartbox.md).

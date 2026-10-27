@@ -1,0 +1,2 @@
+- 2026-10-27T13:56:19Z [manual] Initial staged-hook wrapper invocation reported pre-commit not installed. The existing uv-managed executable was present; the unchanged wrapper passed with explicit user-tool/Homebrew PATH. No dependency installation, skipped hook, or config weakening was needed. Initial failure and passing output are retained separately.
+  - Working directory: /Users/cno/hearth
