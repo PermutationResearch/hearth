@@ -1,0 +1,15 @@
+{
+  "scope": "protected Mac evidence and valid-format private database dump, before remote credential cleanup; raw provider/session credentials excluded",
+  "files": {
+    "autowake-live-run-private.tar.gz": {
+      "bytes": 78929,
+      "sha256": "a012a82adf26322bfc896412a55806ff8d1461e0c081ae14e410053bda821401"
+    },
+    "autowake-live-database.dump": {
+      "bytes": 630081,
+      "sha256": "db6ed15761390cb2fc15ce782982ec0c228d5d61ae3c9b3bd8dab60febdb3042"
+    }
+  },
+  "source_commit": "2ec867c61d564bb48b301c1029b72d3a9ecb7187",
+  "database": "hearth_native_01a16eaa30"
+}

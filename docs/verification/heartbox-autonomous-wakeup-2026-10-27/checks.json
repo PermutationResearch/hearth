@@ -1,0 +1,16 @@
+{
+  "source_commit": "2ec867c61d564bb48b301c1029b72d3a9ecb7187",
+  "linux_archive_sha256": "d43f82b4a9671ba6f1c85394588f0a83ed87acd6b62551e135840ccf6700cf49",
+  "control_tests_passed": 189,
+  "new_wakeup_tests_passed": 8,
+  "intended_red_tests_failed": 1,
+  "workspace_build": "passed",
+  "static_host_build": "passed",
+  "console_tests_passed": 14,
+  "console_typecheck": "passed main+e2e",
+  "console_build": "passed; Vite emitted chunk-size advisory",
+  "console_files_verified": 366,
+  "source_tar_sha256": "6812f1e2540ddb85696d527f5a9d5733a45ec4372e7468bd9729907b55ef94cc",
+  "console_tar_sha256": "93d8e11358debdc8183a3f22ec4f25359540cc6f84edb80b3ac0c8a5386ed90b",
+  "console_index_sha256": "5deab24edef1cb26b30b9a1beb98fa80a97f263c6a7b04441cd10cc985f07785"
+}

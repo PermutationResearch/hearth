@@ -1,0 +1,18 @@
+[
+  {
+    "attempt": "0090a0bd-ed62-4804-b0fc-b4b7432244e5",
+    "resource": "0090a0bd-ed62-4804-b0fc-b4b7432244e5",
+    "owner": "hb-0090a0bded624804b0fcb4b7432244e5",
+    "host_machine": "m-0090a0bded62",
+    "resource_presence": false,
+    "at": "2026-10-27T19:32:44.143687+00:00"
+  },
+  {
+    "attempt": "f2268726-69da-4853-aa25-9d35873f80d1",
+    "resource": "f2268726-69da-4853-aa25-9d35873f80d1",
+    "owner": "hb-f226872669da4853aa259d35873f80d1",
+    "host_machine": "m-f226872669da",
+    "resource_presence": false,
+    "at": "2026-10-27T19:32:44.154108+00:00"
+  }
+]

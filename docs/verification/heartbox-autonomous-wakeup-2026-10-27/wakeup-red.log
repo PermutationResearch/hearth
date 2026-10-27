@@ -1,0 +1,47 @@
+   Compiling hearth-agent-context v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/agent/context)
+   Compiling hearth-agent-core v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/agent/core)
+   Compiling hearth-agent-tools v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/agent/tools)
+   Compiling hearth-agent-transport v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/agent/transport)
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/hearth-control)
+   Compiling hearth-agent-provider-http v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/agent/provider-http)
+   Compiling hearth-pact v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/hearth-pact)
+   Compiling hearth-guest-session v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/hearth-guest-session)
+   Compiling hearth-provider-registry v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/hearth-provider-registry)
+   Compiling hearth-acp-client v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/hearth-acp-client)
+   Compiling hearth-optchat v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/hearth-optchat)
+warning: method `wake_finished_fleets` is never used
+ --> crates/hearth-control/src/threads/fleet_wakeup.rs:6:25
+  |
+5 | impl Threads {
+  | ------------ method in this implementation
+6 |     pub(super) async fn wake_finished_fleets(&self) -> Result<usize> {
+  |                         ^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `hearth-control` (lib) generated 1 warning
+   Compiling hearth-testmodel v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/hearth-testmodel)
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/hearth-host)
+    Finished `test` profile [unoptimized] target(s) in 4m 21s
+     Running tests/fleet_wakeup.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/fleet_wakeup-f758fb0d969d34ad)
+
+running 1 test
+test completion_is_aggregated_durable_and_claimed_once_across_instances ... FAILED
+
+failures:
+
+---- completion_is_aggregated_durable_and_claimed_once_across_instances stdout ----
+
+thread 'completion_is_aggregated_durable_and_claimed_once_across_instances' (44944) panicked at crates/hearth-control/tests/fleet_wakeup.rs:195:5:
+assertion `left == right` failed: two instances must claim one completion input
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    completion_is_aggregated_durable_and_claimed_once_across_instances
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 2.14s
+
+error: test failed, to rerun pass `-p hearth-control --test fleet_wakeup`

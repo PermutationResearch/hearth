@@ -1,0 +1,1 @@
+{"slug_cases": 7, "exact_size_roundtrips": 120, "explicit_exact_sizes": 5, "malformed_sizes": 8, "random_seed": 1729, "result": "passed"}

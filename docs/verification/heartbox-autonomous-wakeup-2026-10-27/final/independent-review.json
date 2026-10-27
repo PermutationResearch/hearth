@@ -1,0 +1,26 @@
+{
+  "source_commit": "2ec867c61d564bb48b301c1029b72d3a9ecb7187",
+  "source_review": "Reviewed published diff: standard-library casefold/NFKD normalization and exact Fraction arithmetic; only two scoped files changed. Bounded qualification cases, not a general code-quality guarantee.",
+  "independent_edge_checks": {
+    "slug_cases": 7,
+    "exact_size_roundtrips": 120,
+    "explicit_exact_sizes": 5,
+    "malformed_sizes": 8,
+    "random_seed": 1729,
+    "result": "passed"
+  },
+  "wake_after_last_publication_secs": 24.494837,
+  "initial_person_messages": 1,
+  "system_wakeup_events": 1,
+  "operator_completion_updates": 0,
+  "coordinator_post_wakeup_tools": [
+    "fleet_status",
+    "bash",
+    "fleet_complete",
+    "todo"
+  ],
+  "coordinator_bash_commands": [
+    "pwd; if [ -f AGENTS.md ]; then cat AGENTS.md; fi; git status --short; git log -3 --oneline; cat README.md slug.py sizes.py; git diff dc42f2f refs/heads/main --stat; git diff dc42f2f refs/heads/main -- README.md acceptance.py; PYTHONDONTWRITEBYTECODE=1 python3 acceptance.py --complete",
+    "pwd; ls -la; if [ -f AGENTS.md ]; then cat AGENTS.md; fi; cat README.md; cat acceptance.py; git status --short; git log -3 --oneline"
+  ]
+}

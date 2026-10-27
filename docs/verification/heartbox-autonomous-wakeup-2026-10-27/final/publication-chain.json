@@ -1,0 +1,74 @@
+[
+  {
+    "id": "392207b8-2bd4-4286-badd-f25498555a1d",
+    "attempt_id": "0090a0bd-ed62-4804-b0fc-b4b7432244e5",
+    "operation_id": "392207b8-2bd4-4286-badd-f25498555a1d",
+    "generation": 1,
+    "expected_head": "dc42f2f8687a31b55650765b62bf418b1b00e727",
+    "candidate_head": "a157a3e4e0eec0a26df9d540d13c2ec2dbdc5c0c",
+    "state": "published",
+    "verification": {
+      "status": 0,
+      "log_path": "/home/alice/.local/state/hearth-fleet-qualification/0090a0bd-ed62-4804-b0fc-b4b7432244e5-1/verification-a157a3e4e0eec0a26df9d540d13c2ec2dbdc5c0c-9167cf9441e81b57dc5b9cf0a3650226f606439d0b8cc723ba7fcdc909c6ebcf.log",
+      "candidate": {
+        "tree": "455390c015706ddcaf13262b91124325bd73cc6f",
+        "commit": "a157a3e4e0eec0a26df9d540d13c2ec2dbdc5c0c",
+        "parent": "dc42f2f8687a31b55650765b62bf418b1b00e727",
+        "workdir": "/home/alice/.local/state/hearth-fleet-qualification/0090a0bd-ed62-4804-b0fc-b4b7432244e5-1/candidate-dc42f2f8687a31b55650765b62bf418b1b00e727",
+        "proposal": {
+          "base": "dc42f2f8687a31b55650765b62bf418b1b00e727",
+          "head": "c4e04f3670d2dd05651d17b94c8f3527312b866e",
+          "task": 1,
+          "epoch": 1,
+          "attempt": "0090a0bd-ed62-4804-b0fc-b4b7432244e5",
+          "allowed_paths": [
+            "slug.py"
+          ]
+        },
+        "artifact_dir": "/home/alice/.local/state/hearth-fleet-qualification/0090a0bd-ed62-4804-b0fc-b4b7432244e5-1",
+        "bundle_sha256": "c0e5fb6916a964a3e98d2cecbb3a410f54094549bf2bb38b342539bf68fceb29",
+        "manifest_sha256": "3754facf3719488a58403736ad8c4cf31641af7aa63286b3888064a22923d708"
+      },
+      "log_sha256": "a2af88c18b388a8431f25fb8da2a59282fd6404f3cad3e82254b2cdab503efbb",
+      "intent_path": "/home/alice/.local/state/hearth-fleet-qualification/0090a0bd-ed62-4804-b0fc-b4b7432244e5-1/publication-a157a3e4e0eec0a26df9d540d13c2ec2dbdc5c0c.json",
+      "verification_sha256": "9167cf9441e81b57dc5b9cf0a3650226f606439d0b8cc723ba7fcdc909c6ebcf"
+    },
+    "published_at": "2026-10-27T15:29:33.009935-04:00"
+  },
+  {
+    "id": "b8c35761-a7ad-42bf-be33-ca7d5535ea69",
+    "attempt_id": "f2268726-69da-4853-aa25-9d35873f80d1",
+    "operation_id": "b8c35761-a7ad-42bf-be33-ca7d5535ea69",
+    "generation": 1,
+    "expected_head": "a157a3e4e0eec0a26df9d540d13c2ec2dbdc5c0c",
+    "candidate_head": "fc2ada95cfa8432bd8b171c8c2171a9edfc22443",
+    "state": "published",
+    "verification": {
+      "status": 0,
+      "log_path": "/home/alice/.local/state/hearth-fleet-qualification/f2268726-69da-4853-aa25-9d35873f80d1-1/verification-fc2ada95cfa8432bd8b171c8c2171a9edfc22443-9167cf9441e81b57dc5b9cf0a3650226f606439d0b8cc723ba7fcdc909c6ebcf.log",
+      "candidate": {
+        "tree": "a584c8b18c960132223285a26d2d3b0379f72f12",
+        "commit": "fc2ada95cfa8432bd8b171c8c2171a9edfc22443",
+        "parent": "a157a3e4e0eec0a26df9d540d13c2ec2dbdc5c0c",
+        "workdir": "/home/alice/.local/state/hearth-fleet-qualification/f2268726-69da-4853-aa25-9d35873f80d1-1/candidate-a157a3e4e0eec0a26df9d540d13c2ec2dbdc5c0c",
+        "proposal": {
+          "base": "dc42f2f8687a31b55650765b62bf418b1b00e727",
+          "head": "1aad685ae9f73bae817feb2fce027c573a55d89e",
+          "task": 2,
+          "epoch": 1,
+          "attempt": "f2268726-69da-4853-aa25-9d35873f80d1",
+          "allowed_paths": [
+            "sizes.py"
+          ]
+        },
+        "artifact_dir": "/home/alice/.local/state/hearth-fleet-qualification/f2268726-69da-4853-aa25-9d35873f80d1-1",
+        "bundle_sha256": "8312fa1ff47cb8bb0d55e059876dcc7e4d5278ddf366d169dfd207ee7aa20af0",
+        "manifest_sha256": "fe4c77823f44d768df5d8eba8a085131abcc64c3f93657c70134132865595e3a"
+      },
+      "log_sha256": "d6e47de4913ed34a09ab1d42b536c786e7d06661aaf6497f4e4332b49310652b",
+      "intent_path": "/home/alice/.local/state/hearth-fleet-qualification/f2268726-69da-4853-aa25-9d35873f80d1-1/publication-fc2ada95cfa8432bd8b171c8c2171a9edfc22443.json",
+      "verification_sha256": "9167cf9441e81b57dc5b9cf0a3650226f606439d0b8cc723ba7fcdc909c6ebcf"
+    },
+    "published_at": "2026-10-27T15:30:31.454194-04:00"
+  }
+]

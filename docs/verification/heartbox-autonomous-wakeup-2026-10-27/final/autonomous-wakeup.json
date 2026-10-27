@@ -1,0 +1,37 @@
+{
+  "event": {
+    "thread_id": "e5aa2e8a-af6c-44be-ac36-725278dc5d63",
+    "seq": 48,
+    "at": "2026-10-27T15:30:55.949031-04:00",
+    "actor_kind": "system",
+    "actor_user": null,
+    "kind": "fleet.ready",
+    "payload": {
+      "run": "279714c2-eea0-4fec-a92e-8b5be5df2a7f",
+      "text": "System fleet notification: fleet 279714c2-eea0-4fec-a92e-8b5be5df2a7f has settled its 2 admitted items. Outcomes: 2 integrated, 0 failed, 0 uncertain, 0 cancelled. These item outcomes do not establish environment cleanup. Current details are available through fleet_status.",
+      "items": 2,
+      "outcomes": {
+        "items": 2,
+        "failed": 0,
+        "pending": 0,
+        "cancelled": 0,
+        "uncertain": 0,
+        "integrated": 2
+      }
+    },
+    "machine_id": "fce0efba-3133-4806-81d7-7808a4a32f4b",
+    "machine_seq": 126,
+    "prev_hash": "\\x94888055658724df2e8f48305437a8fa906510cd4d6bb90541b94d90deff46ab",
+    "hash": "\\x63cd8ad56f4d806a7706225b0146ce43458db56ad465400af04c4ffb3effaceb",
+    "payload_sha256": "\\x865248e65e2e93798aeb2913368f537777963c5103427e24543978173cdedd1e",
+    "v1_hash": null
+  },
+  "initial_person_messages": 1,
+  "operator_completion_updates": 0,
+  "post_wakeup_tools": [
+    "fleet_status",
+    "bash",
+    "fleet_complete",
+    "todo"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "before_sha256": "6682edc9c83f42d222ee9eef2fb04ccff08537955161ff28114e49f63448aa49",
+  "after_sha256": "9637a388271b5f5ed2337a17361a42f50df7d7bf632cd369245921a4c10cb5af",
+  "native_max_workers": 2,
+  "exact_project_count": 1,
+  "authenticated_ready": true,
+  "scope": "private transient Control4 re-created after stopped unit was collected; no task/fleet admitted during setup"
+}

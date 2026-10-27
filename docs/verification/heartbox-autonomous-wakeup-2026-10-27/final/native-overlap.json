@@ -1,0 +1,114 @@
+{
+  "at": "2026-10-27T19:27:37.982235+00:00",
+  "resources": [
+    {
+      "attempt": "0090a0bd-ed62-4804-b0fc-b4b7432244e5",
+      "resource": "0090a0bd-ed62-4804-b0fc-b4b7432244e5",
+      "owner": "hb-0090a0bded624804b0fcb4b7432244e5",
+      "host_machine": "m-0090a0bded62"
+    },
+    {
+      "attempt": "f2268726-69da-4853-aa25-9d35873f80d1",
+      "resource": "f2268726-69da-4853-aa25-9d35873f80d1",
+      "owner": "hb-f226872669da4853aa259d35873f80d1",
+      "host_machine": "m-f226872669da"
+    }
+  ],
+  "before": [
+    {
+      "cert_access": {
+        "user_ca": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILPACeFFkjAnTMVFnB2NGq/l6bBo4hdvEpEp9pWCEx8E hearth-user-ca"
+      },
+      "cloned_from": null,
+      "created_at_unix": 1793129106,
+      "dataset": "hbfleet01a16eaa27/machines/m-0090a0bded62",
+      "disk_gib": 2,
+      "guest_ip": "172.30.0.30",
+      "host_ip": "172.30.0.29",
+      "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB/DK7F7m5U7mWzQfCTMvyGWwbfDHDOLe8oEUAA0fUVM",
+      "image": "heartbox-worker",
+      "mac": "06:00:ac:1e:00:1e",
+      "mem_mib": 256,
+      "name": "m-0090a0bded62",
+      "power": {
+        "pid": 52932,
+        "state": "running"
+      },
+      "slot": 7,
+      "tap": "hth7",
+      "vcpus": 1
+    },
+    {
+      "cert_access": {
+        "user_ca": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILPACeFFkjAnTMVFnB2NGq/l6bBo4hdvEpEp9pWCEx8E hearth-user-ca"
+      },
+      "cloned_from": null,
+      "created_at_unix": 1793129184,
+      "dataset": "hbfleet01a16eaa27/machines/m-f226872669da",
+      "disk_gib": 2,
+      "guest_ip": "172.30.0.34",
+      "host_ip": "172.30.0.33",
+      "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMevsuTV1+lsrat3eW+3jcjqEM9G0dW0cAI0QEW2sYC/",
+      "image": "heartbox-worker",
+      "mac": "06:00:ac:1e:00:22",
+      "mem_mib": 256,
+      "name": "m-f226872669da",
+      "power": {
+        "pid": 53384,
+        "state": "running"
+      },
+      "slot": 8,
+      "tap": "hth8",
+      "vcpus": 1
+    }
+  ],
+  "after": [
+    {
+      "cert_access": {
+        "user_ca": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILPACeFFkjAnTMVFnB2NGq/l6bBo4hdvEpEp9pWCEx8E hearth-user-ca"
+      },
+      "cloned_from": null,
+      "created_at_unix": 1793129106,
+      "dataset": "hbfleet01a16eaa27/machines/m-0090a0bded62",
+      "disk_gib": 2,
+      "guest_ip": "172.30.0.30",
+      "host_ip": "172.30.0.29",
+      "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB/DK7F7m5U7mWzQfCTMvyGWwbfDHDOLe8oEUAA0fUVM",
+      "image": "heartbox-worker",
+      "mac": "06:00:ac:1e:00:1e",
+      "mem_mib": 256,
+      "name": "m-0090a0bded62",
+      "power": {
+        "pid": 52932,
+        "state": "running"
+      },
+      "slot": 7,
+      "tap": "hth7",
+      "vcpus": 1
+    },
+    {
+      "cert_access": {
+        "user_ca": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILPACeFFkjAnTMVFnB2NGq/l6bBo4hdvEpEp9pWCEx8E hearth-user-ca"
+      },
+      "cloned_from": null,
+      "created_at_unix": 1793129184,
+      "dataset": "hbfleet01a16eaa27/machines/m-f226872669da",
+      "disk_gib": 2,
+      "guest_ip": "172.30.0.34",
+      "host_ip": "172.30.0.33",
+      "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMevsuTV1+lsrat3eW+3jcjqEM9G0dW0cAI0QEW2sYC/",
+      "image": "heartbox-worker",
+      "mac": "06:00:ac:1e:00:22",
+      "mem_mib": 256,
+      "name": "m-f226872669da",
+      "power": {
+        "pid": 53384,
+        "state": "running"
+      },
+      "slot": 8,
+      "tap": "hth8",
+      "vcpus": 1
+    }
+  ],
+  "scope": "two exact native VMMs running over a common observation interval; model calls recorded separately"
+}

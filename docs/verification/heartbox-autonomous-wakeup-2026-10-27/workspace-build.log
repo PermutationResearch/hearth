@@ -1,0 +1,10 @@
+   Compiling hearth-agent-provider-http v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/agent/provider-http)
+   Compiling hearth-pact v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/hearth-pact)
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/hearth-control)
+   Compiling hearth-agent-runtime v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/agent/runtime)
+   Compiling hearth-testmodel v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/hearth-testmodel)
+   Compiling hearth-agent-tools-macros v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/agent/tools-macros)
+   Compiling hearth-cli v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/hearth-cli)
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/hearth-host)
+   Compiling hearth-guest-session v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-2ec867c61d564bb48b301c1029b72d3a9ecb7187/crates/hearth-guest-session)
+    Finished `dev` profile [unoptimized] target(s) in 2m 26s

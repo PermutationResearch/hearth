@@ -1,0 +1,13 @@
+{
+  "at": "2026-10-27T19:32:46.770809+00:00",
+  "success": true,
+  "source_commit": "2ec867c61d564bb48b301c1029b72d3a9ecb7187",
+  "coordinator": "e5aa2e8a-af6c-44be-ac36-725278dc5d63",
+  "fleet": "279714c2-eea0-4fec-a92e-8b5be5df2a7f",
+  "final_head": "fc2ada95cfa8432bd8b171c8c2171a9edfc22443",
+  "operator_completion_updates": 0,
+  "autonomous_wakeup_seq": 48,
+  "integration_history_count": 2,
+  "source_review_required": "Inspect published.diff and coordinator tool journal; acceptance does not replace code review",
+  "budget_scope": "350000 initial parent threshold; no strict reservation across simultaneous model calls; actual usage exported"
+}

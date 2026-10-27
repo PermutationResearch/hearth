@@ -1,0 +1,46 @@
+{
+  "at": "2026-10-27T19:40:04.030990+00:00",
+  "source_commit": "2ec867c61d564bb48b301c1029b72d3a9ecb7187",
+  "export": {
+    "scope": "protected Mac evidence and valid-format private database dump, before remote credential cleanup; raw provider/session credentials excluded",
+    "files": {
+      "autowake-live-run-private.tar.gz": {
+        "bytes": 78929,
+        "sha256": "a012a82adf26322bfc896412a55806ff8d1461e0c081ae14e410053bda821401"
+      },
+      "autowake-live-database.dump": {
+        "bytes": 630081,
+        "sha256": "db6ed15761390cb2fc15ce782982ec0c228d5d61ae3c9b3bd8dab60febdb3042"
+      }
+    },
+    "source_commit": "2ec867c61d564bb48b301c1029b72d3a9ecb7187",
+    "database": "hearth_native_01a16eaa30"
+  },
+  "all_private_guests_stopped": true,
+  "workers": "both destroyed and exact Host absence proved by final gate",
+  "credentials_removed": [
+    "/var/lib/hearth-fleet-01a16eaa-20261027/run4/model-key",
+    "/var/lib/hearth-fleet-01a16eaa-20261027/run4/control.toml",
+    "/var/lib/hearth-fleet-01a16eaa-20261027/run4/session-token",
+    "/var/lib/hearth-fleet-01a16eaa-20261027/run4/oidc-secret",
+    "/var/lib/hearth-fleet-01a16eaa-20261027/run4/cli/hearth/session.json"
+  ],
+  "test_database_credential_absent": true,
+  "temporary_createdb": "revoked and verified false before live",
+  "private_services": "Control4, SSH, anchor stopped; ports17583 and19122 closed",
+  "pool": "exported; backing file and retained canonical/diagnostic disks preserved",
+  "namespace": "removed",
+  "production_and_evaluation_configuration": "unchanged",
+  "exact_forwards_cancelled": [
+    "127.0.0.1:18766:127.0.0.1:18765",
+    "127.0.0.1:55450:127.0.0.1:55450"
+  ],
+  "shared_ssh_master_preserved": true,
+  "private_postgres_stopped": true,
+  "private_ports_closed": [
+    18766,
+    55450,
+    17583,
+    19122
+  ]
+}

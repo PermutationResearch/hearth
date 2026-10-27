@@ -1,0 +1,17 @@
+Implement the utilities specified in README.md in /home/alice/project.
+Use Hearth's disposable fleet for two independent tasks with disjoint file scopes
+and at most two concurrent workers. Decompose and write the machine tasks yourself.
+Create one fleet targeting refs/heads/main; verify each combined candidate with
+PYTHONDONTWRITEBYTECODE=1 python3 acceptance.py
+Use max_parallel=2, max_attempts=1 and timeout_secs=900.
+Keep README.md and acceptance.py unchanged. Workers must commit their changes.
+You coordinate, inspect and review; do not implement files on the canonical machine.
+After enqueuing both tasks, yield once with a brief progress report; do not poll in
+loops or use shell sleeps. Hearth will resume this thread with a system fleet
+notification once both admitted items settle. No operator completion message
+will be supplied. On that system notification, inspect fleet_status.
+After both publications, inspect the source, run acceptance.py --complete, seal the
+fleet with fleet_complete and report the commits and correctness evidence.
+This is a private native qualification; no credentials, deployments, cloud spending
+or recursive agents are authorized. Resource-spending tool approvals are handled
+by the operator within the fixed two-worker, one-attempt scope.

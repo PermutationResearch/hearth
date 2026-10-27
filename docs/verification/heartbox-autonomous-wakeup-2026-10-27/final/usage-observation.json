@@ -1,0 +1,12 @@
+{
+  "at": "2026-10-27T19:32:37.632692+00:00",
+  "parent_tokens_used": 264251,
+  "token_budget": 350000,
+  "reported": {
+    "input_tokens": 259112,
+    "output_tokens": 5139,
+    "cache_read_tokens": 80896,
+    "cache_write_tokens": 0
+  },
+  "scope": "parent-chain accounting; concurrent in-flight calls are not strictly reserved; monetary cost not inferred from zero configured prices"
+}

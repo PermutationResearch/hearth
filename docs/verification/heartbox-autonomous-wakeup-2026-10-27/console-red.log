@@ -1,0 +1,43 @@
+
+> hearth-console@0.0.0 test
+> vitest run tests/threads.test.ts
+
+
+ RUN  v5.0.5 /private/tmp/hearth-autowake-console-red
+
+ ❯ tests/threads.test.ts (14 tests | 1 failed) 6ms
+   ❯ timeline (4)
+     × shows an autonomous fleet wakeup as a system note 4ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/threads.test.ts > timeline > shows an autonomous fleet wakeup as a system note
+AssertionError: expected [] to deeply equal [ { kind: 'note', seq: 1, …(1) } ]
+
+- Expected
++ Received
+
+- [
+-   {
+-     "kind": "note",
+-     "seq": 1,
+-     "text": "Fleet settled: two integrated.",
+-   },
+- ]
++ []
+
+ ❯ tests/threads.test.ts:33:87
+     31|   it("shows an autonomous fleet wakeup as a system note", () => {
+     32|     seq = 0;
+     33|     expect(timeline([ev("fleet.ready", { text: "Fleet settled: two int…
+       |                                                                                       ^
+     34|       { kind: "note", seq: 1, text: "Fleet settled: two integrated." },
+     35|     ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 13 passed (14)
+   Start at  14:30:56
+   Duration  815ms (environment 93%, transform 5%, import 2%, tests 1%)

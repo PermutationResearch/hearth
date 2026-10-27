@@ -1,0 +1,7 @@
+{
+  "source_commit": "2ec867c61d564bb48b301c1029b72d3a9ecb7187",
+  "readyz": 200,
+  "authenticated_teams": 200,
+  "embedded_console_matches": true,
+  "console_files_verified": 366
+}
