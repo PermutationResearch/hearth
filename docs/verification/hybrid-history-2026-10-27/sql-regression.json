@@ -1,0 +1,12 @@
+{
+  "before": {
+    "metadata": false,
+    "distinct_matches": false,
+    "no_false_phrase": true
+  },
+  "after": {
+    "metadata": true,
+    "distinct_matches": true,
+    "no_false_phrase": true
+  }
+}

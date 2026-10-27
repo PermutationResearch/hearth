@@ -63,6 +63,7 @@ mod evals;
 mod fleet;
 mod fleet_tools;
 mod heartbox;
+mod history_search;
 mod journal;
 mod loops;
 mod memory_check;

@@ -1,0 +1,8 @@
+{
+  "events": 2000,
+  "characters_per_event_approximately": 980,
+  "matched": 1,
+  "planning_ms": 1.032,
+  "execution_ms": 196.583,
+  "note": "Synthetic single query on a shared machine; not a production latency estimate."
+}

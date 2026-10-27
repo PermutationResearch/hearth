@@ -1,0 +1,6 @@
+{
+  "tool_call_id": true,
+  "negative_filename_not_matched": true,
+  "false_positive_phrase_not_matched": true,
+  "negative_phrase_keeps_real_match": true
+}

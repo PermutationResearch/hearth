@@ -1,0 +1,111 @@
+build-queue: machine busy, waiting #2 in line; building: pid 65403, 41s, /Users/cno/hyper-stigmergic-morphogenesisII: cargo test --locked --offline -p hsm-core --lib
+build-queue: machine busy, waiting #1 in line; building: pid 65403, 41s, /Users/cno/hyper-stigmergic-morphogenesisII: cargo test --locked --offline -p hsm-core --lib
+build-queue: slot acquired after 21s
+build-queue: machine busy, waiting #2 in line
+warning: stripping debug info with `rust-objcopy` failed: signal: 6 (SIGABRT)
+  |
+  = note: dyld[87241]: Library not loaded: @rpath/libLLVM.dylib
+            Referenced from: <D6B3C499-A2AF-3E42-8F77-C42BD658AAB5> /Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/rust-objcopy
+            Reason: tried: '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file), '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file)
+
+
+warning: `hearth-control` (build script) generated 1 warning
+   Compiling hearth-control v0.1.0 (/private/tmp/hearth-hybrid-01a17afc/crates/hearth-control)
+build-queue: machine busy, waiting #1 in line; building: pid 62166, 1m39s, /Users/cno/hearth: env RUSTUP_TOOLCHAIN=stable PATH=/Users/cno/.local/bin:/opt/homebrew/opt/python3/libexec/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/opt/homebrew/bin:/Users/cno/.cargo/bin:/Applications/ChatGPT.app/Contents/Resources/codex-cli/codex-path:/Users/cno/.codex/tmp/arg0-macos/codex-arg0wv8pPO:/Users/cno/.cache/codex-runtimes/codex-primary-runtime/dependencies/bin/override:/Users/cno/.cache/codex-runtimes/codex-primary-runtime/dependencies/bin/fallback:/Applications/ChatGPT.app/Contents/Resources:/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS CARGO_TARGET_DIR=/Volumes/LaCie/hearth-rajit-control-target CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 RUSTC_WRAPPER= CARGO_BUILD_RUSTC_WRAPPER= RUSTC_WORKSPACE_WRAPPER= CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER= cargo check --locked --offline -p hearth-control --lib
+build-queue: machine busy, waiting #1 in line; building: pid 62166, 2m39s, /Users/cno/hearth: env RUSTUP_TOOLCHAIN=stable PATH=/Users/cno/.local/bin:/opt/homebrew/opt/python3/libexec/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/opt/homebrew/bin:/Users/cno/.cargo/bin:/Applications/ChatGPT.app/Contents/Resources/codex-cli/codex-path:/Users/cno/.codex/tmp/arg0-macos/codex-arg0wv8pPO:/Users/cno/.cache/codex-runtimes/codex-primary-runtime/dependencies/bin/override:/Users/cno/.cache/codex-runtimes/codex-primary-runtime/dependencies/bin/fallback:/Applications/ChatGPT.app/Contents/Resources:/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS CARGO_TARGET_DIR=/Volumes/LaCie/hearth-rajit-control-target CARGO_NET_OFFLINE=true CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 RUSTC_WRAPPER= CARGO_BUILD_RUSTC_WRAPPER= RUSTC_WORKSPACE_WRAPPER= CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER= cargo check --locked --offline -p hearth-control --lib
+build-queue: slot acquired after 1m45s
+warning: stripping debug info with `rust-objcopy` failed: signal: 6 (SIGABRT)
+  |
+  = note: dyld[66776]: Library not loaded: @rpath/libLLVM.dylib
+            Referenced from: <D6B3C499-A2AF-3E42-8F77-C42BD658AAB5> /Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/rust-objcopy
+            Reason: tried: '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file), '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file)
+
+
+warning: `hearth-control` (test "eval_configuration") generated 1 warning
+warning: stripping debug info with `rust-objcopy` failed: signal: 6 (SIGABRT)
+  |
+  = note: dyld[66807]: Library not loaded: @rpath/libLLVM.dylib
+            Referenced from: <D6B3C499-A2AF-3E42-8F77-C42BD658AAB5> /Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/rust-objcopy
+            Reason: tried: '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file), '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file)
+
+
+warning: `hearth-control` (test "tool_replay") generated 1 warning
+warning: stripping debug info with `rust-objcopy` failed: signal: 6 (SIGABRT)
+  |
+  = note: dyld[66859]: Library not loaded: @rpath/libLLVM.dylib
+            Referenced from: <D6B3C499-A2AF-3E42-8F77-C42BD658AAB5> /Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/rust-objcopy
+            Reason: tried: '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file), '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file)
+
+
+warning: `hearth-control` (test "hybrid_history") generated 1 warning
+warning: stripping debug info with `rust-objcopy` failed: signal: 6 (SIGABRT)
+  |
+  = note: dyld[66885]: Library not loaded: @rpath/libLLVM.dylib
+            Referenced from: <D6B3C499-A2AF-3E42-8F77-C42BD658AAB5> /Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/rust-objcopy
+            Reason: tried: '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file), '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file)
+
+
+warning: `hearth-control` (test "thread_search") generated 1 warning
+warning: stripping debug info with `rust-objcopy` failed: signal: 6 (SIGABRT)
+  |
+  = note: dyld[66921]: Library not loaded: @rpath/libLLVM.dylib
+            Referenced from: <D6B3C499-A2AF-3E42-8F77-C42BD658AAB5> /Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/rust-objcopy
+            Reason: tried: '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file), '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file)
+
+
+warning: `hearth-control` (bin "hearth-control") generated 1 warning
+    Finished `test` profile [unoptimized] target(s) in 2m 09s
+     Running tests/eval_configuration.rs (/private/tmp/hearth-hybrid-lean-target-01a17afc/debug/deps/eval_configuration-3a612799d66a72b6)
+
+running 1 test
+test the_record_is_the_codes_configuration ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/hybrid_history.rs (/private/tmp/hearth-hybrid-lean-target-01a17afc/debug/deps/hybrid_history-0bd30832dcf0135a)
+
+running 18 tests
+test history_scope_does_not_exclude_an_artificial_boundary_phrase ... ok
+test history_scope_finds_recorded_tool_call_identifiers ... ok
+test history_scope_finds_tool_output_absent_from_the_optchat_projection ... ok
+test history_scope_finds_a_quoted_phrase_across_a_passage_boundary ... ok
+test history_scope_does_not_fill_the_result_limit_with_the_same_overlap_match ... ok
+test history_scope_does_not_find_its_own_prior_search_calls_or_results ... ok
+test history_scope_caps_evidence_to_leave_room_for_a_small_model ... ok
+test history_scope_finds_recorded_tool_change_metadata ... ok
+test history_scope_keeps_a_distinct_match_after_an_overlapping_match ... ok
+test history_scope_finds_the_complete_journal_and_excludes_other_threads_and_current_turn ... ok
+test history_scope_keeps_only_the_predecessor_events_inherited_at_handover ... ok
+test history_scope_returns_multiple_matching_passages_from_one_event ... ok
+test history_scope_respects_filename_exclusions_across_search_representations ... ok
+test history_scope_searches_recorded_human_notes ... ok
+test history_scope_returns_passages_with_json_escaped_control_characters ... ok
+test history_scope_never_matches_a_phrase_across_search_representations ... ok
+test history_scope_searches_other_recorded_journal_events ... ok
+test history_scope_reads_redacted_journal_text ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.35s
+
+     Running tests/thread_search.rs (/private/tmp/hearth-hybrid-lean-target-01a17afc/debug/deps/thread_search-4c0197dfb0fe5611)
+
+running 5 tests
+test text_past_the_first_100000_characters_is_not_searchable ... ok
+test a_search_without_a_query_or_with_a_bad_limit_is_refused ... ok
+test a_search_finds_only_threads_on_machines_its_starter_may_view ... ok
+test a_team_admin_finds_only_machines_they_hold_a_grant_on_never_another_team ... ok
+test a_redacted_secret_is_not_found_and_its_marker_is ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 2.24s
+
+     Running tests/tool_replay.rs (/private/tmp/hearth-hybrid-lean-target-01a17afc/debug/deps/tool_replay-be6d03dfb3a5feb8)
+
+running 7 tests
+test a_call_runs_again_only_if_it_was_safe_when_started_and_is_safe_now ... ok
+test a_tool_that_changes_something_never_runs_again_whatever_it_declares ... ok
+test a_safe_call_runs_again_up_to_the_limit_then_is_given_up ... ok
+test a_call_started_before_classes_were_recorded_never_runs_again ... ok
+test no_built_in_tool_declares_safe_while_it_changes_something ... ok
+test only_the_reviewed_reading_tools_run_again_after_a_restart ... ok
+test project_program_initialization_needs_approval_and_is_never_replayed ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

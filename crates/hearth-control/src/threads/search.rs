@@ -112,6 +112,19 @@ pub(super) async fn run(
             }
         },
     };
+    match arguments.get("scope") {
+        None | Some(Value::Null) => {}
+        Some(Value::String(scope)) if scope == "team" => {}
+        Some(Value::String(scope)) if scope == "history" => {
+            if only.is_some() {
+                return Ok(Outcome::error(
+                    "`thread` cannot be combined with history scope",
+                ));
+            }
+            return super::history_search::run(client, thread, query, limit).await;
+        }
+        _ => return Ok(Outcome::error("`scope` must be `team` or `history`")),
+    }
     let machines = viewable_machines(client, thread).await?;
     let rows = client
         .query(SEARCH, &[&query, &machines, &only, &limit])

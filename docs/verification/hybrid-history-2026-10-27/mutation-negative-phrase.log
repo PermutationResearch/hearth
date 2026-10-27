@@ -1,0 +1,47 @@
+build-queue: machine busy, waiting #2 in line; building: pid 65403, 41s, /Users/cno/hyper-stigmergic-morphogenesisII: cargo test --locked --offline -p hsm-core --lib
+build-queue: machine busy, waiting #1 in line; building: pid 65403, 41s, /Users/cno/hyper-stigmergic-morphogenesisII: cargo test --locked --offline -p hsm-core --lib
+build-queue: slot acquired after 21s
+build-queue: machine busy, waiting #2 in line
+warning: stripping debug info with `rust-objcopy` failed: signal: 6 (SIGABRT)
+  |
+  = note: dyld[87241]: Library not loaded: @rpath/libLLVM.dylib
+            Referenced from: <D6B3C499-A2AF-3E42-8F77-C42BD658AAB5> /Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/rust-objcopy
+            Reason: tried: '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file), '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file)
+
+
+warning: `hearth-control` (build script) generated 1 warning
+   Compiling hearth-control v0.1.0 (/private/tmp/hearth-hybrid-mutant-01a17afc/crates/hearth-control)
+warning: stripping debug info with `rust-objcopy` failed: signal: 6 (SIGABRT)
+  |
+  = note: dyld[51585]: Library not loaded: @rpath/libLLVM.dylib
+            Referenced from: <D6B3C499-A2AF-3E42-8F77-C42BD658AAB5> /Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/rust-objcopy
+            Reason: tried: '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file), '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file)
+
+
+warning: stripping debug info with `rust-objcopy` failed: signal: 6 (SIGABRT)
+  |
+  = note: dyld[51586]: Library not loaded: @rpath/libLLVM.dylib
+            Referenced from: <D6B3C499-A2AF-3E42-8F77-C42BD658AAB5> /Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/rust-objcopy
+            Reason: tried: '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file), '/Users/cno/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/../lib/libLLVM.dylib' (no such file)
+
+
+warning: `hearth-control` (test "thread_search") generated 1 warning
+warning: `hearth-control` (bin "hearth-control") generated 1 warning
+    Finished `test` profile [unoptimized] target(s) in 27.73s
+     Running tests/thread_search.rs (/private/tmp/hearth-hybrid-lean-target-01a17afc/debug/deps/thread_search-4c0197dfb0fe5611)
+
+running 1 test
+
+thread 'history_scope_does_not_exclude_an_artificial_boundary_phrase' (776113) panicked at crates/hearth-control/tests/thread_search.rs:1296:5:
+No journal passage matches "needle -\"bash start\"" in this thread's history.
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test history_scope_does_not_exclude_an_artificial_boundary_phrase ... FAILED
+
+failures:
+
+failures:
+    history_scope_does_not_exclude_an_artificial_boundary_phrase
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 23 filtered out; finished in 0.86s
+
+error: test failed, to rerun pass `-p hearth-control --test thread_search`

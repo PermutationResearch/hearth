@@ -1,0 +1,6 @@
+{
+  "exempt": "The new history scope parameter changes the thread_search tool schema and cannot be expressed by a configuration-only candidate. This records the user-authorized journal retrieval capability; it does not claim a measured model-quality improvement.",
+  "by": "Codex, implementing the user-authorized Hearth journal hybrid",
+  "baseline": "sha256:293067118cf2be2b2a1e4e96d6ccf5d2039f1f74d1d2d171127e1d5416034a8b",
+  "candidate": "sha256:c6371df77da62565c3c06b210bf91d8ae6ec1f95d356b1fa4cb5ed72ec265502"
+}
