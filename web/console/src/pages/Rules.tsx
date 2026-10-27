@@ -1,6 +1,9 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
+import { Gavel } from "lucide-react";
+import { ConsolePage } from "../components/ConsolePage";
+import { KnowledgeAssistant } from "../components/KnowledgeAssistant";
 import { Field } from "../components/Field";
 import { RuleMatch } from "../components/RuleLine";
 import { TableWrap } from "../components/TableWrap";
@@ -21,19 +24,12 @@ export function TeamRules() {
   const membership = me.data?.teams.find((t) => t.slug === team);
   const canWrite = isTeamAdmin(membership?.role);
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1>Approval rules</h1>
-          <p className="sub">{membership?.name ?? team}</p>
-        </div>
-      </div>
-      <p className="dim">
-        Every tool call of this team's threads is decided with these rules before its thread's mode: a deny refuses
-        it, an ask holds it for the thread's starter even in auto, and an allow lets it run without waiting in ask.
-        Deny beats ask and ask beats allow; a tool that leaves the machine always waits. A change applies from each
-        thread's next call.{!canWrite && " Team admins write them."}
-      </p>
+    <ConsolePage title="Approval rules" area={membership?.name ?? team} icon={Gavel} description="Decide when agents should ask, proceed, or stop.">
+      <p className="dim">Set approval preferences for this team's tool calls. Rules take effect on the next matching call.{!canWrite && " Team admins manage these rules."}</p>
+      <details className="knowledge-details"><summary>How rules are applied</summary>
+        <p className="small dim">Deny blocks a matching call. Ask pauses it for the person who started the conversation. Allow skips that approval. Deny takes priority over ask, then allow; a tool that leaves the machine always waits.</p>
+        <p className="small dim">Rules match command text and help prevent mistakes. They are not a security boundary: scripts and other interpreters can run commands indirectly. Every command is journaled.</p>
+      </details>
       <section className="card" aria-labelledby="rules-list">
         <h2 id="rules-list">Rules</h2>
         {rules.error != null && <ErrorNote error={rules.error} what={`team ${team}'s rules`} />}
@@ -41,7 +37,7 @@ export function TeamRules() {
         {rules.data && <RuleTable team={team} listing={rules.data} canWrite={canWrite} />}
       </section>
       {canWrite && rules.data && <AddRule team={team} listing={rules.data} />}
-    </>
+    </ConsolePage>
   );
 }
 
@@ -131,6 +127,12 @@ export function newRule(
 
 function AddRule({ team, listing }: { team: string; listing: RulesListing }) {
   const { add } = useRuleActions(team);
+  const [manual, setManual] = useState(false);
+  const first = useRef<HTMLSelectElement>(null);
+  const reviewFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (reviewFocus.current) { first.current?.focus(); reviewFocus.current = false; }
+  });
   const [decision, setDecision] = useState<RuleDecision>("ask");
   const [tool, setTool] = useState("bash");
   const [command, setCommand] = useState("");
@@ -143,11 +145,13 @@ function AddRule({ team, listing }: { team: string; listing: RulesListing }) {
   return (
     <section className="card" aria-labelledby="add-rule">
       <h2 id="add-rule">Add a rule</h2>
-      <p className="dim small">
-        A rule guards against mistakes; it is not a security boundary. It matches a command's text, so a script the
-        agent wrote, a variable or another interpreter can still run what a deny names. Machines hold no credentials,
-        a tool that leaves the machine always waits, and every command is journaled.
-      </p>
+      <p className="small dim">For team {team} · Saving changes approval behavior for matching calls.</p>
+      <KnowledgeAssistant kind="rule" team={team} onDraft={value => {
+        if (value.kind !== "rule") return;
+        setDecision(value.decision); setTool(value.tool); setCommand(value.command); setReason(value.reason); setManual(true);
+        reviewFocus.current = true;
+      }} />
+      <details className="knowledge-details" open={manual} onToggle={e => setManual(e.currentTarget.open)}><summary>Write or edit manually</summary>
       <form
         noValidate
         onSubmit={(e) => {
@@ -163,7 +167,7 @@ function AddRule({ team, listing }: { team: string; listing: RulesListing }) {
       >
         <div className="row">
           <Field label="Decision" hint={DECISION_HELP[decision]}>
-            <select value={decision} onChange={(e) => setDecision(e.target.value as RuleDecision)}>
+            <select ref={first} value={decision} onChange={(e) => setDecision(e.target.value as RuleDecision)}>
               {DECISIONS.map((d) => (
                 <option key={d} value={d}>
                   {d}
@@ -197,12 +201,14 @@ function AddRule({ team, listing }: { team: string; listing: RulesListing }) {
         >
           <input value={reason} onChange={(e) => setReason(e.target.value)} autoComplete="off" />
         </Field>
+        <p className="small knowledge-rule-effect"><strong>When saved:</strong> {decision === "ask" ? "Ask for approval before" : decision === "deny" ? "Block" : "Allow without asking for approval:"} {bash && command.trim() ? <code>bash commands beginning with {command.trim()}</code> : <>every <code>{tool.trim() || "selected tool"}</code> call</>}. Applies to this whole team.</p>
         {full && <p className="small state-warn">The team keeps at most {listing.cap} rules: remove one first.</p>}
         {add.error && <ErrorNote error={add.error} what={`team ${team}'s rules`} />}
         <button type="submit" disabled={!made || "problem" in made || full || add.isPending}>
           {add.isPending ? "Adding…" : "Add rule"}
         </button>
       </form>
+      </details>
     </section>
   );
 }

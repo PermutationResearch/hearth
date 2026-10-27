@@ -103,7 +103,7 @@ describe("team notes", () => {
     expect(screen.getByText("46 of 2,200 characters")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Remove note/ })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Add a note" })).toBeNull();
-    expect(screen.getByText(/Team admins write them\./)).toBeTruthy();
+    expect(screen.getByText(/Team admins manage them\./)).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Proposed by agents" })).toBeNull();
   });
 
@@ -141,7 +141,7 @@ describe("team notes", () => {
       }),
     });
     show("/notes/acme");
-    await screen.findByText("No notes yet.");
+    await screen.findByText(/^No notes yet\./);
     await userEvent.type(screen.getByLabelText("Note"), "One more.");
     await userEvent.click(screen.getByRole("button", { name: "Add note" }));
     expect(await screen.findByText(/remove one first/)).toBeTruthy();

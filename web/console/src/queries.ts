@@ -449,6 +449,8 @@ export function useToolCalls(id: string) {
 }
 
 export interface NewThread {
+  title?: string;
+  token_budget?: number;
   provider?: string;
   message: string;
   mode: ThreadMode;

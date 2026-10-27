@@ -184,7 +184,7 @@ describe("the team's rules page", () => {
     expect(within(rows[1]).getByText("never")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Remove rule/ })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Add a rule" })).toBeNull();
-    expect(screen.getByText(/Team admins write them/)).toBeTruthy();
+    expect(screen.getByText(/Team admins manage these rules/)).toBeTruthy();
   });
 
   it("says when the team keeps no rules", async () => {

@@ -11,6 +11,7 @@ import {
   LogOut,
   type LucideIcon,
   Menu,
+  PanelLeft,
   NotebookPen,
   Puzzle,
   ScrollText,
@@ -22,7 +23,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 import { ApiError } from "../api";
 import { shortAgo } from "../format";
@@ -74,6 +75,27 @@ export function useWorkspace(): Workspace {
 
 const TEAM_KEY = "hearth.team";
 
+function useSavedFlag(key: string) {
+  const [value, setValue] = useState(() => {
+    try { return localStorage.getItem(key) === "true"; } catch { return false; }
+  });
+  return [value, (next: boolean) => {
+    setValue(next);
+    try { localStorage.setItem(key, String(next)); } catch { /* Optional preference. */ }
+  }] as const;
+}
+
+function NavigationGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  const [folded, setFolded] = useSavedFlag(`hearth.nav.${title}.folded`);
+  return <div className="nav-group">
+    <button type="button" className="side-nav-label" aria-expanded={!folded}
+      aria-controls={`nav-${title}`} onClick={() => setFolded(!folded)}>
+      {title}<ChevronDown size={12} aria-hidden="true" />
+    </button>
+    <div id={`nav-${title}`} hidden={folded}>{children}</div>
+  </div>;
+}
+
 function savedTeam(): string | undefined {
   try {
     return localStorage.getItem(TEAM_KEY) ?? undefined;
@@ -99,6 +121,12 @@ export function Shell() {
   useBrowserAlerts(inbox.data);
   const [chosen, setChosen] = useState<string | undefined>(savedTeam);
   const [drawer, setDrawer] = useState(false);
+  const [collapsed, setCollapsed] = useSavedFlag("hearth.sidebar.collapsed");
+  const reopen = useRef<HTMLButtonElement>(null);
+  const focusReopen = useRef(false);
+  useEffect(() => {
+    if (collapsed && focusReopen.current) { reopen.current?.focus(); focusReopen.current = false; }
+  }, [collapsed]);
   const setTeam = useCallback((slug: string) => {
     setChosen(slug);
     try {
@@ -133,14 +161,24 @@ export function Shell() {
   const context = { team, teamRole: membership?.role, instanceAdmin: me.data?.user.instance_admin };
   const unread = inbox.data?.unread ?? 0;
   const chat = pathname.startsWith("/threads/") || pathname.startsWith("/chat/");
+  const groups: { title?: string; items: typeof nav }[] = [{ items: [] }];
+  for (const item of nav) {
+    if (item.section) groups.push({ title: item.section, items: [] });
+    if (item.show(context)) groups[groups.length - 1].items.push(item);
+  }
   return (
-    <div className="workspace" data-drawer={drawer ? "open" : undefined}>
-      <aside ref={sidebar} className="sidebar" id="sidebar" aria-label="Sidebar" tabIndex={-1}>
+    <div className="workspace" data-sidebar={collapsed ? "closed" : undefined} data-drawer={drawer ? "open" : undefined}>
+      <aside ref={sidebar} className="sidebar" id="sidebar" aria-label="Sidebar" tabIndex={-1} hidden={!small && collapsed}>
         <div className="side-top">
           <Link to="/" className="brand" aria-label="Hearth home">
             <img src="/favicon.svg" alt="" width="18" height="18" />
             <span>Hearth</span>
           </Link>
+          <button type="button" className="icon-button sidebar-close" aria-label="Close sidebar" title="Close sidebar"
+            aria-controls="sidebar" aria-expanded={small ? drawer : !collapsed}
+            onClick={() => { if (small) setDrawer(false); else { focusReopen.current = true; setCollapsed(true); } }}>
+            {icon(PanelLeft, 18)}
+          </button>
           {teams.length > 0 && (
             <label className="team-switcher">
               <span className="visually-hidden">Team</span>
@@ -164,17 +202,13 @@ export function Shell() {
           {teams.length === 0 && <Link className="team-setup-link" to="/teams">Set up team {icon(ChevronDown, 12)}</Link>}
         </div>
         <nav aria-label="Workspace" className="side-nav">
-          {nav
-            .filter((item) => item.show(context))
-            .map((item) => (
-              <Fragment key={item.label}>
-              {item.section && <span className="side-nav-label">{item.section}</span>}
-              <NavLink to={item.to(team ?? "")} end={item.label !== "Teams"}>
-                {icon(NAV_ICON[item.label] ?? House)}
-                {item.label}
-              </NavLink>
-              </Fragment>
-            ))}
+          {groups.map((group, i) => {
+            const links = group.items.map(item => <NavLink key={item.label} to={item.to(team ?? "")} end={item.label !== "Teams"}>
+              {icon(NAV_ICON[item.label] ?? House)}{item.label}
+            </NavLink>);
+            return group.title ? <NavigationGroup key={group.title} title={group.title}>{links}</NavigationGroup>
+              : <div key={i}>{links}</div>;
+          })}
         </nav>
         {membership && (
           <>
@@ -227,6 +261,11 @@ export function Shell() {
       </aside>
       {drawer && <div className="scrim" aria-hidden="true" onClick={() => setDrawer(false)} />}
       <div ref={mainCol} className="main-col">
+        <header className="desktopbar" hidden={!collapsed}>
+          <button ref={reopen} type="button" className="icon-button" aria-label="Open sidebar" title="Open sidebar"
+            aria-controls="sidebar" aria-expanded={false} onClick={() => setCollapsed(false)}>{icon(PanelLeft, 18)}</button>
+          <Link to="/" className="brand">Hearth</Link>
+        </header>
         <header className="mobilebar">
           <button
             type="button"

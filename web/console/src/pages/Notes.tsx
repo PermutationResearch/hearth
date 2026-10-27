@@ -1,8 +1,9 @@
 import { NotebookPen } from "lucide-react";
 import { ConsolePage } from "../components/ConsolePage";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
+import { KnowledgeAssistant } from "../components/KnowledgeAssistant";
 import { Field } from "../components/Field";
 import { ago, timestamp } from "../format";
 import { useMe, useMyNotes, useNoteActions, useTeamNotes } from "../queries";
@@ -22,11 +23,8 @@ export function TeamNotes() {
   const canWrite = isTeamAdmin(membership?.role);
   return (
     <ConsolePage title="Notes" area={membership?.name ?? team} icon={NotebookPen} description="Shared context for every new conversation.">
-      <p className="dim">
-        Every new thread in this team starts with these notes: commands, conventions, where things live, mistakes not
-        to repeat. A change reaches the next thread, not one already started.
-        {!canWrite && " Team admins write them."}
-      </p>
+      <p className="dim">Keep useful facts and preferences here: how you write dates, where a project lives, or how you like updates. New team conversations start with these notes.{!canWrite && " Team admins manage them."}</p>
+      <p className="dim small">For a repeatable procedure, use <Link to={`/skills/${encodeURIComponent(team)}`}>Skills</Link>. For approval preferences, use <Link to={`/rules/${encodeURIComponent(team)}`}>Rules</Link>. Changes reach new conversations.</p>
       <NotesList
         listing={notes.data}
         error={notes.error}
@@ -90,7 +88,7 @@ function NotesList({
               </span>
             </div>
             {listing.notes.length === 0 ? (
-              <p className="dim">No notes yet.</p>
+              <p className="dim">No notes yet. Add a fact or preference you would otherwise explain in every conversation.</p>
             ) : (
               <ul className="notes">
                 {listing.notes.map((n) => (
@@ -161,11 +159,23 @@ export function entryProblem(text: string, listing: NotesListing): string | null
 
 function AddNote({ team, listing, what }: { team?: string; listing: NotesListing; what: string }) {
   const { add } = useNoteActions(team);
+  const [manual, setManual] = useState(false);
+  const first = useRef<HTMLTextAreaElement>(null);
+  const reviewFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (reviewFocus.current) { first.current?.focus(); reviewFocus.current = false; }
+  });
   const [text, setText] = useState("");
   const problem = text.trim() === "" ? null : entryProblem(text, listing);
   return (
     <section className="card" aria-labelledby="add-note">
       <h2 id="add-note">Add a note</h2>
+      <p className="small dim">{team ? `For team ${team} · Used in new team conversations.` : "Personal · Used only in conversations you start."}</p>
+      <KnowledgeAssistant kind="note" team={team} onDraft={value => {
+        if (value.kind !== "note") return;
+        setText(value.text); setManual(true); reviewFocus.current = true;
+      }} />
+      <details className="knowledge-details" open={manual} onToggle={e => setManual(e.currentTarget.open)}><summary>Write or edit manually</summary>
       <form
         noValidate
         onSubmit={(e) => {
@@ -178,13 +188,14 @@ function AddNote({ team, listing, what }: { team?: string; listing: NotesListing
           error={problem ?? undefined}
           hint={problem ? undefined : `One line, at most ${ENTRY_MAX} characters.`}
         >
-          <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea ref={first} rows={2} value={text} onChange={(e) => setText(e.target.value)} />
         </Field>
         {add.error && <ErrorNote error={add.error} what={what} />}
         <button type="submit" disabled={text.trim() === "" || problem !== null || add.isPending}>
           {add.isPending ? "Adding…" : "Add note"}
         </button>
       </form>
+      </details>
     </section>
   );
 }
@@ -205,7 +216,8 @@ function Proposals({ team, listing, what }: { team?: string; listing: NotesListi
   const [draft, setDraft] = useState("");
   const problem = editing === null || draft.trim() === "" ? null : lineProblem(draft);
   return (
-    <section className="card" aria-labelledby="note-proposals">
+    <details className="card knowledge-details" open={listing.proposals.length > 0}>
+      <summary>Agent suggestions · {listing.proposals.length} waiting</summary>
       <h2 id="note-proposals">Proposed by agents</h2>
       <p className="dim small">
         An agent proposed these from a thread. None is in a prompt until it is accepted, and then only in threads
@@ -295,6 +307,6 @@ function Proposals({ team, listing, what }: { team?: string; listing: NotesListi
         </ul>
       )}
       {decide.error && <ErrorNote error={decide.error} what={what} />}
-    </section>
+    </details>
   );
 }

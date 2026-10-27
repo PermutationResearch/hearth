@@ -21,8 +21,8 @@ const WEEK = 7 * 24 * 60 * 60;
 /** The board's columns, from the states the server computes. */
 export const COLUMNS: { state: TaskState; title: string }[] = [
   { state: "ready", title: "Ready" },
-  { state: "claimed", title: "Claimed" },
-  { state: "stale", title: "Stale claim" },
+  { state: "claimed", title: "In progress" },
+  { state: "stale", title: "Needs attention" },
   { state: "blocked", title: "Blocked" },
   { state: "done", title: "Done" },
   { state: "dropped", title: "Dropped" },
@@ -48,7 +48,7 @@ export interface TaskControls {
 /** The actions a task offers an editor, as its state allows. */
 export function Actions({ t, controls }: { t: Task; controls: TaskControls }) {
   if (!controls.steer(t) || t.status !== "open") return null;
-  if (t.fleet) return <Link to={`/threads/${encodeURIComponent(t.fleet.coordinator)}`}>Fleet work</Link>;
+  if (t.fleet) return <Link to={`/threads/${encodeURIComponent(t.fleet.coordinator)}`}>{t.state === "stale" ? "Review fleet work" : "Fleet work"}</Link>;
   const label = `task #${t.id}`;
   return (
     <span className="task-actions">
@@ -84,11 +84,16 @@ export function Board({
   controls: TaskControls;
   showMachine?: boolean;
 }) {
+  const [empty, setEmpty] = useState(false);
   const shown = tasks.filter((t) => onBoard(t));
   return (
+    <>
+    <label className="inline-form small task-board-options"><input type="checkbox" checked={empty} onChange={e => setEmpty(e.target.checked)} /> Show empty columns</label>
+    {shown.length === 0 && <p className="dim">No active or recently finished tasks. Use List to review older work.</p>}
     <div className="task-board">
       {COLUMNS.map((c) => {
         const cards = shown.filter((t) => t.state === c.state);
+        if (!empty && cards.length === 0) return null;
         return (
           <section key={c.state} className="task-column" aria-labelledby={`column-${c.state}`}>
             <h2 id={`column-${c.state}`} className="small">
@@ -102,10 +107,10 @@ export function Board({
                   <li key={t.id} className="task-card">
                     <button
                       type="button"
-                      className="link-button"
+                      className="link-button task-title"
                       onClick={() => controls.open(controls.machineOf(t), t.id)}
                     >
-                      <span className="mono">#{t.id}</span> {t.title}
+                      <span className="mono task-number">#{t.id}</span> <span>{t.title}</span>
                     </button>
                     <div className="dim small">
                       {showMachine && <span className="mono">{controls.machineOf(t)}</span>}
@@ -113,6 +118,7 @@ export function Board({
                       {t.parent != null && <span> · part of #{t.parent}</span>}
                       {t.state === "blocked" && <span> · waits on {numbers(t.open_blockers)}</span>}
                     </div>
+                    {t.state === "stale" && <p className="small dim task-attention">The previous thread stopped before finishing this task.</p>}
                     <Actions t={t} controls={controls} />
                   </li>
                 ))}
@@ -122,6 +128,7 @@ export function Board({
         );
       })}
     </div>
+    </>
   );
 }
 
@@ -173,10 +180,10 @@ export function List({
                   <td>
                     <button
                       type="button"
-                      className="link-button"
+                      className="link-button task-title"
                       onClick={() => controls.open(controls.machineOf(t), t.id)}
                     >
-                      <span className="mono">#{t.id}</span> {t.title}
+                      <span className="mono task-number">#{t.id}</span> <span>{t.title}</span>
                     </button>
                   </td>
                   {showMachine && <td className="mono">{controls.machineOf(t)}</td>}

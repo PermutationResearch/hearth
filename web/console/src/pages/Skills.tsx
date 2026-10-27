@@ -1,8 +1,9 @@
 import { Puzzle } from "lucide-react";
 import { ConsolePage } from "../components/ConsolePage";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
+import { KnowledgeAssistant } from "../components/KnowledgeAssistant";
 import { Field } from "../components/Field";
 import { ago, timestamp } from "../format";
 import { useMe, useSkillActions, useTeamSkills } from "../queries";
@@ -37,13 +38,11 @@ export function TeamSkills() {
   const membership = me.data?.teams.find((t) => t.slug === team);
   return (
     <ConsolePage title="Skills" description="Reusable procedures your agents can learn and apply." icon={Puzzle} area={membership?.name ?? team}>
-      <p className="dim">
-        A skill is a procedure for one kind of task. Every new thread in this team is given the published skills as an
-        index, one line each, and loads a skill's procedure when its task comes up. A version is published only on a
-        passing <code>improve</code> eval run whose candidate adds that version, so the team needs eval cases for the
-        skill's task first.
-        {skills.data && !skills.data.can_manage && " Team admins publish and retire."}
-      </p>
+      <p className="dim">Teach the team a repeatable way to work: write a procedure, test it on example tasks, then publish it for new conversations.</p>
+      <details className="knowledge-details"><summary>How skills become available</summary>
+        <p className="small dim">A saved draft is inactive. A team admin can publish it only after a passing <code>improve</code> evaluation for that exact version. Published skills are offered to new conversations; the agent loads their procedure when relevant.</p>
+        <p className="small dim">Advanced: create evaluation cases and run the evaluation through Hearth’s CLI before publishing. Team admins publish and retire versions.</p>
+      </details>
       {skills.error != null && <ErrorNote error={skills.error} what={`team ${team}'s skills`} />}
       {skills.isPending && !skills.error && <p role="status">Loading skills…</p>}
       {skills.data && <SkillList team={team} listing={skills.data} />}
@@ -58,6 +57,7 @@ function SkillList({ team, listing }: { team: string; listing: SkillsListing }) 
   return (
     <section className="card" aria-labelledby="skills-list">
       <h2 id="skills-list">Skills</h2>
+      <details className="knowledge-details"><summary>Index capacity</summary>
       <div className="notes-used">
         <meter min={0} max={listing.index_cap} value={listing.index_used} aria-label="Index characters used" />
         <span className="dim small">
@@ -65,6 +65,7 @@ function SkillList({ team, listing }: { team: string; listing: SkillsListing }) 
           {listing.index_cap.toLocaleString()} characters.
         </span>
       </div>
+      </details>
       {listing.index_omitted > 0 && (
         <p className="small state-warn">
           {listing.index_omitted} published skill{listing.index_omitted === 1 ? " does" : "s do"} not fit the index:
@@ -72,7 +73,7 @@ function SkillList({ team, listing }: { team: string; listing: SkillsListing }) 
         </p>
       )}
       {names.length === 0 ? (
-        <p className="dim">No skills yet.</p>
+        <p className="dim">No skills yet. Start with a task your team repeats, such as reviewing an update or preparing a release.</p>
       ) : (
         <ul className="notes">
           {names.map((name) => (
@@ -154,6 +155,12 @@ function Version({
 
 function AddDraft({ team }: { team: string }) {
   const { draft } = useSkillActions(team);
+  const [manual, setManual] = useState(false);
+  const first = useRef<HTMLInputElement>(null);
+  const reviewFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (reviewFocus.current) { first.current?.focus(); reviewFocus.current = false; }
+  });
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [body, setBody] = useState("");
@@ -161,7 +168,14 @@ function AddDraft({ team }: { team: string }) {
   const problem = touched ? draftProblem(name, description, body) : null;
   return (
     <section className="card" aria-labelledby="add-skill">
-      <h2 id="add-skill">Write a draft</h2>
+      <h2 id="add-skill">Create a skill</h2>
+      <p className="small dim">For team {team} · Drafts stay inactive until tested and published.</p>
+      <KnowledgeAssistant kind="skill" team={team} onDraft={value => {
+        if (value.kind !== "skill") return;
+        setName(value.name); setDescription(value.description); setBody(value.body); setManual(true);
+        reviewFocus.current = true;
+      }} />
+      <details className="knowledge-details" open={manual} onToggle={e => setManual(e.currentTarget.open)}><summary>Write or edit manually</summary>
       <p className="dim small">
         A draft with the name of an existing skill becomes its next version. Nothing reaches a thread until a version is
         published.
@@ -184,7 +198,7 @@ function AddDraft({ team }: { team: string }) {
         }}
       >
         <Field label="Name" hint="Lower case letters and digits joined by hyphens, such as db-migrations.">
-          <input value={name} onChange={(e) => setName(e.target.value)} />
+          <input ref={first} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label="When to use it" hint={`One line, at most ${DESCRIPTION_MAX} characters: the index shows it.`}>
           <input value={description} onChange={(e) => setDescription(e.target.value)} />
@@ -197,6 +211,7 @@ function AddDraft({ team }: { team: string }) {
           {draft.isPending ? "Saving…" : "Save draft"}
         </button>
       </form>
+      </details>
     </section>
   );
 }
