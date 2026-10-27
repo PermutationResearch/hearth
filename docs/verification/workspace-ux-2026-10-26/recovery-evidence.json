@@ -1,5 +1,5 @@
 {
-  "phase": "console deployed; workspace recovery approval pending",
+  "phase": "pool recovered and global helper marker reconciled; workspace remains stopped and quarantined",
   "before_console_recovery": {
     "control_sha256": "b0ea776e57509883c0fad401c2b0665da818906f2bd1b814c2a324d4fde5faaa",
     "config_sha256": "7da00ab33e49e55f91416176990cf3b3dfb9f15521a8154c5d838b0eebd53417",
@@ -26,7 +26,10 @@
     "assessment_exit": 1,
     "assessment": "Would be able to return hearth to its state as of Tue Oct 27 01:41:42 2026. Would discard approximately 62 seconds of transactions.",
     "timezone": "Etc/UTC",
-    "actual_recovery_applied": false
+    "actual_recovery_applied": true,
+    "recovery_import_exit": 0,
+    "health_after_import": "ONLINE; no known data errors",
+    "workspace_volumes_present": true
   },
   "browser": {
     "authenticated": true,
@@ -45,5 +48,75 @@
   "tool_notes": [
     "Native summary disclosure did not match a Playwright role=button locator; fresh accessibility state confirmed it, and its exact visible text opened it successfully.",
     "Guest lacks rg; used existing awk for the process-name probe. First hearth-host unit name was a guessed inactive unit, not evidence of host failure."
-  ]
+  ],
+  "filesystem_helper": {
+    "marker_action": "accounts",
+    "marker_boot": "bf41fb6c-187d-4877-bdfc-5d2d6085942d",
+    "same_boot_at_inspection": true,
+    "off_vm_private_evidence": "/Users/cno/.hearth-live/recovery-evidence/filesystem-helper-20261027.tar",
+    "evidence_sha256": "6c163ea0f5882cd9072e7e5ae247dad79596d51f1702424ab85848218354fdea",
+    "guest_scratch_retained": true,
+    "pool_sync": "passed",
+    "active_or_waiting_threads": 0,
+    "firecracker_processes": 0,
+    "graceful_shutdown": "passed",
+    "reboot": "graceful shutdown and subsequent boot passed",
+    "reconciliation": "passed; marker cleared and scratch retained",
+    "new_boot": "64eaf18c-738e-4025-a949-ba070ba4350f",
+    "marker_sha256": "4e442537ea47a4f6063e66d7b1857f92ea575ce9dcb847629cdd7a9365316ae6"
+  },
+  "account_reprovision": {
+    "result": "failed: host local did not answer within 180s",
+    "reconciliation_required": true,
+    "attempts_after_reconciliation": 1,
+    "live_model_call": false,
+    "helper_unit_result": "timeout",
+    "helper_runtime_limit_seconds": 120,
+    "helper_cpu_ns": 34423000,
+    "helper_memory_peak_bytes": 16441344,
+    "helper_and_firecracker_processes": 0,
+    "second_marker_boot": "64eaf18c-738e-4025-a949-ba070ba4350f",
+    "second_marker_and_scratch_off_vm": "/Users/cno/.hearth-live/recovery-evidence/filesystem-helper-20261027-attempt2.tar",
+    "second_evidence_sha256": "8435cf4f4b223e42af107e77d2ddc09c8b8a0b7ce42c93d7de3f1fc07220a296",
+    "second_pool_sync": "passed",
+    "second_graceful_shutdown": "passed",
+    "second_reboot": "passed",
+    "bounded_appliance_warmup": "passed: kernel and initrd hashes; 1,637,761,024 allocated root bytes read in 480.4 seconds; QEMU version passed",
+    "controlled_retry": "failed: filesystem command retained output descriptors",
+    "retry_helper_result": "timeout",
+    "retry_helper_peak_bytes": 508788736,
+    "retry_helper_cpu_ns": 7076524000,
+    "third_marker_boot": "ad589150-5ac2-47db-8ad1-ddbf9369134f",
+    "third_evidence": "/Users/cno/.hearth-live/recovery-evidence/filesystem-helper-20261027-attempt3.tar",
+    "third_evidence_sha256": "fbfefc6addcadea437e5958bdf1cd57e6d35c67498cc97ed55e2161ea963635c",
+    "third_pool_sync": "passed",
+    "third_graceful_shutdown": "passed",
+    "third_reboot": "passed",
+    "next_retry": "not planned until helper timeout is fixed",
+    "third_reconcile": "passed; marker cleared, scratch retained",
+    "third_new_boot": "5537f0a9-44bf-4d3b-9039-8cf36eb7fe04",
+    "third_marker_sha256": "81e3c7e7ff175f0d22825f9ea929ebbff4de7e54414cf5c44efde0106fc299f9",
+    "final_workspace": "stopped; account quarantined"
+  },
+  "appliance_diagnostics": {
+    "python_guestfs_import_seconds": 0.76,
+    "kernel_initial_read_seconds": 16.15,
+    "kernel_initial_comparison": "failed: expected hash was transcribed incorrectly; actual matched saved release after correction",
+    "kernel_repeat_sha256": "74f021e7c4ff2c03bb1f988c3450f0ae87c403c3bd8b2b7b935cb27aef3e88cd",
+    "kernel_repeat_seconds": 0.02,
+    "initrd_repeat_sha256": "bc2a7748980cf5fcc51b2aaa2429a771ea15ee43097f8bd9c4ddef28254706c5",
+    "initrd_repeat_seconds": 0.69
+  },
+  "final_checks": {
+    "global_helper_marker_absent": true,
+    "workspace": "stopped|reprovision_required=true",
+    "console_index_sha256": "2382c2c51883dadf59b7973d13e06e2194302a5fc2ee866681730b9b190c12c6",
+    "pool": "healthy; no complete content scrub performed",
+    "health": 200,
+    "ready": 200,
+    "audit_service_user": "passed both chains against saved anchor; 185 audit rows, 8 threads, 86 events",
+    "initial_root_audit_probe": "exit 1; repeat: internal database pool error; service-user verification passed",
+    "ai_draft_live_test": "not run; workspace unavailable",
+    "original_root_location": "same external volume; retained without repair"
+  }
 }
