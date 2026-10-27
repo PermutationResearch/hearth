@@ -22,6 +22,7 @@
 //! ```
 
 use std::collections::HashMap;
+use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -36,9 +37,24 @@ use hearth_agent_transport::{
     tower::Service,
 };
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 use tracing::Instrument;
 
 use crate::{Error, Result};
+
+tokio::task_local! {
+    /// Server-derived attribution for one funded model operation.
+    static EVALUATION_SCOPE: crate::evaluation_funding::Scope;
+}
+
+/// Attribute every model operation in `future` to its evaluation grant scope.
+/// Spawned tasks do not inherit this scope and must receive their own explicitly.
+pub async fn with_evaluation_scope<F: Future>(
+    scope: crate::evaluation_funding::Scope,
+    future: F,
+) -> F::Output {
+    EVALUATION_SCOPE.scope(scope, future).await
+}
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -252,6 +268,8 @@ pub struct Model {
     client: HttpModel,
     /// The window the server last said it serves, and when it was asked.
     served: tokio::sync::Mutex<Option<(std::time::Instant, Served)>>,
+    /// Present only on an isolated evaluation-only registry.
+    evaluation_funding: Option<Arc<crate::evaluation_funding::Funding>>,
 }
 
 /// How often a server is asked for the window it serves.
@@ -280,6 +298,15 @@ pub struct Window {
 
 impl Model {
     fn build(config: ModelConfig) -> Result<Self> {
+        Self::build_with_output_limit(config, None)
+    }
+
+    fn build_with_output_limit(config: ModelConfig, output_limit: Option<u32>) -> Result<Self> {
+        if output_limit == Some(0) {
+            return Err(Error::Invalid(
+                "evaluation-only model max_output_tokens must be positive".into(),
+            ));
+        }
         if config
             .context_window_tokens
             .is_some_and(|v| v == 0 || v > 1_000_000_000)
@@ -328,35 +355,64 @@ impl Model {
                 let anthropic = anthropic.with_prompt_cache(config.caches_prompt());
                 HttpModel::Anthropic(AnthropicModel::new(anthropic).map_err(invalid)?)
             }
-            ModelKind::OpenaiCompatible => HttpModel::OpenAiCompatible(
-                OpenAiCompatibleModel::new(
-                    OpenAiCompatibleConfig::new(
-                        config.base_url.clone(),
-                        config.model.clone(),
-                        timeout,
-                    )
-                    .with_api_key(key)
-                    .with_prompt_cache(config.caches_prompt()),
+            ModelKind::OpenaiCompatible => {
+                let mut openai = OpenAiCompatibleConfig::new(
+                    config.base_url.clone(),
+                    config.model.clone(),
+                    timeout,
                 )
-                .map_err(invalid)?,
-            ),
-            ModelKind::OpenaiResponses => HttpModel::OpenAiResponses(
-                OpenAiResponsesModel::new(
-                    OpenAiResponsesConfig::new(
-                        config.base_url.clone(),
-                        config.model.clone(),
-                        timeout,
-                    )
-                    .with_api_key(key),
+                .with_api_key(key)
+                .with_prompt_cache(config.caches_prompt());
+                if let Some(tokens) = output_limit {
+                    openai = openai.with_max_output_tokens(tokens);
+                }
+                HttpModel::OpenAiCompatible(OpenAiCompatibleModel::new(openai).map_err(invalid)?)
+            }
+            ModelKind::OpenaiResponses => {
+                let mut responses = OpenAiResponsesConfig::new(
+                    config.base_url.clone(),
+                    config.model.clone(),
+                    timeout,
                 )
-                .map_err(invalid)?,
-            ),
+                .with_api_key(key);
+                if let Some(tokens) = output_limit {
+                    responses = responses.with_max_output_tokens(tokens);
+                }
+                HttpModel::OpenAiResponses(OpenAiResponsesModel::new(responses).map_err(invalid)?)
+            }
         };
         Ok(Self {
             config,
             client,
             served: tokio::sync::Mutex::new(None),
+            evaluation_funding: None,
         })
+    }
+
+    /// Immutable route, capacity and credential-source identity for token grants.
+    /// The digest contains no provider key material.
+    pub fn evaluation_binding(&self) -> String {
+        let config = &self.config;
+        let encoded = serde_json::json!({
+            "version": 1,
+            "name": config.name,
+            "kind": provider_name(config.kind),
+            "base_url": config.base_url,
+            "model": config.model,
+            "context_window_tokens": config.context_window_tokens,
+            "max_output_tokens": config.max_output_tokens,
+            "timeout_secs": config.timeout_secs,
+            "prompt_cache": config.caches_prompt(),
+            "key_file": config.key_file,
+            "input_price_bits": config.input_usd_per_mtok.to_bits(),
+            "output_price_bits": config.output_usd_per_mtok.to_bits(),
+            "cache_read_price_bits": config.cache_read_usd_per_mtok.to_bits(),
+            "cache_write_price_bits": config.cache_write_usd_per_mtok.to_bits(),
+        });
+        format!(
+            "sha256:{:x}",
+            Sha256::digest(encoded.to_string().as_bytes())
+        )
     }
 
     /// The smallest of the configured `context_window_tokens` and the window
@@ -457,6 +513,24 @@ impl Model {
         idempotency_key: &str,
         on_delta: &mut (dyn FnMut(&str) + Send),
     ) -> std::result::Result<Reply, ModelError> {
+        let reservation = if let Some(funding) = &self.evaluation_funding {
+            let scope = EVALUATION_SCOPE.try_with(|scope| *scope).map_err(|_| {
+                evaluation_admission_error("evaluation-only model call has no grant scope")
+            })?;
+            let bound = self.config.context_window_tokens.ok_or_else(|| {
+                evaluation_admission_error(
+                    "evaluation-only model needs an operator-pinned total token upper bound",
+                )
+            })?;
+            Some(
+                funding
+                    .reserve(scope, &self.evaluation_binding(), bound)
+                    .await
+                    .map_err(|error| evaluation_admission_error(error.to_string()))?,
+            )
+        } else {
+            None
+        };
         let span = tracing::info_span!(
             "gen_ai.chat",
             otel.name = %format!("chat {}", self.config.model),
@@ -485,10 +559,32 @@ impl Model {
             first_delta.get_or_insert_with(|| started.elapsed());
             on_delta(delta);
         };
-        let result = self
+        let mut result = self
             .call(messages, tools, idempotency_key, &mut timed)
             .instrument(span.clone())
             .await;
+        if let (Some(funding), Some(reservation)) = (&self.evaluation_funding, reservation) {
+            let usage = match &result {
+                Ok(reply) => Some(reply.usage),
+                Err(error) => error.usage.as_deref().copied(),
+            };
+            let measured = usage
+                .as_ref()
+                .filter(|usage| usage.input_tokens.is_some() && usage.output_tokens.is_some());
+            if let Err(error) = funding.settle(reservation, measured).await {
+                let cause = match &result {
+                    Err(cause) => format!("; model call failed: {}", cause.message),
+                    Ok(_) => String::new(),
+                };
+                result = Err(ModelError {
+                    message: format!("evaluation token settlement failed: {error}{cause}"),
+                    retryable: false,
+                    server_delay: None,
+                    boundary: hearth_agent_transport::BoundaryOutcome::Ambiguous,
+                    usage: usage.map(Box::new),
+                });
+            }
+        }
         if let Some(first) = first_delta {
             span.record("hearth.gen_ai.first_delta_ms", first.as_millis() as u64);
         }
@@ -644,6 +740,16 @@ impl Model {
     }
 }
 
+fn evaluation_admission_error(message: impl Into<String>) -> ModelError {
+    ModelError {
+        message: message.into(),
+        retryable: false,
+        server_delay: None,
+        boundary: hearth_agent_transport::BoundaryOutcome::NotDispatched,
+        usage: None,
+    }
+}
+
 /// The provider as OpenTelemetry's GenAI conventions name it.
 fn provider_name(kind: ModelKind) -> &'static str {
     match kind {
@@ -700,6 +806,7 @@ pub struct Models {
     by_name: HashMap<String, Arc<Model>>,
     default: Option<String>,
     compressor: Option<String>,
+    evaluation_grants_required: bool,
 }
 
 impl Models {
@@ -731,11 +838,47 @@ impl Models {
             by_name,
             default,
             compressor,
+            evaluation_grants_required: false,
         })
     }
 
     pub fn get(&self, name: &str) -> Option<Arc<Model>> {
         self.by_name.get(name).cloned()
+    }
+
+    /// Require durable evaluation-grant admission on every configured route.
+    ///
+    /// # Errors
+    /// Refuses activation after a model was shared: all callers must receive
+    /// the protected registry before it is cloned or handed to a thread.
+    pub fn require_evaluation_grants(mut self, pool: deadpool_postgres::Pool) -> Result<Self> {
+        if self
+            .by_name
+            .values()
+            .any(|model| Arc::strong_count(model) != 1)
+        {
+            return Err(Error::Invalid(
+                "evaluation grants must be enabled before model routes are shared".into(),
+            ));
+        }
+        let funding = Arc::new(crate::evaluation_funding::Funding::new(pool));
+        for model in self.by_name.values_mut() {
+            let model = Arc::get_mut(model).ok_or_else(|| {
+                Error::Internal("evaluation model route became shared during activation".into())
+            })?;
+            *model = Model::build_with_output_limit(
+                model.config.clone(),
+                Some(model.config.max_output_tokens),
+            )?;
+            model.evaluation_funding = Some(funding.clone());
+        }
+        self.evaluation_grants_required = true;
+        Ok(self)
+    }
+
+    /// Whether every model route requires evaluation-only grant admission.
+    pub fn evaluation_grants_required(&self) -> bool {
+        self.evaluation_grants_required
     }
 
     pub fn default_name(&self) -> Option<&str> {

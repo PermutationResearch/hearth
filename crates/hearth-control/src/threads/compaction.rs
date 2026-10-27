@@ -166,9 +166,11 @@ impl Threads {
                 };
                 let key = format!("thread-{id}:{call}");
                 let mut ignore = |_: &str| {};
-                let reply = compressor
-                    .complete(request.system, &request.user, &key, &mut ignore)
-                    .await;
+                let reply = crate::models::with_evaluation_scope(
+                    self.evaluation_scope(&thread, crate::evaluation_funding::Purpose::Compress),
+                    compressor.complete(request.system, &request.user, &key, &mut ignore),
+                )
+                .await;
                 let reply = match reply {
                     Ok(reply) => reply,
                     Err(error) => {

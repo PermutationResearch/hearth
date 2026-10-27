@@ -1112,9 +1112,18 @@ impl Threads {
                 .await?
             };
             let key = format!("{}:{attempt}", ask.key);
-            let reply = model
-                .converse(ask.messages.to_vec(), ask.tools.to_vec(), &key, &mut |_| {})
-                .await;
+            let reply = crate::models::with_evaluation_scope(
+                crate::evaluation_funding::Scope {
+                    thread: thread.id,
+                    team: thread.team_id,
+                    machine: thread.machine_id,
+                    user: run.started_by,
+                    purpose: crate::evaluation_funding::Purpose::Eval,
+                    eval_run: Some(run.id),
+                },
+                model.converse(ask.messages.to_vec(), ask.tools.to_vec(), &key, &mut |_| {}),
+            )
+            .await;
             let client = self.inner.pool.get().await?;
             match reply {
                 Ok(reply)
@@ -1148,10 +1157,13 @@ impl Threads {
                         &*client,
                         call,
                         ledger::Outcome::Error,
-                        None,
+                        error.usage.as_deref(),
                         Some(&error.message),
                     )
                     .await?;
+                    if self.inner.models.evaluation_grants_required() && !error.retryable {
+                        return Ok(Some((None, call)));
+                    }
                 }
             }
             last = Some(call);

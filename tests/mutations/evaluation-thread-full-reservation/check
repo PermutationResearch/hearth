@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Runs in the caller's isolated source/target and disposable PostgreSQL cluster.
+# Never syncs a shared VM checkout or selects a paid provider.
+set -uo pipefail
+if [[ "$(uname -s)" == Darwin && "${HEARTH_ALLOW_MAC_COMPONENT_TESTS:-}" != 1 ]]; then
+  echo 'check: macOS component builds require an explicit owner-authorized exception' >&2
+  exit 2
+fi
+: "${HEARTH_TEST_DATABASE_URL:?set a disposable test cluster connection}"
+out=$(cargo test --locked --offline -j 1 -p hearth-control --test evaluation_funding -- --exact the_thread_limit_reserves_the_full_next_call_before_dispatch --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

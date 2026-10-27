@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/evaluation_funding.rs
++++ b/crates/hearth-control/src/evaluation_funding.rs
+@@ -289,7 +289,7 @@
+             ));
+         }
+         let (thread_charged, _) = charges(&tx, "thread_id", scope.thread).await?;
+-        if !fits(grant_charged, bound, grant.get(2))
++        if !fits(grant_charged, 0, grant.get(2))
+             || !fits(thread_charged, bound, thread_limit.min(grant.get(3)))
+         {
+             return Err(Error::Denied(

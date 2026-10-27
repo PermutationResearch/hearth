@@ -13,6 +13,29 @@ impl Threads {
         id: Uuid,
         cancelled: &mut watch::Receiver<Option<Principal>>,
     ) -> Result<Ending> {
+        if !self.inner.models.evaluation_grants_required() {
+            return self.drive_scoped(id, cancelled).await;
+        }
+        // Task-local funding is explicit: spawned background jobs establish
+        // their own scope rather than inheriting another person's authority.
+        let thread = self.thread(id).await?;
+        if self.inner.models.evaluation_grants_required() && thread.provider != "builtin" {
+            return Err(Error::Denied(
+                "evaluation-only execution requires the funded built-in provider".into(),
+            ));
+        }
+        crate::models::with_evaluation_scope(
+            self.evaluation_scope(&thread, crate::evaluation_funding::Purpose::Turn),
+            self.drive_scoped(id, cancelled),
+        )
+        .await
+    }
+
+    async fn drive_scoped(
+        &self,
+        id: Uuid,
+        cancelled: &mut watch::Receiver<Option<Principal>>,
+    ) -> Result<Ending> {
         let thread = self.thread(id).await?;
         self.checked_binding(&thread)?;
         if matches!(thread.provider.as_str(), "codex" | "claude_agent") {
@@ -752,7 +775,10 @@ impl Threads {
                 self.append_run_event(thread.id, "context.compaction", json!({"state":"started","model_call":call,"scope":"memory_part","source_bytes":request.user.len()})).await?;
                 let mut ignore = |_: &str| {};
                 let reply = tokio::select! {
-                    reply = compressor.complete(request.system, &request.user, &key, &mut ignore) => reply,
+                    reply = crate::models::with_evaluation_scope(
+                        self.evaluation_scope(thread, crate::evaluation_funding::Purpose::Compress),
+                        compressor.complete(request.system, &request.user, &key, &mut ignore),
+                    ) => reply,
                     by = wait_cancelled(cancelled) => {
                         self.ledger_finish(call, ledger::Outcome::Cancelled, None, None).await?;
                         self.append_run_event(thread.id, "context.compaction", json!({"state":"cancelled","model_call":call,"scope":"memory_part"})).await?;

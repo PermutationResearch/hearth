@@ -34,6 +34,7 @@ pub mod db;
 pub mod durable;
 pub mod error;
 pub mod eval;
+pub mod evaluation_funding;
 pub mod fleet;
 pub mod gateway_accounting;
 pub mod gateway_grants;

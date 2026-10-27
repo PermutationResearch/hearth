@@ -114,6 +114,10 @@ pub struct Config {
     /// The model that writes thread memory summaries.
     #[serde(default)]
     pub compressor_model: Option<String>,
+    /// Isolated evaluation service: every built-in model call needs a live,
+    /// identity-bound evaluation token grant. Existing deployments stay off.
+    #[serde(default)]
+    pub evaluation_only: bool,
     /// Prices for billing statements; usage is metered either way.
     #[serde(default)]
     pub billing: crate::billing::Prices,

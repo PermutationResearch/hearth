@@ -25,6 +25,8 @@ pub struct OpenAiCompatibleConfig {
     pub base_url: String,
     pub api_key: Option<String>,
     pub model: String,
+    /// Optional provider-enforced output ceiling; omitted from legacy requests.
+    pub max_output_tokens: Option<u32>,
     pub request_timeout: Duration,
     pub max_request_body_bytes: usize,
     pub max_response_body_bytes: usize,
@@ -49,6 +51,7 @@ impl OpenAiCompatibleConfig {
             base_url: base_url.into(),
             api_key: None,
             model: model.into(),
+            max_output_tokens: None,
             request_timeout,
             max_request_body_bytes: DEFAULT_MAX_REQUEST_BODY_BYTES,
             max_response_body_bytes: DEFAULT_MAX_RESPONSE_BODY_BYTES,
@@ -70,6 +73,13 @@ impl OpenAiCompatibleConfig {
         self
     }
 
+    /// Request an explicit output ceiling on each Chat Completions call.
+    #[must_use]
+    pub fn with_max_output_tokens(mut self, tokens: u32) -> Self {
+        self.max_output_tokens = Some(tokens);
+        self
+    }
+
     /// Explicitly opt into AKV cache operations on a compatible server.
     #[must_use]
     pub fn with_akv_cache_policy(mut self, policy: AkvCachePolicy) -> Self {
@@ -78,6 +88,11 @@ impl OpenAiCompatibleConfig {
     }
 
     fn transport(&self) -> Result<GenericHttpConfig, TransportError> {
+        if self.max_output_tokens == Some(0) {
+            return Err(TransportError::not_dispatched(
+                "max_output_tokens must be positive when configured",
+            ));
+        }
         if self.prompt_cache && self.akv_cache_policy.is_some() {
             return Err(TransportError::not_dispatched(
                 "AKV operations cannot be combined with Anthropic-style prompt caching",
@@ -104,6 +119,7 @@ impl std::fmt::Debug for OpenAiCompatibleConfig {
             .field("base_url", &self.base_url)
             .field("api_key", &self.api_key.as_ref().map(|_| "[redacted]"))
             .field("model", &self.model)
+            .field("max_output_tokens", &self.max_output_tokens)
             .field("request_timeout", &self.request_timeout)
             .field("prompt_cache", &self.prompt_cache)
             .field("akv_cache_policy", &self.akv_cache_policy)
@@ -114,6 +130,7 @@ impl std::fmt::Debug for OpenAiCompatibleConfig {
 #[derive(Clone)]
 struct OpenAiCodec {
     model: String,
+    max_output_tokens: Option<u32>,
     prompt_cache: bool,
     akv_cache_policy: Option<AkvCachePolicy>,
 }
@@ -123,6 +140,7 @@ struct OpenAiCodec {
 pub(crate) fn fuzz_codec() -> impl HttpCodec {
     OpenAiCodec {
         model: "fuzz".into(),
+        max_output_tokens: None,
         prompt_cache: false,
         akv_cache_policy: None,
     }
@@ -170,6 +188,9 @@ impl HttpCodec for OpenAiCodec {
             "stream": true,
             "stream_options": { "include_usage": true },
         });
+        if let Some(tokens) = self.max_output_tokens {
+            body["max_tokens"] = json!(tokens);
+        }
         if self.prompt_cache {
             body["cache_control"] = json!({"type": "ephemeral"});
         }
@@ -404,6 +425,7 @@ impl OpenAiCompatibleModel {
             transport,
             OpenAiCodec {
                 model: config.model,
+                max_output_tokens: config.max_output_tokens,
                 prompt_cache: config.prompt_cache,
                 akv_cache_policy: config.akv_cache_policy,
             },
@@ -423,6 +445,7 @@ impl OpenAiCompatibleModel {
             http,
             OpenAiCodec {
                 model: config.model,
+                max_output_tokens: config.max_output_tokens,
                 prompt_cache: config.prompt_cache,
                 akv_cache_policy: config.akv_cache_policy,
             },
@@ -439,6 +462,7 @@ impl OpenAiCompatibleModel {
             transport,
             OpenAiCodec {
                 model: config.model,
+                max_output_tokens: config.max_output_tokens,
                 prompt_cache: config.prompt_cache,
                 akv_cache_policy: config.akv_cache_policy,
             },
@@ -468,6 +492,7 @@ mod tests {
     fn codec() -> OpenAiCodec {
         OpenAiCodec {
             model: "local-test".into(),
+            max_output_tokens: None,
             prompt_cache: false,
             akv_cache_policy: None,
         }
@@ -487,6 +512,33 @@ mod tests {
             events,
             trace: hearth_agent_transport::TraceContext::none(),
         }
+    }
+
+    #[test]
+    fn explicit_output_limit_is_emitted_and_legacy_requests_omit_it() {
+        let attempt = attempt_with(vec![ChatMessage::text(ChatRole::User, "hello")]);
+        let legacy: serde_json::Value =
+            serde_json::from_slice(&codec().encode(&attempt).unwrap()).unwrap();
+        assert!(legacy.get("max_tokens").is_none());
+        let limited = OpenAiCodec {
+            max_output_tokens: Some(17),
+            ..codec()
+        };
+        let request: serde_json::Value =
+            serde_json::from_slice(&limited.encode(&attempt).unwrap()).unwrap();
+        assert_eq!(request["max_tokens"], 17);
+        assert!(request.get("max_output_tokens").is_none());
+    }
+
+    #[test]
+    fn zero_output_limit_is_refused_before_dispatch() {
+        let config = OpenAiCompatibleConfig::new(
+            "http://127.0.0.1:1/v1",
+            "local-test",
+            Duration::from_secs(1),
+        )
+        .with_max_output_tokens(0);
+        assert!(OpenAiCompatibleModel::new(config).is_err());
     }
 
     /// A view of two whole blocks and a tail, as Hearth's thread memory sends it.
