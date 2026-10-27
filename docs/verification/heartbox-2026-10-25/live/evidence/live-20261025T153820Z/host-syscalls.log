@@ -1,0 +1,6 @@
+/var/lib/hearth-heartbox-01a1722f/evidence/live-20261025T153820Z/namespace-observer.bt:11:85-102: WARNING: Return value discarded.
+/@con[tid]/ { printf("connect-result pid=%d tid=%d result=%d\n",pid,tid,args->ret); delete(@con[tid]); }
+                                                                                    ~~~~~~~~~~~~~~~~~
+heartbox trace ready namespace=-268434897
+
+

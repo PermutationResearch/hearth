@@ -1,0 +1,33 @@
+{
+  "utc": "2026-10-25T17:02:19.457707+00:00",
+  "phase": "started",
+  "source_snapshot": "012",
+  "artifacts": {
+    "hearth-control": "9a94cd009a69b20eb5d357d8ce5aadb93bac8f5e4f60670a41430c17f026b65e",
+    "hearth-host": "5456c373704077571b480e2cd979564187845aa8dcb8c03fa90d9889b0866121",
+    "hearth": "e48a5b521d467c18bf794a94b08b3d6a787c9edc0ef70551da7051777da8964d"
+  },
+  "migration_output": "applied migrations [50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]",
+  "audit_verify": "audit rows 32, head 32:794eb1370f7ea96202954c5f1db15ce18945a7e886fea985ca2a52361b41827f; threads 6, events 66; checkpoints 0\nboth chains verified",
+  "audit_anchor": "32:794eb1370f7ea96202954c5f1db15ce18945a7e886fea985ca2a52361b41827f",
+  "preserved_table_digests": {
+    "users": true,
+    "teams": true,
+    "team_members": true,
+    "machines": true,
+    "machine_grants": true,
+    "threads": true,
+    "thread_events": true,
+    "thread_tool_calls": true,
+    "model_calls": true,
+    "audit_events": true,
+    "ssh_certificates": true,
+    "thread_memory_log": true
+  },
+  "schema_version": 60,
+  "quarantined_accounts": 1,
+  "config_sha256_unchanged": "298bc74c2a726d831142086289643306923ab8c056b55c6a2dff892aa38a6614",
+  "fleet_configured": false,
+  "retained_zfs_snapshot": "hearth@heartbox-deploy-01a1722f-20261025",
+  "started_utc": "2026-10-25T17:02:19.481430+00:00"
+}

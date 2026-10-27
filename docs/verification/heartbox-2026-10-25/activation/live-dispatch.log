@@ -1,0 +1,10 @@
+Workspace started; existing idle coordinator reused without another model request.
+Enqueued one scoped worker in fleet 43014156-5e1c-41e0-830c-b81790c643e4
+Worker phase ["queued", null]
+Worker phase ["provisioning", null]
+Worker phase ["provisioning", "creating"]
+Worker phase ["executing", "ready"]
+Worker phase ["submitted", "ready"]
+Worker phase ["submitted", "destroyed"]
+Worker phase ["integrated", "destroyed"]
+{"result": "completed", "fleet": "43014156-5e1c-41e0-830c-b81790c643e4", "coordinator": "51162cf5-9222-47bc-a8fa-7d9c1976a91f", "task": 4, "worker_deleted": true, "item_accepted": true, "attempt": "4343149b-a140-436d-8da5-794352898a0b"}

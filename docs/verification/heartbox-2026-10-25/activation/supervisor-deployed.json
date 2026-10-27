@@ -1,0 +1,11 @@
+{
+  "utc": "2026-10-25T18:19:04.193089+00:00",
+  "binary_sha256": "9b7fefdae1ea7e78312945407ed3cab53b95cd2fe85f5d5b9c38dee5aba49f2a",
+  "source_snapshot": "013",
+  "source_archive_sha256": "cb76df3ed63d65a356034c337dbdf4b0f44a295074245210a01a6d87ff56e352",
+  "build": "7d873b6-heartbox-r013",
+  "schema_unchanged": 60,
+  "config_sha256_unchanged": "7da00ab33e49e55f91416176990cf3b3dfb9f15521a8154c5d838b0eebd53417",
+  "renewal_deadlines_unchanged": true,
+  "database_storage_moved": false
+}

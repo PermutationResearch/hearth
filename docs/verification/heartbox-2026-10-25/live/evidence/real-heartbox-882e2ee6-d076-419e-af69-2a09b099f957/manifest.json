@@ -1,0 +1,264 @@
+{
+  "checkpoints": {
+    "canonical_created": {
+      "machine": {
+        "cloned_from": null,
+        "disk_gib": 2,
+        "guest_host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEaOYfLtuHzkhsmvAka/V6W3YRnyRJ5JJKX+eaWgm3CA",
+        "guest_ip": "172.30.0.6",
+        "host_id": "65804e79-3b83-4df2-b44f-adfafba7e5dc",
+        "host_machine_name": "m-fdae6a94f1b3",
+        "id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "idle_stop_minutes": 30,
+        "image": "heartbox-nixos",
+        "last_stop": null,
+        "mem_mib": 256,
+        "name": "canonical",
+        "state": "stopped",
+        "team_id": "bb5c0d3f-89d8-43cb-8e40-89d8960568bd",
+        "vcpus": 1
+      },
+      "person": "8740f736-ae04-48bc-9fc1-4d4488f51f18",
+      "team": "hb-a1ca84e0d4fb4127afcc7baa01eb86e5"
+    },
+    "canonical_initialized": {
+      "artifacts": "/home/alice/.heartbox-qualification/a1ca84e0-d4fb-4127-afcc-7baa01eb86e5/artifacts",
+      "base": "a1042431ee5783db2a2bc4e515c174f6c8b5d397",
+      "login": "alice",
+      "machine": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+      "repository": "/home/alice/.heartbox-qualification/a1ca84e0-d4fb-4127-afcc-7baa01eb86e5/repo",
+      "uid": 2000
+    },
+    "canonical_retained": {
+      "machine": {
+        "cloned_from": null,
+        "disk_gib": 2,
+        "guest_host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEaOYfLtuHzkhsmvAka/V6W3YRnyRJ5JJKX+eaWgm3CA",
+        "guest_ip": "172.30.0.6",
+        "host_id": "65804e79-3b83-4df2-b44f-adfafba7e5dc",
+        "host_machine_name": "m-fdae6a94f1b3",
+        "id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "idle_stop_minutes": 30,
+        "image": "heartbox-nixos",
+        "last_stop": "clean",
+        "mem_mib": 256,
+        "name": "canonical",
+        "state": "stopped",
+        "team_id": "bb5c0d3f-89d8-43cb-8e40-89d8960568bd",
+        "vcpus": 1
+      },
+      "reason": "canonical artifacts and recovery history retained",
+      "stopped": true
+    },
+    "finished": {
+      "postgres_and_artifacts_preserved": true,
+      "success": true
+    },
+    "fleet_recorded": {
+      "artifacts": "/home/alice/.heartbox-qualification/a1ca84e0-d4fb-4127-afcc-7baa01eb86e5/artifacts",
+      "canonical": {
+        "cloned_from": null,
+        "disk_gib": 2,
+        "guest_host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEaOYfLtuHzkhsmvAka/V6W3YRnyRJ5JJKX+eaWgm3CA",
+        "guest_ip": "172.30.0.6",
+        "host_id": "65804e79-3b83-4df2-b44f-adfafba7e5dc",
+        "host_machine_name": "m-fdae6a94f1b3",
+        "id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "idle_stop_minutes": 30,
+        "image": "heartbox-nixos",
+        "last_stop": null,
+        "mem_mib": 256,
+        "name": "canonical",
+        "state": "stopped",
+        "team_id": "bb5c0d3f-89d8-43cb-8e40-89d8960568bd",
+        "vcpus": 1
+      },
+      "coordinator": "f54e31e6-9631-4fea-90af-bb950a9932b1",
+      "person": "8740f736-ae04-48bc-9fc1-4d4488f51f18",
+      "project": "/home/alice/.heartbox-qualification/a1ca84e0-d4fb-4127-afcc-7baa01eb86e5/repo",
+      "run": "bdf3bd59-3ff7-49f6-99ff-60fdaeeb3189",
+      "team": "hb-a1ca84e0d4fb4127afcc7baa01eb86e5"
+    },
+    "framed_nonzero_worker_exit": {
+      "attempt": "43af7659-f60c-4a98-b74b-64bfe88f1ce6",
+      "cancelled": false,
+      "cleanup_confirmed": false,
+      "dropped": 0,
+      "group_started": true,
+      "status": 86,
+      "timed_out": false
+    },
+    "host_qualified": {
+      "capacity": {
+        "allocated": {
+          "disk_gib": 2,
+          "machines": 0,
+          "mem_mib": 0,
+          "vcpus": 0
+        },
+        "capacity": {
+          "disk_gib": 9,
+          "mem_mib": 1172,
+          "source": "reported",
+          "vcpus": 2
+        },
+        "host": "heartbox-lab",
+        "overcommit": {
+          "disk": 1.0,
+          "mem": 1.0,
+          "vcpus": 4.0
+        },
+        "schedulable": true
+      },
+      "dropped_templates": [],
+      "images": [
+        {
+          "created_at_unix": 1792942532,
+          "kernel_path": "/var/lib/hearth-heartbox-01a1722f/host/images/heartbox-nixos.1943d48c6773308ccaa4028df39fd90a.vmlinux",
+          "name": "heartbox-nixos",
+          "os": "nixos",
+          "size_gib": 2
+        }
+      ]
+    },
+    "postgres_preserved": {
+      "database": "hearth_t_af0a792840b04bcf84006183836bdf7b"
+    },
+    "preparing": {},
+    "real_overlap_proved": {
+      "native_host_views": [
+        {
+          "cert_access": {
+            "user_ca": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJejD9ykYHKtbyloTOqv0Wp5w9IeqZczhl5arArfLM+R hearth-user-ca"
+          },
+          "cloned_from": null,
+          "created_at_unix": 1792943040,
+          "dataset": "heartbox01a1722f/machines/m-43af7659f60c",
+          "disk_gib": 2,
+          "guest_ip": "172.30.0.14",
+          "host_ip": "172.30.0.13",
+          "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGjkdB5oPnC3bjply9wexiW4st53uH2l0JzUJ0y8i5JW",
+          "image": "heartbox-nixos",
+          "mac": "06:00:ac:1e:00:0e",
+          "mem_mib": 256,
+          "name": "m-43af7659f60c",
+          "power": {
+            "pid": 2235,
+            "state": "running"
+          },
+          "slot": 3,
+          "tap": "hth3",
+          "vcpus": 1
+        },
+        {
+          "cert_access": {
+            "user_ca": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJejD9ykYHKtbyloTOqv0Wp5w9IeqZczhl5arArfLM+R hearth-user-ca"
+          },
+          "cloned_from": null,
+          "created_at_unix": 1792943029,
+          "dataset": "heartbox01a1722f/machines/m-3f30aa76e39d",
+          "disk_gib": 2,
+          "guest_ip": "172.30.0.10",
+          "host_ip": "172.30.0.9",
+          "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPtY6RPYUEWfZ8+0CjUmkuxKRqfF8PpXZlP4p+LvkyvG",
+          "image": "heartbox-nixos",
+          "mac": "06:00:ac:1e:00:0a",
+          "mem_mib": 256,
+          "name": "m-3f30aa76e39d",
+          "power": {
+            "pid": 1975,
+            "state": "running"
+          },
+          "slot": 2,
+          "tap": "hth2",
+          "vcpus": 1
+        }
+      ],
+      "resources": [
+        {
+          "attempt": "43af7659-f60c-4a98-b74b-64bfe88f1ce6",
+          "epoch": 1,
+          "host_name": "m-43af7659f60c",
+          "resource": "43af7659-f60c-4a98-b74b-64bfe88f1ce6"
+        },
+        {
+          "attempt": "3f30aa76-e39d-455a-bccc-35854a0ee140",
+          "epoch": 1,
+          "host_name": "m-3f30aa76e39d",
+          "resource": "3f30aa76-e39d-455a-bccc-35854a0ee140"
+        }
+      ]
+    },
+    "verified_publications_and_actual_deletion": {
+      "canonical_retained": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+      "first": "8ccfbde58b64a40093b485a33fd1c6ef85b0a9b8",
+      "fleet_completed": true,
+      "native_worker_absence": true,
+      "receipts": [
+        {
+          "model_calls": 2,
+          "receipt": {
+            "attempt": "43af7659-f60c-4a98-b74b-64bfe88f1ce6",
+            "bundle_bytes": 461,
+            "bundle_path": "/home/alice/.heartbox-qualification/a1ca84e0-d4fb-4127-afcc-7baa01eb86e5/artifacts/43af7659-f60c-4a98-b74b-64bfe88f1ce6-1/proposal.bundle",
+            "bundle_sha256": "8efb34dd9fca1450b4afe0e4e6bf777cfafed58c4430bcb74ccbec3319ec5ec5",
+            "epoch": 1,
+            "manifest_sha256": "9a4b0d44b1a18cac56e6740a9cff2f987bb2883df64cf76377ffdd1dddc57111",
+            "receipt_path": "/home/alice/.heartbox-qualification/a1ca84e0-d4fb-4127-afcc-7baa01eb86e5/artifacts/43af7659-f60c-4a98-b74b-64bfe88f1ce6-1/receipt.json"
+          },
+          "resource": {
+            "attempt": "43af7659-f60c-4a98-b74b-64bfe88f1ce6",
+            "epoch": 1,
+            "host_name": "m-43af7659f60c",
+            "resource": "43af7659-f60c-4a98-b74b-64bfe88f1ce6"
+          },
+          "tool_identity": "exit 0\nhearth-real-worker-uid=2000\nhearth-real-worker-login=alice\nhearth-real-worker-no-new-privs=1\nhearth-real-worker-no-secrets=1\nhearth-real-worker-boot=3dc30088-e481-475f-9ee7-88c35d458171\nhearth-real-worker-egress-denied=1\n[heartbox/43af7659f60c4a98b74b64bfe88f1ce6-e1 45a8e19] real Heartbox first result\n 1 file changed, 1 insertion(+)\n create mode 100644 first.txt\n"
+        },
+        {
+          "model_calls": 2,
+          "receipt": {
+            "attempt": "3f30aa76-e39d-455a-bccc-35854a0ee140",
+            "bundle_bytes": 463,
+            "bundle_path": "/home/alice/.heartbox-qualification/a1ca84e0-d4fb-4127-afcc-7baa01eb86e5/artifacts/3f30aa76-e39d-455a-bccc-35854a0ee140-1/proposal.bundle",
+            "bundle_sha256": "062259e0124cfe22949e454379312f51515cbc18c0d95bb10451bfc9fb97d137",
+            "epoch": 1,
+            "manifest_sha256": "8e418ea819cfc02cd790fc3299d0424b1f8bdefa4bbcac2d554ce06fb621dde2",
+            "receipt_path": "/home/alice/.heartbox-qualification/a1ca84e0-d4fb-4127-afcc-7baa01eb86e5/artifacts/3f30aa76-e39d-455a-bccc-35854a0ee140-1/receipt.json"
+          },
+          "resource": {
+            "attempt": "3f30aa76-e39d-455a-bccc-35854a0ee140",
+            "epoch": 1,
+            "host_name": "m-3f30aa76e39d",
+            "resource": "3f30aa76-e39d-455a-bccc-35854a0ee140"
+          },
+          "tool_identity": "exit 0\nhearth-real-worker-uid=2000\nhearth-real-worker-login=alice\nhearth-real-worker-no-new-privs=1\nhearth-real-worker-no-secrets=1\nhearth-real-worker-boot=1d7953d0-b21f-4632-83a2-610a59a08b98\nhearth-real-worker-egress-denied=1\n[heartbox/3f30aa76e39d455abccc35854a0ee140-e1 62a72ce] real Heartbox second result\n 1 file changed, 1 insertion(+)\n create mode 100644 second.txt\n"
+        }
+      ],
+      "second": "5bebdf40332799f13f897f917c3a60a3e1fd6eed"
+    }
+  },
+  "configuration": {
+    "address": "127.0.0.1",
+    "arch": "aarch64",
+    "binary_sha256": "1a2616d2d7544d84af0faec53ce792ba18511d62f5bbdd33059db46b7a3b7893",
+    "config_path": "/var/lib/hearth-heartbox-01a1722f/operator/live.json",
+    "guest_route": "host-vsock",
+    "heartbox": {
+      "disk_gib": 2,
+      "image": "heartbox-nixos",
+      "mem_mib": 256,
+      "region": "local",
+      "vcpus": 1
+    },
+    "host": "heartbox-lab",
+    "login": "alice",
+    "port": 19022,
+    "region": "local",
+    "rpc_key_path": "/var/lib/hearth-heartbox-01a1722f/operator/control-key",
+    "scope": "real native Control/App, PostgreSQL, Firecracker/ZFS, person-bound SSH/vsock; deterministic model; no live-model/OIDC qualification",
+    "state": "/var/lib/hearth-heartbox-01a1722f/operator/heartbox-a1ca84e0-d4fb-4127-afcc-7baa01eb86e5",
+    "uid": 2000
+  },
+  "stage": "finished",
+  "status": "passed"
+}

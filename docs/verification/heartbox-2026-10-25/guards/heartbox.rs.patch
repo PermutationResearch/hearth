@@ -1,0 +1,18 @@
+--- a/crates/hearth-control/src/service/heartbox.rs
++++ b/crates/hearth-control/src/service/heartbox.rs
+@@ -19,7 +19,6 @@
+     /// A fixed native identity is admitted in PostgreSQL before remote creation.
+     pub(crate) async fn create_heartbox(&self, request: HeartboxCreate) -> Result<Machine> {
+         request.config.validate()?;
+-        self.require_heartbox_current(request.id).await?;
+         self.heartbox_binding(request.user, &request.team, request.id)
+             .await?;
+         let state: String = self
+@@ -144,7 +143,6 @@
+             || view.get("image").and_then(Value::as_str) != Some(machine.image.as_str())
+             || view.get("vcpus").and_then(Value::as_i64) != Some(i64::from(machine.vcpus))
+             || view.get("mem_mib").and_then(Value::as_i64) != Some(i64::from(machine.mem_mib))
+-            || view.get("disk_gib").and_then(Value::as_i64) != machine.disk_gib.map(i64::from)
+         {
+             return Err(Error::Conflict(
+                 "native Heartbox host inventory differs from its reserved machine identity or resources".into(),

@@ -1,0 +1,10 @@
+{
+  "schema_hashes_checked": 59,
+  "all_match_source012": true,
+  "stop_request_to_start_seconds": 119.12161,
+  "forwarded_health_ready_and_dex_http": 200,
+  "source_snapshot": "012",
+  "private_final_backup_members_verified": true,
+  "no_production_guest_started": true,
+  "remaining_configuration": "fleet not configured; one legacy account quarantined"
+}

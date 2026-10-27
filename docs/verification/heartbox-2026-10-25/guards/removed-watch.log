@@ -1,0 +1,18 @@
+
+running 1 test
+test cancellation_after_native_create_never_starts_worker_and_reconciles_stopped ... FAILED
+
+failures:
+
+---- cancellation_after_native_create_never_starts_worker_and_reconciles_stopped stdout ----
+
+thread 'cancellation_after_native_create_never_starts_worker_and_reconciles_stopped' (36922) panicked at crates/hearth-control/tests/fleet_driver.rs:268:5:
+host: worker initialization outcome is uncertain; do not replay
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    cancellation_after_native_create_never_starts_worker_and_reconciles_stopped
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 53.39s
+

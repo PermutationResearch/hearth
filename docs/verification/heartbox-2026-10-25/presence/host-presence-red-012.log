@@ -1,0 +1,24 @@
+   Compiling hearth-host v0.1.0 (/home/cno.guest/heartbox-01a1722f/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 6.53s
+     Running tests/resource_presence.rs (/home/cno.guest/hearth-target/release/deps/resource_presence-55ba1b215a1604f6)
+
+running 1 test
+test failed_rollback_dataset_remains_present_without_a_machine_record ... FAILED
+
+failures:
+
+---- failed_rollback_dataset_remains_present_without_a_machine_record stdout ----
+
+thread 'failed_rollback_dataset_remains_present_without_a_machine_record' (45286) panicked at crates/hearth-host/tests/resource_presence.rs:104:5:
+assertion `left == right` failed
+  left: Object {"ok": Bool(true), "result": Bool(false)}
+ right: Object {"ok": Bool(true), "result": Bool(true)}
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    failed_rollback_dataset_remains_present_without_a_machine_record
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p hearth-host --test resource_presence`

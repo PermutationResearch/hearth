@@ -1,0 +1,9 @@
+uid=2000(enticy1160) gid=2000(enticy1160) groups=2000(enticy1160)
+NoNewPrivs:	1
+/usr/bin/bash
+/usr/bin/python3
+HOME=/home/enticy1160
+.cache d
+hello.sh f
+sudo-absent
+

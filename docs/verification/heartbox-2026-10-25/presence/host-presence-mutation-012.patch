@@ -1,0 +1,11 @@
+--- a/crates/hearth-host/src/host/presence.rs
++++ b/crates/hearth-host/src/host/presence.rs
+@@ -23,6 +23,7 @@
+         }
+         let inventory = self.sh("zfs", &["list", "-H", "-o", "name", "-r", &self.cfg.pool])?;
+         let dataset = self.machine_dataset(name);
+-        Ok(inventory.lines().any(|entry| entry == dataset))
++        let _ = (inventory, dataset);
++        Ok(false)
+     }
+ }

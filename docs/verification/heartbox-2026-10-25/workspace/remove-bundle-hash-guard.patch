@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/fleet/worker_scripts.rs
++++ b/crates/hearth-control/src/fleet/worker_scripts.rs
+@@ -86,7 +86,7 @@
+ bytes=$(wc -c < "$bundle")
+ [ "$bytes" -gt 0 ] && [ "$bytes" -le "$LIMIT" ] || exit 31
+ have=$(sha256sum -- "$bundle"); have=${have%% *}
+-[ "$have" = "$SEED_SHA" ] || exit 32
++: # removed hash guard
+ format=$(python3 - "$bundle" <<'PY_BUNDLE'
+ import sys
+ with open(sys.argv[1], 'rb') as f:

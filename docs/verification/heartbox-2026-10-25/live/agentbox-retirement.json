@@ -1,0 +1,60 @@
+{
+  "phase": "retired",
+  "package": {
+    "name": "@madarco/agentbox",
+    "version": "0.33.0"
+  },
+  "moves": [
+    {
+      "from": "/var/lib/hearth-abx01a16/bin/agentbox",
+      "to": "/var/lib/hearth-abx01a16/retired-agentbox-01a1722f-20261025/bin/agentbox",
+      "metadata_preserved": true
+    },
+    {
+      "from": "/var/lib/hearth-abx01a16/tooling/node_modules",
+      "to": "/var/lib/hearth-abx01a16/retired-agentbox-01a1722f-20261025/tooling/node_modules",
+      "metadata_preserved": true
+    },
+    {
+      "from": "/var/lib/hearth-abx01a16/tooling/package.json",
+      "to": "/var/lib/hearth-abx01a16/retired-agentbox-01a1722f-20261025/tooling/package.json",
+      "metadata_preserved": true
+    },
+    {
+      "from": "/var/lib/hearth-abx01a16/tooling/package-lock.json",
+      "to": "/var/lib/hearth-abx01a16/retired-agentbox-01a1722f-20261025/tooling/package-lock.json",
+      "metadata_preserved": true
+    },
+    {
+      "from": "/var/lib/hearth-abx01a16/bin/real_agentbox_fleet",
+      "to": "/var/lib/hearth-abx01a16/retired-agentbox-01a1722f-20261025/bin/real_agentbox_fleet",
+      "metadata_preserved": true
+    },
+    {
+      "from": "/var/lib/hearth-abx01a16/bin/real_agentbox_recovery",
+      "to": "/var/lib/hearth-abx01a16/retired-agentbox-01a1722f-20261025/bin/real_agentbox_recovery",
+      "metadata_preserved": true
+    }
+  ],
+  "native_qualification": {
+    "archive_sha256": "7496af69dace0e09f07afee750f4b85502d6cfd31bf024af1e1cba150eeb7039",
+    "test_passed": 1,
+    "workers": 2,
+    "native_worker_absence": true,
+    "source_snapshot": "012",
+    "host_binary_sha256": "5456c373704077571b480e2cd979564187845aa8dcb8c03fa90d9889b0866121"
+  },
+  "units_before": {
+    "hearth-abx-closure-hub.service": "LoadState=not-found\nActiveState=inactive",
+    "hearth-abx-closure-docker.service": "LoadState=not-found\nActiveState=inactive"
+  },
+  "services_stop_executed": false,
+  "preserved_entry_count": 404,
+  "preserved_metadata_sha256": "45d84e406961345e191c54b1e3ca46b4e1af55ad747dca53f43fd9434016a421",
+  "docker_cli_and_node_runtime_retained": true,
+  "rollback": "root: restore recorded moves in reverse, only after checking destination absence; do not start services automatically",
+  "history_and_diagnostics_metadata_unchanged": true,
+  "active_paths_removed": true,
+  "operator_home_unchanged": true,
+  "unix_time": 1792944006.053802
+}

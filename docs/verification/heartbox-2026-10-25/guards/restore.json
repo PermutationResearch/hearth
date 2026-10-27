@@ -1,0 +1,8 @@
+{
+  "restored": true,
+  "source_sha256": {
+    "crates/hearth-control/src/service/heartbox.rs": "6616f249dacabaa3c0f4f4339226575075014ebc9bdaa09e431c5e410be5da7d",
+    "crates/hearth-control/src/service.rs": "e3b34581566299be656ce8a0ea6b1f7611dd292dc4ccb8f71e5835f6ab19c527",
+    "crates/hearth-control/src/fleet/worker.rs": "f6a98f8310c159cb3cd4e3e2309a30cd238be5f69af8ae10c5c81b5180c1375e"
+  }
+}

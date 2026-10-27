@@ -1,0 +1,16 @@
+{
+  "utc": "2026-10-25T18:51:12.899718+00:00",
+  "http": {
+    "http://127.0.0.1:18080/healthz": 200,
+    "http://127.0.0.1:18080/readyz": 200,
+    "http://127.0.0.1:15556/dex/.well-known/openid-configuration": 200
+  },
+  "audit": "audit rows 90, head 90:11d938e3d42e7f61aad9477684bbe352e7e5ea6bd7f97dfa21407d9785bb8fad; threads 7, events 72; checkpoints 0\nboth chains verified",
+  "anchor": "90:11d938e3d42e7f61aad9477684bbe352e7e5ea6bd7f97dfa21407d9785bb8fad",
+  "host_check": "host local answered; images: [{\"created_at_unix\":1792949768,\"kernel_path\":\"/var/lib/hearth/images/heartbox-worker.87162cf35f4ee88165a91ea684f62da9.vmlinux\",\"name\":\"heartbox-worker\",\"os\":\"nixos\",\"size_gib\":2},{\"created_at_unix\":1792642188,\"kernel_path\":\"/var/lib/hearth/images/ubuntu.2d59dba7649bd94945637b8584052b6d.vmlinux\",\"name\":\"ubuntu\",\"os\":\"ubuntu\",\"size_gib\":4}]\ncapacity: {\"allocated\":{\"disk_gib\":10,\"machines\":4,\"mem_mib\":1792,\"vcpus\":5},\"capacity\":{\"disk_gib\":22,\"mem_mib\":2368,\"source\":\"reported\",\"vcpus\":4},\"host\":\"local\",\"overcommit\":{\"disk\":1.0,\"mem\":1.0,\"vcpus\":4.0},\"schedulable\":true}",
+  "config_unchanged": true,
+  "source013_control_hash_verified": true,
+  "control_enabled": "enabled",
+  "dex_active": "active",
+  "postgres_active": "active"
+}

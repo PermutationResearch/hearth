@@ -1,0 +1,45 @@
+{
+  "before": {
+    "utc": "2026-10-25T18:47:28.724163+00:00",
+    "tables": 101,
+    "schema_version": 60,
+    "clean_shutdown": true,
+    "audit_anchor": "90:11d938e3d42e7f61aad9477684bbe352e7e5ea6bd7f97dfa21407d9785bb8fad",
+    "private_backups": {
+      "hearth_live.dump": {
+        "bytes": 990366,
+        "sha256": "12c5b9690449b342de42be1fa9c346278ea7e2de65e5b37aeb71e21176d5354c"
+      },
+      "pg18-clean-cluster.tar.gz": {
+        "bytes": 22726533,
+        "sha256": "aa87b1952b657fae5607a25f7455dfaf5cccf8cf5e8c5739f8b5696e39aa9f1c"
+      }
+    }
+  },
+  "copy": {
+    "utc": "2026-10-25T18:50:51.617647+00:00",
+    "filesystem_uuid": "810e4b0b-a847-4ec2-ab5b-5fc844b554f7",
+    "data_directory": "/srv/hearth-postgres-ssd/18/main",
+    "old_cluster_retained": true,
+    "cluster_files_and_metadata_compared": 6544,
+    "all_table_digests_unchanged": 101,
+    "schema_version": 60,
+    "fsync": "on",
+    "full_page_writes": "on",
+    "synchronous_commit": "on",
+    "same_pg_major": 18,
+    "local_unix_socket_preserved": true,
+    "postgres_started": true,
+    "control_still_stopped": true
+  },
+  "fresh_disk_probe": {
+    "filesystem": "DEVNAME=/dev/vdb1\nLABEL=lima-hbpg01a17\nUUID=810e4b0b-a847-4ec2-ab5b-5fc844b554f7\nBLOCK_SIZE=4096\nTYPE=ext4\nPARTUUID=0664123d-3c34-4539-9014-6e0ef5113c58\n",
+    "fsync_seconds": 0.0020281249999953843,
+    "fresh_owned_disk": true
+  },
+  "vm_memory_before_mib": 3072,
+  "vm_memory_after_mib": 3584,
+  "guest_mount": "/srv/hearth-postgres-ssd",
+  "retained_original_cluster": "/var/lib/postgresql/18/main",
+  "private_off_vm_recovery_sha256": "519e8a211d94f72e4a835da75879df77320b0c1ecf90b3ec7074ba9c9e14a92b"
+}

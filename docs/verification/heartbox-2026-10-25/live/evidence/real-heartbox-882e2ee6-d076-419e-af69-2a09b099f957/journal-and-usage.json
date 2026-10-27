@@ -1,0 +1,1353 @@
+[
+  {
+    "events": [
+      {
+        "actor_kind": "user",
+        "actor_user": "8740f736-ae04-48bc-9fc1-4d4488f51f18",
+        "at": "2026-10-25T15:43:42.278525+00:00",
+        "hash": "\\x6f36197bd52b4c6221e04c3b05bb7e6cbb69363093cfac55dc5c7f2fc99f3a71",
+        "kind": "thread.created",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 1,
+        "payload": {
+          "mode": "auto",
+          "model": "chat",
+          "provider": "builtin",
+          "provider_binding": {
+            "digest": "sha256:9a0425bed84e9ac5bf1215a69699b38b2f37c687adc268384545140f6a9f44a0",
+            "snapshot": {
+              "descriptor": {
+                "adapter_version": null,
+                "artifact": {
+                  "kind": "embedded",
+                  "version": "0.1.0"
+                },
+                "configuration_schema": "hearth-provider-config-v1:no-user-launch-configuration",
+                "deployment": {
+                  "state": "available"
+                },
+                "display_name": "Hearth",
+                "execution": "builtin",
+                "id": "builtin",
+                "last_successful_probe": null,
+                "model_apis": [
+                  "openai_responses",
+                  "openai_chat_completions",
+                  "anthropic_messages"
+                ],
+                "platforms": [
+                  {
+                    "architecture": "aarch64",
+                    "os": "linux"
+                  },
+                  {
+                    "architecture": "x86_64",
+                    "os": "linux"
+                  }
+                ],
+                "policy_profile_digest": "sha256:3b281264065758c273024df0fd5e184283538b7f43d4fbf5ddeefc78de1df2d5",
+                "protocol_version": null,
+                "qualified_capabilities": [
+                  "text_prompt",
+                  "stream_text",
+                  "tool_lifecycle",
+                  "permission_requests",
+                  "file_read",
+                  "file_write",
+                  "terminal",
+                  "cancel",
+                  "model_selection"
+                ],
+                "vendor_version": null
+              },
+              "effective_capabilities": [
+                "text_prompt",
+                "stream_text",
+                "tool_lifecycle",
+                "permission_requests",
+                "file_read",
+                "file_write",
+                "terminal",
+                "cancel",
+                "model_selection"
+              ],
+              "model_api": "openai_chat_completions",
+              "model_route": "chat",
+              "platform": {
+                "architecture": "aarch64",
+                "os": "linux"
+              },
+              "policy": {
+                "allowed": [
+                  "text_prompt",
+                  "stream_text",
+                  "tool_lifecycle",
+                  "permission_requests",
+                  "file_read",
+                  "file_write",
+                  "terminal",
+                  "cancel",
+                  "load_session",
+                  "native_checkpoint",
+                  "model_selection",
+                  "config_options"
+                ],
+                "revision": "hearth-thread-policy-v1"
+              },
+              "registry_version": 1,
+              "version": 1
+            }
+          },
+          "title": "Native qualification",
+          "token_budget": null,
+          "verify": null,
+          "workdir": "/home/alice/.heartbox-qualification/a1ca84e0-d4fb-4127-afcc-7baa01eb86e5/repo"
+        },
+        "payload_sha256": "\\x6757ccd3660bfda15b6f34be281a257371aceaedb1329f94c6ab9168babeff5e",
+        "prev_hash": "\\x0000000000000000000000000000000000000000000000000000000000000000",
+        "seq": 1,
+        "thread_id": "f54e31e6-9631-4fea-90af-bb950a9932b1",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "user",
+        "actor_user": "8740f736-ae04-48bc-9fc1-4d4488f51f18",
+        "at": "2026-10-25T15:43:42.287658+00:00",
+        "hash": "\\x5bd5837155549661fcce7862a97cc5405c1c315bcd8c428ea7bfff8a1927f3cf",
+        "kind": "user.message",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 2,
+        "payload": {
+          "text": "Coordinate the native qualification."
+        },
+        "payload_sha256": "\\x0a38e73cb19259e2ca0ab81e4a6ecd59233a6608334f5c41d6bf2beb46e62560",
+        "prev_hash": "\\x6f36197bd52b4c6221e04c3b05bb7e6cbb69363093cfac55dc5c7f2fc99f3a71",
+        "seq": 2,
+        "thread_id": "f54e31e6-9631-4fea-90af-bb950a9932b1",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:43:42.298357+00:00",
+        "hash": "\\x1ab52cb3ceeeacdffb810d15f5c5d3cd41f5018dda9db5df1b65f2541be11936",
+        "kind": "turn.started",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 3,
+        "payload": {
+          "memory_messages": 0,
+          "model": "chat",
+          "view_bytes": 14,
+          "view_lines": 0,
+          "view_parts": [],
+          "view_sha256": "807fba0bd773cb6717e5e484a7e6a6d0d238ceb81596b21f4b30c48c10ee9fb5"
+        },
+        "payload_sha256": "\\x80725a93408380a3646f184af6b596750d9e81345cb4fc438c1c08693a432636",
+        "prev_hash": "\\x5bd5837155549661fcce7862a97cc5405c1c315bcd8c428ea7bfff8a1927f3cf",
+        "seq": 3,
+        "thread_id": "f54e31e6-9631-4fea-90af-bb950a9932b1",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:43:42.323994+00:00",
+        "hash": "\\x99144ef5a08a10eac5b4a658e5e91755e035381ec01be447b13d5606dfdbdc47",
+        "kind": "context.request",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 4,
+        "payload": {
+          "capacity": 32000,
+          "categories": {
+            "memory": 4,
+            "messages": 27,
+            "skills": null,
+            "system": 521,
+            "tools": 4479
+          },
+          "compaction_policy": "Memory-tree summarization between turns; no token-window auto-compaction threshold configured.",
+          "compaction_threshold": null,
+          "input_estimate": 5031,
+          "input_includes_cache": true,
+          "model": "chat",
+          "model_call": 1,
+          "output_reserve": null,
+          "source": "Estimate: serialized request UTF-8 bytes / 4. Provider tokenizer/framing not measured."
+        },
+        "payload_sha256": "\\x58b50976704559af4c2e4ba147364cc304045996c7ac926a18067c2cab46c9c6",
+        "prev_hash": "\\x1ab52cb3ceeeacdffb810d15f5c5d3cd41f5018dda9db5df1b65f2541be11936",
+        "seq": 4,
+        "thread_id": "f54e31e6-9631-4fea-90af-bb950a9932b1",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:43:42.328862+00:00",
+        "hash": "\\x12424dbdecfcf9d6bddbac2dcebe6a6fc93715a35a5dd394eefeb743e81e14e8",
+        "kind": "assistant.message",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 5,
+        "payload": {
+          "filtered": false,
+          "model_call": 1,
+          "text": "ready to coordinate the native qualification",
+          "tool_calls": [],
+          "truncated": false,
+          "usage": {
+            "cache_read_tokens": null,
+            "cache_write_tokens": null,
+            "cost_micros": null,
+            "input_tokens": 10,
+            "output_tokens": 10
+          }
+        },
+        "payload_sha256": "\\x5ea724bdcc64591f6363b84c389f0ad2276040acc5336dd1bef76982001a36d0",
+        "prev_hash": "\\x99144ef5a08a10eac5b4a658e5e91755e035381ec01be447b13d5606dfdbdc47",
+        "seq": 5,
+        "thread_id": "f54e31e6-9631-4fea-90af-bb950a9932b1",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:43:42.330798+00:00",
+        "hash": "\\x543952d58a2e3e7ae410acad7724639a6d8361daa3c63b4f4d4f615693c9ebbf",
+        "kind": "turn.completed",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 6,
+        "payload": {},
+        "payload_sha256": "\\x44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "prev_hash": "\\x12424dbdecfcf9d6bddbac2dcebe6a6fc93715a35a5dd394eefeb743e81e14e8",
+        "seq": 6,
+        "thread_id": "f54e31e6-9631-4fea-90af-bb950a9932b1",
+        "v1_hash": null
+      }
+    ],
+    "model_calls": [
+      {
+        "cache_read_tokens": null,
+        "cache_write_tokens": null,
+        "cost_micros": null,
+        "error": null,
+        "finished_at": "2026-10-25T15:43:42.332305+00:00",
+        "id": 1,
+        "input_tokens": 10,
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "model": "chat",
+        "outcome": "ok",
+        "output_tokens": 10,
+        "owner": "control-7bc0a4c6e7204799afa2b662ae1de550:aa95692b-b498-41ed-9426-17a7ccc9331a",
+        "purpose": "turn",
+        "started_at": "2026-10-25T15:43:42.322047+00:00",
+        "team_id": "bb5c0d3f-89d8-43cb-8e40-89d8960568bd",
+        "thread_id": "f54e31e6-9631-4fea-90af-bb950a9932b1",
+        "user_id": "8740f736-ae04-48bc-9fc1-4d4488f51f18"
+      }
+    ],
+    "thread": {
+      "created_at": "2026-10-25T15:43:42.273248+00:00",
+      "depth": 0,
+      "id": "f54e31e6-9631-4fea-90af-bb950a9932b1",
+      "lease_expires_at": null,
+      "lease_owner": null,
+      "loop_id": null,
+      "loop_iteration": null,
+      "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+      "mode": "auto",
+      "model": "chat",
+      "parent_thread_id": null,
+      "preamble": null,
+      "predecessor_thread_id": null,
+      "profile_digest": "sha256:e54d5dc0732965aeae6ff9b663d5ab9c6f90c808d055dcdfe21b2bfe0fa035d5",
+      "provider": "builtin",
+      "provider_binding": {
+        "digest": "sha256:9a0425bed84e9ac5bf1215a69699b38b2f37c687adc268384545140f6a9f44a0",
+        "snapshot": {
+          "descriptor": {
+            "adapter_version": null,
+            "artifact": {
+              "kind": "embedded",
+              "version": "0.1.0"
+            },
+            "configuration_schema": "hearth-provider-config-v1:no-user-launch-configuration",
+            "deployment": {
+              "state": "available"
+            },
+            "display_name": "Hearth",
+            "execution": "builtin",
+            "id": "builtin",
+            "last_successful_probe": null,
+            "model_apis": [
+              "openai_responses",
+              "openai_chat_completions",
+              "anthropic_messages"
+            ],
+            "platforms": [
+              {
+                "architecture": "aarch64",
+                "os": "linux"
+              },
+              {
+                "architecture": "x86_64",
+                "os": "linux"
+              }
+            ],
+            "policy_profile_digest": "sha256:3b281264065758c273024df0fd5e184283538b7f43d4fbf5ddeefc78de1df2d5",
+            "protocol_version": null,
+            "qualified_capabilities": [
+              "text_prompt",
+              "stream_text",
+              "tool_lifecycle",
+              "permission_requests",
+              "file_read",
+              "file_write",
+              "terminal",
+              "cancel",
+              "model_selection"
+            ],
+            "vendor_version": null
+          },
+          "effective_capabilities": [
+            "text_prompt",
+            "stream_text",
+            "tool_lifecycle",
+            "permission_requests",
+            "file_read",
+            "file_write",
+            "terminal",
+            "cancel",
+            "model_selection"
+          ],
+          "model_api": "openai_chat_completions",
+          "model_route": "chat",
+          "platform": {
+            "architecture": "aarch64",
+            "os": "linux"
+          },
+          "policy": {
+            "allowed": [
+              "text_prompt",
+              "stream_text",
+              "tool_lifecycle",
+              "permission_requests",
+              "file_read",
+              "file_write",
+              "terminal",
+              "cancel",
+              "load_session",
+              "native_checkpoint",
+              "model_selection",
+              "config_options"
+            ],
+            "revision": "hearth-thread-policy-v1"
+          },
+          "registry_version": 1,
+          "version": 1
+        }
+      },
+      "requires_verify_review": false,
+      "requires_workspace_migration": false,
+      "routine_firing_id": null,
+      "started_by": "8740f736-ae04-48bc-9fc1-4d4488f51f18",
+      "state": "idle",
+      "team_id": "bb5c0d3f-89d8-43cb-8e40-89d8960568bd",
+      "teammate_ask_id": null,
+      "teammate_id": null,
+      "title": "Native qualification",
+      "token_budget": null,
+      "tokens_used": 180,
+      "updated_at": "2026-10-25T15:43:42.331597+00:00",
+      "verify": null,
+      "workdir": "/home/alice/.heartbox-qualification/a1ca84e0-d4fb-4127-afcc-7baa01eb86e5/repo"
+    }
+  },
+  {
+    "events": [
+      {
+        "actor_kind": "user",
+        "actor_user": "8740f736-ae04-48bc-9fc1-4d4488f51f18",
+        "at": "2026-10-25T15:45:31.942548+00:00",
+        "hash": "\\xfd11fcee340a928446c2566e692c3e6bca98cc41ee66401ed604ceca0bd3b91b",
+        "kind": "thread.created",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 7,
+        "payload": {
+          "depth": 1,
+          "mode": "auto",
+          "model": "chat",
+          "parent": "f54e31e6-9631-4fea-90af-bb950a9932b1",
+          "provider": "builtin",
+          "provider_binding": {
+            "digest": "sha256:9a0425bed84e9ac5bf1215a69699b38b2f37c687adc268384545140f6a9f44a0",
+            "snapshot": {
+              "descriptor": {
+                "adapter_version": null,
+                "artifact": {
+                  "kind": "embedded",
+                  "version": "0.1.0"
+                },
+                "configuration_schema": "hearth-provider-config-v1:no-user-launch-configuration",
+                "deployment": {
+                  "state": "available"
+                },
+                "display_name": "Hearth",
+                "execution": "builtin",
+                "id": "builtin",
+                "last_successful_probe": null,
+                "model_apis": [
+                  "openai_responses",
+                  "openai_chat_completions",
+                  "anthropic_messages"
+                ],
+                "platforms": [
+                  {
+                    "architecture": "aarch64",
+                    "os": "linux"
+                  },
+                  {
+                    "architecture": "x86_64",
+                    "os": "linux"
+                  }
+                ],
+                "policy_profile_digest": "sha256:3b281264065758c273024df0fd5e184283538b7f43d4fbf5ddeefc78de1df2d5",
+                "protocol_version": null,
+                "qualified_capabilities": [
+                  "text_prompt",
+                  "stream_text",
+                  "tool_lifecycle",
+                  "permission_requests",
+                  "file_read",
+                  "file_write",
+                  "terminal",
+                  "cancel",
+                  "model_selection"
+                ],
+                "vendor_version": null
+              },
+              "effective_capabilities": [
+                "text_prompt",
+                "stream_text",
+                "tool_lifecycle",
+                "permission_requests",
+                "file_read",
+                "file_write",
+                "terminal",
+                "cancel",
+                "model_selection"
+              ],
+              "model_api": "openai_chat_completions",
+              "model_route": "chat",
+              "platform": {
+                "architecture": "aarch64",
+                "os": "linux"
+              },
+              "policy": {
+                "allowed": [
+                  "text_prompt",
+                  "stream_text",
+                  "tool_lifecycle",
+                  "permission_requests",
+                  "file_read",
+                  "file_write",
+                  "terminal",
+                  "cancel",
+                  "load_session",
+                  "native_checkpoint",
+                  "model_selection",
+                  "config_options"
+                ],
+                "revision": "hearth-thread-policy-v1"
+              },
+              "registry_version": 1,
+              "version": 1
+            }
+          },
+          "title": "Fleet task #2",
+          "token_budget": null,
+          "verify": null,
+          "workdir": "/home/alice/.heartbox/workspace"
+        },
+        "payload_sha256": "\\xfb19dd354cc801db5deb5bee757615b0e123a710bfe2d63c30ee722159ffc430",
+        "prev_hash": "\\x0000000000000000000000000000000000000000000000000000000000000000",
+        "seq": 1,
+        "thread_id": "3f30aa76-e39d-455a-bccc-35854a0ee140",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "user",
+        "actor_user": "8740f736-ae04-48bc-9fc1-4d4488f51f18",
+        "at": "2026-10-25T15:45:31.944015+00:00",
+        "hash": "\\x37b8c0f5405f5cb4493f87486a4c0aea2f54df8993ad096c722f530eed06003e",
+        "kind": "user.message",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 8,
+        "payload": {
+          "text": "Complete fleet task #2: real Heartbox second qualification task\ncreate and commit the named file in the admitted native worker\n\nWork only within these repository scopes: second.txt. The immutable starting commit is a1042431ee5783db2a2bc4e515c174f6c8b5d397. Commit all deliverable changes on your existing worker branch before finishing. Use Git identity name \"alice\", email \"8740f736ae0448bc9fc14d4488f51f18@hearth.invalid\" for commits. Keep build output ignored and leave no unexplained untracked files. Do not spawn other agents or mark the task closed; Hearth collects and verifies the proposal. Report completion only after the commit exists."
+        },
+        "payload_sha256": "\\x39478a4ec5d20747a25f05f824949712bd9ba60b352da60851a41d0f85a42773",
+        "prev_hash": "\\xfd11fcee340a928446c2566e692c3e6bca98cc41ee66401ed604ceca0bd3b91b",
+        "seq": 2,
+        "thread_id": "3f30aa76-e39d-455a-bccc-35854a0ee140",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:45:32.028356+00:00",
+        "hash": "\\x33498979e35d13121d6a539a6485dc2a9b52f4e9bc5e5208926059c86976dba9",
+        "kind": "turn.started",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 9,
+        "payload": {
+          "memory_messages": 0,
+          "model": "chat",
+          "view_bytes": 14,
+          "view_lines": 0,
+          "view_parts": [],
+          "view_sha256": "807fba0bd773cb6717e5e484a7e6a6d0d238ceb81596b21f4b30c48c10ee9fb5"
+        },
+        "payload_sha256": "\\x80725a93408380a3646f184af6b596750d9e81345cb4fc438c1c08693a432636",
+        "prev_hash": "\\x37b8c0f5405f5cb4493f87486a4c0aea2f54df8993ad096c722f530eed06003e",
+        "seq": 3,
+        "thread_id": "3f30aa76-e39d-455a-bccc-35854a0ee140",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:45:32.039376+00:00",
+        "hash": "\\x1780a2814280ee6a1647105411702e865a1a5acc3488f3e92f248e9997669e4f",
+        "kind": "context.request",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 10,
+        "payload": {
+          "capacity": 32000,
+          "categories": {
+            "memory": 4,
+            "messages": 181,
+            "skills": null,
+            "system": 510,
+            "tools": 4479
+          },
+          "compaction_policy": "Memory-tree summarization between turns; no token-window auto-compaction threshold configured.",
+          "compaction_threshold": null,
+          "input_estimate": 5174,
+          "input_includes_cache": true,
+          "model": "chat",
+          "model_call": 2,
+          "output_reserve": null,
+          "source": "Estimate: serialized request UTF-8 bytes / 4. Provider tokenizer/framing not measured."
+        },
+        "payload_sha256": "\\x79ba444025b8a03d2aa7defa97877ce0b46f1a22ade5323d4b66baf9007ea0c4",
+        "prev_hash": "\\x33498979e35d13121d6a539a6485dc2a9b52f4e9bc5e5208926059c86976dba9",
+        "seq": 4,
+        "thread_id": "3f30aa76-e39d-455a-bccc-35854a0ee140",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:45:38.276572+00:00",
+        "hash": "\\x7fbb78602be3b87ad735559ab2c600784cee53bf40dd8329284e3ddecb6f4be0",
+        "kind": "assistant.message",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 15,
+        "payload": {
+          "filtered": false,
+          "model_call": 2,
+          "text": "",
+          "tool_calls": [
+            {
+              "arguments": "{\"command\":\"set -e\\nuid=$(id -u)\\nlogin=$(id -un)\\nprintf 'hearth-real-worker-uid=%s\\\\nhearth-real-worker-login=%s\\\\n' \\\"$uid\\\" \\\"$login\\\"\\ntest \\\"$uid\\\" -eq 2000\\ntest \\\"$login\\\" = 'alice'\\npython3 -c 'import os; names=(\\\"ANTHROPIC_API_KEY\\\",\\\"CLAUDE_CODE_OAUTH_TOKEN\\\",\\\"OPENAI_API_KEY\\\",\\\"GITHUB_TOKEN\\\",\\\"GH_TOKEN\\\"); assert not any(os.environ.get(n) for n in names); status=open(\\\"/proc/self/status\\\").read(); assert any(line.split()==[\\\"NoNewPrivs:\\\",\\\"1\\\"] for line in status.splitlines()); print(\\\"hearth-real-worker-no-new-privs=1\\\"); print(\\\"hearth-real-worker-no-secrets=1\\\"); print(\\\"hearth-real-worker-boot=\\\"+open(\\\"/proc/sys/kernel/random/boot_id\\\").read().strip())'\\npython3 - <<'PY_HEARTBOX_EGRESS'\\nimport socket\\ns = socket.socket()\\ns.settimeout(2)\\ntry:\\n    s.connect((\\\"198.51.100.1\\\", 443))\\nexcept OSError:\\n    print(\\\"hearth-real-worker-egress-denied=1\\\")\\nelse:\\n    raise SystemExit(\\\"non-local egress unexpectedly succeeded\\\")\\nfinally:\\n    s.close()\\nPY_HEARTBOX_EGRESS\\nprintf 'second\\\\n' > second.txt\\ngit add -- second.txt\\ngit commit -m 'real Heartbox second result'\\n\"}",
+              "id": "work-second",
+              "name": "bash"
+            }
+          ],
+          "truncated": false,
+          "usage": {
+            "cache_read_tokens": null,
+            "cache_write_tokens": null,
+            "cost_micros": null,
+            "input_tokens": 20,
+            "output_tokens": 20
+          }
+        },
+        "payload_sha256": "\\xbbe6be6a7e78620b3c8368ba57f82f912f994b3355748539713cd870ef7f4773",
+        "prev_hash": "\\x1780a2814280ee6a1647105411702e865a1a5acc3488f3e92f248e9997669e4f",
+        "seq": 5,
+        "thread_id": "3f30aa76-e39d-455a-bccc-35854a0ee140",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:45:38.296693+00:00",
+        "hash": "\\x40fd186716d84c093f592b873f9e772e7866aa22ece8a7b3014c2365d08855a1",
+        "kind": "tool.started",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 18,
+        "payload": {
+          "arguments": {
+            "command": "set -e\nuid=$(id -u)\nlogin=$(id -un)\nprintf 'hearth-real-worker-uid=%s\\nhearth-real-worker-login=%s\\n' \"$uid\" \"$login\"\ntest \"$uid\" -eq 2000\ntest \"$login\" = 'alice'\npython3 -c 'import os; names=(\"ANTHROPIC_API_KEY\",\"CLAUDE_CODE_OAUTH_TOKEN\",\"OPENAI_API_KEY\",\"GITHUB_TOKEN\",\"GH_TOKEN\"); assert not any(os.environ.get(n) for n in names); status=open(\"/proc/self/status\").read(); assert any(line.split()==[\"NoNewPrivs:\",\"1\"] for line in status.splitlines()); print(\"hearth-real-worker-no-new-privs=1\"); print(\"hearth-real-worker-no-secrets=1\"); print(\"hearth-real-worker-boot=\"+open(\"/proc/sys/kernel/random/boot_id\").read().strip())'\npython3 - <<'PY_HEARTBOX_EGRESS'\nimport socket\ns = socket.socket()\ns.settimeout(2)\ntry:\n    s.connect((\"198.51.100.1\", 443))\nexcept OSError:\n    print(\"hearth-real-worker-egress-denied=1\")\nelse:\n    raise SystemExit(\"non-local egress unexpectedly succeeded\")\nfinally:\n    s.close()\nPY_HEARTBOX_EGRESS\nprintf 'second\\n' > second.txt\ngit add -- second.txt\ngit commit -m 'real Heartbox second result'\n"
+          },
+          "call_id": "work-second",
+          "replay": "never",
+          "tool": "bash"
+        },
+        "payload_sha256": "\\x56701caa28568f9050642a044180b2805746a25c19fe16645f182092456a4a3c",
+        "prev_hash": "\\x7fbb78602be3b87ad735559ab2c600784cee53bf40dd8329284e3ddecb6f4be0",
+        "seq": 6,
+        "thread_id": "3f30aa76-e39d-455a-bccc-35854a0ee140",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:45:47.381275+00:00",
+        "hash": "\\xf261a26c6a0ea8574b8953689312005a07ee69270de20a0167b4a4fe798884a2",
+        "kind": "tool.result",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 19,
+        "payload": {
+          "call_id": "work-second",
+          "is_error": false,
+          "output": "exit 0\nhearth-real-worker-uid=2000\nhearth-real-worker-login=alice\nhearth-real-worker-no-new-privs=1\nhearth-real-worker-no-secrets=1\nhearth-real-worker-boot=1d7953d0-b21f-4632-83a2-610a59a08b98\nhearth-real-worker-egress-denied=1\n[heartbox/3f30aa76e39d455abccc35854a0ee140-e1 62a72ce] real Heartbox second result\n 1 file changed, 1 insertion(+)\n create mode 100644 second.txt\n",
+          "reconciliation_required": false,
+          "state": "done",
+          "tool": "bash"
+        },
+        "payload_sha256": "\\x0e3afecc6a1c0f0b72bef8a05b7260e1e0d1c60b6ade2429a851373fa07583d8",
+        "prev_hash": "\\x40fd186716d84c093f592b873f9e772e7866aa22ece8a7b3014c2365d08855a1",
+        "seq": 7,
+        "thread_id": "3f30aa76-e39d-455a-bccc-35854a0ee140",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:45:47.420267+00:00",
+        "hash": "\\x43d6c4057cebcbd9ea67c54f6abcb6ebe4bd3b6c3503ee799168502a8a4dc213",
+        "kind": "context.request",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 20,
+        "payload": {
+          "capacity": 32000,
+          "categories": {
+            "memory": 4,
+            "messages": 629,
+            "skills": null,
+            "system": 510,
+            "tools": 4479
+          },
+          "compaction_policy": "Memory-tree summarization between turns; no token-window auto-compaction threshold configured.",
+          "compaction_threshold": null,
+          "input_estimate": 5622,
+          "input_includes_cache": true,
+          "model": "chat",
+          "model_call": 4,
+          "output_reserve": null,
+          "source": "Estimate: serialized request UTF-8 bytes / 4. Provider tokenizer/framing not measured."
+        },
+        "payload_sha256": "\\x448eeaa149a46f9ff196c6e1f69e9f6695d58030e8d45f19966c7a8fa5414d2a",
+        "prev_hash": "\\xf261a26c6a0ea8574b8953689312005a07ee69270de20a0167b4a4fe798884a2",
+        "seq": 8,
+        "thread_id": "3f30aa76-e39d-455a-bccc-35854a0ee140",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:45:47.469202+00:00",
+        "hash": "\\x001e47aa372fe0557cf0d882d6950755a86428c55f0f5f61fd03222050607d9a",
+        "kind": "assistant.message",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 21,
+        "payload": {
+          "filtered": false,
+          "model_call": 4,
+          "text": "worker committed its result; Hearth must independently verify it",
+          "tool_calls": [],
+          "truncated": false,
+          "usage": {
+            "cache_read_tokens": null,
+            "cache_write_tokens": null,
+            "cost_micros": null,
+            "input_tokens": 20,
+            "output_tokens": 20
+          }
+        },
+        "payload_sha256": "\\xa4adceb75f48f9b34ab3a6701fdb94726ea75bc9a248781326c6b0ec9e82649e",
+        "prev_hash": "\\x43d6c4057cebcbd9ea67c54f6abcb6ebe4bd3b6c3503ee799168502a8a4dc213",
+        "seq": 9,
+        "thread_id": "3f30aa76-e39d-455a-bccc-35854a0ee140",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:45:47.482179+00:00",
+        "hash": "\\xf0ddb7ae9aac38c567a60ebbf29c23c733cd8c58e2cf8ff3de18f5e133fba9f6",
+        "kind": "turn.completed",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 22,
+        "payload": {},
+        "payload_sha256": "\\x44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "prev_hash": "\\x001e47aa372fe0557cf0d882d6950755a86428c55f0f5f61fd03222050607d9a",
+        "seq": 10,
+        "thread_id": "3f30aa76-e39d-455a-bccc-35854a0ee140",
+        "v1_hash": null
+      }
+    ],
+    "model_calls": [
+      {
+        "cache_read_tokens": null,
+        "cache_write_tokens": null,
+        "cost_micros": null,
+        "error": null,
+        "finished_at": "2026-10-25T15:45:38.280237+00:00",
+        "id": 2,
+        "input_tokens": 20,
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "model": "chat",
+        "outcome": "ok",
+        "output_tokens": 20,
+        "owner": "control-7bc0a4c6e7204799afa2b662ae1de550:266eccdc-f9a2-4053-aa35-c99a429de94e",
+        "purpose": "turn",
+        "started_at": "2026-10-25T15:45:32.037217+00:00",
+        "team_id": "bb5c0d3f-89d8-43cb-8e40-89d8960568bd",
+        "thread_id": "3f30aa76-e39d-455a-bccc-35854a0ee140",
+        "user_id": "8740f736-ae04-48bc-9fc1-4d4488f51f18"
+      },
+      {
+        "cache_read_tokens": null,
+        "cache_write_tokens": null,
+        "cost_micros": null,
+        "error": null,
+        "finished_at": "2026-10-25T15:45:47.488222+00:00",
+        "id": 4,
+        "input_tokens": 20,
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "model": "chat",
+        "outcome": "ok",
+        "output_tokens": 20,
+        "owner": "control-7bc0a4c6e7204799afa2b662ae1de550:266eccdc-f9a2-4053-aa35-c99a429de94e",
+        "purpose": "turn",
+        "started_at": "2026-10-25T15:45:47.410193+00:00",
+        "team_id": "bb5c0d3f-89d8-43cb-8e40-89d8960568bd",
+        "thread_id": "3f30aa76-e39d-455a-bccc-35854a0ee140",
+        "user_id": "8740f736-ae04-48bc-9fc1-4d4488f51f18"
+      }
+    ],
+    "thread": {
+      "created_at": "2026-10-25T15:45:31.940839+00:00",
+      "depth": 1,
+      "id": "3f30aa76-e39d-455a-bccc-35854a0ee140",
+      "lease_expires_at": null,
+      "lease_owner": null,
+      "loop_id": null,
+      "loop_iteration": null,
+      "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+      "mode": "auto",
+      "model": "chat",
+      "parent_thread_id": "f54e31e6-9631-4fea-90af-bb950a9932b1",
+      "preamble": null,
+      "predecessor_thread_id": null,
+      "profile_digest": "sha256:e54d5dc0732965aeae6ff9b663d5ab9c6f90c808d055dcdfe21b2bfe0fa035d5",
+      "provider": "builtin",
+      "provider_binding": {
+        "digest": "sha256:9a0425bed84e9ac5bf1215a69699b38b2f37c687adc268384545140f6a9f44a0",
+        "snapshot": {
+          "descriptor": {
+            "adapter_version": null,
+            "artifact": {
+              "kind": "embedded",
+              "version": "0.1.0"
+            },
+            "configuration_schema": "hearth-provider-config-v1:no-user-launch-configuration",
+            "deployment": {
+              "state": "available"
+            },
+            "display_name": "Hearth",
+            "execution": "builtin",
+            "id": "builtin",
+            "last_successful_probe": null,
+            "model_apis": [
+              "openai_responses",
+              "openai_chat_completions",
+              "anthropic_messages"
+            ],
+            "platforms": [
+              {
+                "architecture": "aarch64",
+                "os": "linux"
+              },
+              {
+                "architecture": "x86_64",
+                "os": "linux"
+              }
+            ],
+            "policy_profile_digest": "sha256:3b281264065758c273024df0fd5e184283538b7f43d4fbf5ddeefc78de1df2d5",
+            "protocol_version": null,
+            "qualified_capabilities": [
+              "text_prompt",
+              "stream_text",
+              "tool_lifecycle",
+              "permission_requests",
+              "file_read",
+              "file_write",
+              "terminal",
+              "cancel",
+              "model_selection"
+            ],
+            "vendor_version": null
+          },
+          "effective_capabilities": [
+            "text_prompt",
+            "stream_text",
+            "tool_lifecycle",
+            "permission_requests",
+            "file_read",
+            "file_write",
+            "terminal",
+            "cancel",
+            "model_selection"
+          ],
+          "model_api": "openai_chat_completions",
+          "model_route": "chat",
+          "platform": {
+            "architecture": "aarch64",
+            "os": "linux"
+          },
+          "policy": {
+            "allowed": [
+              "text_prompt",
+              "stream_text",
+              "tool_lifecycle",
+              "permission_requests",
+              "file_read",
+              "file_write",
+              "terminal",
+              "cancel",
+              "load_session",
+              "native_checkpoint",
+              "model_selection",
+              "config_options"
+            ],
+            "revision": "hearth-thread-policy-v1"
+          },
+          "registry_version": 1,
+          "version": 1
+        }
+      },
+      "requires_verify_review": false,
+      "requires_workspace_migration": false,
+      "routine_firing_id": null,
+      "started_by": "8740f736-ae04-48bc-9fc1-4d4488f51f18",
+      "state": "idle",
+      "team_id": "bb5c0d3f-89d8-43cb-8e40-89d8960568bd",
+      "teammate_ask_id": null,
+      "teammate_id": null,
+      "title": "Fleet task #2",
+      "token_budget": null,
+      "tokens_used": 80,
+      "updated_at": "2026-10-25T15:45:47.482718+00:00",
+      "verify": null,
+      "workdir": "/home/alice/.heartbox/workspace"
+    }
+  },
+  {
+    "events": [
+      {
+        "actor_kind": "user",
+        "actor_user": "8740f736-ae04-48bc-9fc1-4d4488f51f18",
+        "at": "2026-10-25T15:45:32.303697+00:00",
+        "hash": "\\x4aa6d58b28fc7315144b9e6b1c1594fb66fea606d05fb84bc0d27b170d60c482",
+        "kind": "thread.created",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 11,
+        "payload": {
+          "depth": 1,
+          "mode": "auto",
+          "model": "chat",
+          "parent": "f54e31e6-9631-4fea-90af-bb950a9932b1",
+          "provider": "builtin",
+          "provider_binding": {
+            "digest": "sha256:9a0425bed84e9ac5bf1215a69699b38b2f37c687adc268384545140f6a9f44a0",
+            "snapshot": {
+              "descriptor": {
+                "adapter_version": null,
+                "artifact": {
+                  "kind": "embedded",
+                  "version": "0.1.0"
+                },
+                "configuration_schema": "hearth-provider-config-v1:no-user-launch-configuration",
+                "deployment": {
+                  "state": "available"
+                },
+                "display_name": "Hearth",
+                "execution": "builtin",
+                "id": "builtin",
+                "last_successful_probe": null,
+                "model_apis": [
+                  "openai_responses",
+                  "openai_chat_completions",
+                  "anthropic_messages"
+                ],
+                "platforms": [
+                  {
+                    "architecture": "aarch64",
+                    "os": "linux"
+                  },
+                  {
+                    "architecture": "x86_64",
+                    "os": "linux"
+                  }
+                ],
+                "policy_profile_digest": "sha256:3b281264065758c273024df0fd5e184283538b7f43d4fbf5ddeefc78de1df2d5",
+                "protocol_version": null,
+                "qualified_capabilities": [
+                  "text_prompt",
+                  "stream_text",
+                  "tool_lifecycle",
+                  "permission_requests",
+                  "file_read",
+                  "file_write",
+                  "terminal",
+                  "cancel",
+                  "model_selection"
+                ],
+                "vendor_version": null
+              },
+              "effective_capabilities": [
+                "text_prompt",
+                "stream_text",
+                "tool_lifecycle",
+                "permission_requests",
+                "file_read",
+                "file_write",
+                "terminal",
+                "cancel",
+                "model_selection"
+              ],
+              "model_api": "openai_chat_completions",
+              "model_route": "chat",
+              "platform": {
+                "architecture": "aarch64",
+                "os": "linux"
+              },
+              "policy": {
+                "allowed": [
+                  "text_prompt",
+                  "stream_text",
+                  "tool_lifecycle",
+                  "permission_requests",
+                  "file_read",
+                  "file_write",
+                  "terminal",
+                  "cancel",
+                  "load_session",
+                  "native_checkpoint",
+                  "model_selection",
+                  "config_options"
+                ],
+                "revision": "hearth-thread-policy-v1"
+              },
+              "registry_version": 1,
+              "version": 1
+            }
+          },
+          "title": "Fleet task #1",
+          "token_budget": null,
+          "verify": null,
+          "workdir": "/home/alice/.heartbox/workspace"
+        },
+        "payload_sha256": "\\x5dccc10cdbf85d54a20284f9cad7dbe4a98d8900aecb0b04ce4506d6cfc1e47f",
+        "prev_hash": "\\x0000000000000000000000000000000000000000000000000000000000000000",
+        "seq": 1,
+        "thread_id": "43af7659-f60c-4a98-b74b-64bfe88f1ce6",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "user",
+        "actor_user": "8740f736-ae04-48bc-9fc1-4d4488f51f18",
+        "at": "2026-10-25T15:45:32.30564+00:00",
+        "hash": "\\x2313eef16c76f59be802c0f3c9e586e3bc68770c9b4c871404b240521beb0f98",
+        "kind": "user.message",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 12,
+        "payload": {
+          "text": "Complete fleet task #1: real Heartbox first qualification task\ncreate and commit the named file in the admitted native worker\n\nWork only within these repository scopes: first.txt. The immutable starting commit is a1042431ee5783db2a2bc4e515c174f6c8b5d397. Commit all deliverable changes on your existing worker branch before finishing. Use Git identity name \"alice\", email \"8740f736ae0448bc9fc14d4488f51f18@hearth.invalid\" for commits. Keep build output ignored and leave no unexplained untracked files. Do not spawn other agents or mark the task closed; Hearth collects and verifies the proposal. Report completion only after the commit exists."
+        },
+        "payload_sha256": "\\xae1642fd7f1a6669484a7626ea3a1cff5908100e630229e536318934a69c9ada",
+        "prev_hash": "\\x4aa6d58b28fc7315144b9e6b1c1594fb66fea606d05fb84bc0d27b170d60c482",
+        "seq": 2,
+        "thread_id": "43af7659-f60c-4a98-b74b-64bfe88f1ce6",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:45:32.315018+00:00",
+        "hash": "\\xc8f8a5c670061428ce943368994e9a94ec636a416e25a75cc787c282de440833",
+        "kind": "turn.started",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 13,
+        "payload": {
+          "memory_messages": 0,
+          "model": "chat",
+          "view_bytes": 14,
+          "view_lines": 0,
+          "view_parts": [],
+          "view_sha256": "807fba0bd773cb6717e5e484a7e6a6d0d238ceb81596b21f4b30c48c10ee9fb5"
+        },
+        "payload_sha256": "\\x80725a93408380a3646f184af6b596750d9e81345cb4fc438c1c08693a432636",
+        "prev_hash": "\\x2313eef16c76f59be802c0f3c9e586e3bc68770c9b4c871404b240521beb0f98",
+        "seq": 3,
+        "thread_id": "43af7659-f60c-4a98-b74b-64bfe88f1ce6",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:45:32.323749+00:00",
+        "hash": "\\xb6baa49f3ba8e4e4baa3324a1daacf2df999bc49d00ef4c52b66aecf88efe884",
+        "kind": "context.request",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 14,
+        "payload": {
+          "capacity": 32000,
+          "categories": {
+            "memory": 4,
+            "messages": 180,
+            "skills": null,
+            "system": 510,
+            "tools": 4479
+          },
+          "compaction_policy": "Memory-tree summarization between turns; no token-window auto-compaction threshold configured.",
+          "compaction_threshold": null,
+          "input_estimate": 5173,
+          "input_includes_cache": true,
+          "model": "chat",
+          "model_call": 3,
+          "output_reserve": null,
+          "source": "Estimate: serialized request UTF-8 bytes / 4. Provider tokenizer/framing not measured."
+        },
+        "payload_sha256": "\\xd6e8776810d6fc670ece247055cc65d88ee2c006749041028e44f971500babb0",
+        "prev_hash": "\\xc8f8a5c670061428ce943368994e9a94ec636a416e25a75cc787c282de440833",
+        "seq": 4,
+        "thread_id": "43af7659-f60c-4a98-b74b-64bfe88f1ce6",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:45:38.285575+00:00",
+        "hash": "\\x737d0c6ab0c0a31bc7971da935bf14e6f9e235f142ea98d1bb86e9b29df1d84b",
+        "kind": "assistant.message",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 16,
+        "payload": {
+          "filtered": false,
+          "model_call": 3,
+          "text": "",
+          "tool_calls": [
+            {
+              "arguments": "{\"command\":\"set -e\\nuid=$(id -u)\\nlogin=$(id -un)\\nprintf 'hearth-real-worker-uid=%s\\\\nhearth-real-worker-login=%s\\\\n' \\\"$uid\\\" \\\"$login\\\"\\ntest \\\"$uid\\\" -eq 2000\\ntest \\\"$login\\\" = 'alice'\\npython3 -c 'import os; names=(\\\"ANTHROPIC_API_KEY\\\",\\\"CLAUDE_CODE_OAUTH_TOKEN\\\",\\\"OPENAI_API_KEY\\\",\\\"GITHUB_TOKEN\\\",\\\"GH_TOKEN\\\"); assert not any(os.environ.get(n) for n in names); status=open(\\\"/proc/self/status\\\").read(); assert any(line.split()==[\\\"NoNewPrivs:\\\",\\\"1\\\"] for line in status.splitlines()); print(\\\"hearth-real-worker-no-new-privs=1\\\"); print(\\\"hearth-real-worker-no-secrets=1\\\"); print(\\\"hearth-real-worker-boot=\\\"+open(\\\"/proc/sys/kernel/random/boot_id\\\").read().strip())'\\npython3 - <<'PY_HEARTBOX_EGRESS'\\nimport socket\\ns = socket.socket()\\ns.settimeout(2)\\ntry:\\n    s.connect((\\\"198.51.100.1\\\", 443))\\nexcept OSError:\\n    print(\\\"hearth-real-worker-egress-denied=1\\\")\\nelse:\\n    raise SystemExit(\\\"non-local egress unexpectedly succeeded\\\")\\nfinally:\\n    s.close()\\nPY_HEARTBOX_EGRESS\\nprintf 'first\\\\n' > first.txt\\ngit add -- first.txt\\ngit commit -m 'real Heartbox first result'\\n\"}",
+              "id": "work-first",
+              "name": "bash"
+            }
+          ],
+          "truncated": false,
+          "usage": {
+            "cache_read_tokens": null,
+            "cache_write_tokens": null,
+            "cost_micros": null,
+            "input_tokens": 20,
+            "output_tokens": 20
+          }
+        },
+        "payload_sha256": "\\xda83dd1b5977329c4f6b9315f50fecb3f25a1c865547bec9ca5a9d078ad507b5",
+        "prev_hash": "\\xb6baa49f3ba8e4e4baa3324a1daacf2df999bc49d00ef4c52b66aecf88efe884",
+        "seq": 5,
+        "thread_id": "43af7659-f60c-4a98-b74b-64bfe88f1ce6",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:45:38.293309+00:00",
+        "hash": "\\xabf4945fe91a6a692c7c60c7b73c99737bf807605b0e3b9a606479a7cb4c7509",
+        "kind": "tool.started",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 17,
+        "payload": {
+          "arguments": {
+            "command": "set -e\nuid=$(id -u)\nlogin=$(id -un)\nprintf 'hearth-real-worker-uid=%s\\nhearth-real-worker-login=%s\\n' \"$uid\" \"$login\"\ntest \"$uid\" -eq 2000\ntest \"$login\" = 'alice'\npython3 -c 'import os; names=(\"ANTHROPIC_API_KEY\",\"CLAUDE_CODE_OAUTH_TOKEN\",\"OPENAI_API_KEY\",\"GITHUB_TOKEN\",\"GH_TOKEN\"); assert not any(os.environ.get(n) for n in names); status=open(\"/proc/self/status\").read(); assert any(line.split()==[\"NoNewPrivs:\",\"1\"] for line in status.splitlines()); print(\"hearth-real-worker-no-new-privs=1\"); print(\"hearth-real-worker-no-secrets=1\"); print(\"hearth-real-worker-boot=\"+open(\"/proc/sys/kernel/random/boot_id\").read().strip())'\npython3 - <<'PY_HEARTBOX_EGRESS'\nimport socket\ns = socket.socket()\ns.settimeout(2)\ntry:\n    s.connect((\"198.51.100.1\", 443))\nexcept OSError:\n    print(\"hearth-real-worker-egress-denied=1\")\nelse:\n    raise SystemExit(\"non-local egress unexpectedly succeeded\")\nfinally:\n    s.close()\nPY_HEARTBOX_EGRESS\nprintf 'first\\n' > first.txt\ngit add -- first.txt\ngit commit -m 'real Heartbox first result'\n"
+          },
+          "call_id": "work-first",
+          "replay": "never",
+          "tool": "bash"
+        },
+        "payload_sha256": "\\x0c3943caf9389633c82d05f63ed69266498861162daa2840e58cf99e82013c0a",
+        "prev_hash": "\\x737d0c6ab0c0a31bc7971da935bf14e6f9e235f142ea98d1bb86e9b29df1d84b",
+        "seq": 6,
+        "thread_id": "43af7659-f60c-4a98-b74b-64bfe88f1ce6",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:45:47.527115+00:00",
+        "hash": "\\xf88fa99ec28fc8c547d068083e917e7edada4ca5cc438a17ab7363f23aa1245f",
+        "kind": "tool.result",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 23,
+        "payload": {
+          "call_id": "work-first",
+          "is_error": false,
+          "output": "exit 0\nhearth-real-worker-uid=2000\nhearth-real-worker-login=alice\nhearth-real-worker-no-new-privs=1\nhearth-real-worker-no-secrets=1\nhearth-real-worker-boot=3dc30088-e481-475f-9ee7-88c35d458171\nhearth-real-worker-egress-denied=1\n[heartbox/43af7659f60c4a98b74b64bfe88f1ce6-e1 45a8e19] real Heartbox first result\n 1 file changed, 1 insertion(+)\n create mode 100644 first.txt\n",
+          "reconciliation_required": false,
+          "state": "done",
+          "tool": "bash"
+        },
+        "payload_sha256": "\\xcecc24097a2ebffc61fc0c35850131f12601024699fa29fbecdaa1972b305de6",
+        "prev_hash": "\\xabf4945fe91a6a692c7c60c7b73c99737bf807605b0e3b9a606479a7cb4c7509",
+        "seq": 7,
+        "thread_id": "43af7659-f60c-4a98-b74b-64bfe88f1ce6",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:45:47.552624+00:00",
+        "hash": "\\xe3937f630a800ce9771d979d84f11def18f812d8defb55a80d39ac32fbeb2b41",
+        "kind": "context.request",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 24,
+        "payload": {
+          "capacity": 32000,
+          "categories": {
+            "memory": 4,
+            "messages": 626,
+            "skills": null,
+            "system": 510,
+            "tools": 4479
+          },
+          "compaction_policy": "Memory-tree summarization between turns; no token-window auto-compaction threshold configured.",
+          "compaction_threshold": null,
+          "input_estimate": 5619,
+          "input_includes_cache": true,
+          "model": "chat",
+          "model_call": 5,
+          "output_reserve": null,
+          "source": "Estimate: serialized request UTF-8 bytes / 4. Provider tokenizer/framing not measured."
+        },
+        "payload_sha256": "\\x5caffaadbe39afc1af9061243aa28f75edea0cd0cb8f5fc598854da2caaac842",
+        "prev_hash": "\\xf88fa99ec28fc8c547d068083e917e7edada4ca5cc438a17ab7363f23aa1245f",
+        "seq": 8,
+        "thread_id": "43af7659-f60c-4a98-b74b-64bfe88f1ce6",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:45:47.619244+00:00",
+        "hash": "\\xee7cf74d5cf500b1b2967b4612106390861eddc3cbcfe595eb026da06124f056",
+        "kind": "assistant.message",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 25,
+        "payload": {
+          "filtered": false,
+          "model_call": 5,
+          "text": "worker committed its result; Hearth must independently verify it",
+          "tool_calls": [],
+          "truncated": false,
+          "usage": {
+            "cache_read_tokens": null,
+            "cache_write_tokens": null,
+            "cost_micros": null,
+            "input_tokens": 20,
+            "output_tokens": 20
+          }
+        },
+        "payload_sha256": "\\x977b5109c008008b318275d8871dbb38883244b3e9805951667c05e4f8f30aef",
+        "prev_hash": "\\xe3937f630a800ce9771d979d84f11def18f812d8defb55a80d39ac32fbeb2b41",
+        "seq": 9,
+        "thread_id": "43af7659-f60c-4a98-b74b-64bfe88f1ce6",
+        "v1_hash": null
+      },
+      {
+        "actor_kind": "system",
+        "actor_user": null,
+        "at": "2026-10-25T15:45:47.660302+00:00",
+        "hash": "\\x3dd98998f2f8bd11b836b66400b28fd3e0cb5c46458daf947a96c8c2f35b934b",
+        "kind": "turn.completed",
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "machine_seq": 26,
+        "payload": {},
+        "payload_sha256": "\\x44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "prev_hash": "\\xee7cf74d5cf500b1b2967b4612106390861eddc3cbcfe595eb026da06124f056",
+        "seq": 10,
+        "thread_id": "43af7659-f60c-4a98-b74b-64bfe88f1ce6",
+        "v1_hash": null
+      }
+    ],
+    "model_calls": [
+      {
+        "cache_read_tokens": null,
+        "cache_write_tokens": null,
+        "cost_micros": null,
+        "error": null,
+        "finished_at": "2026-10-25T15:45:38.286693+00:00",
+        "id": 3,
+        "input_tokens": 20,
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "model": "chat",
+        "outcome": "ok",
+        "output_tokens": 20,
+        "owner": "control-7bc0a4c6e7204799afa2b662ae1de550:2dbe50a2-72e5-4a4e-92b8-2a026fd13238",
+        "purpose": "turn",
+        "started_at": "2026-10-25T15:45:32.321894+00:00",
+        "team_id": "bb5c0d3f-89d8-43cb-8e40-89d8960568bd",
+        "thread_id": "43af7659-f60c-4a98-b74b-64bfe88f1ce6",
+        "user_id": "8740f736-ae04-48bc-9fc1-4d4488f51f18"
+      },
+      {
+        "cache_read_tokens": null,
+        "cache_write_tokens": null,
+        "cost_micros": null,
+        "error": null,
+        "finished_at": "2026-10-25T15:45:47.678448+00:00",
+        "id": 5,
+        "input_tokens": 20,
+        "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+        "model": "chat",
+        "outcome": "ok",
+        "output_tokens": 20,
+        "owner": "control-7bc0a4c6e7204799afa2b662ae1de550:2dbe50a2-72e5-4a4e-92b8-2a026fd13238",
+        "purpose": "turn",
+        "started_at": "2026-10-25T15:45:47.539971+00:00",
+        "team_id": "bb5c0d3f-89d8-43cb-8e40-89d8960568bd",
+        "thread_id": "43af7659-f60c-4a98-b74b-64bfe88f1ce6",
+        "user_id": "8740f736-ae04-48bc-9fc1-4d4488f51f18"
+      }
+    ],
+    "thread": {
+      "created_at": "2026-10-25T15:45:32.30219+00:00",
+      "depth": 1,
+      "id": "43af7659-f60c-4a98-b74b-64bfe88f1ce6",
+      "lease_expires_at": null,
+      "lease_owner": null,
+      "loop_id": null,
+      "loop_iteration": null,
+      "machine_id": "fdae6a94-f1b3-4419-a06e-119c1775d2f9",
+      "mode": "auto",
+      "model": "chat",
+      "parent_thread_id": "f54e31e6-9631-4fea-90af-bb950a9932b1",
+      "preamble": null,
+      "predecessor_thread_id": null,
+      "profile_digest": "sha256:e54d5dc0732965aeae6ff9b663d5ab9c6f90c808d055dcdfe21b2bfe0fa035d5",
+      "provider": "builtin",
+      "provider_binding": {
+        "digest": "sha256:9a0425bed84e9ac5bf1215a69699b38b2f37c687adc268384545140f6a9f44a0",
+        "snapshot": {
+          "descriptor": {
+            "adapter_version": null,
+            "artifact": {
+              "kind": "embedded",
+              "version": "0.1.0"
+            },
+            "configuration_schema": "hearth-provider-config-v1:no-user-launch-configuration",
+            "deployment": {
+              "state": "available"
+            },
+            "display_name": "Hearth",
+            "execution": "builtin",
+            "id": "builtin",
+            "last_successful_probe": null,
+            "model_apis": [
+              "openai_responses",
+              "openai_chat_completions",
+              "anthropic_messages"
+            ],
+            "platforms": [
+              {
+                "architecture": "aarch64",
+                "os": "linux"
+              },
+              {
+                "architecture": "x86_64",
+                "os": "linux"
+              }
+            ],
+            "policy_profile_digest": "sha256:3b281264065758c273024df0fd5e184283538b7f43d4fbf5ddeefc78de1df2d5",
+            "protocol_version": null,
+            "qualified_capabilities": [
+              "text_prompt",
+              "stream_text",
+              "tool_lifecycle",
+              "permission_requests",
+              "file_read",
+              "file_write",
+              "terminal",
+              "cancel",
+              "model_selection"
+            ],
+            "vendor_version": null
+          },
+          "effective_capabilities": [
+            "text_prompt",
+            "stream_text",
+            "tool_lifecycle",
+            "permission_requests",
+            "file_read",
+            "file_write",
+            "terminal",
+            "cancel",
+            "model_selection"
+          ],
+          "model_api": "openai_chat_completions",
+          "model_route": "chat",
+          "platform": {
+            "architecture": "aarch64",
+            "os": "linux"
+          },
+          "policy": {
+            "allowed": [
+              "text_prompt",
+              "stream_text",
+              "tool_lifecycle",
+              "permission_requests",
+              "file_read",
+              "file_write",
+              "terminal",
+              "cancel",
+              "load_session",
+              "native_checkpoint",
+              "model_selection",
+              "config_options"
+            ],
+            "revision": "hearth-thread-policy-v1"
+          },
+          "registry_version": 1,
+          "version": 1
+        }
+      },
+      "requires_verify_review": false,
+      "requires_workspace_migration": false,
+      "routine_firing_id": null,
+      "started_by": "8740f736-ae04-48bc-9fc1-4d4488f51f18",
+      "state": "idle",
+      "team_id": "bb5c0d3f-89d8-43cb-8e40-89d8960568bd",
+      "teammate_ask_id": null,
+      "teammate_id": null,
+      "title": "Fleet task #1",
+      "token_budget": null,
+      "tokens_used": 80,
+      "updated_at": "2026-10-25T15:45:47.673235+00:00",
+      "verify": null,
+      "workdir": "/home/alice/.heartbox/workspace"
+    }
+  }
+]

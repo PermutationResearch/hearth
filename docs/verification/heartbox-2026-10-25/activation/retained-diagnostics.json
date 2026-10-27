@@ -1,0 +1,18 @@
+[
+  {
+    "fleet": "94587ead-6ca3-49bb-902a-2b9f60793871",
+    "attempt": "2eb10a63-53fa-4e3b-8f97-1175092e36ab",
+    "item_state": "uncertain",
+    "environment_state": "stopped",
+    "joined": true,
+    "delete_after": "2026-10-25T19:45:52.306531+00:00"
+  },
+  {
+    "fleet": "f0200493-cd2c-441a-b3fa-0367563f2cb7",
+    "attempt": "941fd07f-1fae-4730-a927-31bc13902828",
+    "item_state": "uncertain",
+    "environment_state": "stopped",
+    "joined": true,
+    "delete_after": "2026-10-25T19:11:24.612856+00:00"
+  }
+]
