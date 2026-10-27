@@ -1,0 +1,54 @@
+hearth-control: the Hearth control plane (local admin commands)
+
+These commands act as the local admin: whoever can run them as root on the
+control plane host. Everything they do is written to the audit log.
+
+USAGE
+  hearth-control [--config <file>] <command>
+
+COMMANDS
+  migrate                     create or upgrade the database schema
+  serve                       run the HTTP API (needs public_url and [oidc] in the config)
+  key                         print the control plane's SSH public key (created on first use)
+  audit verify [--anchor SEQ:HEX]
+                              recompute the audit and journal hash chains; with an anchor
+                              from a backup manifest, also prove nothing before it changed
+  audit head                  print the audit chain head (SEQ:HEX) to keep outside the database
+  audit checkpoint            record every thread's journal head in the audit chain
+  host enroll <name> --ssh <user@address[:port]> --host-key-file <file>
+              [--region local] [--arch aarch64|x86_64]
+                              register a host and print the authorized_keys line to
+                              install for its root user
+  host list
+  host check <name>           call the host over SSH, list its images, record its capacity
+  host capacity [<name> [--vcpus N] [--mem-mib N] [--disk-gib N]]
+                              show every host's capacity and allocation, or set one by hand
+  host cordon <name>          place no new machines there (its machines keep running)
+  host uncordon <name>
+  team quota <slug> [--machines N|none] [--vcpus N|none] [--mem-mib N|none] [--disk-gib N|none]
+                              show a team's quota and usage, or change the given limits
+  team bill <slug> [--month YYYY-MM]
+                              a team's usage and charges for a month (a statement, not an invoice)
+  thread memory check <id>    compare a thread's memory with what its journal implies, and
+                              each summary with its recorded digest (reads only)
+  thread memory restore <id>  put back memory messages the journal implies and the log lost
+  redaction                   list redaction rules, profiles and runs
+  redaction publish <id>      publish a draft redaction profile (queues its run)
+  redaction retire <id>       retire a published redaction profile
+  eval digest                 print the code's configuration digest (prompts and built-in
+                              tools), as docs/verification/evals/CONFIGURATION records it
+
+OPTIONS
+  --config <file>             default /etc/hearth/control.toml (or $HEARTH_CONTROL_CONFIG)
+
+TRACES
+  `serve` exports OpenTelemetry traces over OTLP/HTTP when OTEL_EXPORTER_OTLP_ENDPOINT
+  (or OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, or OTEL_TRACES_EXPORTER=otlp) is set. The other
+  standard OTEL_* variables apply; see docs/operations/tracing.md.
+
+ENROLLING A HOST
+  1. On the host, read its key:   cat /etc/ssh/ssh_host_ed25519_key.pub
+  2. Here: hearth-control host enroll h1 --ssh root@10.0.0.5 --host-key-file h1.pub
+  3. Append the printed line to the host's /root/.ssh/authorized_keys. The key
+     can only run `hearth-host rpc`.
+  4. hearth-control host check h1

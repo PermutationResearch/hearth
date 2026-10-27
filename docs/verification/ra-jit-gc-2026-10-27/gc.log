@@ -1,0 +1,9 @@
+Hearth ra-jit disk GC: store /private/tmp/hsm-rjgc-smoke/store
+evicted packs: 1
+evicted bytes: 5703904
+merged packs: 0
+sealed open packs: 0
+removed temporary files: 1
+kept packs: 2
+kept bytes: 9117552
+Hearth ra-jit disk GC: collecting /private/tmp/hsm-rjgc-smoke/store (14821456 packed bytes; budget 9117552)

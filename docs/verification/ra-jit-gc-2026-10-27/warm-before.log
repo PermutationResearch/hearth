@@ -1,0 +1,27 @@
+    Finished `test` profile [ra-jit] target(s) in 0.20s
+     Running unittests src/lib.rs (/private/tmp/hsm-rjgc-smoke/target/debug/deps/hsm_core-43346172c598ba98)
+
+running 20 tests
+test dialogue_event::tests::payload_hash_changes_with_content ... ok
+test dialogue_event::tests::non_monotonic_sequence_is_rejected ... ok
+test dialogue_event::tests::dangling_parent_is_rejected ... ok
+test dialogue_event::tests::duplicate_event_ids_are_rejected ... ok
+test dialogue_event::tests::parent_after_child_is_rejected ... ok
+test dialogue_event::tests::branching_from_a_committed_event_is_allowed ... ok
+test tests::agent_id_is_u64 ... ok
+test dialogue_event::tests::payload_hash_is_stable_across_map_insertion_order ... ok
+test dialogue_event::tests::valid_linear_thread_is_accepted ... ok
+test tests::belief_source_serializes ... ok
+test tests::experience_outcome_serializes ... ok
+test tests::role_count_is_six ... ok
+test dialogue_event::tests::tampered_payload_hash_is_rejected ... ok
+test dialogue_event::tests::missing_or_multiple_roots_are_rejected ... ok
+test tests::role_display_matches_as_str ... ok
+test tests::role_serializes_as_string ... ok
+test dialogue_event::tests::cross_thread_parent_is_rejected ... ok
+test tests::task_state_serializes_as_company_os_state_value ... ok
+test dialogue_event::tests::event_round_trips_through_json_stably ... ok
+test dialogue_event::tests::no_event_serialization_contains_an_api_key_field ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

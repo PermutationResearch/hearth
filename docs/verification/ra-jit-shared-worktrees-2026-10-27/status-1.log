@@ -1,0 +1,7 @@
+plain cargo: through ra-jit, by `build.rustc-workspace-wrapper` in /Users/cno/.cargo/config.toml
+  `/Users/cno/.hsmii/build-queue/rustc-queue-wrapper.sh` stays cargo's `rustc-wrapper`: it runs ra-jit's wrapper as it ran rustc
+daemon: pid 93100, version 0.1.0-5faf3179-48a86a8-18e1af503dfec190, exits after 1800s idle, workers hold at most 2048 MB
+  worker: pid 93101, /private/tmp/hearth-rajit-share2/a/, holds 1083 MB, log /private/tmp/hearth-rajit-share2/d1/spares/0/log
+    /private/tmp/hearth-rajit-share2/a: ready
+store: 6 MB, no limit (`ra-jit cache gc` collects it), /private/tmp/hearth-rajit-share2/store
+/private/tmp/hearth-rajit-share2/a (dev, 94040c0b93595675): 0 builds by the daemon, 0 by cargo

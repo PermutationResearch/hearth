@@ -1,0 +1,9 @@
+{
+  "warm_packs": 2,
+  "warm_bytes": 9117552,
+  "evicted_cold_bytes": 5703904,
+  "cargo_executable_sha256": "0ae812e6c2929a2c4f86ceb77e9daa602010ce02b195b4a81a901e6a6d374a8f",
+  "live_writer_preserved": true,
+  "stale_temporary_removed": true,
+  "dry_run_preserved_store": true
+}

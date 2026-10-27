@@ -1,0 +1,8 @@
+over-budget store collection passed
+warm under-budget store is left alone; temporary garbage triggers collection
+dry run and explicit collection passed
+disabled cache passed
+failures are reported without wiping the store
+uninitialized store is left alone
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+over-budget store must be collected with native ra-jit GC

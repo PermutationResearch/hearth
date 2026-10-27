@@ -1,0 +1,8 @@
+plain cargo: through ra-jit, by `build.rustc-workspace-wrapper` in /Users/cno/.cargo/config.toml
+  `/Users/cno/.hsmii/build-queue/rustc-queue-wrapper.sh` stays cargo's `rustc-wrapper`: it runs ra-jit's wrapper as it ran rustc
+daemon: pid 79537, version 0.1.0-5faf3179-48a86a8-18e1af503dfec190, exits after 1800s idle, workers hold at most 2048 MB
+  worker: pid 79538, /Users/cno/hyper-stigmergic-morphogenesisII/crates/hsm-core, holds 2066 MB, log /private/tmp/hsm-rjgc-smoke/daemon/spares/0/log
+    /Users/cno/hyper-stigmergic-morphogenesisII: ready
+store: 8 MB, no limit (`ra-jit cache gc` collects it), /private/tmp/hsm-rjgc-smoke/store
+/Users/cno/hyper-stigmergic-morphogenesisII (test, 6bb5fc86de7a2a9c): 3 builds by the daemon, 1 by cargo
+  1 x the daemon did not start, see /private/tmp/hsm-rjgc-smoke/daemon/daemon.log: No such file or directory (os error 2)

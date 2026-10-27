@@ -1,0 +1,11 @@
+# ra-jit check and restart verification — 2026-10-27
+
+The installed `ra-jit 0.1.0-5faf3179-48a86a8-18e1af503dfec190` checker returned 101 for `check --locked --offline -p hearth-control --lib`, reporting unresolved imports in other workspace test targets. See the [earlier checker log](../ra-jit-recovery-2026-10-27/check.log). Ordinary Cargo passed the same focused check in 3m 15s with the workspace wrapper disabled, using the machine build queue and a separate target: [log](rustc-check.log). Hearth's wrapper therefore routes checks to ordinary Cargo by default; this does not fix the native checker.
+
+A real wrapper check of a small Hearth OptChat fixture passed with deliberately invalid JIT workspace-wrapper settings, demonstrating that the default route clears them: [log](wrapper-fixture-check.log). A second full Hearth wrapper check was canceled after more than 2.5 minutes copying artifacts on the external target; it did not pass and is not used as evidence of a full wrapper check.
+
+`bash scripts/ra-jit.test.sh` passed, including check routing, explicit native opt-in, and failure status. `python3 scripts/test_ra_jit_safe_stop.py -v` passed 12 tests for pack recovery, budget and store mismatches, locking, queue ownership, recovery failures and restart dispatch. In isolated copies, removing the store-match and budget protections caused their respective regression tests to fail. Shell syntax and Python compilation checks passed.
+
+An isolated real native-store probe started with 16 valid packs. During guarded shutdown, a delegating test CLI intentionally invoked native GC at a 1 MiB budget: it removed 10 packs, and the guard restored all 10 before restarting through a small fixture build. The test deliberately injected GC; it does not establish that native shutdown itself caused the earlier loss. Afterwards native `cache verify` reported 16 packs, 78 records, zero corrupt packs and zero torn bytes: [log](cache-verify.log). A separate probe confirmed that the native collector refuses to run while the guard holds the store lock.
+
+The live shared daemon was not restarted. Direct native or automatic restarts and unqueued concurrent processes bypass the Hearth guard; cache growth beyond the configured budget can still cause eviction.

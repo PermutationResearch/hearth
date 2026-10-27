@@ -1,0 +1,2189 @@
+daemon: stopped
+error[E0432]: unresolved import
+ --> crates/agent/core/tests/cancellation.rs:8:5
+  |
+8 | use futures_executor::block_on;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+  --> crates/agent/core/tests/cancellation.rs:91:20
+   |
+91 |     let mut turn = block_on(agent.prompt("wait for provider")).unwrap();
+   |                    ^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/core/tests/cancellation.rs:127:16
+    |
+127 |     let turn = block_on(agent.prompt("cancel after resume")).unwrap();
+    |                ^^^^^^^^
+
+Some errors have detailed explanations: E0425, E0432.
+For more information about an error, try `rustc --explain E0425`.
+error: could not compile `hearth-agent-core` (test "cancellation") due to 3 previous errors
+error[E0432]: unresolved import
+ --> crates/agent/provider-http/tests/adapters.rs:6:12
+  |
+6 | use axum::{http::HeaderMap, routing::post, Json, Router};
+  |            ^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+ --> crates/agent/provider-http/tests/adapters.rs:6:29
+  |
+6 | use axum::{http::HeaderMap, routing::post, Json, Router};
+  |                             ^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+ --> crates/agent/provider-http/tests/adapters.rs:6:44
+  |
+6 | use axum::{http::HeaderMap, routing::post, Json, Router};
+  |                                            ^^^^
+
+error[E0432]: unresolved import
+ --> crates/agent/provider-http/tests/adapters.rs:6:50
+  |
+6 | use axum::{http::HeaderMap, routing::post, Json, Router};
+  |                                                  ^^^^^^
+
+error: unresolved macro `tokio::test`
+  --> crates/agent/provider-http/tests/adapters.rs:68:3
+   |
+68 | #[tokio::test]
+   |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+  --> crates/agent/provider-http/tests/adapters.rs:73:9
+   |
+73 |         post(|Json(body): Json<Value>| async move {
+   |         ^^^^
+
+error[E0425]: no such value in this scope
+  --> crates/agent/provider-http/tests/adapters.rs:75:13
+   |
+75 |             Json(json!({"answer": "custom output"}))
+   |             ^^^^
+
+error: unresolved macro `tokio::test`
+  --> crates/agent/provider-http/tests/adapters.rs:95:3
+   |
+95 | #[tokio::test]
+   |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/adapters.rs:102:9
+    |
+102 |         post(move |headers: HeaderMap, Json(body): Json<Value>| {
+    |         ^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/adapters.rs:106:17
+    |
+106 |                 Json(json!({
+    |                 ^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/adapters.rs:147:3
+    |
+147 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/adapters.rs:153:9
+    |
+153 |         post(move |Json(body): Json<Value>| {
+    |         ^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/adapters.rs:157:17
+    |
+157 |                 Json(json!({"content": [{"type": "text", "text": "ok"}]}))
+    |                 ^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/adapters.rs:204:3
+    |
+204 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/adapters.rs:210:9
+    |
+210 |         post(move |Json(body): Json<Value>| {
+    |         ^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/adapters.rs:214:17
+    |
+214 |                 Json(json!({
+    |                 ^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/adapters.rs:258:3
+    |
+258 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/adapters.rs:262:9
+    |
+262 |         post(|| async {
+    |         ^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/adapters.rs:293:3
+    |
+293 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/adapters.rs:297:9
+    |
+297 |         post(|| async {
+    |         ^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/adapters.rs:329:3
+    |
+329 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/adapters.rs:336:9
+    |
+336 |         post(move |headers: HeaderMap| {
+    |         ^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/adapters.rs:340:17
+    |
+340 |                 Json(json!({"choices": [{"message": {"content": "local answer"}}]}))
+    |                 ^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/adapters.rs:366:3
+    |
+366 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/adapters.rs:370:9
+    |
+370 |         post(|| async {
+    |         ^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/adapters.rs:371:13
+    |
+371 |             Json(json!({
+    |             ^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/adapters.rs:407:3
+    |
+407 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/adapters.rs:411:9
+    |
+411 |         post(|| async {
+    |         ^^^^
+
+Some errors have detailed explanations: E0425, E0432.
+For more information about an error, try `rustc --explain E0425`.
+error: could not compile `hearth-agent-provider-http` (test "adapters") due to 28 previous errors
+error[E0432]: unresolved import
+  --> crates/agent/provider-http/tests/openai.rs:11:12
+   |
+11 |     body::{Body, Bytes},
+   |            ^^^^
+
+error[E0432]: unresolved import
+  --> crates/agent/provider-http/tests/openai.rs:11:18
+   |
+11 |     body::{Body, Bytes},
+   |                  ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/agent/provider-http/tests/openai.rs:12:12
+   |
+12 |     http::{HeaderMap, StatusCode},
+   |            ^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/agent/provider-http/tests/openai.rs:12:23
+   |
+12 |     http::{HeaderMap, StatusCode},
+   |                       ^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/agent/provider-http/tests/openai.rs:13:5
+   |
+13 |     response::IntoResponse,
+   |     ^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/agent/provider-http/tests/openai.rs:14:5
+   |
+14 |     routing::post,
+   |     ^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/agent/provider-http/tests/openai.rs:15:5
+   |
+15 |     Json, Router,
+   |     ^^^^
+
+error[E0432]: unresolved import
+  --> crates/agent/provider-http/tests/openai.rs:15:11
+   |
+15 |     Json, Router,
+   |           ^^^^^^
+
+error: unresolved macro `tokio::test`
+  --> crates/agent/provider-http/tests/openai.rs:82:3
+   |
+82 | #[tokio::test]
+   |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+  --> crates/agent/provider-http/tests/openai.rs:88:9
+   |
+88 |         post(move |headers: HeaderMap, Json(body): Json<Value>| {
+   |         ^^^^
+
+error[E0425]: no such value in this scope
+  --> crates/agent/provider-http/tests/openai.rs:92:17
+   |
+92 |                 Json(json!({
+   |                 ^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/openai.rs:116:3
+    |
+116 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:122:9
+    |
+122 |         post(move |Json(body): Json<Value>| {
+    |         ^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:126:17
+    |
+126 |                 Json(json!({
+    |                 ^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/openai.rs:200:3
+    |
+200 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:206:9
+    |
+206 |         post(move || {
+    |         ^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:210:17
+    |
+210 |                 Json(json!({"choices": [{"message": {"content": "unexpected"}}]}))
+    |                 ^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/openai.rs:227:3
+    |
+227 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:231:9
+    |
+231 |         post(|| async { Json(json!({"choices": [{"message": {"content": "accepted"}}]})) }),
+    |         ^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:231:25
+    |
+231 |         post(|| async { Json(json!({"choices": [{"message": {"content": "accepted"}}]})) }),
+    |                         ^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/openai.rs:246:3
+    |
+246 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:250:9
+    |
+250 |         post(|| async {
+    |         ^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:270:9
+    |
+270 |         post(|| async { (StatusCode::BAD_REQUEST, "bad input") }),
+    |         ^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/openai.rs:281:3
+    |
+281 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:285:9
+    |
+285 |         post(|| async {
+    |         ^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:287:13
+    |
+287 |             Json(json!({"choices": [{"message": {"content": "late"}}]}))
+    |             ^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:301:9
+    |
+301 |         post(|| async { (StatusCode::OK, "not-json") }),
+    |         ^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/openai.rs:311:3
+    |
+311 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:315:9
+    |
+315 |         post(|| async {
+    |         ^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/openai.rs:341:3
+    |
+341 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:345:9
+    |
+345 |         post(|| async {
+    |         ^^^^
+
+error: unresolved macro `async_stream::stream!`
+   --> crates/agent/provider-http/tests/openai.rs:346:24
+    |
+346 |             let body = async_stream::stream! {
+    |                        ^^^^^^^^^^^^^^^^^^^^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/openai.rs:414:3
+    |
+414 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:418:9
+    |
+418 |         post(|| async {
+    |         ^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/openai.rs:440:3
+    |
+440 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:444:9
+    |
+444 |         post(|| async {
+    |         ^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:465:9
+    |
+465 |         post(|| async {
+    |         ^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/openai.rs:479:3
+    |
+479 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:483:9
+    |
+483 |         post(|| async {
+    |         ^^^^
+
+error: unresolved macro `async_stream::stream!`
+   --> crates/agent/provider-http/tests/openai.rs:484:24
+    |
+484 |             let body = async_stream::stream! {
+    |                        ^^^^^^^^^^^^^^^^^^^^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/openai.rs:507:3
+    |
+507 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:511:9
+    |
+511 |         post(|| async {
+    |         ^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:512:13
+    |
+512 |             Json(json!({
+    |             ^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/openai.rs:537:3
+    |
+537 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/provider-http/tests/openai.rs:551:13
+    |
+551 |             post(move || {
+    |             ^^^^
+
+Some errors have detailed explanations: E0425, E0432.
+For more information about an error, try `rustc --explain E0425`.
+error: could not compile `hearth-agent-provider-http` (test "openai") due to 45 previous errors
+error[E0432]: unresolved import
+ --> crates/agent/provider-http/tests/responses_optional_tools.rs:7:12
+  |
+7 | use axum::{routing::post, Json, Router};
+  |            ^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+ --> crates/agent/provider-http/tests/responses_optional_tools.rs:7:27
+  |
+7 | use axum::{routing::post, Json, Router};
+  |                           ^^^^
+
+error[E0432]: unresolved import
+ --> crates/agent/provider-http/tests/responses_optional_tools.rs:7:33
+  |
+7 | use axum::{routing::post, Json, Router};
+  |                                 ^^^^^^
+
+error: unresolved macro `tokio::test`
+  --> crates/agent/provider-http/tests/responses_optional_tools.rs:15:3
+   |
+15 | #[tokio::test]
+   |   ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+  --> crates/agent/provider-http/tests/responses_optional_tools.rs:27:9
+   |
+27 |         post(move |Json(body): Json<Value>| {
+   |         ^^^^
+
+error[E0425]: no such value in this scope
+  --> crates/agent/provider-http/tests/responses_optional_tools.rs:31:17
+   |
+31 |                 Json(json!({"output":[{
+   |                 ^^^^
+
+Some errors have detailed explanations: E0425, E0432.
+For more information about an error, try `rustc --explain E0425`.
+error: could not compile `hearth-agent-provider-http` (test "responses_optional_tools") due to 6 previous errors
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/transport.rs:151:3
+    |
+151 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/transport.rs:179:3
+    |
+179 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/transport.rs:200:3
+    |
+200 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error: unresolved macro `tokio::test`
+   --> crates/agent/provider-http/tests/transport.rs:228:3
+    |
+228 | #[tokio::test]
+    |   ^^^^^^^^^^^
+
+error: could not compile `hearth-agent-provider-http` (test "transport") due to 4 previous errors
+error[E0432]: unresolved import
+  --> crates/agent/transport/tests/stack.rs:12:5
+   |
+12 | use hearth_agent_runtime::spawn_agent;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/agent/transport/tests/stack.rs:14:5
+   |
+14 |     tool, Tool, ToolContext, ToolExecution, ToolInput, ToolPolicyDecision, ToolProjectionFact,
+   |     ^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack.rs:154:28
+    |
+154 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+error: unresolved macro `tool`
+   --> crates/agent/transport/tests/stack.rs:236:3
+    |
+236 | #[tool(description = "Doubles an integer.")]
+    |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack.rs:360:28
+    |
+360 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack.rs:376:28
+    |
+376 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack.rs:397:28
+    |
+397 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack.rs:416:28
+    |
+416 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack.rs:465:28
+    |
+465 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack.rs:480:28
+    |
+480 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack.rs:513:31
+    |
+513 |     let (agent, mut events) = spawn_agent(executor).unwrap();
+    |                               ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack.rs:540:31
+    |
+540 |     let (agent, mut events) = spawn_agent(executor).unwrap();
+    |                               ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack.rs:576:28
+    |
+576 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack.rs:651:31
+    |
+651 |     let (agent, mut events) = spawn_agent(executor).unwrap();
+    |                               ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack.rs:839:28
+    |
+839 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack.rs:877:28
+    |
+877 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack.rs:926:9
+    |
+926 |         spawn_agent(executor(provider, RecoveryCapability::ReconcileOnly)).unwrap();
+    |         ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack.rs:960:28
+    |
+960 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+    --> crates/agent/transport/tests/stack.rs:1013:28
+     |
+1013 |     let (agent, _events) = spawn_agent(executor).unwrap();
+     |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+    --> crates/agent/transport/tests/stack.rs:1047:28
+     |
+1047 |     let (agent, _events) = spawn_agent(executor).unwrap();
+     |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+    --> crates/agent/transport/tests/stack.rs:1099:28
+     |
+1099 |     let (agent, _events) = spawn_agent(executor).unwrap();
+     |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+    --> crates/agent/transport/tests/stack.rs:1140:31
+     |
+1140 |     let (agent, mut events) = spawn_agent(executor).unwrap();
+     |                               ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+    --> crates/agent/transport/tests/stack.rs:1180:28
+     |
+1180 |     let (agent, _events) = spawn_agent(executor).unwrap();
+     |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+    --> crates/agent/transport/tests/stack.rs:1221:28
+     |
+1221 |     let (agent, _events) = spawn_agent(executor).unwrap();
+     |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+    --> crates/agent/transport/tests/stack.rs:1261:28
+     |
+1261 |     let (agent, _events) = spawn_agent(executor).unwrap();
+     |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+    --> crates/agent/transport/tests/stack.rs:1287:28
+     |
+1287 |     let (agent, _events) = spawn_agent(executor).unwrap();
+     |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+    --> crates/agent/transport/tests/stack.rs:1310:28
+     |
+1310 |     let (agent, _events) = spawn_agent(executor).unwrap();
+     |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+    --> crates/agent/transport/tests/stack.rs:1339:28
+     |
+1339 |     let (agent, _events) = spawn_agent(executor).unwrap();
+     |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+    --> crates/agent/transport/tests/stack.rs:1359:28
+     |
+1359 |     let (agent, _events) = spawn_agent(executor).unwrap();
+     |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+    --> crates/agent/transport/tests/stack.rs:1382:28
+     |
+1382 |     let (agent, _events) = spawn_agent(executor).unwrap();
+     |                            ^^^^^^^^^^^
+
+error[E0599]: no method `start_paused` on type `Builder`, but a field with a similar name exists
+    --> crates/agent/transport/tests/stack.rs:1391:5
+     |
+1391 |     assert_eq!(seen[0].2, seen[1].2);
+     |     ^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/agent/transport/tests/stack/detach.rs:16:5
+   |
+16 | use hearth_agent_runtime::spawn_agent;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack/detach.rs:167:31
+    |
+167 |     let (agent, mut events) = spawn_agent(executor).unwrap();
+    |                               ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack/detach.rs:237:28
+    |
+237 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack/detach.rs:303:28
+    |
+303 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack/detach.rs:346:28
+    |
+346 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack/detach.rs:392:28
+    |
+392 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack/detach.rs:460:28
+    |
+460 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack/detach.rs:506:28
+    |
+506 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+error[E0432]: unresolved import
+ --> crates/agent/transport/tests/stack/microcompaction.rs:8:5
+  |
+8 | use hearth_agent_runtime::spawn_agent;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+  --> crates/agent/transport/tests/stack/microcompaction.rs:71:28
+   |
+71 |     let (agent, _events) = spawn_agent(executor).unwrap();
+   |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/agent/transport/tests/stack/microcompaction.rs:122:28
+    |
+122 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+error[E0432]: unresolved import
+ --> crates/agent/transport/tests/stack/observation_projection.rs:3:5
+  |
+3 | use hearth_agent_runtime::spawn_agent;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+  --> crates/agent/transport/tests/stack/observation_projection.rs:60:28
+   |
+60 |     let (agent, _events) = spawn_agent(executor).unwrap();
+   |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+  --> crates/agent/transport/tests/stack/observation_projection.rs:98:28
+   |
+98 |     let (agent, _events) = spawn_agent(executor).unwrap();
+   |                            ^^^^^^^^^^^
+
+Some errors have detailed explanations: E0425, E0432, E0599.
+For more information about an error, try `rustc --explain E0425`.
+error: could not compile `hearth-agent-transport` (test "stack") due to 45 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/ahp.rs:17:5
+   |
+17 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/ahp.rs:20:5
+   |
+20 | use tokio_tungstenite::WebSocketStream;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/ahp.rs:21:5
+   |
+21 | use tokio_tungstenite::tungstenite::Message;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/ahp.rs:22:5
+   |
+22 | use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method `into_client_request` on type `String`
+  --> crates/hearth-control/tests/ahp.rs:48:10
+   |
+48 |         .into_client_request()
+   |          ^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/common/harness.rs:18:5
+   |
+18 | use http_body_util::BodyExt;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/common/harness.rs:20:5
+   |
+20 | use tower::ServiceExt;
+   |     ^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method `oneshot` on type `Router<()>`
+   --> crates/hearth-control/tests/common/harness.rs:264:40
+    |
+264 |         let resp = self.router.clone().oneshot(req).await.unwrap();
+    |                                        ^^^^^^^
+
+error[E0599]: no method `oneshot` on type `Router<()>`
+   --> crates/hearth-control/tests/common/harness.rs:296:40
+    |
+296 |         let resp = self.router.clone().oneshot(req).await.unwrap();
+    |                                        ^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/common/mod.rs:26:25
+   |
+26 | use hearth_host::host::{Host, HostConfig, RootfsSource};
+   |                         ^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/common/mod.rs:26:31
+   |
+26 | use hearth_host::host::{Host, HostConfig, RootfsSource};
+   |                               ^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/common/mod.rs:26:43
+   |
+26 | use hearth_host::host::{Host, HostConfig, RootfsSource};
+   |                                           ^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/common/mod.rs:27:5
+   |
+27 | use hearth_host::sys::FakeSys;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method `iter` on type `!`
+   --> crates/hearth-control/tests/common/mod.rs:384:18
+    |
+384 |                 .iter()
+    |                  ^^^^
+
+error[E0599]: no method `contains` on type `str`
+   --> crates/hearth-control/tests/common/mod.rs:400:55
+    |
+400 |             if let Some(name) = made.filter(|_| reply.contains(r#""ok":true"#)) {
+    |                                                       ^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/common/agent.rs:15:24
+   |
+15 | use hearth_testmodel::{Reply, ScriptedModel};
+   |                        ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/common/agent.rs:15:31
+   |
+15 | use hearth_testmodel::{Reply, ScriptedModel};
+   |                               ^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/fixtures/fleet_driver_support.rs:24:5
+   |
+24 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+Some errors have detailed explanations: E0432, E0599.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "ahp") due to 18 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/approval_rules.rs:13:5
+   |
+13 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "approval_rules") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/billing.rs:10:5
+   |
+10 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "billing") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/changes.rs:14:5
+   |
+14 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "changes") due to 1 previous error
+error[E0432]: unresolved import
+ --> crates/hearth-control/tests/configuration_reload.rs:7:5
+  |
+7 | use hearth_testmodel::Reply;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "configuration_reload") due to 1 previous error
+error[E0432]: unresolved import
+ --> crates/hearth-control/tests/console_telemetry.rs:8:5
+  |
+8 | use hearth_testmodel::Reply;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+ --> crates/hearth-control/tests/console_telemetry.rs:9:5
+  |
+9 | use http_body_util::BodyExt;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/console_telemetry.rs:12:5
+   |
+12 | use tower::ServiceExt;
+   |     ^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method `oneshot` on type `Router<()>`
+   --> crates/hearth-control/tests/console_telemetry.rs:303:18
+    |
+303 |                 .oneshot(
+    |                  ^^^^^^^
+
+Some errors have detailed explanations: E0432, E0599.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "console_telemetry") due to 4 previous errors
+error[E0432]: unresolved import
+ --> crates/hearth-control/tests/durable.rs:8:5
+  |
+8 | use hearth_testmodel::Reply;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "durable") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/edit_records.rs:12:5
+   |
+12 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "edit_records") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/eval_cases.rs:23:24
+   |
+23 | use hearth_testmodel::{Reply, ScriptedModel};
+   |                        ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/eval_cases.rs:23:31
+   |
+23 | use hearth_testmodel::{Reply, ScriptedModel};
+   |                               ^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "eval_cases") due to 2 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/eval_real_model.rs:23:24
+   |
+23 | use hearth_testmodel::{Reply, ScriptedModel};
+   |                        ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/eval_real_model.rs:23:31
+   |
+23 | use hearth_testmodel::{Reply, ScriptedModel};
+   |                               ^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "eval_real_model") due to 2 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/eval_runs.rs:21:24
+   |
+21 | use hearth_testmodel::{Reply, ScriptedModel};
+   |                        ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/eval_runs.rs:21:31
+   |
+21 | use hearth_testmodel::{Reply, ScriptedModel};
+   |                               ^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "eval_runs") due to 2 previous errors
+error[E0308]: expected Option<i64>, found i64
+   --> crates/hearth-control/tests/fleet_failures.rs:356:16
+    |
+356 |     p.task = a.task;
+    |                ^^^^
+
+For more information about this error, try `rustc --explain E0308`.
+error: could not compile `hearth-control` (test "fleet_failures") due to 1 previous error
+error[E0432]: unresolved import
+ --> crates/hearth-control/tests/fleet_http.rs:4:5
+  |
+4 | use hearth_testmodel::Reply;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "fleet_http") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/fleet_tools.rs:11:24
+   |
+11 | use hearth_testmodel::{Reply, ScriptedModel};
+   |                        ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/fleet_tools.rs:11:31
+   |
+11 | use hearth_testmodel::{Reply, ScriptedModel};
+   |                               ^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "fleet_tools") due to 2 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/groups.rs:11:24
+   |
+11 | use hearth_testmodel::{Reply, Usage};
+   |                        ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/groups.rs:11:31
+   |
+11 | use hearth_testmodel::{Reply, Usage};
+   |                               ^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "groups") due to 2 previous errors
+error[E0432]: unresolved import
+ --> crates/hearth-control/tests/home_fleet_executor.rs:6:5
+  |
+6 | use hearth_testmodel::Reply;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "home_fleet_executor") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/integrity.rs:12:5
+   |
+12 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "integrity") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/journal_redaction.rs:15:5
+   |
+15 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "journal_redaction") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/loops.rs:11:24
+   |
+11 | use hearth_testmodel::{Reply, Usage};
+   |                        ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/loops.rs:11:31
+   |
+11 | use hearth_testmodel::{Reply, Usage};
+   |                               ^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "loops") due to 2 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/model_call_rules.rs:11:24
+   |
+11 | use hearth_testmodel::{Reply, Usage};
+   |                        ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/model_call_rules.rs:11:31
+   |
+11 | use hearth_testmodel::{Reply, Usage};
+   |                               ^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "model_call_rules") due to 2 previous errors
+error[E0583]: unresolved module, can't find module file: ../../hearth-guest-session/tests/receipt_support/mod.rs
+ --> crates/hearth-control/tests/native_gateway_receipts.rs:6:1
+  |
+6 | #[path = "../../hearth-guest-session/tests/receipt_support/mod.rs"]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0583`.
+error: could not compile `hearth-control` (test "native_gateway_receipts") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/native_permission_routes.rs:10:5
+   |
+10 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "native_permission_routes") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/note_proposals.rs:20:5
+   |
+20 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "note_proposals") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/notes.rs:20:5
+   |
+20 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "notes") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/notes_gate.rs:19:24
+   |
+19 | use hearth_testmodel::{Reply, ScriptedModel};
+   |                        ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/notes_gate.rs:19:31
+   |
+19 | use hearth_testmodel::{Reply, ScriptedModel};
+   |                               ^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "notes_gate") due to 2 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/operations_probes.rs:10:5
+   |
+10 | use http_body_util::BodyExt;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/operations_probes.rs:12:5
+   |
+12 | use tower::ServiceExt;
+   |     ^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method `oneshot` on type `Router<()>`
+  --> crates/hearth-control/tests/operations_probes.rs:22:14
+   |
+22 |             .oneshot(request.body(Body::empty()).unwrap())
+   |              ^^^^^^^
+
+Some errors have detailed explanations: E0432, E0599.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "operations_probes") due to 3 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/optchat_durability.rs:13:24
+   |
+13 | use hearth_testmodel::{Reply, ScriptedModel};
+   |                        ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/optchat_durability.rs:13:31
+   |
+13 | use hearth_testmodel::{Reply, ScriptedModel};
+   |                               ^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "optchat_durability") due to 2 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/optchat_journal.rs:23:24
+   |
+23 | use hearth_testmodel::{Reply, ScriptedModel, Usage};
+   |                        ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/optchat_journal.rs:23:31
+   |
+23 | use hearth_testmodel::{Reply, ScriptedModel, Usage};
+   |                               ^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/optchat_journal.rs:23:46
+   |
+23 | use hearth_testmodel::{Reply, ScriptedModel, Usage};
+   |                                              ^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "optchat_journal") due to 3 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/otel_traces.rs:15:24
+   |
+15 | use hearth_testmodel::{Reply, Usage};
+   |                        ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/otel_traces.rs:15:31
+   |
+15 | use hearth_testmodel::{Reply, Usage};
+   |                               ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/otel_traces.rs:17:32
+   |
+17 | use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider, SpanData};
+   |                                ^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "otel_traces") due to 3 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/p0_access.rs:10:5
+   |
+10 | use http_body_util::BodyExt;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/p0_access.rs:13:38
+   |
+13 | use tokio_tungstenite::tungstenite::{Message, client::IntoClientRequest};
+   |                                      ^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/p0_access.rs:13:47
+   |
+13 | use tokio_tungstenite::tungstenite::{Message, client::IntoClientRequest};
+   |                                               ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/p0_access.rs:14:5
+   |
+14 | use tower::ServiceExt;
+   |     ^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method `oneshot` on type `Router<()>`
+  --> crates/hearth-control/tests/p0_access.rs:51:39
+   |
+51 |     let response = w.h.router.clone().oneshot(request).await.unwrap();
+   |                                       ^^^^^^^
+
+error[E0599]: no method `into_client_request` on type `String`
+  --> crates/hearth-control/tests/p0_access.rs:75:10
+   |
+75 |         .into_client_request()
+   |          ^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method `oneshot` on type `Router<()>`
+   --> crates/hearth-control/tests/p0_access.rs:126:39
+    |
+126 |     let response = w.h.router.clone().oneshot(request).await.unwrap();
+    |                                       ^^^^^^^
+
+error[E0599]: no method `into_client_request` on type `String`
+   --> crates/hearth-control/tests/p0_access.rs:179:10
+    |
+179 |         .into_client_request()
+    |          ^^^^^^^^^^^^^^^^^^^
+
+Some errors have detailed explanations: E0432, E0599.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "p0_access") due to 8 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/p0_tunnel_revoke.rs:28:5
+   |
+28 | use tokio_tungstenite::WebSocketStream;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/p0_tunnel_revoke.rs:29:5
+   |
+29 | use tokio_tungstenite::tungstenite::Message;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/p0_tunnel_revoke.rs:30:5
+   |
+30 | use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method `into_client_request` on type `String`
+   --> crates/hearth-control/tests/p0_tunnel_revoke.rs:166:10
+    |
+166 |         .into_client_request()
+    |          ^^^^^^^^^^^^^^^^^^^
+
+Some errors have detailed explanations: E0432, E0599.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "p0_tunnel_revoke") due to 4 previous errors
+error[E0432]: unresolved import
+   --> crates/hearth-control/tests/project_specs.rs:261:9
+    |
+261 |     use hearth_testmodel::Reply;
+    |         ^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+   --> crates/hearth-control/tests/project_specs.rs:285:9
+    |
+285 |     use hearth_testmodel::Reply;
+    |         ^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+   --> crates/hearth-control/tests/project_specs.rs:336:9
+    |
+336 |     use hearth_testmodel::Reply;
+    |         ^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+   --> crates/hearth-control/tests/project_specs.rs:408:9
+    |
+408 |     use hearth_testmodel::Reply;
+    |         ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "project_specs") due to 4 previous errors
+error[E0432]: unresolved import
+ --> crates/hearth-control/tests/prompt_cache.rs:7:24
+  |
+7 | use hearth_testmodel::{Reply, ScriptedModel, Usage};
+  |                        ^^^^^
+
+error[E0432]: unresolved import
+ --> crates/hearth-control/tests/prompt_cache.rs:7:31
+  |
+7 | use hearth_testmodel::{Reply, ScriptedModel, Usage};
+  |                               ^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+ --> crates/hearth-control/tests/prompt_cache.rs:7:46
+  |
+7 | use hearth_testmodel::{Reply, ScriptedModel, Usage};
+  |                                              ^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "prompt_cache") due to 3 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/properties.rs:15:5
+   |
+15 | use proptest::prelude::*;
+   |     ^^^^^^^^^^^^^^^^^^^^
+
+error: unresolved macro `proptest!`
+  --> crates/hearth-control/tests/properties.rs:47:1
+   |
+47 | proptest! {
+   | ^^^^^^^^
+
+error: unresolved macro `prop_oneof!`
+  --> crates/hearth-control/tests/properties.rs:62:16
+   |
+62 |     let leaf = prop_oneof![
+   |                ^^^^^^^^^^^^
+
+error: unresolved macro `prop_oneof!`
+  --> crates/hearth-control/tests/properties.rs:69:9
+   |
+69 |         prop_oneof![
+   |         ^^^^^^^^^^
+
+error: unresolved macro `proptest!`
+   --> crates/hearth-control/tests/properties.rs:127:1
+    |
+127 | proptest! {
+    | ^^^^^^^^
+
+error: unresolved macro `proptest!`
+   --> crates/hearth-control/tests/properties.rs:137:1
+    |
+137 | proptest! {
+    | ^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "properties") due to 6 previous errors
+error[E0432]: unresolved import
+ --> crates/hearth-control/tests/provider_schedules.rs:6:5
+  |
+6 | use hearth_testmodel::Reply;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "provider_schedules") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/provider_state.rs:12:5
+   |
+12 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "provider_state") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/provider_stops.rs:12:24
+   |
+12 | use hearth_testmodel::{Reply, Usage};
+   |                        ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/provider_stops.rs:12:31
+   |
+12 | use hearth_testmodel::{Reply, Usage};
+   |                               ^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "provider_stops") due to 2 previous errors
+error[E0432]: unresolved import
+   --> crates/hearth-control/tests/purchase_broker.rs:458:9
+    |
+458 |     use tower::ServiceExt;
+    |         ^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method `oneshot` on type `Router<()>`
+   --> crates/hearth-control/tests/purchase_broker.rs:473:49
+    |
+473 |     let task = tokio::spawn(async move { router.oneshot(request).await });
+    |                                                 ^^^^^^^
+
+error[E0432]: unresolved import
+   --> crates/hearth-control/tests/purchase_broker.rs:600:9
+    |
+600 |     use tower::ServiceExt;
+    |         ^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method `oneshot` on type `Router<()>`
+   --> crates/hearth-control/tests/purchase_broker.rs:624:49
+    |
+624 |     let task = tokio::spawn(async move { router.oneshot(request).await });
+    |                                                 ^^^^^^^
+
+error[E0432]: unresolved import
+   --> crates/hearth-control/tests/purchase_broker.rs:696:9
+    |
+696 |     use tower::ServiceExt;
+    |         ^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method `oneshot` on type `Router<()>`
+   --> crates/hearth-control/tests/purchase_broker.rs:712:49
+    |
+712 |     let task = tokio::spawn(async move { router.oneshot(request).await });
+    |                                                 ^^^^^^^
+
+Some errors have detailed explanations: E0432, E0599.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "purchase_broker") due to 6 previous errors
+error[E0432]: unresolved import
+ --> crates/hearth-control/tests/questions.rs:7:5
+  |
+7 | use hearth_testmodel::Reply;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "questions") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/redaction_runs.rs:22:5
+   |
+22 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "redaction_runs") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/redaction_scan.rs:26:5
+   |
+26 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "redaction_scan") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/renders.rs:12:5
+   |
+12 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "renders") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/routines.rs:13:5
+   |
+13 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "routines") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/skills.rs:19:24
+   |
+19 | use hearth_testmodel::{Reply, ScriptedModel};
+   |                        ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/skills.rs:19:31
+   |
+19 | use hearth_testmodel::{Reply, ScriptedModel};
+   |                               ^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "skills") due to 2 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/subagents.rs:12:5
+   |
+12 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "subagents") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/tasks.rs:11:5
+   |
+11 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "tasks") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/teammate_dispatch.rs:11:5
+   |
+11 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "teammate_dispatch") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/teammates.rs:11:5
+   |
+11 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "teammates") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/terminal.rs:12:5
+   |
+12 | use tokio_tungstenite::tungstenite::Message;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/terminal.rs:13:5
+   |
+13 | use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/terminal.rs:14:25
+   |
+14 | use tokio_tungstenite::{WebSocketStream, client_async};
+   |                         ^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/terminal.rs:14:42
+   |
+14 | use tokio_tungstenite::{WebSocketStream, client_async};
+   |                                          ^^^^^^^^^^^^
+
+error[E0599]: no method `into_client_request` on type `String`
+  --> crates/hearth-control/tests/terminal.rs:34:10
+   |
+34 |         .into_client_request()
+   |          ^^^^^^^^^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+  --> crates/hearth-control/tests/terminal.rs:40:11
+   |
+40 |     match client_async(request, stream).await {
+   |           ^^^^^^^^^^^^
+
+Some errors have detailed explanations: E0425, E0432, E0599.
+For more information about an error, try `rustc --explain E0425`.
+error: could not compile `hearth-control` (test "terminal") due to 6 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/thread_code_tools.rs:12:5
+   |
+12 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "thread_code_tools") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/thread_fleet.rs:13:5
+   |
+13 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "thread_fleet") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/thread_properties.rs:28:24
+   |
+28 | use hearth_testmodel::{Reply, ScriptedModel, Usage};
+   |                        ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/thread_properties.rs:28:31
+   |
+28 | use hearth_testmodel::{Reply, ScriptedModel, Usage};
+   |                               ^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/thread_properties.rs:28:46
+   |
+28 | use hearth_testmodel::{Reply, ScriptedModel, Usage};
+   |                                              ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/thread_properties.rs:29:5
+   |
+29 | use proptest::prelude::*;
+   |     ^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/thread_properties.rs:30:5
+   |
+30 | use proptest::sample::Index;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/thread_properties.rs:31:5
+   |
+31 | use proptest::test_runner::TestCaseError;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: unresolved macro `prop_oneof!`
+   --> crates/hearth-control/tests/thread_properties.rs:152:15
+    |
+152 |     let end = prop_oneof![
+    |               ^^^^^^^^^^^^
+
+error: unresolved macro `prop_oneof!`
+   --> crates/hearth-control/tests/thread_properties.rs:164:5
+    |
+164 |     prop_oneof![
+    |     ^^^^^^^^^^
+
+error: unresolved macro `prop_assert!`
+   --> crates/hearth-control/tests/thread_properties.rs:258:5
+    |
+258 |     prop_assert!(
+    |     ^^^^^^^^^^^
+
+error: unresolved macro `prop_assert_eq!`
+   --> crates/hearth-control/tests/thread_properties.rs:286:5
+    |
+286 |     prop_assert_eq!(log, want.to_vec(), "thread {}", id);
+    |     ^^^^^^^^^^^^^^
+
+error: unresolved macro `prop_assert_eq!`
+   --> crates/hearth-control/tests/thread_properties.rs:301:13
+    |
+301 |             prop_assert_eq!(state, "waiting_approval", "turn {}", p.n);
+    |             ^^^^^^^^^^^^^^
+
+error: unresolved macro `prop_assert_eq!`
+   --> crates/hearth-control/tests/thread_properties.rs:307:13
+    |
+307 |             prop_assert_eq!(status, StatusCode::ACCEPTED, "turn {}", p.n);
+    |             ^^^^^^^^^^^^^^
+
+error: unresolved macro `prop_assert_eq!`
+   --> crates/hearth-control/tests/thread_properties.rs:317:13
+    |
+317 |             prop_assert_eq!(server(w, model).requests().len(), calls, "turn {}", p.n);
+    |             ^^^^^^^^^^^^^^
+
+error: unresolved macro `prop_assert_eq!`
+   --> crates/hearth-control/tests/thread_properties.rs:318:13
+    |
+318 |             prop_assert_eq!(cancel(w, id).await, StatusCode::ACCEPTED, "turn {}", p.n);
+    |             ^^^^^^^^^^^^^^
+
+error: unresolved macro `prop_assert_eq!`
+   --> crates/hearth-control/tests/thread_properties.rs:323:5
+    |
+323 |     prop_assert_eq!(&thread["state"], "idle", "turn {}: {}", p.n, thread);
+    |     ^^^^^^^^^^^^^^
+
+error: unresolved macro `prop_assert_eq!`
+   --> crates/hearth-control/tests/thread_properties.rs:330:5
+    |
+330 |     prop_assert_eq!(ended.as_deref(), Some(want), "turn {}", p.n);
+    |     ^^^^^^^^^^^^^^
+
+error: unresolved macro `prop_assert_eq!`
+   --> crates/hearth-control/tests/thread_properties.rs:391:17
+    |
+391 |                 prop_assert_eq!(status, StatusCode::ACCEPTED, "turn {}: {}", p.n, body);
+    |                 ^^^^^^^^^^^^^^
+
+error: unresolved macro `prop_assert_eq!`
+   --> crates/hearth-control/tests/thread_properties.rs:395:17
+    |
+395 |                 prop_assert_eq!(status, StatusCode::CREATED, "turn {}: {}", p.n, body);
+    |                 ^^^^^^^^^^^^^^
+
+error: unresolved macro `prop_assert_eq!`
+   --> crates/hearth-control/tests/thread_properties.rs:407:5
+    |
+407 |     prop_assert_eq!(
+    |     ^^^^^^^^^^^^^^
+
+error: unresolved macro `proptest!`
+   --> crates/hearth-control/tests/thread_properties.rs:415:1
+    |
+415 | proptest! {
+    | ^^^^^^^^
+
+error: unresolved macro `prop_oneof!`
+   --> crates/hearth-control/tests/thread_properties.rs:453:5
+    |
+453 |     prop_oneof![
+    |     ^^^^^^^^^^
+
+error: unresolved macro `prop_assert_eq!`
+   --> crates/hearth-control/tests/thread_properties.rs:590:9
+    |
+590 |         prop_assert_eq!(used, spent, "thread {}'s tokens_used", a);
+    |         ^^^^^^^^^^^^^^
+
+error: unresolved macro `prop_assert!`
+   --> crates/hearth-control/tests/thread_properties.rs:609:9
+    |
+609 |         prop_assert!(
+    |         ^^^^^^^^^^^
+
+error[E0559]: no field `budget` on type `&mut Account`
+   --> crates/hearth-control/tests/thread_properties.rs:689:37
+    |
+689 |                 let raised = thread.budget.unwrap_or(thread.used) + by;
+    |                                     ^^^^^^
+
+error[E0559]: no field `used` on type `&mut Account`
+   --> crates/hearth-control/tests/thread_properties.rs:689:61
+    |
+689 |                 let raised = thread.budget.unwrap_or(thread.used) + by;
+    |                                                             ^^^^
+
+error[E0559]: no field `budget` on type `&mut Account`
+   --> crates/hearth-control/tests/thread_properties.rs:690:24
+    |
+690 |                 thread.budget = Some(raised);
+    |                        ^^^^^^
+
+error[E0559]: no field `waiting` on type `&mut Account`
+   --> crates/hearth-control/tests/thread_properties.rs:691:24
+    |
+691 |                 thread.waiting = false;
+    |                        ^^^^^^^
+
+error: unresolved macro `prop_assert_eq!`
+   --> crates/hearth-control/tests/thread_properties.rs:739:9
+    |
+739 |         prop_assert_eq!(status, step.want, "step {}: {}", step.n, body);
+    |         ^^^^^^^^^^^^^^
+
+error: unresolved macro `prop_assert_eq!`
+   --> crates/hearth-control/tests/thread_properties.rs:773:9
+    |
+773 |         prop_assert_eq!(
+    |         ^^^^^^^^^^^^^^
+
+error: unresolved macro `prop_assert_eq!`
+   --> crates/hearth-control/tests/thread_properties.rs:789:13
+    |
+789 |             prop_assert_eq!(up, want.up, "step {}: thread {}'s predecessor", step.n, at);
+    |             ^^^^^^^^^^^^^^
+
+error: unresolved macro `prop_assert_eq!`
+   --> crates/hearth-control/tests/thread_properties.rs:795:13
+    |
+795 |             prop_assert_eq!(
+    |             ^^^^^^^^^^^^^^
+
+error: unresolved macro `prop_assert_eq!`
+   --> crates/hearth-control/tests/thread_properties.rs:803:13
+    |
+803 |             prop_assert_eq!(
+    |             ^^^^^^^^^^^^^^
+
+error: unresolved macro `prop_assert!`
+   --> crates/hearth-control/tests/thread_properties.rs:823:17
+    |
+823 |                 prop_assert!(estimate > MOST_INPUT, "an estimate of {} tokens", estimate);
+    |                 ^^^^^^^^^^^
+
+error: unresolved macro `prop_assert_eq!`
+   --> crates/hearth-control/tests/thread_properties.rs:827:5
+    |
+827 |     prop_assert_eq!(
+    |     ^^^^^^^^^^^^^^
+
+error: unresolved macro `proptest!`
+   --> crates/hearth-control/tests/thread_properties.rs:835:1
+    |
+835 | proptest! {
+    | ^^^^^^^^
+
+Some errors have detailed explanations: E0432, E0559.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "thread_properties") due to 35 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/thread_relay.rs:12:5
+   |
+12 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "thread_relay") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/thread_search.rs:15:5
+   |
+15 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "thread_search") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/thread_successors.rs:13:24
+   |
+13 | use hearth_testmodel::{Recorded, Reply, Usage};
+   |                        ^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/thread_successors.rs:13:34
+   |
+13 | use hearth_testmodel::{Recorded, Reply, Usage};
+   |                                  ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/thread_successors.rs:13:41
+   |
+13 | use hearth_testmodel::{Recorded, Reply, Usage};
+   |                                         ^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "thread_successors") due to 3 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/thread_tools.rs:22:5
+   |
+22 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "thread_tools") due to 1 previous error
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/threads.rs:15:24
+   |
+15 | use hearth_testmodel::{Reply, ScriptedModel, Usage};
+   |                        ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/threads.rs:15:31
+   |
+15 | use hearth_testmodel::{Reply, ScriptedModel, Usage};
+   |                               ^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/threads.rs:15:46
+   |
+15 | use hearth_testmodel::{Reply, ScriptedModel, Usage};
+   |                                              ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/threads.rs:16:5
+   |
+16 | use http_body_util::BodyExt;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/threads.rs:18:5
+   |
+18 | use tower::ServiceExt;
+   |     ^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method `oneshot` on type `Router<()>`
+   --> crates/hearth-control/tests/threads.rs:202:31
+    |
+202 |         let response = router.oneshot(request).await.unwrap();
+    |                               ^^^^^^^
+
+error[E0599]: no method `frame` on type `Body`
+   --> crates/hearth-control/tests/threads.rs:232:74
+    |
+232 |             let frame = tokio::time::timeout_at(self.deadline, self.body.frame())
+    |                                                                          ^^^^^
+
+Some errors have detailed explanations: E0432, E0599.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "threads") due to 7 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/truncated_replies.rs:10:5
+   |
+10 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "truncated_replies") due to 1 previous error
+error[E0432]: unresolved import
+ --> crates/hearth-control/tests/usage_accounting.rs:9:24
+  |
+9 | use hearth_testmodel::{Reply, ScriptedModel, Usage};
+  |                        ^^^^^
+
+error[E0432]: unresolved import
+ --> crates/hearth-control/tests/usage_accounting.rs:9:31
+  |
+9 | use hearth_testmodel::{Reply, ScriptedModel, Usage};
+  |                               ^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+ --> crates/hearth-control/tests/usage_accounting.rs:9:46
+  |
+9 | use hearth_testmodel::{Reply, ScriptedModel, Usage};
+  |                                              ^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "usage_accounting") due to 3 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-control/tests/worktree_removal.rs:15:5
+   |
+15 | use hearth_testmodel::Reply;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-control` (test "worktree_removal") due to 1 previous error
+error[E0432]: unresolved import
+ --> crates/hearth-optchat/tests/conformance.rs:7:12
+  |
+7 | use sha2::{Digest, Sha256};
+  |            ^^^^^^
+
+error[E0432]: unresolved import
+ --> crates/hearth-optchat/tests/conformance.rs:7:20
+  |
+7 | use sha2::{Digest, Sha256};
+  |                    ^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-optchat` (test "conformance") due to 2 previous errors
+error[E0432]: unresolved import
+ --> crates/hearth-optchat/tests/state_properties.rs:7:5
+  |
+7 | use proptest::prelude::*;
+  |     ^^^^^^^^^^^^^^^^^^^^
+
+error: unresolved macro `proptest!`
+ --> crates/hearth-optchat/tests/state_properties.rs:9:1
+  |
+9 | proptest! {
+  | ^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-optchat` (test "state_properties") due to 2 previous errors
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/agent_loop.rs:11:5
+   |
+11 |     AnthropicConfig, AnthropicModel, OpenAiCompatibleConfig, OpenAiCompatibleModel,
+   |     ^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/agent_loop.rs:11:22
+   |
+11 |     AnthropicConfig, AnthropicModel, OpenAiCompatibleConfig, OpenAiCompatibleModel,
+   |                      ^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/agent_loop.rs:11:38
+   |
+11 |     AnthropicConfig, AnthropicModel, OpenAiCompatibleConfig, OpenAiCompatibleModel,
+   |                                      ^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/agent_loop.rs:11:62
+   |
+11 |     AnthropicConfig, AnthropicModel, OpenAiCompatibleConfig, OpenAiCompatibleModel,
+   |                                                              ^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/agent_loop.rs:13:5
+   |
+13 | use hearth_agent_runtime::spawn_agent;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/agent_loop.rs:14:26
+   |
+14 | use hearth_agent_tools::{ToolExecution, Tools, tool};
+   |                          ^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/agent_loop.rs:14:41
+   |
+14 | use hearth_agent_tools::{ToolExecution, Tools, tool};
+   |                                         ^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/agent_loop.rs:14:48
+   |
+14 | use hearth_agent_tools::{ToolExecution, Tools, tool};
+   |                                                ^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/agent_loop.rs:16:5
+   |
+16 |     DurableTurnCursor, ProviderToolCall, ProviderTurnExecutor, RecoveryCapability, ToolAdmission,
+   |     ^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/agent_loop.rs:16:24
+   |
+16 |     DurableTurnCursor, ProviderToolCall, ProviderTurnExecutor, RecoveryCapability, ToolAdmission,
+   |                        ^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/agent_loop.rs:16:42
+   |
+16 |     DurableTurnCursor, ProviderToolCall, ProviderTurnExecutor, RecoveryCapability, ToolAdmission,
+   |                                          ^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/agent_loop.rs:16:64
+   |
+16 |     DurableTurnCursor, ProviderToolCall, ProviderTurnExecutor, RecoveryCapability, ToolAdmission,
+   |                                                                ^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/agent_loop.rs:16:84
+   |
+16 |     DurableTurnCursor, ProviderToolCall, ProviderTurnExecutor, RecoveryCapability, ToolAdmission,
+   |                                                                                    ^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/agent_loop.rs:17:5
+   |
+17 |     ToolExecutionJournal, TraceContext,
+   |     ^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/agent_loop.rs:17:27
+   |
+17 |     ToolExecutionJournal, TraceContext,
+   |                           ^^^^^^^^^^^^
+
+error: unresolved macro `tool`
+  --> crates/hearth-testmodel/tests/agent_loop.rs:22:3
+   |
+22 | #[tool(description = "Doubles an integer.")]
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: unresolved macro `async_trait::async_trait`
+  --> crates/hearth-testmodel/tests/agent_loop.rs:36:3
+   |
+36 | #[async_trait::async_trait]
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/hearth-testmodel/tests/agent_loop.rs:107:28
+    |
+107 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+error[E0425]: no such value in this scope
+   --> crates/hearth-testmodel/tests/agent_loop.rs:156:28
+    |
+156 |     let (agent, _events) = spawn_agent(executor).unwrap();
+    |                            ^^^^^^^^^^^
+
+Some errors have detailed explanations: E0425, E0432.
+For more information about an error, try `rustc --explain E0425`.
+error: could not compile `hearth-testmodel` (test "agent_loop") due to 19 previous errors
+error[E0432]: unresolved import
+ --> crates/hearth-testmodel/tests/wire.rs:7:5
+  |
+7 | use hearth_agent_core::EventSink;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+ --> crates/hearth-testmodel/tests/wire.rs:9:5
+  |
+9 |     AnthropicConfig, AnthropicModel, OpenAiCompatibleConfig, OpenAiCompatibleModel,
+  |     ^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+ --> crates/hearth-testmodel/tests/wire.rs:9:22
+  |
+9 |     AnthropicConfig, AnthropicModel, OpenAiCompatibleConfig, OpenAiCompatibleModel,
+  |                      ^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+ --> crates/hearth-testmodel/tests/wire.rs:9:38
+  |
+9 |     AnthropicConfig, AnthropicModel, OpenAiCompatibleConfig, OpenAiCompatibleModel,
+  |                                      ^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+ --> crates/hearth-testmodel/tests/wire.rs:9:62
+  |
+9 |     AnthropicConfig, AnthropicModel, OpenAiCompatibleConfig, OpenAiCompatibleModel,
+  |                                                              ^^^^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/wire.rs:12:5
+   |
+12 |     ChatMessage, ChatResponse, ChatRole, ProviderAttempt, RecoveryCapability, ToolChoice,
+   |     ^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/wire.rs:12:18
+   |
+12 |     ChatMessage, ChatResponse, ChatRole, ProviderAttempt, RecoveryCapability, ToolChoice,
+   |                  ^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/wire.rs:12:32
+   |
+12 |     ChatMessage, ChatResponse, ChatRole, ProviderAttempt, RecoveryCapability, ToolChoice,
+   |                                ^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/wire.rs:12:42
+   |
+12 |     ChatMessage, ChatResponse, ChatRole, ProviderAttempt, RecoveryCapability, ToolChoice,
+   |                                          ^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/wire.rs:12:59
+   |
+12 |     ChatMessage, ChatResponse, ChatRole, ProviderAttempt, RecoveryCapability, ToolChoice,
+   |                                                           ^^^^^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/wire.rs:12:79
+   |
+12 |     ChatMessage, ChatResponse, ChatRole, ProviderAttempt, RecoveryCapability, ToolChoice,
+   |                                                                               ^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/wire.rs:13:5
+   |
+13 |     TraceContext, TransportError, tower::Service,
+   |     ^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/wire.rs:13:19
+   |
+13 |     TraceContext, TransportError, tower::Service,
+   |                   ^^^^^^^^^^^^^^
+
+error[E0432]: unresolved import
+  --> crates/hearth-testmodel/tests/wire.rs:13:35
+   |
+13 |     TraceContext, TransportError, tower::Service,
+   |                                   ^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `hearth-testmodel` (test "wire") due to 14 previous errors

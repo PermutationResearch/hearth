@@ -1,0 +1,9 @@
+over-budget store collection passed
+warm under-budget store is left alone; temporary garbage triggers collection
+dry run and explicit collection passed
+disabled cache passed
+failures are reported without wiping the store
+uninitialized store is left alone
+Hearth Cargo routing and collection after store growth passed
+warm under-budget stores, GC failures, Cargo failures and opt-out passed
+help and unsupported command handling passed
