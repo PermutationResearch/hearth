@@ -18,3 +18,10 @@ environment take precedence over the skill's generic commands.
 
 Preserve unrelated shared-checkout edits. Do not run deployment, installation or
 shared-VM sync commands merely to perform a code review.
+
+## Source integration
+
+Read `docs/operations/source-integration.md` when combining work from multiple
+chats, cleaning worktrees, or selecting source for a build/deployment. Keep
+unfinished experiments separate from the integrated primary checkout; verify
+and commit completed source rather than leaving it solely in a shared old tree.

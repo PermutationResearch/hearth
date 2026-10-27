@@ -1,0 +1,172 @@
+{
+  "status": "consolidated_source_verified",
+  "date": "2026-10-26",
+  "source_commit": "9ebcfb57498f3d3811a735dc25650eac0168ef17",
+  "qualified_base_commit": "2ca37774e45cde15b0c0c1d5306ffa733babdd92",
+  "primary_checkout": "/Users/cno/hearth",
+  "integrated_branch": "slice-2/control-plane",
+  "imported_completed_commits": [
+    "60963071233d73806b110a29f049ba48b48e5f73",
+    "540c70332a504682d7ed153c06ea3faaa1ca317c"
+  ],
+  "checks": {
+    "linux_configuration_reload": 6,
+    "linux_skills": 8,
+    "linux_thread_fleet": 5,
+    "linux_thread_successors": 6,
+    "linux_configuration_digest": 1,
+    "provider_unit_and_akv": 23,
+    "optchat": 21,
+    "akv_harness": 9,
+    "factory_guardian_artifact_stdio": 8,
+    "factory_syntax": "passed",
+    "console_typecheck": "passed",
+    "console_and_factory_source_trees_unchanged_from_qualified_base": true,
+    "recovered_svg_xml": "passed",
+    "current_nonempty_tests_total": 87,
+    "source_inputs": {
+      "source_commit": "9ebcfb57498f3d3811a735dc25650eac0168ef17",
+      "rust_cargo_and_sql_inputs_matched": 665,
+      "all_matched": true,
+      "manifest_sha256": "7e3d35f7dbc97d71acf47717d0a0f0057292fb4d9b9c7f8aa5bc9aad5b777ada"
+    },
+    "implementation_commit_hooks": {
+      "passed": [
+        "merge_conflict",
+        "case_conflict",
+        "added_large_files",
+        "toml",
+        "json",
+        "shellcheck",
+        "gitleaks_staged",
+        "rustfmt_per_file"
+      ],
+      "skipped": [
+        "yaml",
+        "guarded_table_columns",
+        "migration_numbers",
+        "configuration_eval_hook_no_matching_files"
+      ]
+    }
+  },
+  "recovery": {
+    "worktrees_audited": 23,
+    "original_dirty_worktrees": 6,
+    "original_primary_dirty_entries": 239,
+    "all_source_archive_hashes_verified": true,
+    "all_original_git_refs_bundled_and_verified": true,
+    "original_git_bundle_sha256": "d75e809560db8c2668743ed5e4ca999715ed90ec328bf303ff65fcd66febc09b",
+    "primary_recovery_stash": "ccea003d781bcc68170adace7aeba1232a007b9a",
+    "retired_copy_stashes": [
+      {
+        "path": "/private/tmp/hearth-heartbox-01a1722f",
+        "original_head": "7d873b6e5db877da17894a2e695260def64f9118",
+        "recovery_stash": "231d6943b4e22e1dfd4af45158eaa1333a3cd443",
+        "working_tree_clean": true,
+        "ignored_files_and_stores_untouched": true
+      },
+      {
+        "path": "/private/tmp/hearth-integrated-01a17010",
+        "original_head": "509c35c5a1505c7ad0850bd6571408285c04d369",
+        "recovery_stash": "e230c2821f876fea2528f33ae9b56b7bb128cdf6",
+        "working_tree_clean": true,
+        "ignored_files_and_stores_untouched": true
+      },
+      {
+        "path": "/private/tmp/hearth-universal-implementation",
+        "original_head": "cf3aa889471093d5d07283e0ef88c55e6c1b8e1f",
+        "recovery_stash": "fdaccf5de94d610e5bb7d7fde0639309bf1ebef2",
+        "working_tree_clean": true,
+        "ignored_files_and_stores_untouched": true
+      },
+      {
+        "path": "/Users/cno/hearth-wt/heartbox-standalone",
+        "original_head": "32f7bbb359d6cb1be53e93155269600eb53b77f1",
+        "recovery_stash": "bc4c352dd66619867a0273327808010474f5bf36",
+        "working_tree_clean": true,
+        "ignored_files_and_stores_untouched": true
+      },
+      {
+        "path": "/Volumes/LaCie/HearthIntegration-20261025-509c35c/candidate",
+        "original_head": "509c35c5a1505c7ad0850bd6571408285c04d369",
+        "recovery_stash": "d4d8f8e2a53e37a37a4a97107b2f487bb79c9b43",
+        "working_tree_clean": true,
+        "ignored_files_and_stores_untouched": true
+      }
+    ],
+    "no_branch_or_worktree_deleted": true,
+    "latest_prompt_only_patch": "/Volumes/LaCie/HearthConsolidation-20261026-01a1744e/primary-final-recovery/prompt-system-only.patch",
+    "prompt_status": "preserved_separately_pending_current_source_eval; not merged or deployed"
+  },
+  "filesystem_repair": {
+    "stale_lock_original_mtime": "2026-10-25T04:12:22.509631+00:00",
+    "stale_lock_retained": true,
+    "main_core_filemode": "true",
+    "lacie_core_filemode": "false",
+    "finder_sidecars_retained_and_ignored": true,
+    "hook_and_path_security_settings_unchanged": true
+  },
+  "retained_nonpassing_attempts": [
+    {
+      "step": "initial_local_compiler_wrapper",
+      "result": "sccache Operation not permitted before compilation; direct stable Rust succeeded"
+    },
+    {
+      "step": "first_linux_compile",
+      "result": "interrupted for builder storage reserve; no tests ran"
+    },
+    {
+      "step": "second_linux_compile",
+      "exit": 101,
+      "result": "link failed: No space left on device; no tests ran"
+    },
+    {
+      "step": "initial_related_regression_selection",
+      "exit": 101,
+      "result": "no target successors; corrected to thread_successors; no tests ran in rejected invocation"
+    },
+    {
+      "step": "factory_offline_install",
+      "result": "ENOTCACHED playwright-core 1.63.0; reused exact already-qualified installed dependencies, then checks passed"
+    },
+    {
+      "step": "old_lacie_stash",
+      "exit": 1,
+      "result": "stale index.lock; archived lock and configured unsupported modes per worktree; final stash succeeded"
+    },
+    {
+      "step": "optional_generated_cache_checksum_copy",
+      "result": "canceled under I/O pressure; cache was regenerable; source recovery verified separately"
+    }
+  ],
+  "live_installation": {
+    "changed_in_this_consolidation": false,
+    "control_binary_sha256": "27f74f78164285016b37b9b6541aa23ba17d5753176b7140c76be5f7b187b2bb",
+    "service": "active",
+    "health_readiness_and_dex_checks": 200,
+    "existing_access_address_preserved": true,
+    "new_consolidated_features_redeployed": false
+  },
+  "review": {
+    "code_commit": "9ebcfb57498f3d3811a735dc25650eac0168ef17",
+    "uncommitted_rust_included": false,
+    "scope": [
+      "AKV policy/transport opt-in",
+      "configuration creation journal and tool selection",
+      "successor and child inheritance",
+      "served reload authorization",
+      "recovered variants against newer qualified source"
+    ],
+    "behavioral_findings_remaining": []
+  },
+  "not_rerun": [
+    "full_workspace_rust_suite",
+    "broad_clippy",
+    "complete_native_guest_journeys",
+    "full_console_suite_or_build"
+  ],
+  "not_run": [
+    "real_AKV_GPU_model_comparison",
+    "fresh_authenticated_live_browser_acceptance"
+  ]
+}
