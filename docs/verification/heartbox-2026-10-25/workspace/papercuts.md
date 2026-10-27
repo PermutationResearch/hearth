@@ -1,0 +1,2 @@
+- 2026-10-25T09:08:57Z [manual] First Heartbox workspace direct-script smoke reached bundle import but git fsck rejected the safe private view because its refs directory is a symlink. No worker code ran. Replaced fsck enumeration with rev-list --objects --missing=error on the explicit BASE commit, retaining configuration-free object validation through the private view. Preserve first stderr and rerun before claiming pass.
+  - Working directory: /private/tmp/hearth-heartbox-01a1722f

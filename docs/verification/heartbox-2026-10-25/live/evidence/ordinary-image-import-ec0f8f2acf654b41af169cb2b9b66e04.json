@@ -1,0 +1,15 @@
+{
+  "source_image_sha256": "e87dbf44a7948adab61d8b87b98eb330004344d45b3420f732ef3042bf147f25",
+  "source_kernel_sha256": "25f2fc706353ec64fe3f822e1846c92e1d9bbb9886d84e7aeeed1d21f1a11cd9",
+  "phase": "passed",
+  "before_pressure": {
+    "avg10": "0.14",
+    "avg60": "11.09",
+    "avg300": "9.79",
+    "total": "45789032"
+  },
+  "namespace": "heartbox-01a1722f",
+  "native_pid": 974,
+  "exit": 0,
+  "seconds": 20.017106455999965
+}

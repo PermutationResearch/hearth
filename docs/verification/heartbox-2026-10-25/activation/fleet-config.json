@@ -1,0 +1,35 @@
+{
+  "utc": "2026-10-25T17:42:35.533986+00:00",
+  "project": {
+    "machine": "25e8defe-76b9-47c1-adfb-6619b7b8ea28",
+    "repository": "/home/enticy1160/workspace",
+    "seed_head": "e200e14c59adf2131e21c9f5d13feca43e1c00d9",
+    "artifact_root": "/home/enticy1160/.local/state/hearth-fleet/workspace"
+  },
+  "fleet": {
+    "lease_secs": 30,
+    "tick_secs": 1,
+    "max_workers": 1,
+    "heartbox": {
+      "image": "heartbox-worker",
+      "vcpus": 1,
+      "mem_mib": 256,
+      "disk_gib": 2,
+      "region": "local"
+    },
+    "projects": [
+      {
+        "machine": "25e8defe-76b9-47c1-adfb-6619b7b8ea28",
+        "repository": "/home/enticy1160/workspace",
+        "seed_head": "e200e14c59adf2131e21c9f5d13feca43e1c00d9",
+        "artifact_root": "/home/enticy1160/.local/state/hearth-fleet/workspace"
+      }
+    ]
+  },
+  "before_sha256": "298bc74c2a726d831142086289643306923ab8c056b55c6a2dff892aa38a6614",
+  "after_sha256": "7da00ab33e49e55f91416176990cf3b3dfb9f15521a8154c5d838b0eebd53417",
+  "all_other_config_unchanged": true,
+  "audit_anchor_before_restart": "39:6b5b502c42a256dec061cf3f702f8f9e0561da9992a36ef58ee6de9e9dfb7281",
+  "no_active_work_before_restart": true,
+  "service_started": true
+}

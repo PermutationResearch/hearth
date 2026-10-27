@@ -1,0 +1,26 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/heartbox-01a1722f/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 1m 26s
+     Running tests/fleet_supervisor.rs (/home/cno.guest/hearth-target/release/deps/fleet_supervisor-eab2754e42ba8322)
+
+running 1 test
+test renewal_wait_keeps_polling_the_driver_that_releases_its_database_lock ... FAILED
+
+failures:
+
+---- renewal_wait_keeps_polling_the_driver_that_releases_its_database_lock stdout ----
+hearth-control: fleet attempt fcc9a0fb-c030-488f-9881-637041f457a2 lease lost: conflict: lease renewal could not be proven in time
+hearth-control: fleet job: conflict: driver fenced while releasing its run lock
+
+thread 'renewal_wait_keeps_polling_the_driver_that_releases_its_database_lock' (2677) panicked at crates/hearth-control/tests/fleet_supervisor.rs:315:5:
+assertion `left == right` failed: a valid-lease driver must be polled while renewal waits for its database lock
+  left: String("uncertain")
+ right: "integrated"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    renewal_wait_keeps_polling_the_driver_that_releases_its_database_lock
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 9.90s
+
+error: test failed, to rerun pass `-p hearth-control --test fleet_supervisor`

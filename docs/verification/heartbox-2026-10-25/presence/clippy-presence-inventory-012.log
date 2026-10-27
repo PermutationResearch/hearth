@@ -1,0 +1,167 @@
+    Checking hearth-host v0.1.0 (/home/cno.guest/heartbox-01a1722f/crates/hearth-host)
+   Compiling hearth-control v0.1.0 (/home/cno.guest/heartbox-01a1722f/crates/hearth-control)
+    Checking hearth-optchat v0.1.0 (/home/cno.guest/heartbox-01a1722f/crates/hearth-optchat)
+warning: this `if` statement can be collapsed
+  --> crates/hearth-control/src/fleet/cleanup.rs:64:9
+   |
+64 | /         if let (Some(expected), Some(found)) = (&env.resource_id, &named) {
+65 | |             if expected != &found.id {
+66 | |                 return Err(Error::Conflict(
+67 | |                     "cleanup name and persisted identity disagree".into(),
+...  |
+70 | |         }
+   | |_________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+   = note: `#[warn(clippy::collapsible_if)]` on by default
+help: collapse nested if block
+   |
+64 ~         if let (Some(expected), Some(found)) = (&env.resource_id, &named)
+65 ~             && expected != &found.id {
+66 |                 return Err(Error::Conflict(
+67 |                     "cleanup name and persisted identity disagree".into(),
+68 |                 ));
+69 ~             }
+   |
+
+warning: `format!` in `format!` args
+   --> crates/hearth-control/src/fleet/integration.rs:379:22
+    |
+379 |           let script = format!(
+    |  ______________________^
+380 | |             "{}\nCANDIDATE={}\nCOMMIT={}\nLOG={}\nVERIFY={}\n{}",
+381 | |             scripts::ENVIRONMENT,
+382 | |             quote(&candidate.workdir),
+...   |
+386 | |             format!("{}\n{}", scripts::CANDIDATE_VIEW, scripts::VERIFY)
+387 | |         );
+    | |_________^
+    |
+    = help: combine the `format!(..)` arguments with the outer `format!(..)` call
+    = help: or consider changing `format!` to `format_args!`
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#format_in_format_args
+    = note: `#[warn(clippy::format_in_format_args)]` on by default
+
+warning: `format!` in `format!` args
+   --> crates/hearth-control/src/fleet/integration.rs:478:22
+    |
+478 |   ...   let script = format!(
+    |  ____________________^
+479 | | ...       "{}\nREPO={}\nREF={}\nPARENT={}\nCOMMIT={}\nTREE={}\nCANDIDATE={}\nDIR={}\nINTENT={}\nINTENT_FILE={}\nAUTHOR_NAME={}\nA...
+480 | | ...       scripts::ENVIRONMENT,
+481 | | ...       quote(&self.target.repository),
+...   |
+500 | | ...   );
+    | |_______^
+    |
+    = help: combine the `format!(..)` arguments with the outer `format!(..)` call
+    = help: or consider changing `format!` to `format_args!`
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#format_in_format_args
+
+warning: `format!` in `format!` args
+   --> crates/hearth-control/src/fleet/integration.rs:513:22
+    |
+513 |           let script = format!(
+    |  ______________________^
+514 | |             "{}\nREPO={}\nREF={}\nPARENT={}\nCOMMIT={}\n{}",
+515 | |             scripts::ENVIRONMENT,
+516 | |             quote(&self.target.repository),
+...   |
+520 | |             format!("{}\n{}", scripts::VIEW, scripts::RECONCILE)
+521 | |         );
+    | |_________^
+    |
+    = help: combine the `format!(..)` arguments with the outer `format!(..)` call
+    = help: or consider changing `format!` to `format_args!`
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#format_in_format_args
+
+warning: this `if` statement can be collapsed
+   --> crates/hearth-control/src/fleet/worker.rs:300:13
+    |
+300 | /             if exists {
+301 | |                 if threads.stop_fleet_worker(attempt.id).await.is_err() {
+302 | |                     return Err(Error::Host(
+303 | |                         "fleet worker stop is uncertain; supervised reconciliation required".into(),
+...   |
+306 | |             }
+    | |_____________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+help: collapse nested if block
+    |
+300 ~             if exists
+301 ~                 && threads.stop_fleet_worker(attempt.id).await.is_err() {
+302 |                     return Err(Error::Host(
+303 |                         "fleet worker stop is uncertain; supervised reconciliation required".into(),
+304 |                     ));
+305 ~                 }
+    |
+
+warning: this block may be rewritten with the `?` operator
+   --> crates/hearth-control/src/fleet/worker.rs:639:13
+    |
+639 | /             if let Err(error) = sent {
+640 | |                 return Err(error);
+641 | |             }
+    | |_____________^ help: replace it with: `sent?;`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#question_mark
+    = note: `#[warn(clippy::question_mark)]` on by default
+
+warning: this `if` statement can be collapsed
+  --> crates/hearth-control/src/threads/fleet.rs:24:9
+   |
+24 | /         if let Some(provider) = &self.inner.fleet_tools {
+25 | |             if let Some(bound) = provider.command_for(id).await? {
+26 | |                 return Ok(Some(bound));
+27 | |             }
+28 | |         }
+   | |_________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+help: collapse nested if block
+   |
+24 ~         if let Some(provider) = &self.inner.fleet_tools
+25 ~             && let Some(bound) = provider.command_for(id).await? {
+26 |                 return Ok(Some(bound));
+27 ~             }
+   |
+
+warning: `hearth-control` (lib) generated 7 warnings (run `cargo clippy --fix --lib -p hearth-control -- ` to apply 4 suggestions)
+warning: items after a test module
+   --> crates/hearth-control/src/tasks.rs:682:1
+    |
+682 | mod tests {
+    | ^^^^^^^^^
+...
+708 | async fn fleet_managed(client: &impl GenericClient, id: i64) -> Result<bool> {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#items_after_test_module
+    = note: `#[warn(clippy::items_after_test_module)]` on by default
+    = help: move the items to before the test module was defined
+
+warning: `hearth-control` (lib test) generated 8 warnings (7 duplicates) (run `cargo clippy --fix --lib -p hearth-control --tests -- ` to apply 1 suggestion)
+warning: this `if` statement can be collapsed
+   --> crates/hearth-control/src/main.rs:913:5
+    |
+913 | /     if let Some(supervisor) = fleet_supervisor.lock().await.take() {
+914 | |         if let Err(error) = supervisor.shutdown().await {
+915 | |             eprintln!("hearth-control: fleet shutdown: {error}");
+916 | |         }
+917 | |     }
+    | |_____^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+    = note: `#[warn(clippy::collapsible_if)]` on by default
+help: collapse nested if block
+    |
+913 ~     if let Some(supervisor) = fleet_supervisor.lock().await.take()
+914 ~         && let Err(error) = supervisor.shutdown().await {
+915 |             eprintln!("hearth-control: fleet shutdown: {error}");
+916 ~         }
+    |
+
+warning: `hearth-control` (bin "hearth-control" test) generated 1 warning (run `cargo clippy --fix --bin "hearth-control" -p hearth-control --tests -- ` to apply 1 suggestion)
+warning: `hearth-control` (bin "hearth-control") generated 1 warning (1 duplicate)
+    Finished `release` profile [optimized] target(s) in 2m 59s

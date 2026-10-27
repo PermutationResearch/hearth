@@ -1,0 +1,68 @@
+{
+  "utc": "2026-10-25T19:05:28.113349+00:00",
+  "scoped_hook_exit": 0,
+  "hooks": {
+    "check-merge-conflict": "passed",
+    "check-case-conflict": "passed",
+    "check-added-large-files": "passed",
+    "check-json": "passed",
+    "gitleaks-staged-diff": "passed",
+    "rustfmt-check": "passed",
+    "check-yaml": "skipped-no-matching-files",
+    "check-toml": "skipped-no-matching-files",
+    "shellcheck": "skipped-no-matching-files",
+    "ledger-column-guard": "skipped-no-matching-files",
+    "migration-number-guard": "skipped-no-matching-files",
+    "eval-verdict-guard": "skipped-no-matching-files"
+  },
+  "hook_files": [
+    "docs/operations/heartbox.md",
+    "docs/verification/heartbox-2026-10-25/README.md",
+    "docs/verification/heartbox-2026-10-25/activation.md",
+    "docs/verification/heartbox-2026-10-25/completion-audit.md",
+    "docs/verification/heartbox-2026-10-25/deployment.md",
+    "docs/verification/heartbox-2026-10-25/source-review.md",
+    "docs/verification/heartbox-2026-10-25/activation/retained-diagnostics.json",
+    "docs/verification/heartbox-2026-10-25/activation/project.json",
+    "docs/verification/heartbox-2026-10-25/activation/supervisor-green.log",
+    "docs/verification/heartbox-2026-10-25/activation/fleet-completed.json",
+    "docs/verification/heartbox-2026-10-25/activation/supervisor-deployed.json",
+    "docs/verification/heartbox-2026-10-25/activation/pg-ssd-cutover.json",
+    "docs/verification/heartbox-2026-10-25/activation/live-dispatch.log",
+    "docs/verification/heartbox-2026-10-25/activation/prerequisites.json",
+    "docs/verification/heartbox-2026-10-25/activation/legacy-owner-probe.log",
+    "docs/verification/heartbox-2026-10-25/activation/pg-ssd-serving.json",
+    "docs/verification/heartbox-2026-10-25/activation/supervisor-red.log",
+    "docs/verification/heartbox-2026-10-25/activation/fleet-config.json",
+    "docs/verification/heartbox-2026-10-25/activation/final-publication-proof.json",
+    "docs/verification/heartbox-2026-10-25/activation/image-import.json",
+    "docs/verification/heartbox-2026-10-25/activation/storage.json",
+    "docs/verification/heartbox-2026-10-25/activation/completion.json",
+    "docs/verification/heartbox-2026-10-25/activation/pg-quiesced.json",
+    "docs/verification/heartbox-2026-10-25/activation/supervisor-red.exit",
+    "crates/hearth-control/src/fleet/supervisor.rs",
+    "crates/hearth-control/tests/fleet_supervisor.rs"
+  ],
+  "independent_gitleaks": {
+    "status": "passed",
+    "bytes_scanned": 73477,
+    "findings": 0,
+    "scope": "new activation report/evidence, updated status/runbook text, exact source013 owned delta; independent of staged hook"
+  },
+  "report_links": "all resolve",
+  "activation_json": "all parse",
+  "regression_red": {
+    "tests": 1,
+    "failed": 1,
+    "exit": 101,
+    "reason": "intended uncertain vs integrated failure without fix"
+  },
+  "regression_green": {
+    "fleet_supervisor": 10,
+    "heartbox_native": 17,
+    "failed": 0
+  },
+  "clippy": "not rerun for source013; prior all-target inventory has nine pre-existing warnings and strict gate did not pass",
+  "rust_compilation": "Linux builder only; no Mac Rust compilation",
+  "shared_tree": "only owned files integrated with before-image checks; unrelated edits preserved; no staging/commit/push"
+}

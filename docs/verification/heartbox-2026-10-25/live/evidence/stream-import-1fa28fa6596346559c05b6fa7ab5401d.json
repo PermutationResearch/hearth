@@ -1,0 +1,38 @@
+{
+  "phase": "failed-retained",
+  "pool_guid": "15928967270274396722",
+  "source_image": "/var/lib/hearth-heartbox-01a1722f/assets/prepared/nixos-vsock-complete.ext4",
+  "source_image_bytes": 2074402816,
+  "source_image_allocated_bytes": 329074176,
+  "source_image_sha256": "e87dbf44a7948adab61d8b87b98eb330004344d45b3420f732ef3042bf147f25",
+  "source_kernel": "/var/lib/hearth-heartbox-01a1722f/assets/prepared/nixos-vmlinux",
+  "source_kernel_bytes": 18381312,
+  "source_kernel_sha256": "25f2fc706353ec64fe3f822e1846c92e1d9bbb9886d84e7aeeed1d21f1a11cd9",
+  "host_binary_sha256": "5456c373704077571b480e2cd979564187845aa8dcb8c03fa90d9889b0866121",
+  "before_mem_available_kib": 1913228,
+  "before_io_full": {
+    "avg10": "0.00",
+    "avg60": "0.00",
+    "avg300": "0.66",
+    "total": "83757717"
+  },
+  "fifo": "/var/lib/hearth-heartbox-01a1722f/stream-rootfs-1fa28fa6596346559c05b6fa7ab5401d.fifo",
+  "native_log": "/var/lib/hearth-heartbox-01a1722f/evidence/stream-import-1fa28fa6596346559c05b6fa7ab5401d.native.log",
+  "original_public_source_retained_on": "lima-hearth:/var/lib/hearth-abx01a16/images/nixos-vsock-complete.ext4",
+  "copies_private_state": false,
+  "automatic_native_recovery": false,
+  "trim": "/: 19.6 GiB (21029154816 bytes) trimmed",
+  "native_pid": 7268,
+  "raw_bytes": 2074402816,
+  "written_bytes": 2074402816,
+  "raw_sha256": "e87dbf44a7948adab61d8b87b98eb330004344d45b3420f732ef3042bf147f25",
+  "native_exit": 1,
+  "error": "native import failed (1); preserve import evidence",
+  "stream_verified": true,
+  "native_timeout": false,
+  "seconds": 78.17373002199997,
+  "retained_import_records": [
+    "/var/lib/hearth-heartbox-01a1722f/host/imports/ebd7dce373adfeb2e3703f1268f17b40.json"
+  ],
+  "filesystem_uncertain": true
+}

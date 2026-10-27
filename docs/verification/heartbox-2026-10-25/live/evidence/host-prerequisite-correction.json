@@ -1,0 +1,14 @@
+{
+  "fs_account": {
+    "name": "hearth-fs",
+    "uid": 1999999,
+    "gid": 1999999,
+    "shell": "/usr/sbin/nologin",
+    "home": "/nonexistent"
+  },
+  "qemu_wrapper": "/usr/local/bin/heartbox-qemu-system-aarch64",
+  "qemu_wrapper_sha256": "c64e3cd58464b81a7b857279328460eaed68cc8f38d55a4e6875f25ac0897b3d",
+  "reason": "documented systemd259 numeric-user requirement and ARM nested ITS workaround",
+  "old_boot_id": "d66aad3e-7c13-43c7-a4e6-59c315a04cde",
+  "product_code_changed": false
+}

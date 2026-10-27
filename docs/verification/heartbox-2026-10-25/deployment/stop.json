@@ -1,0 +1,9 @@
+{
+  "stopped_utc": "2026-10-25T17:00:20.359820+00:00",
+  "rechecked_schema": 49,
+  "running_threads": 0,
+  "waiting_approvals": 0,
+  "running_vmm": 0,
+  "stopped_only": "hearth-live-control",
+  "dex_postgresql_remain_running": true
+}

@@ -1,0 +1,11 @@
+{
+  "utc": "2026-10-25T19:04:48.477823+00:00",
+  "builder": "fcnest",
+  "state": "Running",
+  "postgresql_16": "active",
+  "original_yaml_sha256": "24488f5e0e67587babfcf21f12b972fa90cf9ebc083e0cb9f0b5354ddb7c1565",
+  "original_yaml_restored": true,
+  "production_ssd_detached": true,
+  "qualified_lab_state": "Stopped",
+  "normal_ssh_exit": 0
+}

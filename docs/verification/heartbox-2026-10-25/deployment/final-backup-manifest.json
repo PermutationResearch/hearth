@@ -1,0 +1,293 @@
+{
+  "utc": "2026-10-25T17:00:40.856881+00:00",
+  "phase": "final",
+  "database": "hearth_live",
+  "schema": [
+    {
+      "version": 1,
+      "name": "registry",
+      "sha256": "61b2f06770a4f6f3c2ccdb5c224787ad2c890be1b10cf7b62fd98947fce81538"
+    },
+    {
+      "version": 2,
+      "name": "sessions",
+      "sha256": "3635c2b10d06a67f9622ef89230ebe13854e30d324da208a3047189ab873b80c"
+    },
+    {
+      "version": 3,
+      "name": "ssh_certificates",
+      "sha256": "177faf5eb77c6505584c4ea98782f855536fed6209992b12b0662bde63c056af"
+    },
+    {
+      "version": 4,
+      "name": "machine_activity",
+      "sha256": "07780cdd96a461106b9cc7d8aeddcb7a2cf88fa1e7c3655ae82fd2aa83c90c77"
+    },
+    {
+      "version": 5,
+      "name": "web_sessions",
+      "sha256": "46e94165670205c2c9a9efdf05a40d7f07a39db5b9f68572e6bccfea7d0def5c"
+    },
+    {
+      "version": 6,
+      "name": "threads",
+      "sha256": "9c82b18b5c7d9dbaa85b48c7038ca23b2e4aaf631f466e9444400beb29eb925d"
+    },
+    {
+      "version": 7,
+      "name": "thread_tools",
+      "sha256": "1bdcb180380d6dad8ca56d80ab1b96435e3749da1be926a44a8899b91f436196"
+    },
+    {
+      "version": 8,
+      "name": "machine_event_order",
+      "sha256": "bb9f8e6d74f8d1d86e9600dfdda672aae05baa59e265f0148749d17cbe12e494"
+    },
+    {
+      "version": 9,
+      "name": "tasks",
+      "sha256": "a37f379a1ba75e42666342c148831a65b1d9d98a3a58245c020de8cb7ba801a4"
+    },
+    {
+      "version": 10,
+      "name": "worktrees",
+      "sha256": "14b33b1af2da327fe0e7edc502eb676b52595549138a366fc44c1ab04d61636c"
+    },
+    {
+      "version": 11,
+      "name": "routines",
+      "sha256": "616685aea103b173baa9807e921a405ed1882411e46985864cb2fd16dc78b3be"
+    },
+    {
+      "version": 12,
+      "name": "teammates",
+      "sha256": "16e0a5d151a558e6f21d28fdb46748d5046fca395f447a7c5cfc8458c6ae2d27"
+    },
+    {
+      "version": 13,
+      "name": "mentions_notifications",
+      "sha256": "5fa15d1728c58c4d1965576d01ecf310608caaedfe264ab4510d3e99aaf6793b"
+    },
+    {
+      "version": 14,
+      "name": "renders",
+      "sha256": "aaa6b975578ad6d65d1ca9c1fdbd7f352542802d8d7cdc1b5fcd78fd48aabb49"
+    },
+    {
+      "version": 15,
+      "name": "people_accounts",
+      "sha256": "bc4ed44d748b88fdbe8eadb734c418ab4b1c967199c6eae8fdfee0ba71ccdcb7"
+    },
+    {
+      "version": 16,
+      "name": "legacy_root_threads",
+      "sha256": "cc4cb889d95b55e3d1d7573d12ee5bee2bad0c841fe4e9756b14e54b548adc03"
+    },
+    {
+      "version": 17,
+      "name": "verify_review",
+      "sha256": "c311037b09eb645cd4f2275a535c324e5c77daff9814c8eac65a25be95118c8c"
+    },
+    {
+      "version": 18,
+      "name": "provider_bindings",
+      "sha256": "7a99258db4b5947b3f746097bb506c4dbcd172968eed227897dcdee73ebd4703"
+    },
+    {
+      "version": 19,
+      "name": "provider_runtime_sessions",
+      "sha256": "e9998211301c92cbeabbf9195c9d2b866ef1b5c7d93cb6a2994a716e2a28a907"
+    },
+    {
+      "version": 20,
+      "name": "gateway_accounting",
+      "sha256": "bf7450059b061376f4dadcbb0658454c72a4b4a2b12fc50b0b2a44055abdc4f6"
+    },
+    {
+      "version": 21,
+      "name": "gateway_grants",
+      "sha256": "9366e76cfe81d315ebe8f6e8ab02b732fbf9ca996c8bee3144625dbd114659a9"
+    },
+    {
+      "version": 22,
+      "name": "warfare_keys",
+      "sha256": "ba442dede6349da3fd8f8f66047dd4c3909bd2fb72e1dbf852f81670ba2d0597"
+    },
+    {
+      "version": 23,
+      "name": "verified_emails",
+      "sha256": "511faedeaa173074766896d6d524bdbb8eda8562f31327aaff81ba5c4c7a6935"
+    },
+    {
+      "version": 24,
+      "name": "provider_native_lifecycle",
+      "sha256": "047f827c0a1610ce696b66c4f20d5b409be7ca25869d911c9b8f134e737c3523"
+    },
+    {
+      "version": 25,
+      "name": "thread_provider_state",
+      "sha256": "3fe9176327780e79e11d0c790d86dfdb7f95fd483ca5c8565e2667eb6fc0e7c3"
+    },
+    {
+      "version": 26,
+      "name": "worktree_removals",
+      "sha256": "927f9c754d35ecd42c8f0a67883ccac3e19217c21c7db3dad7d4033b68909d60"
+    },
+    {
+      "version": 27,
+      "name": "integrity_chain",
+      "sha256": "ff6e8bcdaeb7d7750c1fd66fc8b7260bbed82e046475f8050299f9426b1c6c0b"
+    },
+    {
+      "version": 28,
+      "name": "placement_and_quotas",
+      "sha256": "db57795f376d929cd15109f815c8a9492c89582ed8e92a61b5d4d5bc5601f0ce"
+    },
+    {
+      "version": 29,
+      "name": "multi_instance",
+      "sha256": "7b7d128bfbcf9f387397644aded692d2e7070582b2eeafb3809da551e0adc8ba"
+    },
+    {
+      "version": 30,
+      "name": "durable_refs",
+      "sha256": "42514173a3c9539f9b4f93014ebf4d7e8b7766cc4ce09780617e103fe8f2ca3d"
+    },
+    {
+      "version": 31,
+      "name": "usage_samples",
+      "sha256": "e1088c769a776ebbdd55fb01dcb5ebf01404f8e237aca979225a73b0190ba172"
+    },
+    {
+      "version": 32,
+      "name": "memory_provenance",
+      "sha256": "ef58aa497af9b58eeccb9a2232030e5443dc224698c9271576325a53bb93302c"
+    },
+    {
+      "version": 33,
+      "name": "thread_successors",
+      "sha256": "f4407035b0391011dc5dfd0a2af1e390d4b91c98fd610e31146ef52c7a3dba4c"
+    },
+    {
+      "version": 34,
+      "name": "redactable_journal",
+      "sha256": "6874cf2e3ff085dd1cb00ed85f134824b9b2da0bc9e1698655b4afc52cc41581"
+    },
+    {
+      "version": 35,
+      "name": "image_templates",
+      "sha256": "7077ee7c3a425d561d448fa8814ded1e1525d950afe76437854bbdbc1ac427ee"
+    },
+    {
+      "version": 36,
+      "name": "redaction_rules",
+      "sha256": "1dcf7b6242cce0bafd326d9dc9ddbdcd4aeb3f6563c5e03f911a8abe172e23af"
+    },
+    {
+      "version": 37,
+      "name": "redaction_stores",
+      "sha256": "783022e1e196200871f13fd25826f36a425114f5ee1feeb89fceeb35921e6b5e"
+    },
+    {
+      "version": 38,
+      "name": "thread_search",
+      "sha256": "0f79e379ff231b3af7a7fde1fd9265cf6a8b5a90412bd4c11f8994b12ca255b6"
+    },
+    {
+      "version": 39,
+      "name": "redaction_runs",
+      "sha256": "5e9327fcc3797b2ff07bcd949034b72d9aa00c8f273a152b70003d453015d801"
+    },
+    {
+      "version": 40,
+      "name": "machine_usage",
+      "sha256": "bbea4b576394c1680cf226fd7c764daa59b01024561db98dfdf9fe44db02759a"
+    },
+    {
+      "version": 41,
+      "name": "notes",
+      "sha256": "c78892871bee2b38a8697b5435bbb1bd7c21e3ee95a554eec261203c828e85e5"
+    },
+    {
+      "version": 42,
+      "name": "loops",
+      "sha256": "4d08cf1896bd195f9d08ba75f6714bc1f6498095a173ec7303c24b5bb617e9d3"
+    },
+    {
+      "version": 43,
+      "name": "evals",
+      "sha256": "88f5a3d091d0b4eecad6252eec2aee52e440617ef35775607d84ca44673b54dd"
+    },
+    {
+      "version": 44,
+      "name": "note_proposals",
+      "sha256": "f55d9236b22d6f460f5037f6ae26f4622dc27d780291b6a98536f39e24aaa285"
+    },
+    {
+      "version": 45,
+      "name": "notes_eval",
+      "sha256": "bc62197d568391658b4270c18f36f01658ef92c637fb4d035a19063922763735"
+    },
+    {
+      "version": 46,
+      "name": "skills",
+      "sha256": "a0571dbc0092b15dd870a56a80c90c70199b68104a53bfd5bbaabcb306606209"
+    },
+    {
+      "version": 47,
+      "name": "people_tasks",
+      "sha256": "87ffd80b7d9b1ff8d65168ed0a398a6a22b692e8b63a43ec9d535f48c7cc5e28"
+    },
+    {
+      "version": 49,
+      "name": "gateway_grant_lock",
+      "sha256": "92255282606e9152029c190b9720e876645481966bb9b937079d7219911ffe35"
+    }
+  ],
+  "audit_anchor": "32:794eb1370f7ea96202954c5f1db15ce18945a7e886fea985ca2a52361b41827f",
+  "counts": {
+    "users": 1,
+    "teams": 1,
+    "team_members": 1,
+    "machines": 1,
+    "machine_grants": 1,
+    "threads": 6,
+    "thread_events": 66,
+    "thread_tool_calls": 3,
+    "model_calls": 15,
+    "audit_events": 32,
+    "ssh_certificates": 4,
+    "thread_memory_log": 17,
+    "machine_accounts": 1
+  },
+  "row_digests": {
+    "users": "e51a1e97b49dde2ce6afff9a9326d504",
+    "teams": "aab4ff38c6601ce87aeaf32c55a0b71c",
+    "team_members": "c471c939e35e55ddce471ad479953ee2",
+    "machines": "2f22e11cac59cd64862d893e3cc843d8",
+    "machine_grants": "7b4c3e067e6507875a1c2784f6993ea8",
+    "threads": "c247d91ccca9a396a086ac27bc00a319",
+    "thread_events": "4e5a3d6f9b8dc62369ed39a4460cb8a8",
+    "thread_tool_calls": "7d7540bb4d1dd1c6ca96d1270f1e3d13",
+    "model_calls": "9229b97319e8f32165c9b189f918c771",
+    "audit_events": "63f39e6c76ae43507ac1435d8066a2c6",
+    "ssh_certificates": "8e8df492f621ef64d9317da1d5ba4344",
+    "thread_memory_log": "c205593e0285fcb924b6887f2153608c",
+    "machine_accounts": "f943db6d3ced258b84c9c0405082141d"
+  },
+  "zfs_snapshot": "hearth@heartbox-deploy-01a1722f-20261025",
+  "files": {
+    "database.dump": {
+      "bytes": 796037,
+      "sha256": "4356ed7967bce093b29a1bd26c6e8213b2f46a32e46f357b7b713f0a75d6781b"
+    },
+    "files.tar.gz": {
+      "bytes": 57066942,
+      "sha256": "78cf39b434e730c0dbbf3836bac32114b487effb5a4a9de2b42d503ae84a1d93"
+    }
+  },
+  "configuration_sha256": "298bc74c2a726d831142086289643306923ab8c056b55c6a2dff892aa38a6614",
+  "old_control_sha256": "05b432b71b6c27f6d258225d6e2a51fa2c6b329bb20c8dfdaf1a28145efc4d75",
+  "old_host_sha256": "3d234d61b6968a5cc1dde1e0732495b2be08f7c190ac1957abc43d149be8ce6b",
+  "scope": "Private database and application/host metadata backup, old executables, config and console. Final disk restore point is a retained same-pool snapshot; no portable ZFS stream export."
+}

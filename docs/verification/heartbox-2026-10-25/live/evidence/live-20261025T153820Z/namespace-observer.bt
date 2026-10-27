@@ -1,0 +1,29 @@
+BEGIN { printf("heartbox trace ready namespace=%d\n", 4026532399); }
+tracepoint:syscalls:sys_enter_connect
+/curtask->nsproxy->net_ns->ns.inum == 4026532399/
+{
+  $p = (uint8 *)args->uservaddr;
+  $f = *(uint16 *)$p;
+  if ($f == 2) { printf("connect pid=%d comm=%s dst=%s port=%d\n",pid,comm,ntop(*(uint32 *)($p+4)),bswap(*(uint16 *)($p+2))); @con[tid]=1; }
+  if ($f == 10) { printf("connect6 pid=%d comm=%s dst=%s port=%d\n",pid,comm,ntop(10,*(uint8[16] *)($p+8)),bswap(*(uint16 *)($p+2))); @con[tid]=1; }
+}
+tracepoint:syscalls:sys_exit_connect
+/@con[tid]/ { printf("connect-result pid=%d tid=%d result=%d\n",pid,tid,args->ret); delete(@con[tid]); }
+tracepoint:syscalls:sys_enter_sendto
+/curtask->nsproxy->net_ns->ns.inum == 4026532399 && args->addr != 0/
+{
+  $p=(uint8 *)args->addr; $f=*(uint16 *)$p;
+  if ($f==2) {printf("sendto pid=%d comm=%s dst=%s port=%d\n",pid,comm,ntop(*(uint32 *)($p+4)),bswap(*(uint16 *)($p+2)));}
+  if ($f==10) {printf("sendto6 pid=%d comm=%s dst=%s port=%d\n",pid,comm,ntop(10,*(uint8[16] *)($p+8)),bswap(*(uint16 *)($p+2)));}
+}
+tracepoint:syscalls:sys_enter_sendmsg
+/curtask->nsproxy->net_ns->ns.inum == 4026532399/
+{
+  $p=*(uint8 **)args->msg;
+  if ($p != 0) {
+    $f=*(uint16 *)$p;
+    if ($f==2) {printf("sendmsg pid=%d comm=%s dst=%s port=%d\n",pid,comm,ntop(*(uint32 *)($p+4)),bswap(*(uint16 *)($p+2)));}
+    if ($f==10) {printf("sendmsg6 pid=%d comm=%s dst=%s port=%d\n",pid,comm,ntop(10,*(uint8[16] *)($p+8)),bswap(*(uint16 *)($p+2)));}
+  }
+}
+END { clear(@con); }

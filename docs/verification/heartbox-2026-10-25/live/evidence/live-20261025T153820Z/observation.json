@@ -1,0 +1,36 @@
+{
+  "namespace": "heartbox-01a1722f",
+  "namespace_inode": 4026532399,
+  "stage": "preparing",
+  "test_started": false,
+  "before_links": [
+    {
+      "ifindex": 1,
+      "ifname": "lo",
+      "flags": [
+        "LOOPBACK",
+        "UP",
+        "LOWER_UP"
+      ],
+      "mtu": 65536,
+      "qdisc": "noqueue",
+      "operstate": "UNKNOWN",
+      "linkmode": "DEFAULT",
+      "group": "default",
+      "txqlen": 1000,
+      "link_type": "loopback",
+      "address": "00:00:00:00:00:00",
+      "broadcast": "00:00:00:00:00:00"
+    }
+  ],
+  "before_routes": [],
+  "pool_guid": "15928967270274396722",
+  "bpf_pid": 1165,
+  "packet_pid": 1166,
+  "blocked_positive_control": {
+    "exit": 1,
+    "stderr": "Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n    import socket; s=socket.socket(); s.settimeout(1); s.connect(('198.51.100.1',443))\n                                                       ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^\nOSError: [Errno 101] Network is unreachable\n"
+  },
+  "bpf_exit": 0,
+  "packet_exit": 0
+}

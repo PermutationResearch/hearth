@@ -1,0 +1,1 @@
+hearth-host: filesystem appliance failed or exceeded output bound; writer reconciliation required; filesystem helper ownership incomplete; preserve disk and evidence, reboot then run filesystem reconcile; keeping import ebd7dce373adfeb2e3703f1268f17b40 and its dataset for `hearth-host image recover ebd7dce373adfeb2e3703f1268f17b40`

@@ -1,0 +1,12 @@
+{
+  "green_red_green": true,
+  "native_guards": [
+    "native_creation_refuses_an_expired_attempt_before_reserving_a_machine",
+    "native_observation_rejects_live_disk_drift",
+    "ordinary_machine_deletion_cannot_bypass_heartbox_artifact_preservation",
+    "ordinary_start_cannot_revive_a_cancelled_native_worker",
+    "ordinary_tunnel_cannot_wake_a_cancelled_native_worker"
+  ],
+  "watch_cancel_guard": true,
+  "restored_source": true
+}

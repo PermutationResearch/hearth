@@ -1,0 +1,18 @@
+*** Begin Patch
+*** Update File: /private/tmp/hearth-heartbox-01a1722f/crates/hearth-control/src/service/heartbox.rs
+@@
+         let Some(view) = matching.next() else {
++            let present = self
++                .rpc
++                .call(host, &json!({"op":"resource_presence","name":machine.host_machine_name}))
++                .await?
++                .as_bool()
++                .ok_or_else(|| Error::Host("native Heartbox resource presence is not a boolean".into()))?;
++            if present {
++                return Err(Error::Conflict(
++                    "native Heartbox has an unrecorded resource; creation or cleanup remains uncertain".into(),
++                ));
++            }
+             return Ok(None);
+         };
+*** End Patch

@@ -1,0 +1,22 @@
+   Compiling hearth-control v0.1.0 (/home/cno.guest/heartbox-01a1722f/crates/hearth-control)
+    Finished `release` profile [optimized] target(s) in 5m 53s
+     Running tests/heartbox_native.rs (/home/cno.guest/hearth-target/release/deps/heartbox_native-358bce22e314f923)
+
+running 1 test
+test uncommitted_native_create_absence_cannot_retire_the_reserved_catalog ... FAILED
+
+failures:
+
+---- uncommitted_native_create_absence_cannot_retire_the_reserved_catalog stdout ----
+
+thread 'uncommitted_native_create_absence_cannot_retire_the_reserved_catalog' (44278) panicked at crates/hearth-control/tests/heartbox_native.rs:733:5:
+empty native machine inventory cannot prove an uncommitted create's resource absent
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    uncommitted_native_create_absence_cannot_retire_the_reserved_catalog
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.70s
+
+error: test failed, to rerun pass `-p hearth-control --test heartbox_native`

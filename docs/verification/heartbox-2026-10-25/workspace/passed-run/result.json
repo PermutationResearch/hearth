@@ -1,0 +1,64 @@
+{
+  "source_sha256": "8ee1c11f8f963567cc23e0914c3e15368196ac34293f2052e1788c3749c6362a",
+  "platform": "Linux aarch64",
+  "scope": "exact-source shell/Git behavior; no Rust compilation or guest-isolation claim",
+  "cases": [
+    {
+      "case": "complete bundle at base==seed initializes absent workspace without host settings",
+      "passed": true
+    },
+    {
+      "case": "committed binary result capture hash/size and bundle survival after workspace removal",
+      "passed": true
+    },
+    {
+      "case": "complete advanced-base bundle includes required seed ancestry",
+      "passed": true
+    },
+    {
+      "case": "incremental bundle rejected by empty native repository",
+      "passed": true,
+      "exit": 1
+    },
+    {
+      "case": "nonempty personal workspace preserved and rejected",
+      "passed": true,
+      "exit": 1
+    },
+    {
+      "case": "symlinked empty workspace refused without writes through link",
+      "passed": true,
+      "exit": 1
+    },
+    {
+      "case": "capture refuses hidden tracked bytes --assume-unchanged",
+      "passed": true,
+      "exit": 1
+    },
+    {
+      "case": "capture refuses hidden tracked bytes --skip-worktree",
+      "passed": true,
+      "exit": 1
+    }
+  ],
+  "hash_guard_mutation": [
+    {
+      "case": "hash-green-before",
+      "exit": 32,
+      "workspace_created": false,
+      "same_assertion_passed": true
+    },
+    {
+      "case": "hash-red-removed",
+      "exit": 1,
+      "workspace_created": true,
+      "same_assertion_passed": false
+    },
+    {
+      "case": "hash-green-after",
+      "exit": 32,
+      "workspace_created": false,
+      "same_assertion_passed": true
+    }
+  ]
+}

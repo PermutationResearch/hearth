@@ -1,0 +1,64 @@
+   Compiling hearth-host v0.1.0 (/home/cno.guest/heartbox-01a1722f/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 3.77s
+     Running tests/cert_and_rpc.rs (/home/cno.guest/hearth-target/release/deps/cert_and_rpc-be9e932adce13082)
+
+running 10 tests
+test clone_with_ca_never_inherits_root_or_user_principals ... ok
+test clone_without_cert_access_drops_the_sources_principals ... ok
+test create_with_cert_access_writes_ca_without_root_principals ... ok
+test info_reports_cpus_memory_and_pool_size_for_placement ... ok
+test malformed_cert_access_is_refused_before_touching_the_host ... ok
+test removing_cert_files_never_follows_a_symlinked_directory_out_of_the_disk ... ok
+test root_certificate_grants_are_rejected_as_unknown_fields ... ok
+test rpc_create_then_show_returns_address_and_host_key ... ok
+test rpc_reports_errors_instead_of_failing ... ok
+test rpc_stop_reports_the_outcome ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/create_failure.rs (/home/cno.guest/hearth-target/release/deps/create_failure-6d085ef4d3e08506)
+
+running 13 tests
+test clone_failure_does_not_destroy_a_target_it_did_not_create ... ok
+test create_refuses_unowned_state_directory_without_removing_it ... ok
+test create_with_growth_waits_for_the_cloned_device ... ok
+test device_timeout_rolls_back_without_committing_a_machine ... ok
+test failed_create_retries_busy_rollback_and_can_reuse_the_name ... ok
+test helper_validation_failure_prevents_any_new_dataset_or_state ... ok
+test identity_helper_completion_failure_requires_reboot_before_cleanup ... ok
+test identity_helper_failure_retains_the_dataset_and_owned_state ... ok
+test machine_clone_does_not_destroy_a_colliding_target_dataset ... ok
+test persistently_busy_rollback_stops_and_reports_the_remaining_dataset ... ok
+test rollback_failure_reports_the_orphan_and_original_error ... ok
+test stopped_resize_waits_for_the_device_before_isolated_growth ... ok
+test uncertain_helper_teardown_preserves_the_guest_files_and_source_image ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/lifecycle_recovery.rs (/home/cno.guest/hearth-target/release/deps/lifecycle_recovery-5e92e2778f410d9a)
+
+running 9 tests
+test authenticated_command_cannot_outlive_its_overall_deadline ... ok
+test clone_refuses_and_preserves_an_unrecorded_target_state_directory ... ok
+test failed_running_record_save_does_not_leave_an_unrecorded_live_writer ... ok
+test incomplete_launch_without_observed_pid_does_not_authorize_disk_access ... ok
+test interrupted_filesystem_growth_blocks_boot_until_repaired_at_actual_size ... ok
+test interrupted_growth_never_shrinks_the_actual_volume_from_stale_metadata ... ok
+test leftover_host_mount_blocks_boot_resize_clone_and_delete ... ok
+test multiple_unrecorded_vmm_writers_require_explicit_reconciliation ... ok
+test unrecorded_vmm_is_adopted_before_another_writer_can_start ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/resource_presence.rs (/home/cno.guest/hearth-target/release/deps/resource_presence-55ba1b215a1604f6)
+
+running 6 tests
+test any_state_object_including_dangling_symlink_is_present ... ok
+test failed_rollback_dataset_remains_present_without_a_machine_record ... ok
+test invalid_native_name_is_rejected_before_inspection ... ok
+test successful_pool_inventory_proves_exact_resource_absence ... ok
+test unrecorded_state_directory_is_present_without_recovery ... ok
+test zfs_inventory_failure_cannot_report_absence ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

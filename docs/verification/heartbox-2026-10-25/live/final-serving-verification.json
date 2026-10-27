@@ -1,0 +1,10 @@
+{
+  "retirement_phase": "retired",
+  "active_cli_absent": true,
+  "active_modules_absent": true,
+  "hub_services_inactive": true,
+  "serving_fleet_configured": false,
+  "serving_agentbox_dependency_configured": false,
+  "live_health": "ok",
+  "production_binary_or_database_migration_cutover_executed": false
+}

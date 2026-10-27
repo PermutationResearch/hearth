@@ -1,0 +1,138 @@
+/var/lib/hearth-heartbox-01a1722f/evidence/live-20261025T154304Z/namespace-observer.bt:11:85-102: WARNING: Return value discarded.
+/@con[tid]/ { printf("connect-result pid=%d tid=%d result=%d\n",pid,tid,args->ret); delete(@con[tid]); }
+                                                                                    ~~~~~~~~~~~~~~~~~
+heartbox trace ready namespace=4026532399
+connect pid=1234 comm=python3 dst=198.51.100.1 port=443
+connect-result pid=1234 tid=1234 result=-101
+connect pid=1335 comm=hearth-host dst=172.30.0.6 port=22
+connect-result pid=1335 tid=1335 result=-115
+connect pid=1335 comm=hearth-host dst=172.30.0.6 port=22
+connect-result pid=1335 tid=1335 result=-115
+connect pid=1335 comm=hearth-host dst=172.30.0.6 port=22
+connect-result pid=1335 tid=1335 result=-115
+connect pid=1335 comm=hearth-host dst=172.30.0.6 port=22
+connect-result pid=1335 tid=1335 result=-115
+connect pid=1335 comm=hearth-host dst=172.30.0.6 port=22
+connect-result pid=1335 tid=1335 result=-115
+connect pid=1335 comm=hearth-host dst=172.30.0.6 port=22
+connect-result pid=1335 tid=1335 result=-115
+connect pid=1335 comm=hearth-host dst=172.30.0.6 port=22
+connect-result pid=1335 tid=1335 result=-115
+connect pid=1335 comm=hearth-host dst=172.30.0.6 port=22
+connect-result pid=1335 tid=1335 result=-115
+connect pid=1335 comm=hearth-host dst=172.30.0.6 port=22
+connect-result pid=1335 tid=1335 result=-115
+connect pid=1335 comm=hearth-host dst=172.30.0.6 port=22
+connect-result pid=1335 tid=1335 result=-115
+connect pid=1335 comm=hearth-host dst=172.30.0.6 port=22
+connect-result pid=1335 tid=1335 result=-115
+connect pid=1335 comm=hearth-host dst=172.30.0.6 port=22
+connect-result pid=1335 tid=1335 result=-115
+connect pid=1335 comm=hearth-host dst=172.30.0.6 port=22
+connect-result pid=1335 tid=1335 result=-115
+connect pid=1335 comm=hearth-host dst=172.30.0.6 port=22
+connect-result pid=1335 tid=1335 result=-115
+connect pid=1335 comm=hearth-host dst=172.30.0.6 port=22
+connect-result pid=1335 tid=1335 result=-115
+connect pid=1335 comm=hearth-host dst=172.30.0.6 port=22
+connect-result pid=1335 tid=1335 result=-115
+connect pid=1335 comm=hearth-host dst=172.30.0.6 port=22
+connect-result pid=1335 tid=1335 result=-115
+connect pid=1867 comm=hearth-host dst=172.30.0.10 port=22
+connect-result pid=1867 tid=1867 result=-115
+connect pid=1867 comm=hearth-host dst=172.30.0.10 port=22
+connect-result pid=1867 tid=1867 result=-115
+connect pid=1867 comm=hearth-host dst=172.30.0.10 port=22
+connect-result pid=1867 tid=1867 result=-115
+connect pid=1867 comm=hearth-host dst=172.30.0.10 port=22
+connect-result pid=1867 tid=1867 result=-115
+connect pid=1867 comm=hearth-host dst=172.30.0.10 port=22
+connect-result pid=1867 tid=1867 result=-115
+connect pid=1867 comm=hearth-host dst=172.30.0.10 port=22
+connect-result pid=1867 tid=1867 result=-115
+connect pid=1867 comm=hearth-host dst=172.30.0.10 port=22
+connect-result pid=1867 tid=1867 result=-115
+connect pid=1867 comm=hearth-host dst=172.30.0.10 port=22
+connect-result pid=1867 tid=1867 result=-115
+connect pid=1867 comm=hearth-host dst=172.30.0.10 port=22
+connect-result pid=1867 tid=1867 result=-115
+connect pid=1867 comm=hearth-host dst=172.30.0.10 port=22
+connect-result pid=1867 tid=1867 result=-115
+connect pid=1867 comm=hearth-host dst=172.30.0.10 port=22
+connect-result pid=1867 tid=1867 result=-115
+connect pid=1867 comm=hearth-host dst=172.30.0.10 port=22
+connect-result pid=1867 tid=1867 result=-115
+connect pid=1867 comm=hearth-host dst=172.30.0.10 port=22
+connect-result pid=1867 tid=1867 result=-115
+connect pid=1867 comm=hearth-host dst=172.30.0.10 port=22
+connect-result pid=1867 tid=1867 result=-115
+connect pid=1867 comm=hearth-host dst=172.30.0.10 port=22
+connect-result pid=1867 tid=1867 result=-115
+connect pid=1867 comm=hearth-host dst=172.30.0.10 port=22
+connect-result pid=1867 tid=1867 result=-115
+connect pid=1867 comm=hearth-host dst=172.30.0.10 port=22
+connect-result pid=1867 tid=1867 result=-115
+connect pid=1867 comm=hearth-host dst=172.30.0.10 port=22
+connect-result pid=1867 tid=1867 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=2096 comm=hearth-host dst=172.30.0.14 port=22
+connect-result pid=2096 tid=2096 result=-115
+connect pid=3072 comm=ssh dst=172.30.0.14 port=22
+connect-result pid=3072 tid=3072 result=-115
+connect pid=3156 comm=ssh dst=172.30.0.10 port=22
+connect-result pid=3156 tid=3156 result=-115
+connect pid=4038 comm=ssh dst=172.30.0.6 port=22
+connect-result pid=4038 tid=4038 result=-115
+
+

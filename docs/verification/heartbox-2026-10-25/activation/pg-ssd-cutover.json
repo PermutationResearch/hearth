@@ -1,0 +1,16 @@
+{
+  "utc": "2026-10-25T18:50:51.617647+00:00",
+  "filesystem_uuid": "810e4b0b-a847-4ec2-ab5b-5fc844b554f7",
+  "data_directory": "/srv/hearth-postgres-ssd/18/main",
+  "old_cluster_retained": true,
+  "cluster_files_and_metadata_compared": 6544,
+  "all_table_digests_unchanged": 101,
+  "schema_version": 60,
+  "fsync": "on",
+  "full_page_writes": "on",
+  "synchronous_commit": "on",
+  "same_pg_major": 18,
+  "local_unix_socket_preserved": true,
+  "postgres_started": true,
+  "control_still_stopped": true
+}

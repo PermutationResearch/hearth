@@ -1,0 +1,10 @@
+--- a/crates/hearth-control/src/fleet/worker.rs
++++ b/crates/hearth-control/src/fleet/worker.rs
+@@ -397,7 +397,6 @@
+         check_cancel(cancel)?;
+         self.store.ensure_current(a).await?;
+         let created = self.client.create(project.machine, owner).await?;
+-        check_cancel(cancel)?;
+         self.store.ensure_current(a).await?;
+         self.lifecycle_intent(
+             a,

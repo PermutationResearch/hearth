@@ -1,0 +1,25 @@
+{
+  "utc": "2026-10-25T16:56:37.984419+00:00",
+  "database": "heartbox_rehearsal_01a1722f",
+  "restored_backup_sha256": "dd9ce5f2a4208e3027ecc13517e0258d3302fef9c74c1db2b2e21d09d50dabdf",
+  "migration_output": "applied migrations [50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60]",
+  "audit_verify": "audit rows 32, head 32:794eb1370f7ea96202954c5f1db15ce18945a7e886fea985ca2a52361b41827f; threads 6, events 66; checkpoints 0\nboth chains verified",
+  "preserved_table_digests": {
+    "users": true,
+    "teams": true,
+    "team_members": true,
+    "machines": true,
+    "machine_grants": true,
+    "threads": true,
+    "thread_events": true,
+    "thread_tool_calls": true,
+    "model_calls": true,
+    "audit_events": true,
+    "ssh_certificates": true,
+    "thread_memory_log": true
+  },
+  "machine_accounts_quarantined": 1,
+  "schema_version": 60,
+  "new_agentbox_insert_trigger_present": true,
+  "serving_database_untouched": true
+}

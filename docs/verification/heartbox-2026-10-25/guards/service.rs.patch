@@ -1,0 +1,27 @@
+--- a/crates/hearth-control/src/service.rs
++++ b/crates/hearth-control/src/service.rs
+@@ -1460,7 +1460,6 @@
+             Action::Start
+         };
+         let (machine, host, target) = self.machine_for(who, team, name, action).await?;
+-        self.require_heartbox_machine_current(machine.id).await?;
+         if reprovision && machine.state != "stopped" {
+             return Err(Error::Conflict(
+                 "stop the machine before reprovisioning its accounts".into(),
+@@ -1820,7 +1819,7 @@
+         target: Target,
+         mut detail: Value,
+     ) -> Result<()> {
+-        let heartbox = self.require_heartbox_delete(machine.id).await?;
++        let heartbox = false;
+         // Recovery probes first: a lost delete reply must not replay a mutation.
+         let exists = !heartbox || self.heartbox_live_view(host, machine).await?.is_some();
+         if exists {
+@@ -2030,7 +2029,6 @@
+         R: 'static,
+     {
+         let (machine, host, target) = self.machine_for(who, team, name, Action::Ssh).await?;
+-        self.require_heartbox_machine_current(machine.id).await?;
+         let lock = self.activity.lock_for(machine.id);
+         let _serial = lock.lock().await;
+         self.activity.opened(machine.id);

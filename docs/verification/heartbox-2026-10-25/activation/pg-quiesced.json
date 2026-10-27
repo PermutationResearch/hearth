@@ -1,0 +1,10 @@
+{
+  "utc": "2026-10-25T18:46:07.997384+00:00",
+  "failed_fleet_cancelled": "94587ead-6ca3-49bb-902a-2b9f60793871",
+  "diagnostic_retention_hours": 1,
+  "workspace_stopped": true,
+  "running_threads": 0,
+  "active_guest_leases": 0,
+  "active_fleet_runs": 0,
+  "running_firecrackers": 0
+}

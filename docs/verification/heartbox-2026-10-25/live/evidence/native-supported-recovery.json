@@ -1,0 +1,9 @@
+{
+  "old_boot": "d66aad3e-7c13-43c7-a4e6-59c315a04cde",
+  "new_boot": "d934bc24-aad4-411a-9e7b-34325040309c",
+  "pool_guid": "15928967270274396722",
+  "filesystem_reconcile": "filesystem ownership reconciled after reboot; operation markers and evidence retained",
+  "image_recover": "rolled back import ebd7dce373adfeb2e3703f1268f17b40",
+  "retained_workspace": "/var/lib/hearth-heartbox-01a1722f/host/tmp/filesystem-18cd89dd6d349935924fdf144310dc12",
+  "no_manual_marker_removal": true
+}

@@ -1,0 +1,299 @@
+2026-10-25 15:43:20.596494 hth1  Out IP6 :: > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:43:21.055171 hth1  Out IP6 :: > ff02::1:ff52:e581: ICMP6, neighbor solicitation, who has fe80::f89d:a0ff:fe52:e581, length 32
+2026-10-25 15:43:21.599139 hth1  Out IP6 :: > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:43:22.111166 hth1  Out IP6 fe80::f89d:a0ff:fe52:e581 > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:43:22.111178 hth1  Out IP6 fe80::f89d:a0ff:fe52:e581 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:43:22.432144 hth1  Out IP6 fe80::f89d:a0ff:fe52:e581 > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:43:25.183186 lo    In  IP 172.30.0.5 > 172.30.0.5: ICMP host 172.30.0.6 unreachable, length 68
+2026-10-25 15:43:25.183211 lo    In  IP 172.30.0.5 > 172.30.0.5: ICMP host 172.30.0.6 unreachable, length 68
+2026-10-25 15:43:25.183216 lo    In  IP 172.30.0.5 > 172.30.0.5: ICMP host 172.30.0.6 unreachable, length 68
+2026-10-25 15:43:26.591135 hth1  Out IP6 fe80::f89d:a0ff:fe52:e581 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:43:28.767146 lo    In  IP 172.30.0.5 > 172.30.0.5: ICMP host 172.30.0.6 unreachable, length 68
+2026-10-25 15:43:28.767159 lo    In  IP 172.30.0.5 > 172.30.0.5: ICMP host 172.30.0.6 unreachable, length 68
+2026-10-25 15:43:28.767165 lo    In  IP 172.30.0.5 > 172.30.0.5: ICMP host 172.30.0.6 unreachable, length 68
+2026-10-25 15:43:32.351141 lo    In  IP 172.30.0.5 > 172.30.0.5: ICMP host 172.30.0.6 unreachable, length 68
+2026-10-25 15:43:32.351153 lo    In  IP 172.30.0.5 > 172.30.0.5: ICMP host 172.30.0.6 unreachable, length 68
+2026-10-25 15:43:32.351158 lo    In  IP 172.30.0.5 > 172.30.0.5: ICMP host 172.30.0.6 unreachable, length 68
+2026-10-25 15:43:34.391529 hth1  M   IP6 :: > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:43:34.609625 hth1  M   IP6 :: > ff02::1:ff1e:6: ICMP6, neighbor solicitation, who has fe80::400:acff:fe1e:6, length 32
+2026-10-25 15:43:34.913031 hth1  Out IP 172.30.0.5.51620 > 172.30.0.6.22: Flags [S], seq 3828437803, win 64240, options [mss 1460,sackOK,TS val 4192492401 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:43:34.913040 hth1  Out IP 172.30.0.5.51626 > 172.30.0.6.22: Flags [S], seq 2415652367, win 64240, options [mss 1460,sackOK,TS val 85178498 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:43:34.915262 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.51620: Flags [R.], seq 0, ack 3828437804, win 0, length 0
+2026-10-25 15:43:34.915811 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.51626: Flags [R.], seq 0, ack 2415652368, win 0, length 0
+2026-10-25 15:43:35.416186 hth1  Out IP 172.30.0.5.51636 > 172.30.0.6.22: Flags [S], seq 2498652487, win 64240, options [mss 1460,sackOK,TS val 3684198380 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:43:35.417402 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.51636: Flags [R.], seq 0, ack 2498652488, win 0, length 0
+2026-10-25 15:43:35.428322 hth1  M   IP6 :: > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:43:35.671104 hth1  M   IP6 fe80::400:acff:fe1e:6 > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:43:35.671404 hth1  M   IP6 fe80::400:acff:fe1e:6 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:43:35.807558 hth1  Out IP6 fe80::f89d:a0ff:fe52:e581 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:43:35.917754 hth1  Out IP 172.30.0.5.51642 > 172.30.0.6.22: Flags [S], seq 621384612, win 64240, options [mss 1460,sackOK,TS val 2128237029 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:43:35.919407 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.51642: Flags [R.], seq 0, ack 621384613, win 0, length 0
+2026-10-25 15:43:36.419687 hth1  Out IP 172.30.0.5.51654 > 172.30.0.6.22: Flags [S], seq 3042726362, win 64240, options [mss 1460,sackOK,TS val 755368835 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:43:36.429274 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.51654: Flags [R.], seq 0, ack 3042726363, win 0, length 0
+2026-10-25 15:43:36.550748 hth1  M   IP6 fe80::400:acff:fe1e:6 > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:43:36.929606 hth1  Out IP 172.30.0.5.51668 > 172.30.0.6.22: Flags [S], seq 3650653587, win 64240, options [mss 1460,sackOK,TS val 1721327552 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:43:36.934461 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.51668: Flags [R.], seq 0, ack 3650653588, win 0, length 0
+2026-10-25 15:43:37.434673 hth1  Out IP 172.30.0.5.51682 > 172.30.0.6.22: Flags [S], seq 927310393, win 64240, options [mss 1460,sackOK,TS val 2920226231 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:43:37.439256 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.51682: Flags [S.], seq 2195784369, ack 927310394, win 65160, options [mss 1460,sackOK,TS val 2411968840 ecr 2920226231,nop,wscale 5], length 0
+2026-10-25 15:43:37.439283 hth1  Out IP 172.30.0.5.51682 > 172.30.0.6.22: Flags [.], ack 1, win 126, options [nop,nop,TS val 2920226236 ecr 2411968840], length 0
+2026-10-25 15:43:37.439307 hth1  Out IP 172.30.0.5.51682 > 172.30.0.6.22: Flags [F.], seq 1, ack 1, win 126, options [nop,nop,TS val 2920226236 ecr 2411968840], length 0
+2026-10-25 15:43:37.451969 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.51682: Flags [.], ack 2, win 2037, options [nop,nop,TS val 2411968851 ecr 2920226236], length 0
+2026-10-25 15:43:37.966501 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.51682: Flags [P.], seq 1:23, ack 2, win 2037, options [nop,nop,TS val 2411969368 ecr 2920226236], length 22: SSH: SSH-2.0-OpenSSH_10.5
+2026-10-25 15:43:37.966537 hth1  Out IP 172.30.0.5.51682 > 172.30.0.6.22: Flags [R], seq 927310395, win 0, length 0
+2026-10-25 15:43:39.828737 hth1  M   IP6 fe80::400:acff:fe1e:6 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:43:48.549909 hth1  M   IP6 fe80::400:acff:fe1e:6 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:43:54.239180 hth1  Out IP6 fe80::f89d:a0ff:fe52:e581 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:44:05.829298 hth1  M   IP6 fe80::400:acff:fe1e:6 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:44:18.620507 hth2  Out IP6 :: > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:44:18.911158 hth2  Out IP6 :: > ff02::1:ff09:c716: ICMP6, neighbor solicitation, who has fe80::c85a:8cff:fe09:c716, length 32
+2026-10-25 15:44:19.647142 hth2  Out IP6 :: > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:44:19.967177 hth2  Out IP6 fe80::c85a:8cff:fe09:c716 > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:44:19.967196 hth2  Out IP6 fe80::c85a:8cff:fe09:c716 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:44:20.799150 hth2  Out IP6 fe80::c85a:8cff:fe09:c716 > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:44:23.168476 lo    In  IP 172.30.0.9 > 172.30.0.9: ICMP host 172.30.0.10 unreachable, length 68
+2026-10-25 15:44:23.168500 lo    In  IP 172.30.0.9 > 172.30.0.9: ICMP host 172.30.0.10 unreachable, length 68
+2026-10-25 15:44:23.168505 lo    In  IP 172.30.0.9 > 172.30.0.9: ICMP host 172.30.0.10 unreachable, length 68
+2026-10-25 15:44:23.743126 hth2  Out IP6 fe80::c85a:8cff:fe09:c716 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:44:26.751172 lo    In  IP 172.30.0.9 > 172.30.0.9: ICMP host 172.30.0.10 unreachable, length 68
+2026-10-25 15:44:26.751188 lo    In  IP 172.30.0.9 > 172.30.0.9: ICMP host 172.30.0.10 unreachable, length 68
+2026-10-25 15:44:26.751193 lo    In  IP 172.30.0.9 > 172.30.0.9: ICMP host 172.30.0.10 unreachable, length 68
+2026-10-25 15:44:30.335492 lo    In  IP 172.30.0.9 > 172.30.0.9: ICMP host 172.30.0.10 unreachable, length 68
+2026-10-25 15:44:30.335500 lo    In  IP 172.30.0.9 > 172.30.0.9: ICMP host 172.30.0.10 unreachable, length 68
+2026-10-25 15:44:30.335504 lo    In  IP 172.30.0.9 > 172.30.0.9: ICMP host 172.30.0.10 unreachable, length 68
+2026-10-25 15:44:31.103159 hth2  Out IP6 fe80::c85a:8cff:fe09:c716 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:44:32.639572 hth1  Out IP6 fe80::f89d:a0ff:fe52:e581 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:44:33.919172 lo    In  IP 172.30.0.9 > 172.30.0.9: ICMP host 172.30.0.10 unreachable, length 68
+2026-10-25 15:44:33.919187 lo    In  IP 172.30.0.9 > 172.30.0.9: ICMP host 172.30.0.10 unreachable, length 68
+2026-10-25 15:44:33.919197 lo    In  IP 172.30.0.9 > 172.30.0.9: ICMP host 172.30.0.10 unreachable, length 68
+2026-10-25 15:44:36.589622 hth2  M   IP6 :: > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:44:37.010009 hth2  M   IP6 :: > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:44:37.503057 hth2  M   IP6 :: > ff02::1:ff1e:a: ICMP6, neighbor solicitation, who has fe80::400:acff:fe1e:a, length 32
+2026-10-25 15:44:37.504610 lo    In  IP 172.30.0.9 > 172.30.0.9: ICMP host 172.30.0.10 unreachable, length 68
+2026-10-25 15:44:37.504618 lo    In  IP 172.30.0.9 > 172.30.0.9: ICMP host 172.30.0.10 unreachable, length 68
+2026-10-25 15:44:37.504622 lo    In  IP 172.30.0.9 > 172.30.0.9: ICMP host 172.30.0.10 unreachable, length 68
+2026-10-25 15:44:38.007384 hth2  Out IP 172.30.0.9.39672 > 172.30.0.10.22: Flags [S], seq 1723984700, win 64240, options [mss 1460,sackOK,TS val 1251147512 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:44:38.008670 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.39672: Flags [R.], seq 0, ack 1723984701, win 0, length 0
+2026-10-25 15:44:38.470118 hth1  M   IP6 fe80::400:acff:fe1e:6 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:44:38.509465 hth2  Out IP 172.30.0.9.39688 > 172.30.0.10.22: Flags [S], seq 1672399426, win 64240, options [mss 1460,sackOK,TS val 2865033867 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:44:38.512854 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.39688: Flags [S.], seq 2800819764, ack 1672399427, win 65160, options [mss 1460,sackOK,TS val 340673129 ecr 2865033867,nop,wscale 5], length 0
+2026-10-25 15:44:38.512884 hth2  Out IP 172.30.0.9.39688 > 172.30.0.10.22: Flags [.], ack 1, win 126, options [nop,nop,TS val 2865033870 ecr 340673129], length 0
+2026-10-25 15:44:38.512900 hth2  Out IP 172.30.0.9.39688 > 172.30.0.10.22: Flags [F.], seq 1, ack 1, win 126, options [nop,nop,TS val 2865033870 ecr 340673129], length 0
+2026-10-25 15:44:38.549140 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.39688: Flags [.], ack 2, win 2037, options [nop,nop,TS val 340673159 ecr 2865033870], length 0
+2026-10-25 15:44:38.549378 hth2  M   IP6 fe80::400:acff:fe1e:a > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:44:38.551991 hth2  M   IP6 fe80::400:acff:fe1e:a > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:44:39.498237 hth2  M   IP6 fe80::400:acff:fe1e:a > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:44:39.801300 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.39688: Flags [P.], seq 1:23, ack 2, win 2037, options [nop,nop,TS val 340674417 ecr 2865033870], length 22: SSH: SSH-2.0-OpenSSH_10.5
+2026-10-25 15:44:39.801333 hth2  Out IP 172.30.0.9.39688 > 172.30.0.10.22: Flags [R], seq 1672399428, win 0, length 0
+2026-10-25 15:44:42.697493 hth2  M   IP6 fe80::400:acff:fe1e:a > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:44:45.951327 hth2  Out IP6 fe80::c85a:8cff:fe09:c716 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:44:51.098361 hth2  M   IP6 fe80::400:acff:fe1e:a > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:44:53.226366 hth3  Out IP6 :: > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:44:53.623131 hth3  Out IP6 :: > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:44:54.207157 hth3  Out IP6 :: > ff02::1:ff41:c9c2: ICMP6, neighbor solicitation, who has fe80::a43b:97ff:fe41:c9c2, length 32
+2026-10-25 15:44:55.232184 hth3  Out IP6 fe80::a43b:97ff:fe41:c9c2 > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:44:55.232208 hth3  Out IP6 fe80::a43b:97ff:fe41:c9c2 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:44:55.503143 hth3  Out IP6 fe80::a43b:97ff:fe41:c9c2 > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:44:57.791533 lo    In  IP 172.30.0.13 > 172.30.0.13: ICMP host 172.30.0.14 unreachable, length 68
+2026-10-25 15:44:57.791562 lo    In  IP 172.30.0.13 > 172.30.0.13: ICMP host 172.30.0.14 unreachable, length 68
+2026-10-25 15:44:57.791574 lo    In  IP 172.30.0.13 > 172.30.0.13: ICMP host 172.30.0.14 unreachable, length 68
+2026-10-25 15:44:59.775576 hth3  Out IP6 fe80::a43b:97ff:fe41:c9c2 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:45:01.375156 lo    In  IP 172.30.0.13 > 172.30.0.13: ICMP host 172.30.0.14 unreachable, length 68
+2026-10-25 15:45:01.375167 lo    In  IP 172.30.0.13 > 172.30.0.13: ICMP host 172.30.0.14 unreachable, length 68
+2026-10-25 15:45:01.375172 lo    In  IP 172.30.0.13 > 172.30.0.13: ICMP host 172.30.0.14 unreachable, length 68
+2026-10-25 15:45:04.959151 lo    In  IP 172.30.0.13 > 172.30.0.13: ICMP host 172.30.0.14 unreachable, length 68
+2026-10-25 15:45:04.959162 lo    In  IP 172.30.0.13 > 172.30.0.13: ICMP host 172.30.0.14 unreachable, length 68
+2026-10-25 15:45:04.959166 lo    In  IP 172.30.0.13 > 172.30.0.13: ICMP host 172.30.0.14 unreachable, length 68
+2026-10-25 15:45:07.106428 hth2  M   IP6 fe80::400:acff:fe1e:a > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:45:08.479179 hth3  Out IP6 fe80::a43b:97ff:fe41:c9c2 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:45:08.543137 lo    In  IP 172.30.0.13 > 172.30.0.13: ICMP host 172.30.0.14 unreachable, length 68
+2026-10-25 15:45:08.543147 lo    In  IP 172.30.0.13 > 172.30.0.13: ICMP host 172.30.0.14 unreachable, length 68
+2026-10-25 15:45:08.543151 lo    In  IP 172.30.0.13 > 172.30.0.13: ICMP host 172.30.0.14 unreachable, length 68
+2026-10-25 15:45:11.237504 hth3  M   IP6 :: > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:45:11.452869 hth3  M   IP6 :: > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:45:11.695502 hth3  M   IP6 :: > ff02::1:ff1e:e: ICMP6, neighbor solicitation, who has fe80::400:acff:fe1e:e, length 32
+2026-10-25 15:45:12.127133 lo    In  IP 172.30.0.13 > 172.30.0.13: ICMP host 172.30.0.14 unreachable, length 68
+2026-10-25 15:45:12.127143 lo    In  IP 172.30.0.13 > 172.30.0.13: ICMP host 172.30.0.14 unreachable, length 68
+2026-10-25 15:45:12.127147 lo    In  IP 172.30.0.13 > 172.30.0.13: ICMP host 172.30.0.14 unreachable, length 68
+2026-10-25 15:45:12.630204 hth3  Out IP 172.30.0.13.52614 > 172.30.0.14.22: Flags [S], seq 1900832785, win 64240, options [mss 1460,sackOK,TS val 3659620001 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:45:12.634996 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.52614: Flags [R.], seq 0, ack 1900832786, win 0, length 0
+2026-10-25 15:45:12.766763 hth3  M   IP6 fe80::400:acff:fe1e:e > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:45:12.767594 hth3  M   IP6 fe80::400:acff:fe1e:e > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:45:13.135673 hth3  Out IP 172.30.0.13.52618 > 172.30.0.14.22: Flags [S], seq 2844281036, win 64240, options [mss 1460,sackOK,TS val 994018066 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:45:13.136860 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.52618: Flags [R.], seq 0, ack 2844281037, win 0, length 0
+2026-10-25 15:45:13.498244 hth3  M   IP6 fe80::400:acff:fe1e:e > ff02::16: HBH ICMP6, multicast listener report v2, 1 group record(s), length 28
+2026-10-25 15:45:13.637307 hth3  Out IP 172.30.0.13.52634 > 172.30.0.14.22: Flags [S], seq 4262210196, win 64240, options [mss 1460,sackOK,TS val 4099574372 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:45:13.640485 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.52634: Flags [R.], seq 0, ack 4262210197, win 0, length 0
+2026-10-25 15:45:14.140845 hth3  Out IP 172.30.0.13.52640 > 172.30.0.14.22: Flags [S], seq 1334583570, win 64240, options [mss 1460,sackOK,TS val 1326111221 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:45:14.145516 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.52640: Flags [R.], seq 0, ack 1334583571, win 0, length 0
+2026-10-25 15:45:14.645892 hth3  Out IP 172.30.0.13.52648 > 172.30.0.14.22: Flags [S], seq 1466978366, win 64240, options [mss 1460,sackOK,TS val 3071869294 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:45:14.653304 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.52648: Flags [R.], seq 0, ack 1466978367, win 0, length 0
+2026-10-25 15:45:15.153581 hth3  Out IP 172.30.0.13.52654 > 172.30.0.14.22: Flags [S], seq 2426015162, win 64240, options [mss 1460,sackOK,TS val 2415226871 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:45:15.155029 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.52654: Flags [R.], seq 0, ack 2426015163, win 0, length 0
+2026-10-25 15:45:15.647136 hth2  Out IP6 fe80::c85a:8cff:fe09:c716 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:45:15.655480 hth3  Out IP 172.30.0.13.52662 > 172.30.0.14.22: Flags [S], seq 660108614, win 64240, options [mss 1460,sackOK,TS val 2576212905 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:45:15.662121 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.52662: Flags [R.], seq 0, ack 660108615, win 0, length 0
+2026-10-25 15:45:16.162561 hth3  Out IP 172.30.0.13.52678 > 172.30.0.14.22: Flags [S], seq 2825570243, win 64240, options [mss 1460,sackOK,TS val 1799295305 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:45:16.167315 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.52678: Flags [R.], seq 0, ack 2825570244, win 0, length 0
+2026-10-25 15:45:16.667675 hth3  Out IP 172.30.0.13.52684 > 172.30.0.14.22: Flags [S], seq 2942633572, win 64240, options [mss 1460,sackOK,TS val 1626798814 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:45:16.673979 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.52684: Flags [R.], seq 0, ack 2942633573, win 0, length 0
+2026-10-25 15:45:16.765178 hth3  M   IP6 fe80::400:acff:fe1e:e > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:45:17.174547 hth3  Out IP 172.30.0.13.52698 > 172.30.0.14.22: Flags [S], seq 3788461028, win 64240, options [mss 1460,sackOK,TS val 862422932 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:45:17.176331 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.52698: Flags [R.], seq 0, ack 3788461029, win 0, length 0
+2026-10-25 15:45:17.678050 hth3  Out IP 172.30.0.13.52712 > 172.30.0.14.22: Flags [S], seq 445924860, win 64240, options [mss 1460,sackOK,TS val 2015859308 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:45:17.688535 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.52712: Flags [S.], seq 1762889410, ack 445924861, win 65160, options [mss 1460,sackOK,TS val 2123459961 ecr 2015859308,nop,wscale 5], length 0
+2026-10-25 15:45:17.688629 hth3  Out IP 172.30.0.13.52712 > 172.30.0.14.22: Flags [.], ack 1, win 126, options [nop,nop,TS val 2015859319 ecr 2123459961], length 0
+2026-10-25 15:45:17.688725 hth3  Out IP 172.30.0.13.52712 > 172.30.0.14.22: Flags [F.], seq 1, ack 1, win 126, options [nop,nop,TS val 2015859319 ecr 2123459961], length 0
+2026-10-25 15:45:17.726158 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.52712: Flags [.], ack 2, win 2037, options [nop,nop,TS val 2123459988 ecr 2015859319], length 0
+2026-10-25 15:45:18.116130 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.52712: Flags [P.], seq 1:23, ack 2, win 2037, options [nop,nop,TS val 2123460389 ecr 2015859319], length 22: SSH: SSH-2.0-OpenSSH_10.5
+2026-10-25 15:45:18.116159 hth3  Out IP 172.30.0.13.52712 > 172.30.0.14.22: Flags [R], seq 445924862, win 0, length 0
+2026-10-25 15:45:24.448339 hth3  M   IP6 fe80::400:acff:fe1e:e > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:45:25.375163 hth3  Out IP6 fe80::a43b:97ff:fe41:c9c2 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:45:37.820531 hth2  M   IP6 fe80::400:acff:fe1e:a > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:45:39.809066 hth3  M   IP6 fe80::400:acff:fe1e:e > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:45:46.367154 hth1  Out IP6 fe80::f89d:a0ff:fe52:e581 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:45:47.596150 hth1  M   IP6 fe80::400:acff:fe1e:6 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:46:02.301476 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [S], seq 4152838429, win 64240, options [mss 1460,sackOK,TS val 2433948671 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:46:02.303492 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [S.], seq 2054729464, ack 4152838430, win 65160, options [mss 1460,sackOK,TS val 2123504577 ecr 2433948671,nop,wscale 5], length 0
+2026-10-25 15:46:02.303552 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [.], ack 1, win 126, options [nop,nop,TS val 2433948673 ecr 2123504577], length 0
+2026-10-25 15:46:02.306652 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [P.], seq 1:43, ack 1, win 126, options [nop,nop,TS val 2433948676 ecr 2123504577], length 42: SSH: SSH-2.0-OpenSSH_10.2p1 Ubuntu-2ubuntu3.8
+2026-10-25 15:46:02.307764 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [.], ack 43, win 2035, options [nop,nop,TS val 2123504581 ecr 2433948676], length 0
+2026-10-25 15:46:02.396266 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [P.], seq 1:23, ack 43, win 2035, options [nop,nop,TS val 2123504670 ecr 2433948676], length 22: SSH: SSH-2.0-OpenSSH_10.5
+2026-10-25 15:46:02.396301 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [.], ack 23, win 126, options [nop,nop,TS val 2433948766 ecr 2123504670], length 0
+2026-10-25 15:46:02.396495 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [P.], seq 43:1611, ack 23, win 126, options [nop,nop,TS val 2433948766 ecr 2123504670], length 1568
+2026-10-25 15:46:02.402067 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [.], ack 1611, win 1986, options [nop,nop,TS val 2123504675 ecr 2433948766], length 0
+2026-10-25 15:46:02.404793 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [P.], seq 23:767, ack 1611, win 1986, options [nop,nop,TS val 2123504678 ecr 2433948766], length 744
+2026-10-25 15:46:02.405665 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [P.], seq 1611:2843, ack 767, win 128, options [nop,nop,TS val 2433948775 ecr 2123504678], length 1232
+2026-10-25 15:46:02.414964 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [P.], seq 767:2411, ack 2843, win 2003, options [nop,nop,TS val 2123504688 ecr 2433948775], length 1644
+2026-10-25 15:46:02.414998 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [.], ack 2411, win 135, options [nop,nop,TS val 2433948784 ecr 2123504688], length 0
+2026-10-25 15:46:02.417538 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [P.], seq 2843:2927, ack 2411, win 135, options [nop,nop,TS val 2433948787 ecr 2123504688], length 84
+2026-10-25 15:46:02.467615 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [.], ack 2927, win 2003, options [nop,nop,TS val 2123504741 ecr 2433948787], length 0
+2026-10-25 15:46:02.467649 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [P.], seq 2927:2971, ack 2411, win 135, options [nop,nop,TS val 2433948837 ecr 2123504741], length 44
+2026-10-25 15:46:02.467942 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [.], ack 2971, win 2003, options [nop,nop,TS val 2123504742 ecr 2433948837], length 0
+2026-10-25 15:46:02.468560 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [P.], seq 2411:2455, ack 2971, win 2003, options [nop,nop,TS val 2123504742 ecr 2433948837], length 44
+2026-10-25 15:46:02.468643 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [P.], seq 2971:3031, ack 2455, win 135, options [nop,nop,TS val 2433948838 ecr 2123504742], length 60
+2026-10-25 15:46:02.475274 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [P.], seq 2455:2759, ack 3031, win 2003, options [nop,nop,TS val 2123504749 ecr 2433948838], length 304
+2026-10-25 15:46:02.475369 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [P.], seq 3031:3171, ack 2759, win 141, options [nop,nop,TS val 2433948845 ecr 2123504749], length 140
+2026-10-25 15:46:02.492880 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [P.], seq 2759:2859, ack 3171, win 2003, options [nop,nop,TS val 2123504767 ecr 2433948845], length 100
+2026-10-25 15:46:02.493421 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [P.], seq 3171:3479, ack 2859, win 141, options [nop,nop,TS val 2433948863 ecr 2123504767], length 308
+2026-10-25 15:46:02.533931 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [.], ack 3479, win 2003, options [nop,nop,TS val 2123504808 ecr 2433948863], length 0
+2026-10-25 15:46:02.550008 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [P.], seq 2859:2887, ack 3479, win 2003, options [nop,nop,TS val 2123504824 ecr 2433948863], length 28
+2026-10-25 15:46:02.550238 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [P.], seq 3479:3591, ack 2887, win 141, options [nop,nop,TS val 2433948920 ecr 2123504824], length 112
+2026-10-25 15:46:02.550452 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [.], ack 3591, win 2003, options [nop,nop,TS val 2123504824 ecr 2433948920], length 0
+2026-10-25 15:46:02.751510 hth3  Out IP6 fe80::a43b:97ff:fe41:c9c2 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:46:04.686065 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [P.], seq 2887:3631, ack 3591, win 2003, options [nop,nop,TS val 2123506956 ecr 2433948920], length 744
+2026-10-25 15:46:04.687328 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [P.], seq 3631:3723, ack 3591, win 2003, options [nop,nop,TS val 2123506961 ecr 2433948920], length 92
+2026-10-25 15:46:04.687421 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [.], ack 3723, win 146, options [nop,nop,TS val 2433951057 ecr 2123506956], length 0
+2026-10-25 15:46:04.696891 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [P.], seq 3723:3767, ack 3591, win 2003, options [nop,nop,TS val 2123506971 ecr 2433951057], length 44
+2026-10-25 15:46:04.696961 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [P.], seq 3591:3719, ack 3767, win 146, options [nop,nop,TS val 2433951066 ecr 2123506971], length 128
+2026-10-25 15:46:04.697369 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [.], ack 3719, win 2003, options [nop,nop,TS val 2123506971 ecr 2433951066], length 0
+2026-10-25 15:46:04.703017 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [P.], seq 3767:3839, ack 3719, win 2003, options [nop,nop,TS val 2123506976 ecr 2433951066], length 72
+2026-10-25 15:46:04.703116 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [P.], seq 3719:3755, ack 3839, win 146, options [nop,nop,TS val 2433951073 ecr 2123506976], length 36
+2026-10-25 15:46:04.743894 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [.], ack 3755, win 2003, options [nop,nop,TS val 2123507018 ecr 2433951073], length 0
+2026-10-25 15:46:04.945777 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [P.], seq 3839:3875, ack 3755, win 2003, options [nop,nop,TS val 2123507218 ecr 2433951073], length 36
+2026-10-25 15:46:04.962164 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [P.], seq 3875:3963, ack 3755, win 2003, options [nop,nop,TS val 2123507235 ecr 2433951073], length 88
+2026-10-25 15:46:04.962259 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [.], ack 3963, win 146, options [nop,nop,TS val 2433951332 ecr 2123507218], length 0
+2026-10-25 15:46:04.962310 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [P.], seq 3755:3791, ack 3963, win 146, options [nop,nop,TS val 2433951332 ecr 2123507218], length 36
+2026-10-25 15:46:04.962317 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [P.], seq 3791:3851, ack 3963, win 146, options [nop,nop,TS val 2433951332 ecr 2123507218], length 60
+2026-10-25 15:46:04.962330 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [F.], seq 3851, ack 3963, win 146, options [nop,nop,TS val 2433951332 ecr 2123507218], length 0
+2026-10-25 15:46:04.965139 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [.], ack 3791, win 2003, options [nop,nop,TS val 2123507239 ecr 2433951332], length 0
+2026-10-25 15:46:04.965152 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [.], ack 3851, win 2003, options [nop,nop,TS val 2123507239 ecr 2433951332], length 0
+2026-10-25 15:46:05.013933 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [.], ack 3852, win 2003, options [nop,nop,TS val 2123507288 ecr 2433951332], length 0
+2026-10-25 15:46:05.092891 hth3  In  IP 172.30.0.14.22 > 172.30.0.13.39252: Flags [F.], seq 3963, ack 3852, win 2003, options [nop,nop,TS val 2123507367 ecr 2433951332], length 0
+2026-10-25 15:46:05.092927 hth3  Out IP 172.30.0.13.39252 > 172.30.0.14.22: Flags [.], ack 3964, win 146, options [nop,nop,TS val 2433951462 ecr 2123507367], length 0
+2026-10-25 15:46:11.810808 hth3  M   IP6 fe80::400:acff:fe1e:e > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:46:15.039225 hth2  Out IP6 fe80::c85a:8cff:fe09:c716 > ff02::2: ICMP6, router solicitation, length 16
+2026-10-25 15:46:15.819141 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [S], seq 2827258507, win 64240, options [mss 1460,sackOK,TS val 1838168213 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:46:15.825717 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [S.], seq 1224613584, ack 2827258508, win 65160, options [mss 1460,sackOK,TS val 340770441 ecr 1838168213,nop,wscale 5], length 0
+2026-10-25 15:46:15.825774 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [.], ack 1, win 126, options [nop,nop,TS val 1838168220 ecr 340770441], length 0
+2026-10-25 15:46:15.825859 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [P.], seq 1:43, ack 1, win 126, options [nop,nop,TS val 1838168220 ecr 340770441], length 42: SSH: SSH-2.0-OpenSSH_10.2p1 Ubuntu-2ubuntu3.8
+2026-10-25 15:46:15.828203 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [.], ack 43, win 2035, options [nop,nop,TS val 340770445 ecr 1838168220], length 0
+2026-10-25 15:46:15.941314 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [P.], seq 1:23, ack 43, win 2035, options [nop,nop,TS val 340770557 ecr 1838168220], length 22: SSH: SSH-2.0-OpenSSH_10.5
+2026-10-25 15:46:15.941355 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [.], ack 23, win 126, options [nop,nop,TS val 1838168336 ecr 340770557], length 0
+2026-10-25 15:46:15.941554 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [P.], seq 43:1611, ack 23, win 126, options [nop,nop,TS val 1838168336 ecr 340770557], length 1568
+2026-10-25 15:46:15.944350 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [.], ack 1611, win 1986, options [nop,nop,TS val 340770560 ecr 1838168336], length 0
+2026-10-25 15:46:15.946411 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [P.], seq 23:767, ack 1611, win 1986, options [nop,nop,TS val 340770563 ecr 1838168336], length 744
+2026-10-25 15:46:15.947278 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [P.], seq 1611:2843, ack 767, win 128, options [nop,nop,TS val 1838168342 ecr 340770563], length 1232
+2026-10-25 15:46:15.960227 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [P.], seq 767:2411, ack 2843, win 2003, options [nop,nop,TS val 340770576 ecr 1838168342], length 1644
+2026-10-25 15:46:15.960270 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [.], ack 2411, win 135, options [nop,nop,TS val 1838168355 ecr 340770576], length 0
+2026-10-25 15:46:15.962700 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [P.], seq 2843:2927, ack 2411, win 135, options [nop,nop,TS val 1838168357 ecr 340770576], length 84
+2026-10-25 15:46:16.008815 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [.], ack 2927, win 2003, options [nop,nop,TS val 340770625 ecr 1838168357], length 0
+2026-10-25 15:46:16.008850 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [P.], seq 2927:2971, ack 2411, win 135, options [nop,nop,TS val 1838168403 ecr 340770625], length 44
+2026-10-25 15:46:16.009120 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [.], ack 2971, win 2003, options [nop,nop,TS val 340770626 ecr 1838168403], length 0
+2026-10-25 15:46:16.009340 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [P.], seq 2411:2455, ack 2971, win 2003, options [nop,nop,TS val 340770626 ecr 1838168403], length 44
+2026-10-25 15:46:16.009386 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [P.], seq 2971:3031, ack 2455, win 135, options [nop,nop,TS val 1838168404 ecr 340770626], length 60
+2026-10-25 15:46:16.015474 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [P.], seq 2455:2759, ack 3031, win 2003, options [nop,nop,TS val 340770632 ecr 1838168404], length 304
+2026-10-25 15:46:16.015550 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [P.], seq 3031:3171, ack 2759, win 141, options [nop,nop,TS val 1838168410 ecr 340770632], length 140
+2026-10-25 15:46:16.042427 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [P.], seq 2759:2859, ack 3171, win 2003, options [nop,nop,TS val 340770659 ecr 1838168410], length 100
+2026-10-25 15:46:16.042903 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [P.], seq 3171:3479, ack 2859, win 141, options [nop,nop,TS val 1838168437 ecr 340770659], length 308
+2026-10-25 15:46:16.087602 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [.], ack 3479, win 2003, options [nop,nop,TS val 340770704 ecr 1838168437], length 0
+2026-10-25 15:46:16.090203 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [P.], seq 2859:2887, ack 3479, win 2003, options [nop,nop,TS val 340770707 ecr 1838168437], length 28
+2026-10-25 15:46:16.090322 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [P.], seq 3479:3591, ack 2887, win 141, options [nop,nop,TS val 1838168485 ecr 340770707], length 112
+2026-10-25 15:46:16.090993 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [.], ack 3591, win 2003, options [nop,nop,TS val 340770708 ecr 1838168485], length 0
+2026-10-25 15:46:17.749793 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [P.], seq 2887:3631, ack 3591, win 2003, options [nop,nop,TS val 340772362 ecr 1838168485], length 744
+2026-10-25 15:46:17.751258 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [P.], seq 3631:3723, ack 3591, win 2003, options [nop,nop,TS val 340772368 ecr 1838168485], length 92
+2026-10-25 15:46:17.751297 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [.], ack 3723, win 146, options [nop,nop,TS val 1838170146 ecr 340772362], length 0
+2026-10-25 15:46:17.760639 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [P.], seq 3723:3767, ack 3591, win 2003, options [nop,nop,TS val 340772377 ecr 1838170146], length 44
+2026-10-25 15:46:17.760699 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [P.], seq 3591:3719, ack 3767, win 146, options [nop,nop,TS val 1838170155 ecr 340772377], length 128
+2026-10-25 15:46:17.761280 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [.], ack 3719, win 2003, options [nop,nop,TS val 340772378 ecr 1838170155], length 0
+2026-10-25 15:46:17.766864 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [P.], seq 3767:3839, ack 3719, win 2003, options [nop,nop,TS val 340772383 ecr 1838170155], length 72
+2026-10-25 15:46:17.766914 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [P.], seq 3719:3755, ack 3839, win 146, options [nop,nop,TS val 1838170161 ecr 340772383], length 36
+2026-10-25 15:46:17.816953 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [.], ack 3755, win 2003, options [nop,nop,TS val 340772434 ecr 1838170161], length 0
+2026-10-25 15:46:17.994750 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [P.], seq 3839:3875, ack 3755, win 2003, options [nop,nop,TS val 340772610 ecr 1838170161], length 36
+2026-10-25 15:46:18.011851 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [P.], seq 3875:3963, ack 3755, win 2003, options [nop,nop,TS val 340772628 ecr 1838170161], length 88
+2026-10-25 15:46:18.011951 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [.], ack 3963, win 146, options [nop,nop,TS val 1838170406 ecr 340772610], length 0
+2026-10-25 15:46:18.011999 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [P.], seq 3755:3791, ack 3963, win 146, options [nop,nop,TS val 1838170406 ecr 340772610], length 36
+2026-10-25 15:46:18.012011 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [P.], seq 3791:3851, ack 3963, win 146, options [nop,nop,TS val 1838170406 ecr 340772610], length 60
+2026-10-25 15:46:18.012019 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [F.], seq 3851, ack 3963, win 146, options [nop,nop,TS val 1838170406 ecr 340772610], length 0
+2026-10-25 15:46:18.013357 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [.], ack 3791, win 2003, options [nop,nop,TS val 340772630 ecr 1838170406], length 0
+2026-10-25 15:46:18.013372 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [.], ack 3851, win 2003, options [nop,nop,TS val 340772630 ecr 1838170406], length 0
+2026-10-25 15:46:18.056970 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [.], ack 3852, win 2003, options [nop,nop,TS val 340772674 ecr 1838170406], length 0
+2026-10-25 15:46:18.105784 hth2  In  IP 172.30.0.10.22 > 172.30.0.9.34110: Flags [F.], seq 3963, ack 3852, win 2003, options [nop,nop,TS val 340772722 ecr 1838170406], length 0
+2026-10-25 15:46:18.105836 hth2  Out IP 172.30.0.9.34110 > 172.30.0.10.22: Flags [.], ack 3964, win 146, options [nop,nop,TS val 1838170500 ecr 340772722], length 0
+2026-10-25 15:46:59.453636 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [S], seq 3497209055, win 64240, options [mss 1460,sackOK,TS val 2777929410 ecr 0,nop,wscale 9], length 0
+2026-10-25 15:46:59.473772 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [S.], seq 2518216966, ack 3497209056, win 65160, options [mss 1460,sackOK,TS val 2412170870 ecr 2777929410,nop,wscale 5], length 0
+2026-10-25 15:46:59.473844 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [.], ack 1, win 126, options [nop,nop,TS val 2777929430 ecr 2412170870], length 0
+2026-10-25 15:46:59.473918 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [P.], seq 1:43, ack 1, win 126, options [nop,nop,TS val 2777929430 ecr 2412170870], length 42: SSH: SSH-2.0-OpenSSH_10.2p1 Ubuntu-2ubuntu3.8
+2026-10-25 15:46:59.479512 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [.], ack 43, win 2035, options [nop,nop,TS val 2412170880 ecr 2777929430], length 0
+2026-10-25 15:46:59.577033 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [P.], seq 1:23, ack 43, win 2035, options [nop,nop,TS val 2412170978 ecr 2777929430], length 22: SSH: SSH-2.0-OpenSSH_10.5
+2026-10-25 15:46:59.577072 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [.], ack 23, win 126, options [nop,nop,TS val 2777929533 ecr 2412170978], length 0
+2026-10-25 15:46:59.577307 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [P.], seq 43:1611, ack 23, win 126, options [nop,nop,TS val 2777929534 ecr 2412170978], length 1568
+2026-10-25 15:46:59.580922 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [.], ack 1611, win 1986, options [nop,nop,TS val 2412170982 ecr 2777929534], length 0
+2026-10-25 15:46:59.583442 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [P.], seq 23:767, ack 1611, win 1986, options [nop,nop,TS val 2412170985 ecr 2777929534], length 744
+2026-10-25 15:46:59.584989 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [P.], seq 1611:2843, ack 767, win 128, options [nop,nop,TS val 2777929541 ecr 2412170985], length 1232
+2026-10-25 15:46:59.593852 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [P.], seq 767:2411, ack 2843, win 2003, options [nop,nop,TS val 2412170995 ecr 2777929541], length 1644
+2026-10-25 15:46:59.593870 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [.], ack 2411, win 135, options [nop,nop,TS val 2777929550 ecr 2412170995], length 0
+2026-10-25 15:46:59.595997 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [P.], seq 2843:2927, ack 2411, win 135, options [nop,nop,TS val 2777929552 ecr 2412170995], length 84
+2026-10-25 15:46:59.640300 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [.], ack 2927, win 2003, options [nop,nop,TS val 2412171042 ecr 2777929552], length 0
+2026-10-25 15:46:59.640329 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [P.], seq 2927:2971, ack 2411, win 135, options [nop,nop,TS val 2777929597 ecr 2412171042], length 44
+2026-10-25 15:46:59.640535 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [.], ack 2971, win 2003, options [nop,nop,TS val 2412171042 ecr 2777929597], length 0
+2026-10-25 15:46:59.640712 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [P.], seq 2411:2455, ack 2971, win 2003, options [nop,nop,TS val 2412171042 ecr 2777929597], length 44
+2026-10-25 15:46:59.640870 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [P.], seq 2971:3031, ack 2455, win 135, options [nop,nop,TS val 2777929597 ecr 2412171042], length 60
+2026-10-25 15:46:59.647997 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [P.], seq 2455:2759, ack 3031, win 2003, options [nop,nop,TS val 2412171049 ecr 2777929597], length 304
+2026-10-25 15:46:59.648158 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [P.], seq 3031:3171, ack 2759, win 141, options [nop,nop,TS val 2777929605 ecr 2412171049], length 140
+2026-10-25 15:46:59.669304 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [P.], seq 2759:2859, ack 3171, win 2003, options [nop,nop,TS val 2412171071 ecr 2777929605], length 100
+2026-10-25 15:46:59.669756 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [P.], seq 3171:3479, ack 2859, win 141, options [nop,nop,TS val 2777929626 ecr 2412171071], length 308
+2026-10-25 15:46:59.718287 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [.], ack 3479, win 2003, options [nop,nop,TS val 2412171120 ecr 2777929626], length 0
+2026-10-25 15:46:59.725103 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [P.], seq 2859:2887, ack 3479, win 2003, options [nop,nop,TS val 2412171126 ecr 2777929626], length 28
+2026-10-25 15:46:59.726246 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [P.], seq 3479:3591, ack 2887, win 141, options [nop,nop,TS val 2777929683 ecr 2412171126], length 112
+2026-10-25 15:46:59.726496 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [.], ack 3591, win 2003, options [nop,nop,TS val 2412171128 ecr 2777929683], length 0
+2026-10-25 15:47:01.595879 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [P.], seq 2887:3631, ack 3591, win 2003, options [nop,nop,TS val 2412172997 ecr 2777929683], length 744
+2026-10-25 15:47:01.596271 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [P.], seq 3631:3723, ack 3591, win 2003, options [nop,nop,TS val 2412172998 ecr 2777929683], length 92
+2026-10-25 15:47:01.596299 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [.], ack 3723, win 146, options [nop,nop,TS val 2777931553 ecr 2412172997], length 0
+2026-10-25 15:47:01.598721 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [P.], seq 3723:3767, ack 3591, win 2003, options [nop,nop,TS val 2412173000 ecr 2777931553], length 44
+2026-10-25 15:47:01.598776 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [P.], seq 3591:3719, ack 3767, win 146, options [nop,nop,TS val 2777931555 ecr 2412173000], length 128
+2026-10-25 15:47:01.599013 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [.], ack 3719, win 2003, options [nop,nop,TS val 2412173000 ecr 2777931555], length 0
+2026-10-25 15:47:01.601384 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [P.], seq 3767:3839, ack 3719, win 2003, options [nop,nop,TS val 2412173002 ecr 2777931555], length 72
+2026-10-25 15:47:01.601479 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [P.], seq 3719:3755, ack 3839, win 146, options [nop,nop,TS val 2777931558 ecr 2412173002], length 36
+2026-10-25 15:47:01.649109 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [.], ack 3755, win 2003, options [nop,nop,TS val 2412173050 ecr 2777931558], length 0
+2026-10-25 15:47:01.762604 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [P.], seq 3839:3875, ack 3755, win 2003, options [nop,nop,TS val 2412173163 ecr 2777931558], length 36
+2026-10-25 15:47:01.772719 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [P.], seq 3875:3963, ack 3755, win 2003, options [nop,nop,TS val 2412173174 ecr 2777931558], length 88
+2026-10-25 15:47:01.772768 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [.], ack 3963, win 146, options [nop,nop,TS val 2777931729 ecr 2412173163], length 0
+2026-10-25 15:47:01.772825 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [P.], seq 3755:3791, ack 3963, win 146, options [nop,nop,TS val 2777931729 ecr 2412173163], length 36
+2026-10-25 15:47:01.772843 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [P.], seq 3791:3851, ack 3963, win 146, options [nop,nop,TS val 2777931729 ecr 2412173163], length 60
+2026-10-25 15:47:01.772860 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [F.], seq 3851, ack 3963, win 146, options [nop,nop,TS val 2777931729 ecr 2412173163], length 0
+2026-10-25 15:47:01.773576 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [.], ack 3791, win 2003, options [nop,nop,TS val 2412173175 ecr 2777931729], length 0
+2026-10-25 15:47:01.773587 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [.], ack 3851, win 2003, options [nop,nop,TS val 2412173175 ecr 2777931729], length 0
+2026-10-25 15:47:01.818273 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [.], ack 3852, win 2003, options [nop,nop,TS val 2412173220 ecr 2777931729], length 0
+2026-10-25 15:47:01.864106 hth1  In  IP 172.30.0.6.22 > 172.30.0.5.45684: Flags [F.], seq 3963, ack 3852, win 2003, options [nop,nop,TS val 2412173265 ecr 2777931729], length 0
+2026-10-25 15:47:01.864140 hth1  Out IP 172.30.0.5.45684 > 172.30.0.6.22: Flags [.], ack 3964, win 146, options [nop,nop,TS val 2777931821 ecr 2412173265], length 0
+

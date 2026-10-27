@@ -1,0 +1,14 @@
+   Compiling hearth-host v0.1.0 (/home/cno.guest/heartbox-01a1722f/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 18.30s
+     Running tests/resource_presence.rs (/home/cno.guest/hearth-target/release/deps/resource_presence-55ba1b215a1604f6)
+
+running 6 tests
+test any_state_object_including_dangling_symlink_is_present ... ok
+test failed_rollback_dataset_remains_present_without_a_machine_record ... ok
+test invalid_native_name_is_rejected_before_inspection ... ok
+test successful_pool_inventory_proves_exact_resource_absence ... ok
+test unrecorded_state_directory_is_present_without_recovery ... ok
+test zfs_inventory_failure_cannot_report_absence ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

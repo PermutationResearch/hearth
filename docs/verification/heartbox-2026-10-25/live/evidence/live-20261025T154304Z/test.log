@@ -1,0 +1,7 @@
+
+running 1 test
+test two_real_native_workers_publish_and_leave_durable_artifacts ... real Heartbox evidence: /var/lib/hearth-heartbox-01a1722f/evidence/real-heartbox-882e2ee6-d076-419e-af69-2a09b099f957
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 245.03s
+
