@@ -60,6 +60,7 @@ mod compaction;
 mod configuration;
 mod eval;
 mod evals;
+mod evaluation_grants;
 mod fleet;
 mod fleet_tools;
 mod heartbox;
@@ -103,6 +104,7 @@ pub use compaction::CompactionEnd;
 pub use configuration::ReloadConfiguration;
 pub use eval::Rebuilt;
 pub use evals::{DevCases, DevResult, NewRun, RunView, SuiteView, code_configuration_digest};
+pub use evaluation_grants::NewEvaluationGrant;
 pub use loops::NewLoop;
 pub use memory_check::MemoryCheck;
 pub(crate) use redaction::redact_chain;
@@ -860,6 +862,15 @@ impl Threads {
         check_message(&new.message)?;
         if new.token_budget.is_some_and(|b| b <= 0) {
             return Err(Error::Invalid("token_budget must be positive".into()));
+        }
+        if self.inner.models.evaluation_grants_required()
+            && !new
+                .token_budget
+                .is_some_and(|b| (1..=crate::evaluation_funding::MAX_THREAD_TOKENS).contains(&b))
+        {
+            return Err(Error::Invalid(
+                "evaluation-only threads require an explicit 1..=50000 token_budget".into(),
+            ));
         }
         // A thread a person starts asks before each change until someone
         // switches it to auto, which is journaled as `thread.mode`. Routines,

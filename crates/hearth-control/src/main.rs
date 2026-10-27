@@ -595,11 +595,25 @@ async fn serve(config: &Config) -> Result<()> {
         config.usage_sample_secs.max(5),
     ));
     let control = control.with_heartboxes(config.heartbox.clone())?;
+    if config.evaluation_only
+        && (config.models.len() != 1
+            || config.default_model.as_deref() != config.models.first().map(|m| m.name.as_str())
+            || config.compressor_model.as_deref() != config.default_model.as_deref())
+    {
+        return Err(Error::Invalid(
+            "evaluation_only requires one explicit model route, selected as both default_model and compressor_model".into(),
+        ));
+    }
     let models = hearth_control::models::Models::from_config(
         &config.models,
         config.default_model.as_deref(),
         config.compressor_model.as_deref(),
     )?;
+    let models = if config.evaluation_only {
+        models.require_evaluation_grants(pool.clone())?
+    } else {
+        models
+    };
     let lease = std::time::Duration::from_secs(config.thread_lease_secs.max(3));
     // The agent's own key: each tool call gets a five-minute certificate for
     // it, so the agent reaches machines the way people do.

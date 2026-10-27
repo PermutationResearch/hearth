@@ -28,6 +28,8 @@ pub struct OpenAiResponsesConfig {
     pub base_url: String,
     pub api_key: Option<String>,
     pub model: String,
+    /// Optional provider-enforced output ceiling; omitted from legacy requests.
+    pub max_output_tokens: Option<u32>,
     pub reasoning_effort: String,
     pub request_timeout: Duration,
     pub max_request_body_bytes: usize,
@@ -46,6 +48,7 @@ impl OpenAiResponsesConfig {
             base_url: base_url.into(),
             api_key: None,
             model: model.into(),
+            max_output_tokens: None,
             reasoning_effort: "low".into(),
             request_timeout,
             max_request_body_bytes: DEFAULT_MAX_REQUEST_BODY_BYTES,
@@ -60,6 +63,13 @@ impl OpenAiResponsesConfig {
         self
     }
 
+    /// Request an explicit output ceiling on each Responses call.
+    #[must_use]
+    pub fn with_max_output_tokens(mut self, tokens: u32) -> Self {
+        self.max_output_tokens = Some(tokens);
+        self
+    }
+
     #[must_use]
     pub fn with_reasoning_effort(mut self, reasoning_effort: impl Into<String>) -> Self {
         self.reasoning_effort = reasoning_effort.into();
@@ -67,6 +77,11 @@ impl OpenAiResponsesConfig {
     }
 
     fn transport(&self) -> Result<GenericHttpConfig, TransportError> {
+        if self.max_output_tokens == Some(0) {
+            return Err(TransportError::not_dispatched(
+                "max_output_tokens must be positive when configured",
+            ));
+        }
         let mut config = GenericHttpConfig::new(
             format!("{}/responses", self.base_url.trim_end_matches('/')),
             self.request_timeout,
@@ -88,6 +103,7 @@ impl std::fmt::Debug for OpenAiResponsesConfig {
             .field("base_url", &self.base_url)
             .field("api_key", &self.api_key.as_ref().map(|_| "[redacted]"))
             .field("model", &self.model)
+            .field("max_output_tokens", &self.max_output_tokens)
             .field("reasoning_effort", &self.reasoning_effort)
             .field("request_timeout", &self.request_timeout)
             .finish_non_exhaustive()
@@ -97,6 +113,7 @@ impl std::fmt::Debug for OpenAiResponsesConfig {
 #[derive(Clone)]
 struct ResponsesCodec {
     model: String,
+    max_output_tokens: Option<u32>,
     reasoning_effort: String,
 }
 
@@ -105,13 +122,14 @@ struct ResponsesCodec {
 pub(crate) fn fuzz_codec() -> impl HttpCodec {
     ResponsesCodec {
         model: "fuzz".into(),
+        max_output_tokens: None,
         reasoning_effort: "low".into(),
     }
 }
 
 impl HttpCodec for ResponsesCodec {
     fn encode(&self, attempt: &ProviderAttempt) -> Result<Vec<u8>, String> {
-        serde_json::to_vec(&json!({
+        let mut body = json!({
             "model": self.model,
             "input": attempt.messages.iter().flat_map(responses_message).collect::<Vec<_>>(),
             "tools": attempt.tools.iter().map(|tool| json!({
@@ -127,8 +145,11 @@ impl HttpCodec for ResponsesCodec {
             "prompt_cache_options": { "ttl": "30m" },
             "stream": true,
             "store": false,
-        }))
-        .map_err(|error| error.to_string())
+        });
+        if let Some(tokens) = self.max_output_tokens {
+            body["max_output_tokens"] = json!(tokens);
+        }
+        serde_json::to_vec(&body).map_err(|error| error.to_string())
     }
 
     fn decode(&self, response: &[u8]) -> Result<ChatResponse, String> {
@@ -395,6 +416,7 @@ impl OpenAiResponsesModel {
             transport,
             ResponsesCodec {
                 model: config.model,
+                max_output_tokens: config.max_output_tokens,
                 reasoning_effort: config.reasoning_effort,
             },
         )?))
@@ -409,6 +431,7 @@ impl OpenAiResponsesModel {
             transport,
             ResponsesCodec {
                 model: config.model,
+                max_output_tokens: config.max_output_tokens,
                 reasoning_effort: config.reasoning_effort,
             },
             journal,
@@ -437,8 +460,46 @@ mod tests {
     fn codec() -> ResponsesCodec {
         ResponsesCodec {
             model: "gpt-6-astra".into(),
+            max_output_tokens: None,
             reasoning_effort: "high".into(),
         }
+    }
+
+    #[test]
+    fn explicit_output_limit_is_emitted_and_legacy_requests_omit_it() {
+        let (events, _) = hearth_agent_core::EventSink::noop("output-limit".into());
+        let attempt = ProviderAttempt {
+            messages: vec![ChatMessage::text(ChatRole::User, "hello")],
+            tools: Vec::new(),
+            detached_call_ids: Vec::new(),
+            tool_choice: hearth_agent_transport::ToolChoice::Auto,
+            recovery_capability: hearth_agent_transport::RecoveryCapability::ReconcileOnly,
+            idempotency_key: "output-limit:1".into(),
+            attempt: 1,
+            max_attempts: 1,
+            events,
+            trace: hearth_agent_transport::TraceContext::none(),
+        };
+        let legacy: Value = serde_json::from_slice(&codec().encode(&attempt).unwrap()).unwrap();
+        assert!(legacy.get("max_output_tokens").is_none());
+        let limited = ResponsesCodec {
+            max_output_tokens: Some(17),
+            ..codec()
+        };
+        let request: Value = serde_json::from_slice(&limited.encode(&attempt).unwrap()).unwrap();
+        assert_eq!(request["max_output_tokens"], 17);
+        assert!(request.get("max_tokens").is_none());
+    }
+
+    #[test]
+    fn zero_output_limit_is_refused_before_dispatch() {
+        let config = OpenAiResponsesConfig::new(
+            "http://127.0.0.1:1/v1",
+            "gpt-6-astra",
+            Duration::from_secs(1),
+        )
+        .with_max_output_tokens(0);
+        assert!(OpenAiResponsesModel::new(config).is_err());
     }
 
     #[test]

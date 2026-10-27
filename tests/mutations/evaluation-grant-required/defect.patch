@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/models.rs
++++ b/crates/hearth-control/src/models.rs
+@@ -513,7 +513,7 @@
+         idempotency_key: &str,
+         on_delta: &mut (dyn FnMut(&str) + Send),
+     ) -> std::result::Result<Reply, ModelError> {
+-        let reservation = if let Some(funding) = &self.evaluation_funding {
++        let reservation = if let Some(funding) = self.evaluation_funding.as_ref().filter(|_| false) {
+             let scope = EVALUATION_SCOPE.try_with(|scope| *scope).map_err(|_| {
+                 evaluation_admission_error("evaluation-only model call has no grant scope")
+             })?;

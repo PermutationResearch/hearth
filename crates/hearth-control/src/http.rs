@@ -426,6 +426,14 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             get(list_eval_suites::<R, P>).post(create_eval_suite::<R, P>),
         )
         .route(
+            "/api/v1/teams/{team}/evaluation-grants",
+            get(list_evaluation_grants::<R, P>).post(issue_evaluation_grant::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/evaluation-grants/{id}/revoke",
+            post(revoke_evaluation_grant::<R, P>),
+        )
+        .route(
             "/api/v1/teams/{team}/evals/{suite}/cases",
             get(list_eval_cases::<R, P>).post(add_eval_case::<R, P>),
         )
@@ -3310,4 +3318,45 @@ async fn decide_my_note<R: HostRpc, P: IdentityProvider>(
     let who = principal(&app, &headers).await?;
     let decision = note_decision(&verb, body)?;
     Ok(Json(app.control.decide_my_note(&who, id, decision).await?))
+}
+
+/// Funding is served only by explicitly protected evaluation runtimes.
+async fn issue_evaluation_grant<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+    Json(request): Json<crate::threads::NewEvaluationGrant>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let grant = app
+        .threads
+        .issue_evaluation_grant(&app.control, &who, &team, request)
+        .await?;
+    Ok((StatusCode::CREATED, Json(json!(grant))))
+}
+
+async fn list_evaluation_grants<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let grants = app
+        .threads
+        .evaluation_grants(&app.control, &who, &team)
+        .await?;
+    Ok(Json(json!(grants)))
+}
+
+async fn revoke_evaluation_grant<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, id)): Path<(String, uuid::Uuid)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let grant = app
+        .threads
+        .revoke_evaluation_grant(&app.control, &who, &team, id)
+        .await?;
+    Ok(Json(json!(grant)))
 }
