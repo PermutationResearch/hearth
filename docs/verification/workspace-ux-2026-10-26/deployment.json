@@ -1,0 +1,25 @@
+{
+  "source_revision": "168c9e53fddc23ed44d1d4e80a095c2aa2d0800d",
+  "control_sha256": "b0ea776e57509883c0fad401c2b0665da818906f2bd1b814c2a324d4fde5faaa",
+  "config_sha256": "7da00ab33e49e55f91416176990cf3b3dfb9f15521a8154c5d838b0eebd53417",
+  "index_before": "38c29a23601ae93eb274cea9c08380269a191815ba023af5e80e3ff8e2eb670e",
+  "index_after": "2382c2c51883dadf59b7973d13e06e2194302a5fc2ee866681730b9b190c12c6",
+  "before_pid": "1556",
+  "retained_old_fingerprinted_assets": 2,
+  "new_files": 366,
+  "old_console_at": "/home/cno.guest/hearth-live/staging-workspace-ux-20261027/console",
+  "started_unix": 1793076075,
+  "phase": "verified",
+  "after_pid": "1556",
+  "http": {
+    "/healthz": 200,
+    "/readyz": 200,
+    "/": 200,
+    "/tasks/arnaud": 200,
+    "/notes/arnaud": 200,
+    "/skills/arnaud": 200,
+    "/rules/arnaud": 200
+  },
+  "finished_unix": 1793076076,
+  "rollback": "Run the same renameat2 exchange between the retained old_console_at and live console; no database restore is needed."
+}

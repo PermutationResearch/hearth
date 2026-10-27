@@ -1,0 +1,49 @@
+{
+  "phase": "console deployed; workspace recovery approval pending",
+  "before_console_recovery": {
+    "control_sha256": "b0ea776e57509883c0fad401c2b0665da818906f2bd1b814c2a324d4fde5faaa",
+    "config_sha256": "7da00ab33e49e55f91416176990cf3b3dfb9f15521a8154c5d838b0eebd53417",
+    "database": "/srv/hearth-postgres-ssd/18/main|62|62|8",
+    "postgres_mount": "/dev/vdb1 810e4b0b-a847-4ec2-ab5b-5fc844b554f7 /srv/hearth-postgres-ssd",
+    "audit": "rows177 head177:6a7566fd6091be2fe0debc02294b1f9dab4b6e354baab03c3b49e827e3b65be1; threads8 events86 both chains verified"
+  },
+  "console_source": "168c9e53fddc23ed44d1d4e80a095c2aa2d0800d",
+  "original_root_backup": "/Volumes/HearthVM/lima/hearth/disk.before-boot-timeouts-20261027",
+  "original_root_bytes": 42949672960,
+  "root_recovery_changes": [
+    "fstab /boot device wait 600s",
+    "fstab /boot/efi device wait 600s",
+    "fstab PostgreSQL device wait 600s"
+  ],
+  "normal_root_filesystem_check": "passed",
+  "forced_read_only_root_scan": "incomplete; cancelled exit130, not a pass",
+  "autostart_timeout": "45m; bash -n passed; previous script retained; no restart triggered",
+  "workspace_pool": {
+    "id": "10227700296363574362",
+    "file": "/var/lib/hearth-pool.img",
+    "state": "not imported; metadata reported damaged",
+    "assessment_command": "zpool import -f -F -n -N -d /var/lib/hearth-pool.img hearth",
+    "assessment_exit": 1,
+    "assessment": "Would be able to return hearth to its state as of Tue Oct 27 01:41:42 2026. Would discard approximately 62 seconds of transactions.",
+    "timezone": "Etc/UTC",
+    "actual_recovery_applied": false
+  },
+  "browser": {
+    "authenticated": true,
+    "credential_read_required": false,
+    "group_folding": true,
+    "folds_persist_after_reload": true,
+    "sidebar_close_reopen_focus": true,
+    "task_empty_columns_toggle": true,
+    "task_screenshot": "hearth-tasks-deployed.png",
+    "notes_guidance": true,
+    "skill_publication_help": true,
+    "rule_effect_preview": true,
+    "knowledge_writes": false,
+    "real_model_call": false
+  },
+  "tool_notes": [
+    "Native summary disclosure did not match a Playwright role=button locator; fresh accessibility state confirmed it, and its exact visible text opened it successfully.",
+    "Guest lacks rg; used existing awk for the process-name probe. First hearth-host unit name was a guessed inactive unit, not evidence of host failure."
+  ]
+}
