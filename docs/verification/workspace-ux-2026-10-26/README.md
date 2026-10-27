@@ -1,7 +1,8 @@
 # Workspace navigation, tasks and knowledge UX — 2026-10-26
 
 Local qualification passed: 453 tests across 52 console files, application and
-browser-test TypeScript, and a production console build. The three navigation/
+browser-test TypeScript, and a production console build. A follow-up keyboard regression also failed before fixing focus on reopen.
+The three navigation/
 board regressions failed against the old implementation; six AI workflow cases
 failed before implementation and then passed (the read-only case already passed).
 
@@ -37,3 +38,9 @@ At qualification time, the Mac had rebooted and the live VM's automatic start
 was stuck waiting for SSH. Deployment and real-model UI verification are pending
 recovery of that existing instance at the same access address. No live knowledge
 or approval policy has been written by the verification workflow.
+
+Browser checks on labeled local fixtures passed section folding/reload retention,
+desktop close/reopen, phone drawer focus return and a 375px layout with no
+horizontal overflow. A simulated completed reply opened and focused the editable
+note without saving it. This is browser presentation evidence, not a live-model
+quality result. Final focus/copy changes again passed all 453 tests and TypeScript.

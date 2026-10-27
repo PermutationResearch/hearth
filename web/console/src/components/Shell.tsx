@@ -124,8 +124,11 @@ export function Shell() {
   const [collapsed, setCollapsed] = useSavedFlag("hearth.sidebar.collapsed");
   const reopen = useRef<HTMLButtonElement>(null);
   const focusReopen = useRef(false);
+  const focusSidebar = useRef(false);
+  const closeSidebar = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (collapsed && focusReopen.current) { reopen.current?.focus(); focusReopen.current = false; }
+    if (!collapsed && focusSidebar.current) { closeSidebar.current?.focus(); focusSidebar.current = false; }
   }, [collapsed]);
   const setTeam = useCallback((slug: string) => {
     setChosen(slug);
@@ -174,7 +177,7 @@ export function Shell() {
             <img src="/favicon.svg" alt="" width="18" height="18" />
             <span>Hearth</span>
           </Link>
-          <button type="button" className="icon-button sidebar-close" aria-label="Close sidebar" title="Close sidebar"
+          <button ref={closeSidebar} type="button" className="icon-button sidebar-close" aria-label="Close sidebar" title="Close sidebar"
             aria-controls="sidebar" aria-expanded={small ? drawer : !collapsed}
             onClick={() => { if (small) setDrawer(false); else { focusReopen.current = true; setCollapsed(true); } }}>
             {icon(PanelLeft, 18)}
@@ -263,7 +266,7 @@ export function Shell() {
       <div ref={mainCol} className="main-col">
         <header className="desktopbar" hidden={!collapsed}>
           <button ref={reopen} type="button" className="icon-button" aria-label="Open sidebar" title="Open sidebar"
-            aria-controls="sidebar" aria-expanded={false} onClick={() => setCollapsed(false)}>{icon(PanelLeft, 18)}</button>
+            aria-controls="sidebar" aria-expanded={false} onClick={() => { focusSidebar.current = true; setCollapsed(false); }}>{icon(PanelLeft, 18)}</button>
           <Link to="/" className="brand">Hearth</Link>
         </header>
         <header className="mobilebar">

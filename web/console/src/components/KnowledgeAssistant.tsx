@@ -91,10 +91,13 @@ function DraftResult({ id, kind, onDraft, onAgain }: {
   const complete = terminal?.kind === "turn.completed";
   const reply = [...journal].reverse().find(e => e.kind === "assistant.message" && typeof e.payload.text === "string");
   const draft = complete && reply ? readKnowledgeDraft(kind, String(reply.payload.text)) : null;
+  const connectionIssue = events.error && (events.error.includes("Could not read")
+    ? "We could not read the drafting conversation. Open it to continue."
+    : "Connection interrupted. Open the conversation for its current status; any completed draft received here is still available.");
   const waiting = journal.some(e => e.kind === "tool.pending") && !terminal;
   return <div className="knowledge-result">
-    <p role="status">{complete ? "Draft ready for your review." : terminal ? "The draft did not finish. Open the conversation to see what happened, or try again." : waiting ? "The conversation needs attention. Open it to review the request, or stop the draft." : "Drafting… You can keep working while the conversation runs."}</p>
-    {events.error && <p className="small state-warn">{events.error}</p>}
+    <p role="status">{complete ? (draft ? "Draft ready for your review." : "The conversation finished, but its draft needs attention.") : terminal ? "The draft did not finish. Open the conversation to see what happened, or try again." : waiting ? "The conversation needs attention. Open it to review the request, or stop the draft." : "Drafting… You can keep working while the conversation runs."}</p>
+    {connectionIssue && <p className="small state-warn">{connectionIssue}</p>}
     {complete && !draft && <p className="state-warn">We could not turn this reply into a draft. Open the conversation to read it, or try again.</p>}
     {draft && <>
       <div className="knowledge-preview" aria-label="AI draft preview">

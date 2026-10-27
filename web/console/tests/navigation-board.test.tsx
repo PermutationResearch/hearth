@@ -41,6 +41,7 @@ it("closes the desktop sidebar, moves focus to reopen, and remembers closed stat
   expect(screen.queryByRole("complementary", { name: "Sidebar" })).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Open sidebar" }));
   expect(screen.getByRole("complementary", { name: "Sidebar" })).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close sidebar" }));
 });
 const controls: TaskControls = { steer: () => true, open: vi.fn(), start: vi.fn(), close: vi.fn(), release: vi.fn(), machineOf: () => "workspace" };
 const task = { id: 123, title: "Verify live Heartbox worker after supervisor fix on an independent scope", state: "stale", status: "open", fleet: { coordinator: "coordinator" }, unblocks: 0, parent: null, open_blockers: [] } as unknown as Task;
