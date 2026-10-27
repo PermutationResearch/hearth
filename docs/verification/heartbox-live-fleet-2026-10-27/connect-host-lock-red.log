@@ -1,0 +1,34 @@
+   Compiling generic-array v0.14.9
+   Compiling typenum v1.20.1
+   Compiling serde_core v1.0.229
+   Compiling libc v0.2.191
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.6
+   Compiling serde v1.0.229
+   Compiling serde_json v1.0.154
+   Compiling digest v0.10.7
+   Compiling cpufeatures v0.2.17
+   Compiling memchr v2.8.3
+   Compiling sha2 v0.10.9
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source/crates/hearth-host)
+    Finished `test` profile [unoptimized] target(s) in 26.40s
+     Running tests/vsock.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/vsock-a24a4a16fd63d993)
+
+running 1 test
+test connecting_a_running_guest_does_not_wait_for_the_host_mutation_lock ... FAILED
+
+failures:
+
+---- connecting_a_running_guest_does_not_wait_for_the_host_mutation_lock stdout ----
+
+thread 'connecting_a_running_guest_does_not_wait_for_the_host_mutation_lock' (31163) panicked at crates/hearth-host/tests/vsock.rs:230:5:
+an unrelated lifecycle mutation must not block a running guest's connection
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    connecting_a_running_guest_does_not_wait_for_the_host_mutation_lock
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 2.01s
+
+error: test failed, to rerun pass `-p hearth-host --test vsock`

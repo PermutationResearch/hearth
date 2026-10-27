@@ -1,0 +1,24 @@
+{
+  "base": "9d5a810",
+  "production_files": [
+    "crates/hearth-host/src/host/connect.rs"
+  ],
+  "test_file": "crates/hearth-host/tests/vsock.rs",
+  "red": {
+    "command": "cargo test -p hearth-host --test vsock connecting_a_running_guest_does_not_wait_for_the_host_mutation_lock -- --exact",
+    "selected": 1,
+    "failed": 1,
+    "exit": 101,
+    "reason": "unrelated mutation lock prevented connection admission before the two-second completion assertion; connector and socket peer joined before assertion"
+  },
+  "green": {
+    "command": "cargo test -p hearth-host --test vsock",
+    "passed": 14,
+    "failed": 0,
+    "ignored": 0,
+    "filtered": 0
+  },
+  "change": "connection admission reads the atomic regular typed record and verifies one live VMM with the recorded PID; it performs no migration, adoption or crash-recovery writes",
+  "unchanged": "jail, vsock socket scope, SSH deadline and global mutation serialization",
+  "compatibility": "legacy records and stale cached PIDs require the existing locked lifecycle reconciliation before connecting"
+}

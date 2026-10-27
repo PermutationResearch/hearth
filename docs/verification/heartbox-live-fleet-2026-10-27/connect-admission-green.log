@@ -1,0 +1,22 @@
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source/crates/hearth-host)
+    Finished `test` profile [unoptimized] target(s) in 2.17s
+     Running tests/vsock.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/vsock-a24a4a16fd63d993)
+
+running 14 tests
+test a_connection_reaches_the_guest_port_and_carries_bytes_both_ways ... ok
+test a_dead_vmm_is_refused_without_recovering_its_machine_record ... ok
+test a_jailed_machine_with_the_longest_name_is_reached_through_its_jail_root ... ok
+test a_record_cannot_admit_a_connection_for_another_machine_name ... ok
+test a_socket_path_too_long_for_an_address_is_reached_through_its_directory ... ok
+test a_running_machine_is_reached_through_its_own_socket ... ok
+test connection_admission_refuses_a_stale_recorded_vmm_pid ... ok
+test connecting_a_running_guest_does_not_wait_for_the_host_mutation_lock ... ok
+test connection_admission_refuses_legacy_access_without_migrating_it ... ok
+test only_a_missing_or_refusing_socket_suggests_the_machine_is_stopped ... ok
+test nobody_listening_is_an_error_not_a_hang ... ok
+test the_control_plane_may_ask_only_for_ssh_into_a_named_machine ... ok
+test connection_admission_refuses_multiple_matching_vmm_processes ... ok
+test connection_admission_requires_a_regular_machine_record ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

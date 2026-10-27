@@ -192,3 +192,163 @@ fn only_a_missing_or_refusing_socket_suggests_the_machine_is_stopped() {
     let err = vsock::connect(&file.join("vsock.sock"), 22).unwrap_err();
     assert!(!err.message().contains("is the machine running"), "{err}");
 }
+
+#[test]
+fn connecting_a_running_guest_does_not_wait_for_the_host_mutation_lock() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    host.start("alpha").unwrap();
+    let socket = host.vsock_socket("alpha").unwrap();
+    let guest = fake_firecracker(&socket, 22);
+    let lock = std::fs::OpenOptions::new()
+        .write(true)
+        .open(host.layout().lock_file())
+        .unwrap();
+    lock.lock().unwrap();
+    let (completed, completion) = std::sync::mpsc::channel();
+    let connecting = std::thread::spawn(move || {
+        let result = host.connect("alpha", 22).and_then(|stream| {
+            let mut out = Vec::new();
+            vsock::relay(stream, &b"ping"[..], &mut out)?;
+            Ok(out)
+        });
+        let _ = completed.send(());
+        result
+    });
+    let finished_while_locked = completion.recv_timeout(Duration::from_secs(2)).is_ok();
+    // Release and join before asserting, including the old blocked behavior.
+    drop(lock);
+    let result = connecting.join();
+    // If admission failed before dialing, wake the owned peer so it can join.
+    drop(UnixStream::connect(&socket));
+    let handshake = guest.join().unwrap();
+    let output = result.unwrap().unwrap();
+    assert_eq!(output, b"PING");
+    assert_eq!(handshake, "CONNECT 22\n");
+    assert!(
+        finished_while_locked,
+        "an unrelated lifecycle mutation must not block a running guest's connection"
+    );
+}
+
+#[test]
+fn a_dead_vmm_is_refused_without_recovering_its_machine_record() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    let running = host.start("alpha").unwrap();
+    let hearth_host::model::Power::Running { pid } = running.power else {
+        panic!("fixture must start a VMM");
+    };
+    host.sys().kill_process(pid);
+    let path = host.layout().machine_json("alpha");
+    let original = std::fs::read_to_string(&path).unwrap();
+    assert!(host.connect("alpha", 22).is_err());
+    assert_eq!(
+        std::fs::read_to_string(path).unwrap(),
+        original,
+        "connection admission must not perform lifecycle recovery"
+    );
+}
+
+#[test]
+fn connection_admission_refuses_legacy_access_without_migrating_it() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    host.start("alpha").unwrap();
+    let path = host.layout().machine_json("alpha");
+    let mut record: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    record["cert_access"] = serde_json::json!({
+        "user_ca": common::access().user_ca,
+        "principals": ["root"]
+    });
+    let legacy = serde_json::to_vec(&record).unwrap();
+    std::fs::write(&path, &legacy).unwrap();
+    let error = host.connect("alpha", 22).unwrap_err();
+    assert!(error.message().contains("principals"), "{error}");
+    assert_eq!(std::fs::read(path).unwrap(), legacy);
+    assert!(
+        !host.layout().accounts_incomplete("alpha").exists(),
+        "locked lifecycle admission owns legacy migration and quarantine"
+    );
+}
+
+#[test]
+fn a_record_cannot_admit_a_connection_for_another_machine_name() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    for name in ["alpha", "beta"] {
+        create(&host, name);
+        host.start(name).unwrap();
+    }
+    let beta = std::fs::read(host.layout().machine_json("beta")).unwrap();
+    std::fs::write(host.layout().machine_json("alpha"), &beta).unwrap();
+    let socket = host.vsock_socket("alpha").unwrap();
+    let guest = fake_firecracker(&socket, 22);
+    let error = host.connect("alpha", 22).err();
+    // A refusal before dialing must still allow the owned peer to join.
+    drop(UnixStream::connect(&socket));
+    guest.join().unwrap();
+    let error = error.expect("a different machine's record must not authorize this socket");
+    assert!(error.message().contains("name does not match"), "{error}");
+}
+
+#[test]
+fn connection_admission_requires_a_regular_machine_record() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    host.start("alpha").unwrap();
+    let path = host.layout().machine_json("alpha");
+    let target = tmp.0.join("record.json");
+    std::fs::rename(&path, &target).unwrap();
+    let original = std::fs::read(&target).unwrap();
+    std::os::unix::fs::symlink(&target, &path).unwrap();
+    let error = host.connect("alpha", 22).unwrap_err();
+    assert!(error.message().contains("not a regular file"), "{error}");
+    assert_eq!(std::fs::read(target).unwrap(), original);
+    assert!(
+        std::fs::symlink_metadata(path)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+}
+
+#[test]
+fn connection_admission_refuses_multiple_matching_vmm_processes() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    host.start("alpha").unwrap();
+    hearth_host::sys::Sys::spawn_firecracker(
+        host.sys(),
+        Path::new("firecracker"),
+        &host.layout().api_socket("alpha"),
+        &host.layout().vm_config("alpha"),
+        &host.layout().serial_log("alpha"),
+    )
+    .unwrap();
+    let error = host.connect("alpha", 22).unwrap_err();
+    assert!(error.message().contains("multiple VMM writers"), "{error}");
+}
+
+#[test]
+fn connection_admission_refuses_a_stale_recorded_vmm_pid() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    host.start("alpha").unwrap();
+    let path = host.layout().machine_json("alpha");
+    let mut record: hearth_host::model::Machine =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    record.power = hearth_host::model::Power::Running { pid: 999_999 };
+    let stale = serde_json::to_vec(&record).unwrap();
+    std::fs::write(&path, &stale).unwrap();
+    let error = host.connect("alpha", 22).unwrap_err();
+    assert!(error.message().contains("recorded VMM"), "{error}");
+    assert_eq!(std::fs::read(path).unwrap(), stale);
+}

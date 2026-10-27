@@ -243,7 +243,8 @@ def allocate(c):
     c.api('/api/v1/teams', {'slug': c.d['team'], 'name': 'Private live native fleet qualification'})
     machine = c.api('/api/v1/teams/' + c.d['team'] + '/machines',
                     {'name': c.d['canonical_name'], 'image': c.d['heartbox']['image'],
-                     'vcpus': 1, 'mem_mib': c.d['heartbox']['mem_mib']})
+                     'vcpus': 1, 'mem_mib': c.d['heartbox']['mem_mib'],
+                     'disk_gib': c.d['heartbox'].get('disk_gib')})
     c.record('identity', {'machine': str(uuid.UUID(machine['id'])), 'host_machine': machine['host_machine_name'],
                         'team': c.d['team'], 'database': c.d['database'], 'repo': c.d['repository'],
                         'source_commit': c.d['source_commit'], 'scope': 'live built-in coordinator; two native Firecracker workers; public APIs; OIDC login not qualified'})

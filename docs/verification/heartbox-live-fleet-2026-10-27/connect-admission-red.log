@@ -1,0 +1,61 @@
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source/crates/hearth-host)
+    Finished `test` profile [unoptimized] target(s) in 0.57s
+     Running tests/vsock.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/vsock-a24a4a16fd63d993)
+
+running 14 tests
+test a_jailed_machine_with_the_longest_name_is_reached_through_its_jail_root ... ok
+test a_connection_reaches_the_guest_port_and_carries_bytes_both_ways ... ok
+test a_dead_vmm_is_refused_without_recovering_its_machine_record ... FAILED
+test a_socket_path_too_long_for_an_address_is_reached_through_its_directory ... ok
+test a_record_cannot_admit_a_connection_for_another_machine_name ... FAILED
+test connection_admission_refuses_a_stale_recorded_vmm_pid ... FAILED
+test connection_admission_refuses_multiple_matching_vmm_processes ... ok
+test connection_admission_refuses_legacy_access_without_migrating_it ... FAILED
+test a_running_machine_is_reached_through_its_own_socket ... ok
+test nobody_listening_is_an_error_not_a_hang ... ok
+test only_a_missing_or_refusing_socket_suggests_the_machine_is_stopped ... ok
+test the_control_plane_may_ask_only_for_ssh_into_a_named_machine ... ok
+test connection_admission_requires_a_regular_machine_record ... ok
+test connecting_a_running_guest_does_not_wait_for_the_host_mutation_lock ... FAILED
+
+failures:
+
+---- a_dead_vmm_is_refused_without_recovering_its_machine_record stdout ----
+
+thread 'a_dead_vmm_is_refused_without_recovering_its_machine_record' (31237) panicked at crates/hearth-host/tests/vsock.rs:250:5:
+assertion `left == right` failed: connection admission must not perform lifecycle recovery
+  left: [123, 10, 32, 32, 34, 110, 97, 109, 101, 34, 58, 32, 34, 97, 108, 112, 104, 97, 34, 44, 10, 32, 32, 34, 105, 109, 97, 103, 101, 34, 58, 32, 34, 117, 98, 117, 110, 116, 117, 34, 44, 10, 32, 32, 34, 118, 99, 112, 117, 115, 34, 58, 32, 50, 44, 10, 32, 32, 34, 109, 101, 109, 95, 109, 105, 98, 34, 58, 32, 53, 49, 50, 44, 10, 32, 32, 34, 100, 105, 115, 107, 95, 103, 105, 98, 34, 58, 32, 50, 44, 10, 32, 32, 34, 115, 108, 111, 116, 34, 58, 32, 49, 44, 10, 32, 32, 34, 112, 111, 119, 101, 114, 34, 58, 32, 123, 10, 32, 32, 32, 32, 34, 115, 116, 97, 116, 101, 34, 58, 32, 34, 115, 116, 111, 112, 112, 101, 100, 34, 44, 10, 32, 32, 32, 32, 34, 108, 97, 115, 116, 95, 115, 116, 111, 112, 34, 58, 32, 34, 99, 114, 97, 115, 104, 101, 100, 34, 10, 32, 32, 125, 44, 10, 32, 32, 34, 99, 108, 111, 110, 101, 100, 95, 102, 114, 111, 109, 34, 58, 32, 110, 117, 108, 108, 44, 10, 32, 32, 34, 99, 114, 101, 97, 116, 101, 100, 95, 97, 116, 95, 117, 110, 105, 120, 34, 58, 32, 49, 55, 57, 51, 49, 50, 49, 48, 57, 50, 44, 10, 32, 32, 34, 99, 101, 114, 116, 95, 97, 99, 99, 101, 115, 115, 34, 58, 32, 110, 117, 108, 108, 10, 125, 10]
+ right: [123, 10, 32, 32, 34, 110, 97, 109, 101, 34, 58, 32, 34, 97, 108, 112, 104, 97, 34, 44, 10, 32, 32, 34, 105, 109, 97, 103, 101, 34, 58, 32, 34, 117, 98, 117, 110, 116, 117, 34, 44, 10, 32, 32, 34, 118, 99, 112, 117, 115, 34, 58, 32, 50, 44, 10, 32, 32, 34, 109, 101, 109, 95, 109, 105, 98, 34, 58, 32, 53, 49, 50, 44, 10, 32, 32, 34, 100, 105, 115, 107, 95, 103, 105, 98, 34, 58, 32, 50, 44, 10, 32, 32, 34, 115, 108, 111, 116, 34, 58, 32, 49, 44, 10, 32, 32, 34, 112, 111, 119, 101, 114, 34, 58, 32, 123, 10, 32, 32, 32, 32, 34, 115, 116, 97, 116, 101, 34, 58, 32, 34, 114, 117, 110, 110, 105, 110, 103, 34, 44, 10, 32, 32, 32, 32, 34, 112, 105, 100, 34, 58, 32, 49, 48, 48, 49, 10, 32, 32, 125, 44, 10, 32, 32, 34, 99, 108, 111, 110, 101, 100, 95, 102, 114, 111, 109, 34, 58, 32, 110, 117, 108, 108, 44, 10, 32, 32, 34, 99, 114, 101, 97, 116, 101, 100, 95, 97, 116, 95, 117, 110, 105, 120, 34, 58, 32, 49, 55, 57, 51, 49, 50, 49, 48, 57, 50, 44, 10, 32, 32, 34, 99, 101, 114, 116, 95, 97, 99, 99, 101, 115, 115, 34, 58, 32, 110, 117, 108, 108, 10, 125, 10]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- a_record_cannot_admit_a_connection_for_another_machine_name stdout ----
+
+thread 'a_record_cannot_admit_a_connection_for_another_machine_name' (31240) panicked at crates/hearth-host/tests/vsock.rs:297:23:
+a different machine's record must not authorize this socket
+
+---- connection_admission_refuses_a_stale_recorded_vmm_pid stdout ----
+
+thread 'connection_admission_refuses_a_stale_recorded_vmm_pid' (31249) panicked at crates/hearth-host/tests/vsock.rs:350:5:
+/tmp/hearth-test-31235-7/state/machines/alpha/vsock.sock: No such file or directory (os error 2) (is the machine running?)
+
+---- connection_admission_refuses_legacy_access_without_migrating_it stdout ----
+
+thread 'connection_admission_refuses_legacy_access_without_migrating_it' (31254) panicked at crates/hearth-host/tests/vsock.rs:273:5:
+/tmp/hearth-test-31235-8/state/machines/alpha/vsock.sock: No such file or directory (os error 2) (is the machine running?)
+
+---- connecting_a_running_guest_does_not_wait_for_the_host_mutation_lock stdout ----
+
+thread 'connecting_a_running_guest_does_not_wait_for_the_host_mutation_lock' (31248) panicked at crates/hearth-host/tests/vsock.rs:230:5:
+an unrelated lifecycle mutation must not block a running guest's connection
+
+
+failures:
+    a_dead_vmm_is_refused_without_recovering_its_machine_record
+    a_record_cannot_admit_a_connection_for_another_machine_name
+    connecting_a_running_guest_does_not_wait_for_the_host_mutation_lock
+    connection_admission_refuses_a_stale_recorded_vmm_pid
+    connection_admission_refuses_legacy_access_without_migrating_it
+
+test result: FAILED. 9 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.01s
+
+error: test failed, to rerun pass `-p hearth-host --test vsock`
