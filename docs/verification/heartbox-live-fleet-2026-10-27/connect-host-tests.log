@@ -1,0 +1,307 @@
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-6846c370a26105892a268c4b7a77d2f7e8768e2e/crates/hearth-host)
+    Finished `test` profile [unoptimized] target(s) in 19.99s
+     Running unittests src/lib.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/hearth_host-0f89f40ce2d02289)
+
+running 12 tests
+test filesystem::worker::tests::invalid_identity_is_rejected_before_any_guest_files_change ... ok
+test filesystem::worker::tests::identity_replaces_guest_symlink_directories_without_following_them ... ok
+test sys::filesystem::tests::device_allow_names_devices_by_their_dev_paths ... ok
+test filesystem::worker::tests::accounts_reconcile_and_revoke_without_changing_existing_home_content ... ok
+test filesystem::worker::tests::personalization_writes_supplied_identity_and_removes_inherited_access ... ok
+test sys::filesystem::tests::captures_output_and_reaps_owned_process ... ok
+test sys::filesystem::tests::missing_runtime_or_backend_refuses_without_a_host_parser_fallback ... ok
+test sys::filesystem::tests::rejects_systemd_path_specifiers_and_delimiters ... ok
+test sys::filesystem::tests::enforces_output_bound_without_retaining_unbounded_bytes ... ok
+test sys::filesystem::tests::external_commands_receive_only_fixed_environment ... ok
+test sys::filesystem::tests::retained_output_descriptor_allows_bounded_reader_cancellation ... ok
+test sys::filesystem::tests::enforces_wall_deadline_on_owned_process ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+     Running unittests src/bin/hearth-fs-worker.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/hearth_fs_worker-da9f730494468d9b)
+
+running 5 tests
+test tests::failure_envelope_does_not_include_rejected_request_data ... ok
+test tests::bounded_strict_request_accepts_the_versioned_protocol ... ok
+test tests::request_rejects_oversized_or_nonregular_input ... ok
+test tests::request_rejects_wrong_version_token_action_and_unknown_fields ... ok
+test tests::oversized_reply_emits_bounded_failure_and_failure_status ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/hearth_host-4d2b6661c79e0bf5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/accounts.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/accounts-fcb67de17348039a)
+
+running 28 tests
+test a_failed_write_leaves_the_old_file_in_place ... ok
+test a_nixos_disk_that_never_booted_gets_its_account_files ... ok
+test a_failed_root_key_rewrite_cannot_emit_a_policy_receipt ... ok
+test a_refused_account_list_never_boots_the_vm ... ok
+test account_receipts_require_the_policy_and_exact_active_roster ... ok
+test a_user_or_group_hearth_did_not_make_is_refused_not_overwritten ... ok
+test applying_the_same_list_twice_changes_nothing ... ok
+test a_start_without_accounts_leaves_the_disk_alone ... ok
+test bad_names_and_uids_are_refused_before_anything_is_written ... ok
+test a_start_writes_accounts_before_the_vm_boots ... ok
+test certificate_access_without_root_principals_trusts_the_ca_only ... ok
+test dispatcher_is_atomically_owned_and_never_follows_guest_links ... ok
+test every_start_limits_key_logins_to_roots_own_file ... ok
+test guest_managed_names_cannot_escape_the_disk ... ok
+test every_account_apply_scrubs_legacy_sudo_grants_without_following_links ... ok
+test legacy_schema_is_never_published_without_durable_account_quarantine ... ok
+test legacy_sudo_fields_are_rejected_before_host_work ... ok
+test links_in_the_guest_are_never_followed ... ok
+test legacy_root_principal_records_migrate_without_losing_identity_or_blocking_stop ... ok
+test managed_accounts_have_no_inherited_group_membership_or_administration ... ok
+test nixos_accounts_use_the_managed_dispatcher ... ok
+test oversized_guest_account_files_are_refused_before_writes ... ok
+test operator_key_is_rewritten_to_only_the_pinned_poweroff_helper ... ok
+test guest_account_files_with_too_many_rows_are_refused ... ok
+test writes_unprivileged_accounts_homes_and_principals ... ok
+test someone_who_lost_access_is_locked_and_keeps_their_home ... ok
+test the_rpc_start_takes_accounts_and_reports_them ... ok
+test dispatcher_denies_privilege_gains_before_agent_and_human_startup ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/accounts_recovery.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/accounts_recovery-189182032c2ce09f)
+
+running 9 tests
+test a_failed_home_preparation_publishes_nothing_and_retries_ownership ... ok
+test a_dangling_marker_is_not_treated_as_absent_or_followed_during_repair ... ok
+test a_helper_completion_failure_retains_the_marker_even_after_successful_apply ... ok
+test a_wrong_policy_receipt_never_clears_recovery_or_boots ... ok
+test established_homes_keep_their_owner_mode_and_contents ... ok
+test an_interrupted_staging_directory_is_not_adopted_or_recursively_removed ... ok
+test marker_creation_failure_prevents_account_mutation ... ok
+test an_interrupted_account_update_retains_the_marker_until_repaired ... ok
+test partial_account_updates_block_direct_start_and_clone_until_explicit_repair ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cert_and_rpc.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/cert_and_rpc-31c1df88f3082f1d)
+
+running 10 tests
+test info_reports_cpus_memory_and_pool_size_for_placement ... ok
+test malformed_cert_access_is_refused_before_touching_the_host ... ok
+test create_with_cert_access_writes_ca_without_root_principals ... ok
+test clone_without_cert_access_drops_the_sources_principals ... ok
+test clone_with_ca_never_inherits_root_or_user_principals ... ok
+test removing_cert_files_never_follows_a_symlinked_directory_out_of_the_disk ... ok
+test rpc_reports_errors_instead_of_failing ... ok
+test root_certificate_grants_are_rejected_as_unknown_fields ... ok
+test rpc_create_then_show_returns_address_and_host_key ... ok
+test rpc_stop_reports_the_outcome ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/create_failure.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/create_failure-ad4ab360225938c8)
+
+running 13 tests
+test create_refuses_unowned_state_directory_without_removing_it ... ok
+test clone_failure_does_not_destroy_a_target_it_did_not_create ... ok
+test create_with_growth_waits_for_the_cloned_device ... ok
+test device_timeout_rolls_back_without_committing_a_machine ... ok
+test helper_validation_failure_prevents_any_new_dataset_or_state ... ok
+test identity_helper_failure_retains_the_dataset_and_owned_state ... ok
+test failed_create_retries_busy_rollback_and_can_reuse_the_name ... ok
+test identity_helper_completion_failure_requires_reboot_before_cleanup ... ok
+test persistently_busy_rollback_stops_and_reports_the_remaining_dataset ... ok
+test machine_clone_does_not_destroy_a_colliding_target_dataset ... ok
+test uncertain_helper_teardown_preserves_the_guest_files_and_source_image ... ok
+test rollback_failure_reports_the_orphan_and_original_error ... ok
+test stopped_resize_waits_for_the_device_before_isolated_growth ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/filesystem_isolation.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/filesystem_isolation-791f7be6c616658f)
+
+running 3 tests
+test import_never_unpacks_guest_files_on_the_host ... ok
+test identity_never_mounts_a_guest_filesystem_on_the_host ... ok
+test growth_never_runs_host_filesystem_parsers ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/filesystem_recovery.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/filesystem_recovery-9b760f303093252a)
+
+running 2 tests
+test unconfigured_real_backend_fails_closed_even_with_unsafe_vmm_mode ... ok
+test uncertain_helper_blocks_every_disk_writer_and_retains_evidence_after_reboot ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/jailed_launch.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/jailed_launch-41c0b1c412be05f3)
+
+running 13 tests
+test default_launch_requires_explicit_reserved_jailer_identities ... ok
+test a_jailed_machine_has_its_vsock_socket_inside_its_jail_root ... ok
+test descendants_or_mount_uncertainty_prevent_recursive_jail_cleanup ... ok
+test jail_configuration_rejects_root_ranges_traversal_overflow_and_unbounded_limits ... ok
+test invalid_jailer_environment_never_falls_back_to_unjailed_launch ... ok
+test failed_jailed_exec_has_no_direct_fallback_and_cleans_owned_staging ... ok
+test production_jailer_discards_guest_serial_output_and_exposes_joinable_completion ... ok
+test jailed_launch_stages_only_local_resources_and_drops_to_its_slot_identity ... ok
+test rpc_can_reconcile_a_quiescent_interrupted_launch_after_reboot ... ok
+test staging_failure_is_retryable_without_any_unjailed_execution ... ok
+test unknown_existing_jail_is_preserved_instead_of_adopted_or_removed ... ok
+test launch_reconcile_refuses_mount_cgroup_network_and_duplicate_writer_uncertainty ... ok
+test interrupted_launch_reconciles_only_after_every_writer_is_quiescent ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/lifecycle.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/lifecycle-293091c51a1fb543)
+
+running 17 tests
+test clone_of_a_running_machine_is_refused ... ok
+test a_vanished_vmm_is_reconciled_as_crashed ... ok
+test clone_gets_its_own_identity_and_address ... ok
+test deleting_a_running_machine_is_refused ... ok
+test disk_shrink_is_refused_and_growth_resizes_the_filesystem ... ok
+test deleting_a_clone_source_promotes_its_clones_first ... ok
+test deleting_waits_out_a_disk_briefly_held_by_a_replication_send ... ok
+test duplicate_machine_name_is_refused ... ok
+test ext4_import_copies_sparsely_and_grows_to_the_image_size ... ok
+test ext4_image_larger_than_the_volume_is_refused ... ok
+test identity_disk_updates_complete_in_the_isolated_helper ... ok
+test failed_boot_kills_the_vmm_and_reports_stopped ... ok
+test names_follow_dns_label_rules ... ok
+test resize_is_refused_while_running ... ok
+test machines_get_distinct_addresses_that_survive_stop_and_start ... ok
+test stop_kills_a_guest_that_ignores_poweroff ... ok
+test identity_writes_never_follow_symlinks_out_of_the_guest_disk ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/lifecycle_recovery.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/lifecycle_recovery-0bcdbe58899c25f3)
+
+running 9 tests
+test clone_refuses_and_preserves_an_unrecorded_target_state_directory ... ok
+test incomplete_launch_without_observed_pid_does_not_authorize_disk_access ... ok
+test failed_running_record_save_does_not_leave_an_unrecorded_live_writer ... ok
+test interrupted_filesystem_growth_blocks_boot_until_repaired_at_actual_size ... ok
+test interrupted_growth_never_shrinks_the_actual_volume_from_stale_metadata ... ok
+test multiple_unrecorded_vmm_writers_require_explicit_reconciliation ... ok
+test leftover_host_mount_blocks_boot_resize_clone_and_delete ... ok
+test unrecorded_vmm_is_adopted_before_another_writer_can_start ... ok
+test authenticated_command_cannot_outlive_its_overall_deadline ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/materialize.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/materialize-842015a72833956d)
+
+running 12 tests
+test a_failed_import_leaves_a_dataset_it_did_not_make ... ok
+test a_path_import_that_fails_after_its_volume_removes_what_it_made ... ok
+test a_staged_artifact_becomes_an_image_with_its_receipt ... ok
+test an_uncertain_helper_keeps_the_import_until_reboot_and_reconciliation ... ok
+test a_materialized_image_is_used_only_by_naming_its_artifact ... ok
+test asking_again_returns_the_same_receipt_and_imports_nothing ... ok
+test recovery_by_token_finishes_or_rolls_back_a_path_import ... ok
+test the_staged_copy_is_the_hosts_own ... ok
+test staging_takes_only_a_strict_manifest_and_regular_files_inside_the_artifact ... ok
+test unstage_removes_a_staged_artifact_but_not_one_being_imported ... ok
+test an_interrupted_import_is_finished_or_rolled_back ... ok
+test a_staged_artifact_is_checked_before_anything_is_created ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/net_and_config.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/net_and_config-d7deac893e0f49c8)
+
+running 3 tests
+test slot_addresses_match_the_guest_mac_convention ... ok
+test vm_config_wires_disk_network_and_size ... ok
+test allocation_takes_the_lowest_free_slot_and_never_zero ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/network_invariants.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/network_invariants-ae1db1edbf05a322)
+
+running 2 tests
+test persisted_slots_reject_reserved_and_out_of_subnet_values ... ok
+test every_raw_slot_obeys_the_range_and_wire_contract ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/network_isolation.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/network_isolation-2fc0739858cb82fd)
+
+running 6 tests
+test emitted_policy_limits_guest_input_to_ipv4_replies_and_denies_all_forwarding ... ok
+test failed_tap_deletion_retains_isolation_and_cleanup_is_retryable ... ok
+test refused_filter_installation_never_starts_an_unprotected_guest ... ok
+test unavailable_filter_inventory_prevents_launch ... ok
+test failed_owned_filter_deletion_reports_uncertainty_and_can_recover ... ok
+test stopping_one_machine_preserves_the_other_machines_filter_and_liveness ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/resource_presence.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/resource_presence-b7b6ab481f17448f)
+
+running 6 tests
+test successful_pool_inventory_proves_exact_resource_absence ... ok
+test any_state_object_including_dangling_symlink_is_present ... ok
+test invalid_native_name_is_rejected_before_inspection ... ok
+test failed_rollback_dataset_remains_present_without_a_machine_record ... ok
+test zfs_inventory_failure_cannot_report_absence ... ok
+test unrecorded_state_directory_is_present_without_recovery ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/sshd_dropin.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/sshd_dropin-c8b9decf485806e6)
+
+running 1 test
+test a_real_sshd_reads_the_guest_drop_in ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.55s
+
+     Running tests/stop_deadline.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/stop_deadline-0aebef9c599a8ade)
+
+running 1 test
+test stop_deadline_includes_the_authenticated_guest_command ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/usage.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/usage-d71f915a28c3ccf6)
+
+running 6 tests
+test proc_stat_is_read_after_the_command_name_whatever_it_holds ... ok
+test a_host_without_machines_reports_none_and_asks_zfs_nothing ... ok
+test the_rpc_reports_usage_and_refuses_unknown_fields ... ok
+test zfs_space_lines_that_do_not_parse_are_skipped ... ok
+test a_process_that_cannot_be_read_gives_no_figures_rather_than_zeros ... ok
+test a_running_machine_reports_its_vmm_and_every_machine_its_disk ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/vsock.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/vsock-a24a4a16fd63d993)
+
+running 14 tests
+test a_connection_reaches_the_guest_port_and_carries_bytes_both_ways ... ok
+test a_dead_vmm_is_refused_without_recovering_its_machine_record ... ok
+test a_jailed_machine_with_the_longest_name_is_reached_through_its_jail_root ... ok
+test a_running_machine_is_reached_through_its_own_socket ... ok
+test a_socket_path_too_long_for_an_address_is_reached_through_its_directory ... ok
+test a_record_cannot_admit_a_connection_for_another_machine_name ... ok
+test connection_admission_refuses_legacy_access_without_migrating_it ... ok
+test connection_admission_refuses_a_stale_recorded_vmm_pid ... ok
+test nobody_listening_is_an_error_not_a_hang ... ok
+test only_a_missing_or_refusing_socket_suggests_the_machine_is_stopped ... ok
+test the_control_plane_may_ask_only_for_ssh_into_a_named_machine ... ok
+test connection_admission_refuses_multiple_matching_vmm_processes ... ok
+test connection_admission_requires_a_regular_machine_record ... ok
+test connecting_a_running_guest_does_not_wait_for_the_host_mutation_lock ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests hearth_host
+
+running 1 test
+test crates/hearth-host/src/net.rs - net::Slot (line 14) - compile fail ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.17s
+

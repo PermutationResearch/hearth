@@ -1,0 +1,43 @@
+{
+  "at": "2026-10-27T17:57:49.275763+00:00",
+  "all_private_guests_stopped": true,
+  "final_workers": "both destroyed and exact physical absence independently proved",
+  "preserved": "canonical disks, earlier uncertain stopped worker disks, database/history/evidence; operator/CA recovery state retained",
+  "credentials_removed": [
+    "/var/lib/hearth-fleet-01a16eaa-20261027/model-key",
+    "/var/lib/hearth-fleet-01a16eaa-20261027/control.toml",
+    "/var/lib/hearth-fleet-01a16eaa-20261027/session-token",
+    "/var/lib/hearth-fleet-01a16eaa-20261027/oidc-secret",
+    "/var/lib/hearth-fleet-01a16eaa-20261027/cli/hearth/session.json",
+    "/var/lib/hearth-fleet-01a16eaa-20261027/run2/model-key",
+    "/var/lib/hearth-fleet-01a16eaa-20261027/run2/control.toml",
+    "/var/lib/hearth-fleet-01a16eaa-20261027/run2/session-token",
+    "/var/lib/hearth-fleet-01a16eaa-20261027/run2/oidc-secret",
+    "/var/lib/hearth-fleet-01a16eaa-20261027/run2/cli/hearth/session.json",
+    "/var/lib/hearth-fleet-01a16eaa-20261027/run3/model-key",
+    "/var/lib/hearth-fleet-01a16eaa-20261027/run3/control.toml",
+    "/var/lib/hearth-fleet-01a16eaa-20261027/run3/session-token",
+    "/var/lib/hearth-fleet-01a16eaa-20261027/run3/oidc-secret",
+    "/var/lib/hearth-fleet-01a16eaa-20261027/run3/cli/hearth/session.json",
+    "/home/cno.guest/hearth-fleet-01a16eaa-20261027/test-database-url"
+  ],
+  "private_services": "all Control services inactive; private SSH and cgroup anchor stopped",
+  "pool": "exported; backing file preserved",
+  "network_namespace": "deleted",
+  "production_and_evaluation_configuration": "unchanged",
+  "post_cleanup_verification": {
+    "credential_paths_absent": true,
+    "pool_not_imported": true,
+    "namespace_absent": true,
+    "all_private_ports_closed": [
+      17580,
+      17581,
+      17582,
+      19122,
+      55450,
+      18766
+    ]
+  },
+  "mac_private_database": "stopped after exact forwards cancelled; data preserved",
+  "shared_ssh_master": "preserved"
+}

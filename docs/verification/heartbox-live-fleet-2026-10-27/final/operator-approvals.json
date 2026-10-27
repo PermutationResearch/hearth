@@ -1,0 +1,41 @@
+[
+  {
+    "at": "2026-10-27T17:44:20.361585+00:00",
+    "call_id": "call_9NQV9jMhjInYHKXplcOR7gYP",
+    "tool": "fleet_create",
+    "arguments": {
+      "max_attempts": 1,
+      "max_parallel": 2,
+      "repo": "/home/alice/project",
+      "target_ref": "refs/heads/main",
+      "timeout_secs": 900,
+      "verify": [
+        "PYTHONDONTWRITEBYTECODE=1 python3 acceptance.py"
+      ]
+    }
+  },
+  {
+    "at": "2026-10-27T17:44:25.399210+00:00",
+    "call_id": "call_MWtNmra2IicYLtus8ZYFyzNt",
+    "tool": "fleet_enqueue",
+    "arguments": {
+      "paths": [
+        "slug.py"
+      ],
+      "run": "f39e1f9c-0709-4430-84e0-5e9e67751e83",
+      "task": 1
+    }
+  },
+  {
+    "at": "2026-10-27T17:44:31.008049+00:00",
+    "call_id": "call_Xhix54WYIYkLP2qZVePuaSOz",
+    "tool": "fleet_enqueue",
+    "arguments": {
+      "paths": [
+        "sizes.py"
+      ],
+      "run": "f39e1f9c-0709-4430-84e0-5e9e67751e83",
+      "task": 2
+    }
+  }
+]

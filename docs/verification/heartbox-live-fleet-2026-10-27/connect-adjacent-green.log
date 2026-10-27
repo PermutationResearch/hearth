@@ -1,0 +1,52 @@
+   Compiling hearth-host v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source/crates/hearth-host)
+    Finished `test` profile [unoptimized] target(s) in 1.61s
+     Running tests/cert_and_rpc.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/cert_and_rpc-31c1df88f3082f1d)
+
+running 10 tests
+test info_reports_cpus_memory_and_pool_size_for_placement ... ok
+test malformed_cert_access_is_refused_before_touching_the_host ... ok
+test create_with_cert_access_writes_ca_without_root_principals ... ok
+test clone_with_ca_never_inherits_root_or_user_principals ... ok
+test root_certificate_grants_are_rejected_as_unknown_fields ... ok
+test clone_without_cert_access_drops_the_sources_principals ... ok
+test rpc_reports_errors_instead_of_failing ... ok
+test removing_cert_files_never_follows_a_symlinked_directory_out_of_the_disk ... ok
+test rpc_create_then_show_returns_address_and_host_key ... ok
+test rpc_stop_reports_the_outcome ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/jailed_launch.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/jailed_launch-41c0b1c412be05f3)
+
+running 13 tests
+test default_launch_requires_explicit_reserved_jailer_identities ... ok
+test a_jailed_machine_has_its_vsock_socket_inside_its_jail_root ... ok
+test descendants_or_mount_uncertainty_prevent_recursive_jail_cleanup ... ok
+test failed_jailed_exec_has_no_direct_fallback_and_cleans_owned_staging ... ok
+test jail_configuration_rejects_root_ranges_traversal_overflow_and_unbounded_limits ... ok
+test invalid_jailer_environment_never_falls_back_to_unjailed_launch ... ok
+test production_jailer_discards_guest_serial_output_and_exposes_joinable_completion ... ok
+test jailed_launch_stages_only_local_resources_and_drops_to_its_slot_identity ... ok
+test staging_failure_is_retryable_without_any_unjailed_execution ... ok
+test rpc_can_reconcile_a_quiescent_interrupted_launch_after_reboot ... ok
+test launch_reconcile_refuses_mount_cgroup_network_and_duplicate_writer_uncertainty ... ok
+test unknown_existing_jail_is_preserved_instead_of_adopted_or_removed ... ok
+test interrupted_launch_reconciles_only_after_every_writer_is_quiescent ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/lifecycle_recovery.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/lifecycle_recovery-0bcdbe58899c25f3)
+
+running 9 tests
+test clone_refuses_and_preserves_an_unrecorded_target_state_directory ... ok
+test incomplete_launch_without_observed_pid_does_not_authorize_disk_access ... ok
+test failed_running_record_save_does_not_leave_an_unrecorded_live_writer ... ok
+test interrupted_filesystem_growth_blocks_boot_until_repaired_at_actual_size ... ok
+test leftover_host_mount_blocks_boot_resize_clone_and_delete ... ok
+test multiple_unrecorded_vmm_writers_require_explicit_reconciliation ... ok
+test interrupted_growth_never_shrinks_the_actual_volume_from_stale_metadata ... ok
+test unrecorded_vmm_is_adopted_before_another_writer_can_start ... ok
+test authenticated_command_cannot_outlive_its_overall_deadline ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+

@@ -1,0 +1,27 @@
+{
+  "source": {
+    "commit": "6846c370a26105892a268c4b7a77d2f7e8768e2e",
+    "tree": "628efcd3aae34cbe2d8801213cfaa30ce2a2b499",
+    "archive_sha256": "0d5267b4ce2428764a4b27ba25f6bd5744c7691bef5aeb96051242008b89cbd8",
+    "bytes": 44042240,
+    "scope": "exact committed combined source; foreign RA-JIT working-tree edits excluded"
+  },
+  "workspace_build": "passed",
+  "host_tests": {
+    "targets": 22,
+    "passed": 173,
+    "failed": 0,
+    "ignored": 0,
+    "filtered": 0
+  },
+  "fleet_tests": {
+    "targets": 5,
+    "passed": 45,
+    "failed": 0,
+    "ignored": 0,
+    "filtered": 0
+  },
+  "static_host_build": "passed",
+  "rust_review": "Read-only admission preserves regular typed record, exact machine name, unique live recorded PID and original jail/vsock scope. Migration and recovery stay in locked lifecycle operations. No SSH timeout increase.",
+  "console": "previous366 asset hashes reused; console source unchanged between df404dd and6846c37"
+}

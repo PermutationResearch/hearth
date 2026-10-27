@@ -1,0 +1,18 @@
+[
+  {
+    "attempt": "0c22abdd-2f0b-467b-a952-9da644662a4e",
+    "resource": "0c22abdd-2f0b-467b-a952-9da644662a4e",
+    "owner": "hb-0c22abdd2f0b467ba9529da644662a4e",
+    "host_machine": "m-0c22abdd2f0b",
+    "resource_presence": false,
+    "at": "2026-10-27T17:53:36.925548+00:00"
+  },
+  {
+    "attempt": "18970c81-caed-4f00-b868-0f43733ebf28",
+    "resource": "18970c81-caed-4f00-b868-0f43733ebf28",
+    "owner": "hb-18970c81caed4f00b8680f43733ebf28",
+    "host_machine": "m-18970c81caed",
+    "resource_presence": false,
+    "at": "2026-10-27T17:53:36.936366+00:00"
+  }
+]

@@ -1,0 +1,79 @@
+   Compiling hearth-agent-provider-http v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-6846c370a26105892a268c4b7a77d2f7e8768e2e/crates/agent/provider-http)
+   Compiling hearth-pact v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-6846c370a26105892a268c4b7a77d2f7e8768e2e/crates/hearth-pact)
+   Compiling hearth-control v0.1.0 (/home/cno.guest/hearth-fleet-01a16eaa-20261027/source-6846c370a26105892a268c4b7a77d2f7e8768e2e/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 3m 50s
+     Running tests/fleet_driver.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/fleet_driver-4d17b11ac8e4ca5f)
+
+running 8 tests
+test cancellation_after_native_create_never_starts_worker_and_reconciles_stopped ... ok
+test cancellation_durably_stops_builtin_work_without_admitting_a_result ... ok
+test due_owner_retention_preserves_home_diagnostics_before_discarding_uncollected_worker ... ok
+test model_fixture_exposes_no_sandbox_management_http_api ... ok
+test failed_combined_verification_retains_receipt_and_never_closes_or_publishes ... ok
+test lost_home_publication_reply_is_reconciled_without_repeating_the_merge ... ok
+test locked_cancel::durable_cancel_joins_home_command_blocked_on_canonical_publication_lock ... ok
+test two_builtin_workers_overlap_then_publish_verified_results_sequentially ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.40s
+
+     Running tests/fleet_supervisor.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/fleet_supervisor-18decc5da59bdc00)
+
+running 10 tests
+test cancelling_the_shutdown_future_does_not_detach_its_supervisor ... ok
+test blocked_cleanup_cannot_consume_execution_capacity_and_shutdown_joins_both ... ok
+test a_failed_cleanup_does_not_starve_other_pending_resources ... ok
+test shutdown_bounds_a_driver_that_ignores_cancellation_and_records_unknown ... ok
+test finite_attempt_timeout_cancels_and_never_replays_unknown_work ... ok
+test a_waiting_driver_keeps_its_attempt_lease_alive ... ok
+test stopped_diagnostics_without_receipts_do_not_starve_ready_work ... ok
+test renewal_wait_keeps_polling_the_driver_that_releases_its_database_lock ... ok
+test two_supervisors_share_atomic_capacity_and_join_both_independent_workers ... ok
+test successful_publication_is_not_reclassified_by_a_renewal_race ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.27s
+
+     Running tests/fleet_tools.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/fleet_tools-b8b0bcd655439f66)
+
+running 8 tests
+test complete_tool_reaches_the_ledger_and_refuses_an_empty_fleet ... ok
+test coordinator_creation_and_enqueue_require_spend_approval_and_never_replay ... ok
+test approved_creation_is_bound_to_the_current_coordinator_and_person ... ok
+test a_coordinator_cannot_cancel_another_threads_fleet ... ok
+test fleet_status_is_safe_read_and_cancel_retains_change_approval ... ok
+test a_recorded_worker_cannot_recursively_create_a_fleet ... ok
+test status_reads_this_coordinators_fleets_without_a_configured_backend ... ok
+test create_waits_in_auto_and_refuses_an_unconfigured_backend_after_approval ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.24s
+
+     Running tests/heartbox_migration.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/heartbox_migration-8dfd37ea76b372a7)
+
+running 2 tests
+test fresh_database_admits_heartbox_and_refuses_new_agentbox_environment ... ok
+test upgrade_preserves_agentbox_history_without_reinterpreting_it ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.67s
+
+     Running tests/heartbox_native.rs (/home/cno.guest/hearth-fleet-01a16eaa-20261027/target/debug/deps/heartbox_native-0e34d5ea0211c8b0)
+
+running 17 tests
+test a_missing_catalog_without_cleanup_authority_is_not_successful_deletion ... ok
+test a_cancelled_native_command_does_not_open_a_worker_or_canonical_tunnel ... ok
+test a_clean_failed_native_create_can_retire_after_resource_absence_is_proven ... ok
+test a_lost_completed_delete_reply_can_finish_without_replaying_host_deletion ... ok
+test native_create_refuses_an_unrelated_person_before_contacting_the_host ... ok
+test historical_binding_allows_owned_cleanup_after_membership_revocation ... ok
+test native_creation_refuses_an_expired_attempt_before_reserving_a_machine ... ok
+test native_create_reserves_the_attempt_identity_and_never_replays_it ... ok
+test native_observation_rejects_live_disk_drift ... ok
+test native_deletion_proves_host_absence_and_preserves_the_fleet_receipt ... ok
+test native_observation_propagates_transport_failure_and_rejects_wrong_image ... ok
+test native_power_observation_does_not_trust_the_running_registry_cache ... ok
+test native_start_refuses_cancellation_while_the_environment_is_still_creating ... ok
+test ordinary_machine_deletion_cannot_bypass_heartbox_artifact_preservation ... ok
+test ordinary_start_cannot_revive_a_cancelled_native_worker ... ok
+test ordinary_tunnel_cannot_wake_a_cancelled_native_worker ... ok
+test uncommitted_native_create_absence_cannot_retire_the_reserved_catalog ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.05s
+

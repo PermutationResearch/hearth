@@ -1,0 +1,7 @@
+{
+  "mac_free_bytes": 8165826560,
+  "required_reserve_bytes": 4294967296,
+  "reserve_met": true,
+  "cold_public_input_bytes_reclaimed": 6223208448,
+  "preservation": "verified cold copies and original-path archive symlinks; details in preflight.json; no history/disk deletion"
+}

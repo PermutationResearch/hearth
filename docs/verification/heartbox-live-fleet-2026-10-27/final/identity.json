@@ -1,0 +1,15 @@
+{
+  "machine": "7f2c11c7-19fa-467f-9d14-d304fd8102eb",
+  "host_machine": "m-7f2c11c719fa",
+  "team": "native-fleet-01a16",
+  "database": "hearth_native_01a16eaa29",
+  "repo": "/home/alice/project",
+  "source_commit": "6846c370a26105892a268c4b7a77d2f7e8768e2e",
+  "scope": "live built-in coordinator; two native Firecracker workers; public APIs; OIDC login not qualified",
+  "seed": "a7e617b130ea3ed513527ebc6f783c3a060acaf4",
+  "seed_files": {
+    "README.md": "488a82f0cb1a16006808bcea655ab49475da526d7e8a5a4214dd80465b69a789",
+    "acceptance.py": "b9c40f38f8b1056c625332a3bb9c2d86913c68428b817e9bb876837d0f66b825"
+  },
+  "coordinator": "bb9a2544-0d48-40ca-ac08-4749e6a2d7fa"
+}

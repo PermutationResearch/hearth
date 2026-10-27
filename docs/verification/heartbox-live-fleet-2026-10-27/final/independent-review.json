@@ -1,0 +1,63 @@
+{
+  "at": "2026-10-27T17:54:48.016586+00:00",
+  "source_review": "accepted for supplied utility specification; standard-library-only normalization and exact integer coefficient/divmod arithmetic; only scoped source files changed",
+  "independent_edge_checks": {
+    "slug_cases": 7,
+    "exact_size_roundtrips": 120,
+    "explicit_exact_sizes": 5,
+    "malformed_sizes": 8,
+    "random_seed": 1729,
+    "result": "passed"
+  },
+  "live_model_calls": 46,
+  "model_calls_by_thread": {
+    "bb9a2544-0d48-40ca-ac08-4749e6a2d7fa": 29,
+    "0c22abdd-2f0b-467b-a952-9da644662a4e": 7,
+    "18970c81-caed-4f00-b868-0f43733ebf28": 10
+  },
+  "worker_model_call_overlap": [
+    {
+      "first_call": 16,
+      "second_call": 15,
+      "start": "2026-10-27T13:48:17.954206-04:00",
+      "end": "2026-10-27T13:48:18.211496-04:00"
+    },
+    {
+      "first_call": 16,
+      "second_call": 17,
+      "start": "2026-10-27T13:48:21.894403-04:00",
+      "end": "2026-10-27T13:48:27.490974-04:00"
+    },
+    {
+      "first_call": 16,
+      "second_call": 18,
+      "start": "2026-10-27T13:48:27.508474-04:00",
+      "end": "2026-10-27T13:48:30.269001-04:00"
+    },
+    {
+      "first_call": 19,
+      "second_call": 20,
+      "start": "2026-10-27T13:48:42.196491-04:00",
+      "end": "2026-10-27T13:48:46.723314-04:00"
+    },
+    {
+      "first_call": 21,
+      "second_call": 20,
+      "start": "2026-10-27T13:48:46.747595-04:00",
+      "end": "2026-10-27T13:48:56.302153-04:00"
+    }
+  ],
+  "usage": {
+    "at": "2026-10-27T17:53:26.833750+00:00",
+    "parent_tokens_used": 299288,
+    "token_budget": 350000,
+    "reported": {
+      "input_tokens": 292899,
+      "output_tokens": 6389,
+      "cache_read_tokens": 56960,
+      "cache_write_tokens": 0
+    },
+    "scope": "parent-chain accounting; concurrent in-flight calls are not strictly reserved; monetary cost not inferred from zero configured prices"
+  },
+  "limits": "one operator completion update; native nested aarch64 fixture; OIDC login/cloud deployment not qualified"
+}

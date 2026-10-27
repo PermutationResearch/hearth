@@ -1,0 +1,20 @@
+{
+  "model_calls_by_purpose": {
+    "turn": 33,
+    "compress": 13
+  },
+  "coordinator_tools": {
+    "todo": 4,
+    "fleet_complete": 1,
+    "bash": 3,
+    "fleet_status": 1,
+    "fleet_enqueue": 2,
+    "fleet_create": 1,
+    "task_add": 2
+  },
+  "worker_model_call_overlap_pairs": 5,
+  "all_model_calls_successful": true,
+  "reviewer": "independent qualification agent; not a claim of human sign-off",
+  "code_review": "Accepted for the supplied specification: standard-library Unicode normalization and exact integer arithmetic, bounded file scopes, immutable acceptance inputs, clean canonical checkout.",
+  "old_timeout_scope": "The original ten-second approval/idle timeout did not reproduce in the current45-test suite; the SSH banner defect has a separate demonstrated cause and regression. No common cause is claimed."
+}

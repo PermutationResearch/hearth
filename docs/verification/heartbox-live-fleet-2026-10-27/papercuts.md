@@ -1,0 +1,6 @@
+- 2026-10-27T16:57:39Z [manual] Hearth live qualification: canonical request omitted disk_gib, so placement default16GiB exceeded the private7GiB pool. No machine was created. Harness now sends its explicit configured2GiB disk size; existing team retained, ledger emptiness checked before one corrected public create.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII
+- 2026-10-27T16:57:39Z [manual] Hearth live qualification: systemctl restart returned before Control listener readiness; first qualify preflight SSH failed before coordinator intent/thread creation. Retained diagnostic, checked empty thread/fleet ledger and authenticated canonical SSH, then launched one coordinator. Runtime readiness must be checked after service restart.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII
+- 2026-10-27T16:57:39Z [manual] Separate read-only finding during qualification: host capacity reports allocated.disk_gib=16 with machines=0 because its LEFT JOIN sums coalesce on the empty join row. Scheduler uses a separate grouped machines query, so this display defect did not cause allocation refusal. Not changed in the live gate; reproduce with host capacity on an empty registered host.
+  - Working directory: /Users/cno/hyper-stigmergic-morphogenesisII

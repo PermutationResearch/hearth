@@ -1,0 +1,44 @@
+{
+  "scope": "protected private evidence/database preserved outside disposable VM; public selected proof only",
+  "files": [
+    {
+      "name": "final-live-run-private.tar.gz",
+      "bytes": 87444,
+      "sha256": "31c5defcb5c2dd7dc3a39dda00246252b269026f97608b73775caa18bfc699a0"
+    },
+    {
+      "name": "final-live-database.dump",
+      "bytes": 639800,
+      "sha256": "0fe2d5f5e0bfbfa08aeb61ca699d6071fe18eb3c6e034273291aae98d349b5ce"
+    }
+  ],
+  "public_files": {
+    "run-configuration.json": "e7891d2020135d6b5337dd2bed4eecdcae2cf245d29298d56134b4ba2e5c48da",
+    "published.diff": "4b198670beae8604a2149a927837bd7d00acf4ad51488215fe54f5801c591ea3",
+    "operator-approvals.json": "1fa53407939adf3062aac2ce040f701823a867787ec38d07d0c60bcacc5578a6",
+    "independent-review.json": "de5a29ef4b096362c284537a71667105ffda01b461971a55b787f474d01b0135",
+    "native-overlap.json": "e2a066382b8b553dfa6576ccb4dd5ec32ae1d553482ac5559b8bc033a708a256",
+    "usage-observation.json": "a9833e0c3385ac8d4531b2a2af72806ee3622d51f4087ef8f240da0a5b07e8c9",
+    "coordinator-tool-calls.json": "de442440a82dfd7f2124fe8ddf4b8543a0ba9155df2b5d71133005802f79d979",
+    "verified-receipts.json": "13fd9ef54da185acabf9483cd9b218cf58916de3f4c922da60a67a7d68f95aa8",
+    "native-absence.json": "4c32296999429a58908683c4ca3eea7d49ac4f7c3c56055a464007e251acf8e8",
+    "independent-complete-acceptance.txt": "d6e47de4913ed34a09ab1d42b536c786e7d06661aaf6497f4e4332b49310652b",
+    "completion-update.json": "fa079f4f66a45896d880d19c291d85cc3777114ef008f6b4d4ba3f3433143a69",
+    "model-calls.json": "f0b13f545fbcb2fd50a681f6bfa567676fef82ddee621ee0ed5e7e561c045fc8",
+    "independent-edge-check.py": "8ec97bca8a60dd9dac06d1566a86707f7230e3e15ecd24ff9b44de4941e234ab",
+    "canonical-person.json": "b3e37333e2607c557d5e1a6c6f225fa16754acba55d9c96df6aaa70081d4d727",
+    "publication-chain.json": "6dcc1787568a70b3fa204bc30357ffaa1f85fcccbf422724601941e4a6e5db6c",
+    "identity.json": "33c2f8e79c3922825c6b5834195d3f537f1930534507a23a393bf3008f8cf528",
+    "review-analysis.json": "9a2d0a01fb7d01f54d7fefe1605d6c39d6373c6320ba7285e36b0d4b2beb8f50",
+    "canonical-quiescence.json": "b0704a718d3193e9b8fcb58097cfef0db63993c83400a37e65f5cf73fd304686",
+    "terminal.json": "4449a4df8883dcc1d683c424b7f7c3ddfb100fab52ed304ed024fe893e9bbd5f",
+    "fixture-cleanup.json": "c6553b02d286ff953c45492abbf511050a0683862f10f7eea6ede2d241b4fbc5",
+    "native-resources.json": "76afd6cdab2dae2eab16bba0b21ce08b683ce3977110483d800a6a68cdb34ce1",
+    "independent-source-review.txt": "4b198670beae8604a2149a927837bd7d00acf4ad51488215fe54f5801c591ea3",
+    "independent-edge-acceptance.txt": "438a673c843727384a6979faafae3d527b637991f1e94915a9b2c799243ff0fc"
+  },
+  "supplementary_private_file": {
+    "name": "final-cleanup.json",
+    "sha256": "c6553b02d286ff953c45492abbf511050a0683862f10f7eea6ede2d241b4fbc5"
+  }
+}

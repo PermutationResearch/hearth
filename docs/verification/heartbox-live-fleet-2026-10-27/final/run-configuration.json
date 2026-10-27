@@ -1,0 +1,50 @@
+{
+  "at": "2026-10-27T17:43:28.572188+00:00",
+  "source_commit": "6846c370a26105892a268c4b7a77d2f7e8768e2e",
+  "driver_commit": "02f4d2fdaa6e085248485f3c212a05aa8b70482f",
+  "driver_sha256": "d7a77147d6b427b6b8a63bd39abbd96a6d4245177200c7f45cb1c416a996c178",
+  "initial_parent_budget": 350000,
+  "fleet": {
+    "lease_secs": 60,
+    "tick_secs": 1,
+    "max_workers": 2,
+    "heartbox": {
+      "image": "heartbox-worker",
+      "vcpus": 1,
+      "mem_mib": 256,
+      "disk_gib": 2,
+      "region": "private"
+    },
+    "projects": [
+      {
+        "machine": "7f2c11c7-19fa-467f-9d14-d304fd8102eb",
+        "repository": "/home/alice/project",
+        "seed_head": "a7e617b130ea3ed513527ebc6f783c3a060acaf4",
+        "artifact_root": "/home/alice/.local/state/hearth-fleet-qualification"
+      }
+    ]
+  },
+  "model": {
+    "name": "live",
+    "kind": "openai-responses",
+    "base_url": "http://127.0.0.1:18766/v1",
+    "model": "gpt-6.1-sol",
+    "context_window_tokens": 64000,
+    "max_output_tokens": 4096,
+    "timeout_secs": 180
+  },
+  "background_compaction": false,
+  "runtime_install": {
+    "at": "2026-10-27T17:23:28.315293+00:00",
+    "source_commit": "6846c370a26105892a268c4b7a77d2f7e8768e2e",
+    "all_prior_guests_stopped": true,
+    "installation": "atomic root-owned replacement in private fixture only",
+    "binaries": {
+      "hearth-control": "2984345f7bb0f9dab68b7001aec2ff80be3f662034256a680dd6a65daee2d4fd",
+      "hearth": "498084f16450d54a45ad7777c43eeaed8188f173b32a5601b4b3655aab84c21b",
+      "hearth-host": "368ecf8f35719002937d703bbf1b2f8959924f46dfb3abfaf4a29791ba1cdbc5",
+      "hearth-fs-worker": "95e3f0c23384833216b3d6511d8c8843f7f9571a3d6ef6843cf8c71b4ca5539f"
+    }
+  },
+  "scope": "fresh private seeded session; live coordinator and two native workers; no OIDC login or cloud qualification"
+}

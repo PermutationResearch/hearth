@@ -1,0 +1,55 @@
+diff --git a/sizes.py b/sizes.py
+new file mode 100644
+index 0000000..1312333
+--- /dev/null
++++ b/sizes.py
+@@ -0,0 +1,31 @@
++"""Parse byte sizes without floating-point rounding."""
++
++import re
++
++
++_SIZE = re.compile(r"([0-9]+(?:\.[0-9]+)?)\s*(B|KiB|MiB|GiB)?", re.IGNORECASE)
++_MULTIPLIERS = {"b": 1, "kib": 1024, "mib": 1024**2, "gib": 1024**3}
++
++
++def parse_size(value: str) -> int:
++    """Return nonnegative integral bytes from an integer or unit-bearing decimal.
++
++    Units are case-insensitive. Fractional byte results, signs, exponents,
++    unsupported units, and decimals without a unit are not accepted.
++    """
++    if not isinstance(value, str):
++        raise ValueError("size must be a string")
++    match = _SIZE.fullmatch(value.strip())
++    if match is None:
++        raise ValueError("invalid byte size")
++    number, unit = match.groups()
++    whole, dot, fraction = number.partition(".")
++    if dot and unit is None:
++        raise ValueError("decimal sizes require a unit")
++    multiplier = _MULTIPLIERS[unit.lower()] if unit else 1
++    denominator = 10 ** len(fraction)
++    numerator = int(whole + fraction) * multiplier
++    result, remainder = divmod(numerator, denominator)
++    if remainder:
++        raise ValueError("size must represent an integral number of bytes")
++    return result
+diff --git a/slug.py b/slug.py
+new file mode 100644
+index 0000000..fb838bf
+--- /dev/null
++++ b/slug.py
+@@ -0,0 +1,12 @@
++"""ASCII slug generation using only the standard library."""
++
++import re
++import unicodedata
++
++
++def slugify(value: str) -> str:
++    """Casefold and transliterate text into an untruncated ASCII slug."""
++    ascii_text = unicodedata.normalize("NFKD", value.casefold()).encode(
++        "ascii", "ignore"
++    ).decode("ascii")
++    return re.sub(r"[^a-zA-Z0-9]+", "-", ascii_text).strip("-")

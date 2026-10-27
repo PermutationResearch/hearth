@@ -1,0 +1,176 @@
+{
+  "at": "2026-10-27T17:47:51.781884+00:00",
+  "resources": [
+    {
+      "attempt": "0c22abdd-2f0b-467b-a952-9da644662a4e",
+      "resource": "0c22abdd-2f0b-467b-a952-9da644662a4e",
+      "owner": "hb-0c22abdd2f0b467ba9529da644662a4e",
+      "host_machine": "m-0c22abdd2f0b"
+    },
+    {
+      "attempt": "18970c81-caed-4f00-b868-0f43733ebf28",
+      "resource": "18970c81-caed-4f00-b868-0f43733ebf28",
+      "owner": "hb-18970c81caed4f00b8680f43733ebf28",
+      "host_machine": "m-18970c81caed"
+    }
+  ],
+  "before": [
+    {
+      "cert_access": {
+        "user_ca": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEsJWLudpeJH+mJLoH6XZlx3vat9qYulGjA91SYhKFUy hearth-user-ca"
+      },
+      "cloned_from": null,
+      "created_at_unix": 1793123071,
+      "dataset": "hbfleet01a16eaa27/machines/m-0c22abdd2f0b",
+      "disk_gib": 2,
+      "guest_ip": "172.30.0.26",
+      "host_ip": "172.30.0.25",
+      "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPPFRSQ1iPX3/UGw/ILag/mCYZUKYWfD/CWMrYm2XSNp",
+      "image": "heartbox-worker",
+      "mac": "06:00:ac:1e:00:1a",
+      "mem_mib": 256,
+      "name": "m-0c22abdd2f0b",
+      "power": {
+        "pid": 41088,
+        "state": "running"
+      },
+      "slot": 6,
+      "tap": "hth6",
+      "vcpus": 1
+    },
+    {
+      "cert_access": {
+        "user_ca": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEsJWLudpeJH+mJLoH6XZlx3vat9qYulGjA91SYhKFUy hearth-user-ca"
+      },
+      "cloned_from": null,
+      "created_at_unix": 1793123160,
+      "dataset": "hbfleet01a16eaa27/machines/m-18970c81caed",
+      "disk_gib": 2,
+      "guest_ip": "172.30.0.30",
+      "host_ip": "172.30.0.29",
+      "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMVtkAIVY0kBS85xLc8+/1nNmoCgt//bF9vfaeWPjWA7",
+      "image": "heartbox-worker",
+      "mac": "06:00:ac:1e:00:1e",
+      "mem_mib": 256,
+      "name": "m-18970c81caed",
+      "power": {
+        "pid": 41548,
+        "state": "running"
+      },
+      "slot": 7,
+      "tap": "hth7",
+      "vcpus": 1
+    }
+  ],
+  "after": [
+    {
+      "cert_access": {
+        "user_ca": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEsJWLudpeJH+mJLoH6XZlx3vat9qYulGjA91SYhKFUy hearth-user-ca"
+      },
+      "cloned_from": null,
+      "created_at_unix": 1793123071,
+      "dataset": "hbfleet01a16eaa27/machines/m-0c22abdd2f0b",
+      "disk_gib": 2,
+      "guest_ip": "172.30.0.26",
+      "host_ip": "172.30.0.25",
+      "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPPFRSQ1iPX3/UGw/ILag/mCYZUKYWfD/CWMrYm2XSNp",
+      "image": "heartbox-worker",
+      "mac": "06:00:ac:1e:00:1a",
+      "mem_mib": 256,
+      "name": "m-0c22abdd2f0b",
+      "power": {
+        "pid": 41088,
+        "state": "running"
+      },
+      "slot": 6,
+      "tap": "hth6",
+      "vcpus": 1
+    },
+    {
+      "cert_access": {
+        "user_ca": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEsJWLudpeJH+mJLoH6XZlx3vat9qYulGjA91SYhKFUy hearth-user-ca"
+      },
+      "cloned_from": null,
+      "created_at_unix": 1793123160,
+      "dataset": "hbfleet01a16eaa27/machines/m-18970c81caed",
+      "disk_gib": 2,
+      "guest_ip": "172.30.0.30",
+      "host_ip": "172.30.0.29",
+      "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMVtkAIVY0kBS85xLc8+/1nNmoCgt//bF9vfaeWPjWA7",
+      "image": "heartbox-worker",
+      "mac": "06:00:ac:1e:00:1e",
+      "mem_mib": 256,
+      "name": "m-18970c81caed",
+      "power": {
+        "pid": 41548,
+        "state": "running"
+      },
+      "slot": 7,
+      "tap": "hth7",
+      "vcpus": 1
+    }
+  ],
+  "worker_model_activity": {
+    "0c22abdd-2f0b-467b-a952-9da644662a4e": [
+      {
+        "id": 11,
+        "started_at": "2026-10-27T13:46:09.308303-04:00",
+        "finished_at": "2026-10-27T13:46:14.85428-04:00",
+        "thread_id": "0c22abdd-2f0b-467b-a952-9da644662a4e",
+        "team_id": "caa234d1-23b1-4bdf-a69f-c513fbe70fe8",
+        "machine_id": "7f2c11c7-19fa-467f-9d14-d304fd8102eb",
+        "user_id": "7fa85e15-ad97-40dd-9de0-6b1554f4e79d",
+        "purpose": "turn",
+        "model": "live",
+        "owner": "control-ee0e608da95b4b93b7247701ea47ba93:ab6ea067-adad-4480-8d05-d6d88e5f4e66",
+        "outcome": "ok",
+        "input_tokens": 4792,
+        "output_tokens": 63,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": null,
+        "cost_micros": null,
+        "error": null
+      },
+      {
+        "id": 12,
+        "started_at": "2026-10-27T13:47:06.151211-04:00",
+        "finished_at": "2026-10-27T13:47:11.377271-04:00",
+        "thread_id": "0c22abdd-2f0b-467b-a952-9da644662a4e",
+        "team_id": "caa234d1-23b1-4bdf-a69f-c513fbe70fe8",
+        "machine_id": "7f2c11c7-19fa-467f-9d14-d304fd8102eb",
+        "user_id": "7fa85e15-ad97-40dd-9de0-6b1554f4e79d",
+        "purpose": "turn",
+        "model": "live",
+        "owner": "control-ee0e608da95b4b93b7247701ea47ba93:ab6ea067-adad-4480-8d05-d6d88e5f4e66",
+        "outcome": "ok",
+        "input_tokens": 5508,
+        "output_tokens": 106,
+        "cache_read_tokens": 3968,
+        "cache_write_tokens": null,
+        "cost_micros": null,
+        "error": null
+      },
+      {
+        "id": 13,
+        "started_at": "2026-10-27T13:47:11.398086-04:00",
+        "finished_at": "2026-10-27T13:47:17.751554-04:00",
+        "thread_id": "0c22abdd-2f0b-467b-a952-9da644662a4e",
+        "team_id": "caa234d1-23b1-4bdf-a69f-c513fbe70fe8",
+        "machine_id": "7f2c11c7-19fa-467f-9d14-d304fd8102eb",
+        "user_id": "7fa85e15-ad97-40dd-9de0-6b1554f4e79d",
+        "purpose": "turn",
+        "model": "live",
+        "owner": "control-ee0e608da95b4b93b7247701ea47ba93:ab6ea067-adad-4480-8d05-d6d88e5f4e66",
+        "outcome": "ok",
+        "input_tokens": 5771,
+        "output_tokens": 144,
+        "cache_read_tokens": 3968,
+        "cache_write_tokens": null,
+        "cost_micros": null,
+        "error": null
+      }
+    ],
+    "18970c81-caed-4f00-b868-0f43733ebf28": []
+  },
+  "scope": "two exact native VMMs running over a common observation interval; model calls recorded separately"
+}

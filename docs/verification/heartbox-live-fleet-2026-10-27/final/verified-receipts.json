@@ -1,0 +1,20 @@
+[
+  {
+    "epoch": 1,
+    "attempt": "0c22abdd-2f0b-467b-a952-9da644662a4e",
+    "bundle_path": "/home/alice/.local/state/hearth-fleet-qualification/0c22abdd-2f0b-467b-a952-9da644662a4e-1/proposal.bundle",
+    "bundle_bytes": 756,
+    "receipt_path": "/home/alice/.local/state/hearth-fleet-qualification/0c22abdd-2f0b-467b-a952-9da644662a4e-1/receipt.json",
+    "bundle_sha256": "335a49c86848d778bc1f1533339be1853a7361277d25c87f45a5d60eda91948b",
+    "manifest_sha256": "8dcab8566f005c90b67844a5909b3cb9916a2ff5ccbaadb738d45a6a80a7f42e"
+  },
+  {
+    "epoch": 1,
+    "attempt": "18970c81-caed-4f00-b868-0f43733ebf28",
+    "bundle_path": "/home/alice/.local/state/hearth-fleet-qualification/18970c81-caed-4f00-b868-0f43733ebf28-1/proposal.bundle",
+    "bundle_bytes": 1091,
+    "receipt_path": "/home/alice/.local/state/hearth-fleet-qualification/18970c81-caed-4f00-b868-0f43733ebf28-1/receipt.json",
+    "bundle_sha256": "99ae00a7aa605b90cea8405c1f50cf178cf9151f6ae16734c6e032adad4dd828",
+    "manifest_sha256": "792f430127066b2b7e6a380b7a0cc2c8974a6710082d6beda35fbd22e11955ea"
+  }
+]
