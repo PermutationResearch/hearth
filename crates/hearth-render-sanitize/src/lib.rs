@@ -6,13 +6,14 @@
 //! nothing that navigates the frame, and nothing that loads anything but a
 //! `data:` URL. Links open in a new tab.
 //!
-//! Two independent steps, and the result exists only if both pass:
+//! The result exists only if every step passes:
 //!
 //! 1. [ammonia] keeps the allowed elements and attributes and drops the rest.
-//! 2. The page that will be served is parsed again, as a browser would parse
+//! 2. That cleaning is repeated until a pass changes nothing ([`PASSES`]).
+//! 3. The page that will be served is parsed again, as a browser would parse
 //!    it, and every element, attribute and URL in it is checked. A page that
 //!    fails is refused, never served: the check guards against the allowlist
-//!    being wrong, and against parses that differ between the two steps.
+//!    being wrong, and against parses that differ between the steps.
 
 use std::borrow::Cow;
 use std::cell::RefCell;
