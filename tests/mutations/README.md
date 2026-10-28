@@ -22,6 +22,16 @@ The script refuses to patch a file with uncommitted changes. While Hearth's work
 is uncommitted, replay the mutations in a committed snapshot of the working tree
 instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
+## Machine reach: one Heartbox probe — 2026-10-28
+
+One proof guards the reach's query budget: `reach-reads-heartbox-bindings-once`
+(VM cargo check). Its defect reads a machine's standalone Heartbox session and
+its fleet environment in two statements again, and a wake makes 34 queries
+(budget 33). It and `reach-stays-within-its-query-budget` were caught in
+`fcnest` with the checks' selector and `expect`, through the toolroot's cargo
+rather than `scripts/lima-dev.sh`
+([record](../../docs/verification/reach-query-budget-2026-10-28/README.md)).
+
 ## Subagent wakes — 2026-10-28
 
 Four proofs guard [thread orchestration](../../docs/plans/thread-orchestration.md),
@@ -159,7 +169,8 @@ The [native prompt repair](../../docs/verification/repair-2026-10-23/README.md#n
 | `otel-request-path-never-recorded` | a request's span names its route, never its path | VM |
 | `otel-grpc-is-refused` | an OTLP gRPC protocol is refused at startup (a lib unit test) | VM |
 | `otel-export-is-protobuf-by-default` | spans leave as OTLP protobuf over HTTP when no protocol is named | VM |
-| `reach-stays-within-its-query-budget` | reaching a machine makes at most 33 queries when it wakes it and 25 when it runs | VM |
+| `reach-stays-within-its-query-budget` | reaching a machine makes at most 33 queries when it wakes it and 27 when it runs | VM |
+| `reach-reads-heartbox-bindings-once` | a reach reads whether its machine is a standalone or fleet Heartbox in one query, so a wake stays within 33 | VM |
 | `machine-route-outsider-denial-reads-the-same` | on a machine route an outsider cannot tell a missing team from a forbidden one | VM |
 | `human-logins-deny-privilege-gains` | human startup and interactive/login shells already have `no_new_privs`; refuses an already-restricted parent as mutation evidence | fcnest initial-tree catch reported |
 | `legacy-guest-sudo-is-scrubbed` | account reconciliation removes old grant files without following guest links | current wrapper: macOS file-policy green/red; older script: fcnest initial-tree catch |

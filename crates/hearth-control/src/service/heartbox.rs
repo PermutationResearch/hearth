@@ -316,26 +316,27 @@ impl<R: HostRpc> Control<R> {
     /// Shared start/tunnel routes must not revive cancelled disposable work.
     /// Release the lookup connection before FleetStore checks current authority;
     /// callers enter here before taking a machine lock or activity ticket.
+    /// Every reach of every machine comes here, so one statement reads both
+    /// bindings: an ordinary machine, bound to neither, costs one query.
     pub(super) async fn require_heartbox_machine_current(&self, id: Uuid) -> Result<()> {
-        let standalone = crate::heartbox::HeartboxStore::new(self.pool.clone());
-        if let Some(session) = standalone.session_binding(id).await? {
-            return standalone
-                .require_current(id, session.epoch)
+        let (standalone, fleet) = {
+            let client = self.pool.get().await?;
+            let row = client
+                .query_one(
+                    "SELECT (SELECT epoch FROM heartbox_sessions WHERE id=$1),
+                            (SELECT a.epoch FROM fleet_environments e JOIN fleet_attempts a ON a.id=e.attempt_id WHERE e.backend='heartbox' AND e.attempt_id=$1)",
+                    &[&id],
+                )
+                .await?;
+            (row.get::<_, Option<i64>>(0), row.get::<_, Option<i64>>(1))
+        };
+        if let Some(epoch) = standalone {
+            return crate::heartbox::HeartboxStore::new(self.pool.clone())
+                .require_current(id, epoch)
                 .await
                 .map(|_| ());
         }
-
-        let epoch = {
-            let client = self.pool.get().await?;
-            client
-                .query_opt(
-                    "SELECT a.epoch FROM fleet_environments e JOIN fleet_attempts a ON a.id=e.attempt_id WHERE e.backend='heartbox' AND e.attempt_id=$1",
-                    &[&id],
-                )
-                .await?
-                .map(|row| row.get::<_, i64>(0))
-        };
-        if let Some(epoch) = epoch {
+        if let Some(epoch) = fleet {
             require_current(&self.pool, Ownership { attempt: id, epoch }).await?;
         }
         Ok(())

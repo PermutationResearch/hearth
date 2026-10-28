@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Guard: reaching a machine makes at most 33 queries when it wakes it and 25 when it runs
+# Guard: reaching a machine makes at most 33 queries when it wakes it and 27 when it runs
 # Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first).
 # A run that executes zero tests is refused, so a filter typo cannot pass.
 set -uo pipefail

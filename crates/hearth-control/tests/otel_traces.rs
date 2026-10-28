@@ -188,7 +188,10 @@ async fn an_agent_run_is_one_trace_of_model_calls_tool_calls_and_queries() {
 /// Queries one reach of a machine may make: authorization, the tunnel's
 /// lease and the host's view of the machine, the certificate, and their
 /// audit rows. The first reach of the run below also wakes the machine.
-const REACH_QUERIES: [usize; 2] = [33, 25];
+/// Each reach also refuses a fleet worker's thread (one query) and a
+/// machine that is a cancelled Heartbox, standalone or fleet (one query
+/// for both); they took a running machine from 25 to 27.
+const REACH_QUERIES: [usize; 2] = [33, 27];
 
 #[tokio::test]
 async fn reaching_a_machine_stays_within_its_query_budget() {

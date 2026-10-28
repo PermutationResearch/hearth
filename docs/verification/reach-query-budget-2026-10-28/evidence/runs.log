@@ -1,0 +1,270 @@
+== STEP D-baseline-listing 20:36:27
+diag-applied
+    Finished `test` profile [unoptimized] target(s) in 1m 21s
+     Running tests/otel_traces.rs (/home/cno.guest/reach-budget-verify/target/debug/deps/otel_traces-204fca19a06afaa3)
+
+running 1 test
+test reaching_a_machine_stays_within_its_query_budget ... DIAG reach made 34 queries (budget 33):
+SELECT fleet_attempts  SELECT EXISTS(SELECT 1 FROM fleet_attempts WHERE worker_thread=$1 OR id=$1)
+START TRANSACTION  
+WITH threads  WITH RECURSIVE lineage AS ( SELECT id, coalesce(parent_thread_id, predecessor_thread_id) AS up, ARRAY[id] AS path FROM t
+SELECT threads  SELECT coalesce(lease_owner = $2 AND lease_expires_at > clock_timestamp(), false) FROM threads WHERE id = $1
+COMMIT  
+SELECT machines  SELECT t.slug, m.name FROM machines m JOIN teams t ON t.id = m.team_id WHERE m.id = $1
+SELECT teams  SELECT t.id AS team_uuid, t.slug AS team_slug, t.name AS team_name, tm.role AS team_role, m.id, m.team_id, m.name, m.hos
+SELECT heartbox_sessions  SELECT * FROM heartbox_sessions WHERE id=$1
+SELECT fleet_environments  SELECT a.epoch FROM fleet_environments e JOIN fleet_attempts a ON a.id=e.attempt_id WHERE e.backend='heartbox' AND e.att
+INSERT machine_activity_leases  INSERT INTO machine_activity_leases (id, machine_id, holder, expires_at) VALUES ($1, $2, $3, clock_timestamp() + make_in
+START TRANSACTION  
+SELECT  SELECT pg_advisory_xact_lock($1)
+UPDATE machines  UPDATE machines SET state = $2, last_stop = $3, guest_ip = $4, guest_host_key = $5, vcpus = COALESCE($6, vcpus), mem_mib
+SELECT team_members  SELECT ARRAY(SELECT tm.user_id FROM team_members tm WHERE tm.team_id = $1 AND EXISTS (SELECT 1 FROM machine_grants g WHE
+INSERT machine_accounts  INSERT INTO machine_accounts (machine_id, user_id) SELECT $1, u FROM unnest($2::uuid[]) AS u ON CONFLICT (machine_id, us
+SELECT machine_accounts  SELECT a.user_id, u.unix_name, u.unix_uid, u.email FROM machine_accounts a JOIN users u ON u.id = a.user_id WHERE a.mach
+UPDATE machine_accounts  UPDATE machine_accounts SET last_written_at = clock_timestamp(), locked_at = CASE WHEN user_id = ANY($2) AND NOT reprovi
+UPDATE machines  UPDATE machines SET state = $2, last_stop = $3, guest_ip = $4, guest_host_key = $5, vcpus = COALESCE($6, vcpus), mem_mib
+INSERT audit_events  INSERT INTO audit_events (actor_kind, actor_user_id, action, team_id, machine_id, host_id, outcome, detail) VALUES ($1, 
+SELECT machine_accounts  SELECT 1 FROM machine_accounts WHERE machine_id = $1 AND user_id = $2 AND last_written_at IS NOT NULL AND locked_at IS N
+UPDATE machines  UPDATE machines SET last_activity_at = clock_timestamp() WHERE id = $1
+INSERT audit_events  INSERT INTO audit_events (actor_kind, actor_user_id, action, team_id, machine_id, host_id, outcome, detail) VALUES ($1, 
+COMMIT  
+SELECT teams  SELECT t.id AS team_uuid, t.slug AS team_slug, t.name AS team_name, tm.role AS team_role, m.id, m.team_id, m.name, m.hos
+SELECT users  SELECT unix_name, unix_uid, email, EXISTS (SELECT 1 FROM machine_accounts a WHERE a.user_id=$1 AND a.machine_id=$2 AND a
+START TRANSACTION  
+INSERT ssh_certificates  INSERT INTO ssh_certificates (id, serial, user_id, machine_id, principal, key_id, key_fingerprint, valid_after, valid_be
+INSERT audit_events  INSERT INTO audit_events (actor_kind, actor_user_id, action, team_id, machine_id, host_id, outcome, detail) VALUES ($1, 
+COMMIT  
+START TRANSACTION  
+WITH threads  WITH RECURSIVE lineage AS ( SELECT id, coalesce(parent_thread_id, predecessor_thread_id) AS up, ARRAY[id] AS path FROM t
+SELECT threads  SELECT coalesce(lease_owner = $2 AND lease_expires_at > clock_timestamp(), false) FROM threads WHERE id = $1
+SELECT thread_events  SELECT actor_user FROM thread_events WHERE thread_id = $1 AND kind = 'turn.cancel_requested' AND seq > coalesce((SELECT 
+COMMIT  
+DIAG end
+DIAG reach made 28 queries (budget 27):
+SELECT fleet_attempts  SELECT EXISTS(SELECT 1 FROM fleet_attempts WHERE worker_thread=$1 OR id=$1)
+START TRANSACTION  
+WITH threads  WITH RECURSIVE lineage AS ( SELECT id, coalesce(parent_thread_id, predecessor_thread_id) AS up, ARRAY[id] AS path FROM t
+SELECT threads  SELECT coalesce(lease_owner = $2 AND lease_expires_at > clock_timestamp(), false) FROM threads WHERE id = $1
+COMMIT  
+SELECT machines  SELECT t.slug, m.name FROM machines m JOIN teams t ON t.id = m.team_id WHERE m.id = $1
+SELECT teams  SELECT t.id AS team_uuid, t.slug AS team_slug, t.name AS team_name, tm.role AS team_role, m.id, m.team_id, m.name, m.hos
+SELECT heartbox_sessions  SELECT * FROM heartbox_sessions WHERE id=$1
+SELECT fleet_environments  SELECT a.epoch FROM fleet_environments e JOIN fleet_attempts a ON a.id=e.attempt_id WHERE e.backend='heartbox' AND e.att
+INSERT machine_activity_leases  INSERT INTO machine_activity_leases (id, machine_id, holder, expires_at) VALUES ($1, $2, $3, clock_timestamp() + make_in
+START TRANSACTION  
+SELECT  SELECT pg_advisory_xact_lock($1)
+UPDATE machines  UPDATE machines SET state = $2, last_stop = $3, guest_ip = $4, guest_host_key = $5, vcpus = COALESCE($6, vcpus), mem_mib
+SELECT machine_accounts  SELECT 1 FROM machine_accounts WHERE machine_id = $1 AND user_id = $2 AND last_written_at IS NOT NULL AND locked_at IS N
+UPDATE machines  UPDATE machines SET last_activity_at = clock_timestamp() WHERE id = $1
+INSERT audit_events  INSERT INTO audit_events (actor_kind, actor_user_id, action, team_id, machine_id, host_id, outcome, detail) VALUES ($1, 
+COMMIT  
+SELECT teams  SELECT t.id AS team_uuid, t.slug AS team_slug, t.name AS team_name, tm.role AS team_role, m.id, m.team_id, m.name, m.hos
+SELECT users  SELECT unix_name, unix_uid, email, EXISTS (SELECT 1 FROM machine_accounts a WHERE a.user_id=$1 AND a.machine_id=$2 AND a
+START TRANSACTION  
+INSERT ssh_certificates  INSERT INTO ssh_certificates (id, serial, user_id, machine_id, principal, key_id, key_fingerprint, valid_after, valid_be
+INSERT audit_events  INSERT INTO audit_events (actor_kind, actor_user_id, action, team_id, machine_id, host_id, outcome, detail) VALUES ($1, 
+COMMIT  
+START TRANSACTION  
+WITH threads  WITH RECURSIVE lineage AS ( SELECT id, coalesce(parent_thread_id, predecessor_thread_id) AS up, ARRAY[id] AS path FROM t
+SELECT threads  SELECT coalesce(lease_owner = $2 AND lease_expires_at > clock_timestamp(), false) FROM threads WHERE id = $1
+SELECT thread_events  SELECT actor_user FROM thread_events WHERE thread_id = $1 AND kind = 'turn.cancel_requested' AND seq > coalesce((SELECT 
+COMMIT  
+DIAG end
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 1.00s
+
+== exit 0
+== STEP C-new-defect 20:37:51
+    Finished `test` profile [unoptimized] target(s) in 29.95s
+     Running tests/otel_traces.rs (/home/cno.guest/reach-budget-verify/target/debug/deps/otel_traces-204fca19a06afaa3)
+
+running 1 test
+test reaching_a_machine_stays_within_its_query_budget ... FAILED
+
+failures:
+
+---- reaching_a_machine_stays_within_its_query_budget stdout ----
+
+thread 'reaching_a_machine_stays_within_its_query_budget' (99944) panicked at crates/hearth-control/tests/otel_traces.rs:239:9:
+reaching the machine made 34 queries (budget 33):
+SELECT fleet_attempts  SELECT EXISTS(SELECT 1 FROM fleet_attempts WHERE worker_thread=$1 OR id=$1)
+START TRANSACTION  
+WITH threads  WITH RECURSIVE lineage AS ( SELECT id, coalesce(parent_thread_id, predecessor_thread_id) AS up, ARRAY[id] AS path FROM t
+SELECT threads  SELECT coalesce(lease_owner = $2 AND lease_expires_at > clock_timestamp(), false) FROM threads WHERE id = $1
+COMMIT  
+SELECT machines  SELECT t.slug, m.name FROM machines m JOIN teams t ON t.id = m.team_id WHERE m.id = $1
+SELECT teams  SELECT t.id AS team_uuid, t.slug AS team_slug, t.name AS team_name, tm.role AS team_role, m.id, m.team_id, m.name, m.hos
+SELECT heartbox_sessions  SELECT * FROM heartbox_sessions WHERE id=$1
+SELECT fleet_environments  SELECT a.epoch FROM fleet_environments e JOIN fleet_attempts a ON a.id=e.attempt_id WHERE e.backend='heartbox' AND e.att
+INSERT machine_activity_leases  INSERT INTO machine_activity_leases (id, machine_id, holder, expires_at) VALUES ($1, $2, $3, clock_timestamp() + make_in
+START TRANSACTION  
+SELECT  SELECT pg_advisory_xact_lock($1)
+UPDATE machines  UPDATE machines SET state = $2, last_stop = $3, guest_ip = $4, guest_host_key = $5, vcpus = COALESCE($6, vcpus), mem_mib
+SELECT team_members  SELECT ARRAY(SELECT tm.user_id FROM team_members tm WHERE tm.team_id = $1 AND EXISTS (SELECT 1 FROM machine_grants g WHE
+INSERT machine_accounts  INSERT INTO machine_accounts (machine_id, user_id) SELECT $1, u FROM unnest($2::uuid[]) AS u ON CONFLICT (machine_id, us
+SELECT machine_accounts  SELECT a.user_id, u.unix_name, u.unix_uid, u.email FROM machine_accounts a JOIN users u ON u.id = a.user_id WHERE a.mach
+UPDATE machine_accounts  UPDATE machine_accounts SET last_written_at = clock_timestamp(), locked_at = CASE WHEN user_id = ANY($2) AND NOT reprovi
+UPDATE machines  UPDATE machines SET state = $2, last_stop = $3, guest_ip = $4, guest_host_key = $5, vcpus = COALESCE($6, vcpus), mem_mib
+INSERT audit_events  INSERT INTO audit_events (actor_kind, actor_user_id, action, team_id, machine_id, host_id, outcome, detail) VALUES ($1, 
+SELECT machine_accounts  SELECT 1 FROM machine_accounts WHERE machine_id = $1 AND user_id = $2 AND last_written_at IS NOT NULL AND locked_at IS N
+UPDATE machines  UPDATE machines SET last_activity_at = clock_timestamp() WHERE id = $1
+INSERT audit_events  INSERT INTO audit_events (actor_kind, actor_user_id, action, team_id, machine_id, host_id, outcome, detail) VALUES ($1, 
+COMMIT  
+SELECT teams  SELECT t.id AS team_uuid, t.slug AS team_slug, t.name AS team_name, tm.role AS team_role, m.id, m.team_id, m.name, m.hos
+SELECT users  SELECT unix_name, unix_uid, email, EXISTS (SELECT 1 FROM machine_accounts a WHERE a.user_id=$1 AND a.machine_id=$2 AND a
+START TRANSACTION  
+INSERT ssh_certificates  INSERT INTO ssh_certificates (id, serial, user_id, machine_id, principal, key_id, key_fingerprint, valid_after, valid_be
+INSERT audit_events  INSERT INTO audit_events (actor_kind, actor_user_id, action, team_id, machine_id, host_id, outcome, detail) VALUES ($1, 
+COMMIT  
+START TRANSACTION  
+WITH threads  WITH RECURSIVE lineage AS ( SELECT id, coalesce(parent_thread_id, predecessor_thread_id) AS up, ARRAY[id] AS path FROM t
+SELECT threads  SELECT coalesce(lease_owner = $2 AND lease_expires_at > clock_timestamp(), false) FROM threads WHERE id = $1
+SELECT thread_events  SELECT actor_user FROM thread_events WHERE thread_id = $1 AND kind = 'turn.cancel_requested' AND seq > coalesce((SELECT 
+COMMIT  
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    reaching_a_machine_stays_within_its_query_budget
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 1.04s
+
+error: test failed, to rerun pass `-p hearth-control --test otel_traces`
+== exit 101
+== STEP B-fix 20:38:22
+    Finished `test` profile [unoptimized] target(s) in 1m 20s
+     Running tests/otel_traces.rs (/home/cno.guest/reach-budget-verify/target/debug/deps/otel_traces-204fca19a06afaa3)
+
+running 1 test
+test reaching_a_machine_stays_within_its_query_budget ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.92s
+
+== exit 0
+== STEP E-old-defect 20:39:44
+    Finished `test` profile [unoptimized] target(s) in 1m 18s
+     Running tests/otel_traces.rs (/home/cno.guest/reach-budget-verify/target/debug/deps/otel_traces-204fca19a06afaa3)
+
+running 1 test
+test reaching_a_machine_stays_within_its_query_budget ... FAILED
+
+failures:
+
+---- reaching_a_machine_stays_within_its_query_budget stdout ----
+
+thread 'reaching_a_machine_stays_within_its_query_budget' (100318) panicked at crates/hearth-control/tests/otel_traces.rs:239:9:
+reaching the machine made 37 queries (budget 33):
+SELECT fleet_attempts  SELECT EXISTS(SELECT 1 FROM fleet_attempts WHERE worker_thread=$1 OR id=$1)
+START TRANSACTION  
+WITH threads  WITH RECURSIVE lineage AS ( SELECT id, coalesce(parent_thread_id, predecessor_thread_id) AS up, ARRAY[id] AS path FROM t
+SELECT threads  SELECT coalesce(lease_owner = $2 AND lease_expires_at > clock_timestamp(), false) FROM threads WHERE id = $1
+COMMIT  
+SELECT machines  SELECT t.slug, m.name FROM machines m JOIN teams t ON t.id = m.team_id WHERE m.id = $1
+SELECT teams  SELECT t.id AS team_uuid, t.slug AS team_slug, t.name AS team_name, tm.role AS team_role, m.id, m.team_id, m.name, m.hos
+SELECT team_members  SELECT role FROM team_members WHERE team_id = $1 AND user_id = $2
+SELECT machine_grants  SELECT (SELECT role FROM machine_grants WHERE machine_id=$1 AND user_id=$2), EXISTS (SELECT 1 FROM machine_accounts WHER
+SELECT heartbox_sessions  SELECT (SELECT epoch FROM heartbox_sessions WHERE id=$1), (SELECT a.epoch FROM fleet_environments e JOIN fleet_attempts 
+INSERT machine_activity_leases  INSERT INTO machine_activity_leases (id, machine_id, holder, expires_at) VALUES ($1, $2, $3, clock_timestamp() + make_in
+START TRANSACTION  
+SELECT  SELECT pg_advisory_xact_lock($1)
+UPDATE machines  UPDATE machines SET state = $2, last_stop = $3, guest_ip = $4, guest_host_key = $5, vcpus = COALESCE($6, vcpus), mem_mib
+SELECT team_members  SELECT ARRAY(SELECT tm.user_id FROM team_members tm WHERE tm.team_id = $1 AND EXISTS (SELECT 1 FROM machine_grants g WHE
+INSERT machine_accounts  INSERT INTO machine_accounts (machine_id, user_id) SELECT $1, u FROM unnest($2::uuid[]) AS u ON CONFLICT (machine_id, us
+SELECT machine_accounts  SELECT a.user_id, u.unix_name, u.unix_uid, u.email FROM machine_accounts a JOIN users u ON u.id = a.user_id WHERE a.mach
+UPDATE machine_accounts  UPDATE machine_accounts SET last_written_at = clock_timestamp(), locked_at = CASE WHEN user_id = ANY($2) AND NOT reprovi
+UPDATE machines  UPDATE machines SET state = $2, last_stop = $3, guest_ip = $4, guest_host_key = $5, vcpus = COALESCE($6, vcpus), mem_mib
+INSERT audit_events  INSERT INTO audit_events (actor_kind, actor_user_id, action, team_id, machine_id, host_id, outcome, detail) VALUES ($1, 
+SELECT machine_accounts  SELECT 1 FROM machine_accounts WHERE machine_id = $1 AND user_id = $2 AND last_written_at IS NOT NULL AND locked_at IS N
+UPDATE machines  UPDATE machines SET last_activity_at = clock_timestamp() WHERE id = $1
+INSERT audit_events  INSERT INTO audit_events (actor_kind, actor_user_id, action, team_id, machine_id, host_id, outcome, detail) VALUES ($1, 
+COMMIT  
+SELECT teams  SELECT t.id AS team_uuid, t.slug AS team_slug, t.name AS team_name, tm.role AS team_role, m.id, m.team_id, m.name, m.hos
+SELECT team_members  SELECT role FROM team_members WHERE team_id = $1 AND user_id = $2
+SELECT machine_grants  SELECT (SELECT role FROM machine_grants WHERE machine_id=$1 AND user_id=$2), EXISTS (SELECT 1 FROM machine_accounts WHER
+SELECT users  SELECT unix_name, unix_uid, email, EXISTS (SELECT 1 FROM machine_accounts a WHERE a.user_id=$1 AND a.machine_id=$2 AND a
+START TRANSACTION  
+INSERT ssh_certificates  INSERT INTO ssh_certificates (id, serial, user_id, machine_id, principal, key_id, key_fingerprint, valid_after, valid_be
+INSERT audit_events  INSERT INTO audit_events (actor_kind, actor_user_id, action, team_id, machine_id, host_id, outcome, detail) VALUES ($1, 
+COMMIT  
+START TRANSACTION  
+WITH threads  WITH RECURSIVE lineage AS ( SELECT id, coalesce(parent_thread_id, predecessor_thread_id) AS up, ARRAY[id] AS path FROM t
+SELECT threads  SELECT coalesce(lease_owner = $2 AND lease_expires_at > clock_timestamp(), false) FROM threads WHERE id = $1
+SELECT thread_events  SELECT actor_user FROM thread_events WHERE thread_id = $1 AND kind = 'turn.cancel_requested' AND seq > coalesce((SELECT 
+COMMIT  
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    reaching_a_machine_stays_within_its_query_budget
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 1.00s
+
+error: test failed, to rerun pass `-p hearth-control --test otel_traces`
+== exit 101
+== STEP F-heartbox-suites 20:41:05
+    Finished `test` profile [unoptimized] target(s) in 2m 01s
+     Running tests/heartbox_native.rs (/home/cno.guest/reach-budget-verify/target/debug/deps/heartbox_native-733c406ef28ae262)
+
+running 17 tests
+test a_missing_catalog_without_cleanup_authority_is_not_successful_deletion ... ok
+test a_cancelled_native_command_does_not_open_a_worker_or_canonical_tunnel ... ok
+test a_clean_failed_native_create_can_retire_after_resource_absence_is_proven ... ok
+test a_lost_completed_delete_reply_can_finish_without_replaying_host_deletion ... ok
+test native_create_refuses_an_unrelated_person_before_contacting_the_host ... ok
+test native_creation_refuses_an_expired_attempt_before_reserving_a_machine ... ok
+test native_create_reserves_the_attempt_identity_and_never_replays_it ... ok
+test historical_binding_allows_owned_cleanup_after_membership_revocation ... ok
+test native_observation_propagates_transport_failure_and_rejects_wrong_image ... ok
+test native_observation_rejects_live_disk_drift ... ok
+test native_power_observation_does_not_trust_the_running_registry_cache ... ok
+test native_deletion_proves_host_absence_and_preserves_the_fleet_receipt ... ok
+test native_start_refuses_cancellation_while_the_environment_is_still_creating ... ok
+test ordinary_machine_deletion_cannot_bypass_heartbox_artifact_preservation ... ok
+test ordinary_start_cannot_revive_a_cancelled_native_worker ... ok
+test ordinary_tunnel_cannot_wake_a_cancelled_native_worker ... ok
+test uncommitted_native_create_absence_cannot_retire_the_reserved_catalog ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.05s
+
+     Running tests/heartbox_runtime.rs (/home/cno.guest/reach-budget-verify/target/debug/deps/heartbox_runtime-4aa4a352d614079b)
+
+running 20 tests
+test failed_collection_keeps_its_observed_exit_and_diagnostic_bytes ... ok
+test frontdoors::actual_cli_process_uses_the_real_http_session_and_artifact_lifecycle ... ignored, needs matching HEARTH_TEST_CLI_BIN; execute explicitly after building hearth
+test frontdoors::actual_mcp_process_uses_the_real_http_session_and_artifact_lifecycle ... ignored, needs matching HEARTH_TEST_CLI_BIN; execute explicitly after building hearth
+test configured_http_deadline_retry_preserves_the_admitted_operation ... ok
+test collection_survives_exact_stop_and_deletion_of_its_disposable_machine ... ok
+test admitted_command_outlives_the_call_and_preserves_nonzero_binary_output ... ok
+test guest::corrupt_seed_is_refused_before_the_workspace_is_created ... ok
+test guest::guest_file_operations_cannot_reach_git_metadata_through_an_internal_alias ... ok
+test guest::guest_file_operations_refuse_symlink_escape_without_touching_the_target ... ok
+test heartbox_http_refuses_anonymous_foreign_owner_and_cookie_csrf_requests ... ok
+test one_active_operation_cancels_and_joins_without_losing_cleanup_evidence ... ok
+test ordinary_machine_routes_cannot_revive_uncertain_or_destroying_sessions ... ok
+test real_http_front_door_runs_the_standalone_journey_and_preserves_artifacts ... ok
+test guest::guest_helpers_ignore_workspace_python_modules_for_read_and_collection ... ok
+test guest::guest_seed_files_diff_and_archive_round_trip_actual_binary_bytes ... ok
+test reserved_create_intent_can_finish_admission_once_without_replaying_native_create ... ok
+test shutdown_joins_admitted_work_and_refuses_new_dispatch ... ok
+test transport_timeout_preserves_partial_output_and_requires_diagnostic_cleanup ... ok
+test revocation_stops_current_execution_but_retains_owned_cleanup ... ok
+test supervision::execution_completes_while_supervision_waits_for_its_admission_transaction ... ok
+
+test result: ok. 18 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 3.76s
+
+     Running tests/otel_traces.rs (/home/cno.guest/reach-budget-verify/target/debug/deps/otel_traces-204fca19a06afaa3)
+
+running 6 tests
+test a_query_is_a_span_of_whoever_checked_its_connection_out ... ok
+test a_request_continues_its_callers_trace_and_keeps_no_path ... ok
+test an_agent_run_is_one_trace_of_model_calls_tool_calls_and_queries ... ok
+test reaching_a_machine_stays_within_its_query_budget ... ok
+test a_connection_prepares_each_statement_once ... ok
+test a_run_reads_its_journal_once_not_once_per_step ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.41s
+
+== exit 0
+1
+== STEP done 20:43:16
