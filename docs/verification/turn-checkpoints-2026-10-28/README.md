@@ -136,10 +136,47 @@ through the Heartbox probe, and its budget check is an upper bound. On
 Not run on a tree with both changes: `otel_traces`, Clippy with
 `synthetic-provider`, and the 11 replays.
 
+## Live (2026-10-28)
+
+The live instance (the Lima VM `hearth`, see
+[mac-bridge-host](../../operations/mac-bridge-host.md)) was moved from
+`dfb9f0f` (schema 62) to `5bad4df` (schema 70) at 19:02 EDT. Its scripts and
+receipts are in the VM's `~/hearth-live/staging-5bad4df-20261028/`.
+
+- **Build.** Binaries came from fcnest: `git archive 5bad4df`, toolroot
+  cargo 1.93.1, dev profile with debuginfo off, the same profile as the
+  previous deploy. The console was built on the Mac with `npm ci`. `tsc` was
+  clean, and Vitest passed 465 of 467. The two failures were in
+  `embedded-wallet` and happened only under full-suite load: one timed out at
+  5 s, and the file alone passed 17 of 17, twice.
+- **Rehearsal.** A restored copy of the live database was migrated by the
+  new binary. Migrations 63–70 applied, and `audit verify` passed from the
+  dump's anchor. Every original row was still present and unchanged; 3
+  `redaction_stores` rows were added. The live `control.toml` parsed with a
+  `[checkpoints]` table.
+- **Cutover.**
+  - Control was down from 19:00:28 to 19:02:20 EDT.
+  - The final backup was a dump, the files and a recursive ZFS snapshot,
+    with a verified copy off the VM.
+  - On the live database, `migrate` applied 63–70, `audit verify` passed
+    from the frozen anchor, and every original row was kept.
+  - Afterwards, `/readyz` returned 200 and `host check local` reported the
+    host schedulable.
+- **Checkpoints, with `keep = 1` for the check.** Two built-in turns ran on
+  the machine `dev` (thread `fe7805c6…`), neither using tools.
+  - Each turn published `provider.checkpoint.published` right after
+    `turn.started`, before its model call. Both were `stopped`
+    consistency, and each snapshot's guid matched the journal.
+  - After the second turn ended, `provider.checkpoint.retired` named the
+    first checkpoint (`keep: 1`, `reason: retention`), and its snapshot was
+    destroyed.
+  - The machine's other snapshots (the deploy snapshots) stayed.
+  - Then `keep = 10` was set and Control restarted; `/readyz` returned 200.
+
 ## Not covered
 
-- No live machine ran a checkpointed turn, and checkpoints are off unless
-  `[checkpoints]` is set. Nothing is deployed.
+- The live check ran two turns with no tools on one machine. No restore ran
+  live, and no live turn failed to checkpoint.
 - The native tests drive `drive_native` to the gateway with a test
   `MachineAccess` (a real `Control` tunnel on FakeSys) and a gateway that
   refuses, so no provider launched. `App`'s two new `MachineAccess` methods
