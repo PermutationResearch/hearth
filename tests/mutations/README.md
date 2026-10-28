@@ -22,6 +22,15 @@ The script refuses to patch a file with uncommitted changes. While Hearth's work
 is uncommitted, replay the mutations in a committed snapshot of the working tree
 instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
+## Boards — 2026-10-28
+
+Five proofs guard [boards](../../docs/plans/boards-and-goal-waves.md), phase 1:
+`board-post-takes-the-head-lock`, `board-refuses-the-101st-post`,
+`board-post-links-the-one-before`, `board-head-moves-only-with-a-post` and
+`board-redaction-is-recorded` (VM cargo checks). All five were caught on
+macOS against `ae424f3`; their VM `check` scripts have not been replayed in
+`fcnest` ([record](../../docs/verification/boards-2026-10-28/README.md)).
+
 ## Loops console — 2026-10-28
 
 Six proofs guard [loops phase 2](../../docs/plans/loops.md):
