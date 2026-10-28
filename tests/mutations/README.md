@@ -22,6 +22,15 @@ The script refuses to patch a file with uncommitted changes. While Hearth's work
 is uncommitted, replay the mutations in a committed snapshot of the working tree
 instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
+## Goal runs: the review starts with the report — 2026-10-28
+
+One proof guards the runner's review step: `goal-review-starts-with-the-report`
+(VM cargo check). The tick that posts a wave's report also starts its review,
+so the next tick finds the review ended and the run waits for a person. It was
+caught in `fcnest` with the check's selector and `expect`, through the toolroot's
+cargo rather than `scripts/lima-dev.sh`
+([record](../../docs/verification/goal-review-tick-2026-10-28/README.md)).
+
 ## Goal runs — 2026-10-28
 
 Four proofs guard [goal runs](../../docs/plans/boards-and-goal-waves.md), phase

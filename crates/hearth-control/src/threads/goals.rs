@@ -848,7 +848,7 @@ impl Threads {
                     // Its check could not run; a person resumes it.
                     return Ok(false);
                 }
-                self.check_wave(&run, thread).await
+                self.check_wave(control, &run, thread).await
             }
             Some(_) => self.review_ended(&run).await,
         }
@@ -1022,8 +1022,14 @@ impl Threads {
     }
 
     /// The current wave's thread has ended: run the exit check, post the
-    /// wave's report, then end the run or reserve the review's tokens.
-    async fn check_wave(&self, run: &Run, thread: Uuid) -> Result<bool> {
+    /// wave's report, then end the run or reserve the review's tokens and
+    /// start the review.
+    async fn check_wave<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        run: &Run,
+        thread: Uuid,
+    ) -> Result<bool> {
         let client = self.inner.pool.get().await?;
         let claimed = client
             .execute(
@@ -1130,6 +1136,13 @@ impl Threads {
             }
         }
         tx.commit().await?;
+        // As a loop starts its next iteration in the tick that records the
+        // last, the review starts in the tick that posts the report.
+        let run = load(&*client, run.id, false).await?;
+        drop(client);
+        if run.state == "running" && run.stage == "review" {
+            self.start_review(control, &run).await?;
+        }
         Ok(true)
     }
 
