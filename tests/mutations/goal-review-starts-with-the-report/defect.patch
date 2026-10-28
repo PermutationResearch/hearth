@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/goals.rs b/crates/hearth-control/src/threads/goals.rs
+--- a/crates/hearth-control/src/threads/goals.rs
++++ b/crates/hearth-control/src/threads/goals.rs
+@@ -1140,9 +1140,6 @@ impl Threads {
+         // last, the review starts in the tick that posts the report.
+         let run = load(&*client, run.id, false).await?;
+         drop(client);
+-        if run.state == "running" && run.stage == "review" {
+-            self.start_review(control, &run).await?;
+-        }
+         Ok(true)
+     }
+
