@@ -65,9 +65,19 @@ impl Threads {
                 None => self.tool_names().into_iter().map(str::to_owned).collect(),
             },
         };
+        // A goal run's thread is offered its board tools, and only it.
+        if let Some(goal) = &row.origin.goal {
+            names.extend(goal.tools().iter().map(|s| s.name.to_owned()));
+        }
         let registered = self.tool_names();
+        let goal_tools = row
+            .origin
+            .goal
+            .as_ref()
+            .map(|g| g.tools())
+            .unwrap_or_default();
         for name in &names {
-            if !registered.contains(&name.as_str()) {
+            if !registered.contains(&name.as_str()) && !goal_tools.iter().any(|s| s.name == name) {
                 return Err(Error::Invalid(format!("no registered tool named {name}")));
             }
         }
@@ -86,6 +96,9 @@ impl Threads {
         let mut specs = self.specs();
         if crate::skills::has_index(notes) {
             specs.push(tools::skill_spec());
+        }
+        if let Some(goal) = &row.origin.goal {
+            specs.extend(goal.tools());
         }
         specs.retain(|s| names.iter().any(|name| name == s.name));
         let mut skills = skills.to_vec();

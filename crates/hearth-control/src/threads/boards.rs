@@ -65,16 +65,28 @@ fn check_text(text: &str) -> Result<()> {
     Ok(())
 }
 
-/// Add a person's note under the board's lock and return its number, or
-/// refuse it when the board is full. The chain trigger takes the same row
-/// lock again and moves the head; holding it here first keeps the refusal
-/// and the post in one decision. Goal runs' threads post through here too
-/// (phase 2).
+/// Who writes a post.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Author {
+    Person(Uuid),
+    /// A goal run's thread, through its board tools.
+    Thread(Uuid),
+    /// The control plane: a wave's report.
+    System,
+}
+
+/// Add a post under the board's lock and return its number, or refuse it
+/// when the board is full. The chain trigger takes the same row lock again
+/// and moves the head; holding it here first keeps the refusal and the post
+/// in one decision, and lets a caller reserve from the board's budget in
+/// the same transaction.
 pub(super) async fn post(
     tx: &impl GenericClient,
     board: Uuid,
-    user: Uuid,
+    author: Author,
+    kind: &str,
     text: &str,
+    checks: Option<&Value>,
 ) -> Result<i64> {
     check_text(text)?;
     let seq: i64 = tx
@@ -87,17 +99,102 @@ pub(super) async fn post(
             "the board is full: it holds {MAX_POSTS} posts. Start a new board"
         )));
     }
+    let (kind_of, user, thread) = match author {
+        Author::Person(id) => ("user", Some(id), None),
+        Author::Thread(id) => ("thread", None, Some(id)),
+        Author::System => ("system", None, None),
+    };
     // Number, time, digest and links come from the chain trigger.
     Ok(tx
         .query_one(
-            "INSERT INTO board_posts (board_id, seq, author_kind, author_user, kind, text,
-                                      text_sha256, prev_hash, hash)
-             VALUES ($1, 0, 'user', $2, 'note', $3, '', '', '')
+            "INSERT INTO board_posts (board_id, seq, author_kind, author_user, author_thread, kind,
+                                      text, checks, text_sha256, prev_hash, hash)
+             VALUES ($1, 0, $2, $3, $4, $5, $6, $7, '', '', '')
              RETURNING seq",
-            &[&board, &user, &text],
+            &[&board, &kind_of, &user, &thread, &kind, &text, &checks],
         )
         .await?
         .get(0))
+}
+
+/// Create a board in `tx`, audited as `board.create`: what a person's new
+/// board and a new goal run (phase 2) both do.
+pub(super) async fn insert(
+    tx: &impl GenericClient,
+    who: &Principal,
+    team: Uuid,
+    machine: Uuid,
+    user: Uuid,
+    new: &NewBoard,
+) -> Result<Uuid> {
+    check_name(&new.name)?;
+    if new.token_budget <= 0 {
+        return Err(Error::Invalid("token_budget must be positive".into()));
+    }
+    let workdir = new.workdir.clone().unwrap_or_else(|| "~".into());
+    check_workdir(&workdir)?;
+    let id = Uuid::new_v4();
+    tx.execute(
+        "INSERT INTO boards (id, team_id, machine_id, created_by, name, workdir, tokens_budget)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        &[
+            &id,
+            &team,
+            &machine,
+            &user,
+            &new.name,
+            &workdir,
+            &new.token_budget,
+        ],
+    )
+    .await?;
+    audit::record(
+        tx,
+        Event {
+            actor: who,
+            action: "board.create",
+            outcome: Outcome::Ok,
+            team: Some(team),
+            machine: Some(machine),
+            host: None,
+            detail: json!({"board": id, "token_budget": new.token_budget}),
+        },
+    )
+    .await?;
+    Ok(id)
+}
+
+/// A board's posts after number `after`, oldest first.
+pub(super) async fn posts(
+    client: &impl GenericClient,
+    board: Uuid,
+    after: i64,
+) -> Result<Vec<Value>> {
+    Ok(client
+        .query(
+            "SELECT p.seq, extract(epoch FROM p.at)::bigint, p.author_kind,
+                    coalesce(u.display_name, u.email), p.author_thread, p.kind, p.text, p.checks
+               FROM board_posts p LEFT JOIN users u ON u.id = p.author_user
+              WHERE p.board_id = $1 AND p.seq > $2 ORDER BY p.seq",
+            &[&board, &after],
+        )
+        .await?
+        .iter()
+        .map(|r| {
+            json!({
+                "seq": r.get::<_, i64>(0),
+                "at_unix": r.get::<_, i64>(1),
+                "author": {
+                    "kind": r.get::<_, String>(2),
+                    "user": r.get::<_, Option<String>>(3),
+                    "thread": r.get::<_, Option<Uuid>>(4),
+                },
+                "kind": r.get::<_, String>(5),
+                "text": r.get::<_, String>(6),
+                "checks": r.get::<_, Option<Value>>(7),
+            })
+        })
+        .collect())
 }
 
 impl Threads {
@@ -116,42 +213,9 @@ impl Threads {
         let (machine, _, _) = control
             .machine_for(who, team, machine, Action::CreateThread)
             .await?;
-        check_name(&new.name)?;
-        if new.token_budget <= 0 {
-            return Err(Error::Invalid("token_budget must be positive".into()));
-        }
-        let workdir = new.workdir.unwrap_or_else(|| "~".into());
-        check_workdir(&workdir)?;
-        let id = Uuid::new_v4();
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        tx.execute(
-            "INSERT INTO boards (id, team_id, machine_id, created_by, name, workdir, tokens_budget)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)",
-            &[
-                &id,
-                &machine.team_id,
-                &machine.id,
-                &user,
-                &new.name,
-                &workdir,
-                &new.token_budget,
-            ],
-        )
-        .await?;
-        audit::record(
-            &tx,
-            Event {
-                actor: who,
-                action: "board.create",
-                outcome: Outcome::Ok,
-                team: Some(machine.team_id),
-                machine: Some(machine.id),
-                host: None,
-                detail: json!({"board": id, "token_budget": new.token_budget}),
-            },
-        )
-        .await?;
+        let id = insert(&tx, who, machine.team_id, machine.id, user, &new).await?;
         tx.commit().await?;
         drop(client);
         self.board_json(id, false).await
@@ -218,7 +282,7 @@ impl Threads {
             .await?;
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
-        let seq = post(&tx, id, user, &new.text).await?;
+        let seq = post(&tx, id, Author::Person(user), "note", &new.text, None).await?;
         audit::record(
             &tx,
             Event {
@@ -260,7 +324,7 @@ impl Threads {
             .ok_or_else(|| Error::NotFound(format!("no board {id} on this machine")))
     }
 
-    async fn board_json(&self, id: Uuid, with_posts: bool) -> Result<Value> {
+    pub(super) async fn board_json(&self, id: Uuid, with_posts: bool) -> Result<Value> {
         let client = self.inner.pool.get().await?;
         let row = client
             .query_one(
@@ -285,32 +349,7 @@ impl Threads {
             "created_by_id": row.get::<_, Uuid>(9),
         });
         if with_posts {
-            let posts: Vec<Value> = client
-                .query(
-                    "SELECT p.seq, extract(epoch FROM p.at)::bigint, p.author_kind,
-                            coalesce(u.display_name, u.email), p.author_thread, p.kind, p.text,
-                            p.checks
-                       FROM board_posts p LEFT JOIN users u ON u.id = p.author_user
-                      WHERE p.board_id = $1 ORDER BY p.seq",
-                    &[&id],
-                )
-                .await?
-                .iter()
-                .map(|r| {
-                    json!({
-                        "seq": r.get::<_, i64>(0),
-                        "at_unix": r.get::<_, i64>(1),
-                        "author": {
-                            "kind": r.get::<_, String>(2),
-                            "user": r.get::<_, Option<String>>(3),
-                            "thread": r.get::<_, Option<Uuid>>(4),
-                        },
-                        "kind": r.get::<_, String>(5),
-                        "text": r.get::<_, String>(6),
-                        "checks": r.get::<_, Option<Value>>(7),
-                    })
-                })
-                .collect();
+            let posts = posts(&*client, id, 0).await?;
             board["posts"] = json!(posts);
         }
         Ok(board)

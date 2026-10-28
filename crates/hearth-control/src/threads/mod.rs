@@ -65,6 +65,7 @@ mod evaluation_grants;
 mod fleet;
 mod fleet_tools;
 mod fleet_wakeup;
+mod goals;
 mod heartbox;
 mod history_search;
 mod journal;
@@ -113,6 +114,7 @@ pub use evals::{
     code_candidate, code_configuration_digest,
 };
 pub use evaluation_grants::NewEvaluationGrant;
+pub use goals::{NewGoal, NewGoalRun};
 pub use loops::NewLoop;
 pub use memory_check::MemoryCheck;
 pub(crate) use redaction::redact_chain;
@@ -258,6 +260,11 @@ pub struct Thread {
     /// The loop it is an iteration of, and its number.
     pub loop_id: Option<Uuid>,
     pub loop_iteration: Option<i32>,
+    /// The goal run it belongs to, its wave, and whether it is that wave or
+    /// the review after it (`goal_threads`).
+    pub goal_run_id: Option<Uuid>,
+    pub goal_wave: Option<i32>,
+    pub goal_role: Option<String>,
     /// Immutable configuration metadata from the creation journal; no private text.
     pub configuration: Option<Value>,
 }
@@ -276,7 +283,10 @@ const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model,
     predecessor_thread_id, (SELECT text FROM thread_notes WHERE thread_notes.thread_id = threads.id), \
     loop_id, loop_iteration, \
     (SELECT payload->'configuration' FROM thread_events WHERE thread_id = threads.id \
-     AND kind = 'thread.created' ORDER BY seq LIMIT 1)";
+     AND kind = 'thread.created' ORDER BY seq LIMIT 1), \
+    (SELECT g.goal_run_id FROM goal_threads g WHERE g.thread_id = threads.id), \
+    (SELECT g.wave FROM goal_threads g WHERE g.thread_id = threads.id), \
+    (SELECT g.role FROM goal_threads g WHERE g.thread_id = threads.id)";
 
 impl Thread {
     fn from_row(row: &tokio_postgres::Row) -> Thread {
@@ -314,6 +324,9 @@ impl Thread {
             loop_id: row.get(30),
             loop_iteration: row.get(31),
             configuration: row.get(32),
+            goal_run_id: row.get(33),
+            goal_wave: row.get(34),
+            goal_role: row.get(35),
         }
     }
 
@@ -424,6 +437,8 @@ pub(super) struct Origin {
     pub predecessor: Option<Uuid>,
     /// The loop it is an iteration of, and its number ([`loops`]).
     pub loop_iteration: Option<(Uuid, i32)>,
+    /// The goal run it is a wave or a review of ([`goals`]).
+    pub goal: Option<goals::GoalThread>,
     /// The machine task it was started on; it holds the task's claim from
     /// its creation (docs/plans/tasks-surface.md TS-D2).
     pub task: Option<i64>,
@@ -766,13 +781,18 @@ impl Threads {
         names
     }
 
-    /// The tools one thread is offered: [`Self::specs`], and `skill` when its
-    /// frozen block holds a skill index. A thread without skills is offered
-    /// exactly what it was before skills existed.
+    /// The tools one thread is offered: [`Self::specs`], `skill` when its
+    /// frozen block holds a skill index, and the board tools when it belongs
+    /// to a goal run. Any other thread is offered exactly what it was before.
     fn specs_for(&self, thread: &Thread) -> Vec<Spec> {
         let mut specs = self.specs();
         if crate::skills::has_index(thread.notes.as_deref()) {
             specs.push(tools::skill_spec());
+        }
+        if thread.goal_run_id.is_some() {
+            specs.extend(tools::goal_specs(
+                thread.goal_role.as_deref() == Some("review"),
+            ));
         }
         if let Some(configuration) = &thread.configuration {
             // A malformed recorded selection fails closed, including on recovery.
@@ -1113,6 +1133,9 @@ impl Threads {
         )
         .await?;
         fleet::bind_fleet_insert(&tx, &row).await?;
+        if let Some(goal) = &row.origin.goal {
+            goals::bind_thread(&tx, row.id, goal).await?;
+        }
         if let Some(handover) = &handover {
             successors::copy_memory(&tx, handover.from, row.id).await?;
         }
@@ -1165,6 +1188,9 @@ impl Threads {
         }
         if let Some((id, number)) = row.origin.loop_iteration {
             payload["loop"] = json!({"id": id, "iteration": number});
+        }
+        if let Some(goal) = &row.origin.goal {
+            payload["goal_run"] = goal.record();
         }
         if let Some(task) = row.origin.task {
             payload["task"] = json!(task);

@@ -137,7 +137,7 @@ struct Recorded {
 }
 
 /// What the exit check came to.
-enum Checked {
+pub(super) enum Checked {
     Ran {
         status: Option<i32>,
         output: String,
@@ -232,7 +232,7 @@ fn is_final(state: &str) -> bool {
 }
 
 /// The last `max` characters of `text`.
-fn cut_end(text: &str, max: usize) -> String {
+pub(super) fn cut_end(text: &str, max: usize) -> String {
     let n = text.chars().count();
     if n <= max {
         text.to_owned()
@@ -743,7 +743,7 @@ impl Threads {
 
     /// Run `exit`, then print the workdir's state for its digest, as the
     /// thread's starter on its machine, in its workdir.
-    async fn check(&self, thread: &Thread, exit: &str) -> Result<Checked> {
+    pub(super) async fn check(&self, thread: &Thread, exit: &str) -> Result<Checked> {
         let (_cancel, cancelled) = watch::channel(None);
         let call = format!("loop-{}", Uuid::new_v4().simple());
         let mut session = match self.reach(thread, &call, &cancelled).await? {

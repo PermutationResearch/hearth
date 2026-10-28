@@ -370,6 +370,69 @@ pub fn skill_spec() -> Spec {
     }
 }
 
+/// The board tools of a goal run's threads (docs/plans/boards-and-goal-waves.md,
+/// phase 2), by name. Like `skill`, they are offered only to the threads that
+/// need them, so they are not among [`builtin`]'s tools.
+pub const GOAL_TOOLS: [&str; 3] = ["board_read", "board_post", "propose_goal"];
+
+/// The tools a goal run's thread is offered: every one reads the run's board
+/// and posts notes to it; a review thread also proposes the next goal. A
+/// post is journaled as the call that made it, and never repeated after a
+/// restart.
+pub fn goal_specs(review: bool) -> Vec<Spec> {
+    let mut specs = vec![
+        Spec {
+            name: "board_read",
+            description: "Read your goal run's board: its goals, decisions, the reports after each wave, and notes, oldest first. `after` skips posts up to that number.",
+            parameters: json!({
+                "type": "object",
+                "properties": {"after": {"type": "integer", "minimum": 0}},
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: false,
+            machine: false,
+            replay: Replay::Safe,
+        },
+        Spec {
+            name: "board_post",
+            description: "Post a note to your goal run's board, for the people and the threads after you: what you found, what you left undone. At most 2,048 characters; the board holds 100 posts.",
+            parameters: json!({
+                "type": "object",
+                "properties": {"text": {"type": "string", "minLength": 1, "maxLength": 2048}},
+                "required": ["text"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: false,
+            machine: false,
+            replay: Replay::Never,
+        },
+    ];
+    if review {
+        specs.push(Spec {
+            name: "propose_goal",
+            description: "Propose the goal of the next wave. Hearth checks that it is well formed, that its tokens fit what the run has left, and that it holds no secret; a person then decides. Proposing starts nothing.",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "goal": {"type": "string", "minLength": 1, "maxLength": 2048,
+                             "description": "What the next wave should do, as its first message."},
+                    "tokens": {"type": "integer", "minimum": 1,
+                               "description": "The tokens the wave may use."}
+                },
+                "required": ["goal", "tokens"],
+                "additionalProperties": false
+            }),
+            class: Class::Inside,
+            changes: false,
+            machine: false,
+            replay: Replay::Never,
+        });
+    }
+    specs
+}
+
 pub fn builtin() -> Vec<Spec> {
     let mut specs = vec![
         Spec {
