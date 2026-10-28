@@ -24,11 +24,13 @@ use a separate tool loop and do not gain this capability.
 
 Search uses PostgreSQL lexical matching and ranking; it does not use the dense
 embedding and model reranker from the research benchmark. It is invoked by the
-agent, so ordinary turns incur no search call. Each history search scans the
-eligible recorded text in 512-character windows. The overlap is at least 128
-characters and up to the query length (at most 500 characters). Search cost
-grows with history size and has not yet been qualified on long production
-journals. Query terms and exclusions apply within each passage, so terms far
+agent, so ordinary turns incur no search call. Search reads recorded text in
+512-character passages whose overlap is at least 128 characters and up to the
+query length (at most 500 characters). Queries of at most 128 characters read a
+passage index maintained in the journal's own transactions; longer queries scan
+the eligible journal text. Search cost and the index's write overhead have not
+yet been qualified on long production journals. Query terms and exclusions
+apply within each passage, so terms far
 apart in one event can require separate searches; a negative term elsewhere in
 an event does not exclude a matching passage. Results are capped at 4,000 bytes
 to reduce context pressure; a request can still exceed a model's remaining
@@ -38,6 +40,7 @@ The journal holds the source as Hearth recorded it, including subsequent
 historical redactions. Some tools already cut their output before the event is
 written (for example, bash output is capped at 30,000 characters); discarded
 bytes from earlier runs cannot be recovered by search. OptChat's separate
-memory projection may be shorter still. No separate derived copy of the source
-is maintained by this search; tool results are journaled through the normal
-thread mechanism and follow its redaction lifecycle.
+memory projection may be shorter still. The passage index holds a derived copy
+of searchable journal text; a journal insert or redaction rewrites that event's
+passages in the same transaction. Migration 64 backfills the index, which takes
+time and disk space proportional to the journal.

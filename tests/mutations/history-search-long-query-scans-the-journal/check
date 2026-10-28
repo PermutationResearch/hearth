@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Guard: a query over 128 characters scans the journal, because the index holds only 128-character-overlap passages
+# Needs a disposable PostgreSQL; HEARTH_TEST_DATABASE_ROLE=hearth_app also checks serving-role grants.
+set -uo pipefail
+: "${HEARTH_TEST_DATABASE_URL:?set the disposable PostgreSQL test database URL}"
+out=$(cargo test --offline -j1 -p hearth-control --test hybrid_history -- --exact history_scope_finds_a_long_phrase_across_an_index_passage_boundary --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

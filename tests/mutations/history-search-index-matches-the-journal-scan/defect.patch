@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/migrations/0064_history_search_passages.sql b/crates/hearth-control/migrations/0064_history_search_passages.sql
+index 9da5a9f..0429a95 100644
+--- a/crates/hearth-control/migrations/0064_history_search_passages.sql
++++ b/crates/hearth-control/migrations/0064_history_search_passages.sql
+@@ -32,7 +32,7 @@ LANGUAGE sql STABLE AS $$
+               WHERE c->>'name' IS DISTINCT FROM 'thread_search'), (event_payload - 'text' - 'tool_calls')::text)
+         WHEN 'tool.result' THEN CASE WHEN event_payload->>'tool' = 'thread_search' THEN NULL ELSE concat_ws(E'\n', event_payload->>'output', (event_payload - 'output')::text) END
+         WHEN 'verify.failed' THEN concat_ws(E'\n', event_payload->>'command', event_payload->>'output', (event_payload - 'command' - 'output')::text)
+-        WHEN 'turn.failed' THEN concat_ws(E'\n', event_payload->>'error', (event_payload - 'error')::text)
++        WHEN 'turn.failed' THEN event_payload->>'error'
+         ELSE event_payload::text END AS body
+         WHERE event_kind NOT LIKE 'tool.%' OR event_payload->>'tool' IS DISTINCT FROM 'thread_search'
+     ) d

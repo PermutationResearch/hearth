@@ -7,6 +7,7 @@
 use super::*;
 
 const SEARCH: &str = include_str!("history_search.sql");
+const INDEXED_SEARCH: &str = include_str!("history_search_indexed.sql");
 /// Leave room for the agent to continue after reading evidence.
 const HISTORY_RESULT_BYTES: usize = 4_000;
 
@@ -58,8 +59,15 @@ pub(super) async fn run(
         ids.push(parent);
         through.push(cutoff);
     }
+    // The index stores passages for the minimum 128-character overlap. A
+    // longer query widens the overlap, so its passages differ: scan instead.
+    let search = if query.chars().count() <= 128 {
+        INDEXED_SEARCH
+    } else {
+        SEARCH
+    };
     let rows = client
-        .query(SEARCH, &[&ids, &through, &query, &limit])
+        .query(search, &[&ids, &through, &query, &limit])
         .await?;
     if rows.is_empty() {
         return Ok(Outcome::ok(format!(

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/history_search.rs b/crates/hearth-control/src/threads/history_search.rs
+index cd2f96d..ee44c7c 100644
+--- a/crates/hearth-control/src/threads/history_search.rs
++++ b/crates/hearth-control/src/threads/history_search.rs
+@@ -61,7 +61,7 @@ pub(super) async fn run(
+     }
+     // The index stores passages for the minimum 128-character overlap. A
+     // longer query widens the overlap, so its passages differ: scan instead.
+-    let search = if query.chars().count() <= 128 {
++    let search = if true {
+         INDEXED_SEARCH
+     } else {
+         SEARCH

@@ -340,6 +340,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "evaluation_funding",
         sql: include_str!("../migrations/0063_evaluation_funding.sql"),
     },
+    Migration {
+        version: 64,
+        name: "history_search_passages",
+        sql: include_str!("../migrations/0064_history_search_passages.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the
@@ -618,6 +623,20 @@ pub async fn apply_runtime_grants(client: &impl tokio_postgres::GenericClient) -
         client
             .batch_execute(&format!(
                 "REVOKE INSERT, UPDATE, DELETE ON audit_chain_head FROM {role}"
+            ))
+            .await?;
+    }
+    let has_history_passages: bool = client
+        .query_one(
+            "SELECT to_regclass('public.history_search_passages') IS NOT NULL",
+            &[],
+        )
+        .await?
+        .get(0);
+    if has_history_passages {
+        client
+            .batch_execute(&format!(
+                "REVOKE INSERT, UPDATE, DELETE ON history_search_passages FROM {role}"
             ))
             .await?;
     }

@@ -14,6 +14,29 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 const LEASE: Duration = Duration::from_secs(30);
+const JOURNAL_SEARCH: &str = include_str!("../src/threads/history_search.sql");
+const INDEXED_SEARCH: &str = include_str!("../src/threads/history_search_indexed.sql");
+
+type SearchRow = (Uuid, i64, String, i64, i32, String);
+
+/// Run one history search query directly over a whole thread.
+async fn search_rows(
+    client: &impl hearth_control::db::GenericClient,
+    sql: &str,
+    thread: Uuid,
+    query: &str,
+) -> Vec<SearchRow> {
+    let ids = vec![thread];
+    let through = vec![i64::MAX];
+    let limit = 20_i64;
+    client
+        .query(sql, &[&ids, &through, &query, &limit])
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|r| (r.get(0), r.get(1), r.get(2), r.get(3), r.get(4), r.get(5)))
+        .collect()
+}
 
 #[tokio::test]
 async fn history_scope_finds_the_complete_journal_and_excludes_other_threads_and_current_turn() {
@@ -227,6 +250,26 @@ async fn history_scope_reads_redacted_journal_text() {
     .await
     .unwrap();
     assert!(report.redacted() > 0, "{report:?}");
+    let passages: Vec<String> = client
+        .query(
+            "SELECT text FROM history_search_passages WHERE thread_id = $1::text::uuid",
+            &[&id],
+        )
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|row| row.get(0))
+        .collect();
+    assert!(
+        passages
+            .iter()
+            .any(|text| text.contains("[REDACTED:aws-access-token]")),
+        "{passages:?}"
+    );
+    assert!(
+        passages.iter().all(|text| !text.contains(&key)),
+        "index retained the redacted key"
+    );
     let (status, body) = w
         .call(
             &w.alice,
@@ -501,6 +544,119 @@ async fn history_scope_finds_a_quoted_phrase_across_a_passage_boundary() {
     let output = results.last().unwrap()["output"].as_str().unwrap();
     assert!(output.contains(&phrase), "{output}");
     assert!(output.contains("\"kind\":\"tool.result\""), "{output}");
+}
+
+#[tokio::test]
+async fn history_scope_finds_a_long_phrase_across_an_index_passage_boundary() {
+    // Indexed passages start every 384 characters. This phrase starts at
+    // character 384 and ends past 512, so no indexed passage holds it whole;
+    // the longer query's wider overlap in the journal scan does.
+    let phrase = (0..30)
+        .map(|i| format!("word{i:02}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let query = format!("\"{phrase}\"");
+    assert!(query.chars().count() > 128);
+    let w = world(
+        vec![
+            Reply::text("recorded"),
+            Reply::tool(
+                "history-long-phrase",
+                "thread_search",
+                json!({"query":query, "scope":"history"}),
+            ),
+            Reply::text("finished"),
+        ],
+        LEASE,
+    )
+    .await;
+    let id = w.start("Start the work.", json!({})).await;
+    w.settled(&id).await;
+    let text = format!("{} {phrase} end", "f".repeat(382));
+    recorded_event(
+        &w,
+        &id,
+        "tool.result",
+        json!({"tool":"bash", "output":text}),
+    )
+    .await;
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{id}/messages"),
+            Some(json!({"text":"Find the long phrase."})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    w.settled(&id).await;
+    let results = w.results(&id).await;
+    let output = results.last().unwrap()["output"].as_str().unwrap();
+    // A miss echoes the query, phrase included; only the event has " end".
+    assert!(output.contains(&format!("{phrase} end")), "{output}");
+}
+
+#[tokio::test]
+async fn indexed_history_matches_the_journal_scan_for_each_event_kind() {
+    let w = world(vec![Reply::text("ready")], LEASE).await;
+    let id = w.start("kindneedle opening request", json!({})).await;
+    w.settled(&id).await;
+    let events = [
+        (
+            "user.note",
+            json!({"text":"kindneedle note", "source":"console"}),
+        ),
+        (
+            "assistant.message",
+            json!({"text":"kindneedle reply", "tool_calls":[
+                {"id":"callseven", "name":"bash", "arguments":"{\"cmd\":\"kindneedle\"}"},
+                {"id":"calleight", "name":"thread_search", "arguments":"{\"query\":\"hiddenneedle\"}"}
+            ]}),
+        ),
+        (
+            "tool.result",
+            json!({"tool":"bash", "output":"kindneedle src/lib.rs"}),
+        ),
+        (
+            "tool.result",
+            json!({"tool":"thread_search", "output":"hiddenneedle"}),
+        ),
+        (
+            "verify.failed",
+            json!({"command":"cargo test kindneedle", "output":"exit 101"}),
+        ),
+        (
+            "turn.failed",
+            json!({"error":"kindneedle timeout", "code":"deadline"}),
+        ),
+        (
+            "approval.requested",
+            json!({"detail":"kindneedle approval"}),
+        ),
+    ];
+    for (kind, payload) in events {
+        recorded_event(&w, &id, kind, payload).await;
+    }
+    let client = w.h.db.connect().await;
+    let thread: Uuid = id.parse().unwrap();
+    for query in [
+        "kindneedle",
+        "kindneedle -timeout",
+        "\"src lib rs\"",
+        "callseven",
+        "console",
+        "deadline",
+        "hiddenneedle",
+    ] {
+        let journal = search_rows(&client, JOURNAL_SEARCH, thread, query).await;
+        let indexed = search_rows(&client, INDEXED_SEARCH, thread, query).await;
+        assert_eq!(journal, indexed, "query {query:?}");
+        assert_eq!(
+            journal.is_empty(),
+            query == "hiddenneedle",
+            "query {query:?}: {journal:?}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -866,4 +1022,53 @@ async fn history_scope_does_not_exclude_an_artificial_boundary_phrase() {
     let output = results.last().unwrap()["output"].as_str().unwrap();
     assert!(output.contains("start needle end"), "{output}");
     assert!(output.contains("\"kind\":\"tool.result\""), "{output}");
+}
+
+#[tokio::test]
+async fn indexed_history_matches_original_during_concurrent_appends() {
+    use std::sync::Arc;
+    use tokio::sync::Barrier;
+    use tokio_postgres::IsolationLevel;
+
+    let w = world(vec![Reply::text("ready")], LEASE).await;
+    let id = w.start("concurrentneedle initial", json!({})).await;
+    w.settled(&id).await;
+    let thread: Uuid = id.parse().unwrap();
+    let barrier = Arc::new(Barrier::new(2));
+    let reader_barrier = barrier.clone();
+    let writer = async {
+        for n in 0..20 {
+            barrier.wait().await;
+            recorded_event(
+                &w,
+                &id,
+                "user.note",
+                json!({"text": format!("concurrentneedle {n}")}),
+            )
+            .await;
+            barrier.wait().await;
+        }
+    };
+    let reader = async {
+        let mut client = w.h.db.connect().await;
+        for _ in 0..20 {
+            reader_barrier.wait().await;
+            let tx = client
+                .build_transaction()
+                .isolation_level(IsolationLevel::RepeatableRead)
+                .start()
+                .await
+                .unwrap();
+            let baseline = search_rows(&tx, JOURNAL_SEARCH, thread, "concurrentneedle").await;
+            let indexed = search_rows(&tx, INDEXED_SEARCH, thread, "concurrentneedle").await;
+            assert!(!baseline.is_empty());
+            assert_eq!(
+                baseline, indexed,
+                "indexed search diverged within one snapshot"
+            );
+            tx.commit().await.unwrap();
+            reader_barrier.wait().await;
+        }
+    };
+    tokio::join!(writer, reader);
 }

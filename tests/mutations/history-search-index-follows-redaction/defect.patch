@@ -1,0 +1,16 @@
+diff --git a/crates/hearth-control/migrations/0064_history_search_passages.sql b/crates/hearth-control/migrations/0064_history_search_passages.sql
+index 9da5a9f..150c556 100644
+--- a/crates/hearth-control/migrations/0064_history_search_passages.sql
++++ b/crates/hearth-control/migrations/0064_history_search_passages.sql
+@@ -45,7 +45,10 @@ $$;
+ CREATE FUNCTION history_search_refresh() RETURNS trigger
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+ BEGIN
+-    IF TG_OP IN ('DELETE', 'UPDATE') THEN
++    IF TG_OP = 'UPDATE' THEN
++        RETURN NEW;
++    END IF;
++    IF TG_OP = 'DELETE' THEN
+         DELETE FROM history_search_passages WHERE thread_id = OLD.thread_id AND seq = OLD.seq;
+     END IF;
+     IF TG_OP = 'DELETE' THEN

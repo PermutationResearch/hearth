@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Guard: the indexed passages carry the same searchable body as the journal scan for every event kind
+# Needs a disposable PostgreSQL; HEARTH_TEST_DATABASE_ROLE=hearth_app also checks serving-role grants.
+set -uo pipefail
+: "${HEARTH_TEST_DATABASE_URL:?set the disposable PostgreSQL test database URL}"
+out=$(cargo test --offline -j1 -p hearth-control --test hybrid_history -- --exact indexed_history_matches_the_journal_scan_for_each_event_kind --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"
