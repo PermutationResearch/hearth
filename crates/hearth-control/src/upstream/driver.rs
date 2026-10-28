@@ -294,6 +294,38 @@ pub async fn run<H: Home>(
         }
         store.advance(claim, state, Publishing, &evidence).await?;
         state = Publishing;
+        // Observe before publishing, as fleet does. Publication itself refuses a
+        // moved branch before its intent (exit 60); here a moved branch is
+        // merged again from its new head instead.
+        match integrator.reconcile(checked.candidate()).await {
+            Ok(before) if before.state == PublicationState::TargetMoved => {
+                store.advance(claim, state, Merging, &evidence).await?;
+                state = Merging;
+                continue;
+            }
+            Ok(before) if before.state == PublicationState::AlreadyPublished => {
+                evidence.published_target = Some(before.observed_target.clone());
+                let (to, detail) = if before.observed_target == checked.candidate().commit() {
+                    (
+                        Published,
+                        "merged, checked and published (observed before sending)",
+                    )
+                } else {
+                    (
+                        Uncertain,
+                        "the branch already contains this candidate at another head; reconcile before another sync",
+                    )
+                };
+                return settle(store, claim, state, to, detail, &evidence).await;
+            }
+            Ok(_) => {}
+            Err(error) => {
+                let detail = format!(
+                    "observing the branch before publication failed; nothing was published: {error}"
+                );
+                return settle(store, claim, state, Failed, &detail, &evidence).await;
+            }
+        }
         let sent = integrator.publish_outcome(&checked, claim.epoch).await;
         let publication = match sent {
             Ok(PublicationOutcome::Published(publication)) => publication,

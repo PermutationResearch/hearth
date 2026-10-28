@@ -78,6 +78,16 @@ impl Home for Local {
     }
 }
 
+/// Removes the fixture's directory; separate from `Fixture` so a test can
+/// still move `db` out of it to drop the database.
+struct Cleanup(PathBuf);
+
+impl Drop for Cleanup {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 struct Fixture {
     db: TestDb,
     store: Arc<UpstreamStore>,
@@ -87,6 +97,7 @@ struct Fixture {
     upstream: PathBuf,
     fork: PathBuf,
     basis: String,
+    _cleanup: Cleanup,
 }
 
 impl Fixture {
@@ -167,6 +178,7 @@ impl Fixture {
                 instance_admin: false,
             },
             thread,
+            _cleanup: Cleanup(root.clone()),
             root,
             upstream,
             fork,
@@ -227,12 +239,6 @@ impl Fixture {
 
     fn fork_head(&self) -> String {
         git(&self.fork, &["rev-parse", "refs/heads/main"])
-    }
-}
-
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.root);
     }
 }
 
