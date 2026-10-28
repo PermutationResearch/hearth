@@ -1,0 +1,74 @@
+diag-applied
+    Finished `test` profile [unoptimized] target(s) in 4m 25s
+     Running tests/otel_traces.rs (/home/cno.guest/reach-budget-verify/target/debug/deps/otel_traces-204fca19a06afaa3)
+
+running 1 test
+test reaching_a_machine_stays_within_its_query_budget ... DIAG reach made 33 queries (budget 33):
+SELECT fleet_attempts  SELECT EXISTS(SELECT 1 FROM fleet_attempts WHERE worker_thread=$1 OR id=$1)
+START TRANSACTION  
+WITH threads  WITH RECURSIVE lineage AS ( SELECT id, coalesce(parent_thread_id, predecessor_thread_id) AS up, ARRAY[id] AS path FROM t
+SELECT threads  SELECT coalesce(lease_owner = $2 AND lease_expires_at > clock_timestamp(), false) FROM threads WHERE id = $1
+COMMIT  
+SELECT machines  SELECT t.slug, m.name FROM machines m JOIN teams t ON t.id = m.team_id WHERE m.id = $1
+SELECT teams  SELECT t.id AS team_uuid, t.slug AS team_slug, t.name AS team_name, tm.role AS team_role, m.id, m.team_id, m.name, m.hos
+SELECT heartbox_sessions  SELECT (SELECT epoch FROM heartbox_sessions WHERE id=$1), (SELECT a.epoch FROM fleet_environments e JOIN fleet_attempts 
+INSERT machine_activity_leases  INSERT INTO machine_activity_leases (id, machine_id, holder, expires_at) VALUES ($1, $2, $3, clock_timestamp() + make_in
+START TRANSACTION  
+SELECT  SELECT pg_advisory_xact_lock($1)
+UPDATE machines  UPDATE machines SET state = $2, last_stop = $3, guest_ip = $4, guest_host_key = $5, vcpus = COALESCE($6, vcpus), mem_mib
+SELECT team_members  SELECT ARRAY(SELECT tm.user_id FROM team_members tm WHERE tm.team_id = $1 AND EXISTS (SELECT 1 FROM machine_grants g WHE
+INSERT machine_accounts  INSERT INTO machine_accounts (machine_id, user_id) SELECT $1, u FROM unnest($2::uuid[]) AS u ON CONFLICT (machine_id, us
+SELECT machine_accounts  SELECT a.user_id, u.unix_name, u.unix_uid, u.email FROM machine_accounts a JOIN users u ON u.id = a.user_id WHERE a.mach
+UPDATE machine_accounts  UPDATE machine_accounts SET last_written_at = clock_timestamp(), locked_at = CASE WHEN user_id = ANY($2) AND NOT reprovi
+UPDATE machines  UPDATE machines SET state = $2, last_stop = $3, guest_ip = $4, guest_host_key = $5, vcpus = COALESCE($6, vcpus), mem_mib
+INSERT audit_events  INSERT INTO audit_events (actor_kind, actor_user_id, action, team_id, machine_id, host_id, outcome, detail) VALUES ($1, 
+SELECT machine_accounts  SELECT 1 FROM machine_accounts WHERE machine_id = $1 AND user_id = $2 AND last_written_at IS NOT NULL AND locked_at IS N
+UPDATE machines  UPDATE machines SET last_activity_at = clock_timestamp() WHERE id = $1
+INSERT audit_events  INSERT INTO audit_events (actor_kind, actor_user_id, action, team_id, machine_id, host_id, outcome, detail) VALUES ($1, 
+COMMIT  
+SELECT teams  SELECT t.id AS team_uuid, t.slug AS team_slug, t.name AS team_name, tm.role AS team_role, m.id, m.team_id, m.name, m.hos
+SELECT users  SELECT unix_name, unix_uid, email, EXISTS (SELECT 1 FROM machine_accounts a WHERE a.user_id=$1 AND a.machine_id=$2 AND a
+START TRANSACTION  
+INSERT ssh_certificates  INSERT INTO ssh_certificates (id, serial, user_id, machine_id, principal, key_id, key_fingerprint, valid_after, valid_be
+INSERT audit_events  INSERT INTO audit_events (actor_kind, actor_user_id, action, team_id, machine_id, host_id, outcome, detail) VALUES ($1, 
+COMMIT  
+START TRANSACTION  
+WITH threads  WITH RECURSIVE lineage AS ( SELECT id, coalesce(parent_thread_id, predecessor_thread_id) AS up, ARRAY[id] AS path FROM t
+SELECT threads  SELECT coalesce(lease_owner = $2 AND lease_expires_at > clock_timestamp(), false) FROM threads WHERE id = $1
+SELECT thread_events  SELECT actor_user FROM thread_events WHERE thread_id = $1 AND kind = 'turn.cancel_requested' AND seq > coalesce((SELECT 
+COMMIT  
+DIAG end
+DIAG reach made 27 queries (budget 25):
+SELECT fleet_attempts  SELECT EXISTS(SELECT 1 FROM fleet_attempts WHERE worker_thread=$1 OR id=$1)
+START TRANSACTION  
+WITH threads  WITH RECURSIVE lineage AS ( SELECT id, coalesce(parent_thread_id, predecessor_thread_id) AS up, ARRAY[id] AS path FROM t
+SELECT threads  SELECT coalesce(lease_owner = $2 AND lease_expires_at > clock_timestamp(), false) FROM threads WHERE id = $1
+COMMIT  
+SELECT machines  SELECT t.slug, m.name FROM machines m JOIN teams t ON t.id = m.team_id WHERE m.id = $1
+SELECT teams  SELECT t.id AS team_uuid, t.slug AS team_slug, t.name AS team_name, tm.role AS team_role, m.id, m.team_id, m.name, m.hos
+SELECT heartbox_sessions  SELECT (SELECT epoch FROM heartbox_sessions WHERE id=$1), (SELECT a.epoch FROM fleet_environments e JOIN fleet_attempts 
+INSERT machine_activity_leases  INSERT INTO machine_activity_leases (id, machine_id, holder, expires_at) VALUES ($1, $2, $3, clock_timestamp() + make_in
+START TRANSACTION  
+SELECT  SELECT pg_advisory_xact_lock($1)
+UPDATE machines  UPDATE machines SET state = $2, last_stop = $3, guest_ip = $4, guest_host_key = $5, vcpus = COALESCE($6, vcpus), mem_mib
+SELECT machine_accounts  SELECT 1 FROM machine_accounts WHERE machine_id = $1 AND user_id = $2 AND last_written_at IS NOT NULL AND locked_at IS N
+UPDATE machines  UPDATE machines SET last_activity_at = clock_timestamp() WHERE id = $1
+INSERT audit_events  INSERT INTO audit_events (actor_kind, actor_user_id, action, team_id, machine_id, host_id, outcome, detail) VALUES ($1, 
+COMMIT  
+SELECT teams  SELECT t.id AS team_uuid, t.slug AS team_slug, t.name AS team_name, tm.role AS team_role, m.id, m.team_id, m.name, m.hos
+SELECT users  SELECT unix_name, unix_uid, email, EXISTS (SELECT 1 FROM machine_accounts a WHERE a.user_id=$1 AND a.machine_id=$2 AND a
+START TRANSACTION  
+INSERT ssh_certificates  INSERT INTO ssh_certificates (id, serial, user_id, machine_id, principal, key_id, key_fingerprint, valid_after, valid_be
+INSERT audit_events  INSERT INTO audit_events (actor_kind, actor_user_id, action, team_id, machine_id, host_id, outcome, detail) VALUES ($1, 
+COMMIT  
+START TRANSACTION  
+WITH threads  WITH RECURSIVE lineage AS ( SELECT id, coalesce(parent_thread_id, predecessor_thread_id) AS up, ARRAY[id] AS path FROM t
+SELECT threads  SELECT coalesce(lease_owner = $2 AND lease_expires_at > clock_timestamp(), false) FROM threads WHERE id = $1
+SELECT thread_events  SELECT actor_user FROM thread_events WHERE thread_id = $1 AND kind = 'turn.cancel_requested' AND seq > coalesce((SELECT 
+COMMIT  
+DIAG end
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 9.82s
+
+== exit 0 after 286s
