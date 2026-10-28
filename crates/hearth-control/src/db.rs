@@ -350,6 +350,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "eval_tool_sets",
         sql: include_str!("../migrations/0065_eval_tool_sets.sql"),
     },
+    Migration {
+        version: 66,
+        name: "upstream_sync",
+        sql: include_str!("../migrations/0066_upstream_sync.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the

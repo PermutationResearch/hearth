@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/upstream/store.rs b/crates/hearth-control/src/upstream/store.rs
+index 8f69cbb..e2ecfc3 100644
+--- a/crates/hearth-control/src/upstream/store.rs
++++ b/crates/hearth-control/src/upstream/store.rs
+@@ -445,7 +445,7 @@ impl UpstreamStore {
+             return Ok(None);
+         };
+         let sync: Uuid = row.get(0);
+-        if row.get::<_, bool>(14) {
++        if false && row.get::<_, bool>(14) {
+             tx.execute(
+                 "UPDATE upstream_syncs SET state = 'failed', finished_at = clock_timestamp(),
+                         updated_at = clock_timestamp(),

@@ -45,6 +45,7 @@ pub struct Control<R: HostRpc> {
     pub(crate) pact: Option<crate::pact::Gateway>,
     pub(crate) payments: Option<crate::commerce::PaymentsConfig>,
     heartboxes: Option<Arc<crate::heartbox::Heartboxes>>,
+    upstream: Option<Arc<crate::upstream::Upstream>>,
     rpc: Arc<R>,
     ssh_ca: Option<SshCa>,
     activity: Arc<Activity>,
@@ -440,6 +441,7 @@ impl<R: HostRpc> Control<R> {
             wallet_proof: None,
             payments: None,
             heartboxes: None,
+            upstream: None,
             pact: None,
             rpc: Arc::new(rpc),
             ssh_ca: None,
@@ -469,6 +471,22 @@ impl<R: HostRpc> Control<R> {
     }
     pub fn heartboxes(&self) -> Option<&Arc<crate::heartbox::Heartboxes>> {
         self.heartboxes.as_ref()
+    }
+
+    /// Enable upstream sync with the operator's host allowlist; its mirrors
+    /// live under `state_dir/upstream`.
+    pub fn with_upstream(
+        mut self,
+        settings: Option<crate::upstream::Settings>,
+        state_dir: std::path::PathBuf,
+    ) -> Result<Self> {
+        self.upstream = settings
+            .map(|settings| crate::upstream::Upstream::new(self.pool.clone(), settings, state_dir))
+            .transpose()?;
+        Ok(self)
+    }
+    pub fn upstream(&self) -> Option<&Arc<crate::upstream::Upstream>> {
+        self.upstream.as_ref()
     }
 
     /// Configure the operator-owned payment helper and service catalog.

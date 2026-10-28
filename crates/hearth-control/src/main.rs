@@ -602,7 +602,9 @@ async fn serve(config: &Config) -> Result<()> {
     .with_usage_interval(std::time::Duration::from_secs(
         config.usage_sample_secs.max(5),
     ));
-    let control = control.with_heartboxes(config.heartbox.clone())?;
+    let control = control
+        .with_heartboxes(config.heartbox.clone())?
+        .with_upstream(config.upstream.clone(), config.state_dir.clone())?;
     if config.evaluation_only
         && (config.models.len() != 1
             || config.default_model.as_deref() != config.models.first().map(|m| m.name.as_str())
@@ -909,6 +911,13 @@ async fn serve(config: &Config) -> Result<()> {
         )?),
         None => None,
     }));
+    // Upstream sync (docs/plans/upstream-sync.md): joined after the server.
+    let upstream_supervisor = app.control.upstream().cloned().map(|upstream| {
+        hearth_control::upstream::supervisor::UpstreamSupervisor::start(
+            upstream,
+            app.threads.clone(),
+        )
+    });
     let heartboxes = app.control.heartboxes().cloned();
     let shutdown_heartboxes = heartboxes.clone();
     let shutdown_fleet = fleet_supervisor.clone();
@@ -948,6 +957,11 @@ async fn serve(config: &Config) -> Result<()> {
         && let Err(error) = runtime.shutdown().await
     {
         eprintln!("hearth-control: Heartbox shutdown: {error}");
+    }
+    if let Some(supervisor) = upstream_supervisor
+        && let Err(error) = supervisor.shutdown().await
+    {
+        eprintln!("hearth-control: upstream sync shutdown: {error}");
     }
     // Also join if the HTTP server exits before the signal future completes.
     if let Some(supervisor) = fleet_supervisor.lock().await.take()

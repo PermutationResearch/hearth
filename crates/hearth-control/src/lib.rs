@@ -77,6 +77,7 @@ pub mod threads;
 pub mod tls;
 pub mod tools;
 pub mod ui_profiles;
+pub mod upstream;
 pub mod wallets;
 pub mod warfare;
 

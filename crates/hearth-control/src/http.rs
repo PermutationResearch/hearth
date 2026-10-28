@@ -119,6 +119,7 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
     Router::new()
         .merge(crate::pact::http::routes::<R, P>())
         .merge(crate::fleet::http::router::<R, P>())
+        .merge(crate::upstream::http::routes::<R, P>())
         .merge(crate::heartbox::http::routes::<R, P>())
         .merge(crate::specs::http::routes::<R, P>())
         .merge(crate::review::http::routes::<R, P>())
