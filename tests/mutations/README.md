@@ -22,6 +22,15 @@ The script refuses to patch a file with uncommitted changes. While Hearth's work
 is uncommitted, replay the mutations in a committed snapshot of the working tree
 instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
+## Goal runs — 2026-10-28
+
+Four proofs guard [goal runs](../../docs/plans/boards-and-goal-waves.md), phase
+2: `goal-wave-needs-a-decision`, `goal-thread-db-refuses-unaccepted-wave`,
+`goal-accept-locks-the-run` and `goal-accept-needs-passed-checks` (VM cargo
+checks). All four were caught on macOS against `4b78b06`; their VM `check`
+scripts have not been replayed in `fcnest`
+([record](../../docs/verification/goal-runs-2026-10-28/README.md)).
+
 ## Boards — 2026-10-28
 
 Five proofs guard [boards](../../docs/plans/boards-and-goal-waves.md), phase 1:

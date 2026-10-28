@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/migrations/0068_goal_runs.sql b/crates/hearth-control/migrations/0068_goal_runs.sql
+index 50ec973..9df2e37 100644
+--- a/crates/hearth-control/migrations/0068_goal_runs.sql
++++ b/crates/hearth-control/migrations/0068_goal_runs.sql
+@@ -92,7 +92,7 @@ CREATE TABLE goal_threads (
+ CREATE FUNCTION goal_threads_accepted() RETURNS trigger
+ LANGUAGE plpgsql AS $$
+ BEGIN
+-    IF NEW.role = 'wave' AND NOT EXISTS (
++    IF false AND NOT EXISTS (
+         SELECT 1
+           FROM goal_runs r
+           JOIN board_posts g ON g.board_id = r.board_id AND g.seq = NEW.goal_seq AND g.kind = 'goal'

@@ -2,7 +2,8 @@
 
 **Status:** plan, 2026-10-28. B-D1 to B-D5 approved by the owner as
 recommended (2026-10-28). Phase 1 built 2026-10-28
-([as built](#as-built-phase-1-2026-10-28)); phases 2–4 are not.
+([as built](#as-built-phase-1-2026-10-28)); phase 2 built 2026-10-28
+([as built](#as-built-phase-2-2026-10-28)); phases 3–4 are not.
 
 **Why.** The owner asked for a design to be built in Hearth (2026-10-28):
 - a small board that agents post to;
@@ -241,3 +242,76 @@ Evidence: [boards-2026-10-28](../verification/boards-2026-10-28/README.md).
 - **Moved to phase 2:** the `board_post` and `board_read` tools. The plan
   offers them only to a goal run's threads, and goal runs come in phase 2.
   The budget columns exist, and nothing reserves from them yet.
+
+## As built (phase 2, 2026-10-28)
+
+Evidence: [goal-runs-2026-10-28](../verification/goal-runs-2026-10-28/README.md).
+
+- **Migration 68** (`0068_goal_runs.sql`) adds `goal_runs` and
+  `goal_threads`.
+  - **A run owns one board** (`board_id` is unique), and the run's budget
+    is the board's.
+  - **A run keeps what it was started with.** Its review text and its
+    reason change only through a redaction once it has ended.
+  - **`goal_threads` ties a thread to its run,** its wave, and its role
+    (`wave` or `review`). It is a table of its own, written in the
+    thread's creation transaction, so the guarded `threads` table gains no
+    column. A unique `(run, wave, role)` means no wave or review starts
+    twice.
+- **The review's guard has two layers.**
+  - **The runner.** It starts a wave only from the goal a person's
+    acceptance left pending (`pending_goal`).
+  - **The database.** `goal_threads_accepted` refuses to record a wave
+    unless its goal is a `goal` post on the run's board with a person's
+    `decision` accepting it.
+- **Accepting a goal is one transaction.** It locks the run and the board's
+  row. It refuses a goal that failed a check, was already decided, or asks
+  more tokens than are left. It then reserves the tokens, posts the
+  person's `decision` (`{"accepted", "wave", "tokens"}`), marks the goal
+  pending, and audits `goal.accept`. Refusing posts a `{"refused"}`
+  decision and audits `goal.refuse`.
+- **The mechanical checks** run on every proposal, a person's or a
+  review's. They are recorded on the `goal` post and never claim a goal
+  is good:
+  - **lint:** 1–2,048 characters, no control characters but newlines and
+    tabs;
+  - **budget:** the tokens asked fit what the board has left;
+  - **data:** no published redaction profile finds a secret.
+- **The runner** (`advance_goal_runs`, on the routines' tick beside loops):
+  1. starts the pending wave;
+  2. when the wave's thread ends, runs the run's `exit` over SSH, as a loop
+     does, and posts a `report`;
+  3. ends the run as `passed`, `stopped` or `exhausted` (the wave cap, or
+     no tokens left), or otherwise reserves the review's tokens and starts
+     the review;
+  4. when the review ends, waits for a person.
+
+  A check that cannot run leaves the run `waiting`, and its starter
+  resumes it.
+- **Tools.** `board_read` and `board_post` go to a run's waves and reviews;
+  `propose_goal` goes to reviews only (`tools::goal_specs`). Like `skill`,
+  they are not built-in tools, so the configuration digest is unchanged.
+  They are added to a goal thread's recorded tool selection only. Each
+  call is journaled. A post is never repeated after a restart.
+- **API**, under `/api/v1/teams/{team}/machines/{machine}/goal-runs`:
+  - `POST` starts a run and `GET` lists runs;
+  - `GET /{id}` returns a run with its board's posts and its threads;
+  - `POST /{id}/goals` is a person's proposal;
+  - `POST /{id}/goals/{seq}/accept|refuse`;
+  - `POST /{id}/stop|resume`.
+
+  Audited as `goal_run.start`, `goal.propose`, `goal.accept`,
+  `goal.refuse`, `goal_run.stop`, `goal_run.resume` and `goal_run.end`.
+
+**Where it differs from the plan above:**
+
+- **The first goal waits for a decision too.** Starting a run posts it as a
+  `goal`; nothing runs until a person accepts it. Every wave thus starts
+  the same way.
+- **The exit check is the run's,** not each goal's. A proposal carries the
+  goal's text and its tokens.
+- **"Data rules" are every published redaction profile.** Hearth's
+  profiles are instance-wide; there is no team profile (B-D4 said
+  "team's").
+- **A review runs in `ask` mode,** whatever the run's mode. It is there to
+  read and propose, so any change it tries waits for a person.

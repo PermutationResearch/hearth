@@ -839,6 +839,24 @@ async fn serve(config: &Config) -> Result<()> {
             }
         }
     }));
+    // Goal runs (docs/plans/boards-and-goal-waves.md): like loops, in a task
+    // of their own on the routines' tick.
+    let waving = app.clone();
+    loops.push(tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(tick).await;
+            match waving
+                .threads
+                .advance_goal_runs(&waving.control)
+                .instrument(otel::tick("goal_runs"))
+                .await
+            {
+                Ok(n) if n > 0 => println!("goal runs moved {n} time(s)"),
+                Ok(_) => {}
+                Err(e) => eprintln!("hearth-control: goal runs: {e}"),
+            }
+        }
+    }));
     // Eval runs (docs/plans/eval-harness.md): each tick records a batch of
     // results; a busy run goes on at once, an idle tick waits.
     let evaluating = app.clone();

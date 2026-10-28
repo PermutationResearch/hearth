@@ -1,0 +1,25 @@
+diff --git a/crates/hearth-control/migrations/0068_goal_runs.sql b/crates/hearth-control/migrations/0068_goal_runs.sql
+index 50ec973..9df2e37 100644
+--- a/crates/hearth-control/migrations/0068_goal_runs.sql
++++ b/crates/hearth-control/migrations/0068_goal_runs.sql
+@@ -92,7 +92,7 @@ CREATE TABLE goal_threads (
+ CREATE FUNCTION goal_threads_accepted() RETURNS trigger
+ LANGUAGE plpgsql AS $$
+ BEGIN
+-    IF NEW.role = 'wave' AND NOT EXISTS (
++    IF false AND NOT EXISTS (
+         SELECT 1
+           FROM goal_runs r
+           JOIN board_posts g ON g.board_id = r.board_id AND g.seq = NEW.goal_seq AND g.kind = 'goal'
+diff --git a/crates/hearth-control/src/threads/goals.rs b/crates/hearth-control/src/threads/goals.rs
+index f046045..b1495e1 100644
+--- a/crates/hearth-control/src/threads/goals.rs
++++ b/crates/hearth-control/src/threads/goals.rs
+@@ -417,6 +417,7 @@ impl Threads {
+             Some(&checks),
+         )
+         .await?;
++        tx.execute("UPDATE goal_runs SET state = 'running', stage = 'wave', waves = 1, pending_goal = $2, pending_tokens = $3 WHERE id = $1", &[&id, &seq, &new.tokens]).await?;
+         audit::record(
+             &tx,
+             Event {

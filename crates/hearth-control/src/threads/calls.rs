@@ -854,6 +854,8 @@ impl Threads {
             self.agent_tool(thread, tool, arguments, cancelled).await
         } else if matches!(tool, "ask_teammate" | "teammate_result") {
             self.teammate_tool(thread, tool, arguments, cancelled).await
+        } else if tools::GOAL_TOOLS.contains(&tool) {
+            self.goal_tool(thread, tool, arguments).await
         } else {
             self.local_tool(thread, tool, arguments).await
         };

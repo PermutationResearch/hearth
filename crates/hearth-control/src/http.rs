@@ -33,8 +33,8 @@ use crate::secret::constant_time_eq;
 use crate::service::{AuditFilter, Control, EmailScope, MachineResize, NewMachine};
 use crate::service::{IssuedCertificate, TunnelTicket};
 use crate::threads::{
-    Live, MachineAccess, NewAsk, NewBoard, NewLoop, NewPost, NewRoutine, NewRun, NewTeammate,
-    NewThread, RoutineChange, StartTask, Successor, TeammateChange, Threads,
+    Live, MachineAccess, NewAsk, NewBoard, NewGoal, NewGoalRun, NewLoop, NewPost, NewRoutine,
+    NewRun, NewTeammate, NewThread, RoutineChange, StartTask, Successor, TeammateChange, Threads,
 };
 
 pub struct App<R: HostRpc, P: IdentityProvider> {
@@ -433,6 +433,26 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .route(
             "/api/v1/teams/{team}/machines/{machine}/boards/{id}/posts",
             post(post_to_board::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/goal-runs",
+            get(list_goal_runs::<R, P>).post(start_goal_run::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/goal-runs/{id}",
+            get(show_goal_run::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/goal-runs/{id}/goals",
+            post(propose_goal::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/goal-runs/{id}/goals/{seq}/{verb}",
+            post(decide_goal::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/goal-runs/{id}/{verb}",
+            post(move_goal_run::<R, P>),
         )
         .route(
             "/api/v1/teams/{team}/evals",
@@ -2607,6 +2627,111 @@ async fn post_to_board<R: HostRpc, P: IdentityProvider>(
         .post_to_board(&app.control, &who, &team, &machine, id, req)
         .await?;
     Ok((StatusCode::CREATED, Json(board)))
+}
+
+async fn list_goal_runs<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.threads
+            .goal_runs(&app.control, &who, &team, &machine)
+            .await?
+    )))
+}
+
+/// Start a goal run: its board and its first goal, which waits for a
+/// person's decision.
+async fn start_goal_run<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+    Json(req): Json<NewGoalRun>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let run = app
+        .threads
+        .start_goal_run(&app.control, &who, &team, &machine, req)
+        .await?;
+    Ok((StatusCode::CREATED, Json(run)))
+}
+
+async fn show_goal_run<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine, id)): Path<(String, String, uuid::Uuid)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.threads
+            .goal_run(&app.control, &who, &team, &machine, id)
+            .await?,
+    ))
+}
+
+/// A person's goal for the next wave.
+async fn propose_goal<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine, id)): Path<(String, String, uuid::Uuid)>,
+    Json(req): Json<NewGoal>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let run = app
+        .threads
+        .propose_goal(&app.control, &who, &team, &machine, id, req)
+        .await?;
+    Ok((StatusCode::CREATED, Json(run)))
+}
+
+/// `accept` or `refuse` a goal.
+async fn decide_goal<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine, id, seq, verb)): Path<(String, String, uuid::Uuid, i64, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let (control, threads) = (&app.control, &app.threads);
+    let run = match verb.as_str() {
+        "accept" => {
+            threads
+                .accept_goal(control, &who, &team, &machine, id, seq)
+                .await?
+        }
+        "refuse" => {
+            threads
+                .refuse_goal(control, &who, &team, &machine, id, seq)
+                .await?
+        }
+        _ => return Err(Error::NotFound(format!("no goal action {verb}")).into()),
+    };
+    Ok(Json(run))
+}
+
+/// `stop` or `resume` a goal run.
+async fn move_goal_run<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine, id, verb)): Path<(String, String, uuid::Uuid, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let (control, threads) = (&app.control, &app.threads);
+    let run = match verb.as_str() {
+        "stop" => {
+            threads
+                .stop_goal_run(control, &who, &team, &machine, id)
+                .await?
+        }
+        "resume" => {
+            threads
+                .resume_goal_run(control, &who, &team, &machine, id)
+                .await?
+        }
+        _ => return Err(Error::NotFound(format!("no goal run action {verb}")).into()),
+    };
+    Ok(Json(run))
 }
 
 /// `pause`, `resume` or `stop`.
