@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/restore.rs b/crates/hearth-control/src/threads/restore.rs
+index d26f479..34d9538 100644
+--- a/crates/hearth-control/src/threads/restore.rs
++++ b/crates/hearth-control/src/threads/restore.rs
+@@ -110,7 +110,7 @@ impl Threads {
+             )
+             .await?
+             .get(0);
+-        if busy {
++        if busy && checkpoint.is_some() {
+             return Err(Error::Conflict(
+                 "a turn on this machine is running or waiting for approval; cancel it, or let recovery end it, first".into(),
+             ));

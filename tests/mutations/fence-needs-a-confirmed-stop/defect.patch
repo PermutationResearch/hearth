@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/sessions/lifecycle.rs b/crates/hearth-control/src/threads/sessions/lifecycle.rs
+index 4fb0e3e..0a5d0d8 100644
+--- a/crates/hearth-control/src/threads/sessions/lifecycle.rs
++++ b/crates/hearth-control/src/threads/sessions/lifecycle.rs
+@@ -201,7 +201,7 @@ impl HostStop {
+         if reply
+             .pointer("/machine/power/state")
+             .and_then(Value::as_str)
+-            != Some("stopped")
++            == Some("unknown")
+         {
+             return Err(Error::Conflict(
+                 "the host did not confirm the machine stopped; nothing was fenced".into(),

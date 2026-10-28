@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/restore.rs b/crates/hearth-control/src/threads/restore.rs
+index d26f479..aa79d7e 100644
+--- a/crates/hearth-control/src/threads/restore.rs
++++ b/crates/hearth-control/src/threads/restore.rs
+@@ -265,7 +265,7 @@ impl Threads {
+             .iter()
+             .map(|row| row.get(0))
+             .collect();
+-        for thread in &others {
++        for thread in others.iter().filter(|_| false) {
+             let event = insert_event(
+                 tx,
+                 *thread,

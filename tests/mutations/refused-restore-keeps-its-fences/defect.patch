@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/restore.rs b/crates/hearth-control/src/threads/restore.rs
+index d26f479..96ec9b3 100644
+--- a/crates/hearth-control/src/threads/restore.rs
++++ b/crates/hearth-control/src/threads/restore.rs
+@@ -152,7 +152,7 @@ impl Threads {
+                                 json!({"checkpoint": published.id, "error": error.message()}),
+                             )
+                             .await?;
+-                        tx.commit().await?;
++                        drop(tx);
+                         self.publish_all(events);
+                         return Err(error);
+                     }

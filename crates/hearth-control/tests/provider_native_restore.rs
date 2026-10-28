@@ -428,7 +428,11 @@ async fn an_interrupted_native_turn_is_fenced_restored_and_handed_back_to_its_pe
     assert_eq!(journal[0].2["after_watermark"], "not_on_disk");
     assert_eq!(journal[0].2["discarded_checkpoints"], json!([second.id]));
     let told = events(&f, other, "machine.disk.restored").await;
-    assert_eq!(told.len(), 1);
+    assert_eq!(
+        told.len(),
+        1,
+        "another thread with work after the watermark is told"
+    );
     assert_eq!(told[0].2["checkpoint"], json!(first.id));
 
     // Handed back: nothing resumes the thread or replays the interrupted turn.
@@ -449,7 +453,10 @@ async fn an_interrupted_native_turn_is_fenced_restored_and_handed_back_to_its_pe
         .restore_machine(&control, &person(&f), "runtime", "dev", second.id)
         .await
         .expect_err("a checkpoint an earlier restore discarded is not restored");
-    assert!(err.message().contains("discarded"), "{err}");
+    assert!(
+        err.message().contains("discarded"),
+        "a discarded checkpoint is refused by name: {err}"
+    );
     assert_eq!(
         control.rpc().ops().len(),
         calls,
