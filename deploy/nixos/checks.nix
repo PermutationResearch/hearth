@@ -71,6 +71,16 @@ let
       && has "--ssh offsite@vault.example.org" control.systemd.services.hearth-offsite.serviceConfig.ExecStart;
     "control: Tailscale as the private network" =
       control.services.tailscale.enable && control.networking.firewall.interfaces ? tailscale0;
+    "control: the renderer has no network and only the control plane may call it" =
+      let
+        sc = control.systemd.services."hearth-render@".serviceConfig;
+        so = control.systemd.sockets.hearth-render.socketConfig;
+      in
+      sc.PrivateNetwork && sc.RestrictAddressFamilies == "AF_UNIX" && sc.IPAddressDeny == "any"
+      && sc.DynamicUser && sc.StandardInput == "socket"
+      && has "/bin/hearth-render-page" sc.ExecStart
+      && has "/bin/chromium" control.systemd.services."hearth-render@".environment.HEARTH_RENDER_CHROMIUM
+      && so.Accept && so.SocketGroup == "hearth" && so.SocketMode == "0660";
     "broken host: refused for missing hostId and control plane key" =
       let
         messages = failedAssertions broken;

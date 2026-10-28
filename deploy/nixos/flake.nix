@@ -99,6 +99,7 @@
                 dest = "/srv/hearth";
                 ssh = "offsite@vault.example.org";
               };
+              render.enable = true;
             };
             services.hearth.network = {
               enable = true;

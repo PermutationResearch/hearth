@@ -21,17 +21,28 @@
 The last four are described in `docs/operations/recovery.md`; WAL archiving
 itself is PostgreSQL's `archive_command`.
 
+- `hearth-render.socket` + `hearth-render@.service`: the `html_render`
+  renderer. Each connection to `/run/hearth-render/render.sock` (group
+  `hearth` only) starts one instance, which draws one page in headless
+  Chromium and exits. The page's scripts run there, so the instance has no
+  network: `PrivateNetwork`, `RestrictAddressFamilies=AF_UNIX` and
+  `IPAddressDeny=any`. It needs `hearth-render-page` in `/usr/local/bin` and
+  a Chromium at `/usr/bin/chromium` (or edit `HEARTH_RENDER_CHROMIUM`); a
+  snap Chromium will not run there. See
+  `docs/plans/html-render-static-snapshots.md`.
+
 ```bash
 sudo useradd --system --home /var/lib/hearth-control --shell /usr/sbin/nologin hearth
 sudo install -m 755 hearth-control /usr/local/bin/hearth-control
+sudo install -m 755 hearth-render-page /usr/local/bin/hearth-render-page
 for s in hearth-backup hearth-snapshots hearth-replicate hearth-wal-archive hearth-pg-basebackup hearth-pitr-restore hearth-offsite; do
   sudo install -D -m 755 "scripts/$s.sh" "/usr/local/lib/hearth/$s.sh"
 done
-sudo install -m 644 deploy/systemd/hearth-*.service deploy/systemd/hearth-*.timer /etc/systemd/system/
+sudo install -m 644 deploy/systemd/hearth-*.service deploy/systemd/hearth-*.timer deploy/systemd/hearth-*.socket /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now hearth-control.service hearth-backup.timer \
   hearth-snapshot@hourly.timer hearth-snapshot@daily.timer hearth-replicate.timer \
-  hearth-pg-basebackup.timer hearth-offsite.timer
+  hearth-pg-basebackup.timer hearth-offsite.timer hearth-render.socket
 ```
 
 Checked with `systemd-analyze verify` on Ubuntu 24.04 (aarch64 `fcnest`); the
