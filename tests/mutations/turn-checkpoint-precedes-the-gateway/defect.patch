@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/native_runtime/runner.rs b/crates/hearth-control/src/threads/native_runtime/runner.rs
+index 1677841..67f8454 100644
+--- a/crates/hearth-control/src/threads/native_runtime/runner.rs
++++ b/crates/hearth-control/src/threads/native_runtime/runner.rs
+@@ -170,7 +170,6 @@ impl Threads {
+         }
+         // Before any provider effect: a restore to it returns the disk to the
+         // start of this turn. Without one the turn goes on.
+-        self.checkpoint_turn(CheckpointTurn::Native(&lease)).await;
+         let opened = services.gateway.open(&lease, &binding, trust).await;
+         let gateway = match opened {
+             Ok(gateway) => gateway,

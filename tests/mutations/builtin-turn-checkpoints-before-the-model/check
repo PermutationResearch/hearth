@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Guard: a built-in turn publishes its checkpoint right after turn.started, before the first model call
+# Needs a disposable PostgreSQL; HEARTH_TEST_DATABASE_ROLE=hearth_app also checks serving-role grants.
+set -uo pipefail
+: "${HEARTH_TEST_DATABASE_URL:?set the disposable PostgreSQL test database URL}"
+out=$(cargo test --offline -j1 -p hearth-control --test turn_checkpoints -- --exact a_builtin_turn_checkpoints_its_machine_before_the_first_model_call --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

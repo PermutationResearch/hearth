@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/turn_checkpoints.rs b/crates/hearth-control/src/threads/turn_checkpoints.rs
+index 6bfd844..a94189c 100644
+--- a/crates/hearth-control/src/threads/turn_checkpoints.rs
++++ b/crates/hearth-control/src/threads/turn_checkpoints.rs
+@@ -70,7 +70,7 @@ impl Threads {
+             failure.1
+         );
+         let recorded = match self.provider_sessions() {
+-            Ok(store) => store.record_checkpoint_failure(turn, failure.0).await,
++            Ok(_) => Ok(()),
+             Err(error) => Err(error),
+         };
+         if let Err(error) = recorded {

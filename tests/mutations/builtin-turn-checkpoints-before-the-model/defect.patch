@@ -1,0 +1,16 @@
+diff --git a/crates/hearth-control/src/threads/run.rs b/crates/hearth-control/src/threads/run.rs
+index 409d3b2..47bcfe3 100644
+--- a/crates/hearth-control/src/threads/run.rs
++++ b/crates/hearth-control/src/threads/run.rs
+@@ -117,11 +117,6 @@ impl Threads {
+             && thread.parent_thread_id.is_none()
+             && self.fleet_command(id).await?.is_none()
+         {
+-            self.checkpoint_turn(CheckpointTurn::Builtin {
+-                thread: id,
+-                turn: started_seq,
+-            })
+-            .await;
+         }
+         // Each step below reads only the events written since the step
+         // before it (`catch_up`).
