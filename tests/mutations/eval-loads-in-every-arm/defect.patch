@@ -1,13 +1,13 @@
 diff --git a/crates/hearth-control/src/threads/evals.rs b/crates/hearth-control/src/threads/evals.rs
-index 956123c..13b1af4 100644
+index ecb6731..b84c600 100644
 --- a/crates/hearth-control/src/threads/evals.rs
 +++ b/crates/hearth-control/src/threads/evals.rs
-@@ -1267,7 +1267,7 @@ impl Threads {
+@@ -1567,7 +1567,7 @@ impl Threads {
                      let index = crate::skills::index_names(
                          arm_block(thread, *arm, &run.overrides).as_deref(),
                      );
 -                    match loaded_skill(&tools, &index, &reply) {
 +                    match loaded_skill(&tools, &index, &reply).filter(|_| *arm == Arm::Candidate) {
                          None => {
-                             let reason = case.grader.grade(&graded(&reply));
+                             let reason = case.grader.grade(&run.graded(*arm, &reply));
                              (Some(reason.is_none()), reason, call)

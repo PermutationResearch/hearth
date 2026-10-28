@@ -1,13 +1,13 @@
 diff --git a/web/console/src/components/TaskViews.tsx b/web/console/src/components/TaskViews.tsx
-index 82fae33..64504ae 100644
+index 845df33..c910ee8 100644
 --- a/web/console/src/components/TaskViews.tsx
 +++ b/web/console/src/components/TaskViews.tsx
-@@ -87,7 +87,7 @@ export function Board({
-   return (
+@@ -92,7 +92,7 @@ export function Board({
+     {shown.length === 0 && <p className="dim">No active or recently finished tasks. Use List to review older work.</p>}
      <div className="task-board">
        {COLUMNS.map((c) => {
 -        const cards = shown.filter((t) => t.state === c.state);
 +        const cards = shown.filter((t) => (t.ready ? "ready" : t.status) === c.state);
+         if (!empty && cards.length === 0) return null;
          return (
            <section key={c.state} className="task-column" aria-labelledby={`column-${c.state}`}>
-             <h2 id={`column-${c.state}`} className="small">
