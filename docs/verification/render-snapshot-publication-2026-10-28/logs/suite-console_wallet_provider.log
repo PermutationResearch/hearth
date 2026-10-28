@@ -1,0 +1,10 @@
+
+running 5 tests
+test console_wallet_configuration_defaults_absent_and_rejects_unknown_providers ... ok
+test opting_in_changes_only_console_csp_including_not_found_and_invalid_paths ... ok
+test the_privy_console_option_allows_only_embedded_email_wallet_and_fixed_rpc_origins ... ok
+test unconfigured_wallets_keep_the_exact_strict_policy_for_both_console_sources ... ok
+test an_opted_in_console_preserves_api_and_historical_render_responses ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 38.35s
+

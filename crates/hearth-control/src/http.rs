@@ -2957,17 +2957,41 @@ async fn cancel_ask<R: HostRpc, P: IdentityProvider>(
     ))
 }
 
-/// A page an agent showed (C2-D3), sandboxed and network-free by its CSP.
+#[derive(Deserialize)]
+struct RenderQuery {
+    /// `light` (the default) or `dark`.
+    #[serde(default)]
+    scheme: Option<String>,
+}
+
+/// A page an agent showed (C2-D3): its static snapshot in the scheme asked
+/// for, or, for a page from before snapshots, its inert source.
 async fn show_render<R: HostRpc, P: IdentityProvider>(
     State(app): Shared<R, P>,
     headers: HeaderMap,
     Path(id): Path<i64>,
+    Query(q): Query<RenderQuery>,
 ) -> ApiResult<Response> {
     let who = principal(&app, &headers).await?;
-    let html = app.threads.render(&app.control, &who, id).await?;
-    let mut response = html.into_response();
-    crate::renders::headers(response.headers_mut());
-    Ok(response)
+    let scheme = match q.scheme.as_deref() {
+        None | Some("light") => hearth_render::Scheme::Light,
+        Some("dark") => hearth_render::Scheme::Dark,
+        Some(_) => return Err(Error::Invalid("scheme: light or dark".into()).into()),
+    };
+    Ok(
+        match app.threads.render(&app.control, &who, id, scheme).await? {
+            crate::renders::Served::Snapshot(html) => {
+                let mut response = html.into_response();
+                crate::renders::static_headers(response.headers_mut());
+                response
+            }
+            crate::renders::Served::Source(html) => {
+                let mut response = html.into_response();
+                crate::renders::headers(response.headers_mut());
+                response
+            }
+        },
+    )
 }
 
 /// The models threads may use, and the default.

@@ -36,6 +36,17 @@ tests of the retention planner) and `release-needs-the-published-guid`
 `checkpoint-publication-needs-an-unmoved-journal-head` patch, so both were
 regenerated. [Record](../../docs/verification/turn-checkpoints-2026-10-28/README.md).
 
+## Render snapshots: publication and serving — 2026-10-28
+
+Three proofs guard step 3 of the [snapshot plan](../../docs/plans/html-render-static-snapshots.md)
+(P4, P5): `render-page-kept-only-after-it-is-drawn`,
+`render-snapshot-rechecked-when-served` and
+`render-tool-offered-only-with-a-renderer` (VM cargo checks of
+`hearth-control --test renders`, with a test database). All three were
+caught on macOS with a private PostgreSQL 16; their VM `check` scripts
+have not been replayed
+([record](../../docs/verification/render-snapshot-publication-2026-10-28/README.md)).
+
 ## Render snapshots: the renderer has no network — 2026-10-28
 
 One proof guards the NixOS renderer unit: `render-unit-has-no-network`

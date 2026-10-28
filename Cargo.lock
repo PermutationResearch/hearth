@@ -1187,6 +1187,8 @@ dependencies = [
  "hearth-optchat",
  "hearth-pact",
  "hearth-provider-registry",
+ "hearth-render",
+ "hearth-render-sanitize",
  "hearth-testmodel",
  "http-body-util",
  "include_dir",

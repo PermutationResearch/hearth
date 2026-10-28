@@ -370,6 +370,12 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "provider_session_fences",
         sql: include_str!("../migrations/0069_provider_session_fences.sql"),
     },
+    // 70 is taken by feat/subagent-wake (subagent_spawns), not yet merged.
+    Migration {
+        version: 71,
+        name: "render_snapshots",
+        sql: include_str!("../migrations/0071_render_snapshots.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the

@@ -1,9 +1,10 @@
 # HTML previews as static snapshots (R17 follow-up)
 
-Status: steps 1 and 2 done (2026-10-28; records:
+Status: steps 1 to 3 done (2026-10-28; records:
 [sanitizer](../verification/render-snapshot-sanitizer-2026-10-28/README.md),
-[no network](../verification/render-egress-2026-10-28/README.md)); steps 3
-to 5 not started. Written 2026-10-28.
+[no network](../verification/render-egress-2026-10-28/README.md),
+[publication and serving](../verification/render-snapshot-publication-2026-10-28/README.md));
+steps 4 and 5 not started. Written 2026-10-28.
 
 ## Why
 
@@ -79,18 +80,31 @@ NixOS (`deploy/nixos/control.nix`) adds both units behind
 `pkgs.chromium` through `HEARTH_RENDER_CHROMIUM`. The plain systemd files in `deploy/systemd/` get the
 same two units.
 
-### 2. Publication (`threads/mod.rs::publish_render`)
+### 2. Publication (`threads/renders.rs::publish_render`)
 
-1. Validate title, height and size as the schema does now.
-2. Build the page: theme `<style>` from `renders.rs::BOOTSTRAP` with the
-   `<script>` part removed, d3 inlined where asked, then the agent's HTML,
-   then the measuring script.
-3. Call the renderer. On error or timeout, return a tool error with the
-   reason and store nothing.
-4. Sanitize each snapshot (section 3).
+`html_render` is offered only when the control plane has a renderer
+(`[render] socket` in `control.toml`; NixOS sets it with `render.enable`).
+Without one the tool stays unoffered, as the first trim left it, so no agent
+is offered a tool that always fails.
+
+1. Validate title and size. The agent no longer gives a height: the frame
+   takes the measured one.
+2. Build one page per scheme (`renders.rs::page_for`): that scheme's theme
+   `<style>` only (its colours, `color-scheme`, no `prefers-color-scheme`
+   block), d3 inlined where asked, then the agent's HTML. The renderer
+   appends the measuring script.
+3. Ask the renderer for each scheme, in parallel, one request each. On
+   error or timeout, return a tool error with the reason and store nothing.
+4. Sanitize each drawing (section 3); refuse a page whose snapshot is over
+   2 MiB. The height is clamped to 80..=2000.
 5. In one transaction: insert into `thread_renders` (unchanged, keeps the
-   agent's source) and one row per scheme into a new append-only table,
-   then record `render.shown` with `{id, title, height, static: true}`.
+   agent's source; its height is the taller drawing) and one row per scheme
+   into `thread_render_snapshots`, then record `render.shown` with
+   `{render, title, height, static: true, heights: {light, dark}}`.
+
+A theme per scheme rather than one stylesheet with a dark media block: the
+snapshot is shown in the scheme it was drawn in, so its CSS variables must
+not follow the reader's browser preference instead.
 
 ### 3. Sanitizing the snapshot
 
@@ -123,7 +137,12 @@ An allowlist, not a denylist:
   default-src 'none'; script-src 'none'; style-src 'unsafe-inline';
   img-src data:; font-src data:; frame-ancestors 'self'`,
   plus the current `nosniff`, `no-referrer` and `no-store` headers.
+- `scheme` defaults to `light`; any other value is a 400.
 - Without a snapshot (older pages): unchanged inert `text/plain`.
+- A stored snapshot is checked again (`hearth_render_sanitize::violations`)
+  each time it is served. One that fails (a hand edit, or a redaction that
+  cut through markup) is served as the agent's source, inert, with a
+  warning in the log.
 - Authorization unchanged: `Action::ViewThread` on the render's thread.
 
 Three layers keep scripts off the reader's side: the sanitizer, CSP
@@ -142,24 +161,35 @@ which one was load-bearing.
 
 ### 6. Storage
 
-New migration (next free number after checking every open branch; 0070 on
-`slice-2/control-plane` today):
+Migration 0071 (`0071_render_snapshots.sql`; 0070 is taken by
+`feat/subagent-wake`'s `subagent_spawns`, not yet merged; the runner applies
+a missing lower number later, so the gap is safe):
 
 ```sql
+ALTER TABLE thread_renders ADD CONSTRAINT thread_renders_id_thread UNIQUE (id, thread_id);
 CREATE TABLE thread_render_snapshots (
-    render_id  bigint NOT NULL REFERENCES thread_renders(id) ON DELETE RESTRICT,
+    render_id  bigint NOT NULL,
     scheme     text   NOT NULL CHECK (scheme IN ('light', 'dark')),
+    thread_id  uuid   NOT NULL,
     html       text   NOT NULL CHECK (octet_length(html) BETWEEN 1 AND 2097152),
     height     integer NOT NULL CHECK (height BETWEEN 80 AND 2000),
-    renderer   text   NOT NULL,  -- Chromium version and sanitizer policy id
+    policy     text   NOT NULL,  -- the sanitizer policy it passed
     created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-    PRIMARY KEY (render_id, scheme)
+    PRIMARY KEY (render_id, scheme),
+    FOREIGN KEY (render_id, thread_id) REFERENCES thread_renders (id, thread_id)
 );
 ```
 
-Plus the same append-only and no-truncate triggers as `thread_renders`.
-Snapshots can be larger than the source because d3 output is expanded SVG;
-2 MiB each is the cap, enforced before insert as well.
+- `thread_id` is there for redaction, which waits on a store's thread; the
+  composite key keeps it the page's own.
+- Append-only like `thread_renders`: DELETE and TRUNCATE refused, UPDATE
+  only by `redact_stored()`. It is a redaction store (`redaction_stores`
+  and `redaction::stores::STORES`), so erasure reaches the agent's text in
+  a snapshot as it does in the source.
+- `policy` records the sanitizer policy (`static-v1`). The Chromium
+  version is not recorded: the reply does not carry it.
+- Snapshots can be larger than the source because d3 output is expanded
+  SVG; 2 MiB each is the cap, enforced before insert as well.
 
 ## Proofs
 
@@ -196,7 +226,8 @@ setup against that control plane.
    three settings blocks every channel tried, and the red run shows all of
    them getting out. Chromium's own sandbox did not start on Ubuntu 26.04
    (AppArmor restricts user namespaces), so P1 ran with `--no-sandbox`.
-3. Migration, publication and serving; P4, P5.
+3. Migration, publication and serving; P4, P5. Done 2026-10-28 on macOS
+   with a stand-in renderer (the Linux renderer is P1's).
 4. Console frame; P3, P6.
 5. Docs.
 

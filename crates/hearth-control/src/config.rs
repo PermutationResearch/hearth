@@ -26,6 +26,10 @@ use crate::{Error, Result};
 /// [checkpoints]                                     # a disk snapshot at the start of every turn
 /// keep = 10                                         # per machine; absent: turns take none
 ///
+/// [render]                                          # html_render pages, drawn with no network
+/// socket = "/run/hearth-render/render.sock"         # hearth-render.socket; absent: html_render is not offered
+/// timeout_secs = 60                                 # one drawing, per scheme
+///
 /// [tools]
 /// debug_adapter = "gdb -q -i=dap"                  # what `debug` runs (DAP on stdio)
 /// integration_factory = "node /opt/hearth/tools/hearth-integrations/bin/hearth-integrations.mjs" # optional, on the guest
@@ -163,6 +167,25 @@ pub struct Config {
     /// turns take none.
     #[serde(default)]
     pub checkpoints: Option<CheckpointsConfig>,
+    /// The page renderer `html_render` draws with
+    /// (docs/plans/html-render-static-snapshots.md). Absent: the tool is
+    /// not offered.
+    #[serde(default)]
+    pub render: Option<RenderConfig>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct RenderConfig {
+    /// Where `hearth-render.socket` listens.
+    pub socket: PathBuf,
+    /// How long one drawing may take before the page is refused.
+    #[serde(default = "default_render_timeout")]
+    pub timeout_secs: u64,
+}
+
+fn default_render_timeout() -> u64 {
+    60
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]

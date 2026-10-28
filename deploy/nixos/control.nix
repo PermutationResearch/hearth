@@ -26,6 +26,10 @@ let
     database_url = "host=${socket} dbname=${db} user=hearth_serve";
     owner_database_url = "host=${socket} dbname=${db} user=hearth";
   }
+  # The control plane offers html_render only when it has a renderer.
+  // lib.optionalAttrs cfg.render.enable {
+    render.socket = "/run/hearth-render/render.sock";
+  }
   // cfg.settings;
   configFile = toml.generate "control.toml" settings;
   pitr = cfg.backups.pitr;

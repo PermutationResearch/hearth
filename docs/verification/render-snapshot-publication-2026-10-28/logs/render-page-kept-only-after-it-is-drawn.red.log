@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/private/tmp/claude-501/-Users-cno-hyper-stigmergic-morphogenesisII/2d3ea2b3-9b94-43f3-9ae9-c6757a2ac8c9/scratchpad/wt/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 5m 01s
+     Running tests/renders.rs (/Volumes/HearthRender2d3e/target/debug/deps/renders-b2b41e7f7a137cfe)
+
+running 1 test
+test a_page_the_renderer_refuses_keeps_nothing ... FAILED
+
+failures:
+
+---- a_page_the_renderer_refuses_keeps_nothing stdout ----
+
+thread 'a_page_the_renderer_refuses_keeps_nothing' (3192517) panicked at crates/hearth-control/tests/renders.rs:486:5:
+assertion `left == right` failed
+  left: 1
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_page_the_renderer_refuses_keeps_nothing
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 20.84s
+
+error: test failed, to rerun pass `-p hearth-control --test renders`

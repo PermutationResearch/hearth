@@ -140,6 +140,27 @@ pub async fn world_checkpointed(chat: Vec<Reply>, lease: Duration, keep: usize) 
     .await
 }
 
+/// [`world`] whose threads are offered `html_render`, drawn by `renderer`.
+pub async fn world_rendered(
+    chat: Vec<Reply>,
+    lease: Duration,
+    renderer: hearth_control::renders::Renderer,
+) -> World {
+    build(
+        chat,
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            renderer: Some(renderer),
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
 /// [`world`] whose code tools are configured with the scripted servers:
 /// `fixtures/fake_lsp.py` for `.txt` files and `fixtures/fake_dap.py` as the
 /// debug adapter. Both live outside the working directory, under
@@ -217,11 +238,12 @@ fn real_model(name: &str, base_url: &str, model: &str) -> ModelConfig {
 }
 
 /// Smaller settings some worlds change: the `chat` model's context window,
-/// and how many turn checkpoints each machine keeps.
+/// how many turn checkpoints each machine keeps, and the page renderer.
 #[derive(Default)]
 struct Tuning {
     window: Option<u64>,
     checkpoints: Option<usize>,
+    renderer: Option<hearth_control::renders::Renderer>,
 }
 
 /// Where [`world_tooled`] puts the scripted servers, under the sshd's
@@ -240,6 +262,7 @@ async fn build(
     let Tuning {
         window,
         checkpoints,
+        renderer,
     } = tuning;
     let chat = ScriptedModel::start(chat).await.unwrap();
     let compressor = ScriptedModel::start(small).await.unwrap();
@@ -287,6 +310,9 @@ async fn build(
             }
             if let Some(keep) = checkpoints {
                 threads = threads.with_checkpoints(keep).unwrap();
+            }
+            if let Some(renderer) = renderer {
+                threads = threads.with_renderer(renderer);
             }
             *parts = Some((sshd, key));
             threads

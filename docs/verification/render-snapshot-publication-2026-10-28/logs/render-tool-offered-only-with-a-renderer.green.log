@@ -1,0 +1,9 @@
+   Compiling hearth-control v0.1.0 (/private/tmp/claude-501/-Users-cno-hyper-stigmergic-morphogenesisII/2d3ea2b3-9b94-43f3-9ae9-c6757a2ac8c9/scratchpad/wt/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 1m 29s
+     Running tests/renders.rs (/Volumes/HearthRender2d3e/target/debug/deps/renders-b2b41e7f7a137cfe)
+
+running 1 test
+test without_a_renderer_html_render_is_not_offered_and_a_stray_call_persists_no_page ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 10.18s
+

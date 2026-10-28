@@ -653,6 +653,13 @@ async fn serve(config: &Config) -> Result<()> {
         Some(checkpoints) => threads.with_checkpoints(checkpoints.keep)?,
         None => threads,
     };
+    let threads = match &config.render {
+        Some(render) => threads.with_renderer(hearth_control::renders::Renderer {
+            socket: render.socket.clone(),
+            timeout: std::time::Duration::from_secs(render.timeout_secs),
+        }),
+        None => threads,
+    };
     let auth = Auth::new(
         pool.clone(),
         oidc,

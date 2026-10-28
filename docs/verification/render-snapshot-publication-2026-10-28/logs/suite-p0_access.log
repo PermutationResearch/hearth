@@ -1,0 +1,12 @@
+
+running 7 tests
+test ahp_rechecks_session_before_initialization_and_closes_idle_connections ... ok
+test active_html_is_refused_until_an_isolated_renderer_is_qualified ... ok
+test authenticated_render_documents_are_never_cached ... ok
+test historical_render_documents_are_served_as_inert_source ... ok
+test idle_sse_closes_after_session_revocation ... ok
+test an_idle_initialized_ahp_socket_closes_after_revocation ... ok
+test sse_discards_deltas_from_a_replaced_run_generation ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 80.25s
+

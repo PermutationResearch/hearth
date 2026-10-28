@@ -370,6 +370,30 @@ pub fn skill_spec() -> Spec {
     }
 }
 
+/// `html_render` (docs/plans/html-render-static-snapshots.md): offered only
+/// when the operator runs the renderer (`[render]`), so it is not among
+/// [`builtin`]'s tools. Without one every call would fail (first trim,
+/// docs/plans/eval-tool-sets.md).
+pub fn html_render_spec() -> Spec {
+    Spec {
+        name: "html_render",
+        description: "Show the people in this thread a finished page (a chart, a dashboard, a table, a diagram, a mockup) inline, above your reply; call it before writing that reply. The reader already sees the page: do not announce, describe or restate it. Write one self-contained HTML document with inline <style> and <script>; images as data: URLs. The page is drawn once, with no network, and shown as a still page: your scripts run while it is drawn (about 5 seconds of timers), then every script is removed. So draw everything at once and use nothing that needs a click or hover (tooltips, zoom, tabs); CSS :hover and <details> still work. For charts, write <script src=\"hearth:d3\"></script> before your own script and d3 v7 is there; nothing loads from a CDN. It is drawn 728px wide and sits borderless on the thread's background, its left edge on your reply text: leave html, body and the outermost element without background, border or title banner, and use fluid widths. Theme: Hearth defines CSS variables on :root for the reader's light or dark mode, and draws the page in each: --background, --foreground, --muted, --muted-foreground, --card, --card-foreground, --border, --primary, --primary-foreground, --accent, --success, --warning, --destructive, --info, --chart-1 to --chart-8 (series colours, used in this order), --radius, --font-sans, --font-mono. Write text in --foreground or --muted-foreground, never in a chart colour. http and https links open in a new tab. The frame takes the page's height, at most 2000px.",
+        parameters: json!({
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "minLength": 1, "maxLength": 200},
+                "html": {"type": "string", "minLength": 1, "maxLength": 524288}
+            },
+            "required": ["title", "html"],
+            "additionalProperties": false
+        }),
+        class: Class::Inside,
+        changes: false,
+        machine: false,
+        replay: Replay::Never,
+    }
+}
+
 /// The board tools of a goal run's threads (docs/plans/boards-and-goal-waves.md,
 /// phase 2), by name. Like `skill`, they are offered only to the threads that
 /// need them, so they are not among [`builtin`]'s tools.
@@ -877,9 +901,7 @@ pub fn builtin() -> Vec<Spec> {
             machine: false,
             replay: Replay::Safe,
         },
-        // html_render is not offered while active HTML stays disabled
-        // (renders.rs): every call was refused, a wasted step (first trim,
-        // docs/plans/eval-tool-sets.md). Its last definition is in e1550ab.
+        // html_render is offered only with a renderer: html_render_spec.
     ];
     specs.extend(fleet::specs());
     specs.extend(spec_catalog::definitions());

@@ -282,6 +282,14 @@ pub const STORES: &[Store] = &[
         columns: &[text("review", Some(4000)), text("reason", Some(2000))],
         thread: None,
     },
+    // A redaction may cut through markup; a snapshot that then fails the
+    // sanitizer's check is served as source (`renders::still_clean`).
+    Store {
+        table: "thread_render_snapshots",
+        key: &[("render_id", "bigint"), ("scheme", "text")],
+        columns: &[text("html", None)],
+        thread: Some("thread_id"),
+    },
 ];
 
 /// The memory stores are redacted with their thread's journal, in one
