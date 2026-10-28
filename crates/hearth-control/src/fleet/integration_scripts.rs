@@ -130,7 +130,7 @@ if [ -d "$CANDIDATE/.git" ] && [ ! -L "$CANDIDATE/.git" ]; then
   [ "$(g rev-parse "$commit^{tree}")" = "$tree" ] || exit 47
 else
   [ ! -e "$CANDIDATE" ] || exit 48
-  commit=$(printf 'Integrate Hearth fleet proposal\n' | g -c commit.gpgSign=false commit-tree --no-gpg-sign "$tree" -p "$PARENT" -p "$HEAD")
+  commit=$(printf '%s\n' "$MESSAGE" | g -c commit.gpgSign=false commit-tree --no-gpg-sign "$tree" -p "$PARENT" -p "$HEAD")
   command git init --template= --object-format="$format" "$CANDIDATE" >/dev/null
   printf '%s\n' "$common/objects" > "$CANDIDATE/.git/objects/info/alternates"
   command git --git-dir="$CANDIDATE/.git" symbolic-ref HEAD refs/heads/candidate
@@ -140,6 +140,16 @@ else
   sync -f "$CANDIDATE"
 fi
 printf '%s %s\n' "$commit" "$tree"
+"#;
+
+/// Whether `$COMMIT` is reachable from `$REF`. Reads only; an absent object
+/// is reported as absent, never as an error.
+pub(super) const CONTAINS: &str = r#"
+if g cat-file -e "$COMMIT^{commit}" 2>/dev/null && g merge-base --is-ancestor "$COMMIT" "$REF"; then
+  printf 'contained\n'
+else
+  printf 'absent\n'
+fi
 "#;
 
 pub(super) const CANDIDATE_VIEW: &str = r#"

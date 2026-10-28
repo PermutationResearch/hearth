@@ -200,9 +200,11 @@ async fn upgrade_preserves_agentbox_history_without_reinterpreting_it() {
     .unwrap();
     let old = f.environment(a.id).await;
     let applied = migrate_with(&mut c, MIGRATIONS).await.unwrap();
+    // Every registered migration from 60 on, so later migrations need no edit here.
+    let forward: Vec<i32> = MIGRATIONS[before..].iter().map(|m| m.version).collect();
+    assert_eq!(forward[0], 60);
     assert_eq!(
-        applied,
-        vec![60, 61, 62, 63],
+        applied, forward,
         "upgrade applies the forward migrations while preserving legacy history"
     );
     assert_eq!(

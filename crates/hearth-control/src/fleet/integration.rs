@@ -20,6 +20,7 @@ mod scripts;
 const GIT_TIMEOUT: Duration = Duration::from_secs(120);
 const MAX_OUTPUT: usize = 1_048_576;
 const PUBLICATION_STAGE: &str = "publication (target moved, dirty, or uncertain)";
+const FLEET_MERGE_MESSAGE: &str = "Integrate Hearth fleet proposal";
 
 #[derive(Debug)]
 pub struct CommandResult {
@@ -286,12 +287,54 @@ impl<E: IntegrationExecutor> Integrator<E> {
         Ok(receipt)
     }
 
+    /// Whether `commit` is already reachable from the target ref. Reads only.
+    /// A commit the repository does not have is not contained.
+    pub async fn contains(&self, commit: &str) -> Result<bool> {
+        oid(commit)?;
+        let script = format!(
+            "{}\nREPO={}\nREF={}\nCOMMIT={}\n{}\n{}",
+            scripts::ENVIRONMENT,
+            quote(&self.target.repository),
+            quote(&self.target.target_ref),
+            quote(commit),
+            scripts::VIEW,
+            scripts::CONTAINS,
+        );
+        match self
+            .run(&script, GIT_TIMEOUT, "target containment")
+            .await?
+            .trim()
+        {
+            "contained" => Ok(true),
+            "absent" => Ok(false),
+            _ => Err(Error::Host("invalid containment evidence".into())),
+        }
+    }
+
     pub async fn prepare(
         &self,
         proposal: &Proposal,
         receipt: &ArtifactReceipt,
         current_epoch: i64,
     ) -> Result<Candidate> {
+        self.prepare_with_message(proposal, receipt, current_epoch, FLEET_MERGE_MESSAGE)
+            .await
+    }
+
+    /// As [`Self::prepare`], naming the merge commit with a one-line `message`
+    /// (upstream sync says which upstream commit it merges).
+    pub async fn prepare_with_message(
+        &self,
+        proposal: &Proposal,
+        receipt: &ArtifactReceipt,
+        current_epoch: i64,
+        message: &str,
+    ) -> Result<Candidate> {
+        if message.is_empty() || message.len() > 200 || message.chars().any(char::is_control) {
+            return Err(Error::Invalid(
+                "a merge message is one line of at most 200 characters".into(),
+            ));
+        }
         self.check_epoch(proposal, current_epoch)?;
         self.check_receipt(proposal, receipt)?;
         // Inspection imports into private object storage. Only the scope and
@@ -320,12 +363,13 @@ impl<E: IntegrationExecutor> Integrator<E> {
         let artifact_dir = self.artifact_dir(proposal);
         let workdir = format!("{artifact_dir}/candidate-{parent}");
         let prepare = format!(
-            "{}\nPARENT={}\nCANDIDATE={}\nAUTHOR_NAME={}\nAUTHOR_EMAIL={}\n{}",
+            "{}\nPARENT={}\nCANDIDATE={}\nAUTHOR_NAME={}\nAUTHOR_EMAIL={}\nMESSAGE={}\n{}",
             self.context(proposal, receipt)?,
             quote(&parent),
             quote(&workdir),
             quote(&self.target.author_name),
             quote(&self.target.author_email),
+            quote(message),
             scripts::PREPARE,
         );
         let out = self

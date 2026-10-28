@@ -46,6 +46,9 @@ pub struct Config {
     /// Optional disposable execution; project bindings belong to the installation.
     #[serde(default)]
     pub fleet: Option<crate::fleet::runtime::FleetConfig>,
+    /// Optional upstream sync: the allowlist of public upstream hosts.
+    #[serde(default)]
+    pub upstream: Option<crate::upstream::Settings>,
     /// Fixed protocol helper and operator-owned paid data catalog.
     #[serde(default)]
     pub payments: Option<crate::commerce::PaymentsConfig>,
