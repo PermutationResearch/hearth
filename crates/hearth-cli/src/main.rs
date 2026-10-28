@@ -188,13 +188,17 @@ EVALS (cases rebuilt from your team's threads; a run compares a candidate with t
   eval cases <team> <suite>             its dev cases you may view; held-out ones are counted
   eval add <team> <suite> <case.json>   its tested replies must prove its grader
   eval rm <team> <suite> <case>
-  eval run <team> <suite> --mode improve|hold --budget TOKENS [--candidate FILE.json]
+  eval run <team> <suite> --mode improve|hold|trim --budget TOKENS [--candidate FILE.json]
            [--model NAME] [--repeats 3] [--wait]
-                                        --wait follows it and exits 1 unless it passes
+                                        --wait follows it and exits 1 unless it passes; trim
+                                        holds the pass rate and needs smaller tools
   eval show <team> <suite> <run>
-  eval verdict <team> <suite> --candidate DIGEST --model NAME [--save FILE]
+  eval verdict <team> <suite> --candidate DIGEST --model NAME [--grading DIGEST] [--save FILE]
                                         the passing run that still holds, if any; --save
-                                        writes it as JSON, the record a prompt change commits
+                                        writes it as JSON, the record a prompt change commits;
+                                        --grading for a candidate with grade_as
+  eval recheck <team> <suite> [--dry-run]
+                                        run again each verdict a model change left stale
 
 SSH (short-lived certificates; nothing to copy onto machines)
   ssh <team>/<name> [-- command...]     ssh in as yourself with a fresh 5-minute certificate

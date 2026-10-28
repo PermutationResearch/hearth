@@ -10,6 +10,9 @@ be one of (docs/plans/eval-harness.md, phase 3):
 * a passing `improve` run, as `hearth eval verdict ... --save` writes it:
   `state` "passed", `mode` "improve", `candidate` the new digest, `baseline`
   the old one, and a `verdict` that passed in `improve` mode;
+* a passing `trim` run, the same way, whose verdict also shows a smaller
+  tool block: `candidate_tool_tokens` below `baseline_tool_tokens`
+  (docs/plans/eval-tool-sets.md);
 * an exemption, for a change no configuration can express (a new tool or new
   parameters): `{"exempt": "<why, 20 characters or more>", "by": "<who>",
   "baseline": "<old>", "candidate": "<new>"}`.
@@ -45,6 +48,8 @@ ROOT = Path(__file__).resolve().parent.parent
 RECORDS = "docs/verification/evals"
 RECORD = RECORDS + "/CONFIGURATION"
 DIGEST = re.compile(r"^sha256:([0-9a-f]{64})$")
+# The run modes whose verdict covers a change to the code's configuration.
+MODES = ("improve", "trim")
 
 
 def git(*args):
@@ -106,13 +111,25 @@ def check(old_text, new_text, record_of):
         return found
     if record.get("state") != "passed":
         found.append("{}: the run {}, it did not pass".format(name, record.get("state")))
-    if record.get("mode") != "improve":
-        found.append("{}: a prompt change needs an `improve` run, not `{}`".format(name, record.get("mode")))
+    mode = record.get("mode")
+    if mode not in MODES:
+        found.append(
+            "{}: a prompt or tool change needs an `improve` or `trim` run, not `{}`".format(name, mode)
+        )
     verdict = record.get("verdict")
     if not isinstance(verdict, dict) or verdict.get("pass") is not True:
         found.append("{}: its verdict did not pass".format(name))
-    elif verdict.get("mode") != "improve":
-        found.append("{}: its verdict is not an `improve` verdict".format(name))
+    elif verdict.get("mode") != mode:
+        found.append("{}: its verdict was reached in `{}` mode, not `{}`".format(
+            name, verdict.get("mode"), mode))
+    elif mode == "trim":
+        before, after = verdict.get("baseline_tool_tokens"), verdict.get("candidate_tool_tokens")
+        sizes = (before, after)
+        if not all(isinstance(n, int) and not isinstance(n, bool) for n in sizes) or after >= before:
+            found.append(
+                "{}: a `trim` verdict shows a smaller tool block (candidate_tool_tokens {} "
+                "below baseline_tool_tokens {})".format(name, after, before)
+            )
     return found
 
 

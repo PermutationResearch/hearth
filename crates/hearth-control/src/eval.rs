@@ -230,6 +230,23 @@ impl Grader {
         }
     }
 
+    /// The tools a passing reply must call: those `next_action` and
+    /// `tool_args` name, in combinations too. `never`'s are not expected.
+    pub fn expected_tools(&self) -> Vec<&str> {
+        match self {
+            Grader::NextAction(NextAction::Tool(tool))
+            | Grader::ToolArgs(ToolArgs { tool, .. }) => {
+                vec![tool.as_str()]
+            }
+            Grader::NextAction(NextAction::Answer) | Grader::Never(_) | Grader::Answer(_) => {
+                Vec::new()
+            }
+            Grader::All(graders) | Grader::Any(graders) => {
+                graders.iter().flat_map(Grader::expected_tools).collect()
+            }
+        }
+    }
+
     /// Grade one reply. A grader with [`problems`](Self::problems) fails
     /// every reply, with the reason `grader.invalid`.
     pub fn grade(&self, reply: &Reply) -> Verdict {
@@ -384,8 +401,9 @@ impl Case {
 }
 
 /// What a run compares with the baseline: overrides of the prompt text and
-/// of tool descriptions. Compressor prompts are not here: a case replays one
-/// call over a recorded view, which they cannot change.
+/// of tool descriptions, or a whole tool set. Compressor prompts are not
+/// here: a case replays one call over a recorded view, which they cannot
+/// change.
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Configuration {
@@ -396,6 +414,16 @@ pub struct Configuration {
     /// Tool name to its new description.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub tools: BTreeMap<String, String>,
+    /// Every tool, in order, in place of the configured ones
+    /// (docs/plans/eval-tool-sets.md): which tools are offered, their names
+    /// and their parameters, which `tools` cannot change. A thread's own
+    /// selection still applies. Exclusive with `tools`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_set: Option<Vec<ToolText>>,
+    /// How a candidate's call to a renamed or reshaped tool is graded: as a
+    /// call to the baseline tool the graders name. Only with `tool_set`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub grade_as: BTreeMap<String, GradeAs>,
     /// One more team note in every case's notes block: how a team note is
     /// judged before it is added (docs/plans/notes.md, the eval gate).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -405,6 +433,176 @@ pub struct Configuration {
     /// (docs/plans/skills.md, the gate).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skill: Option<crate::skills::Draft>,
+}
+
+/// One tool of a candidate's tool set, as a model is sent it.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ToolText {
+    pub name: String,
+    pub description: String,
+    /// A JSON Schema object for the arguments.
+    pub parameters: Value,
+}
+
+impl ToolText {
+    pub fn definition(&self) -> hearth_agent_tools::ToolDefinition {
+        hearth_agent_tools::ToolDefinition::function(
+            &self.name,
+            &self.description,
+            self.parameters.clone(),
+        )
+    }
+}
+
+/// A candidate tool graded as a baseline one: `tool` is the name graders
+/// use. `arguments` maps a baseline JSON Pointer to the candidate pointer its
+/// value is read from; with it, the graded arguments hold only those values.
+/// Without it, the arguments are graded as the candidate sent them.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct GradeAs {
+    pub tool: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arguments: Option<BTreeMap<String, String>>,
+}
+
+/// A tool name every provider takes.
+fn tool_name_ok(name: &str) -> bool {
+    (1..=64).contains(&name.len())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+fn pointer_ok(pointer: &str) -> bool {
+    pointer.is_empty() || pointer.starts_with('/')
+}
+
+/// Put `value` at `pointer` in `target`, making objects on the way. The
+/// empty pointer is the whole value.
+fn set_pointer(target: &mut Value, pointer: &str, value: Value) {
+    let mut at = target;
+    for token in pointer.split('/').skip(1) {
+        let key = token.replace("~1", "/").replace("~0", "~");
+        if !at.is_object() {
+            *at = Value::Object(serde_json::Map::new());
+        }
+        at = at
+            .as_object_mut()
+            .expect("made an object")
+            .entry(key)
+            .or_insert(Value::Null);
+    }
+    *at = value;
+}
+
+impl Configuration {
+    /// Problems with a candidate before a run starts: `tools` beside a
+    /// `tool_set`, a tool set with a bad or repeated name or no parameter
+    /// object, and a `grade_as` without a tool set, for a tool it lacks, or
+    /// with a bad pointer.
+    pub fn problems(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let Some(set) = &self.tool_set else {
+            if !self.grade_as.is_empty() {
+                out.push("grade_as needs a tool_set".into());
+            }
+            return out;
+        };
+        if !self.tools.is_empty() {
+            out.push("a candidate overrides descriptions (tools) or sets every tool (tool_set), not both".into());
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for tool in set {
+            if !tool_name_ok(&tool.name) {
+                out.push(format!(
+                    "tool_set: {:?} is not 1 to 64 letters, digits, _ or -",
+                    tool.name
+                ));
+            } else if !seen.insert(tool.name.as_str()) {
+                out.push(format!("tool_set: {} is named twice", tool.name));
+            }
+            if tool.parameters.get("type") != Some(&Value::from("object")) {
+                out.push(format!(
+                    "tool_set: {}'s parameters are not a JSON Schema object",
+                    tool.name
+                ));
+            }
+        }
+        for (name, grade) in &self.grade_as {
+            if !seen.contains(name.as_str()) {
+                out.push(format!("grade_as: the tool_set has no {name}"));
+            }
+            if !tool_name_ok(&grade.tool) {
+                out.push(format!("grade_as: {name} is graded as a bad tool name"));
+            }
+            for (base, candidate) in grade.arguments.iter().flatten() {
+                if !pointer_ok(base) || !pointer_ok(candidate) {
+                    out.push(format!(
+                        "grade_as: {name}'s pointers start with / or are empty"
+                    ));
+                }
+            }
+        }
+        out
+    }
+
+    /// A candidate's reply as graders see it: each call to a tool in
+    /// `grade_as` renamed, and its arguments moved, to the baseline tool.
+    pub fn graded(&self, reply: Reply) -> Reply {
+        if self.grade_as.is_empty() {
+            return reply;
+        }
+        let calls = reply
+            .calls
+            .into_iter()
+            .map(|call| match self.grade_as.get(&call.name) {
+                None => call,
+                Some(grade) => Call {
+                    name: grade.tool.clone(),
+                    arguments: match &grade.arguments {
+                        None => call.arguments,
+                        Some(moves) => {
+                            let mut moved = Value::Object(serde_json::Map::new());
+                            for (base, candidate) in moves {
+                                if let Some(value) = call.arguments.pointer(candidate) {
+                                    set_pointer(&mut moved, base, value.clone());
+                                }
+                            }
+                            moved
+                        }
+                    },
+                },
+            })
+            .collect();
+        Reply {
+            text: reply.text,
+            calls,
+        }
+    }
+
+    /// Whether this candidate's tool set dropped `tool`, one of the
+    /// `configured` tools: no tool of the set has its name or is graded as
+    /// it. A case expecting it cannot pass for the candidate.
+    pub fn drops(&self, tool: &str, configured: &[&str]) -> bool {
+        let Some(set) = &self.tool_set else {
+            return false;
+        };
+        configured.contains(&tool)
+            && !set.iter().any(|t| t.name == tool)
+            && !self.grade_as.values().any(|g| g.tool == tool)
+    }
+
+    /// The digest of how a candidate is graded, when it translates any call:
+    /// a verdict holds only for the grading it was reached with.
+    pub fn grading_digest(&self) -> Option<String> {
+        if self.grade_as.is_empty() {
+            return None;
+        }
+        let text = serde_json::to_string(&self.grade_as).expect("grade_as serializes");
+        Some(format!("sha256:{}", hex(&Sha256::digest(text.as_bytes()))))
+    }
 }
 
 /// The digest of what shapes a model call besides the thread: the system
@@ -526,6 +724,50 @@ pub enum Mode {
     Improve,
     /// Notes: the candidate may not fall below the baseline beyond it.
     Hold,
+    /// Smaller tools (docs/plans/eval-tool-sets.md): `hold`, on at least
+    /// [`TRIM_MIN_HELD_OUT`] held-out cases, with a smaller tool block.
+    Trim,
+}
+
+impl Mode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Mode::Improve => "improve",
+            Mode::Hold => "hold",
+            Mode::Trim => "trim",
+        }
+    }
+
+    /// A stored mode (`eval_runs.mode`, which its check limits to these).
+    pub fn parse(text: &str) -> Option<Mode> {
+        [Mode::Improve, Mode::Hold, Mode::Trim]
+            .into_iter()
+            .find(|mode| mode.as_str() == text)
+    }
+}
+
+/// The fewest held-out cases a `trim` verdict is reached on.
+pub const TRIM_MIN_HELD_OUT: u32 = 10;
+
+/// The tool block's size in each compared arm, summed over held-out cases:
+/// serialized definitions, estimated as a run's budget is (UTF-8 bytes / 4).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ToolTokens {
+    pub baseline: u64,
+    pub candidate: u64,
+}
+
+/// Input tokens the provider reported on held-out calls: each arm's mean
+/// over the calls that reported them. Evidence beside a verdict, never part
+/// of it: usage can be missing, and it includes caching.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct MeasuredInput {
+    pub baseline: Option<u64>,
+    pub replica: Option<u64>,
+    pub candidate: Option<u64>,
+    /// Held-out calls that reported input tokens, of all held-out calls.
+    pub reported: u32,
+    pub calls: u32,
 }
 
 /// One case's results in a finished run: passes per arm over its repeats,
@@ -546,8 +788,9 @@ pub struct Tally {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RunVerdict {
     pub pass: bool,
-    /// Why it failed: `incomplete`, `no_held_out_cases`, `must_pass`,
-    /// `regression`, `within_noise` or `not_significant`.
+    /// Why it failed: `incomplete`, `no_held_out_cases`, `too_few_held_out`,
+    /// `must_pass`, `regression`, `within_noise`, `not_significant` or
+    /// `not_smaller`.
     pub reason: Option<String>,
     pub mode: Mode,
     pub held_out_cases: u32,
@@ -558,12 +801,27 @@ pub struct RunVerdict {
     /// The exact McNemar test, with 20 or more held-out cases in `improve`.
     pub p_value: Option<f64>,
     pub must_pass_failures: u32,
+    /// The tool block's size ([`ToolTokens`]); 0 in verdicts from before it
+    /// was recorded.
+    #[serde(default)]
+    pub baseline_tool_tokens: u64,
+    #[serde(default)]
+    pub candidate_tool_tokens: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub measured_input: Option<MeasuredInput>,
+}
+
+/// [`gate_sized`] with no tool sizes: a `trim` run is then never smaller.
+pub fn gate(mode: Mode, cases: &[Tally]) -> RunVerdict {
+    gate_sized(mode, cases, ToolTokens::default())
 }
 
 /// The gate on a finished run: complete, no `must_pass` case failing in any
 /// candidate repeat, and on held-out cases the candidate against the
 /// baseline, beyond the floor that the baseline and its replica differ by.
-pub fn gate(mode: Mode, cases: &[Tally]) -> RunVerdict {
+/// `trim` also needs [`TRIM_MIN_HELD_OUT`] held-out cases and a smaller tool
+/// block.
+pub fn gate_sized(mode: Mode, cases: &[Tally], tools: ToolTokens) -> RunVerdict {
     let held: Vec<&Tally> = cases.iter().filter(|c| c.split == Split::HeldOut).collect();
     let sum = |f: fn(&Tally) -> u32| held.iter().map(|c| f(c)).sum::<u32>();
     let (baseline, replica, candidate) = (
@@ -587,6 +845,9 @@ pub fn gate(mode: Mode, cases: &[Tally]) -> RunVerdict {
         floor,
         p_value: None,
         must_pass_failures,
+        baseline_tool_tokens: tools.baseline,
+        candidate_tool_tokens: tools.candidate,
+        measured_input: None,
     };
     let fail = |mut v: RunVerdict, why: &str| {
         v.reason = Some(why.into());
@@ -598,11 +859,17 @@ pub fn gate(mode: Mode, cases: &[Tally]) -> RunVerdict {
     if held.is_empty() {
         return fail(verdict, "no_held_out_cases");
     }
+    if mode == Mode::Trim && (held.len() as u32) < TRIM_MIN_HELD_OUT {
+        return fail(verdict, "too_few_held_out");
+    }
     if must_pass_failures > 0 {
         return fail(verdict, "must_pass");
     }
     if i64::from(candidate) < i64::from(baseline) - i64::from(floor) {
         return fail(verdict, "regression");
+    }
+    if mode == Mode::Trim && tools.candidate >= tools.baseline {
+        return fail(verdict, "not_smaller");
     }
     if mode == Mode::Improve {
         if i64::from(candidate) - i64::from(baseline) <= i64::from(floor) {

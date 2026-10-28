@@ -6,6 +6,8 @@ phase 3 and phase 4 notes/skill integration built 2026-10-22 (evidence:
 [phase 2](../verification/eval-phase2-2026-10-21/README.md),
 [phase 3](../verification/eval-phase3-2026-10-22/README.md),
 [skills as built](skills.md#as-built-phases-1-and-2-2026-10-22)).
+Tool sets, `grade_as`, the tool block's size and the `trim` mode extend it:
+[tool sets in evals](eval-tool-sets.md).
 **Planned:** optional whole-task outcome cases, skill review and import/export.
 These component results are not production or real-provider effectiveness qualification.
 

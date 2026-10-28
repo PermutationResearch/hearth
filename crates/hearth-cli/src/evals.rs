@@ -134,7 +134,8 @@ pub async fn eval(mut args: Vec<String>) -> Result<()> {
         "run" => {
             let team = positional(&mut args, "<team>")?;
             let suite = positional(&mut args, "<suite>")?;
-            let mode = take_flag(&mut args, "--mode")?.ok_or("--mode improve|hold is required")?;
+            let mode =
+                take_flag(&mut args, "--mode")?.ok_or("--mode improve|hold|trim is required")?;
             let budget = take_num(&mut args, "--budget")?.ok_or("--budget TOKENS is required")?;
             let candidate = take_flag(&mut args, "--candidate")?
                 .map(|path| read_json(&path))
@@ -198,16 +199,20 @@ pub async fn eval(mut args: Vec<String>) -> Result<()> {
             let candidate =
                 take_flag(&mut args, "--candidate")?.ok_or("--candidate DIGEST is required")?;
             let model = take_flag(&mut args, "--model")?.ok_or("--model NAME is required")?;
+            let grading = take_flag(&mut args, "--grading")?;
             let save = take_flag(&mut args, "--save")?;
             done(&args)?;
             let shown = session
                 .request(
                     reqwest::Method::GET,
                     &format!(
-                        "{}/verdict?candidate={}&model={}",
+                        "{}/verdict?candidate={}&model={}{}",
                         suite_path(&team, &suite),
                         seg(&candidate),
-                        seg(&model)
+                        seg(&model),
+                        grading
+                            .map(|g| format!("&grading={}", seg(&g)))
+                            .unwrap_or_default()
                     ),
                     None,
                 )
@@ -218,6 +223,40 @@ pub async fn eval(mut args: Vec<String>) -> Result<()> {
                 let text = serde_json::to_string_pretty(&shown).map_err(|e| e.to_string())?;
                 std::fs::write(&path, text + "\n").map_err(|e| format!("{path}: {e}"))?;
                 outln!("saved {path}");
+            }
+        }
+        "recheck" => {
+            let team = positional(&mut args, "<team>")?;
+            let suite = positional(&mut args, "<suite>")?;
+            let dry_run = take_switch(&mut args, "--dry-run");
+            done(&args)?;
+            let recheck = session
+                .request(
+                    reqwest::Method::POST,
+                    &format!("{}/recheck", suite_path(&team, &suite)),
+                    Some(json!({"dry_run": dry_run})),
+                )
+                .await?;
+            let stale = recheck["stale"].as_array().cloned().unwrap_or_default();
+            if stale.is_empty() {
+                outln!("no verdict of suite {suite} is stale");
+            }
+            for verdict in &stale {
+                outln!(
+                    "stale: run {}  mode {}  model {}  candidate {}",
+                    s(verdict, "run"),
+                    s(verdict, "mode"),
+                    s(verdict, "model"),
+                    s(verdict, "candidate")
+                );
+            }
+            for run in recheck["queued"].as_array().into_iter().flatten() {
+                outln!(
+                    "queued run {}: about {} tokens of {}",
+                    s(run, "id"),
+                    run["estimate_tokens"],
+                    run["budget_tokens"]
+                );
             }
         }
         other => {
@@ -242,6 +281,32 @@ fn show(run: &Value) {
     );
     outln!("candidate {}", s(run, "candidate"));
     outln!("baseline  {}", s(run, "baseline"));
+    if let Some(grading) = run["grading"].as_str() {
+        outln!("grading   {grading}");
+    }
+    outln!(
+        "tools: about {} tokens in the baseline, {} in the candidate (held-out cases)",
+        run["baseline_tool_tokens"],
+        run["candidate_tool_tokens"]
+    );
+    let dropped = &run["dropped"];
+    let dropped_dev: Vec<&str> = dropped["dev"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    if !dropped_dev.is_empty() || dropped["held_out"].as_i64().unwrap_or(0) > 0 {
+        outln!(
+            "expect a tool the candidate dropped: {} held-out case(s){}",
+            dropped["held_out"],
+            if dropped_dev.is_empty() {
+                String::new()
+            } else {
+                format!(", dev {}", dropped_dev.join(", "))
+            }
+        );
+    }
     let dev = run["dev"].as_array().cloned().unwrap_or_default();
     if !dev.is_empty() {
         outln!(
@@ -286,6 +351,18 @@ fn show(run: &Value) {
             v["replica"],
             v["candidate"],
             v["floor"]
+        );
+    }
+    let input = &v["measured_input"];
+    if input.is_object() {
+        outln!(
+            "input tokens the provider reported (mean, held out): baseline {}, replica {}, \
+             candidate {}; {} of {} calls reported",
+            input["baseline"],
+            input["replica"],
+            input["candidate"],
+            input["reported"],
+            input["calls"]
         );
     }
     if let Some(reason) = run["reason"].as_str()

@@ -56,6 +56,9 @@ COMMANDS
   redaction retire <id>       retire a published redaction profile
   eval digest                 print the code's configuration digest (prompts and built-in
                               tools), as docs/verification/evals/CONFIGURATION records it
+  eval candidate              print the code's configuration as an eval candidate (prompts
+                              and every built-in tool as a tool set), for `hearth eval run
+                              --candidate` against a control plane on the code before a change
 
 OPTIONS
   --config <file>             default /etc/hearth/control.toml (or $HEARTH_CONTROL_CONFIG)
@@ -115,6 +118,11 @@ async fn run(mut args: Vec<String>) -> Result<()> {
     // to (docs/verification/evals/CONFIGURATION, eval harness phase 3).
     if args == ["eval", "digest"] {
         println!("{}", hearth_control::threads::code_configuration_digest());
+        return Ok(());
+    }
+    if args == ["eval", "candidate"] {
+        let candidate = hearth_control::threads::code_candidate();
+        println!("{}", serde_json::to_string_pretty(&candidate)?);
         return Ok(());
     }
     let config_path = flag(&mut args, "--config")?

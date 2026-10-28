@@ -83,12 +83,47 @@ pub struct RunView {
     pub candidate: String,
     pub estimate_tokens: i64,
     pub budget_tokens: i64,
+    /// The digest of the candidate's `grade_as`, when it translates calls.
+    pub grading: Option<String>,
+    /// The tool block's size in the baseline and candidate arms, summed over
+    /// held-out cases (eval::ToolTokens).
+    pub baseline_tool_tokens: i64,
+    pub candidate_tool_tokens: i64,
+    /// Cases whose graders expect a tool the candidate's tool set dropped.
+    pub dropped: Dropped,
     /// Results recorded, of all the run will make.
     pub done: i64,
     pub total: i64,
     pub dev: Vec<DevResult>,
     pub verdict: Option<RunVerdict>,
     pub reason: Option<String>,
+}
+
+/// Cases a candidate cannot pass because a tool their grader expects is not
+/// in its tool set: dev cases the viewer may see by name, held-out ones as a
+/// count.
+#[derive(Debug, Default, Serialize, PartialEq, Eq)]
+pub struct Dropped {
+    pub dev: Vec<String>,
+    pub held_out: i64,
+}
+
+/// A passing verdict whose model has since changed its binding, so it no
+/// longer holds (docs/plans/eval-tool-sets.md, phase 3).
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub struct StaleVerdict {
+    pub run: Uuid,
+    pub mode: Mode,
+    pub model: String,
+    pub candidate: String,
+    pub grading: Option<String>,
+}
+
+/// What a recheck found and queued.
+#[derive(Debug, Serialize)]
+pub struct Recheck {
+    pub stale: Vec<StaleVerdict>,
+    pub queued: Vec<RunView>,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -104,6 +139,10 @@ pub struct DevResult {
 fn person(who: &Principal) -> Result<Uuid> {
     who.user_id()
         .ok_or_else(|| Error::Denied("evals are run by a signed-in person".into()))
+}
+
+fn stored_mode(text: String) -> Result<Mode> {
+    Mode::parse(&text).ok_or_else(|| Error::Internal(format!("stored eval mode {text:?}")))
 }
 
 fn suite_name_ok(name: &str) -> bool {
@@ -262,8 +301,11 @@ fn binding(model: &Model) -> String {
     )
 }
 
-/// The tools with a configuration's descriptions.
+/// The tools with a configuration's descriptions, or its whole tool set.
 fn configured_tools(tools: &[ToolDefinition], config: &Configuration) -> Vec<ToolDefinition> {
+    if let Some(set) = &config.tool_set {
+        return set.iter().map(eval::ToolText::definition).collect();
+    }
     tools
         .iter()
         .map(|tool| {
@@ -276,14 +318,48 @@ fn configured_tools(tools: &[ToolDefinition], config: &Configuration) -> Vec<Too
         .collect()
 }
 
+/// The tools a candidate offers where a thread was offered `offered`, out of
+/// the control plane's configured tools (`configured`, their names). With a
+/// tool set, the thread's selection still applies: a configured tool is
+/// offered when the thread was offered it, under the set's name or as the
+/// tool a renamed one is graded as. A tool new to the set is offered in
+/// every case, and one outside the configuration (`skill`) stays as it was.
+fn candidate_tools(
+    offered: &[ToolDefinition],
+    configured: &[&str],
+    config: &Configuration,
+) -> Vec<ToolDefinition> {
+    let Some(set) = &config.tool_set else {
+        return configured_tools(offered, config);
+    };
+    let was_offered = |name: &str| offered.iter().any(|t| t.name == name);
+    let reaches = |name: &str| !configured.contains(&name) || was_offered(name);
+    let mut tools: Vec<ToolDefinition> = set
+        .iter()
+        .filter(|tool| match config.grade_as.get(&tool.name) {
+            _ if configured.contains(&tool.name.as_str()) => was_offered(&tool.name),
+            Some(grade) => reaches(&grade.tool),
+            None => true,
+        })
+        .map(eval::ToolText::definition)
+        .collect();
+    for tool in offered {
+        if !configured.contains(&tool.name.as_str()) && !tools.iter().any(|t| t.name == tool.name) {
+            tools.push(tool.clone());
+        }
+    }
+    tools
+}
+
 /// What one arm sends at a decision point: the baseline's and the replica's
 /// request is the rebuilt one; the candidate's has its system text, view
-/// doc and tool descriptions.
+/// doc and tools.
 fn arm_request(
     thread: &Thread,
     rebuilt: &Rebuilt,
     arm: Arm,
     config: &Configuration,
+    configured: &[&str],
 ) -> (Vec<ChatMessage>, Vec<ToolDefinition>) {
     if arm != Arm::Candidate {
         return (rebuilt.messages.clone(), rebuilt.tools.clone());
@@ -298,7 +374,7 @@ fn arm_request(
             notes.as_deref(),
         ),
     );
-    let mut tools = configured_tools(&rebuilt.tools, config);
+    let mut tools = candidate_tools(&rebuilt.tools, configured, config);
     if config.skill.is_some() && !tools.iter().any(|t| t.name == "skill") {
         tools.extend(tools::definitions(&[tools::skill_spec()]));
     }
@@ -456,6 +532,27 @@ pub fn code_configuration_digest() -> String {
     )
 }
 
+/// The code's own configuration as a candidate (`hearth-control eval
+/// candidate`): its system text, view doc and built-in tools as a tool set.
+/// It digests to [`code_configuration_digest`], so run on a control plane
+/// built from the code before a change, it measures that change.
+pub fn code_candidate() -> Configuration {
+    let tool_set = tools::definitions(&tools::builtin())
+        .into_iter()
+        .map(|tool| eval::ToolText {
+            name: tool.name,
+            description: tool.description,
+            parameters: tool.parameters,
+        })
+        .collect();
+    Configuration {
+        system: Some(SYSTEM.into()),
+        view_doc: Some(prompts::VIEW_DOC.into()),
+        tool_set: Some(tool_set),
+        ..Configuration::default()
+    }
+}
+
 /// A model's reply as graders see it.
 fn graded(reply: &crate::models::Reply) -> eval::Reply {
     eval::Reply {
@@ -482,9 +579,27 @@ struct RunRow {
     repeats: i32,
     mode: Mode,
     started_by: Uuid,
+    tools: eval::ToolTokens,
+}
+
+impl RunRow {
+    /// A reply as `arm`'s graders see it: the candidate's calls translated by
+    /// its `grade_as`, the other arms' as they stand.
+    fn graded(&self, arm: Arm, reply: &crate::models::Reply) -> eval::Reply {
+        match arm {
+            Arm::Candidate => self.overrides.graded(graded(reply)),
+            Arm::Baseline | Arm::Replica => graded(reply),
+        }
+    }
 }
 
 impl Threads {
+    /// The tools this control plane configures, by name: what a candidate's
+    /// tool set stands in for ([`candidate_tools`]).
+    fn configured_names(&self) -> Vec<&'static str> {
+        self.specs().iter().map(|s| s.name).collect()
+    }
+
     /// Create an empty suite in a team.
     pub async fn create_eval_suite<R: HostRpc>(
         &self,
@@ -736,6 +851,7 @@ impl Threads {
             .get(&name)
             .ok_or_else(|| Error::Invalid(format!("model {name} is not configured")))?;
         let tools = tools::definitions(&self.specs());
+        let configured = self.configured_names();
         if let Some(unknown) = new
             .candidate
             .tools
@@ -743,6 +859,10 @@ impl Threads {
             .find(|name| !tools.iter().any(|t| &t.name == *name))
         {
             return Err(Error::Invalid(format!("no tool {unknown} to describe")));
+        }
+        let problems = new.candidate.problems();
+        if !problems.is_empty() {
+            return Err(Error::Invalid(problems.join("; ")));
         }
         if let Some(note) = &new.candidate.team_note
             && crate::notes::check_entry(note)? != *note
@@ -781,6 +901,7 @@ impl Threads {
         }
         let output = u64::from(model.config.max_output_tokens);
         let mut estimate = 0_u64;
+        let mut sizes = eval::ToolTokens::default();
         for case in &cases {
             let rebuilt = self
                 .eval_case(control, who, case.thread, case.turn, case.step as usize)
@@ -794,8 +915,18 @@ impl Threads {
                 })?;
             let thread = self.thread(case.thread).await?;
             for arm in Arm::ALL {
-                let (messages, tools) = arm_request(&thread, &rebuilt, arm, &new.candidate);
+                let (messages, tools) =
+                    arm_request(&thread, &rebuilt, arm, &new.candidate, &configured);
                 estimate += request_estimate(&messages, &tools)? + output;
+                if case.split == Split::HeldOut {
+                    // The tool block alone: an empty request with these tools.
+                    let size = request_estimate(&[], &tools)?;
+                    match arm {
+                        Arm::Baseline => sizes.baseline += size,
+                        Arm::Candidate => sizes.candidate += size,
+                        Arm::Replica => {}
+                    }
+                }
                 // An arm that may load a skill may make a second call: count
                 // it, with the largest output its index could load. That call
                 // also sends back the loading reply, whose text and reasoning
@@ -826,17 +957,15 @@ impl Threads {
         let id = Uuid::new_v4();
         let overrides =
             serde_json::to_value(&new.candidate).map_err(|e| Error::Internal(e.to_string()))?;
-        let mode = match new.mode {
-            Mode::Improve => "improve",
-            Mode::Hold => "hold",
-        };
         let client = self.inner.pool.get().await?;
         client
             .execute(
                 "INSERT INTO eval_runs (id, suite_id, suite_version, case_ids, case_set, baseline,
                                         candidate, overrides, model, binding, grader_version,
-                                        repeats, mode, budget_tokens, estimate_tokens, started_by)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)",
+                                        repeats, mode, budget_tokens, estimate_tokens, started_by,
+                                        grading, baseline_tool_tokens, candidate_tool_tokens)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
+                         $17, $18, $19)",
                 &[
                     &id,
                     &row.id,
@@ -850,10 +979,13 @@ impl Threads {
                     &binding(&model),
                     &GRADER_VERSION,
                     &new.repeats,
-                    &mode,
+                    &new.mode.as_str(),
                     &new.budget_tokens,
                     &(estimate as i64),
                     &user,
+                    &new.candidate.grading_digest(),
+                    &(sizes.baseline as i64),
+                    &(sizes.candidate as i64),
                 ],
             )
             .await?;
@@ -887,8 +1019,11 @@ impl Threads {
     }
 
     /// The latest passing run whose verdict still holds for `candidate` (a
-    /// configuration digest) on `model`: the suite's version and cases, the
-    /// baseline, the model's binding and the graders unchanged since.
+    /// configuration digest) on `model`, graded with `grading` (the digest of
+    /// its `grade_as`; `None` when it translates no call): the suite's
+    /// version and cases, the baseline, the model's binding and the graders
+    /// unchanged since.
+    #[allow(clippy::too_many_arguments)]
     pub async fn eval_verdict<R: HostRpc>(
         &self,
         control: &Control<R>,
@@ -897,6 +1032,7 @@ impl Threads {
         suite: &str,
         candidate: &str,
         model: &str,
+        grading: Option<&str>,
     ) -> Result<Option<RunView>> {
         let team = control.team_for(who, team, Action::ViewTeam).await?;
         let Some(configured) = self.inner.models.get(model) else {
@@ -922,7 +1058,7 @@ impl Threads {
                 "SELECT id FROM eval_runs
                   WHERE suite_id = $1 AND state = 'passed' AND suite_version = $2
                     AND case_set = $3 AND baseline = $4 AND candidate = $5 AND model = $6
-                    AND binding = $7 AND grader_version = $8
+                    AND binding = $7 AND grader_version = $8 AND grading IS NOT DISTINCT FROM $9
                   ORDER BY finished_at DESC LIMIT 1",
                 &[
                     &row.id,
@@ -933,6 +1069,7 @@ impl Threads {
                     &model,
                     &binding(&configured),
                     &GRADER_VERSION,
+                    &grading,
                 ],
             )
             .await?
@@ -942,6 +1079,96 @@ impl Threads {
             Some(id) => Ok(Some(self.eval_run_view(control, who, id).await?)),
             None => Ok(None),
         }
+    }
+
+    /// Recheck a suite's verdicts after a model change (eval-tool-sets.md,
+    /// phase 3). A verdict is stale when its model is still configured under
+    /// another binding and no run of the same candidate, grading and mode has
+    /// been started on the new one. Unless `dry_run`, each stale verdict's
+    /// candidate is run again as the caller, with the old run's repeats and
+    /// budget, against today's baseline. A person asks: a control plane never
+    /// spends on its own.
+    pub async fn recheck_evals<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        team: &str,
+        suite: &str,
+        dry_run: bool,
+    ) -> Result<Recheck> {
+        person(who)?;
+        let team_row = control.team_for(who, team, Action::ViewTeam).await?;
+        let client = self.inner.pool.get().await?;
+        let row = suite_row(&*client, team_row.id, suite, false).await?;
+        let latest = client
+            .query(
+                "SELECT DISTINCT ON (candidate, grading, mode, model)
+                        id, mode, model, candidate, grading, binding, overrides, repeats,
+                        budget_tokens
+                   FROM eval_runs WHERE suite_id = $1 AND state = 'passed'
+                  ORDER BY candidate, grading, mode, model, finished_at DESC",
+                &[&row.id],
+            )
+            .await?;
+        let mut stale = Vec::new();
+        for run in &latest {
+            let name: String = run.get(2);
+            let Some(model) = self.inner.models.get(&name) else {
+                continue;
+            };
+            let now = binding(&model);
+            if run.get::<_, String>(5) == now {
+                continue;
+            }
+            let (mode, candidate, grading): (String, String, Option<String>) =
+                (run.get(1), run.get(3), run.get(4));
+            let started = client
+                .query_opt(
+                    "SELECT 1 FROM eval_runs
+                      WHERE suite_id = $1 AND candidate = $2 AND grading IS NOT DISTINCT FROM $3
+                        AND mode = $4 AND model = $5 AND binding = $6
+                      LIMIT 1",
+                    &[&row.id, &candidate, &grading, &mode, &name, &now],
+                )
+                .await?
+                .is_some();
+            if started {
+                continue;
+            }
+            let rerun = NewRun {
+                candidate: serde_json::from_value(run.get(6))
+                    .map_err(|e| Error::Internal(format!("stored overrides: {e}")))?,
+                model: Some(name.clone()),
+                repeats: run.get(7),
+                mode: stored_mode(mode)?,
+                budget_tokens: run.get(8),
+            };
+            stale.push((
+                StaleVerdict {
+                    run: run.get(0),
+                    mode: rerun.mode,
+                    model: name,
+                    candidate,
+                    grading,
+                },
+                rerun,
+            ));
+        }
+        drop(client);
+        let mut recheck = Recheck {
+            stale: Vec::new(),
+            queued: Vec::new(),
+        };
+        for (verdict, rerun) in stale {
+            if !dry_run {
+                recheck.queued.push(
+                    self.start_eval_run(control, who, team, suite, rerun)
+                        .await?,
+                );
+            }
+            recheck.stale.push(verdict);
+        }
+        Ok(recheck)
     }
 
     async fn eval_run_view<R: HostRpc>(
@@ -955,7 +1182,8 @@ impl Threads {
             .query_one(
                 "SELECT s.name, r.state, r.mode, r.repeats, r.model, r.baseline, r.candidate,
                         r.estimate_tokens, r.budget_tokens, cardinality(r.case_ids),
-                        r.verdict, r.reason, r.case_ids
+                        r.verdict, r.reason, r.case_ids, r.overrides, r.grading,
+                        r.baseline_tool_tokens, r.candidate_tool_tokens
                    FROM eval_runs r JOIN eval_suites s ON s.id = r.suite_id WHERE r.id = $1",
                 &[&id],
             )
@@ -968,12 +1196,9 @@ impl Threads {
                 &[&id],
             )
             .await?;
-        let dev = client
+        let cases = client
             .query(
-                &format!(
-                    "SELECT {CASE_COLUMNS} FROM eval_cases WHERE id = ANY($1) AND split = 'dev'
-                      ORDER BY id"
-                ),
+                &format!("SELECT {CASE_COLUMNS} FROM eval_cases WHERE id = ANY($1) ORDER BY id"),
                 &[&case_ids],
             )
             .await?
@@ -981,14 +1206,33 @@ impl Threads {
             .map(case_row)
             .collect::<Result<Vec<_>>>()?;
         drop(client);
+        let overrides: Configuration = serde_json::from_value(row.get(13))
+            .map_err(|e| Error::Internal(format!("stored overrides: {e}")))?;
+        let configured = self.configured_names();
+        let drops = |case: &CaseRow| {
+            case.grader
+                .expected_tools()
+                .into_iter()
+                .any(|tool| overrides.drops(tool, &configured))
+        };
+        let mut dropped = Dropped {
+            dev: Vec::new(),
+            held_out: cases
+                .iter()
+                .filter(|c| c.split == Split::HeldOut && drops(c))
+                .count() as i64,
+        };
         let mut shown = Vec::new();
-        for case in dev {
+        for case in cases.into_iter().filter(|c| c.split == Split::Dev) {
             if self
                 .authorized(control, who, case.thread, Action::ViewThread)
                 .await
                 .is_err()
             {
                 continue;
+            }
+            if drops(&case) {
+                dropped.dev.push(case.name.clone());
             }
             let mut result = DevResult {
                 case: case.name.clone(),
@@ -1017,22 +1261,21 @@ impl Threads {
             }
             shown.push(result);
         }
-        let mode: String = row.get(2);
         Ok(RunView {
             id,
             suite: row.get(0),
             state: row.get(1),
-            mode: if mode == "hold" {
-                Mode::Hold
-            } else {
-                Mode::Improve
-            },
+            mode: stored_mode(row.get(2))?,
             repeats,
             model: row.get(4),
             baseline: row.get(5),
             candidate: row.get(6),
             estimate_tokens: row.get(7),
             budget_tokens: row.get(8),
+            grading: row.get(14),
+            baseline_tool_tokens: row.get(15),
+            candidate_tool_tokens: row.get(16),
+            dropped,
             done: results.len() as i64,
             total: i64::from(row.get::<_, i32>(9)) * 3 * i64::from(repeats),
             dev: shown,
@@ -1213,12 +1456,12 @@ impl Threads {
         let client = self.inner.pool.get().await?;
         let row = client
             .query_one(
-                "SELECT case_ids, overrides, model, binding, repeats, mode, started_by
+                "SELECT case_ids, overrides, model, binding, repeats, mode, started_by,
+                        baseline_tool_tokens, candidate_tool_tokens
                    FROM eval_runs WHERE id = $1",
                 &[&id],
             )
             .await?;
-        let mode: String = row.get(5);
         let run = RunRow {
             id,
             case_ids: row.get(0),
@@ -1227,13 +1470,14 @@ impl Threads {
             model: row.get(2),
             binding: row.get(3),
             repeats: row.get(4),
-            mode: if mode == "hold" {
-                Mode::Hold
-            } else {
-                Mode::Improve
-            },
+            mode: stored_mode(row.get(5))?,
             started_by: row.get(6),
+            tools: eval::ToolTokens {
+                baseline: row.get::<_, i64>(7) as u64,
+                candidate: row.get::<_, i64>(8) as u64,
+            },
         };
+        let configured = self.configured_names();
         let cases = client
             .query(
                 &format!("SELECT {CASE_COLUMNS} FROM eval_cases WHERE id = ANY($1) ORDER BY id"),
@@ -1306,7 +1550,7 @@ impl Threads {
                 slot.insert((self.thread(case.thread).await?, request));
             }
             let (thread, request) = &rebuilt[&case.id];
-            let (messages, tools) = arm_request(thread, request, *arm, &run.overrides);
+            let (messages, tools) = arm_request(thread, request, *arm, &run.overrides, &configured);
             let key = format!("eval-{}:{}:{}:{repeat}", run.id, case.id, arm.as_str());
             let first = Ask {
                 messages: &messages,
@@ -1325,7 +1569,7 @@ impl Threads {
                     );
                     match loaded_skill(&tools, &index, &reply) {
                         None => {
-                            let reason = case.grader.grade(&graded(&reply));
+                            let reason = case.grader.grade(&run.graded(*arm, &reply));
                             (Some(reason.is_none()), reason, call)
                         }
                         // Load, then grade: the arm gets the skill's body from
@@ -1351,7 +1595,7 @@ impl Threads {
                                 None => (None, Some("provider.error".to_owned()), call),
                                 Some(reply) => {
                                     let loaded = format!("skill.loaded:{name}");
-                                    let reason = case.grader.grade(&graded(&reply));
+                                    let reason = case.grader.grade(&run.graded(*arm, &reply));
                                     let pass = reason.is_none();
                                     let reason = match reason {
                                         Some(why) => format!("{loaded}; {why}"),
@@ -1435,7 +1679,34 @@ impl Threads {
                 }
             })
             .collect();
-        let verdict = eval::gate(run.mode, &tallies);
+        let mut verdict = eval::gate_sized(run.mode, &tallies, run.tools);
+        // What the provider counted, beside the verdict and never in it. An
+        // arm that loaded a skill names its last call only.
+        let measured = client
+            .query(
+                "SELECT r.arm, avg(m.input_tokens)::float8, count(m.input_tokens), count(*)
+                   FROM eval_results r
+                   JOIN eval_cases c ON c.id = r.case_id
+                   LEFT JOIN model_calls m ON m.id = r.model_call
+                  WHERE r.run_id = $1 AND c.split = 'held_out'
+                  GROUP BY r.arm",
+                &[&run.id],
+            )
+            .await?;
+        if !measured.is_empty() {
+            let mut input = eval::MeasuredInput::default();
+            for row in &measured {
+                let mean = row.get::<_, Option<f64>>(1).map(|m| m.round() as u64);
+                match row.get::<_, &str>(0) {
+                    "baseline" => input.baseline = mean,
+                    "replica" => input.replica = mean,
+                    _ => input.candidate = mean,
+                }
+                input.reported += row.get::<_, i64>(2) as u32;
+                input.calls += row.get::<_, i64>(3) as u32;
+            }
+            verdict.measured_input = Some(input);
+        }
         let state = match (stopped, verdict.pass) {
             (Some(_), _) => "stopped",
             (None, true) => "passed",

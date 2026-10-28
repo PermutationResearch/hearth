@@ -6,26 +6,39 @@ built-in tool's name, description and parameters. `hearth-control eval digest`
 prints it, and `tests/eval_configuration.rs` fails when the code and this file
 differ. A change to the prompt text or a tool cannot go unrecorded.
 
-**Changing it** ([eval harness](../../plans/eval-harness.md), phase 3):
+**Changing it** ([eval harness](../../plans/eval-harness.md), phase 3;
+[tool sets](../../plans/eval-tool-sets.md)):
 
-1. Run an `improve` eval of the new text against the old code on a control
-   plane with no extra tools, its candidate overriding what changed:
+1. Run an eval of the new code's configuration against the old code, on a
+   control plane with no extra tools. On the new code,
+   `hearth-control eval candidate > new.json` writes it as a candidate: the
+   prompt text and every built-in tool as a tool set, so a new tool, a
+   renamed one or new parameters can be measured too. Give a renamed or
+   reshaped tool a `grade_as`, so the suite's graders can judge its calls.
+   - `improve` for a change that claims to help: it must beat the noise
+     floor;
+   - `trim` for a change that makes the tools smaller: it holds the pass
+     rate on at least 10 held-out cases with a smaller tool block.
 
    ```
-   hearth eval run <team> <suite> --mode improve --budget <tokens> --candidate new.json --wait
+   hearth eval run <team> <suite> --mode improve|trim --budget <tokens> --candidate new.json --wait
    ```
 
 2. Save its verdict under the new digest's hex:
 
    ```
    hearth eval verdict <team> <suite> --candidate <new digest> --model <model> \
-     --save docs/verification/evals/<new hex>.json
+     [--grading <digest>] --save docs/verification/evals/<new hex>.json
    ```
+
+   `--grading` is the run's `grading` digest, when its candidate has a
+   `grade_as`: a verdict holds only for the grading it was reached with.
 
 3. Commit the code, the new `CONFIGURATION` and that file together, in one
    commit. `scripts/eval_verdict_guard.py` checks the file:
    - it passed;
-   - it is an `improve` run;
+   - it is an `improve` run, or a `trim` run whose candidate tool block is
+     smaller than the baseline's;
    - its candidate is the new digest;
    - its baseline is the old one.
 
@@ -39,8 +52,10 @@ differ. A change to the prompt text or a tool cannot go unrecorded.
 - **By hand, over a range:**
   `scripts/eval_verdict_guard.py --range <from> <to>`.
 
-**Exemptions.** A change no configuration can express, such as a new tool or
-new parameters, takes an exemption instead:
+**Exemptions.** A change no run can judge takes an exemption instead. A
+replayed decision can show whether a model picks a tool and fills it in, not
+what the tool then does, so a new tool whose value is in its execution is
+the usual case. Try an `improve` or `trim` run first:
 
 ```json
 {"exempt": "<why, 20 characters or more>", "by": "<who decided>",

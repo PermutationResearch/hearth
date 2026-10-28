@@ -106,7 +106,10 @@ pub use fleet::{BoundFleetCommand, FleetTools, HomeIntegrationExecutor};
 pub use compaction::CompactionEnd;
 pub use configuration::ReloadConfiguration;
 pub use eval::Rebuilt;
-pub use evals::{DevCases, DevResult, NewRun, RunView, SuiteView, code_configuration_digest};
+pub use evals::{
+    DevCases, DevResult, Dropped, NewRun, Recheck, RunView, StaleVerdict, SuiteView,
+    code_candidate, code_configuration_digest,
+};
 pub use evaluation_grants::NewEvaluationGrant;
 pub use loops::NewLoop;
 pub use memory_check::MemoryCheck;

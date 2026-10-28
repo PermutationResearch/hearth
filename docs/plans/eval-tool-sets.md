@@ -1,7 +1,9 @@
 # Tool sets in evals: measure tool changes, and what they cost in context
 
-**Status:** plan, 2026-10-27. Nothing built. It extends the
-[trace-replay eval harness](eval-harness.md) (phases 1–4 built 2026-10-21/22).
+**Status:** plan, 2026-10-27. Phases 1–3 built 2026-10-27
+([as built](#as-built-phases-1-3-2026-10-27)); phase 4 waits for the suite.
+It extends the [trace-replay eval harness](eval-harness.md) (phases 1–4
+built 2026-10-21/22).
 
 **Why.** The harness gates prompt text, tool descriptions, notes and skills
 on a measured verdict. It cannot gate the changes that most affect tool use:
@@ -230,3 +232,64 @@ tool use must beat the floor like any prompt change.
   - `TRIM_MIN_HELD_OUT`: 10 is proposed;
   - whether `trim` should also require the measured `input_tokens` to fall
     when every call reported complete usage.
+
+## As built: phases 1–3 (2026-10-27)
+
+Built on `feat/eval-tool-sets`, from `slice-2/control-plane` `8be32c3`.
+Evidence: [verification](../verification/eval-tool-sets-2026-10-27/README.md).
+
+- **Code.** `eval::Configuration` gains `tool_set` (`ToolText`) and
+  `grade_as` (`GradeAs`). Supporting pieces:
+  - `Configuration::problems`, `graded`, `drops` and `grading_digest`;
+  - `Grader::expected_tools`;
+  - `Mode::Trim`, `TRIM_MIN_HELD_OUT = 10`, `ToolTokens`,
+    `MeasuredInput` and `gate_sized`.
+
+  In the runner (`threads/evals.rs`):
+  - `candidate_tools` applies the thread's selection;
+  - `RunRow::graded` translates the candidate's calls only;
+  - runs record `grading` and both tool-block sizes, and the verdict
+    carries `measured_input`;
+  - `recheck_evals` re-runs stale verdicts.
+- **Migration 65** (`0065_eval_tool_sets.sql`) adds `trim` to the mode
+  check and the `grading`, `baseline_tool_tokens` and
+  `candidate_tool_tokens` columns. **Number clash:** the unmerged
+  `feat/upstream-sync` also takes 65. Whichever lands second renumbers.
+- **API and CLI.**
+  - `GET …/verdict` takes `grading`.
+  - `POST /api/v1/teams/{team}/evals/{suite}/recheck` takes
+    `{"dry_run": bool}`.
+  - `hearth eval run --mode trim`, `hearth eval verdict --grading`,
+    `hearth eval recheck [--dry-run]`.
+  - `hearth-control eval candidate` prints the code's configuration as a
+    candidate.
+  - `hearth eval show` prints the tool sizes, the dropped-tool cases and
+    the measured input.
+- **The guard.** `scripts/eval_verdict_guard.py` accepts a passing `trim`
+  run whose verdict shows `candidate_tool_tokens < baseline_tool_tokens`.
+  It also checks that the verdict's mode matches the run's.
+
+**Where it differs from the plan above:**
+
+- **Phase 3 is a person's action, not automatic.** The harness rule is
+  that a person runs evals and the spend is theirs. A control plane that
+  queued runs on its own would spend without anyone asking. So:
+  - `recheck` lists stale verdicts (`dry_run`) or re-runs them as the
+    caller;
+  - it re-runs the **stale verdict's own candidate**, with its mode,
+    repeats and budget, against today's baseline. The plan said "the
+    code's configuration against itself", which would compare a
+    configuration with itself and say nothing about the old verdict.
+
+  A verdict is stale when its model is still configured under another
+  binding and no run of the same candidate, grading, mode and model has
+  started on the new binding. A cron job or a loop can call
+  `hearth eval recheck`.
+- **Dropped-tool cases are on every run view** (`dropped`), not only in
+  the creation response. They are worked out from the graders' expected
+  tools and the tool set, before any call.
+- **`measured_input`** counts each result's ledger call. For an arm that
+  loaded a skill, that is the call after the load only.
+- **Open decisions kept as proposed:**
+  - `TRIM_MIN_HELD_OUT` is 10;
+  - `trim` does not require the measured input tokens to fall.

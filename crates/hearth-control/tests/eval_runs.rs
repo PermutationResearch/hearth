@@ -3,7 +3,10 @@
 //! in turn, records each result as it lands, carries on after another
 //! control plane, and reaches the gate's verdict, which is reused only while
 //! everything it was reached on still holds. A call runs under a lease that
-//! outlasts it, and a reason too long to store is cut to fit.
+//! outlasts it, and a reason too long to store is cut to fit. A candidate's
+//! tool set (docs/plans/eval-tool-sets.md) replaces the tools within each
+//! thread's selection, its renamed calls are graded as the baseline tool,
+//! `trim` needs a smaller tool block, and a model change is rechecked.
 //!
 //! Real PostgreSQL, scripted models (one records the threads, one answers
 //! the eval), FakeRpc hosts. No provider is paid.
@@ -14,10 +17,10 @@ use std::time::Duration;
 use axum::http::StatusCode;
 use common::harness::Harness;
 use hearth_control::Error;
-use hearth_control::eval::{Arm, Case, Split, arm_order, split_for};
+use hearth_control::eval::{Arm, Case, Configuration, Mode, Split, arm_order, split_for};
 use hearth_control::models::{ModelConfig, ModelKind, Models};
 use hearth_control::principal::Principal;
-use hearth_control::threads::{NewRun, RunView, Threads};
+use hearth_control::threads::{NewRun, RunView, Threads, code_candidate};
 use hearth_testmodel::{Reply, ScriptedModel};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -540,21 +543,45 @@ async fn a_verdict_is_reused_only_while_its_suite_model_and_graders_hold() {
     let threads = &w.h.app.threads;
     let control = &w.h.app.control;
     let found = threads
-        .eval_verdict(control, &alice, "acme", "core", &run.candidate, "judge")
+        .eval_verdict(
+            control,
+            &alice,
+            "acme",
+            "core",
+            &run.candidate,
+            "judge",
+            None,
+        )
         .await
         .unwrap();
     assert_eq!(found.map(|r| r.id), Some(id));
     // Another model, or the baseline's own digest, has no verdict.
     assert!(
         threads
-            .eval_verdict(control, &alice, "acme", "core", &run.candidate, "chat")
+            .eval_verdict(
+                control,
+                &alice,
+                "acme",
+                "core",
+                &run.candidate,
+                "chat",
+                None
+            )
             .await
             .unwrap()
             .is_none()
     );
     assert!(
         threads
-            .eval_verdict(control, &alice, "acme", "core", &run.baseline, "judge")
+            .eval_verdict(
+                control,
+                &alice,
+                "acme",
+                "core",
+                &run.baseline,
+                "judge",
+                None
+            )
             .await
             .unwrap()
             .is_none()
@@ -568,7 +595,15 @@ async fn a_verdict_is_reused_only_while_its_suite_model_and_graders_hold() {
         .unwrap();
     assert!(
         threads
-            .eval_verdict(control, &alice, "acme", "core", &run.candidate, "judge")
+            .eval_verdict(
+                control,
+                &alice,
+                "acme",
+                "core",
+                &run.candidate,
+                "judge",
+                None
+            )
             .await
             .unwrap()
             .is_none()
@@ -866,4 +901,393 @@ async fn the_api_runs_a_suite_end_to_end() {
         )
         .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+/// The tool names one request offered.
+fn offered(body: &Value) -> Vec<String> {
+    body["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["function"]["name"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// The code's own tools, `zoom` renamed `open_line` with its `id` called
+/// `line`, and graded as `zoom`.
+fn renamed_zoom() -> Configuration {
+    let mut candidate = code_candidate();
+    let zoom = candidate
+        .tool_set
+        .as_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|t| t.name == "zoom")
+        .unwrap();
+    zoom.name = "open_line".into();
+    zoom.parameters = json!({
+        "type": "object",
+        "properties": {"line": {"type": "integer", "minimum": 0}, "n": {"type": "integer", "minimum": 1}},
+        "required": ["line", "n"],
+        "additionalProperties": false
+    });
+    candidate.grade_as = serde_json::from_value(json!({
+        "open_line": {"tool": "zoom", "arguments": {"/id": "/line", "/n": "/n"}}
+    }))
+    .unwrap();
+    candidate
+}
+
+#[tokio::test]
+async fn a_renamed_tool_is_offered_to_the_candidate_and_graded_as_the_baseline_tool() {
+    // Every arm calls `open_line`. Only the candidate was offered it, and
+    // only its call is graded as `zoom`.
+    let open = || Reply::tool("o", "open_line", json!({"line": 0, "n": 1}));
+    let w = World::new(vec![answers()], arm_order(0, 0).map(|_| open()).to_vec()).await;
+    let alice = w.person("alice").await;
+    let id = w.thread("a question").await;
+    let turn = w.turn(id).await;
+    let threads = &w.h.app.threads;
+    let control = &w.h.app.control;
+    threads
+        .create_eval_suite(control, &alice, "acme", "core")
+        .await
+        .unwrap();
+    w.salt_for("core", &[(id, Split::HeldOut)]).await;
+    threads
+        .add_eval_case(
+            control,
+            &alice,
+            "acme",
+            "core",
+            &case("only", id, turn, false),
+        )
+        .await
+        .unwrap();
+    let candidate = renamed_zoom();
+    let grading = candidate.grading_digest().unwrap();
+    let new = run_of(serde_json::to_value(&candidate).unwrap(), 1, 1_000_000);
+    let run = threads
+        .start_eval_run(control, &alice, "acme", "core", new)
+        .await
+        .unwrap();
+    assert_eq!(run.grading.as_deref(), Some(grading.as_str()));
+    assert!(
+        run.baseline_tool_tokens > 0 && run.candidate_tool_tokens > 0,
+        "{run:?}"
+    );
+    assert_eq!(run.dropped.held_out, 0, "zoom is graded as, not dropped");
+    assert_eq!(w.advance().await, 3);
+    let run = w.run(&alice, run.id).await;
+    assert_eq!(run.state, "passed", "{run:?}");
+    let verdict = run.verdict.clone().unwrap();
+    assert_eq!(
+        (verdict.baseline, verdict.replica, verdict.candidate),
+        (0, 0, 1)
+    );
+
+    for (arm, request) in arm_order(0, 0).iter().zip(w.judge.requests()) {
+        let names = offered(&request.body);
+        let renamed = names.contains(&"open_line".to_owned());
+        let original = names.contains(&"zoom".to_owned());
+        assert_eq!(
+            (renamed, original),
+            (*arm == Arm::Candidate, *arm != Arm::Candidate),
+            "{arm:?}"
+        );
+    }
+    let reasons: Vec<(String, Option<String>)> =
+        w.h.db
+            .connect()
+            .await
+            .query(
+                "SELECT arm, reason FROM eval_results WHERE run_id = $1 ORDER BY arm",
+                &[&run.id],
+            )
+            .await
+            .unwrap()
+            .iter()
+            .map(|r| (r.get(0), r.get(1)))
+            .collect();
+    assert_eq!(
+        reasons,
+        [
+            (
+                "baseline".into(),
+                Some("next_action.called:open_line".into())
+            ),
+            ("candidate".into(), None),
+            (
+                "replica".into(),
+                Some("next_action.called:open_line".into())
+            ),
+        ],
+        "only the candidate's call is translated"
+    );
+
+    // The verdict holds for this grading only.
+    let found = |grading: Option<String>| {
+        let candidate = run.candidate.clone();
+        let alice = alice.clone();
+        async move {
+            threads
+                .eval_verdict(
+                    control,
+                    &alice,
+                    "acme",
+                    "core",
+                    &candidate,
+                    "judge",
+                    grading.as_deref(),
+                )
+                .await
+                .unwrap()
+                .map(|r| r.id)
+        }
+    };
+    assert_eq!(found(Some(grading)).await, Some(run.id));
+    assert_eq!(found(None).await, None);
+    let other = "sha256:".to_owned() + &"0".repeat(64);
+    assert_eq!(found(Some(other)).await, None);
+}
+
+#[tokio::test]
+async fn a_tool_set_keeps_each_threads_selection_and_names_the_cases_it_drops() {
+    let w = World::new(
+        vec![answers(), answers()],
+        (0..3).map(|_| answers()).collect(),
+    )
+    .await;
+    let alice = w.person("alice").await;
+    let first = w.thread("a question").await;
+    // A successor offered `read_file` alone.
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{first}/configuration/reload"),
+            Some(json!({"message": "read only", "tools": ["read_file"]})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    w.h.app.threads.idle_for_tests().await;
+    let id: Uuid = body["id"].as_str().unwrap().parse().unwrap();
+    let turn = w.turn(id).await;
+    let threads = &w.h.app.threads;
+    let control = &w.h.app.control;
+    threads
+        .create_eval_suite(control, &alice, "acme", "core")
+        .await
+        .unwrap();
+    w.salt_for("core", &[(first, Split::HeldOut)]).await;
+    threads
+        .add_eval_case(
+            control,
+            &alice,
+            "acme",
+            "core",
+            &case("only", id, turn, false),
+        )
+        .await
+        .unwrap();
+    let mut candidate = code_candidate();
+    candidate.tool_set.as_mut().unwrap().push(
+        serde_json::from_value(json!({
+            "name": "brand_new", "description": "A tool the code does not have yet.",
+            "parameters": {"type": "object", "properties": {}}
+        }))
+        .unwrap(),
+    );
+    let new = run_of(serde_json::to_value(&candidate).unwrap(), 1, 1_000_000);
+    let run = threads
+        .start_eval_run(control, &alice, "acme", "core", new)
+        .await
+        .unwrap();
+    assert_eq!(w.advance().await, 3);
+    assert_eq!(w.run(&alice, run.id).await.state, "failed");
+    for (arm, request) in arm_order(0, 0).iter().zip(w.judge.requests()) {
+        let expected: &[&str] = if *arm == Arm::Candidate {
+            &["read_file", "brand_new"]
+        } else {
+            &["read_file"]
+        };
+        assert_eq!(offered(&request.body), expected, "{arm:?}");
+    }
+
+    // A tool set without `zoom` drops the case expecting it, before any call.
+    let mut without = code_candidate();
+    without
+        .tool_set
+        .as_mut()
+        .unwrap()
+        .retain(|t| t.name != "zoom");
+    let new = run_of(serde_json::to_value(&without).unwrap(), 1, 1_000_000);
+    let queued = threads
+        .start_eval_run(control, &alice, "acme", "core", new)
+        .await
+        .unwrap();
+    assert_eq!((queued.dropped.held_out, queued.dropped.dev.len()), (1, 0));
+
+    // Descriptions and a whole tool set are not both.
+    let mut both = serde_json::to_value(code_candidate()).unwrap();
+    both["tools"] = json!({"zoom": "Open a line."});
+    assert!(matches!(
+        threads.start_eval_run(control, &alice, "acme", "core", run_of(both, 1, 1_000_000)).await,
+        Err(Error::Invalid(m)) if m.contains("not both")
+    ));
+}
+
+fn todo_step(i: usize) -> Reply {
+    Reply::tool(
+        format!("todo-{i}"),
+        "todo",
+        json!({"phases": [{"id": "p1", "title": "Answer", "tasks": [
+            {"id": "t1", "text": format!("step {i}"), "state": "in_progress"}
+        ]}]}),
+    )
+}
+
+#[tokio::test]
+async fn trim_passes_a_smaller_tool_set_that_holds_and_refuses_one_that_is_not_smaller() {
+    // Ten decision points of one turn: nine `todo` calls, then an answer.
+    let mut chat: Vec<Reply> = (0..9).map(todo_step).collect();
+    chat.push(answers());
+    let w = World::new(chat, (0..60).map(|_| zooms()).collect()).await;
+    let alice = w.person("alice").await;
+    let id = w.thread("a long question").await;
+    let turn = w.turn(id).await;
+    let threads = &w.h.app.threads;
+    let control = &w.h.app.control;
+    threads
+        .create_eval_suite(control, &alice, "acme", "core")
+        .await
+        .unwrap();
+    w.salt_for("core", &[(id, Split::HeldOut)]).await;
+    for step in 0..10 {
+        let mut c = case(&format!("step-{step}"), id, turn, false);
+        c.step = step;
+        threads
+            .add_eval_case(control, &alice, "acme", "core", &c)
+            .await
+            .unwrap();
+    }
+    let trim = |candidate: &Configuration| {
+        let mut new = run_of(serde_json::to_value(candidate).unwrap(), 1, 10_000_000);
+        new.mode = Mode::Trim;
+        new
+    };
+    let mut smaller = code_candidate();
+    smaller
+        .tool_set
+        .as_mut()
+        .unwrap()
+        .retain(|t| t.name != "html_render");
+    let run = threads
+        .start_eval_run(control, &alice, "acme", "core", trim(&smaller))
+        .await
+        .unwrap();
+    assert_eq!(w.advance().await, 30);
+    let run = w.run(&alice, run.id).await;
+    assert_eq!(
+        (run.state.as_str(), run.mode),
+        ("passed", Mode::Trim),
+        "{run:?}"
+    );
+    let verdict = run.verdict.unwrap();
+    assert!(
+        verdict.candidate_tool_tokens < verdict.baseline_tool_tokens,
+        "{verdict:?}"
+    );
+    assert_eq!(
+        verdict.baseline_tool_tokens,
+        run.baseline_tool_tokens as u64
+    );
+    let measured = verdict.measured_input.expect("the ledger's counts");
+    assert_eq!(measured.calls, 30);
+
+    // The code's own tools are no smaller than the baseline.
+    let run = threads
+        .start_eval_run(control, &alice, "acme", "core", trim(&code_candidate()))
+        .await
+        .unwrap();
+    assert_eq!(w.advance().await, 30);
+    let run = w.run(&alice, run.id).await;
+    assert_eq!(run.state, "failed", "{run:?}");
+    assert_eq!(run.verdict.unwrap().reason.as_deref(), Some("not_smaller"));
+}
+
+#[tokio::test]
+async fn a_verdict_a_model_change_left_stale_is_rechecked_once() {
+    let (w, id, alice) = decisive(0).await;
+    w.advance().await;
+    let passed = w.run(&alice, id).await;
+    assert_eq!(passed.state, "passed");
+    let threads = &w.h.app.threads;
+    let control = &w.h.app.control;
+    let recheck = |dry_run: bool| {
+        let alice = alice.clone();
+        async move {
+            threads
+                .recheck_evals(control, &alice, "acme", "core", dry_run)
+                .await
+                .unwrap()
+        }
+    };
+    assert!(
+        recheck(true).await.stale.is_empty(),
+        "the binding still holds"
+    );
+    // The judge's binding moves on: the verdict was reached on another.
+    w.h.db
+        .connect()
+        .await
+        .execute(
+            "UPDATE eval_runs SET binding = 'sha256:' || repeat('0', 64) WHERE id = $1",
+            &[&id],
+        )
+        .await
+        .unwrap();
+    let dry = recheck(true).await;
+    assert_eq!(dry.stale.len(), 1, "{dry:?}");
+    assert_eq!(
+        (
+            dry.stale[0].run,
+            dry.stale[0].mode,
+            dry.stale[0].model.as_str()
+        ),
+        (id, Mode::Improve, "judge")
+    );
+    assert!(dry.queued.is_empty(), "a dry run queues nothing");
+    let done = recheck(false).await;
+    assert_eq!(done.queued.len(), 1);
+    let again = &done.queued[0];
+    assert_eq!(
+        (
+            again.state.as_str(),
+            again.mode,
+            again.candidate.as_str(),
+            again.repeats
+        ),
+        (
+            "queued",
+            Mode::Improve,
+            passed.candidate.as_str(),
+            passed.repeats
+        )
+    );
+    assert!(
+        recheck(true).await.stale.is_empty(),
+        "a recheck already started on the new binding"
+    );
+    // Through the API: nothing stale is left, so nothing is queued.
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/teams/acme/evals/core/recheck",
+            Some(json!({"dry_run": false})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["queued"], json!([]));
 }
