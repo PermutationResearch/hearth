@@ -33,8 +33,8 @@ use crate::secret::constant_time_eq;
 use crate::service::{AuditFilter, Control, EmailScope, MachineResize, NewMachine};
 use crate::service::{IssuedCertificate, TunnelTicket};
 use crate::threads::{
-    Live, MachineAccess, NewAsk, NewLoop, NewRoutine, NewRun, NewTeammate, NewThread,
-    RoutineChange, StartTask, Successor, TeammateChange, Threads,
+    Live, MachineAccess, NewAsk, NewBoard, NewLoop, NewPost, NewRoutine, NewRun, NewTeammate,
+    NewThread, RoutineChange, StartTask, Successor, TeammateChange, Threads,
 };
 
 pub struct App<R: HostRpc, P: IdentityProvider> {
@@ -421,6 +421,18 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .route(
             "/api/v1/teams/{team}/machines/{machine}/loops/{id}/{verb}",
             post(move_loop::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/boards",
+            get(list_boards::<R, P>).post(create_board::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/boards/{id}",
+            get(show_board::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/boards/{id}/posts",
+            post(post_to_board::<R, P>),
         )
         .route(
             "/api/v1/teams/{team}/evals",
@@ -2540,6 +2552,61 @@ async fn show_loop<R: HostRpc, P: IdentityProvider>(
             .get_loop(&app.control, &who, &team, &machine, id)
             .await?,
     ))
+}
+
+async fn list_boards<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.threads
+            .boards(&app.control, &who, &team, &machine)
+            .await?
+    )))
+}
+
+async fn create_board<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+    Json(req): Json<NewBoard>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let board = app
+        .threads
+        .create_board(&app.control, &who, &team, &machine, req)
+        .await?;
+    Ok((StatusCode::CREATED, Json(board)))
+}
+
+async fn show_board<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine, id)): Path<(String, String, uuid::Uuid)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.threads
+            .board(&app.control, &who, &team, &machine, id)
+            .await?,
+    ))
+}
+
+/// A person's note. Returns the board with its posts.
+async fn post_to_board<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine, id)): Path<(String, String, uuid::Uuid)>,
+    Json(req): Json<NewPost>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let board = app
+        .threads
+        .post_to_board(&app.control, &who, &team, &machine, id, req)
+        .await?;
+    Ok((StatusCode::CREATED, Json(board)))
 }
 
 /// `pause`, `resume` or `stop`.

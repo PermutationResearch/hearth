@@ -51,6 +51,9 @@ pub struct Report {
     pub checkpoints: i64,
     /// Redaction records checked.
     pub redactions: i64,
+    /// Boards and their posts (migration 67).
+    pub boards: i64,
+    pub board_posts: i64,
     pub problems: Vec<String>,
 }
 
@@ -119,6 +122,8 @@ pub async fn verify(client: &impl GenericClient, anchor: Option<Anchor>) -> Resu
     let audit = verify_audit(client, anchor, &mut report).await?;
     verify_threads(client, &audit, &mut report).await?;
     verify_redactions(client, audit.redactions, &mut report).await?;
+    verify_boards(client, &mut report).await?;
+    verify_board_redactions(client, &mut report).await?;
     Ok(report)
 }
 
@@ -421,6 +426,121 @@ async fn verify_redactions(
             "journal: {audited} redactions are audited but {} are recorded",
             report.redactions
         ));
+    }
+    Ok(())
+}
+
+/// Each board's posts form one chain, in `seq` order, whose last link is the
+/// head its row records (migration 67). A post's text must hash to its
+/// latest recorded redaction's digest, or to the digest it was written with.
+async fn verify_boards(client: &impl GenericClient, report: &mut Report) -> Result<()> {
+    let mut cursor = (Uuid::nil(), 0i64);
+    let mut board: Option<Uuid> = None;
+    let mut previous = GENESIS;
+    let mut expected_seq = 1i64;
+    let mut heads: BTreeMap<Uuid, (i64, [u8; 32])> = BTreeMap::new();
+    loop {
+        let rows = client
+            .query(
+                "SELECT p.board_id, p.seq, p.board_id::text, p.seq::text,
+                        ((extract(epoch FROM p.at) * 1000000)::bigint)::text,
+                        p.author_kind, coalesce(p.author_user::text, ''),
+                        coalesce(p.author_thread::text, ''), p.kind,
+                        encode(p.text_sha256, 'hex'), coalesce(p.checks::text, ''),
+                        p.prev_hash, p.hash, p.text, p.text_sha256,
+                        (SELECT r.to_sha256 FROM board_post_redactions r
+                          WHERE r.board_id = p.board_id AND r.seq = p.seq
+                          ORDER BY r.ordinal DESC LIMIT 1)
+                   FROM board_posts p WHERE (p.board_id, p.seq) > ($1, $2)
+                  ORDER BY p.board_id, p.seq LIMIT $3",
+                &[&cursor.0, &cursor.1, &BATCH],
+            )
+            .await?;
+        if rows.is_empty() {
+            break;
+        }
+        for row in &rows {
+            let id: Uuid = row.get(0);
+            let seq: i64 = row.get(1);
+            if board != Some(id) {
+                board = Some(id);
+                previous = GENESIS;
+                expected_seq = 1;
+            }
+            let text: [u8; 32] = Sha256::digest(row.get::<_, &str>(13).as_bytes()).into();
+            if Some(text) != stored(row, 15).or(stored(row, 14)) {
+                report.problems.push(format!(
+                    "board {id}: post {seq} was changed after it was written"
+                ));
+            }
+            if seq != expected_seq {
+                report
+                    .problems
+                    .push(format!("board {id}: post {expected_seq} is missing"));
+            }
+            let fields: Vec<&str> = (2..11).map(|i| row.get::<_, &str>(i)).collect();
+            let hash = chain(&previous, &fields);
+            if stored(row, 11) != Some(previous) {
+                report.problems.push(format!(
+                    "board {id}: post {seq} does not follow post {}",
+                    seq - 1
+                ));
+            }
+            if stored(row, 12) != Some(hash) {
+                report.problems.push(format!(
+                    "board {id}: post {seq} was changed after it was written"
+                ));
+            }
+            heads.insert(id, (seq, hash));
+            previous = hash;
+            expected_seq = seq + 1;
+            report.board_posts += 1;
+            cursor = (id, seq);
+        }
+    }
+    for row in client
+        .query("SELECT id, seq, head FROM boards ORDER BY id", &[])
+        .await?
+    {
+        let id: Uuid = row.get(0);
+        let recorded = (row.get::<_, i64>(1), stored(&row, 2));
+        let computed = heads.get(&id).copied().unwrap_or((0, GENESIS));
+        if recorded != (computed.0, Some(computed.1)) {
+            report.problems.push(format!(
+                "board {id}: its recorded head does not match its posts"
+            ));
+        }
+        report.boards += 1;
+    }
+    Ok(())
+}
+
+/// Each redaction of a post's text follows the one before it; the first
+/// starts from the digest the post was written with.
+async fn verify_board_redactions(client: &impl GenericClient, report: &mut Report) -> Result<()> {
+    let mut post: Option<(Uuid, i64)> = None;
+    let mut expected = (1i32, None::<[u8; 32]>);
+    for row in client
+        .query(
+            "SELECT r.board_id, r.seq, r.ordinal, r.from_sha256, r.to_sha256, p.text_sha256
+               FROM board_post_redactions r
+               JOIN board_posts p ON p.board_id = r.board_id AND p.seq = r.seq
+              ORDER BY r.board_id, r.seq, r.ordinal",
+            &[],
+        )
+        .await?
+    {
+        let (id, seq, ordinal): (Uuid, i64, i32) = (row.get(0), row.get(1), row.get(2));
+        if post != Some((id, seq)) {
+            post = Some((id, seq));
+            expected = (1, stored(&row, 5));
+        }
+        if ordinal != expected.0 || stored(&row, 3) != expected.1 {
+            report.problems.push(format!(
+                "board {id}: post {seq} redaction {ordinal} does not follow the one before"
+            ));
+        }
+        expected = (ordinal + 1, stored(&row, 4));
     }
     Ok(())
 }

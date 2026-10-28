@@ -191,7 +191,7 @@ async fn audit_command(config: &Config, words: &[&str], mut args: Vec<String>) -
             no_more(&args)?;
             let report = hearth_control::integrity::verify(&*client, anchor).await?;
             println!(
-                "audit rows {}, head {}; threads {}, events {}; checkpoints {}",
+                "audit rows {}, head {}; threads {}, events {}; checkpoints {}; boards {}, posts {}",
                 report.audit_rows,
                 report
                     .audit_head
@@ -200,6 +200,8 @@ async fn audit_command(config: &Config, words: &[&str], mut args: Vec<String>) -
                 report.threads,
                 report.thread_events,
                 report.checkpoints,
+                report.boards,
+                report.board_posts,
             );
             for problem in &report.problems {
                 eprintln!("BROKEN: {problem}");

@@ -1,7 +1,8 @@
 # Boards and goal waves: a shared board, and goals a review agent proposes
 
 **Status:** plan, 2026-10-28. B-D1 to B-D5 approved by the owner as
-recommended (2026-10-28). Nothing built yet.
+recommended (2026-10-28). Phase 1 built 2026-10-28
+([as built](#as-built-phase-1-2026-10-28)); phases 2–4 are not.
 
 **Why.** The owner asked for a design to be built in Hearth (2026-10-28):
 - a small board that agents post to;
@@ -186,9 +187,57 @@ go in `tests/mutations/`.
 
 ## Phases
 
-1. Boards: storage, the head lock, the chain, `board_post`/`board_read`,
-   the API, and `audit verify`.
-2. Goal runs and the review thread, with person acceptance only.
+1. Boards: storage, the head lock, the chain, the API (people's notes),
+   and `audit verify`.
+2. Goal runs and the review thread, with person acceptance only, and the
+   `board_post`/`board_read` tools their threads are offered.
 3. Goal grants and automatic acceptance.
 4. Console: the board, the run page with reports side by side, and the
    accept, refuse and grant controls.
+
+## As built (phase 1, 2026-10-28)
+
+Evidence: [boards-2026-10-28](../verification/boards-2026-10-28/README.md).
+
+- **Migration 67** (`0067_boards.sql`) adds `boards`, `board_posts` and
+  `board_post_redactions`.
+  - **The lock.** `board_posts_chain()` runs before each insert, as the
+    table owner. It locks the board's row, refuses a 101st post, and sets
+    the post's number, time, text digest and links. It then moves the
+    board's `seq` and `head`, in the post's transaction. Whatever a client
+    sends for those fields is replaced. `threads::boards::post` takes the
+    same row lock first, so the API's "full" refusal and the post are one
+    decision.
+  - **The head moves only with a post.** `boards_rules()` allows `seq` and
+    `head` to change by one step only. It checks two things: the change
+    runs as the owner, and `board_posts_chain()` has named the board in a
+    transaction-local setting. The serving role, or the owner editing the
+    row directly, is refused. A board keeps its team, machine, creator,
+    workdir, budget and time. Its name changes only through a redaction,
+    and a board is never deleted.
+  - **The chain.** A link covers the text's digest, not the text, as the
+    journal's has since migration 34. A redaction may replace a post's text
+    (`redaction_permits`, text only). `board_posts_record_redaction()`
+    records the digest before and after in `board_post_redactions`.
+- **`integrity::verify`** checks every board's chain:
+  - each post's text against its latest recorded digest, or its original;
+  - each link;
+  - the board's recorded head;
+  - the redaction records' order.
+
+  `hearth-control audit verify` prints the board and post counts. Its last
+  line is unchanged, because two smoke scripts match it.
+- **Redaction:** `boards.name` and `board_posts.text` join
+  `redaction_stores` and `redaction::stores::STORES`.
+- **API:**
+  - `POST`/`GET /api/v1/teams/{team}/machines/{machine}/boards` creates
+    or lists boards. Creating needs `CreateThread`. A board needs a
+    `name` and a `token_budget`; its `workdir` defaults to `~`.
+  - `GET …/boards/{id}` returns a board with its posts, and needs
+    `ViewThread`.
+  - `POST …/boards/{id}/posts` adds a person's `note`, needs
+    `CreateThread`, and returns the board.
+  - Audited as `board.create` and `board.post`.
+- **Moved to phase 2:** the `board_post` and `board_read` tools. The plan
+  offers them only to a goal run's threads, and goal runs come in phase 2.
+  The budget columns exist, and nothing reserves from them yet.

@@ -264,6 +264,18 @@ pub const STORES: &[Store] = &[
         columns: &[json("command"), text("reason", Some(300))],
         thread: None,
     },
+    Store {
+        table: "boards",
+        key: &[("id", "uuid")],
+        columns: &[text("name", Some(100))],
+        thread: None,
+    },
+    Store {
+        table: "board_posts",
+        key: &[("board_id", "uuid"), ("seq", "bigint")],
+        columns: &[text("text", Some(2048))],
+        thread: Some("author_thread"),
+    },
 ];
 
 /// The memory stores are redacted with their thread's journal, in one
