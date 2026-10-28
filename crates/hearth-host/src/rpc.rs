@@ -85,6 +85,16 @@ pub enum Request {
         id: String,
         guid: String,
     },
+    /// The disk's checkpoint snapshots, oldest first, with the host's clock.
+    Checkpoints {
+        name: String,
+    },
+    /// Destroy checkpoint `id` if it is still the snapshot with `guid`.
+    ReleaseCheckpoint {
+        name: String,
+        id: String,
+        guid: String,
+    },
     Show {
         name: String,
     },
@@ -189,6 +199,10 @@ pub fn handle<S: Sys>(host: &Host<S>, req: Request) -> Result<Value> {
         Request::Restore { name, id, guid } => {
             Ok(serde_json::to_value(host.restore(&name, &id, &guid)?)?)
         }
+        Request::Checkpoints { name } => Ok(serde_json::to_value(host.checkpoints(&name)?)?),
+        Request::ReleaseCheckpoint { name, id, guid } => Ok(serde_json::to_value(
+            host.release_checkpoint(&name, &id, &guid)?,
+        )?),
         Request::Show { name } => view(&host.show(&name)?),
         Request::ResourcePresence { name } => Ok(json!(host.machine_resource_present(&name)?)),
         Request::List {} => {

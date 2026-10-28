@@ -89,6 +89,7 @@ mod specs;
 mod successors;
 mod teammates;
 mod telemetry;
+mod turn_checkpoints;
 
 #[cfg(feature = "synthetic-provider")]
 pub use runtime::{SyntheticProgram, SyntheticStep};
@@ -100,8 +101,8 @@ pub use native_runtime::{
 
 pub use restore::{MachineRecovery, RestoredCheckpoint};
 pub use sessions::{
-    CheckpointConsistency, FencedSession, HostCheckpoint, NativePermissionOption,
-    NativePermissionReply, NativePermissionRequest, ProviderObservation, ProviderSessions,
+    CheckpointConsistency, CheckpointTurn, FencedSession, HostCheckpoint, NativePermissionOption,
+    NativePermissionReply, NativePermissionRequest, ProviderObservation, ProviderSessions, Pruned,
     PublishedCheckpoint, RecordedNativeLaunch, SessionLease, SessionReconciliation, SessionScope,
 };
 
@@ -508,6 +509,20 @@ pub trait MachineAccess: Send + Sync {
         machine: Uuid,
         detail: Value,
     ) -> Result<()>;
+    /// Snapshot the turn's machine and publish it as the turn's checkpoint.
+    async fn checkpoint_turn(&self, turn: CheckpointTurn<'_>) -> Result<PublishedCheckpoint> {
+        let _ = turn;
+        Err(Error::Conflict(
+            "this machine access takes no checkpoints".into(),
+        ))
+    }
+    /// One retention pass over `machine`'s checkpoints, keeping the newest `keep`.
+    async fn prune_checkpoints(&self, machine: Uuid, keep: usize) -> Result<Pruned> {
+        let _ = (machine, keep);
+        Err(Error::Conflict(
+            "this machine access keeps no checkpoints".into(),
+        ))
+    }
 }
 
 /// Send every machine's SSH somewhere else (tests: a local sshd).
@@ -560,6 +575,11 @@ struct Inner {
     routine_min_interval: Duration,
     /// The language servers machine tools may start (operator config).
     tool_setup: tools::ToolSetup,
+    /// Checkpoints kept per machine; `None`: turns take none (`[checkpoints]`).
+    checkpoint_keep: Option<usize>,
+    /// The machine of each thread whose running turn published a checkpoint:
+    /// retention runs once that turn has ended.
+    checkpointed: StdMutex<HashMap<Uuid, Uuid>>,
 }
 
 tokio::task_local! {
@@ -662,6 +682,8 @@ impl Threads {
                 worktree_root: None,
                 routine_min_interval: routines::DEFAULT_MIN_INTERVAL,
                 tool_setup: tools::ToolSetup::default(),
+                checkpoint_keep: None,
+                checkpointed: StdMutex::new(HashMap::new()),
             }),
         }
     }
@@ -2243,6 +2265,21 @@ impl Threads {
     }
 
     async fn run(
+        &self,
+        id: Uuid,
+        cancelled: watch::Receiver<Option<Principal>>,
+        cancel: watch::Sender<Option<Principal>>,
+    ) {
+        self.run_turn(id, cancelled, cancel).await;
+        // After the turn's end is recorded, so retention delays no answer and
+        // never shortens a native turn.
+        let machine = self.inner.checkpointed.lock().unwrap().remove(&id);
+        if let Some(machine) = machine {
+            self.prune_checkpoints_of(machine).await;
+        }
+    }
+
+    async fn run_turn(
         &self,
         id: Uuid,
         mut cancelled: watch::Receiver<Option<Principal>>,

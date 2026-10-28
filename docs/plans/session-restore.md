@@ -85,7 +85,9 @@ local snapshot retention and replication.
 
 ## Not built
 
-- A checkpoint caller in the native runner. Nothing in production publishes
-  checkpoints yet, so restore today needs a checkpoint published some other
-  way. Fencing does not need one.
-- Freezing the guest filesystem before a snapshot, and checkpoint retention.
+- Freezing the guest filesystem before a snapshot.
+
+Turn checkpoints and their retention are built since: see
+[turn-checkpoints](turn-checkpoints.md). With `[checkpoints]` set, every
+built-in and native turn publishes one, and restore refuses one that
+retention retired.

@@ -1,0 +1,245 @@
+//! A checkpoint at the start of every built-in turn when the operator keeps
+//! them, and retention (docs/plans/turn-checkpoints.md). The host is the
+//! in-process `hearth-host` behind `FakeRpc`.
+mod common;
+
+use axum::http::StatusCode;
+use common::agent::{World, world, world_checkpointed};
+use hearth_testmodel::Reply;
+use serde_json::{Value, json};
+use std::time::Duration;
+
+const LEASE: Duration = Duration::from_secs(30);
+
+/// The machine's id and its name on the host.
+async fn dev(w: &World) -> (uuid::Uuid, String) {
+    let row =
+        w.h.db
+            .connect()
+            .await
+            .query_one(
+                "SELECT id, host_machine_name FROM machines WHERE name = 'dev'",
+                &[],
+            )
+            .await
+            .unwrap();
+    (row.get(0), row.get(1))
+}
+
+/// Every checkpoint snapshot of `dev`'s disk on the host, oldest first.
+async fn host_checkpoints(w: &World) -> Vec<String> {
+    let (_, name) = dev(w).await;
+    w.h.app
+        .control
+        .rpc()
+        .host()
+        .checkpoints(&name)
+        .unwrap()
+        .checkpoints
+        .into_iter()
+        .map(|c| c.snapshot)
+        .collect()
+}
+
+/// `(seq, payload)` of each `kind` event in the thread, in order.
+async fn journal(w: &World, id: &str, kind: &str) -> Vec<(i64, Value)> {
+    w.h.db
+        .connect()
+        .await
+        .query(
+            "SELECT seq, payload FROM thread_events WHERE thread_id = $1::text::uuid AND kind = $2 ORDER BY seq",
+            &[&id, &kind],
+        )
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| (row.get(0), row.get(1)))
+        .collect()
+}
+
+async fn say(w: &World, id: &str, text: &str) {
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{id}/messages"),
+            Some(json!({ "text": text })),
+        )
+        .await;
+    assert!(status.is_success(), "{status} {body}");
+    assert_eq!(w.settled(id).await["state"], "idle");
+}
+
+fn snapshot_of(published: &Value) -> String {
+    published["snapshot"]["snapshot"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+#[tokio::test]
+async fn a_builtin_turn_checkpoints_its_machine_before_the_first_model_call() {
+    let w = world_checkpointed(vec![Reply::text("done")], LEASE, 10).await;
+    let id = w.start("say hi", json!({})).await;
+    assert_eq!(w.settled(&id).await["state"], "idle");
+    let kinds = w.kinds(&id).await;
+    let started = kinds.iter().position(|k| k == "turn.started").unwrap();
+    assert_eq!(
+        kinds.get(started + 1).map(String::as_str),
+        Some("provider.checkpoint.published"),
+        "the checkpoint comes right after turn.started, before the model's reply: {kinds:?}"
+    );
+    let (machine, _) = dev(&w).await;
+    let turn = journal(&w, &id, "turn.started").await;
+    let published = journal(&w, &id, "provider.checkpoint.published").await;
+    assert_eq!(published.len(), 1);
+    let payload = &published[0].1;
+    assert_eq!(payload["turn"], "builtin");
+    assert_eq!(payload["turn_seq"], json!(turn[0].0));
+    assert_eq!(payload["machine"], json!(machine));
+    assert_eq!(
+        payload["journal_seq"],
+        json!(turn[0].0),
+        "the watermark is the turn's start"
+    );
+    assert_eq!(host_checkpoints(&w).await, [snapshot_of(payload)]);
+    assert!(
+        kinds.iter().any(|k| k == "turn.completed"),
+        "the turn answered: {kinds:?}"
+    );
+}
+
+#[tokio::test]
+async fn turns_take_no_checkpoint_unless_the_operator_keeps_them() {
+    let w = world(vec![Reply::text("done")], LEASE).await;
+    w.h.app.control.rpc().clear();
+    let id = w.start("say hi", json!({})).await;
+    assert_eq!(w.settled(&id).await["state"], "idle");
+    let ops = w.h.app.control.rpc().ops();
+    assert!(
+        !ops.iter().any(|op| op.contains("checkpoint")),
+        "no checkpoint was asked of the host: {ops:?}"
+    );
+    assert!(
+        !w.kinds(&id)
+            .await
+            .iter()
+            .any(|k| k.starts_with("provider.checkpoint")),
+    );
+}
+
+#[tokio::test]
+async fn a_turn_whose_checkpoint_fails_goes_on_and_says_so() {
+    let w = world_checkpointed(vec![Reply::text("done")], LEASE, 10).await;
+    w.h.app.control.rpc().host().sys().fail_next(
+        "zfs snapshot",
+        "cannot create snapshot: out of space",
+        1,
+    );
+    let id = w.start("say hi", json!({})).await;
+    assert_eq!(w.settled(&id).await["state"], "idle");
+    let failed = journal(&w, &id, "provider.checkpoint.failed").await;
+    assert_eq!(failed.len(), 1, "the missing checkpoint is journaled");
+    assert_eq!(failed[0].1["reason"], "host");
+    assert!(
+        !failed[0].1.to_string().contains("out of space"),
+        "host error text stays in the log: {}",
+        failed[0].1
+    );
+    let kinds = w.kinds(&id).await;
+    assert!(
+        kinds.iter().any(|k| k == "turn.completed") && !kinds.iter().any(|k| k == "turn.failed"),
+        "the turn went on and answered: {kinds:?}"
+    );
+    assert!(
+        journal(&w, &id, "provider.checkpoint.published")
+            .await
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn retention_keeps_the_newest_and_restore_refuses_a_retired_checkpoint() {
+    let w = world_checkpointed(
+        vec![Reply::text("one"), Reply::text("two"), Reply::text("three")],
+        LEASE,
+        2,
+    )
+    .await;
+    let id = w.start("first", json!({})).await;
+    assert_eq!(w.settled(&id).await["state"], "idle");
+    say(&w, &id, "second").await;
+    say(&w, &id, "third").await;
+    let published = journal(&w, &id, "provider.checkpoint.published").await;
+    assert_eq!(published.len(), 3);
+    let retired = journal(&w, &id, "provider.checkpoint.retired").await;
+    assert_eq!(retired.len(), 1, "only the oldest is retired");
+    assert_eq!(retired[0].1["checkpoint"], published[0].1["checkpoint"]);
+    assert_eq!(retired[0].1["keep"], 2);
+    assert_eq!(
+        host_checkpoints(&w).await,
+        [snapshot_of(&published[1].1), snapshot_of(&published[2].1)],
+        "the retired checkpoint's snapshot is gone"
+    );
+    w.h.app.control.rpc().clear();
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/teams/acme/machines/dev/restore",
+            Some(json!({ "checkpoint": published[0].1["checkpoint"] })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert!(body.to_string().contains("retired"), "{body}");
+    assert!(
+        !w.h.app.control.rpc().ops().iter().any(|op| op == "stop"),
+        "a refused restore stops nothing"
+    );
+}
+
+#[tokio::test]
+async fn a_snapshot_the_host_failed_to_release_is_released_by_the_next_pass() {
+    let w = world_checkpointed(
+        vec![Reply::text("one"), Reply::text("two"), Reply::text("three")],
+        LEASE,
+        1,
+    )
+    .await;
+    let id = w.start("first", json!({})).await;
+    assert_eq!(w.settled(&id).await["state"], "idle");
+    w.h.app.control.rpc().host().sys().fail_next(
+        "zfs destroy",
+        "cannot destroy snapshot: dataset is busy",
+        1,
+    );
+    say(&w, &id, "second").await;
+    let published = journal(&w, &id, "provider.checkpoint.published").await;
+    let retired = journal(&w, &id, "provider.checkpoint.retired").await;
+    assert_eq!(retired.len(), 1);
+    assert_eq!(retired[0].1["checkpoint"], published[0].1["checkpoint"]);
+    assert_eq!(
+        host_checkpoints(&w).await,
+        [snapshot_of(&published[0].1), snapshot_of(&published[1].1)],
+        "the busy snapshot stays, retired"
+    );
+    say(&w, &id, "third").await;
+    let published = journal(&w, &id, "provider.checkpoint.published").await;
+    let retired = journal(&w, &id, "provider.checkpoint.retired").await;
+    assert_eq!(
+        retired
+            .iter()
+            .map(|(_, p)| p["checkpoint"].clone())
+            .collect::<Vec<_>>(),
+        [
+            published[0].1["checkpoint"].clone(),
+            published[1].1["checkpoint"].clone()
+        ],
+        "each is retired once"
+    );
+    assert_eq!(
+        host_checkpoints(&w).await,
+        [snapshot_of(&published[2].1)],
+        "the next pass released the snapshot the host had kept"
+    );
+}
