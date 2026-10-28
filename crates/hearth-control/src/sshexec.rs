@@ -805,7 +805,7 @@ mod report_tests {
     #[test]
     fn a_report_gives_the_commands_own_status_and_output() {
         let Report::Ended(output) = read_report(channel(
-            b"hearth-report 1\nstatus 3\nout 5 5 0\nhello\nerr 0 0 0\n",
+            b"hearth-report 1\nstatus 3\nout 6 6 0\nhello\nerr 0 0 0\n",
         )) else {
             panic!("a whole report is read");
         };

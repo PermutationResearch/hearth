@@ -309,7 +309,10 @@ async fn without_detached_bash_a_call_runs_on_its_channel() {
     assert_eq!(w.settled(&id).await["state"], "idle");
     assert_eq!(w.call_state(&id, "a1").await, "done");
     let starts = payloads(&w, &id, "tool.started").await;
-    assert!(starts[0].get("detached").is_none(), "{starts:?}");
+    assert!(
+        starts[0].get("detached").is_none(),
+        "an attached call records no detached start: {starts:?}"
+    );
     assert!(!dir.exists(), "no call directory is made");
 }
 
@@ -336,7 +339,10 @@ async fn a_machine_with_a_running_call_is_not_stopped_for_idleness() {
     // Another instance, which holds no tunnel or session of its own.
     let other = Control::new(w.h.db.pool.clone(), FakeRpc::new());
     let swept = other.idle_sweep().await.unwrap();
-    assert!(swept.is_empty(), "{swept:?}");
+    assert!(
+        swept.is_empty(),
+        "a running call holds the machine: {swept:?}"
+    );
     assert!(
         !other.rpc().ops().iter().any(|op| *op == "stop"),
         "the host was not asked to stop it"
