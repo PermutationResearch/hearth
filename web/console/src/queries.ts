@@ -13,11 +13,13 @@ import type {
   NewTask,
   Template,
   Inbox,
+  Loop,
   Machine,
   MachineRole,
   MachineUsage,
   Me,
   Member,
+  NewLoop,
   NewRule,
   NotesListing,
   RulesListing,
@@ -77,6 +79,9 @@ export const keys = {
   papercuts: (team: string, all: boolean) => ["papercuts", team, all] as const,
   worktrees: (team: string, machine: string) => ["worktrees", team, machine] as const,
   routines: (team: string, machine: string) => ["routines", team, machine] as const,
+  /** A machine's loops; a prefix of each loop's key, so one refresh covers both. */
+  loops: (team: string, machine: string) => ["loops", team, machine] as const,
+  loop: (team: string, machine: string, id: string) => ["loops", team, machine, id] as const,
   teammates: (team: string) => ["teammates", team] as const,
   teammate: (team: string, handle: string) => ["teammate", team, handle] as const,
   /** Instance-wide; a prefix of each run's key, so one refresh covers both. */
@@ -657,6 +662,55 @@ export function useRoutine(team: string, machine: string, id: string) {
     run: useMutation({ mutationFn: () => api.post<{ thread: string }>(`${path}/run`), onSettled: settle }),
     remove: useMutation({ mutationFn: () => api.del(path), onSettled: settle }),
   };
+}
+
+const loopsPath = (team: string, machine: string) => `${machinePath(team, machine)}/loops`;
+
+/** A loop iterating, or a person's move settling, polls faster. */
+const loopBusy = (l: Loop) => l.state === "running" || l.state === "stopping";
+
+/** A machine's loops, newest first, without their iterations. */
+export function useLoops(team: string, machine: string) {
+  return useQuery({
+    queryKey: keys.loops(team, machine),
+    queryFn: () => api.get<Loop[]>(loopsPath(team, machine)),
+    refetchInterval: (q) => pollEvery(q.state.data?.some(loopBusy) ?? false),
+  });
+}
+
+/** One loop with its iterations, read while it is shown. */
+export function useLoop(team: string, machine: string, id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.loop(team, machine, id),
+    queryFn: () => api.get<Loop>(`${loopsPath(team, machine)}/${p(id)}`),
+    enabled,
+    refetchInterval: (q) => pollEvery(q.state.data ? loopBusy(q.state.data) : false),
+  });
+}
+
+export function useCreateLoop(team: string, machine: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: NewLoop) => api.post<Loop>(loopsPath(team, machine), body),
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: keys.loops(team, machine) }),
+        qc.invalidateQueries({ queryKey: keys.threads(team, machine) }),
+      ]),
+  });
+}
+
+/** Pause, resume or stop one loop. Stopping cancels its running iteration. */
+export function useLoopActions(team: string, machine: string, id: string) {
+  const qc = useQueryClient();
+  const settle = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: keys.loops(team, machine) }),
+      qc.invalidateQueries({ queryKey: keys.threads(team, machine) }),
+    ]);
+  const move = (verb: "pause" | "resume" | "stop") =>
+    useMutation({ mutationFn: () => api.post<Loop>(`${loopsPath(team, machine)}/${p(id)}/${verb}`), onSettled: settle });
+  return { pause: move("pause"), resume: move("resume"), stop: move("stop") };
 }
 
 const teammatesPath = (team: string) => `/api/v1/teams/${p(team)}/teammates`;

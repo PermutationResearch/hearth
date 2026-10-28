@@ -21,6 +21,7 @@ import {
 } from "../queries";
 import { can } from "../roles";
 import { THREAD_STATE } from "../threads";
+import { Loops } from "./MachineLoops";
 import type {
   FiringOutcome,
   Machine,
@@ -32,8 +33,8 @@ import type {
   Worktree,
 } from "../types";
 
-/** A machine's agent: its threads, a form to start one, its routines and
- * worktrees, and how many tasks it has open. */
+/** A machine's agent: its threads, a form to start one, its routines, loops
+ * and worktrees, and how many tasks it has open. */
 export function MachineThreads() {
   const { team = "", name = "" } = useParams();
   const machine = useMachine(team, name);
@@ -66,6 +67,7 @@ export function MachineThreads() {
         {threads.data && threads.data.length > 0 && <ThreadTable threads={threads.data} />}
       </section>
       {m && <Routines team={team} m={m} />}
+      {m && <Loops team={team} m={m} />}
       {m && <Worktrees team={team} m={m} />}
       {m && <Tasks team={team} m={m} />}
     </>

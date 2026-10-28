@@ -1,0 +1,13 @@
+diff --git a/web/console/src/pages/MachineLoops.tsx b/web/console/src/pages/MachineLoops.tsx
+index a0bb22e..193b16d 100644
+--- a/web/console/src/pages/MachineLoops.tsx
++++ b/web/console/src/pages/MachineLoops.tsx
+@@ -220,7 +220,7 @@ interface Fields {
+ }
+ 
+ const START: Fields = {
+-  prompt: STARTING_PROMPT,
++  prompt: "",
+   exit: "",
+   verify: "",
+   max_iterations: 10,

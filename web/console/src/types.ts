@@ -460,6 +460,74 @@ export interface RoutineFields {
   teammate?: string;
 }
 
+/** A loop (docs/plans/loops.md): `running`, `paused` and `stopping` are
+ * open; the rest are how it ended. */
+export type LoopState =
+  | "running"
+  | "paused"
+  | "stopping"
+  | "passed"
+  | "exhausted"
+  | "stalled"
+  | "stopped"
+  | "failed";
+
+/** One recorded iteration: its thread, how that thread ended, and what the
+ * exit check said afterwards. */
+export interface LoopIteration {
+  number: number;
+  thread: string;
+  /** The thread's state when the check ran. */
+  outcome: ThreadState;
+  /** The check's exit status; null when it did not finish. */
+  exit_status: number | null;
+  /** The end of the check's output, at most 2,000 characters. */
+  output: string;
+  tokens: number;
+  digest: string;
+  started_at_unix: number;
+  ended_at_unix: number;
+}
+
+export interface Loop {
+  id: string;
+  workdir: string;
+  prompt: string;
+  exit: string;
+  verify: string | null;
+  max_iterations: number;
+  token_budget: number;
+  tokens_used: number;
+  no_progress_after: number;
+  carry_exit_output: boolean;
+  mode: ThreadMode;
+  model: string | null;
+  state: LoopState;
+  /** Why it paused or ended, in words. */
+  reason: string | null;
+  created_at_unix: number;
+  ended_at_unix: number | null;
+  started_by: string | null;
+  /** Only this person resumes it: its iterations act as them. */
+  started_by_id: string;
+  /** The newest iteration's thread, recorded or not. */
+  current: { thread: string; number: number; state: ThreadState } | null;
+  /** Only when one loop is read. */
+  iterations?: LoopIteration[];
+}
+
+export interface NewLoop {
+  prompt: string;
+  exit: string;
+  verify?: string;
+  max_iterations: number;
+  token_budget: number;
+  no_progress_after?: number;
+  carry_exit_output?: boolean;
+  mode?: ThreadMode;
+  workdir?: string;
+}
+
 /** What a teammate is doing: nothing, a thread, or waiting on a person. */
 export type TeammateStatus = "idle" | "working" | "waiting";
 
