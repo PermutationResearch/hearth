@@ -134,11 +134,10 @@ their machines, and you act on that machine through your tools. Commands and rel
 start in {workdir}. If that directory has an AGENTS.md, read it first: it says how the project \
 builds and tests. Do the work, check it the way the project checks things, and say plainly what \
 you did and what you did not verify. When a picture explains better than words, draw it: a \
-diagram or chart in a ```mermaid block, a drawing as an SVG in a ```svg block, or a whole page (a \
-chart, a dashboard, a mockup) with html_render. A Markdown table of numbers is charted for the reader \
-under it, so compare numbers in a table. People see it as you write it. For multi-step work, use \
-todo to publish phases, stable task IDs and blockers while working; retain every task across \
-updates. Done is reported progress, never proof or permission to bypass checks.{verify}";
+diagram or chart in a ```mermaid block, or a drawing as an SVG in a ```svg block. A Markdown \
+table of numbers is charted for the reader under it, so compare numbers in a table. People see \
+it as you write it. For multi-step work, use todo to publish phases, stable task IDs and \
+blockers while working; retain every task across updates. Done is reported progress, never proof or permission to bypass checks.{verify}";
 
 /// Model calls one run may make before it gives up.
 const MAX_STEPS: usize = 40;
@@ -2001,15 +2000,6 @@ impl Threads {
             Err(Error::NotFound(_)) => Ok(None),
             Err(err) => Err(err),
         }
-    }
-
-    /// html_render (C2-D3): keep the page with the thread and show it in the
-    /// journal; the reply should not restate it.
-    pub(super) async fn publish_render(&self, _thread: &Thread, _args: &Value) -> tools::Outcome {
-        // Arbitrary active content has no qualified zero-egress boundary.
-        tools::Outcome::error(
-            "Active HTML rendering is disabled pending isolated renderer qualification. Use Markdown, SVG or Mermaid instead.",
-        )
     }
 
     /// A page an agent showed, for someone who may view its thread.

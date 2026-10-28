@@ -877,24 +877,9 @@ pub fn builtin() -> Vec<Spec> {
             machine: false,
             replay: Replay::Safe,
         },
-        Spec {
-            name: "html_render",
-            description: "Show the people in this thread a finished HTML page (a chart, a dashboard, a table, a diagram, a mockup) inline, above your reply; call it before writing that reply. The reader already sees the page: do not announce it, say where it is or restate it; add only what it does not say. Write one self-contained document with inline <style> and <script>; images as data: URLs. The page cannot reach the network, so it cannot load libraries from a CDN: for charts, write <script src=\"hearth:d3\"></script> before your own script and d3 v7 is there. Layout: the page sits borderless on the thread's background, as wide as the reply column (about 728px on a desktop, 360px on a phone), its left edge on your reply text. Leave html, body and the outermost element without a background, and use no outer card, border or banner title: the page is part of your reply. Use fluid widths and no horizontal padding on the outermost element; a box that needs its own background gets at least 16px of padding on every side and var(--radius) corners. Give charts fixed pixel heights; avoid 100vh and height:100% on html or body. Theme: Hearth defines CSS variables on :root that follow the reader's light or dark mode: --background, --foreground, --muted, --muted-foreground, --card, --card-foreground, --border, --input, --ring, --primary, --primary-foreground, --accent, --accent-foreground, --success, --warning, --destructive, --info, --code-background, --chart-1 to --chart-8 (series colours, used in this order), --radius, --font-sans, --font-mono. Write text in --foreground or --muted-foreground, never in a chart colour; a coloured mark beside it carries the series. Links open in a new tab. height is the frame's height in CSS pixels (80 to 2000); the frame shrinks to the page when the page is shorter.",
-            parameters: json!({
-                "type": "object",
-                "properties": {
-                    "title": {"type": "string", "minLength": 1, "maxLength": 200},
-                    "html": {"type": "string", "minLength": 1, "maxLength": 524288},
-                    "height": {"type": "integer", "minimum": 80, "maximum": 2000}
-                },
-                "required": ["title", "html", "height"],
-                "additionalProperties": false
-            }),
-            class: Class::Inside,
-            changes: false,
-            machine: false,
-            replay: Replay::Never,
-        },
+        // html_render is not offered while active HTML stays disabled
+        // (renders.rs): every call was refused, a wasted step (first trim,
+        // docs/plans/eval-tool-sets.md). Its last definition is in e1550ab.
     ];
     specs.extend(fleet::specs());
     specs.extend(spec_catalog::definitions());
@@ -914,8 +899,7 @@ pub fn definitions(specs: &[Spec]) -> Vec<ToolDefinition> {
 /// a grammar (llama.cpp with `--jinja`) refuse large bounded repetitions,
 /// and nested bounds multiply: Hearth's plan tool (12 phases of 100 tasks of
 /// 500-character texts) failed there, and with it every turn. The bounds
-/// are only hints to the model; Hearth enforces its limits in code (for
-/// example `renders::MAX_HTML_BYTES`).
+/// are only hints to the model; Hearth enforces its limits in code.
 pub fn portable_schema(schema: &Value) -> Value {
     match schema {
         Value::Object(map) => {

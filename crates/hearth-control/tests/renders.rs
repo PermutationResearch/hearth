@@ -1,6 +1,7 @@
 //! The server side of the chat console (docs/plans/console-c2-chat.md): pages
-//! agents show in a thread (C2-D3), the html_render tool and the sandboxed,
-//! historical source route that serves them; the sidebar's thread list (C2-D1);
+//! agents showed in a thread (C2-D3) with the html_render tool, no longer
+//! offered while active HTML is disabled, and the sandboxed, historical source
+//! route that serves them; the sidebar's thread list (C2-D1);
 //! and the composer's models.
 
 mod common;
@@ -74,7 +75,7 @@ async fn historical_html_remains_authorized_but_is_served_as_inert_uncached_sour
 }
 
 #[tokio::test]
-async fn active_html_is_disabled_without_persisting_a_page() {
+async fn html_render_is_not_offered_and_a_stray_call_persists_no_page() {
     let w = world(
         vec![
             Reply::tool(
@@ -82,13 +83,18 @@ async fn active_html_is_disabled_without_persisting_a_page() {
                 "html_render",
                 json!({"title":"chart","height":320,"html":PAGE}),
             ),
-            Reply::text("use a diagram").expecting("disabled"),
+            Reply::text("use a diagram").expecting("There is no tool called html_render."),
         ],
         Duration::from_secs(30),
     )
     .await;
     let t = w.start("show a page", json!({})).await;
     w.settled(&t).await;
+    let offered = w.chat.requests()[0].body["tools"].to_string();
+    assert!(
+        !offered.contains("\"html_render\""),
+        "active HTML is disabled, so the tool is not offered: {offered}"
+    );
     assert_eq!(w.results(&t).await[0]["is_error"], true);
     assert!(!w.kinds(&t).await.iter().any(|k| k == "render.shown"));
     let count: i64 =
