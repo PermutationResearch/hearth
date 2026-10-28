@@ -1,0 +1,13 @@
+diff --git a/web/console/src/pages/MachineLoops.tsx b/web/console/src/pages/MachineLoops.tsx
+index a0bb22e..a67ebbd 100644
+--- a/web/console/src/pages/MachineLoops.tsx
++++ b/web/console/src/pages/MachineLoops.tsx
+@@ -96,7 +96,7 @@ function LoopRow({ l, team, machine, steer }: { l: Loop; team: string; machine:
+             Pause
+           </button>
+         )}
+-        {steer && mine && l.state === "paused" && (
++        {steer && l.state === "paused" && (
+           <button type="button" className="secondary small" disabled={act.resume.isPending} onClick={() => act.resume.mutate()}>
+             Resume
+           </button>

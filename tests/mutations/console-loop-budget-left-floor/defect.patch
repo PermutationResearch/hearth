@@ -1,0 +1,13 @@
+diff --git a/web/console/src/loops.ts b/web/console/src/loops.ts
+index 469f87f..be80461 100644
+--- a/web/console/src/loops.ts
++++ b/web/console/src/loops.ts
+@@ -35,7 +35,7 @@ export function isOpen(state: LoopState): boolean {
+ 
+ /** Tokens the loop may still spend; never below zero. */
+ export function budgetLeft(l: Pick<Loop, "token_budget" | "tokens_used">): number {
+-  return Math.max(0, l.token_budget - l.tokens_used);
++  return l.token_budget - l.tokens_used;
+ }
+ 
+ /** What the exit check said after an iteration. */

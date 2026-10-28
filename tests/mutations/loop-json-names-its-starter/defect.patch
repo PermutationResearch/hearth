@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/loops.rs b/crates/hearth-control/src/threads/loops.rs
+index 6ddb756..9a63f87 100644
+--- a/crates/hearth-control/src/threads/loops.rs
++++ b/crates/hearth-control/src/threads/loops.rs
+@@ -934,7 +934,6 @@ impl Threads {
+             "ended_at_unix": row.get::<_, Option<i64>>(14),
+             "started_by": row.get::<_, Option<String>>(15),
+             // Only the starter resumes a loop: the console offers Resume to them.
+-            "started_by_id": row.get::<_, Uuid>(16),
+             "current": current,
+             "iterations": iterations,
+         }))

@@ -22,6 +22,16 @@ The script refuses to patch a file with uncommitted changes. While Hearth's work
 is uncommitted, replay the mutations in a committed snapshot of the working tree
 instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
+## Loops console — 2026-10-28
+
+Six proofs guard [loops phase 2](../../docs/plans/loops.md):
+`console-loop-resume-only-starter`, `console-loop-stop-asks-first`,
+`console-loop-viewer-no-controls`, `console-loop-starts-from-template`,
+`console-loop-budget-left-floor` (VM Vitest checks) and
+`loop-json-names-its-starter` (VM cargo check). All six were caught on macOS
+against `b97510e`; their VM `check` scripts have not been replayed in
+`fcnest` ([record](../../docs/verification/loops-console-2026-10-28/README.md)).
+
 ## Eval tool sets — 2026-10-27
 
 Seven proofs guard the [eval tool sets](../../docs/plans/eval-tool-sets.md):
