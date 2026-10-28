@@ -33,6 +33,14 @@ pub(super) async fn starter_access(
     Ok((!allowed).then(|| Ending::AccessLost(lost("machine execution access was revoked"))))
 }
 
+/// What recovery found for a detached call ([`Threads::reattach`]).
+enum Collected {
+    /// Its result is recorded; the run stops when there is an ending.
+    Ended(Option<Ending>),
+    /// Its result cannot be known: why, for the `uncertain` result.
+    Lost(String),
+}
+
 impl Threads {
     /// Work through the run's tool calls that are not finished, in order.
     /// Returns an ending when the run must stop (a call waits for a person,
@@ -91,52 +99,69 @@ impl Threads {
             let filtered: bool = row.get(5);
             match state.as_str() {
                 "running" => {
-                    // Its control plane stopped mid-call. One that only reads
-                    // runs again (tools::Replay); any other never does.
-                    match self.interrupted(thread, &call_id, &tool, specs).await? {
-                        tools::Interrupted::RunAgain(attempt) => {
-                            if let Some(ending) = self
-                                .run_again(
-                                    thread, &call_id, &tool, &arguments, attempt, specs, cancelled,
-                                )
-                                .await?
-                            {
-                                return Ok(Some(ending));
+                    // Its control plane stopped mid-call. A detached one is
+                    // collected from the machine; one that only reads runs
+                    // again (tools::Replay); any other never does.
+                    let lost = match self
+                        .reattach(thread, &call_id, &tool, &arguments, cancelled)
+                        .await?
+                    {
+                        Some(Collected::Ended(None)) => continue,
+                        Some(Collected::Ended(Some(ending))) => return Ok(Some(ending)),
+                        Some(Collected::Lost(why)) => Some(why),
+                        None => None,
+                    };
+                    if lost.is_none() {
+                        match self.interrupted(thread, &call_id, &tool, specs).await? {
+                            tools::Interrupted::RunAgain(attempt) => {
+                                if let Some(ending) = self
+                                    .run_again(
+                                        thread, &call_id, &tool, &arguments, attempt, specs,
+                                        cancelled,
+                                    )
+                                    .await?
+                                {
+                                    return Ok(Some(ending));
+                                }
+                                continue;
                             }
-                            continue;
-                        }
-                        tools::Interrupted::GiveUp => {
-                            let seq = self
-                                .call_result(
+                            tools::Interrupted::GiveUp => {
+                                let seq = self
+                                    .call_result(
+                                        thread,
+                                        &call_id,
+                                        &tool,
+                                        "failed",
+                                        &Outcome::error(REPLAY_LIMIT),
+                                    )
+                                    .await?;
+                                self.friction_now(
                                     thread,
-                                    &call_id,
-                                    &tool,
-                                    "failed",
-                                    &Outcome::error(REPLAY_LIMIT),
+                                    Some(seq),
+                                    &Friction {
+                                        kind: "replay_limit",
+                                        category: "environment",
+                                        summary: "a call that only reads was cut short by restarts too often to run again".into(),
+                                        detail: format!("{tool} {}", tools::cut(&arguments.to_string(), 300)),
+                                    },
                                 )
-                                .await?;
-                            self.friction_now(
-                                thread,
-                                Some(seq),
-                                &Friction {
-                                    kind: "replay_limit",
-                                    category: "environment",
-                                    summary: "a call that only reads was cut short by restarts too often to run again".into(),
-                                    detail: format!("{tool} {}", tools::cut(&arguments.to_string(), 300)),
-                                },
-                            )
-                            .await;
-                            continue;
+                                .await;
+                                continue;
+                            }
+                            tools::Interrupted::Uncertain => {}
                         }
-                        tools::Interrupted::Uncertain => {}
                     }
+                    let text = match &lost {
+                        Some(why) => format!("{UNCERTAIN} It ran detached, but {why}."),
+                        None => UNCERTAIN.to_owned(),
+                    };
                     let seq = self
                         .call_result(
                             thread,
                             &call_id,
                             &tool,
                             "uncertain",
-                            &Outcome::uncertain(UNCERTAIN),
+                            &Outcome::uncertain(text),
                         )
                         .await?;
                     self.friction_now(
@@ -430,17 +455,16 @@ impl Threads {
                 &[&thread.id, &call_id],
             )
             .await?;
-            let event = insert_event(
-                &tx,
-                thread.id,
-                &Principal::System,
-                "tool.started",
-                json!({
-                    "call_id": call_id, "tool": tool, "arguments": arguments,
-                    "replay": spec.replay_on_restart().as_str(),
-                }),
-            )
-            .await?;
+            let mut started = json!({
+                "call_id": call_id, "tool": tool, "arguments": arguments,
+                "replay": spec.replay_on_restart().as_str(),
+            });
+            // Recovery collects such a call from the machine (`reattach`).
+            if self.detaches(tool, pinned) {
+                started["detached"] = json!(true);
+            }
+            let event =
+                insert_event(&tx, thread.id, &Principal::System, "tool.started", started).await?;
             tx.commit().await?;
             self.publish(thread.id, Live::Event(event));
             pinned
@@ -610,7 +634,17 @@ impl Threads {
                 Err(err) => Outcome::uncertain(format!("fleet execution binding refused: {err}")),
                 Ok(None) => match self.reach(thread, call_id, cancelled).await? {
                     Reach::Ready(mut session) => {
-                        let mut outcome = if pinned {
+                        let mut outcome = if self.detaches(tool, pinned) {
+                            tools::run_detached_bash(
+                                &session.key,
+                                &session.target,
+                                &thread.workdir,
+                                arguments,
+                                &crate::sshexec::call_key(thread.id, call_id),
+                                &mut session.flag,
+                            )
+                            .await
+                        } else if pinned {
                             tools::run_pinned_bash(
                                 &session.key,
                                 &session.target,
@@ -653,7 +687,20 @@ impl Threads {
         } else {
             self.run_local(thread, tool, arguments, cancelled).await
         };
-        let mut outcome = outcome;
+        self.finish_call(thread, call_id, tool, outcome, cancelled)
+            .await
+    }
+
+    /// Record a call's result, with its friction, and say whether the run
+    /// stops there.
+    async fn finish_call(
+        &self,
+        thread: &Thread,
+        call_id: &str,
+        tool: &str,
+        mut outcome: Outcome,
+        cancelled: &mut watch::Receiver<Option<Principal>>,
+    ) -> Result<Option<Ending>> {
         if cancelled.borrow().is_some() {
             outcome.cancelled = true;
         }
@@ -682,6 +729,103 @@ impl Threads {
             return Ok(Some(Ending::Cancelled(cancelled.borrow().clone())));
         }
         Ok(None)
+    }
+
+    /// Whether a call of `tool` runs detached from its channel
+    /// (docs/plans/detached-tool-calls.md): a `bash` call that may change
+    /// the machine, when the operator turned it on. Fleet workers never
+    /// launch one, whatever their `tool.started` says.
+    fn detaches(&self, tool: &str, pinned: bool) -> bool {
+        tool == "bash" && !pinned && self.inner.tool_setup.detached_bash
+    }
+
+    /// Collect a detached call its control plane stopped in the middle of.
+    /// `None` when the call was not started detached (or runs elsewhere, on
+    /// a fleet worker); recovery then treats it as before.
+    async fn reattach(
+        &self,
+        thread: &Thread,
+        call_id: &str,
+        tool: &str,
+        arguments: &Value,
+        cancelled: &mut watch::Receiver<Option<Principal>>,
+    ) -> Result<Option<Collected>> {
+        if tool != "bash" {
+            return Ok(None);
+        }
+        // What is left of its own timeout, counted from when it started.
+        let remaining: Option<f64> = self
+            .inner
+            .pool
+            .get()
+            .await?
+            .query_opt(
+                "SELECT greatest(0, extract(epoch FROM c.started_at + make_interval(secs => $3)
+                                                       - clock_timestamp()))::float8
+                   FROM thread_tool_calls c
+                  WHERE c.thread_id = $1 AND c.call_id = $2
+                    AND EXISTS (SELECT 1 FROM thread_events e
+                                 WHERE e.thread_id = $1 AND e.kind = 'tool.started'
+                                   AND e.payload->>'call_id' = $2 AND e.payload->>'detached' = 'true')",
+                &[&thread.id, &call_id, &(tools::bash_timeout(arguments) as f64)],
+            )
+            .await?
+            .map(|row| row.get::<_, Option<f64>>(0).unwrap_or(0.0));
+        let Some(remaining) = remaining else {
+            return Ok(None);
+        };
+        if !matches!(self.fleet_command(thread.id).await, Ok(None)) {
+            return Ok(None);
+        }
+        let found = match self.reach(thread, call_id, cancelled).await? {
+            Reach::Ready(mut session) => {
+                let mut found = tools::reattach_bash(
+                    &session.key,
+                    &session.target,
+                    &thread.workdir,
+                    arguments,
+                    &crate::sshexec::call_key(thread.id, call_id),
+                    Duration::from_secs_f64(remaining),
+                    &mut session.flag,
+                )
+                .await;
+                if session.ticket.require_activity().await.is_err()
+                    && let tools::Reattached::Ended(outcome) = &mut found
+                {
+                    outcome.reconciliation_required = true;
+                    outcome.is_error = true;
+                }
+                session.close().await;
+                found
+            }
+            Reach::Unreachable(outcome) => tools::Reattached::Lost(format!(
+                "the machine could not be reached to collect its result ({})",
+                tools::cut(&outcome.text, 300)
+            )),
+            Reach::AccessLost(why) => {
+                self.call_result(thread, call_id, tool, "failed", &Outcome::error(&why))
+                    .await?;
+                return Ok(Some(Collected::Ended(Some(Ending::AccessLost(why)))));
+            }
+        };
+        let (kind, reason) = match &found {
+            tools::Reattached::Ended(_) => ("ended", None),
+            tools::Reattached::Lost(why) => ("lost", Some(why.as_str())),
+        };
+        self.append(
+            thread.id,
+            &Principal::System,
+            "tool.reattached",
+            json!({"call_id": call_id, "tool": tool, "found": kind, "reason": reason}),
+        )
+        .await?;
+        Ok(Some(match found {
+            tools::Reattached::Ended(outcome) => Collected::Ended(
+                self.finish_call(thread, call_id, tool, outcome, cancelled)
+                    .await?,
+            ),
+            tools::Reattached::Lost(why) => Collected::Lost(why),
+        }))
     }
 
     /// Wake the machine (as the starter) and sign the agent key for this

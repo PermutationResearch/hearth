@@ -2234,9 +2234,10 @@ impl<R: HostRpc> Control<R> {
         Ok(ticket)
     }
 
-    /// Stop running machines that nobody is using: no open tunnel, and both
-    /// their last tunnel activity and their last state change older than
-    /// their `idle_stop_minutes`. Returns the machines stopped.
+    /// Stop running machines that nobody is using: no open tunnel, no tool
+    /// call running on a running thread, and both their last tunnel activity
+    /// and their last state change older than their `idle_stop_minutes`.
+    /// Returns the machines stopped.
     pub async fn idle_sweep(&self) -> Result<Vec<Uuid>> {
         let mut client = self.pool.get().await?;
         let idle = |extra: &str| {
@@ -2249,6 +2250,12 @@ impl<R: HostRpc> Control<R> {
                                     WHERE l.machine_id = machines.id AND l.expires_at > clock_timestamp())
                    AND NOT EXISTS (SELECT 1 FROM provider_runtime_sessions s
                                     WHERE s.machine_id = machines.id AND s.state IN ('active','cleanup_uncertain'))
+                   -- A call still running on a running thread: its command
+                   -- may outlive its control plane (detached-tool-calls.md).
+                   AND NOT EXISTS (SELECT 1 FROM threads t
+                                     JOIN thread_tool_calls c ON c.thread_id = t.id
+                                    WHERE t.machine_id = machines.id AND t.state = 'running'
+                                      AND c.state = 'running')
                    {extra}"
             )
         };

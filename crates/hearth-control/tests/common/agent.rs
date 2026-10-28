@@ -140,6 +140,24 @@ pub async fn world_checkpointed(chat: Vec<Reply>, lease: Duration, keep: usize) 
     .await
 }
 
+/// [`world`] whose `bash` calls that change the machine run detached
+/// (`[tools] detached_bash`).
+pub async fn world_detached(chat: Vec<Reply>, lease: Duration) -> World {
+    build(
+        chat,
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            detached: true,
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
 /// [`world`] whose code tools are configured with the scripted servers:
 /// `fixtures/fake_lsp.py` for `.txt` files and `fixtures/fake_dap.py` as the
 /// debug adapter. Both live outside the working directory, under
@@ -222,6 +240,7 @@ fn real_model(name: &str, base_url: &str, model: &str) -> ModelConfig {
 struct Tuning {
     window: Option<u64>,
     checkpoints: Option<usize>,
+    detached: bool,
 }
 
 /// Where [`world_tooled`] puts the scripted servers, under the sshd's
@@ -240,6 +259,7 @@ async fn build(
     let Tuning {
         window,
         checkpoints,
+        detached,
     } = tuning;
     let chat = ScriptedModel::start(chat).await.unwrap();
     let compressor = ScriptedModel::start(small).await.unwrap();
@@ -263,6 +283,7 @@ async fn build(
             let sshd = TestSshd::start(&keys.join("user_ca.pub"));
             let key = AgentKey::ensure(&sshd.dir.0.join("agent_ed25519")).unwrap();
             let mut threads = service(pool, &configs, lease, &key, &sshd, &deploys);
+            let mut setup = None;
             if tooled {
                 let fixtures = sshd.dir.0.join(FIXTURES);
                 std::fs::create_dir_all(&fixtures).unwrap();
@@ -276,7 +297,7 @@ async fn build(
                     include_str!("../fixtures/fake_dap.py"),
                 )
                 .unwrap();
-                threads = threads.with_tool_setup(ToolSetup {
+                setup = Some(ToolSetup {
                     lsp: BTreeMap::from([(
                         "txt".to_owned(),
                         format!("python3 {}/fake_lsp.py", fixtures.display()),
@@ -284,6 +305,12 @@ async fn build(
                     debug_adapter: Some(format!("python3 {}/fake_dap.py", fixtures.display())),
                     ..ToolSetup::default()
                 });
+            }
+            if detached {
+                setup.get_or_insert_with(ToolSetup::default).detached_bash = true;
+            }
+            if let Some(setup) = setup {
+                threads = threads.with_tool_setup(setup);
             }
             if let Some(keep) = checkpoints {
                 threads = threads.with_checkpoints(keep).unwrap();

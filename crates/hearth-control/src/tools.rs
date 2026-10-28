@@ -22,7 +22,8 @@ use tokio::sync::watch;
 
 use crate::approval_rules::{self, Decision as RuleDecision, Rule};
 use crate::sshexec::{
-    Output, SshTarget, group_script, marked_group_script, pinned_group_script, quote,
+    Output, Report, SshTarget, call_marker, detached_script, group_script, marked_group_script,
+    pinned_group_script, quote, read_report, reattach_script,
 };
 
 mod dap;
@@ -113,6 +114,10 @@ pub struct ToolSetup {
     /// Operator-owned integration factory command on the machine. `None`
     /// disables `integration_run`; the agent never chooses this command.
     pub integration_factory: Option<String>,
+    /// Run `bash` calls that change the machine detached from their SSH
+    /// channel, so one cut short by a control-plane restart is collected
+    /// rather than left uncertain (docs/plans/detached-tool-calls.md).
+    pub detached_bash: bool,
 }
 
 impl Default for ToolSetup {
@@ -138,6 +143,7 @@ impl Default for ToolSetup {
             // `-q`: gdb (15) reports its own banner as the program's output.
             debug_adapter: Some("gdb -q -i=dap".to_owned()),
             integration_factory: None,
+            detached_bash: false,
         }
     }
 }
@@ -1040,7 +1046,7 @@ pub async fn run_machine_tool_with(
     cancel: &mut watch::Receiver<bool>,
 ) -> Outcome {
     match name {
-        "bash" => bash(key, target, workdir, args, false, cancel).await,
+        "bash" => bash(key, target, workdir, args, Launch::Attached, cancel).await,
         "read_file" => read_file(key, target, workdir, args, cancel).await,
         "write_file" => write_file(key, target, workdir, args, cancel).await,
         "edit_file" => edit_file(key, target, workdir, args, cancel).await,
@@ -1063,7 +1069,118 @@ pub async fn run_pinned_bash(
     args: &Value,
     cancel: &mut watch::Receiver<bool>,
 ) -> Outcome {
-    bash(key, target, workdir, args, true, cancel).await
+    bash(key, target, workdir, args, Launch::Pinned, cancel).await
+}
+
+/// Run a `bash` call detached from its channel, in the call directory
+/// `call_key` ([`crate::sshexec::call_key`]). Its result is the command's
+/// own, read from the report the machine keeps.
+pub async fn run_detached_bash(
+    key: &dyn MachineCommand,
+    target: &SshTarget,
+    workdir: &str,
+    args: &Value,
+    call_key: &str,
+    cancel: &mut watch::Receiver<bool>,
+) -> Outcome {
+    bash(
+        key,
+        target,
+        workdir,
+        args,
+        Launch::Detached(call_key),
+        cancel,
+    )
+    .await
+}
+
+/// How long collecting a detached call may take once its deadline passed,
+/// so a call that finished while no control plane ran is still read.
+const COLLECT_GRACE: Duration = Duration::from_secs(5);
+
+/// What reattaching to a detached `bash` call found.
+#[derive(Debug)]
+pub enum Reattached {
+    /// It ended (or was timed out or cancelled now): its result.
+    Ended(Outcome),
+    /// Its result cannot be known: why.
+    Lost(String),
+}
+
+/// Collect the detached `bash` call `call_key`, waiting for it while it
+/// still runs, for at most `remaining` of its own timeout.
+pub async fn reattach_bash(
+    key: &dyn MachineCommand,
+    target: &SshTarget,
+    workdir: &str,
+    args: &Value,
+    call_key: &str,
+    remaining: Duration,
+    cancel: &mut watch::Receiver<bool>,
+) -> Reattached {
+    let Ok(command) = text_arg(args, "command") else {
+        return Reattached::Lost("the call has no command".into());
+    };
+    let timeout = bash_timeout(args);
+    let output = match key
+        .run(
+            target,
+            &reattach_script(call_key),
+            None,
+            remaining.max(COLLECT_GRACE),
+            cancel,
+        )
+        .await
+    {
+        Ok(output) => output,
+        Err(e) => {
+            return Reattached::Lost(format!(
+                "could not reach the machine to collect the result: {}",
+                cut(&e.to_string(), 300)
+            ));
+        }
+    };
+    let output = match read_report(output) {
+        Report::Absent => {
+            return Reattached::Lost("the machine has no record of the command".into());
+        }
+        Report::Channel(output) if output.ssh_failed() => {
+            return Reattached::Lost(format!(
+                "could not reach the machine to collect the result: {}",
+                cut(String::from_utf8_lossy(&output.stderr).trim(), 300)
+            ));
+        }
+        Report::Channel(output) if !output.timed_out && !output.cancelled => {
+            return Reattached::Lost("its result could not be read from the machine".into());
+        }
+        Report::Ended(output)
+            if output.status.is_none() && !output.timed_out && !output.cancelled =>
+        {
+            return Reattached::Lost("it was stopped before it recorded an exit status".into());
+        }
+        Report::Ended(output) | Report::Channel(output) => output,
+    };
+    let marker = call_marker(call_key);
+    Reattached::Ended(bash_outcome(key, target, workdir, command, timeout, &marker, output).await)
+}
+
+/// How a `bash` call is started.
+#[derive(Clone, Copy)]
+enum Launch<'a> {
+    /// On its channel, as the session runs it.
+    Attached,
+    /// On its channel, with only the system's programs ([`reads_unasked`]).
+    Pinned,
+    /// Detached, in the call directory named by its key.
+    Detached(&'a str),
+}
+
+/// A `bash` call's timeout in seconds, as its arguments give it.
+pub fn bash_timeout(args: &Value) -> u64 {
+    args.get("timeout_secs")
+        .and_then(Value::as_u64)
+        .unwrap_or(DEFAULT_TIMEOUT_SECS)
+        .clamp(1, MAX_TIMEOUT_SECS)
 }
 
 fn text_arg<'a>(args: &'a Value, name: &str) -> Result<&'a str, Outcome> {
@@ -1077,43 +1194,60 @@ async fn bash(
     target: &SshTarget,
     workdir: &str,
     args: &Value,
-    pinned: bool,
+    launch: Launch<'_>,
     cancel: &mut watch::Receiver<bool>,
 ) -> Outcome {
     let command = match text_arg(args, "command") {
         Ok(c) => c,
         Err(e) => return e,
     };
-    let timeout = args
-        .get("timeout_secs")
-        .and_then(Value::as_u64)
-        .unwrap_or(DEFAULT_TIMEOUT_SECS)
-        .clamp(1, MAX_TIMEOUT_SECS);
-    let marker = format!("hearth-bash-{}", uuid::Uuid::new_v4().simple());
+    let timeout = bash_timeout(args);
+    let marker = match launch {
+        Launch::Detached(call_key) => call_marker(call_key),
+        Launch::Attached | Launch::Pinned => {
+            format!("hearth-bash-{}", uuid::Uuid::new_v4().simple())
+        }
+    };
+    let script = match launch {
+        Launch::Attached => marked_group_script(workdir, command, &marker),
+        Launch::Pinned => pinned_group_script(workdir, command, &marker),
+        Launch::Detached(call_key) => detached_script(workdir, command, call_key),
+    };
     let output = match key
-        .run(
-            target,
-            &if pinned {
-                pinned_group_script(workdir, command, &marker)
-            } else {
-                marked_group_script(workdir, command, &marker)
-            },
-            None,
-            Duration::from_secs(timeout),
-            cancel,
-        )
+        .run(target, &script, None, Duration::from_secs(timeout), cancel)
         .await
     {
         Ok(o) => o,
         Err(e) => return runner_failed(&e.to_string()),
     };
+    let output = match launch {
+        Launch::Detached(_) => match read_report(output) {
+            Report::Ended(output) | Report::Channel(output) => output,
+            // The launch made the directory, so this is never seen.
+            Report::Absent => Output::default(),
+        },
+        Launch::Attached | Launch::Pinned => output,
+    };
+    bash_outcome(key, target, workdir, command, timeout, &marker, output).await
+}
+
+/// A `bash` call's result from what its command did.
+async fn bash_outcome(
+    key: &dyn MachineCommand,
+    target: &SshTarget,
+    workdir: &str,
+    command: &str,
+    timeout: u64,
+    marker: &str,
+    output: Output,
+) -> Outcome {
     let uncertain = output.completion_uncertain();
     // What it wrote, for the journal and the drift check. A cancel ends the
     // call at once, so its files are not listed.
     let (changes, changes_unlisted) = if output.cancelled {
         (Vec::new(), Some("the command was cancelled".to_owned()))
     } else {
-        command_changes(key, target, workdir, &marker).await
+        command_changes(key, target, workdir, marker).await
     };
     let mut outcome = Outcome {
         text: describe(&output, timeout),

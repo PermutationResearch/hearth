@@ -1,8 +1,9 @@
 # `bash` calls that outlive their control plane
 
-Status: approved, not built. Drafted 2026-10-28 from
-`slice-2/control-plane` `d45572c`. The owner approved D1 to D3 as written on
-2026-10-28.
+Status: approved, and built on `feat/detached-bash` (from
+`slice-2/control-plane` `5bad4df`). Drafted 2026-10-28 from `d45572c`. The
+owner approved D1 to D3 as written on 2026-10-28. Building it changed three
+details, marked *Changed in building* below.
 
 Prompted by Infinity (hydro-project/infinity), which suspends an agent while
 a tool runs and takes the result back as an input. Hearth already does that
@@ -55,9 +56,16 @@ journal.
 | --- | --- | --- |
 | `lock` | wrapper, `flock` held for its lifetime | the group leader is alive |
 | `pgid` | wrapper, after taking the lock (tmp + `mv`) | the group to signal for a cancel or timeout |
-| `started` | launcher, before the command | marker for the file records (`command_changes`), as `marked_group_script` does in `$TMPDIR` today, with the same 20 ms delay |
-| `out`, `err` | the command | its stdout and stderr |
+| `out`, `err` | the command | its stdout and stderr, removed once the report is written |
 | `status` | wrapper, after the command exits (tmp + `mv`) | exit status. Absent with a free lock means the group was killed |
+| `report` | the first script to see the lock free (tmp + `mv`) | what the channel prints: the status, and both ends of `out` and `err` |
+
+The file-record marker stays where `marked_group_script` puts it, in
+`${TMPDIR:-/tmp}`, named `hearth-bash-<key>` so a reattaching control plane
+lists the same files. The launcher creates it before the command, with the
+same 20 ms delay. *Changed in building:* the plan had a `started` file in
+the call directory; keeping the marker where `command_changes` already
+looks left that function unchanged.
 
 The command runs with fd 9 closed (`9>&-`). Its descendants therefore never
 hold the lock, and one that daemonizes cannot make the call look alive. This
@@ -70,22 +78,26 @@ phases:
 
 1. **Launch.** `mkdir` the call directory. If it already exists, skip to
    phase 2: someone launched this call before, and `mkdir` is the
-   once-only guard. Otherwise write `started` and start the wrapper with
+   once-only guard. Otherwise create the marker and start the wrapper with
    `setsid`, stdin `/dev/null`, in the background. Wait for `pgid`, then
    print `hearth-pgid=<n>` on stderr, as `group_script` does now, so
    cancel and timeout work unchanged.
 2. **Wait.** `flock -s lock true`. This blocks until the wrapper exits, with
    no polling.
-3. **Report.** Print the status, the byte sizes of `out` and `err`, and
-   their head and tail (enough bytes for the existing 30,000-character
-   cap, read with `head -c` and `tail -c`, so a large output never crosses
-   the wire in full). Then read one line from stdin.
+3. **Report.** Unless `report` exists, write it: the status, the byte sizes
+   of `out` and `err`, and at most 64 KiB from each end of each (read with
+   `head -c` and `tail -c`, so a large output never crosses the wire in
+   full; the 30,000-character cap applies after). Then remove `out` and
+   `err`, and print the report.
 
-The control plane journals `tool.result` as now, then writes `ack` on the
-channel. The script removes the directory and exits. The directory is
-removed only after the result is journaled. If the channel drops before the
-ack, the directory stays. Recovery never visits a finished call, so a stale
-directory is swept later (below).
+*Changed in building:* the plan had the script wait for an `ack` on stdin
+before removing the directory. `sshexec::run` writes stdin and closes it
+before the command runs, so an ack would have needed a second channel or a
+new interactive runner. The report file gives the same guarantee: what the
+channel printed stays on the machine until it is swept, so a control plane
+that stopped before journaling the result reads the same report on
+takeover. Recovery never visits a finished call, so a stale directory is
+swept later (below).
 
 The normal path therefore stays one SSH channel per call and adds no query.
 
@@ -109,13 +121,23 @@ phases 2 and 3 against the call directory:
 | --- | --- |
 | `status` present | the real result: `done` or `failed`, with file records |
 | lock held | wait with the remaining deadline, then as above (or as a timeout) |
+| `report` present | the result it holds |
 | directory present, no `status`, lock free | `uncertain`, as today: the group was killed, or the machine stopped |
-| no directory, call started less than 7 days ago | never launched (the old process stopped before phase 1). Launch it now: `mkdir` still stops a late launch from the old process |
-| no directory, older | `uncertain` (it may have been swept) |
-| machine unreachable | `uncertain`, as today, with reason "could not reach the machine to collect the result" |
+| no directory | `uncertain`: it was swept, or the old process stopped before phase 1 |
+| machine unreachable | `uncertain`, as today, with reason "the machine could not be reached to collect its result" |
 
-Each reattachment journals `tool.reattached {call_id, found}` before the
-result, so the trail says how the result was obtained. Uncertain outcomes
+*Changed in building:* the plan launched a call with no directory when it
+had started less than 7 days ago. A sweep or a manual cleanup could then
+run a command twice, so a missing directory is always `uncertain`. The
+window it gave up (a crash between journaling `tool.started` and the
+`mkdir`) is a few milliseconds wide.
+
+Recovery reattaches only to a call whose `tool.started` recorded
+`"detached": true`, so turning `detached_bash` off or on never changes how
+an earlier call is recovered. A fleet worker's call is never reattached.
+
+Each reattachment journals `tool.reattached {call_id, tool, found,
+reason}` (`found` is `ended` or `lost`) before the result, so the trail says how the result was obtained. Uncertain outcomes
 keep the existing friction capture.
 
 ## Idle stop
@@ -131,9 +153,9 @@ until a control plane reattaches.
 ## Sweeping stale directories
 
 Phase 1 also removes call directories that have a free lock and are older
-than 7 days. These are left behind by a dropped ack or an `uncertain`
-call. A directory whose lock is held is never removed. The 7-day bound is
-the same one takeover uses to tell "never launched" from "swept".
+than 7 days (by the directory's own time, which the report last
+changed). These are the reports of finished calls and the files of
+`uncertain` ones. A directory whose lock is held is never removed.
 
 ## Decisions (approved 2026-10-28)
 
@@ -145,11 +167,11 @@ until it is acknowledged or swept. A command that writes gigabytes fills
 the guest disk where today it fills only a pipe.
 
 **D2. `flock` from util-linux in the guest.** It makes waiting free of
-polling and gives a precise "leader alive" test. Step 1 checks that
-`flock` is on `PINNED_PATH` in the guest image. If it is not, the fallback
-is `kill -0 -<pgid>` in a backoff loop (from 10 ms up to 500 ms). That
-gives up to 500 ms of extra latency on long calls and a pgid-reuse window
-after a reboot.
+polling and gives a precise "leader alive" test. Checked:
+`images/nixos/guest.nix` lists `pkgs.util-linux` in
+`environment.systemPackages`, so `flock` is on `PINNED_PATH`. The launcher
+does poll once, for at most 5 s in 10 ms steps, until the wrapper reports
+its group.
 
 **D3. Opt-in first.** `[tools] detached_bash = true` in `control.toml`, off
 by default for one release, as `[checkpoints]` was. Off, the bash path
@@ -159,12 +181,12 @@ run with a deploy during a turn.
 ## Steps
 
 1. Check that the guest image has `flock` (D2). Write `detached_script` and
-   `reattach_script` next to `group_script` in `sshexec.rs`, with an expect
-   test of the rendered scripts. Add a property test that `<key>` is a
-   fixed-length hex string for any `call_id`.
-2. `tools::bash` takes the detached path when configured and not pinned.
-   Parse the report, then ack. Move `command_changes` onto the `started`
-   marker.
+   `reattach_script` next to `group_script` in `sshexec.rs`, with tests
+   that run them under `sh` (Linux) and of the report parser. Add a
+   property test that `<key>` is a fixed-length hex string for any
+   `call_id`.
+2. `tools::bash` takes the detached path when configured and not pinned,
+   and reads the report.
 3. Reattachment in `resolve_calls`, with `tool.reattached`.
 4. The idle-sweep guard and the stale-directory sweep.
 5. Query budgets in `otel_traces`: the normal path is unchanged, and a
@@ -184,8 +206,8 @@ same database once the lease has expired.
 | `detached-bash-survives-a-restart` | a call whose control plane stopped mid-command reports the command's real output, not `uncertain` |
 | `detached-launch-runs-once` | two launches of one call run the command once (the `mkdir` guard) |
 | `killed-detached-call-is-uncertain` | a group killed without `status` is `uncertain`, never `done` |
-| `call-dir-outlives-the-journal` | the directory is not removed before `tool.result` is journaled |
-| `old-missing-dir-is-not-relaunched` | a missing directory for a call older than the sweep age is `uncertain`, not launched |
+| `report-outlives-the-channel` | the report stays on the machine after the channel printed it |
+| `missing-dir-is-uncertain` | a call whose directory is gone is `uncertain`, not launched again |
 | `idle-sweep-spares-a-running-call` | a machine with a running call on a running thread is not stopped after its activity lease lapses |
 | `descendants-do-not-hold-the-lock` | a command that backgrounds a long-lived child still reports when its leader exits |
 | `detached-bash-is-opt-in` | without `detached_bash`, a call sends today's script |
