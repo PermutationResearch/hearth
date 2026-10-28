@@ -6,10 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { routes } from "../src/routes";
 import { BUNDLED_PROFILES } from "../src/harness/profile";
 import type { UsageSnapshot } from "../src/telemetry";
+import { STARTING_PROMPT } from "../src/loops";
 import type {
   AuditRow,
   HearthNotification,
   Inbox,
+  Loop,
   Machine,
   Teammate,
   TeammateDetail,
@@ -1017,6 +1019,7 @@ function machinePage(role: MachineRole, routines: Routine[], more: Record<string
     "GET /api/v1/teams/acme/machines/dev/tasks": () => ({ body: [] }),
     "GET /api/v1/teams/acme/machines/dev/worktrees": () => ({ body: [] }),
     "GET /api/v1/teams/acme/machines/dev/routines": () => ({ body: routines }),
+    "GET /api/v1/teams/acme/machines/dev/loops": () => ({ body: [] }),
     ...more,
   });
   show("/machines/acme/dev/threads");
@@ -1166,6 +1169,152 @@ describe("routines", () => {
     const link = await screen.findByRole("link", { name: "nightly" });
     expect(link.getAttribute("href")).toBe("/machines/acme/dev/threads#routines");
     expect(link.closest("p")?.textContent).toBe("Started by the routine nightly.");
+  });
+});
+
+const loop = (over: Partial<Loop> = {}): Loop => ({
+  id: "l1",
+  workdir: "~/app",
+  prompt: "Work from PLAN.md.\nOne item each time.",
+  exit: "cargo test",
+  verify: null,
+  max_iterations: 10,
+  token_budget: 100_000,
+  tokens_used: 42_000,
+  no_progress_after: 3,
+  carry_exit_output: true,
+  mode: "auto",
+  model: null,
+  state: "running",
+  reason: null,
+  created_at_unix: Math.floor(Date.now() / 1000) - 3600,
+  ended_at_unix: null,
+  started_by: "Alice",
+  started_by_id: "u1",
+  current: { thread: "t3", number: 3, state: "running" },
+  ...over,
+});
+
+async function loopsCard() {
+  return (await screen.findByRole("heading", { name: "Loops" })).closest("section") as HTMLElement;
+}
+
+describe("loops", () => {
+  it("shows each loop's check, tokens and budget left, and its iterations with what the check said", async () => {
+    const ended = Math.floor(Date.now() / 1000) - 120;
+    machinePage("editor", [], {
+      "GET /api/v1/teams/acme/machines/dev/loops": () => ({
+        body: [loop(), loop({ id: "l2", state: "passed", reason: "the exit check passed", current: null })],
+      }),
+      "GET /api/v1/teams/acme/machines/dev/loops/l1": () => ({
+        body: loop({
+          iterations: [
+            { number: 1, thread: "t1", outcome: "idle", exit_status: 1, output: "2 tests failed", tokens: 20_000, digest: "a", started_at_unix: ended - 60, ended_at_unix: ended },
+            { number: 2, thread: "t2", outcome: "failed", exit_status: null, output: "", tokens: 22_000, digest: "b", started_at_unix: ended - 30, ended_at_unix: ended },
+          ],
+        }),
+      }),
+    });
+    const card = await loopsCard();
+    const [first, second] = await within(card).findAllByRole("listitem");
+    expect(within(first).getByText("Running")).toBeTruthy();
+    expect(within(first).getByText("Work from PLAN.md."), "the prompt's first line").toBeTruthy();
+    expect(within(first).getByText("cargo test")).toBeTruthy();
+    expect(within(first).getByText(/3 of 10 iterations · 42,000 of 100,000 tokens, 58,000 left · started by Alice/)).toBeTruthy();
+    expect(within(first).getByRole("link", { name: "its thread" }).getAttribute("href")).toBe("/threads/t3");
+    expect(within(second).getByText("Passed")).toBeTruthy();
+    expect(within(second).getByText("Why: the exit check passed")).toBeTruthy();
+    expect(within(second).queryByRole("link", { name: "its thread" }), "an ended loop has no current iteration").toBeNull();
+
+    await userEvent.click(within(first).getByRole("button", { name: "Iterations" }));
+    const table = await within(first).findByRole("table");
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows.map((r) => within(r).getAllByRole("cell")[0].textContent)).toEqual(["Iteration 1", "Iteration 2"]);
+    expect(within(rows[0]).getByRole("link", { name: "Iteration 1" }).getAttribute("href")).toBe("/threads/t1");
+    expect(within(rows[0]).getByText("exit 1")).toBeTruthy();
+    expect(within(rows[0]).getByText("2 tests failed")).toBeTruthy();
+    expect(within(rows[0]).getByText("20,000")).toBeTruthy();
+    expect(within(rows[1]).getByText("did not finish")).toBeTruthy();
+    expect(within(rows[1]).getByText("Failed"), "how the thread ended").toBeTruthy();
+    expect(within(rows[1]).queryByText("Output"), "no output, no disclosure").toBeNull();
+  });
+
+  it("a viewer sees the loops and their iterations but cannot start, pause or stop one", async () => {
+    machinePage("viewer", [], {
+      "GET /api/v1/teams/acme/machines/dev/loops": () => ({ body: [loop()] }),
+    });
+    const card = await loopsCard();
+    await within(card).findByText("Running");
+    expect(within(card).getByRole("button", { name: "Iterations" })).toBeTruthy();
+    for (const name of ["New loop", "Pause", "Resume", "Stop…"]) {
+      expect(within(card).queryByRole("button", { name }), name).toBeNull();
+    }
+  });
+
+  it("an editor pauses and stops a loop; only its starter is offered Resume", async () => {
+    machinePage("editor", [], {
+      "GET /api/v1/teams/acme/machines/dev/loops": () => ({
+        body: [
+          loop(),
+          loop({ id: "l2", state: "paused", reason: "paused by a person" }),
+          loop({ id: "l3", state: "paused", started_by: "Bob", started_by_id: "u2" }),
+        ],
+      }),
+      "POST /api/v1/teams/acme/machines/dev/loops/l1/pause": () => ({ body: loop({ state: "paused" }) }),
+      "POST /api/v1/teams/acme/machines/dev/loops/l2/resume": () => ({ body: loop({ id: "l2" }) }),
+      "POST /api/v1/teams/acme/machines/dev/loops/l1/stop": () => ({ body: loop({ state: "stopping" }) }),
+    });
+    const card = await loopsCard();
+    const [running, mine, theirs] = await within(card).findAllByRole("listitem");
+    expect(within(mine).getByText("Paused: paused by a person")).toBeTruthy();
+    expect(within(theirs).queryByRole("button", { name: "Resume" }), "Bob's loop acts as Bob").toBeNull();
+    expect(within(theirs).getByRole("button", { name: "Stop…" })).toBeTruthy();
+
+    await userEvent.click(within(running).getByRole("button", { name: "Pause" }));
+    await waitFor(() => expect(requests.some((r) => r.method === "POST" && r.url.endsWith("/loops/l1/pause"))).toBe(true));
+    await userEvent.click(within(mine).getByRole("button", { name: "Resume" }));
+    await waitFor(() => expect(requests.some((r) => r.method === "POST" && r.url.endsWith("/loops/l2/resume"))).toBe(true));
+
+    await userEvent.click(within(running).getByRole("button", { name: "Stop…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Stop the loop" });
+    expect(requests.some((r) => r.url.endsWith("/stop")), "nothing stops before the confirmation").toBe(false);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(requests.some((r) => r.method === "POST" && r.url.endsWith("/loops/l1/stop"))).toBe(true));
+  });
+
+  it("a new loop starts from the starting prompt and sends what was asked", async () => {
+    machinePage("editor", [], {
+      "POST /api/v1/teams/acme/machines/dev/loops": () => ({ status: 201, body: loop() }),
+    });
+    const card = await loopsCard();
+    expect(await within(card).findByText("No loops yet.")).toBeTruthy();
+    await userEvent.click(within(card).getByRole("button", { name: "New loop" }));
+    const form = within(card).getByRole("form", { name: "New loop" });
+    const prompt = within(form).getByRole("textbox", { name: /Prompt/ }) as HTMLTextAreaElement;
+    expect(prompt.value).toBe(STARTING_PROMPT);
+
+    await userEvent.click(within(form).getByRole("button", { name: "Start loop" }));
+    expect(await within(form).findByText("The command that ends the loop when it exits 0.")).toBeTruthy();
+    expect(requests.some((r) => r.method === "POST"), "nothing is sent without an exit check").toBe(false);
+
+    await userEvent.type(within(form).getByRole("textbox", { name: /Exit check/ }), "cargo test");
+    const most = within(form).getByRole("textbox", { name: /Most iterations/ });
+    await userEvent.clear(most);
+    await userEvent.type(most, "5");
+    await userEvent.click(within(form).getByRole("checkbox", { name: /how the last check went/ }));
+    await userEvent.click(within(form).getByRole("button", { name: "Start loop" }));
+    await waitFor(() =>
+      expect(requests.find((r) => r.method === "POST" && r.url.endsWith("/loops"))?.body).toEqual({
+        prompt: STARTING_PROMPT,
+        exit: "cargo test",
+        max_iterations: 5,
+        token_budget: 1_000_000,
+        no_progress_after: 3,
+        carry_exit_output: false,
+        mode: "auto",
+        workdir: "~",
+      }),
+    );
   });
 });
 

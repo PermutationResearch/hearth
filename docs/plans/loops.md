@@ -1,6 +1,6 @@
 # Loops: one prompt, a fresh thread each time, until a check passes
 
-**Status:** plan, 2026-10-21. Phase 1 built 2026-10-21 ([as built](#as-built-phase-1-2026-10-21)); phases 2 and 3 are not.
+**Status:** plan, 2026-10-21. Phase 1 built 2026-10-21 ([as built](#as-built-phase-1-2026-10-21)); phase 2 built 2026-10-28 ([as built](#as-built-phase-2-2026-10-28)); phase 3 is not.
 
 **Why.** The Ralph loop runs a coding agent on the same prompt again and
 again, each time with a new context. Its state lives in files: a plan, specs,
@@ -256,6 +256,55 @@ Evidence: [loops-2026-10-21](../verification/loops-2026-10-21/README.md).
   - `GET .../loops/{id}` (with `current` and `iterations`);
   - `POST .../loops/{id}/pause|resume|stop`.
 - **Not built:** phases 2 and 3.
+
+## As built (phase 2, 2026-10-28)
+
+Evidence: [loops-console-2026-10-28](../verification/loops-console-2026-10-28/README.md).
+
+- **Where the section is.** On the machine's **Threads** page, below
+  Routines, not on its overview page. Loops start threads, as routines do,
+  and the overview page holds the machine itself: resources, access,
+  accounts. Its id is `#loops`.
+- **What it shows.** Each loop, newest first:
+  - its state;
+  - the prompt's first line, the exit check and the workdir;
+  - iterations started of the cap, tokens used of the budget and the
+    budget left;
+  - who started it, and when;
+  - the running iteration's thread;
+  - why it paused or ended.
+
+  "Iterations" reads the loop and lists each recorded iteration: its thread,
+  how that thread ended, the check's result (`passed`, `exit N` or
+  `did not finish`) with the end of its output, tokens and when it
+  finished. Open loops poll every 2 seconds, others every 15.
+- **Who sees which controls.** They mirror the server, which still decides.
+  - Anyone who may view the machine sees the loops.
+  - Editors start, pause and stop loops. Stop asks first, because it cancels
+    the running iteration.
+  - Resume appears only to the loop's starter, since its iterations act as
+    them. For that, the loop's JSON gains `started_by_id`.
+- **The starting prompt** (`STARTING_PROMPT` in `web/console/src/loops.ts`)
+  fills a new loop's prompt. It follows the original's habits:
+  - the plan in `PLAN.md` and the specs in `specs/`;
+  - one item per iteration;
+  - search before writing;
+  - no placeholders;
+  - run the item's tests;
+  - update the plan;
+  - commit.
+
+  A person edits it freely. "Use the starting prompt" puts it back.
+- **New loop form defaults:**
+  - at most 10 iterations;
+  - 1,000,000 tokens;
+  - stop after 3 unchanged iterations;
+  - tell each iteration how the last check went;
+  - `auto` mode, in `~`.
+
+  The exit check is required. The form checks the server's bounds before
+  sending.
+- **Not built:** phase 3, a real loop on the local model server.
 
 ## Open
 

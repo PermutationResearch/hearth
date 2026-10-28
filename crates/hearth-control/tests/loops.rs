@@ -334,6 +334,19 @@ async fn a_person_pauses_and_stops_a_loop() {
     w.h.app.threads.idle_for_tests().await;
     let l = get(&w, &id(&l)).await;
     assert_eq!(l["current"]["state"], "waiting_approval", "{l}");
+    let alice: uuid::Uuid =
+        w.h.db
+            .connect()
+            .await
+            .query_one("SELECT id FROM users WHERE oidc_subject = 'alice'", &[])
+            .await
+            .unwrap()
+            .get(0);
+    assert_eq!(
+        l["started_by_id"],
+        json!(alice),
+        "the starter, who alone resumes it"
+    );
     let (status, _) = w
         .call(&w.bob, "POST", &format!("{LOOPS}/{}/stop", id(&l)), None)
         .await;

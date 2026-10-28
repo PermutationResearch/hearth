@@ -879,7 +879,7 @@ impl Threads {
                 "SELECT l.id, l.workdir, l.prompt, l.exit, l.verify, l.max_iterations, l.token_budget,
                         l.no_progress_after, l.carry_exit_output, l.mode, l.model, l.state, l.reason,
                         extract(epoch FROM l.created_at)::bigint, extract(epoch FROM l.ended_at)::bigint,
-                        coalesce(u.display_name, u.email)
+                        coalesce(u.display_name, u.email), l.started_by
                    FROM loops l JOIN users u ON u.id = l.started_by WHERE l.id = $1",
                 &[&id],
             )
@@ -933,6 +933,8 @@ impl Threads {
             "created_at_unix": row.get::<_, i64>(13),
             "ended_at_unix": row.get::<_, Option<i64>>(14),
             "started_by": row.get::<_, Option<String>>(15),
+            // Only the starter resumes a loop: the console offers Resume to them.
+            "started_by_id": row.get::<_, Uuid>(16),
             "current": current,
             "iterations": iterations,
         }))
