@@ -47,8 +47,9 @@ and the test fails when it looks it up. The test for
 `console-rules-only-admins-write` gained a suffix ("…, with nothing to
 change"); its `-t` selector and `expect` still match, so both were kept.
 
-How each ran, before this change was rebased onto `630cba8` (as `c7d8a40` on
-`c013de2`):
+How each ran. The console and Rust test replays ran before this change was
+rebased onto `630cba8`, as `c7d8a40` on `c013de2`; the clippy replay ran after,
+on `f4ee54d`:
 
 - **Console (3), caught on macOS.** `scripts/regression-mutation-check.sh` with
   `REGRESSION_MUTATIONS_DIR` set to copies whose `check` runs
@@ -63,15 +64,15 @@ How each ran, before this change was rebased onto `630cba8` (as `c7d8a40` on
   snapshot. A shim stood in for `scripts/lima-dev.sh` and ran each check's own
   cargo arguments with the toolroot's rust 1.93 against a private
   PostgreSQL 18.
-- **`library-refuses-uncached-queries`, not replayed.** Its patch applies,
-  but the `fcnest` toolroot has no clippy, and a cold clippy build on the Mac
-  was refused at 2.8 GiB free (the floor is 4 GiB). Replay it with
-  `bash scripts/regression-mutation-check.sh library-refuses-uncached-queries`
-  where `cargo clippy` runs.
+- **`library-refuses-uncached-queries`, caught on macOS.** The `fcnest`
+  toolroot has no clippy, so the script ran on the Mac in a copy outside
+  `$HOME`. A shim stood in for `scripts/lima-dev.sh` and ran the check's own
+  cargo arguments with stable clippy 0.1.99, a private `CARGO_HOME` and the
+  machine build queue.
 
 `630cba8` changes `threads/mod.rs` only outside `specs_for` and `open_run` and
-leaves the other five patched files alone. The replays were not repeated
-there.
+leaves the other five patched files alone. The other six replays were not
+repeated there.
 
 ## Machine reach: one Heartbox probe — 2026-10-28
 
