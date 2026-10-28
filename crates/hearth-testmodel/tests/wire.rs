@@ -1,12 +1,13 @@
 //! The scripted server against the lifted provider clients: what it sends is
-//! what Anthropic and OpenAI-compatible clients decode, and what they send is
-//! recorded.
+//! what Anthropic, OpenAI-compatible and OpenAI Responses clients decode, and
+//! what they send is recorded.
 
 use std::time::Duration;
 
 use hearth_agent_core::EventSink;
 use hearth_agent_provider_http::{
     AnthropicConfig, AnthropicModel, OpenAiCompatibleConfig, OpenAiCompatibleModel,
+    OpenAiResponsesConfig, OpenAiResponsesModel,
 };
 use hearth_agent_transport::{
     ChatMessage, ChatResponse, ChatRole, ProviderAttempt, RecoveryCapability, ToolChoice,
@@ -124,6 +125,78 @@ async fn anthropic_clients_stream_text_tool_calls_and_usage() {
     assert!(requests.iter().all(|r| r.api == Api::AnthropicMessages));
     assert_eq!(requests[0].header("x-api-key"), Some("test-key"));
     assert_eq!(requests[0].body["model"], "claude-test");
+}
+
+fn responses_model(server: &ScriptedModel) -> OpenAiResponsesModel {
+    OpenAiResponsesModel::new(
+        OpenAiResponsesConfig::new(server.base_url(), "gpt-test", Duration::from_secs(5))
+            .with_api_key(Some("test-key".into())),
+    )
+    .unwrap()
+}
+
+#[tokio::test]
+async fn responses_clients_join_streamed_arguments_once() {
+    let server = ScriptedModel::start(script()).await.unwrap();
+    let mut model = responses_model(&server);
+    let first = model.call(attempt("please fix the build")).await.unwrap();
+    assert_eq!(first.message, "Let me look at the build first.");
+    let calls: Vec<_> = first
+        .tool_calls
+        .iter()
+        .map(|c| (c.id.as_str(), c.name.as_str(), c.arguments.as_str()))
+        .collect();
+    let (bash, read) = (
+        json!({"command": "cargo build 2>&1 | tail -5"}).to_string(),
+        json!({"path": "src/main.rs"}).to_string(),
+    );
+    assert_eq!(
+        calls,
+        [("call-1", "bash", &*bash), ("call-2", "read_file", &*read)],
+        "the deltas are joined, and the finished call does not repeat them"
+    );
+    let second = model.call(attempt("go on")).await.unwrap();
+    assert!(second.message.starts_with("The build is fixed"));
+    assert!(
+        server
+            .requests()
+            .iter()
+            .all(|r| r.api == Api::OpenAiResponses)
+    );
+}
+
+/// Parallel calls as OpenAI's ChatGPT-plan route streams them: no argument
+/// deltas, each call's arguments only whole once it is done. Hearth once kept
+/// only deltas, so every such call reached its tool with empty arguments.
+#[tokio::test]
+async fn responses_clients_keep_parallel_call_arguments_sent_whole() {
+    let ids = [5, 9, 10, 13, 14];
+    let reply = ids
+        .iter()
+        .fold(Reply::default().whole_call_arguments(), |reply, id| {
+            reply.and_tool(format!("call-{id}"), "task_show", json!({"id": id}))
+        });
+    let server = ScriptedModel::start(vec![reply]).await.unwrap();
+    let response = responses_model(&server)
+        .call(attempt("show tasks 5, 9, 10, 13 and 14"))
+        .await
+        .unwrap();
+    let calls: Vec<_> = response
+        .tool_calls
+        .iter()
+        .map(|c| (c.id.clone(), c.name.clone(), c.arguments.clone()))
+        .collect();
+    let expected: Vec<_> = ids
+        .iter()
+        .map(|id| {
+            (
+                format!("call-{id}"),
+                "task_show".to_owned(),
+                json!({"id": id}).to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(calls, expected);
 }
 
 #[tokio::test]
