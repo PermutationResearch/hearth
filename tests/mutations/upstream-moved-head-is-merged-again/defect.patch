@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/upstream/driver.rs b/crates/hearth-control/src/upstream/driver.rs
+index 372f56a..b22c976 100644
+--- a/crates/hearth-control/src/upstream/driver.rs
++++ b/crates/hearth-control/src/upstream/driver.rs
+@@ -298,7 +298,7 @@ pub async fn run<H: Home>(
+         // moved branch before its intent (exit 60); here a moved branch is
+         // merged again from its new head instead.
+         match integrator.reconcile(checked.candidate()).await {
+-            Ok(before) if before.state == PublicationState::TargetMoved => {
++            Ok(before) if false && before.state == PublicationState::TargetMoved => {
+                 store.advance(claim, state, Merging, &evidence).await?;
+                 state = Merging;
+                 continue;

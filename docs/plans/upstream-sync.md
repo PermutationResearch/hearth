@@ -1,8 +1,8 @@
 # Upstream sync: agents change a fork, upstream merges in only when it is safe
 
-**Status:** proposed 2026-10-27. Slice 1's backend was built on 2026-10-27
-(`b688272`, [as built](#slice-1-as-built-2026-10-27)). Its end-to-end tests
-have not run yet (they need Linux), and there is no console UI.
+**Status:** proposed 2026-10-27. Slice 1's backend was built and verified on
+2026-10-27 (`b688272`, `1a7411a`; [as built](#slice-1-as-built-2026-10-27)),
+including its end-to-end suite on Linux. There is no console UI yet.
 
 **Why.** People want to change open-source software through their agents and
 keep receiving upstream releases without merging by hand. Hearth has the
@@ -247,6 +247,15 @@ The code is in `crates/hearth-control/src/upstream/` and migration 65.
   - A later sync starts from the observed head. `contains` makes an upstream
     that was in fact published settle as `up_to_date`, so nothing is merged
     twice.
+- **Observe before publishing** (`1a7411a`). Fleet's publication script never
+  reports `target_moved`; it refuses a moved branch before its intent with
+  exit 60. As fleet's worker does, the driver reconciles before it publishes:
+  - a moved branch is prepared again from its new head;
+  - an observed publication settles as `published`;
+  - a branch that moves in the window between observing and publishing
+    still publishes nothing (`failed`), and the next sync retries.
+
+  The first Linux run caught this: the moved-branch case settled `failed`.
 
 ### Verified (macOS, plain rustc, PostgreSQL 16)
 
@@ -264,9 +273,14 @@ The code is in `crates/hearth-control/src/upstream/` and migration 65.
 - The two heartbox suites now derive their forward migration list from the
   registry. They had failed since migration 64.
 
-### Not yet verified
+### Verified (Linux: fcnest, Ubuntu 26.04.1, rustc 1.93.1, PostgreSQL 18.6)
 
-- `tests/upstream_driver.rs` has seven end-to-end cases:
+The run was on 2026-10-27, with the live `hearth` VM stopped so that only one
+VM used the LaCie drive.
+
+- `tests/upstream_driver.rs` passes 7 of 7. It is `#![cfg(target_os =
+  "linux")]`, because fleet integration's scripts need GNU `du -sb` and
+  `flock`. The cases are:
   - a clean merge;
   - already contained;
   - a conflict;
@@ -274,17 +288,30 @@ The code is in `crates/hearth-control/src/upstream/` and migration 65.
   - a branch that moves during the checks;
   - a lost publication reply;
   - a grant revoked mid-sync.
+- `upstream_store` also passes 11 of 11 on Linux.
+- The fleet suites macOS cannot run all pass, which covers the additive
+  `prepare_with_message`/`contains` change and the Clippy fixes of
+  `3b60468`:
 
-  It is `#![cfg(target_os = "linux")]`, because fleet integration's scripts
-  need GNU `du -sb` and `flock`. It has not run.
-- Red proofs in `tests/mutations/`:
-
-  | Proof | Status |
+  | Suite | Passed |
   |---|---|
-  | `upstream-sync-requires-grant` | macOS, proven red |
-  | `upstream-fetch-moves-no-branch` | macOS, proven red |
-  | `upstream-conflict-publishes-nothing` | Linux, not yet run |
-  | `upstream-publish-at-recorded-head` | Linux, not yet run |
+  | `fleet_integration` | 26 |
+  | `fleet_driver` | 8 |
+  | `fleet_failures` | 7 |
+  | `fleet_worker` | 9 |
+  | `thread_fleet` | 5 |
+
+- Each red proof in `tests/mutations/` failed its guarding test with output
+  matching its `expect`:
+
+  | Proof | Platform |
+  |---|---|
+  | `upstream-sync-requires-grant` | macOS |
+  | `upstream-fetch-moves-no-branch` | macOS |
+  | `upstream-conflict-publishes-nothing` | Linux |
+  | `upstream-moved-head-is-merged-again` | Linux |
+
+### Not yet verified
 
 - `upstream-uncertain-not-replayed` was not written. Fleet's publication
   script is idempotent once the candidate is published, so a blind replay
