@@ -3,6 +3,8 @@
 //! call: it acts as the same person, inherits the parent's mode and model,
 //! spends from the parent's budget, and may work in a git worktree of its
 //! own. Nothing here schedules agents on its own: the model decides.
+//! A child started with `wake` wakes its parent once it and its waking
+//! siblings have ended their turns ([`super::agent_wakeup`]).
 
 use std::time::Instant;
 
@@ -40,6 +42,60 @@ printf 'hearth-worktree-repo=%s\n' "$top"
 printf 'hearth-worktree-root=%s\n' "$dir"
 printf 'hearth-worktree-base=%s\n' "$(git -C "$dir" merge-base HEAD "$(git -C "$top" rev-parse HEAD)")"
 "#;
+
+/// Why a spawn's thread was not created: the parent already started a child
+/// for this `request_id`.
+const DUPLICATE_REQUEST: &str = "a subagent was already started for this request_id";
+
+/// What the parent asked of a spawn besides the task (docs/plans/thread-orchestration.md).
+#[derive(Clone, Debug)]
+pub(crate) struct Spawn {
+    /// The parent's name for this request: a second spawn with it finds the
+    /// first child instead of starting another.
+    pub request_id: Option<String>,
+    /// Wake the parent with this child's report when its turn ends.
+    pub wake: bool,
+}
+
+impl Spawn {
+    fn from_args(args: &Value) -> std::result::Result<Self, String> {
+        let wake = args["wake"] == true;
+        if wake && args["wait"] == true {
+            return Err("use wait or wake, not both".into());
+        }
+        let request_id = match args.get("request_id") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(id))
+                if !id.trim().is_empty() && id.chars().count() <= 200 && !id.contains('\0') =>
+            {
+                Some(id.clone())
+            }
+            Some(_) => return Err("request_id is a string of 1 to 200 characters".into()),
+        };
+        Ok(Self { request_id, wake })
+    }
+}
+
+/// Record a child in its creating transaction. A `request_id` the parent
+/// already used refuses the child, and with it the whole transaction.
+pub(super) async fn record_spawn(
+    tx: &impl GenericClient,
+    parent: Uuid,
+    child: Uuid,
+    spawn: &Spawn,
+) -> Result<()> {
+    let recorded = tx
+        .execute(
+            "INSERT INTO subagent_spawns (child_thread_id, parent_thread_id, request_id, wake)
+             VALUES ($1, $2, $3, $4) ON CONFLICT (parent_thread_id, request_id) DO NOTHING",
+            &[&child, &parent, &spawn.request_id, &spawn.wake],
+        )
+        .await?;
+    if recorded == 0 {
+        return Err(Error::Conflict(DUPLICATE_REQUEST.into()));
+    }
+    Ok(())
+}
 
 /// A worktree made for a subagent.
 pub(super) struct Worktree {
@@ -231,6 +287,15 @@ impl Threads {
         }
         let task = args["task"].as_str().unwrap_or("").to_owned();
         check_message(&task)?;
+        let spawn = match Spawn::from_args(args) {
+            Ok(spawn) => spawn,
+            Err(why) => return Ok(Outcome::error(why)),
+        };
+        // A repeated request (a call cut off by a restart, issued again)
+        // makes no second child and no second worktree.
+        if let Some(existing) = self.spawned(parent.id, spawn.request_id.as_deref()).await? {
+            return self.already_spawned(existing).await;
+        }
         if parent.depth + 1 > MAX_DEPTH {
             return Ok(Outcome::error(format!(
                 "subagents nest at most {MAX_DEPTH} levels deep; do this part yourself"
@@ -298,12 +363,26 @@ impl Threads {
                     verify: None,
                     parent: Some(parent.id),
                     depth: parent.depth + 1,
-                    origin: Origin::default(),
+                    origin: Origin {
+                        spawn: Some(spawn.clone()),
+                        ..Origin::default()
+                    },
                 },
                 &task,
                 None,
             )
-            .await?;
+            .await;
+        // Another instance won the same request between the check above and
+        // this insert: report its child. The worktree made here stays unused.
+        let owner = match owner {
+            Err(Error::Conflict(why)) if why == DUPLICATE_REQUEST => {
+                match self.spawned(parent.id, spawn.request_id.as_deref()).await? {
+                    Some(existing) => return self.already_spawned(existing).await,
+                    None => return Err(Error::Conflict(why)),
+                }
+            }
+            other => other?,
+        };
         access
             .record(
                 &starter,
@@ -342,8 +421,38 @@ impl Threads {
                 self.report(id).await?
             )));
         }
+        if spawn.wake {
+            return Ok(Outcome::ok(format!(
+                "Started subagent {id} ({title}) in {workdir}. End your turn: once it and your other \
+                 subagents started with wake have ended theirs, you are woken with their reports."
+            )));
+        }
         Ok(Outcome::ok(format!(
             "Started subagent {id} ({title}) in {workdir}. agent_result tells you how it does."
+        )))
+    }
+
+    /// The child the parent already started for `request`, if any.
+    async fn spawned(&self, parent: Uuid, request: Option<&str>) -> Result<Option<Uuid>> {
+        let Some(request) = request else {
+            return Ok(None);
+        };
+        let client = self.inner.pool.get().await?;
+        Ok(client
+            .query_opt(
+                "SELECT child_thread_id FROM subagent_spawns
+                  WHERE parent_thread_id = $1 AND request_id = $2",
+                &[&parent, &request],
+            )
+            .await?
+            .map(|row| row.get(0)))
+    }
+
+    async fn already_spawned(&self, child: Uuid) -> Result<Outcome> {
+        let title = self.thread(child).await?.title;
+        Ok(Outcome::ok(format!(
+            "Subagent {child} ({title}) was already started for this request_id; no other was started.\n{}",
+            self.report(child).await?
         )))
     }
 

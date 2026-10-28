@@ -157,6 +157,7 @@ export function timeline(events: ThreadEvent[]): Item[] {
     const p = e.payload;
     switch (e.kind) {
       case "fleet.ready":
+      case "agents.ready":
         ended = false;
         items.push({ kind: "note", seq: e.seq, text: str(p.text) });
         break;
