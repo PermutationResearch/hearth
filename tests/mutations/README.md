@@ -32,6 +32,30 @@ its fleet environment in two statements again, and a wake makes 34 queries
 rather than `scripts/lima-dev.sh`
 ([record](../../docs/verification/reach-query-budget-2026-10-28/README.md)).
 
+## Subagent wakes — 2026-10-28
+
+Four proofs guard [thread orchestration](../../docs/plans/thread-orchestration.md),
+phase 1: `subagent-wake-waits-for-every-child`,
+`subagent-request-id-checked-before-worktree`,
+`subagent-request-id-names-one-child` and `subagent-wake-recovery-scan`
+(VM cargo checks). All four were caught in `fcnest` with each check's
+selector and `expect`, through the toolroot's cargo rather than
+`scripts/lima-dev.sh` ([record](../../docs/verification/subagent-wakes-2026-10-28/README.md)).
+
+## Turn checkpoints — 2026-10-28
+
+Nine proofs guard [turn checkpoints](../../docs/plans/turn-checkpoints.md):
+`turn-checkpoint-precedes-the-gateway`,
+`builtin-turn-checkpoints-before-the-model`, `turn-checkpoints-are-opt-in`,
+`failed-checkpoint-is-journaled`, `retired-checkpoint-is-not-restored`,
+`failed-release-is-retried` (cargo checks with a test database),
+`retention-keeps-the-newest`, `retention-spares-young-orphans` (lib unit
+tests of the retention planner) and `release-needs-the-published-guid`
+(host, FakeSys). The same change moved the lines
+`checkpoint-needs-a-live-lease-before-the-snapshot` and
+`checkpoint-publication-needs-an-unmoved-journal-head` patch, so both were
+regenerated. [Record](../../docs/verification/turn-checkpoints-2026-10-28/README.md).
+
 ## Goal runs: the review starts with the report — 2026-10-28
 
 One proof guards the runner's review step: `goal-review-starts-with-the-report`

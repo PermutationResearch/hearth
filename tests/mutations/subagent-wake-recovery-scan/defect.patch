@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/recovery.rs b/crates/hearth-control/src/threads/recovery.rs
+index fe43378..3fafc08 100644
+--- a/crates/hearth-control/src/threads/recovery.rs
++++ b/crates/hearth-control/src/threads/recovery.rs
+@@ -85,7 +85,6 @@ impl Threads {
+             resumed += 1;
+         }
+         resumed += self.wake_finished_fleets().await?;
+-        resumed += self.wake_waiting_parents().await?;
+         Ok(resumed)
+     }
+ }

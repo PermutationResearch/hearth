@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/turn_checkpoints.rs b/crates/hearth-control/src/threads/turn_checkpoints.rs
+index 6bfd844..2d0eef5 100644
+--- a/crates/hearth-control/src/threads/turn_checkpoints.rs
++++ b/crates/hearth-control/src/threads/turn_checkpoints.rs
+@@ -30,7 +30,7 @@ impl Threads {
+ 
+     /// Whether turns take checkpoints (`[checkpoints]` in the config).
+     pub(super) fn keeps_checkpoints(&self) -> bool {
+-        self.inner.checkpoint_keep.is_some()
++        true
+     }
+ 
+     /// Publish the turn's checkpoint when the operator keeps them. A failure

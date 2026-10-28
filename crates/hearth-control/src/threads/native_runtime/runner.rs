@@ -168,6 +168,9 @@ impl Threads {
             machine.close().await;
             return Err(error);
         }
+        // Before any provider effect: a restore to it returns the disk to the
+        // start of this turn. Without one the turn goes on.
+        self.checkpoint_turn(CheckpointTurn::Native(&lease)).await;
         let opened = services.gateway.open(&lease, &binding, trust).await;
         let gateway = match opened {
             Ok(gateway) => gateway,

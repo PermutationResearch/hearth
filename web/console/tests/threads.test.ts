@@ -35,6 +35,13 @@ describe("timeline", () => {
     ]);
   });
 
+  it("shows subagents waking their parent as a system note", () => {
+    seq = 0;
+    expect(timeline([ev("agents.ready", { text: "Two subagents ended their turns." })])).toEqual([
+      { kind: "note", seq: 1, text: "Two subagents ended their turns." },
+    ]);
+  });
+
   it("notes a switch of models in both threads", () => {
     seq = 0;
     const successor = timeline([

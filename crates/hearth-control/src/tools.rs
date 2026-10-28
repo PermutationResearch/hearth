@@ -769,14 +769,16 @@ pub fn builtin() -> Vec<Spec> {
         },
         Spec {
             name: "spawn_agent",
-            description: "Start a subagent on this machine for a self-contained part of the work: a thread of its own, with your mode, that reports back. With worktree, it works in its own git worktree and branch of your working directory's repository. With wait, this call returns when it finishes or waits for a person (up to 10 minutes); otherwise use agent_result. At most four run at once, two levels deep.",
+            description: "Start a subagent on this machine for a self-contained part of the work: a thread of its own, with your mode, that reports back. With worktree, it works in its own git worktree and branch of your working directory's repository. With wait, this call returns when it finishes or waits for a person (up to 10 minutes). With wake, it returns at once: end your turn, and you are woken with the reports once every subagent you started with wake has ended its turn. Otherwise use agent_result. A request_id you name starts one subagent only: repeating it returns the first. At most four run at once, two levels deep.",
             parameters: json!({
                 "type": "object",
                 "properties": {
                     "task": {"type": "string", "maxLength": 20000},
                     "title": {"type": "string", "maxLength": 200},
                     "worktree": {"type": "boolean"},
-                    "wait": {"type": "boolean"}
+                    "wait": {"type": "boolean"},
+                    "wake": {"type": "boolean"},
+                    "request_id": {"type": "string", "minLength": 1, "maxLength": 200}
                 },
                 "required": ["task"],
                 "additionalProperties": false

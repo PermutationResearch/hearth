@@ -119,7 +119,25 @@ pub async fn world_with(
     lease: Duration,
     kind: ModelKind,
 ) -> World {
-    build(chat, small, lease, kind, false, None, None).await
+    build(chat, small, lease, kind, false, None, Tuning::default()).await
+}
+
+/// [`world`] whose turns each start with a checkpoint of `dev`'s disk, the
+/// newest `keep` of which are kept.
+pub async fn world_checkpointed(chat: Vec<Reply>, lease: Duration, keep: usize) -> World {
+    build(
+        chat,
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            checkpoints: Some(keep),
+            ..Tuning::default()
+        },
+    )
+    .await
 }
 
 /// [`world`] whose code tools are configured with the scripted servers:
@@ -134,7 +152,7 @@ pub async fn world_tooled(chat: Vec<Reply>, lease: Duration) -> World {
         ModelKind::OpenaiCompatible,
         true,
         None,
-        None,
+        Tuning::default(),
     )
     .await
 }
@@ -149,7 +167,10 @@ pub async fn world_windowed(chat: Vec<Reply>, lease: Duration, window: u64) -> W
         ModelKind::OpenaiCompatible,
         false,
         None,
-        Some(window),
+        Tuning {
+            window: Some(window),
+            ..Tuning::default()
+        },
     )
     .await
 }
@@ -172,7 +193,7 @@ pub async fn world_real(real: RealModels<'_>, lease: Duration) -> World {
         ModelKind::OpenaiCompatible,
         true,
         Some(real),
-        None,
+        Tuning::default(),
     )
     .await
 }
@@ -195,6 +216,14 @@ fn real_model(name: &str, base_url: &str, model: &str) -> ModelConfig {
     }
 }
 
+/// Smaller settings some worlds change: the `chat` model's context window,
+/// and how many turn checkpoints each machine keeps.
+#[derive(Default)]
+struct Tuning {
+    window: Option<u64>,
+    checkpoints: Option<usize>,
+}
+
 /// Where [`world_tooled`] puts the scripted servers, under the sshd's
 /// directory.
 pub const FIXTURES: &str = "fixtures";
@@ -206,8 +235,12 @@ async fn build(
     kind: ModelKind,
     tooled: bool,
     real: Option<RealModels<'_>>,
-    window: Option<u64>,
+    tuning: Tuning,
 ) -> World {
+    let Tuning {
+        window,
+        checkpoints,
+    } = tuning;
     let chat = ScriptedModel::start(chat).await.unwrap();
     let compressor = ScriptedModel::start(small).await.unwrap();
     let configs = match &real {
@@ -251,6 +284,9 @@ async fn build(
                     debug_adapter: Some(format!("python3 {}/fake_dap.py", fixtures.display())),
                     ..ToolSetup::default()
                 });
+            }
+            if let Some(keep) = checkpoints {
+                threads = threads.with_checkpoints(keep).unwrap();
             }
             *parts = Some((sshd, key));
             threads

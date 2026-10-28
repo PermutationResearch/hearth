@@ -3237,6 +3237,27 @@ impl<R: HostRpc + 'static, P: IdentityProvider + 'static> MachineAccess for App<
             .record_ok(who, action, Some(team), Some(machine), detail)
             .await
     }
+
+    async fn checkpoint_turn(
+        &self,
+        turn: crate::threads::CheckpointTurn<'_>,
+    ) -> crate::Result<crate::threads::PublishedCheckpoint> {
+        self.threads
+            .provider_sessions()?
+            .publish_turn_checkpoint(&self.control, turn)
+            .await
+    }
+
+    async fn prune_checkpoints(
+        &self,
+        machine: uuid::Uuid,
+        keep: usize,
+    ) -> crate::Result<crate::threads::Pruned> {
+        self.threads
+            .provider_sessions()?
+            .prune_checkpoints(&self.control, machine, keep)
+            .await
+    }
 }
 
 #[derive(Deserialize)]

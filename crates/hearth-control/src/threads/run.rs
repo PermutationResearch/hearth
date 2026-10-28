@@ -109,6 +109,20 @@ impl Threads {
                 .seq
             }
         };
+        // Before the first model call, so a restore returns the disk to the
+        // start of this turn. A subagent's disk is its parent's, checkpointed
+        // at the parent's turn; a fleet worker runs elsewhere.
+        if run.started_seq.is_none()
+            && self.keeps_checkpoints()
+            && thread.parent_thread_id.is_none()
+            && self.fleet_command(id).await?.is_none()
+        {
+            self.checkpoint_turn(CheckpointTurn::Builtin {
+                thread: id,
+                turn: started_seq,
+            })
+            .await;
+        }
         // Each step below reads only the events written since the step
         // before it (`catch_up`).
         run.started_seq = Some(started_seq);

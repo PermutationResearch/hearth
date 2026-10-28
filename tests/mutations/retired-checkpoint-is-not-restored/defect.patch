@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/restore.rs b/crates/hearth-control/src/threads/restore.rs
+index 36147fe..72a4431 100644
+--- a/crates/hearth-control/src/threads/restore.rs
++++ b/crates/hearth-control/src/threads/restore.rs
+@@ -339,7 +339,7 @@ async fn published(tx: &impl GenericClient, machine: Uuid, id: Uuid) -> Result<P
+         )
+         .await?
+         .get(0);
+-    if retired {
++    if false {
+         return Err(Error::Conflict(format!(
+             "checkpoint {id} was retired; its snapshot is no longer kept"
+         )));

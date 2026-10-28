@@ -1,0 +1,17 @@
+diff --git a/crates/hearth-host/src/host/checkpoint.rs b/crates/hearth-host/src/host/checkpoint.rs
+index 635d38d..b7e357d 100644
+--- a/crates/hearth-host/src/host/checkpoint.rs
++++ b/crates/hearth-host/src/host/checkpoint.rs
+@@ -193,12 +193,6 @@ impl<S: Sys> Host<S> {
+                 released: false,
+             });
+         };
+-        if checkpoint.guid != guid {
+-            bail!(
+-                "snapshot {snapshot} is not the checkpoint to release (guid {}, expected {guid})",
+-                checkpoint.guid
+-            );
+-        }
+         self.sh("zfs", &["destroy", &snapshot])?;
+         Ok(Released {
+             snapshot,

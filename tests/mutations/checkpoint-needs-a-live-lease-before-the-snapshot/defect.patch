@@ -1,12 +1,12 @@
 diff --git a/crates/hearth-control/src/threads/sessions/checkpoints.rs b/crates/hearth-control/src/threads/sessions/checkpoints.rs
-index 8aa4baf..58e78a0 100644
+index 151ff41..c4b3cd0 100644
 --- a/crates/hearth-control/src/threads/sessions/checkpoints.rs
 +++ b/crates/hearth-control/src/threads/sessions/checkpoints.rs
-@@ -57,7 +57,6 @@ impl ProviderSessions {
+@@ -253,7 +253,6 @@ impl ProviderSessions {
          let id = Uuid::new_v4();
-         let (watermark, host, name) = {
+         let (watermark, machine, host, name) = {
              let client = self.pool.get().await?;
--            self.recheck(&client, lease).await?;
-             let watermark = journal_head(&client, scope.thread).await?;
-             let machine = registry::machine_by_id(&client, scope.machine)
-                 .await?
+-            self.authorize(&client, turn).await?;
+             let watermark = journal_head(&client, thread).await?;
+             let machine = turn_machine(&client, turn).await?;
+             let machine = registry::machine_by_id(&client, machine)

@@ -6,8 +6,11 @@ use super::*;
 mod checkpoints;
 mod lifecycle;
 mod permissions;
+pub(in crate::threads) use checkpoints::CheckpointFailure;
 pub(in crate::threads) use checkpoints::HostRestored;
-pub use checkpoints::{CheckpointConsistency, HostCheckpoint, PublishedCheckpoint};
+pub use checkpoints::{
+    CheckpointConsistency, CheckpointTurn, HostCheckpoint, Pruned, PublishedCheckpoint,
+};
 use hearth_provider_registry::{
     Architecture, Capability, Deployment, OperatingSystem, ProviderBinding, ProviderId,
     ProviderRegistry,

@@ -649,6 +649,10 @@ async fn serve(config: &Config) -> Result<()> {
         Some(runtime) => threads.with_fleet_tools(runtime.clone()),
         None => threads,
     };
+    let threads = match config.checkpoints {
+        Some(checkpoints) => threads.with_checkpoints(checkpoints.keep)?,
+        None => threads,
+    };
     let auth = Auth::new(
         pool.clone(),
         oidc,

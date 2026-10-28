@@ -52,6 +52,7 @@ use crate::sshexec::{AgentKey, SshTarget, group_script};
 use crate::tools::{self, Extra, Friction, Outcome, Spec};
 use crate::{Error, Result};
 
+mod agent_wakeup;
 mod agents;
 mod boards;
 pub mod bus;
@@ -89,6 +90,7 @@ mod specs;
 mod successors;
 mod teammates;
 mod telemetry;
+mod turn_checkpoints;
 
 #[cfg(feature = "synthetic-provider")]
 pub use runtime::{SyntheticProgram, SyntheticStep};
@@ -100,8 +102,8 @@ pub use native_runtime::{
 
 pub use restore::{MachineRecovery, RestoredCheckpoint};
 pub use sessions::{
-    CheckpointConsistency, FencedSession, HostCheckpoint, NativePermissionOption,
-    NativePermissionReply, NativePermissionRequest, ProviderObservation, ProviderSessions,
+    CheckpointConsistency, CheckpointTurn, FencedSession, HostCheckpoint, NativePermissionOption,
+    NativePermissionReply, NativePermissionRequest, ProviderObservation, ProviderSessions, Pruned,
     PublishedCheckpoint, RecordedNativeLaunch, SessionLease, SessionReconciliation, SessionScope,
 };
 
@@ -446,6 +448,8 @@ pub(super) struct Origin {
     /// A reload may choose registered tools; descendants inherit this selection.
     pub configuration_tools: Option<Vec<String>>,
     pub configuration_reload: bool,
+    /// The parent's `spawn_agent` request that started it ([`agents`]).
+    pub spawn: Option<agents::Spawn>,
 }
 
 /// What a person may set when starting a thread on a task (TS-D2); the
@@ -464,7 +468,7 @@ pub struct StartTask {
 }
 
 /// Inputs that start a built-in turn, including durable system notifications.
-const RUN_INPUTS: [&str; 2] = ["user.message", "fleet.ready"];
+const RUN_INPUTS: [&str; 3] = ["user.message", "fleet.ready", "agents.ready"];
 
 /// Terminal journal kinds: a run ends with exactly one.
 const TERMINAL: [&str; 4] = [
@@ -508,6 +512,20 @@ pub trait MachineAccess: Send + Sync {
         machine: Uuid,
         detail: Value,
     ) -> Result<()>;
+    /// Snapshot the turn's machine and publish it as the turn's checkpoint.
+    async fn checkpoint_turn(&self, turn: CheckpointTurn<'_>) -> Result<PublishedCheckpoint> {
+        let _ = turn;
+        Err(Error::Conflict(
+            "this machine access takes no checkpoints".into(),
+        ))
+    }
+    /// One retention pass over `machine`'s checkpoints, keeping the newest `keep`.
+    async fn prune_checkpoints(&self, machine: Uuid, keep: usize) -> Result<Pruned> {
+        let _ = (machine, keep);
+        Err(Error::Conflict(
+            "this machine access keeps no checkpoints".into(),
+        ))
+    }
 }
 
 /// Send every machine's SSH somewhere else (tests: a local sshd).
@@ -548,6 +566,9 @@ struct Inner {
     /// Background compaction passes in flight, one per thread at most.
     compactions: StdMutex<HashMap<Uuid, JoinHandle<()>>>,
     background_compaction: bool,
+    /// Wake a waiting parent as soon as a run ends (off only in tests, to
+    /// stand for a control plane that stops before the wake).
+    wake_after_runs: std::sync::atomic::AtomicBool,
     next_run: std::sync::atomic::AtomicU64,
     access: OnceLock<Weak<dyn MachineAccess>>,
     agent_key: Option<AgentKey>,
@@ -560,6 +581,11 @@ struct Inner {
     routine_min_interval: Duration,
     /// The language servers machine tools may start (operator config).
     tool_setup: tools::ToolSetup,
+    /// Checkpoints kept per machine; `None`: turns take none (`[checkpoints]`).
+    checkpoint_keep: Option<usize>,
+    /// The machine of each thread whose running turn published a checkpoint:
+    /// retention runs once that turn has ended.
+    checkpointed: StdMutex<HashMap<Uuid, Uuid>>,
 }
 
 tokio::task_local! {
@@ -653,6 +679,7 @@ impl Threads {
                 runs: StdMutex::new(HashMap::new()),
                 compactions: StdMutex::new(HashMap::new()),
                 background_compaction: false,
+                wake_after_runs: std::sync::atomic::AtomicBool::new(true),
                 next_run: std::sync::atomic::AtomicU64::new(1),
                 access: OnceLock::new(),
                 agent_key: None,
@@ -662,6 +689,8 @@ impl Threads {
                 worktree_root: None,
                 routine_min_interval: routines::DEFAULT_MIN_INTERVAL,
                 tool_setup: tools::ToolSetup::default(),
+                checkpoint_keep: None,
+                checkpointed: StdMutex::new(HashMap::new()),
             }),
         }
     }
@@ -1134,6 +1163,9 @@ impl Threads {
         )
         .await?;
         fleet::bind_fleet_insert(&tx, &row).await?;
+        if let (Some(parent), Some(spawn)) = (row.parent, &row.origin.spawn) {
+            agents::record_spawn(&tx, parent, row.id, spawn).await?;
+        }
         if let Some(goal) = &row.origin.goal {
             goals::bind_thread(&tx, row.id, goal).await?;
         }
@@ -1177,6 +1209,9 @@ impl Threads {
         if let Some(parent) = row.parent {
             payload["parent"] = json!(parent);
             payload["depth"] = json!(row.depth);
+        }
+        if let Some(spawn) = &row.origin.spawn {
+            payload["spawn"] = json!({"request_id": spawn.request_id, "wake": spawn.wake});
         }
         if let Some(firing) = row.origin.routine_firing {
             payload["routine_firing"] = json!(firing);
@@ -1791,6 +1826,15 @@ impl Threads {
         }
     }
 
+    /// For tests: from now on this control plane stops between a run's end
+    /// and the parent it would wake, so only [`Threads::recover`] wakes one.
+    #[doc(hidden)]
+    pub fn stop_waking_after_runs_for_tests(&self) {
+        self.inner
+            .wake_after_runs
+            .store(false, std::sync::atomic::Ordering::Relaxed);
+    }
+
     /// For tests that need a model directly.
     #[doc(hidden)]
     pub fn model(&self, name: &str) -> Option<Arc<Model>> {
@@ -2218,6 +2262,14 @@ impl Threads {
                 span.follows_from(tracing::Span::current());
                 let run = async move {
                     this.run(id, cancelled, runner_cancel).await;
+                    // Before the handle goes, so `idle_for_tests` joins it.
+                    if this
+                        .inner
+                        .wake_after_runs
+                        .load(std::sync::atomic::Ordering::Relaxed)
+                    {
+                        this.wake_after_run(id).await;
+                    }
                     let mut runs = this.inner.runs.lock().unwrap();
                     if runs.get(&id).is_some_and(|run| run.token == token) {
                         runs.remove(&id);
@@ -2243,6 +2295,21 @@ impl Threads {
     }
 
     async fn run(
+        &self,
+        id: Uuid,
+        cancelled: watch::Receiver<Option<Principal>>,
+        cancel: watch::Sender<Option<Principal>>,
+    ) {
+        self.run_turn(id, cancelled, cancel).await;
+        // After the turn's end is recorded, so retention delays no answer and
+        // never shortens a native turn.
+        let machine = self.inner.checkpointed.lock().unwrap().remove(&id);
+        if let Some(machine) = machine {
+            self.prune_checkpoints_of(machine).await;
+        }
+    }
+
+    async fn run_turn(
         &self,
         id: Uuid,
         mut cancelled: watch::Receiver<Option<Principal>>,
@@ -2346,11 +2413,11 @@ impl Threads {
         let Some(message) = client
             .query_opt(
                 "SELECT seq, payload->>'text', extract(epoch FROM at)::bigint FROM thread_events
-                  WHERE thread_id = $1 AND kind IN ('user.message', 'fleet.ready')
+                  WHERE thread_id = $1 AND kind = ANY($3)
                     AND seq > coalesce((SELECT max(seq) FROM thread_events
                                          WHERE thread_id = $1 AND kind = ANY($2)), 0)
                   ORDER BY seq DESC LIMIT 1",
-                &[&id, &TERMINAL.as_slice()],
+                &[&id, &TERMINAL.as_slice(), &RUN_INPUTS.as_slice()],
             )
             .await?
         else {

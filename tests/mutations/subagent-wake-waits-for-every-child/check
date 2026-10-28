@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Guard: a parent is woken only once every subagent it started with wake has ended its turn
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first),
+# with the release profile and opt-level 0 for hearth-control that the other
+# VM verification runs use, so they share one build cache on the VM's disk.
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --release --locked --offline -j 1 \
+  --config profile.release.package.hearth-control.opt-level=0 -p hearth-control --test subagent_wakes -- --exact waking_subagents_report_together_once_every_one_has_ended --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/sessions/checkpoints.rs b/crates/hearth-control/src/threads/sessions/checkpoints.rs
+index 151ff41..5cfc1e2 100644
+--- a/crates/hearth-control/src/threads/sessions/checkpoints.rs
++++ b/crates/hearth-control/src/threads/sessions/checkpoints.rs
+@@ -209,7 +209,7 @@ fn plan_retention(
+                 Some(entry) if entry.guid != snapshot.guid => false,
+                 Some(entry) => entry.standing != Standing::Live || retire.contains(&id),
+                 None => {
+-                    host.now_unix.saturating_sub(snapshot.created_unix) >= UNPUBLISHED_GRACE_SECS
++                    true
+                 }
+             };
+             gone.then(|| (id, snapshot.guid.clone()))
