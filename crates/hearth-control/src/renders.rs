@@ -25,9 +25,10 @@ pub const MAX_HEIGHT: i32 = 2000;
 /// script that drew it.
 pub const MAX_SNAPSHOT_BYTES: usize = 2 * 1024 * 1024;
 
-/// The width a page is drawn at, in CSS pixels: the reply column on a
-/// desktop.
-pub const WIDTH: u32 = 728;
+/// The widths a page is drawn at, in CSS pixels: the reply column on a
+/// desktop, and a phone's (a 360 px screen less its 16 px gutters is 328).
+/// A frame narrower than the desktop width shows the phone drawing.
+pub const WIDTHS: [u32; 2] = [728, 320];
 
 /// The CSP of a page served as source.
 pub const CSP: &str = "sandbox; default-src 'none'; frame-ancestors 'self'";
@@ -115,15 +116,22 @@ const FRAMES_ON_TIMERS: &str = r#"<script>(function () {
 })();</script>
 "#;
 
-/// The page as the renderer draws it in `scheme`: that scheme's theme and
-/// animation frames on timers first in its head (or first of all), and d3
-/// inlined where it asks for it.
-pub fn page_for(html: &str, scheme: Scheme) -> String {
+/// The page as the renderer draws it in `scheme` at `width`: that scheme's
+/// theme, the page's width and animation frames on timers first in its head
+/// (or first of all), and d3 inlined where it asks for it.
+///
+/// The width is set on the page itself, not left to the window: headless
+/// Chrome 156 on macOS lays out no narrower than 500 px whatever
+/// `--window-size` asks, so a phone drawing came out 470 px wide. Content
+/// sized from its container lays out at `width` either way.
+pub fn page_for(html: &str, scheme: Scheme, width: u32) -> String {
     let theme = match scheme {
         Scheme::Light => LIGHT,
         Scheme::Dark => DARK,
     };
-    let theme = format!("{theme}{FRAMES_ON_TIMERS}");
+    let theme = format!(
+        "{theme}<style id=\"hearth-width\">html {{ width: {width}px; }}</style>\n{FRAMES_ON_TIMERS}"
+    );
     let html = with_d3(html);
     let lower = html.to_ascii_lowercase();
     match lower.find("<head") {
@@ -162,6 +170,8 @@ pub struct Renderer {
 #[derive(Clone, Debug)]
 pub struct Shot {
     pub scheme: Scheme,
+    /// One of [`WIDTHS`].
+    pub width: i32,
     /// The cleaned snapshot, a whole document.
     pub html: String,
     /// Its height in CSS pixels, within [`MIN_HEIGHT`]..=[`MAX_HEIGHT`].
@@ -176,18 +186,30 @@ pub fn scheme_name(scheme: Scheme) -> &'static str {
     }
 }
 
-/// Draw `html` in both schemes and clean each drawing. Any failure is the
-/// reason, for the agent; nothing is kept.
+/// Draw `html` in both schemes at each of [`WIDTHS`] and clean each
+/// drawing. Any failure is the reason, for the agent; nothing is kept. Two
+/// drawings at a time: the renderer takes four connections, so two pages
+/// can be drawn at once.
 pub async fn draw(renderer: &Renderer, html: &str) -> Result<Vec<Shot>, String> {
-    let (light, dark) = tokio::join!(
-        draw_one(renderer, html, Scheme::Light),
-        draw_one(renderer, html, Scheme::Dark)
-    );
-    Ok(vec![light?, dark?])
+    let mut shots = Vec::with_capacity(2 * WIDTHS.len());
+    for width in WIDTHS {
+        let (light, dark) = tokio::join!(
+            draw_one(renderer, html, Scheme::Light, width),
+            draw_one(renderer, html, Scheme::Dark, width)
+        );
+        shots.push(light?);
+        shots.push(dark?);
+    }
+    Ok(shots)
 }
 
-async fn draw_one(renderer: &Renderer, html: &str, scheme: Scheme) -> Result<Shot, String> {
-    let request = Request::new(page_for(html, scheme), WIDTH, vec![scheme])?;
+async fn draw_one(
+    renderer: &Renderer,
+    html: &str,
+    scheme: Scheme,
+    width: u32,
+) -> Result<Shot, String> {
+    let request = Request::new(page_for(html, scheme, width), width, vec![scheme])?;
     let (socket, timeout) = (renderer.socket.clone(), renderer.timeout);
     let reply =
         tokio::task::spawn_blocking(move || hearth_render::request(&socket, &request, timeout))
@@ -223,6 +245,7 @@ async fn draw_one(renderer: &Renderer, html: &str, scheme: Scheme) -> Result<Sho
     }
     Ok(Shot {
         scheme,
+        width: i32::try_from(width).map_err(|e| e.to_string())?,
         html,
         height: measured.clamp(MIN_HEIGHT, MAX_HEIGHT),
     })

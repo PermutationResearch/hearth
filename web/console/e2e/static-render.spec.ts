@@ -12,9 +12,10 @@ import { join } from "node:path";
 // P3: a hostile snapshot, as if the sanitizer had let everything through,
 // runs no script and loads nothing; each layer is removed in turn to show
 // which one holds what, and with both removed the script runs.
-// P6: snapshots drawn by a real Chromium (tests/render_samples.rs, run first
-// into HEARTH_RENDER_SAMPLES), screenshotted light and dark, inline at
-// desktop and phone width and full screen.
+// P6: snapshots drawn by a real Chromium at both widths
+// (tests/render_samples.rs, run first into HEARTH_RENDER_SAMPLES),
+// screenshotted light and dark: the desktop drawing inline and full screen,
+// the phone drawing inline at a phone's width.
 //
 //   HEARTH_E2E_CHROME=<chrome> [HEARTH_RENDER_SAMPLES=<dir>] npx playwright test e2e/static-render.spec.ts --project desktop
 
@@ -78,7 +79,7 @@ test.beforeAll(async () => {
     } else if (url.pathname.startsWith("/sample/") && SAMPLES) {
       res.setHeader("content-type", "text/html; charset=utf-8");
       res.setHeader("content-security-policy", CSP);
-      res.end(readFileSync(join(SAMPLES, url.pathname.slice("/sample/".length).replace(/[^a-z-.]/g, ""))));
+      res.end(readFileSync(join(SAMPLES, url.pathname.slice("/sample/".length).replace(/[^a-z0-9-.]/g, ""))));
     } else if (url.pathname === "/layout" && SAMPLES) {
       // The thread column (728 px on a desktop, the screen less 16 px
       // gutters on a phone), or the full-screen dialog's 78vh frame.
@@ -166,9 +167,10 @@ test.describe("P6: drawn samples, light and dark", () => {
 
   const heights: Record<string, number> = SAMPLES ? JSON.parse(readFileSync(join(SAMPLES, "heights.json"), "utf8")) : {};
   const layouts = [
-    { name: "desktop", viewport: { width: 1280, height: 900 }, full: false },
-    { name: "phone", viewport: { width: 375, height: 812 }, full: false },
-    { name: "full", viewport: { width: 1280, height: 900 }, full: true },
+    // The drawing each frame shows (HtmlRenderFrame's drawnWidth).
+    { name: "desktop", viewport: { width: 1280, height: 900 }, full: false, drawn: 728 },
+    { name: "phone", viewport: { width: 375, height: 812 }, full: false, drawn: 320 },
+    { name: "full", viewport: { width: 1280, height: 900 }, full: true, drawn: 728 },
   ];
 
   for (const sample of ["chart", "dashboard", "diagram"]) {
@@ -176,8 +178,8 @@ test.describe("P6: drawn samples, light and dark", () => {
       test(`${sample}, ${scheme}`, async ({ browser }) => {
         const dir = join(OUT, "screens", "static-render");
         mkdirSync(dir, { recursive: true });
-        const key = `${sample}-${scheme}`;
         for (const layout of layouts) {
+          const key = `${sample}-${scheme}-${layout.drawn}`;
           const context = await browser.newContext({ viewport: layout.viewport, colorScheme: scheme, deviceScaleFactor: 2 });
           const page: Page = await context.newPage();
           await page.goto(
@@ -192,7 +194,7 @@ test.describe("P6: drawn samples, light and dark", () => {
             // Thursday's bar, drawn to its full height by the transition.
             expect(Number(await bars.nth(3).getAttribute("height"))).toBeGreaterThan(100);
           }
-          await page.screenshot({ path: join(dir, `${layout.name}-${key}.png`), fullPage: true });
+          await page.screenshot({ path: join(dir, `${layout.name}-${sample}-${scheme}.png`), fullPage: true });
           await context.close();
         }
       });

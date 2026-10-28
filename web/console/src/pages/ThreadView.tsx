@@ -439,7 +439,7 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
 )}
         </div>,
           changes: <Changes id={t.id} heading={`${changesHeading}-workspace`} changes={changes} steer={edit && !t.requires_workspace_migration && !t.requires_verify_review} workspace={reviewControls} />,
-          artifacts: profile.renderers.artifact === "panel" ? <>{all.filter((item): item is Extract<Item, {kind: "render"}> => item.kind === "render").map(item => <HtmlRenderFrame key={item.id} id={item.id} title={item.title} height={item.height} isStatic={item.static} heights={item.heights} />)}{!all.some(item => item.kind === "render") && <p className="dim small">No recorded artifacts. Generated content remains available in the conversation.</p>}</> : <p className="dim small">This profile shows artifacts inline. Choose panel rendering to move them here.</p>,
+          artifacts: profile.renderers.artifact === "panel" ? <>{all.filter((item): item is Extract<Item, {kind: "render"}> => item.kind === "render").map(item => <HtmlRenderFrame key={item.id} id={item.id} title={item.title} height={item.height} isStatic={item.static} sizes={item.sizes} />)}{!all.some(item => item.kind === "render") && <p className="dim small">No recorded artifacts. Generated content remains available in the conversation.</p>}</> : <p className="dim small">This profile shows artifacts inline. Choose panel rendering to move them here.</p>,
           usage: <><Usage t={t} /><ContextUsage events={live.events} connected={connected} threadState={t.state} /></>,
           "tool-details": <ol className="journal">{all.filter(item => item.kind === "call" || item.kind === "native-tool").map(item => <ShownItem key={`${item.kind}-${item.seq}`} item={item} steer={steer} team={t.team} onChanges={() => showPanel(true)} />)}</ol>,
         }} />
@@ -659,7 +659,7 @@ function JournalItem({ item, steer, team, onChanges }: { item: Item } & ItemProp
     case "render":
       return (
         <li className="j-render">
-          <HtmlRenderFrame id={item.id} title={item.title} height={item.height} isStatic={item.static} heights={item.heights} />
+          <HtmlRenderFrame id={item.id} title={item.title} height={item.height} isStatic={item.static} sizes={item.sizes} />
         </li>
       );
     case "verify":

@@ -226,7 +226,7 @@ async fn the_sidebar_lists_the_team_threads_a_person_may_see() {
 fn a_page_is_drawn_with_its_schemes_theme_and_d3_only_where_it_asks() {
     use hearth_control::renders::page_for;
     let page = r#"<!doctype html><html><head><title>t</title></head><body><script src="hearth:d3"></script><script src="https://cdn.example/d3.js"></script><script>d3.select("body")</script></body></html>"#;
-    let dark = page_for(page, Scheme::Dark);
+    let dark = page_for(page, Scheme::Dark, 728);
     assert!(
         dark.contains("// https://d3js.org v7.9.0"),
         "the vendored d3 is inlined"
@@ -260,7 +260,7 @@ fn a_page_is_drawn_with_its_schemes_theme_and_d3_only_where_it_asks() {
         !dark.contains("#ffffff") && !dark.contains("prefers-color-scheme"),
         "a dark page carries only the dark colours"
     );
-    let light = page_for(page, Scheme::Light);
+    let light = page_for(page, Scheme::Light, 320);
     assert!(light.contains("color-scheme: light;") && light.contains("--background: #ffffff;"));
     assert!(
         !light.contains("#060606"),
@@ -277,9 +277,17 @@ fn a_page_is_drawn_with_its_schemes_theme_and_d3_only_where_it_asks() {
         frames < dark.find("d3js.org").unwrap(),
         "animation frames run on timers before any of the page's scripts"
     );
-    let plain = page_for("<p>no chart here</p>", Scheme::Light);
+    assert!(
+        dark.contains("html { width: 728px; }"),
+        "the page is laid out at its width"
+    );
+    assert!(
+        light.contains("html { width: 320px; }"),
+        "whatever the window"
+    );
+    let plain = page_for("<p>no chart here</p>", Scheme::Light, 728);
     assert!(!plain.contains("d3js.org"), "d3 only when a page asks");
-    let single = page_for("<script src='hearth:d3'></script>", Scheme::Light);
+    let single = page_for("<script src='hearth:d3'></script>", Scheme::Light, 728);
     assert!(
         single.contains("// https://d3js.org v7.9.0"),
         "either quote style"
@@ -293,7 +301,9 @@ const CHART: &str = r#"<!doctype html><html><head><title>c</title></head><body><
 #[derive(Clone, Copy)]
 enum Fake {
     /// Answers with the page as given (as if its scripts left it as it
-    /// was), 300 px tall in light and 340 px in dark.
+    /// was) after a line naming the width it was drawn at. At the desktop
+    /// width it is 300 px tall in light and 340 px in dark; at the phone
+    /// width, 200 px taller.
     Draw,
     /// Answers with an error, as when Chromium fails.
     Refuse,
@@ -324,10 +334,12 @@ fn fake_renderer(
                 let reply = match fake {
                     Fake::Draw => {
                         let scheme = asked.schemes()[0];
+                        let height = if scheme == Scheme::Dark { 340 } else { 300 }
+                            + if asked.width() < 728 { 200 } else { 0 };
                         Drawing::Drawn(vec![Drawn {
                             scheme,
-                            dom: asked.html().to_owned(),
-                            height: if scheme == Scheme::Dark { 340 } else { 300 },
+                            dom: format!("<p>drawn at {}</p>{}", asked.width(), asked.html()),
+                            height,
                         }])
                     }
                     Fake::Refuse => Drawing::Error("zygote could not start".into()),
@@ -370,7 +382,8 @@ async fn get_render(w: &World, url: &str) -> (StatusCode, String, axum::http::He
 }
 
 #[tokio::test]
-async fn a_page_is_drawn_in_both_schemes_and_kept_with_its_snapshots_and_one_event() {
+async fn a_page_is_drawn_in_both_schemes_at_both_widths_and_kept_with_its_snapshots_and_one_event()
+{
     let (renderer, seen) = fake_renderer("draw", Fake::Draw, Duration::from_secs(10));
     let w = world_rendered(
         vec![
@@ -391,17 +404,23 @@ async fn a_page_is_drawn_in_both_schemes_and_kept_with_its_snapshots_and_one_eve
     assert!(offered.contains("\"html_render\""), "{offered}");
     assert_eq!(w.results(&t).await[0]["is_error"], false);
 
-    // Drawn once per scheme, at the reply column's width, each with its theme.
+    // Drawn once per scheme at each width (the desktop's reply column and
+    // a phone's), each with its scheme's theme.
     let asked = seen.lock().unwrap().clone();
-    assert_eq!(asked.len(), 2, "one drawing per scheme");
-    for (scheme, colour) in [(Scheme::Light, "#ffffff"), (Scheme::Dark, "#060606")] {
-        let page = asked
-            .iter()
-            .find(|r| r.schemes() == [scheme])
-            .unwrap_or_else(|| panic!("no {scheme:?} drawing"));
-        assert_eq!(page.width(), 728);
-        assert!(page.html().contains(&format!("--background: {colour};")));
-        assert!(page.html().contains("Build times"));
+    assert_eq!(asked.len(), 4, "one drawing per scheme and width");
+    for width in [728, 320] {
+        for (scheme, colour) in [(Scheme::Light, "#ffffff"), (Scheme::Dark, "#060606")] {
+            let page = asked
+                .iter()
+                .find(|r| r.schemes() == [scheme] && r.width() == width)
+                .unwrap_or_else(|| panic!("no {scheme:?} drawing at {width}"));
+            assert!(page.html().contains(&format!("--background: {colour};")));
+            assert!(page.html().contains("Build times"));
+            assert!(
+                page.html()
+                    .contains(&format!("html {{ width: {width}px; }}"))
+            );
+        }
     }
 
     // One page, both snapshots and one event, together.
@@ -416,17 +435,31 @@ async fn a_page_is_drawn_in_both_schemes_and_kept_with_its_snapshots_and_one_eve
     let shown = &shown[0];
     assert_eq!(shown["static"], true);
     assert_eq!(shown["title"], "build times");
-    assert_eq!(shown["heights"], json!({"light": 300, "dark": 340}));
-    assert_eq!(shown["height"], 340, "the frame fits the taller drawing");
+    assert_eq!(
+        shown["sizes"],
+        json!([
+            {"scheme": "light", "width": 728, "height": 300},
+            {"scheme": "dark", "width": 728, "height": 340},
+            {"scheme": "light", "width": 320, "height": 500},
+            {"scheme": "dark", "width": 320, "height": 540},
+        ])
+    );
+    assert_eq!(
+        shown["height"], 340,
+        "the page's height is its taller desktop drawing"
+    );
     assert_eq!(count(&w, "thread_renders").await, 1);
-    assert_eq!(count(&w, "thread_render_snapshots").await, 2);
+    assert_eq!(count(&w, "thread_render_snapshots").await, 4);
     let id = shown["render"].as_i64().unwrap();
 
-    // The reader gets the snapshot of the scheme asked for, with no script.
-    for (query, colour, other) in [
-        ("?scheme=dark", "#060606", "#ffffff"),
-        ("?scheme=light", "#ffffff", "#060606"),
-        ("", "#ffffff", "#060606"),
+    // The reader gets the snapshot of the scheme and width asked for (light
+    // and the desktop's by default), with no script.
+    for (query, colour, other, width) in [
+        ("?scheme=dark", "#060606", "#ffffff", 728),
+        ("?scheme=light", "#ffffff", "#060606", 728),
+        ("", "#ffffff", "#060606", 728),
+        ("?scheme=dark&width=320", "#060606", "#ffffff", 320),
+        ("?width=320", "#ffffff", "#060606", 320),
     ] {
         let (status, body, headers) = get_render(&w, &format!("/api/v1/renders/{id}{query}")).await;
         assert_eq!(status, StatusCode::OK, "{query}: {body}");
@@ -435,6 +468,10 @@ async fn a_page_is_drawn_in_both_schemes_and_kept_with_its_snapshots_and_one_eve
         assert_eq!(headers["cache-control"], "no-store");
         assert_eq!(headers["x-content-type-options"], "nosniff");
         assert!(body.contains("Build times"), "{query}: {body}");
+        assert!(
+            body.contains(&format!("drawn at {width}")),
+            "{query}: {body}"
+        );
         assert!(
             body.contains(&format!("--background: {colour};")),
             "{query}: {body}"
@@ -450,8 +487,10 @@ async fn a_page_is_drawn_in_both_schemes_and_kept_with_its_snapshots_and_one_eve
             "links open a new tab: {body}"
         );
     }
-    let (status, _, _) = get_render(&w, &format!("/api/v1/renders/{id}?scheme=purple")).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
+    for bad in ["?scheme=purple", "?width=500"] {
+        let (status, _, _) = get_render(&w, &format!("/api/v1/renders/{id}{bad}")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{bad}");
+    }
 
     let err =
         w.h.db
@@ -534,8 +573,8 @@ async fn a_stored_snapshot_that_fails_the_check_is_served_as_source() {
     // Written past the sanitizer, as a hand edit or a bad redaction could.
     client
         .execute(
-            "INSERT INTO thread_render_snapshots (render_id, scheme, thread_id, html, height, policy)
-             VALUES ($1, 'light', $2::text::uuid,
+            "INSERT INTO thread_render_snapshots (render_id, scheme, width, thread_id, html, height, policy)
+             VALUES ($1, 'light', 728, $2::text::uuid,
                      '<!doctype html><html><head></head><body><p onclick=\"x()\">hi</p></body></html>',
                      320, 'static-v1')",
             &[&id, &t],

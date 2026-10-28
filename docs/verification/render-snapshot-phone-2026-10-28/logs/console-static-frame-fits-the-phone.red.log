@@ -1,0 +1,31 @@
+
+ RUN  v5.0.5 /private/tmp/claude-501/-Users-cno-hyper-stigmergic-morphogenesisII/2d3ea2b3-9b94-43f3-9ae9-c6757a2ac8c9/scratchpad/wt/web/console
+
+ ❯ tests/render-frame.test.tsx (8 tests | 1 failed | 7 skipped) 23ms
+   ❯ static snapshots (4)
+     × shows the phone drawing in a frame narrower than the desktop's 22ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/render-frame.test.tsx > static snapshots > shows the phone drawing in a frame narrower than the desktop's
+AssertionError: the drawing that fits a phone: expected '/api/v1/renders/42?policy=static-v1&s…' to be '/api/v1/renders/42?policy=static-v1&s…' // Object.is equality
+
+Expected: "/api/v1/renders/42?policy=static-v1&scheme=light&width=320"
+Received: "/api/v1/renders/42?policy=static-v1&scheme=light&width=728"
+
+ ❯ tests/render-frame.test.tsx:99:72
+     97|     render(<HtmlRenderFrame id={42} title="Build times" height={340} i…
+     98|     const frame = screen.getByTitle("Build times") as HTMLIFrameElemen…
+     99|     expect(frame.getAttribute("src"), "the drawing that fits a phone")…
+       |                                                                        ^
+    100|     expect(frame.getAttribute("height"), "its own height, taller as it…
+    101|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 skipped (8)
+   Start at  18:39:17
+   Duration  508ms (environment 65%, import 23%, transform 6%, tests 5%, worker 1%)
+

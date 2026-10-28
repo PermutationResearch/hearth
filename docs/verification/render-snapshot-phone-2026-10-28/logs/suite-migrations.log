@@ -1,0 +1,17 @@
+   Compiling hearth-control v0.1.0 (/private/tmp/claude-501/-Users-cno-hyper-stigmergic-morphogenesisII/2d3ea2b3-9b94-43f3-9ae9-c6757a2ac8c9/scratchpad/wt/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 3m 06s
+     Running tests/migrations.rs (/Volumes/HearthRender2d3e/target/debug/deps/migrations-a6a40d7e3e9e6b1e)
+
+running 9 tests
+test a_database_newer_than_the_binary_is_refused ... ok
+test a_migration_edited_after_it_was_applied_is_refused ... ok
+test legacy_verify_cutover_preserves_commands_and_skips_removed_definitions ... ok
+test legacy_root_threads_are_classified_without_rewriting_their_workspace_or_history ... ok
+test machine_event_order_numbers_existing_events_and_then_guards_the_counter ... ok
+test migrating_twice_changes_nothing ... ok
+test people_accounts_migration_preserves_removed_records ... ok
+test privilege_cutover_quarantines_all_written_legacy_accounts_and_historical_grants ... ok
+test verified_email_upgrade_preserves_identity_grants_and_sessions ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 46.40s
+

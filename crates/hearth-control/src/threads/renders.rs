@@ -55,8 +55,11 @@ impl Threads {
         html: &str,
         shots: &[Shot],
     ) -> Result<()> {
+        // The page's own height: its taller desktop drawing.
+        let desktop = i32::try_from(pages::WIDTHS[0]).unwrap_or(i32::MAX);
         let height = shots
             .iter()
+            .filter(|s| s.width == desktop)
             .map(|s| s.height)
             .max()
             .unwrap_or(pages::MIN_HEIGHT);
@@ -71,16 +74,17 @@ impl Threads {
             )
             .await?
             .get(0);
-        let mut heights = serde_json::Map::new();
+        let mut sizes = Vec::with_capacity(shots.len());
         for shot in shots {
             let scheme = pages::scheme_name(shot.scheme);
             tx.execute(
                 "INSERT INTO thread_render_snapshots
-                    (render_id, scheme, thread_id, html, height, policy)
-                 VALUES ($1, $2, $3, $4, $5, $6)",
+                    (render_id, scheme, width, thread_id, html, height, policy)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7)",
                 &[
                     &id,
                     &scheme,
+                    &shot.width,
                     &thread.id,
                     &shot.html,
                     &shot.height,
@@ -88,7 +92,7 @@ impl Threads {
                 ],
             )
             .await?;
-            heights.insert(scheme.into(), json!(shot.height));
+            sizes.push(json!({"scheme": scheme, "width": shot.width, "height": shot.height}));
         }
         let event = insert_event(
             &tx,
@@ -100,7 +104,7 @@ impl Threads {
                 "title": title,
                 "height": height,
                 "static": true,
-                "heights": heights,
+                "sizes": sizes,
             }),
         )
         .await?;
@@ -110,14 +114,15 @@ impl Threads {
     }
 
     /// A page an agent showed, for someone who may view its thread: its
-    /// snapshot in `scheme` when it has one that still passes the check,
-    /// otherwise its source.
+    /// snapshot in `scheme` at `width` when it has one that still passes the
+    /// check, otherwise its source.
     pub async fn render<R: HostRpc>(
         &self,
         control: &Control<R>,
         who: &Principal,
         id: i64,
         scheme: Scheme,
+        width: i32,
     ) -> Result<Served> {
         let client = self.inner.pool.get().await?;
         let row = client
@@ -125,9 +130,9 @@ impl Threads {
                 "SELECT r.thread_id, r.html, s.html
                    FROM thread_renders r
                    LEFT JOIN thread_render_snapshots s
-                     ON s.render_id = r.id AND s.scheme = $2
+                     ON s.render_id = r.id AND s.scheme = $2 AND s.width = $3
                   WHERE r.id = $1",
-                &[&id, &pages::scheme_name(scheme)],
+                &[&id, &pages::scheme_name(scheme), &width],
             )
             .await?
             .ok_or_else(|| Error::NotFound(format!("no render {id}")))?;

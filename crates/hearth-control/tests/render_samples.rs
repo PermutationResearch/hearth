@@ -7,13 +7,14 @@
 //! Ignored: it needs a browser. Run it with
 //! `HEARTH_RENDER_CHROMIUM=<chromium or chrome> HEARTH_RENDER_SAMPLES=<dir>
 //! cargo test -p hearth-control --test render_samples -- --ignored`.
-//! It writes `<name>-<scheme>.html` and `heights.json` to that directory.
+//! It writes `<name>-<scheme>-<width>.html` and `heights.json` to that
+//! directory.
 //! Nothing here limits the network: the sample pages make no requests.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use hearth_control::renders::{MAX_HEIGHT, MIN_HEIGHT, WIDTH, page_for, scheme_name};
+use hearth_control::renders::{MAX_HEIGHT, MIN_HEIGHT, WIDTHS, page_for, scheme_name};
 use hearth_render::{Chromium, Reply, Request, Scheme, draw};
 
 /// A d3 bar chart drawn with a transition, so it only looks finished if
@@ -95,46 +96,38 @@ fn draws_the_samples() {
         ("dashboard", DASHBOARD),
         ("diagram", DIAGRAM),
     ] {
-        for scheme in [Scheme::Light, Scheme::Dark] {
-            let page = Request::new(page_for(html, scheme), WIDTH, vec![scheme]).expect("request");
-            let work = out.join(format!("work-{name}-{}", scheme_name(scheme)));
-            std::fs::create_dir_all(&work).expect("work dir");
-            let drawn = match draw(&chromium, &page, &work) {
-                Reply::Drawn(mut d) => d.remove(0),
-                Reply::Error(e) => panic!("{name} {scheme:?}: {e}"),
-            };
-            let _ = std::fs::remove_dir_all(&work);
-            let snapshot = hearth_render_sanitize::sanitize(&drawn.dom)
-                .unwrap_or_else(|e| panic!("{name} {scheme:?}: {e:?}"))
-                .into_page();
-            if name == "chart" {
-                // Thursday's bar, drawn by a 600 ms transition: only full
-                // height if animation frames ran under virtual time.
-                let bar = snapshot
-                    .match_indices("<rect ")
-                    .nth(3)
-                    .map(|(at, _)| &snapshot[at..])
-                    .expect("five bars");
-                let tall: f64 = bar
-                    .split("height=\"")
-                    .nth(1)
-                    .and_then(|h| h.split('"').next())
-                    .and_then(|h| h.parse().ok())
-                    .expect("a height");
-                assert!(
-                    tall > 100.0,
-                    "{scheme:?}: the transition ran to its end: {tall}"
-                );
+        for width in WIDTHS {
+            for scheme in [Scheme::Light, Scheme::Dark] {
+                let key = format!("{name}-{}-{width}", scheme_name(scheme));
+                let page = Request::new(page_for(html, scheme, width), width, vec![scheme])
+                    .expect("request");
+                let work = out.join(format!("work-{key}"));
+                std::fs::create_dir_all(&work).expect("work dir");
+                let drawn = match draw(&chromium, &page, &work) {
+                    Reply::Drawn(mut d) => d.remove(0),
+                    Reply::Error(e) => panic!("{key}: {e}"),
+                };
+                let _ = std::fs::remove_dir_all(&work);
+                let snapshot = hearth_render_sanitize::sanitize(&drawn.dom)
+                    .unwrap_or_else(|e| panic!("{key}: {e:?}"))
+                    .into_page();
+                if name == "chart" {
+                    let bars: Vec<&str> = snapshot.split("<rect ").skip(1).collect();
+                    assert_eq!(bars.len(), 5, "{key}: five bars");
+                    // Thursday's bar, drawn by a 600 ms transition: only full
+                    // height if animation frames ran under virtual time.
+                    let tall = attribute(bars[3], "height");
+                    assert!(tall > 100.0, "{key}: the transition ran to its end: {tall}");
+                    // Friday's, the last: inside the width it was drawn at.
+                    let right = attribute(bars[4], "x") + attribute(bars[4], "width");
+                    assert!(right <= f64::from(width), "{key}: the chart fits: {right}");
+                }
+                let height = i32::try_from(drawn.height)
+                    .unwrap_or(MAX_HEIGHT)
+                    .clamp(MIN_HEIGHT, MAX_HEIGHT);
+                std::fs::write(out.join(format!("{key}.html")), &snapshot).expect("write snapshot");
+                heights.insert(key, height);
             }
-            let height = i32::try_from(drawn.height)
-                .unwrap_or(MAX_HEIGHT)
-                .clamp(MIN_HEIGHT, MAX_HEIGHT);
-            std::fs::write(
-                out.join(format!("{name}-{}.html", scheme_name(scheme))),
-                &snapshot,
-            )
-            .expect("write snapshot");
-            heights.insert(format!("{name}-{}", scheme_name(scheme)), height);
         }
     }
     std::fs::write(
@@ -142,4 +135,14 @@ fn draws_the_samples() {
         serde_json::to_string_pretty(&heights).expect("json"),
     )
     .expect("write heights");
+}
+
+/// A number attribute of the element whose attributes `tag` starts with.
+fn attribute(tag: &str, name: &str) -> f64 {
+    tag.split(&format!(" {name}=\""))
+        .nth(1)
+        .or_else(|| tag.strip_prefix(&format!("{name}=\"")))
+        .and_then(|v| v.split('"').next())
+        .and_then(|v| v.parse().ok())
+        .unwrap_or_else(|| panic!("no {name} in {tag:.80}"))
 }

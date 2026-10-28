@@ -38,12 +38,15 @@ regenerated. [Record](../../docs/verification/turn-checkpoints-2026-10-28/README
 
 ## Render snapshots: the console frame — 2026-10-28
 
-Two proofs guard step 4 of the [snapshot plan](../../docs/plans/html-render-static-snapshots.md):
-`console-static-frame-grants-no-scripts` and
-`console-static-frame-follows-the-scheme` (VM Vitest checks of
-`tests/render-frame.test.tsx`). Both were caught on macOS; their VM `check`
-scripts have not been replayed
-([record](../../docs/verification/render-snapshot-console-2026-10-28/README.md)).
+Three proofs guard step 4 of the [snapshot plan](../../docs/plans/html-render-static-snapshots.md):
+`console-static-frame-grants-no-scripts`,
+`console-static-frame-follows-the-scheme` and
+`console-static-frame-fits-the-phone` (VM Vitest checks of
+`tests/render-frame.test.tsx`). All three were caught on macOS, the first
+two again after the phone drawing changed the frame (patches regenerated);
+their VM `check` scripts have not been replayed
+([record](../../docs/verification/render-snapshot-console-2026-10-28/README.md),
+[phone](../../docs/verification/render-snapshot-phone-2026-10-28/README.md)).
 
 ## Render snapshots: publication and serving — 2026-10-28
 

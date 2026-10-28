@@ -1,9 +1,10 @@
 -- Static snapshots of html_render pages
 -- (docs/plans/html-render-static-snapshots.md, section 6). A page is drawn
--- once at publication, with no network, in each colour scheme; what its
--- scripts left is cleaned of every script and stored here. Readers are
--- served the snapshot, never the agent's page. Kept with the page; never
--- changed or deleted, except by a redaction of its text.
+-- once at publication, with no network, in each colour scheme and at the
+-- desktop and the phone width; what its scripts left is cleaned of every
+-- script and stored here. Readers are served the snapshot, never the
+-- agent's page. Kept with the page; never changed or deleted, except by a
+-- redaction of its text.
 
 -- A snapshot names its page and that page's thread together, so the
 -- thread a redaction waits on is the page's own.
@@ -13,6 +14,9 @@ ALTER TABLE thread_renders
 CREATE TABLE thread_render_snapshots (
     render_id   bigint NOT NULL,
     scheme      text NOT NULL CHECK (scheme IN ('light', 'dark')),
+    -- The width it was drawn at, in CSS pixels: the reply column on a
+    -- desktop, or a phone's.
+    width       integer NOT NULL CHECK (width IN (320, 728)),
     thread_id   uuid NOT NULL,
     html        text NOT NULL CHECK (octet_length(html) BETWEEN 1 AND 2097152),
     -- The page's height as drawn, in CSS pixels, within the frame's limits.
@@ -20,7 +24,7 @@ CREATE TABLE thread_render_snapshots (
     -- The cleaning policy the snapshot passed (hearth-render-sanitize).
     policy      text NOT NULL CHECK (length(policy) BETWEEN 1 AND 100),
     created_at  timestamptz NOT NULL DEFAULT clock_timestamp(),
-    PRIMARY KEY (render_id, scheme),
+    PRIMARY KEY (render_id, scheme, width),
     FOREIGN KEY (render_id, thread_id) REFERENCES thread_renders (id, thread_id)
         ON DELETE RESTRICT
 );
@@ -37,5 +41,5 @@ CREATE TRIGGER thread_render_snapshots_no_truncate BEFORE TRUNCATE ON thread_ren
 INSERT INTO redaction_stores
     (table_name, key_columns, key_types, text_columns, text_types, thread_column)
 VALUES
-    ('thread_render_snapshots', '{render_id,scheme}', '{bigint,text}', '{html}', '{text}',
+    ('thread_render_snapshots', '{render_id,scheme,width}', '{bigint,text,integer}', '{html}', '{text}',
      'thread_id');

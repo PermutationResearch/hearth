@@ -286,7 +286,11 @@ pub const STORES: &[Store] = &[
     // sanitizer's check is served as source (`renders::still_clean`).
     Store {
         table: "thread_render_snapshots",
-        key: &[("render_id", "bigint"), ("scheme", "text")],
+        key: &[
+            ("render_id", "bigint"),
+            ("scheme", "text"),
+            ("width", "integer"),
+        ],
         columns: &[text("html", None)],
         thread: Some("thread_id"),
     },

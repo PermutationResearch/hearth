@@ -173,15 +173,26 @@ describe("pages and pills", () => {
       ev("tool.result", { call_id: "r1", output: "Shown", state: "done" }),
     ]);
     expect(items.map((i) => i.kind)).toEqual(["call", "render"]);
-    expect(items[1]).toEqual({ kind: "render", seq: 2, id: 9, title: "Build times", height: 320, static: false, heights: {} });
+    expect(items[1]).toEqual({ kind: "render", seq: 2, id: 9, title: "Build times", height: 320, static: false, sizes: [] });
   });
 
-  it("keeps a static page's drawn height in each scheme", () => {
+  it("keeps a static page's drawings, dropping malformed ones", () => {
     seq = 0;
     const [item] = timeline([
-      ev("render.shown", { render: 4, title: "Q3", height: 340, static: true, heights: { light: 300, dark: 340, sepia: 9 } }),
+      ev("render.shown", {
+        render: 4, title: "Q3", height: 340, static: true,
+        sizes: [
+          { scheme: "light", width: 728, height: 300 },
+          { scheme: "dark", width: 320, height: 540 },
+          { scheme: "sepia", width: 728, height: 9 },
+          { scheme: "dark", width: "320", height: 1 },
+        ],
+      }),
     ]);
-    expect(item).toEqual({ kind: "render", seq: 1, id: 4, title: "Q3", height: 340, static: true, heights: { light: 300, dark: 340 } });
+    expect(item).toEqual({
+      kind: "render", seq: 1, id: 4, title: "Q3", height: 340, static: true,
+      sizes: [{ scheme: "light", width: 728, height: 300 }, { scheme: "dark", width: 320, height: 540 }],
+    });
   });
 
   it("lists the calls that wait for a person, oldest first", () => {

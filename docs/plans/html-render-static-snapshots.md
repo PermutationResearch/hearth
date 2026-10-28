@@ -4,9 +4,9 @@ Status: steps 1 to 3 done (2026-10-28; records:
 [sanitizer](../verification/render-snapshot-sanitizer-2026-10-28/README.md),
 [no network](../verification/render-egress-2026-10-28/README.md),
 [publication and serving](../verification/render-snapshot-publication-2026-10-28/README.md),
-[console](../verification/render-snapshot-console-2026-10-28/README.md));
-step 4 done for desktop and full screen, while the phone width needs the
-360 px drawing from Risks; step 5 not started. Written 2026-10-28.
+[console](../verification/render-snapshot-console-2026-10-28/README.md),
+[phone drawing](../verification/render-snapshot-phone-2026-10-28/README.md));
+step 5 not started. Written 2026-10-28.
 
 ## Why
 
@@ -95,14 +95,18 @@ is offered a tool that always fails.
    `<style>` only (its colours, `color-scheme`, no `prefers-color-scheme`
    block), d3 inlined where asked, then the agent's HTML. The renderer
    appends the measuring script.
-3. Ask the renderer for each scheme, in parallel, one request each. On
-   error or timeout, return a tool error with the reason and store nothing.
+3. Ask the renderer for each scheme at each width (728 px, the desktop's
+   reply column, and 320 px, a phone's), one request each, two at a time.
+   On error or timeout, return a tool error with the reason and store
+   nothing. The page's width is set on it (`html { width }`), not left to
+   the window: headless Chrome on macOS lays out no narrower than 500 px.
 4. Sanitize each drawing (section 3); refuse a page whose snapshot is over
    2 MiB. The height is clamped to 80..=2000.
 5. In one transaction: insert into `thread_renders` (unchanged, keeps the
    agent's source; its height is the taller drawing) and one row per scheme
-   into `thread_render_snapshots`, then record `render.shown` with
-   `{render, title, height, static: true, heights: {light, dark}}`.
+   and width into `thread_render_snapshots`, then record `render.shown`
+   with `{render, title, height, static: true, sizes: [{scheme, width,
+   height}]}`.
 
 A theme per scheme rather than one stylesheet with a dark media block: the
 snapshot is shown in the scheme it was drawn in, so its CSS variables must
@@ -139,7 +143,7 @@ An allowlist, not a denylist:
   default-src 'none'; script-src 'none'; style-src 'unsafe-inline';
   img-src data:; font-src data:; frame-ancestors 'self'`,
   plus the current `nosniff`, `no-referrer` and `no-store` headers.
-- `scheme` defaults to `light`; any other value is a 400.
+- `scheme` defaults to `light` and `width` to 728; anything else is a 400.
 - Without a snapshot (older pages): unchanged inert `text/plain`.
 - A stored snapshot is checked again (`hearth_render_sanitize::violations`)
   each time it is served. One that fails (a hand edit, or a redaction that
@@ -159,7 +163,8 @@ which one was load-bearing.
   `src=/api/v1/renders/{id}?policy=static-v1&scheme={theme}` and the measured
   height. The "Historical HTML source" caption only shows for old pages.
 - The scheme follows the console's theme, and the frame reloads when the
-  theme changes. Its height is that scheme's drawn height.
+  theme changes. The frame measures its width and shows the widest drawing
+  that fits (the phone's below 728 px), at that drawing's height.
 - Done 2026-10-28. P6 found that `requestAnimationFrame` never advances
   under virtual time, so `page_for` now puts animation frames on timers
   before the page's scripts.
@@ -175,12 +180,13 @@ ALTER TABLE thread_renders ADD CONSTRAINT thread_renders_id_thread UNIQUE (id, t
 CREATE TABLE thread_render_snapshots (
     render_id  bigint NOT NULL,
     scheme     text   NOT NULL CHECK (scheme IN ('light', 'dark')),
+    width      integer NOT NULL CHECK (width IN (320, 728)),
     thread_id  uuid   NOT NULL,
     html       text   NOT NULL CHECK (octet_length(html) BETWEEN 1 AND 2097152),
     height     integer NOT NULL CHECK (height BETWEEN 80 AND 2000),
     policy     text   NOT NULL,  -- the sanitizer policy it passed
     created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-    PRIMARY KEY (render_id, scheme),
+    PRIMARY KEY (render_id, scheme, width),
     FOREIGN KEY (render_id, thread_id) REFERENCES thread_renders (id, thread_id)
 );
 ```
@@ -234,7 +240,8 @@ setup against that control plane.
 3. Migration, publication and serving; P4, P5. Done 2026-10-28 on macOS
    with a stand-in renderer (the Linux renderer is P1's).
 4. Console frame; P3, P6. Done 2026-10-28 on macOS (system Chrome, no
-   stack). P6 shows the phone width is broken (see Risks).
+   stack). P6 showed the phone width broken; the phone drawing fixed it
+   (see Risks).
 5. Docs.
 
 ## Risks
@@ -252,8 +259,10 @@ setup against that control plane.
   P6 shows real breakage, add a 360 px snapshot rather than bring scripts back.
   **Happened** (2026-10-28, P6). A d3 chart keeps its 728 px geometry and
   shows two of five bars at 343 px, and a CSS dashboard reflows taller
-  than its frame. The frame's scrollbar is hidden. Open: the 360 px
-  drawing.
+  than its frame. The frame's scrollbar is hidden. **Fixed** the same
+  day with a 320 px drawing per scheme. Script-laid charts that read
+  `window.innerWidth` instead of their element's width can still come out
+  wrong, and the tool description says so.
 - **ammonia drops SVG or `<style>`**. Response: html5ever allowlist walk, same
   P2 properties.
 
