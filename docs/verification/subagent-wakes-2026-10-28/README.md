@@ -24,9 +24,23 @@ include the `heartbox_sessions` lookup that `3d2606e` added to the reach
 path, and none from `subagent_spawns`. The session that held `fcnest`
 before this one reported the same count on its own branch.
 
+## After merging `slice-2/control-plane` (`630cba8`)
+
+The branch merged `630cba8` (turn checkpoints) as `2d6fe5f`; the only
+conflict was this directory's README entry in `tests/mutations/README.md`.
+Recovery's new line moved `fleet-coordinator-wakeup`'s context, so that
+patch was regenerated with the same defect (`a361440`).
+
+| Check | Where | Result |
+| --- | --- | --- |
+| `cargo clippy -p hearth-control --all-targets --keep-going --locked --offline -j 1 -- -D warnings` | macOS, a copy outside `$HOME` with a private `CARGO_HOME` (no ra-jit wrapper) | clean; the library and every test target were checked |
+| `--lib` and `--test` `subagent_wakes`, `subagents`, `fleet_wakeup`, `eval_configuration`, `threads`, `turn_checkpoints`, `provider_native_turn_checkpoints`, `migrations`, `ahp`, `runtime_role` | `fcnest`, as above, fresh guest directory | all passed (62, 4, 7, 8, 1, 21, 5, 3, 9, 7, 3) |
+| replays of the four proofs above and `fleet-coordinator-wakeup` | `fcnest` | all five caught |
+
+Seven other committed patches do not apply on this tree, and did not apply
+on `630cba8` either; another session is regenerating them.
+
 **Not run:**
-- clippy: the guest toolroot has no clippy, and the Mac had 3.7 GiB free,
-  below the 4 GiB floor for a Rust build;
 - the console's Vitest suite, including the new `agents.ready` timeline
   case: neither the Mac checkout nor `fcnest` has the console's
   `node_modules`, and `fcnest` has no Node;
