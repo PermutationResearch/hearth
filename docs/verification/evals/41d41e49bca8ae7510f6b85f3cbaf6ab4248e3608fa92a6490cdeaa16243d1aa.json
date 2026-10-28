@@ -1,0 +1,6 @@
+{
+  "exempt": "New spawn_agent parameters (wake, request_id) change the tool schema and cannot be expressed by a configuration-only candidate. This records the owner-approved subagent wake (docs/plans/thread-orchestration.md phase 1); it does not claim a measured model-quality improvement.",
+  "by": "Claude Code, implementing the owner-approved Hearth thread-orchestration phase 1",
+  "baseline": "sha256:a93fb006caf2f02e3776134d086b061daa5298d32da9d6a35173adb15ef61135",
+  "candidate": "sha256:41d41e49bca8ae7510f6b85f3cbaf6ab4248e3608fa92a6490cdeaa16243d1aa"
+}

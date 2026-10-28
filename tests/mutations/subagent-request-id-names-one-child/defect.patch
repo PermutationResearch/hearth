@@ -1,0 +1,14 @@
+diff --git a/crates/hearth-control/migrations/0070_subagent_spawns.sql b/crates/hearth-control/migrations/0070_subagent_spawns.sql
+index 9d98c33..2711315 100644
+--- a/crates/hearth-control/migrations/0070_subagent_spawns.sql
++++ b/crates/hearth-control/migrations/0070_subagent_spawns.sql
+@@ -14,8 +14,7 @@ CREATE TABLE subagent_spawns (
+     wake             boolean NOT NULL,
+     -- The parent's `agents.ready` event that carried this child's report.
+     reported_seq     bigint CHECK (reported_seq IS NULL OR wake),
+-    created_at       timestamptz NOT NULL DEFAULT clock_timestamp(),
+-    UNIQUE (parent_thread_id, request_id)
++    created_at       timestamptz NOT NULL DEFAULT clock_timestamp()
+ );
+ 
+ CREATE INDEX subagent_spawns_waking ON subagent_spawns (parent_thread_id)

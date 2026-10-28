@@ -1180,9 +1180,9 @@ impl Threads {
                    FROM thread_events e, jsonb_array_elements(e.payload->'changes') AS c
                   WHERE e.thread_id = $1 AND e.kind = 'tool.result' AND e.payload ? 'changes'
                     AND e.seq > coalesce((SELECT max(seq) FROM thread_events
-                                           WHERE thread_id = $1 AND kind IN ('user.message', 'fleet.ready')), 0)
+                                           WHERE thread_id = $1 AND kind = ANY($2)), 0)
                   ORDER BY e.seq",
-                &[&thread.id],
+                &[&thread.id, &RUN_INPUTS.as_slice()],
             )
             .await?;
         let unlisted: Vec<String> = client
@@ -1190,9 +1190,9 @@ impl Threads {
                 "SELECT e.payload->>'changes_unlisted' FROM thread_events e
                   WHERE e.thread_id = $1 AND e.kind = 'tool.result' AND e.payload ? 'changes_unlisted'
                     AND e.seq > coalesce((SELECT max(seq) FROM thread_events
-                                           WHERE thread_id = $1 AND kind IN ('user.message', 'fleet.ready')), 0)
+                                           WHERE thread_id = $1 AND kind = ANY($2)), 0)
                   ORDER BY e.seq",
-                &[&thread.id],
+                &[&thread.id, &RUN_INPUTS.as_slice()],
             )
             .await?
             .iter()

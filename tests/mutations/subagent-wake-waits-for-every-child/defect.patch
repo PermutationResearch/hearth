@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/agent_wakeup.rs b/crates/hearth-control/src/threads/agent_wakeup.rs
+index fed3d4d..0e79ae1 100644
+--- a/crates/hearth-control/src/threads/agent_wakeup.rs
++++ b/crates/hearth-control/src/threads/agent_wakeup.rs
+@@ -110,7 +110,7 @@ impl Threads {
+             )
+             .await?;
+         // One wake for all of them, so never while one still works.
+-        if children.is_empty() || children.iter().any(|row| row.get::<_, bool>(1)) {
++        if children.is_empty() {
+             return Ok(false);
+         }
+         let ids: Vec<Uuid> = children.iter().map(|row| row.get(0)).collect();

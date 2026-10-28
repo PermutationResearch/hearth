@@ -7,7 +7,8 @@ impl Threads {
     /// model calls they left unfinished `abandoned`, and stop uncertain model
     /// operations rather than reissuing them. Other runs resume from their
     /// journal. Called on start and then periodically. Returns how
-    /// many runs were taken over or started from settled fleet batches.
+    /// many runs were taken over or started from settled fleet batches or
+    /// from waking subagents.
     pub async fn recover(&self) -> Result<usize> {
         // Background compaction holds no lease: its stopped calls are
         // settled by age, apart from turn runs.
@@ -84,6 +85,7 @@ impl Threads {
             resumed += 1;
         }
         resumed += self.wake_finished_fleets().await?;
+        resumed += self.wake_waiting_parents().await?;
         Ok(resumed)
     }
 }
