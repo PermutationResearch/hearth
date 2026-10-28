@@ -1,8 +1,8 @@
 diff --git a/web/console/src/components/Shell.tsx b/web/console/src/components/Shell.tsx
-index d1b38f4..3a5f645 100644
+index 54337c1..0ac182e 100644
 --- a/web/console/src/components/Shell.tsx
 +++ b/web/console/src/components/Shell.tsx
-@@ -38,10 +38,7 @@ const NAV_ICON: Record<string, LucideIcon> = {
+@@ -40,10 +40,7 @@ const NAV_ICON: Record<string, LucideIcon> = {
    Overview: House,
    Usage: Gauge,
    Machines: Server,
@@ -13,8 +13,8 @@ index d1b38f4..3a5f645 100644
    Rules: Gavel,
    Teams: Building2,
    Papercuts: Scissors,
-@@ -52,7 +49,6 @@ const NAV_ICON: Record<string, LucideIcon> = {
- const ACCOUNT_ICON: Record<string, LucideIcon> = {
+@@ -55,7 +52,6 @@ const ACCOUNT_ICON: Record<string, LucideIcon> = {
+   Wallet,
    Security: Shield,
    "SSH keys": KeyRound,
 -  "Your notes": StickyNote,

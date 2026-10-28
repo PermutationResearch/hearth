@@ -22,6 +22,58 @@ The script refuses to patch a file with uncommitted changes. While Hearth's work
 is uncommitted, replay the mutations in a committed snapshot of the working tree
 instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
+## Remade replays — 2026-10-28
+
+Seven patches no longer applied on slice-2 (`c013de2`) because the code around
+their guards had changed. Every guard still exists, so each patch was made again
+with `git diff` as the same defect against the current code. The checks are
+unchanged and one `expect` changed. All 198 patches apply on slice-2 `d45572c`.
+
+| Mutation | Defect | Why the old patch failed |
+| --- | --- | --- |
+| `authz-owner-actions-need-owner` | the owner-only arm of `authorize()` asks for `MachineRole::Editor` | `626fb16` added `Action::RestoreMachine` to that arm, which is now one line |
+| `configuration-tools-stay-selected` | `specs_for` loses the whole `configuration["tools"]` filter, as before | a `thread.goal_run_id` block was inserted above it (the old patch also lacked its `diff --git` and `index` lines, which did not stop it applying) |
+| `eval-loads-in-every-arm` | only the candidate arm loads a skill | same line; the lines around it changed |
+| `library-refuses-uncached-queries` | `open_run` calls `query_opt` on the raw `tokio_postgres::Client` through `(**client)` | same line; the lines around it changed, and `cd85f93` changed its query again |
+| `console-board-column-from-state` | the board places a card by `ready` and `status` instead of `state` | same line; the lines around it changed |
+| `console-rules-only-admins-write` | any member may change rules | same line; the lines around it changed |
+| `console-sidebar-icons-distinct` | Tasks, Notes and Skills fall back to `House`, Your notes to `Shield` | `ACCOUNT_ICON` gained `Wallet` |
+
+`console-board-column-from-state` now expects
+``Unable to find role="region" and name `/^In progress/` `` instead of
+`#2 task 2`. Since `5bb444c` the board hides empty columns and calls the
+Claimed column "In progress", so with the defect that column is empty, hidden,
+and the test fails when it looks it up. The test for
+`console-rules-only-admins-write` gained a suffix ("…, with nothing to
+change"); its `-t` selector and `expect` still match, so both were kept.
+
+How each ran. The console and Rust test replays ran as `c7d8a40`, on
+`c013de2`. The clippy replay ran on `1e4176c`, on `d45572c`, after its patch
+was made again:
+
+- **Console (3), caught on macOS.** `scripts/regression-mutation-check.sh` with
+  `REGRESSION_MUTATIONS_DIR` set to copies whose `check` runs
+  `npm --prefix web/console test --` in place of
+  `bash scripts/lima-dev.sh npm test --`, with a review copy's `node_modules`
+  (Vitest 5.0.5). Selectors and `expect` are unchanged. Each baseline ran one
+  test. The defects failed with: the `In progress` lookup above; ``Found
+  multiple elements with the role "button" and name `/Remove rule/` `` at
+  `tests/rules.test.tsx:185`; and `sidebar links that share an icon`, listing
+  `Tasks`, `Notes` and `Skills` as `lucide-house`.
+- **Rust tests (3), caught in `fcnest`.** The script ran in a committed
+  snapshot. A shim stood in for `scripts/lima-dev.sh` and ran each check's own
+  cargo arguments with the toolroot's rust 1.93 against a private
+  PostgreSQL 18.
+- **`library-refuses-uncached-queries`, caught on macOS.** The `fcnest`
+  toolroot has no clippy, so the script ran on the Mac in a copy outside
+  `$HOME`. A shim stood in for `scripts/lima-dev.sh` and ran the check's own
+  cargo arguments with stable clippy 0.1.99, a private `CARGO_HOME` and the
+  machine build queue.
+
+Between `c013de2` and `d45572c`, slice-2 leaves `specs_for` and the other five
+patched files unchanged; in `threads/mod.rs` it changes only other functions
+and `open_run`'s query. The other six replays were not repeated on `d45572c`.
+
 ## Machine reach: one Heartbox probe — 2026-10-28
 
 One proof guards the reach's query budget: `reach-reads-heartbox-bindings-once`

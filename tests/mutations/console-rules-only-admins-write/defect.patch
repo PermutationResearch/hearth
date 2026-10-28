@@ -1,13 +1,13 @@
 diff --git a/web/console/src/pages/Rules.tsx b/web/console/src/pages/Rules.tsx
-index e29a239..ed551ce 100644
+index 2f7b4fb..6f93946 100644
 --- a/web/console/src/pages/Rules.tsx
 +++ b/web/console/src/pages/Rules.tsx
-@@ -19,7 +19,7 @@ export function TeamRules() {
+@@ -22,7 +22,7 @@ export function TeamRules() {
    const me = useMe();
    const rules = useTeamRules(team);
    const membership = me.data?.teams.find((t) => t.slug === team);
 -  const canWrite = isTeamAdmin(membership?.role);
 +  const canWrite = membership !== undefined;
    return (
-     <>
-       <div className="page-head">
+     <ConsolePage title="Approval rules" area={membership?.name ?? team} icon={Gavel} description="Decide when agents should ask, proceed, or stop.">
+       <p className="dim">Set approval preferences for this team's tool calls. Rules take effect on the next matching call.{!canWrite && " Team admins manage these rules."}</p>

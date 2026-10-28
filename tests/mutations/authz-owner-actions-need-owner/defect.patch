@@ -1,13 +1,13 @@
 diff --git a/crates/hearth-control/src/authz.rs b/crates/hearth-control/src/authz.rs
-index 37760ef..e6e1ee6 100644
+index 7084f14..fcb99cd 100644
 --- a/crates/hearth-control/src/authz.rs
 +++ b/crates/hearth-control/src/authz.rs
-@@ -235,7 +235,7 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
-         | Action::RemoveTeammate
-         | Action::AskTeammate => machine_at_least(subject, MachineRole::Editor),
-         Action::Resize | Action::Clone | Action::Configure | Action::Delete => {
--            machine_at_least(subject, MachineRole::Owner)
-+            machine_at_least(subject, MachineRole::Editor)
-         }
+@@ -274,7 +274,7 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
+         | Action::Clone
+         | Action::Configure
+         | Action::Delete
+-        | Action::RestoreMachine => machine_at_least(subject, MachineRole::Owner),
++        | Action::RestoreMachine => machine_at_least(subject, MachineRole::Editor),
      };
      if allowed {
+         Decision::Allow

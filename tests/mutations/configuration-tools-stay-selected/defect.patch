@@ -1,10 +1,11 @@
+diff --git a/crates/hearth-control/src/threads/mod.rs b/crates/hearth-control/src/threads/mod.rs
+index 17e54fd..9042f46 100644
 --- a/crates/hearth-control/src/threads/mod.rs
 +++ b/crates/hearth-control/src/threads/mod.rs
-@@ -751,14 +751,6 @@
-         let mut specs = self.specs();
-         if crate::skills::has_index(thread.notes.as_deref()) {
-             specs.push(tools::skill_spec());
--        }
+@@ -795,14 +795,6 @@ impl Threads {
+                 thread.goal_role.as_deref() == Some("review"),
+             ));
+         }
 -        if let Some(configuration) = &thread.configuration {
 -            // A malformed recorded selection fails closed, including on recovery.
 -            specs.retain(|s| {
@@ -12,6 +13,7 @@
 -                    .as_array()
 -                    .is_some_and(|names| names.iter().any(|name| name.as_str() == Some(s.name)))
 -            });
-         }
+-        }
          specs
      }
+ 

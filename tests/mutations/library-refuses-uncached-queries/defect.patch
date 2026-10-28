@@ -1,8 +1,8 @@
 diff --git a/crates/hearth-control/src/threads/mod.rs b/crates/hearth-control/src/threads/mod.rs
-index c63491d..2e50ff5 100644
+index eb7e981..a9829e8 100644
 --- a/crates/hearth-control/src/threads/mod.rs
 +++ b/crates/hearth-control/src/threads/mod.rs
-@@ -2127,7 +2127,7 @@ impl Threads {
+@@ -2410,7 +2410,7 @@ impl Threads {
      /// The open run, from the journal: the last message after the last end.
      async fn open_run(&self, id: Uuid) -> Result<Option<OpenRun>> {
          let client = self.inner.pool.get().await?;
@@ -10,4 +10,4 @@ index c63491d..2e50ff5 100644
 +        let Some(message) = (**client)
              .query_opt(
                  "SELECT seq, payload->>'text', extract(epoch FROM at)::bigint FROM thread_events
-                   WHERE thread_id = $1 AND kind = 'user.message'
+                   WHERE thread_id = $1 AND kind = ANY($3)
