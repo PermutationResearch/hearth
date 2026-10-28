@@ -1,0 +1,61 @@
+$ zfs snapshot -o hearth:checkpoint-consistency=stopped hrrestore8684/machines/m1@checkpoint-0123456789abcdef0123456789abcdef
+[exit 0]
+$ zfs get -Hp -o property,value guid,createtxg,creation,hearth:checkpoint-consistency hrrestore8684/machines/m1@checkpoint-0123456789abcdef0123456789abcdef
+guid	461614960814806455
+createtxg	15
+creation	1793163465
+hearth:checkpoint-consistency	stopped
+[exit 0]
+$ zfs get -Hp -o value volsize hrrestore8684/machines/m1@checkpoint-0123456789abcdef0123456789abcdef
+67108864
+[exit 0]
+$ zfs get -Hp -o value volsize hrrestore8684/machines/m1
+67108864
+[exit 0]
+$ zfs snapshot -r hrrestore8684/machines@hearth-auto-hourly-1
+[exit 0]
+$ zfs bookmark hrrestore8684/machines/m1@hearth-auto-hourly-1 hrrestore8684/machines/m1#hourly-1
+[exit 0]
+$ zfs snapshot -o hearth:checkpoint-consistency=crash hrrestore8684/machines/m1@checkpoint-fedcba9876543210fedcba9876543210
+[exit 0]
+== before
+$ zfs list -H -t snapshot,bookmark -d 1 -s createtxg -o name hrrestore8684/machines/m1
+hrrestore8684/machines/m1@checkpoint-0123456789abcdef0123456789abcdef
+hrrestore8684/machines/m1@hearth-auto-hourly-1
+hrrestore8684/machines/m1#hourly-1
+hrrestore8684/machines/m1@checkpoint-fedcba9876543210fedcba9876543210
+[exit 0]
+marker: C-latest        
+$ zfs rollback -r hrrestore8684/machines/m1@checkpoint-0123456789abcdef0123456789abcdef
+[exit 0]
+== after
+$ zfs list -H -t snapshot,bookmark -d 1 -s createtxg -o name hrrestore8684/machines/m1
+hrrestore8684/machines/m1@checkpoint-0123456789abcdef0123456789abcdef
+[exit 0]
+marker after rollback: A-at-checkpoint 
+== retry
+$ zfs rollback -r hrrestore8684/machines/m1@checkpoint-0123456789abcdef0123456789abcdef
+[exit 0]
+== resize after a checkpoint
+$ zfs set volsize=128M hrrestore8684/machines/m1
+[exit 0]
+$ zfs get -Hp -o value volsize hrrestore8684/machines/m1@checkpoint-0123456789abcdef0123456789abcdef
+67108864
+[exit 0]
+$ zfs get -Hp -o value volsize hrrestore8684/machines/m1
+134217728
+[exit 0]
+== a newer snapshot with a clone
+$ zfs snapshot hrrestore8684/machines/m1@clone-m2
+[exit 0]
+$ zfs clone hrrestore8684/machines/m1@clone-m2 hrrestore8684/machines/m2
+[exit 0]
+$ zfs rollback -r hrrestore8684/machines/m1@checkpoint-0123456789abcdef0123456789abcdef
+cannot rollback to 'hrrestore8684/machines/m1@checkpoint-0123456789abcdef0123456789abcdef': clones of previous snapshots exist
+use '-R' to force deletion of the following clones and dependents:
+hrrestore8684/machines/m2
+[exit 1]
+== a missing snapshot
+$ zfs get -Hp -o property,value guid hrrestore8684/machines/m1@checkpoint-ffffffffffffffffffffffffffffffff
+cannot open 'hrrestore8684/machines/m1@checkpoint-ffffffffffffffffffffffffffffffff': dataset does not exist
+[exit 1]
