@@ -950,7 +950,6 @@ impl Threads {
                         Err(err) => Outcome::error(err.to_string()),
                     })
                 }
-                "html_render" => Ok(self.publish_render(thread, arguments).await),
                 other => match self.inner.extras.iter().find(|e| e.spec.name == other) {
                     Some(extra) => Ok(match (extra.run)(arguments) {
                         Ok(text) => Outcome::ok(text),

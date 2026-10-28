@@ -197,7 +197,7 @@ The layout follows T3 Code (MIT; studied from its source):
 - **Content:**
   - Markdown replies;
   - code highlighted by Shiki in a worker;
-  - **`html_render`**, an agent tool that shows sandboxed, network-free pages through `/api/v1/renders/{id}`. Pages may use a vendored **d3 v7.9.0** via `<script src="hearth:d3">`, and get T3's CSS variable names with Hearth's values.
+  - **`html_render`** pages, sandboxed and network-free, with a vendored **d3 v7.9.0** via `<script src="hearth:d3">`. Active HTML is disabled, so the tool is no longer offered ([first trim](plans/eval-tool-sets.md#as-built-the-first-trim-2026-10-28)). Pages kept from before are served as inert source through `/api/v1/renders/{id}`.
 - **The look:** Zeron's design tokens (dark `#060606` with accent `#8b7cf6`), Geist fonts and lucide icons.
 - **Numeric Markdown tables get a chart drawn by the console** (`src/tableChart.ts`): change, bars, share, progress, line, diverging. The palette is validated for contrast.
 - **SVG and Mermaid** appear in cards (Source, Copy, Expand).

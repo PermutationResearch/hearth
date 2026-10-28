@@ -1,7 +1,8 @@
 # Tool sets in evals: measure tool changes, and what they cost in context
 
 **Status:** plan, 2026-10-27. Phases 1–3 built 2026-10-27
-([as built](#as-built-phases-1-3-2026-10-27)); phase 4 waits for the suite.
+([as built](#as-built-phases-1-3-2026-10-27)). Phase 4's first trim passed
+2026-10-28 ([as built](#as-built-the-first-trim-2026-10-28)).
 It extends the [trace-replay eval harness](eval-harness.md) (phases 1–4
 built 2026-10-21/22).
 
@@ -293,3 +294,58 @@ Evidence: [verification](../verification/eval-tool-sets-2026-10-27/README.md).
 - **Open decisions kept as proposed:**
   - `TRIM_MIN_HELD_OUT` is 10;
   - `trim` does not require the measured input tokens to fall.
+
+## As built: the first trim (2026-10-28)
+
+**The trim.** `html_render` is no longer offered, and `SYSTEM` no longer
+points to it, while active HTML stays disabled (`renders.rs`, since
+2026-10-20). Every call was refused, so each one was a wasted step. A stray
+call now gets "There is no tool called html_render." Pages kept from before
+are still served as inert source.
+
+**The suite.** `trim-real-failures`, 40 decision points. The cases are kept
+privately, outside the repo; they name journal points and copy no one's text.
+- **Where they come from.** The live instance's journals, with the
+  qualification databases on its host, held two to four real failures, too
+  few. With the owner's OK, 36 realistic tasks ran on its
+  machine `dev` with gpt-6.1-sol on 2026-10-28, and the cases come from those
+  journals.
+- **15 failures:**
+  - 7 `html_render` calls, all refused;
+  - 3 parallel `task_show` calls whose arguments arrived empty;
+  - 4 bare `python` commands on a machine without it;
+  - 1 answer that assumed calendar quarters instead of looking up the team's
+    fiscal year.
+- **25 controls** at points where the agent went right: visual and numeric
+  answers, ask or look up, task graph arguments (no `parent: 0`), notes.
+- **The split:** 14 held-out cases, 26 dev.
+
+**The verdict** (`docs/verification/evals/a93fb006….json`, run `d9a82be9`):
+
+| | Baseline | Replica | Candidate |
+|---|---:|---:|---:|
+| Held-out passes (of 42) | 33 | 32 | 37 |
+| Tool block, held-out (estimated tokens) | 80,066 | | 72,492 |
+| Measured mean input per call | 8,501 | 8,501 | 7,975 |
+
+The floor was 1, with no `must_pass` failure. The measured input covers 126
+held-out calls, all with complete usage. The run made 361 calls, one of them
+retried: 2.45M input tokens, 0.73M of them cache reads, and 94k output, in
+53 minutes. It ran against a throwaway copy of the live database migrated to
+this code, never against the live database.
+
+**Reading it.**
+- **The gain is the render cases.** The candidate cannot make the refused
+  call (dev: baseline 6, candidate 18 of 18).
+- **Elsewhere the candidate stays within the replica's spread.** On dev,
+  bare `python` scored 5, 3 and 3 of 9 (baseline, replica, candidate);
+  `task_show` arguments 4, 3 and 3; task controls 7, 8 and 7.
+- **The claim is limited.** With 14 held-out cases, this means "no
+  regression the suite can see".
+
+**Found on the way, not fixed here:**
+- parallel `task_show` calls whose arguments arrive empty ("The arguments
+  were not valid JSON");
+- `todo` refuses a task ID equal to its phase ID, which its description
+  does not say;
+- `dev`'s image has no `python`, `rg` or `git`.

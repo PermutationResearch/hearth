@@ -1181,7 +1181,7 @@ async fn trim_passes_a_smaller_tool_set_that_holds_and_refuses_one_that_is_not_s
         .tool_set
         .as_mut()
         .unwrap()
-        .retain(|t| t.name != "html_render");
+        .retain(|t| t.name != "lsp_rename");
     let run = threads
         .start_eval_run(control, &alice, "acme", "core", trim(&smaller))
         .await

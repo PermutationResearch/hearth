@@ -160,7 +160,7 @@ fn historical_render_documents_are_served_as_inert_source() {
 async fn active_html_is_refused_until_an_isolated_renderer_is_qualified() {
     let w=world(vec![hearth_testmodel::Reply::tool("r1","html_render",json!({
         "title":"unsafe active page","height":300,"html":"<script>document.body.textContent='ran'</script>"
-    })),hearth_testmodel::Reply::text("Use a diagram instead").expecting("disabled")],Duration::from_secs(30)).await;
+    })),hearth_testmodel::Reply::text("Use a diagram instead").expecting("There is no tool called html_render.")],Duration::from_secs(30)).await;
     let t = w.start("show a page", json!({})).await;
     let thread = w.settled(&t).await;
     assert_eq!(thread["state"], "idle");
