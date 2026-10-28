@@ -103,6 +103,18 @@ A guest-resident agent holds a machine activity lease while its process, tools, 
 
 Provider credentials remain in the gateway's protected credential store. Guests receive expiring grants bound to the admitted person/machine/thread/run and permitted routes. BYOK changes who supplies upstream credentials, not where they may be exposed. Gateway authorization, attribution and reserve/settle limits remain control-plane decisions; adapter-reported usage does not independently charge the ledger or expand a budget.
 
+## MCP boundary
+
+MCP is one more way for a model to propose a tool call. It gets no authority of its own and no separate control plane; the non-negotiable requirements above apply unchanged.
+
+- A proposed `tools/call` executes only after Hearth has journaled the authorization decision in PostgreSQL. An MCP host's or native vendor's own approval prompt is not that decision. Discovery (`initialize`, `tools/list`) may run freely; execution also needs the run's activity lease and, for a call that can spend, a ledger reservation. Missing any of these fails closed.
+- A local (stdio) MCP server for a thread starts under the initiating person's UID through the person-bound machine path, with a constructed environment and no inherited credentials. It never runs as a control-plane process.
+- A remote (Streamable HTTP) MCP server is an outside call through the keyless gateway. Hearth stores no long-lived bearer token or header secret for it; the guest receives only an expiring grant bound to the person/machine/thread/run. The bearer and header `SecretSource` options in `crates/agent/tools/src/mcp_config.rs` must not be wired as they are.
+- A call whose reply is lost, truncated or late stays uncertain and is never issued again automatically.
+- Only tool definitions reach the model. Server instructions, prompts and resources are not injected into model context.
+
+Current state, 2026-10-27: Hearth has no general MCP client. The only one it starts is the integration factory's `call` command behind `integration_run`, which runs on the thread's machine through the person-bound command path, needs a person's approval and is never replayed ([integration factory](operations/integration-factory.md)). Native agents start with MCP disabled: Claude with `mcpServers: {}`, `strictMcpConfig` and managed `allowedMcpServers: []`, Codex with `config.mcp_servers = {}` on `thread/start`. The ACP adapter refuses `session/new` with MCP servers. `adapters/acp/adapter.test.ts` covers that refusal. `adapters/acp/codex.test.ts` checks that Hearth sends the Codex override to a scripted peer, not that Codex honors it. The native Claude qualification (`adapters/acp/qualification/claude-config-native.test.ts`) observes that a repository `.mcp.json` does not run; no native Codex equivalent exists. The lifted MCP host in `crates/agent/tools` compiles only with its `mcp` feature, which `hearth-control` does not enable. `hearth heartbox mcp` and the paid-tool endpoint `POST /mcp/{thread}` perform effects only through authenticated control-plane calls. Wiring an MCP client for the built-in agent needs a red proof for each rule above: removing the authorization check, the person-UID launch or the uncertain-call guard must fail a test.
+
 ## Working-tree repair status
 
 Repairs started at `3e1e62822b08df4b0faad7b9156e4c21f9cc77f9`. Concurrent console

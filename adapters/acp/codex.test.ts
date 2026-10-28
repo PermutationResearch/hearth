@@ -49,6 +49,15 @@ async function withPeer(t: TestContext, scenario: string, check: (backend: Codex
   }
 }
 
+// The vendor's own MCP approval is not a Hearth decision, so Codex must not
+// start any MCP server, including one from a repository's .codex/config.toml.
+test("Codex thread/start replaces every configured MCP server with an empty set", { timeout: 5000 }, async (t) => {
+  await withPeer(t, "record-start", async (_backend, cwd) => {
+    const start = JSON.parse(await readFile(join(cwd, "thread-start.json"), "utf8"));
+    assert.deepEqual(start.config?.mcp_servers, {}, "thread/start must send config.mcp_servers = {}");
+  });
+});
+
 for (const scenario of ["early-approval", "file-approval", "known-telemetry", "startup-config-warning", "startup-remote-disabled"]) {
   test(`Codex ${scenario} preserves the exact current-turn approval and owned effect`, { timeout: 5000 }, async (t) => {
     await withPeer(t, scenario, async (backend, cwd, context, permissions) => {
