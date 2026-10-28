@@ -36,6 +36,17 @@ tests of the retention planner) and `release-needs-the-published-guid`
 `checkpoint-publication-needs-an-unmoved-journal-head` patch, so both were
 regenerated. [Record](../../docs/verification/turn-checkpoints-2026-10-28/README.md).
 
+## Render snapshots: the sanitizer — 2026-10-28
+
+Five proofs guard the [snapshot sanitizer](../../docs/plans/html-render-static-snapshots.md)
+(step 1, proof P2): `render-snapshot-check-catches-what-ammonia-keeps`,
+`render-snapshot-urls-only-web-links-and-data-images`,
+`render-snapshot-links-open-in-a-new-tab`,
+`render-snapshot-cleaned-to-a-fixed-point` and
+`render-snapshot-check-finds-elements` (VM cargo checks). All five were
+caught on macOS against `fdcce0b`; their VM `check` scripts have not been
+replayed in `fcnest` ([record](../../docs/verification/render-snapshot-sanitizer-2026-10-28/README.md)).
+
 ## Goal runs: the review starts with the report — 2026-10-28
 
 One proof guards the runner's review step: `goal-review-starts-with-the-report`

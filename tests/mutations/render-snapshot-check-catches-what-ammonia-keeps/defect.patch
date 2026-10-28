@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-render-sanitize/src/lib.rs b/crates/hearth-render-sanitize/src/lib.rs
+index 7b74bce..4f677d1 100644
+--- a/crates/hearth-render-sanitize/src/lib.rs
++++ b/crates/hearth-render-sanitize/src/lib.rs
+@@ -395,7 +395,7 @@ pub fn sanitize(rendered: &str) -> Result<Snapshot, Refused> {
+ 
+ fn builder() -> Builder<'static> {
+     let mut b = Builder::empty();
+-    b.tags(HTML_TAGS.iter().chain(SVG_TAGS).copied().collect())
++    b.tags(HTML_TAGS.iter().chain(SVG_TAGS).chain(&["meta"]).copied().collect())
+         .clean_content_tags(DROPPED_WITH_CONTENT.iter().copied().collect())
+         .generic_attributes(ATTRIBUTES.iter().copied().collect())
+         .generic_attribute_prefixes(["aria-", "data-"].into_iter().collect())

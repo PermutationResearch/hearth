@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-render-sanitize/src/lib.rs b/crates/hearth-render-sanitize/src/lib.rs
+index 7b74bce..b3a63a9 100644
+--- a/crates/hearth-render-sanitize/src/lib.rs
++++ b/crates/hearth-render-sanitize/src/lib.rs
+@@ -410,7 +410,6 @@ fn builder() -> Builder<'static> {
+                 Some(value.into())
+             }
+         })
+-        .set_tag_attribute_value("a", "target", "_blank")
+         .link_rel(Some("noopener noreferrer"))
+         .strip_comments(true);
+     b

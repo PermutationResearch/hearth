@@ -1,6 +1,7 @@
 # HTML previews as static snapshots (R17 follow-up)
 
-Status: plan, not started. Written 2026-10-28.
+Status: step 1 done (2026-10-28, [record](../verification/render-snapshot-sanitizer-2026-10-28/README.md));
+steps 2 to 5 not started. Written 2026-10-28.
 
 ## Why
 
@@ -91,10 +92,11 @@ same two units.
 The served page must contain no script, whatever the renderer returns.
 An allowlist, not a denylist:
 
-- Library: `ammonia` (html5ever based). It is new to `Cargo.lock`. Before
-  committing to it, confirm it keeps SVG elements in their namespace and
-  can keep `<style>`. If it cannot, write a small allowlist walk over
-  html5ever's tree instead.
+- Library: `ammonia` (html5ever based), in its own crate
+  `crates/hearth-render-sanitize`. It keeps SVG in its namespace and keeps
+  `<style>`, escaping text in an SVG `<style>`. The page is cleaned until a
+  pass changes nothing, then re-parsed with html5ever and checked against
+  the same lists without ammonia's code; anything found refuses the page.
 - Keep: HTML structure and text elements, tables, `details/summary`,
   `<style>`, inline `style`, SVG shape, text, gradient, pattern, marker,
   clip and mask elements with their presentation attributes, `data:` images.
