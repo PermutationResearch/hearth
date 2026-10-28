@@ -353,7 +353,7 @@ async fn preflight_rejection_refuses_stale_epoch() {
 }
 async fn rejected(g: &GitFixture, a: &Attempt) -> (ArtifactReceipt, RejectedCandidate) {
     let (mut p, bundle, digest) = g.proposal(&a.paths[0], "proposal\n");
-    p.task = a.task;
+    p.task = Some(a.task);
     p.attempt = a.id;
     p.epoch = a.epoch;
     p.allowed_paths = a.paths.clone();

@@ -21,10 +21,10 @@ impl Threads {
     }
 
     pub(super) async fn fleet_command(&self, id: Uuid) -> Result<Option<BoundFleetCommand>> {
-        if let Some(provider) = &self.inner.fleet_tools {
-            if let Some(bound) = provider.command_for(id).await? {
-                return Ok(Some(bound));
-            }
+        if let Some(provider) = &self.inner.fleet_tools
+            && let Some(bound) = provider.command_for(id).await?
+        {
+            return Ok(Some(bound));
         }
         let client = self.inner.pool.get().await?;
         let managed: bool = client

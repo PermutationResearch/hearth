@@ -678,6 +678,10 @@ pub fn describe(task: &Value) -> String {
     out
 }
 
+async fn fleet_managed(client: &impl GenericClient, id: i64) -> Result<bool> {
+    Ok(client.query_one("SELECT EXISTS(SELECT 1 FROM fleet_items WHERE task_id=$1 AND state NOT IN ('cancelled','failed','integrated'))", &[&id]).await?.get(0))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -703,8 +707,4 @@ mod tests {
         assert_eq!(state("done", true, false, false), "done");
         assert_eq!(state("dropped", false, false, true), "dropped");
     }
-}
-
-async fn fleet_managed(client: &impl GenericClient, id: i64) -> Result<bool> {
-    Ok(client.query_one("SELECT EXISTS(SELECT 1 FROM fleet_items WHERE task_id=$1 AND state NOT IN ('cancelled','failed','integrated'))", &[&id]).await?.get(0))
 }

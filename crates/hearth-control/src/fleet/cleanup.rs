@@ -61,12 +61,12 @@ impl FleetRuntime {
             epoch: env.attempt.epoch,
         };
         let named = self.client.locate_creation(project.machine, owner).await?;
-        if let (Some(expected), Some(found)) = (&env.resource_id, &named) {
-            if expected != &found.id {
-                return Err(Error::Conflict(
-                    "cleanup name and persisted identity disagree".into(),
-                ));
-            }
+        if let (Some(expected), Some(found)) = (&env.resource_id, &named)
+            && expected != &found.id
+        {
+            return Err(Error::Conflict(
+                "cleanup name and persisted identity disagree".into(),
+            ));
         }
         let resource = match env.resource_id.clone().or_else(|| named.map(|r| r.id)) {
             Some(id) => id,

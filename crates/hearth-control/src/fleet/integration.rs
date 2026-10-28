@@ -387,13 +387,14 @@ impl<E: IntegrationExecutor> Integrator<E> {
             candidate.artifact_dir, candidate.commit, verification_sha256
         );
         let script = format!(
-            "{}\nCANDIDATE={}\nCOMMIT={}\nLOG={}\nVERIFY={}\n{}",
+            "{}\nCANDIDATE={}\nCOMMIT={}\nLOG={}\nVERIFY={}\n{}\n{}",
             scripts::ENVIRONMENT,
             quote(&candidate.workdir),
             quote(&candidate.commit),
             quote(&log_path),
             quote(&verification.script),
-            format!("{}\n{}", scripts::CANDIDATE_VIEW, scripts::VERIFY)
+            scripts::CANDIDATE_VIEW,
+            scripts::VERIFY
         );
         let result = self
             .executor
@@ -504,7 +505,7 @@ impl<E: IntegrationExecutor> Integrator<E> {
             "log_sha256": verified.log_sha256,
         });
         let script = format!(
-            "{}\nREPO={}\nREF={}\nPARENT={}\nCOMMIT={}\nTREE={}\nCANDIDATE={}\nDIR={}\nINTENT={}\nINTENT_FILE={}\nAUTHOR_NAME={}\nAUTHOR_EMAIL={}\nLOG={}\nLOG_SHA={}\n{}",
+            "{}\nREPO={}\nREF={}\nPARENT={}\nCOMMIT={}\nTREE={}\nCANDIDATE={}\nDIR={}\nINTENT={}\nINTENT_FILE={}\nAUTHOR_NAME={}\nAUTHOR_EMAIL={}\nLOG={}\nLOG_SHA={}\n{}\n{}\n{}",
             scripts::ENVIRONMENT,
             quote(&self.target.repository),
             quote(&self.target.target_ref),
@@ -519,12 +520,9 @@ impl<E: IntegrationExecutor> Integrator<E> {
             quote(&self.target.author_email),
             quote(&verified.log_path),
             quote(&verified.log_sha256),
-            format!(
-                "{}\n{}\n{}",
-                scripts::VIEW,
-                scripts::CANDIDATE_VIEW,
-                scripts::PUBLISH
-            )
+            scripts::VIEW,
+            scripts::CANDIDATE_VIEW,
+            scripts::PUBLISH
         );
         let result = self.executor.execute(&script, GIT_TIMEOUT).await?;
         if result.stdout.len() > MAX_OUTPUT || result.stderr.len() > MAX_OUTPUT {
@@ -546,13 +544,14 @@ impl<E: IntegrationExecutor> Integrator<E> {
     pub async fn reconcile(&self, candidate: &Candidate) -> Result<Publication> {
         self.check_candidate(candidate)?;
         let script = format!(
-            "{}\nREPO={}\nREF={}\nPARENT={}\nCOMMIT={}\n{}",
+            "{}\nREPO={}\nREF={}\nPARENT={}\nCOMMIT={}\n{}\n{}",
             scripts::ENVIRONMENT,
             quote(&self.target.repository),
             quote(&self.target.target_ref),
             quote(&candidate.parent),
             quote(&candidate.commit),
-            format!("{}\n{}", scripts::VIEW, scripts::RECONCILE)
+            scripts::VIEW,
+            scripts::RECONCILE
         );
         let out = self
             .run(&script, GIT_TIMEOUT, "publication reconciliation")

@@ -306,12 +306,10 @@ impl FleetRuntime {
                 .await?
                 .get(0);
             drop(c);
-            if exists {
-                if threads.stop_fleet_worker(attempt.id).await.is_err() {
-                    return Err(Error::Host(
-                        "fleet worker stop is uncertain; supervised reconciliation required".into(),
-                    ));
-                }
+            if exists && threads.stop_fleet_worker(attempt.id).await.is_err() {
+                return Err(Error::Host(
+                    "fleet worker stop is uncertain; supervised reconciliation required".into(),
+                ));
             }
         }
         result
@@ -645,9 +643,7 @@ impl FleetRuntime {
             {
                 return self.store.published(a, &observed.observed_target).await;
             }
-            if let Err(error) = sent {
-                return Err(error);
-            }
+            sent?;
             return Err(Error::Host(
                 "publication outcome is uncertain; do not replay the merge".into(),
             ));

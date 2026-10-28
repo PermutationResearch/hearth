@@ -500,12 +500,12 @@ python3 -I -c 'import base64,json,subprocess,sys; print(json.dumps({{"base":subp
         let mut clean = true;
         if let Some(app) = &self.application {
             app.threads.crash_for_tests().await;
-            if let Some(runtime) = app.control.heartboxes() {
-                if let Err(e) = runtime.shutdown().await {
-                    self.evidence
-                        .checkpoint("runtime_shutdown_error", json!({"error":e.to_string()}));
-                    clean = false;
-                }
+            if let Some(runtime) = app.control.heartboxes()
+                && let Err(e) = runtime.shutdown().await
+            {
+                self.evidence
+                    .checkpoint("runtime_shutdown_error", json!({"error":e.to_string()}));
+                clean = false;
             }
         }
         for process in self.processes.drain(..) {
@@ -525,8 +525,8 @@ python3 -I -c 'import base64,json,subprocess,sys; print(json.dumps({{"base":subp
         }
         let control = Control::new(self.db.pool.clone(), self.config.rpc(&self.state));
         for session in &self.sessions {
-            if let Some(app) = &self.application {
-                if app
+            if let Some(app) = &self.application
+                && app
                     .control
                     .heartboxes()
                     .unwrap()
@@ -534,9 +534,8 @@ python3 -I -c 'import base64,json,subprocess,sys; print(json.dumps({{"base":subp
                     .get(&self.who, *session)
                     .await
                     .is_ok_and(|s| s.state == "destroyed")
-                {
-                    continue;
-                }
+            {
+                continue;
             }
             let name = format!("hb-{}", session.simple());
             match control.stop_machine(&self.who, &self.team, &name).await {
@@ -608,6 +607,7 @@ pub fn complete(output: &Output) {
         "native command evidence incomplete"
     );
 }
+#[allow(clippy::too_many_arguments)]
 pub async fn guest_run(
     control: &Control<SshHostRpc>,
     key: &AgentKey,

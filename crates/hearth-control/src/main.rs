@@ -942,10 +942,10 @@ async fn serve(config: &Config) -> Result<()> {
         eprintln!("hearth-control: Heartbox shutdown: {error}");
     }
     // Also join if the HTTP server exits before the signal future completes.
-    if let Some(supervisor) = fleet_supervisor.lock().await.take() {
-        if let Err(error) = supervisor.shutdown().await {
-            eprintln!("hearth-control: fleet shutdown: {error}");
-        }
+    if let Some(supervisor) = fleet_supervisor.lock().await.take()
+        && let Err(error) = supervisor.shutdown().await
+    {
+        eprintln!("hearth-control: fleet shutdown: {error}");
     }
     for task in loops {
         task.abort();
