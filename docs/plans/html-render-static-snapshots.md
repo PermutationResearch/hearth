@@ -6,7 +6,9 @@ Status: steps 1 to 3 done (2026-10-28; records:
 [publication and serving](../verification/render-snapshot-publication-2026-10-28/README.md),
 [console](../verification/render-snapshot-console-2026-10-28/README.md),
 [phone drawing](../verification/render-snapshot-phone-2026-10-28/README.md));
-step 5 not started. Written 2026-10-28.
+step 5 (docs) done. Not merged or deployed. Before deployment: Chromium's own
+sandbox under the unit, a Linux run of P3 to P6, and the full smoke
+(`scripts/smoke-visuals.sh` still describes the 10-20 refusal). Written 2026-10-28.
 
 ## Why
 
@@ -242,7 +244,8 @@ setup against that control plane.
 4. Console frame; P3, P6. Done 2026-10-28 on macOS (system Chrome, no
    stack). P6 showed the phone width broken; the phone drawing fixed it
    (see Risks).
-5. Docs.
+5. Docs. Done 2026-10-28: readiness R17, BRIEFING, C2-D3, the first-trim
+   note, implementation-completion and the systemd README.
 
 ## Risks
 

@@ -41,15 +41,19 @@ Studied: T3 Code (`pingdotgg/t3code`, MIT, commit `13aa882`), read from source, 
 - Tokens are rendered as React spans with colour props. Those go through the CSSOM, which Hearth's `style-src 'self'` allows; Shiki's HTML with `style="…"` attributes would be blocked.
 - Code blocks get a language label and a copy button. Tables scroll inside a focusable region.
 
-**C2-D3. `html_render`: agents show pages, sandboxed and network-free.**
-- **The tool.** `html_render {title, html, height}` stores the page (at most 512 KB) with the thread, and records a `render.shown` event. The agent is told to put the page first and not to restate it, as T3 tells its agents.
-  - Its class is inside (T-D4): it writes only Hearth's own records.
-- **Serving.** `GET /api/v1/renders/{id}` needs viewer on the thread's machine. It serves the page with `Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; frame-ancestors 'self'`.
-  - A page may run its own scripts, in an opaque origin, with no cookies, storage or API.
-  - It **cannot reach the network**. That is stricter than T3, which allows CDN scripts; a model-written page can neither exfiltrate nor phone home.
-- **Bootstrap.** Hearth injects a small script that reports the page's height, plus the console's colours as CSS variables.
-- **In the chat.** An `<iframe sandbox="allow-scripts">` (never `allow-same-origin`) is sized from the reported height, clamped to 80–2000 px, with a full-screen view.
-- **Not built:** `html_preview`, T3's headless-Chrome screenshot of the page for the agent. It would need a browser on the control plane.
+**C2-D3. `html_render`: agents show pages, drawn once with no network and shown as still snapshots.**
+- **History.** As first built, a page ran its own scripts in the reader's frame (`sandbox allow-scripts`, network blocked by CSP). The 2026-10-18 review showed WebRTC gets past CSP. So on 2026-10-20 new pages were refused and old ones served as inert text (readiness R17). On 2026-10-28 the tool was unoffered (first trim).
+- **Now** ([plan](html-render-static-snapshots.md); branch `feat/render-snapshots`, not merged):
+  - **The tool.** `html_render {title, html}` (at most 512 KB) is offered only where the control plane has a renderer (`[render] socket`). The agent is told the page is drawn once and shown still, at 728 and 320 px, and not to restate it. Its class is inside (T-D4).
+  - **Drawing.** `hearth-render@.service` runs headless Chromium in a unit with no network (`PrivateNetwork`, `RestrictAddressFamilies=AF_UNIX`, `IPAddressDeny=any`).
+    - Each page is drawn in light and dark at both widths, with the console's colours as CSS variables and d3 inlined where asked.
+    - Animation frames run on timers, so transitions finish.
+    - Each drawing is cleaned of every script by an allowlist (`hearth-render-sanitize`).
+    - The page, its four snapshots and `render.shown` are kept in one transaction, or nothing is kept.
+  - **Serving.** `GET /api/v1/renders/{id}?scheme=&width=` needs viewer on the thread's machine. It returns the snapshot, checked again on each read, as `text/html` under `sandbox allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-ancestors 'self'`. Older pages stay inert text.
+  - **In the chat.** The frame (`sandbox="allow-popups allow-popups-to-escape-sandbox"`) shows the snapshot of the reader's scheme at the widest drawn width that fits, at its drawn height (80–2000 px), with a full-screen view. Links open in a new tab; nothing else leaves the frame. There is no postMessage bridge.
+  - **Lost:** interactivity that needs scripts (tooltips, zoom, tabs driven by JS). CSS `:hover` and `<details>` still work.
+- **Not built:** `html_preview`, T3's screenshot of the page for the agent.
 
 **C2-D4. Streaming renders finished blocks.**
 - Like T3's default "show finished paragraphs" mode, a streaming reply renders its completed paragraphs, lists, tables, headings and closed fences as Markdown.

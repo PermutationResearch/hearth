@@ -28,7 +28,18 @@ itself is PostgreSQL's `archive_command`.
   network: `PrivateNetwork`, `RestrictAddressFamilies=AF_UNIX` and
   `IPAddressDeny=any`. It needs `hearth-render-page` in `/usr/local/bin` and
   a Chromium at `/usr/bin/chromium` (or edit `HEARTH_RENDER_CHROMIUM`); a
-  snap Chromium will not run there. See
+  snap Chromium will not run there. The control plane offers `html_render`
+  only when `/etc/hearth/control.toml` names the socket:
+
+  ```toml
+  [render]
+  socket = "/run/hearth-render/render.sock"
+  ```
+
+  On Ubuntu 26.04 Chromium's own sandbox does not start under this unit:
+  AppArmor restricts unprivileged user namespaces. Until an AppArmor profile
+  grants it, the unit needs `Environment=HEARTH_RENDER_NO_SANDBOX=1`. The
+  unit is then the only boundary around the page's process. See
   `docs/plans/html-render-static-snapshots.md`.
 
 ```bash
