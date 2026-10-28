@@ -1,0 +1,1 @@
+control: the renderer has no network and only the control plane may call it

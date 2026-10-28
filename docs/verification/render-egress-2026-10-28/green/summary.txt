@@ -1,0 +1,15 @@
+variant: green
+listener hits: 0
+packets on port 47811: 0
+DNS packets naming hearth-render-proof-1793203128: 0
+client status: 0
+--- what the page saw
+beacon: ok true
+fetch: failed TypeError: Failed to fetch
+xhr: failed error
+dns: failed TypeError: Failed to fetch
+eventsource: failed error
+websocket: failed error
+webrtc: ok gathering gathering
+scheme light: page saw light, height 659
+scheme dark: page saw dark, height 659

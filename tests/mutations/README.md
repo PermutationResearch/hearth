@@ -36,6 +36,14 @@ tests of the retention planner) and `release-needs-the-published-guid`
 `checkpoint-publication-needs-an-unmoved-journal-head` patch, so both were
 regenerated. [Record](../../docs/verification/turn-checkpoints-2026-10-28/README.md).
 
+## Render snapshots: the renderer has no network — 2026-10-28
+
+One proof guards the NixOS renderer unit: `render-unit-has-no-network`
+(host nix evaluation; deletes `PrivateNetwork = true;`, and the eval check
+names the renderer). Caught on macOS. The network itself is proved by
+`tests/render-egress/proof.sh`, run in `fcnest`, not by a mutation
+([record](../../docs/verification/render-egress-2026-10-28/README.md)).
+
 ## Render snapshots: the sanitizer — 2026-10-28
 
 Five proofs guard the [snapshot sanitizer](../../docs/plans/html-render-static-snapshots.md)

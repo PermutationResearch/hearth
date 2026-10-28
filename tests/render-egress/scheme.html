@@ -1,0 +1,10 @@
+<!doctype html>
+<html><body>
+<!-- The scheme the page was drawn in, and a known height (640 px of content). -->
+<p id="scheme"></p>
+<div style="height: 600px"></div>
+<script>
+document.getElementById("scheme").textContent =
+  matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+</script>
+</body></html>

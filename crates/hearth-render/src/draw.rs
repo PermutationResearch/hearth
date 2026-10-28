@@ -214,9 +214,13 @@ fn args(
         format!("--window-size={width},{WINDOW_HEIGHT}"),
         format!("--virtual-time-budget={}", chromium.budget.as_millis()),
     ];
-    if scheme == Scheme::Dark {
-        a.push("--force-dark-mode".to_owned());
-    }
+    // What `prefers-color-scheme` answers (Blink's PreferredColorScheme:
+    // 0 dark, 1 light). `--force-dark-mode` does not set it in headless
+    // Chromium 156 (checked in fcnest, docs/verification/render-egress-2026-10-28).
+    a.push(match scheme {
+        Scheme::Dark => "--blink-settings=preferredColorScheme=0".to_owned(),
+        Scheme::Light => "--blink-settings=preferredColorScheme=1".to_owned(),
+    });
     if chromium.no_sandbox {
         a.push("--no-sandbox".to_owned());
     }

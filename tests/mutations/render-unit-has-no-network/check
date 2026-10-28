@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Guard: the NixOS renderer unit keeps PrivateNetwork, RestrictAddressFamilies=AF_UNIX and IPAddressDeny=any
+# Evaluates deploy/nixos's evalChecks on the host with nix (nothing is built). The
+# committed flake.lock lacks the hearth-scripts input; writing it mid-eval makes nix fail.
+# A run that checked nothing is refused, so a broken flake cannot pass.
+set -uo pipefail
+out=$(cd deploy/nixos && nix --extra-experimental-features 'nix-command flakes' eval --no-write-lock-file .#evalChecks.aarch64-linux --json 2>&1)
+printf '%s\n' "$out"
+grep -Eq '"checked":[1-9][0-9]*' <<<"$out" || { echo 'check: nothing was checked' >&2; exit 3; }
+grep -q '"ok":true' <<<"$out"

@@ -1,0 +1,8 @@
+tcp 192.168.5.15 GET /fetch HTTP/1.1
+tcp 192.168.5.15 GET /xhr HTTP/1.1
+tcp 192.168.5.15 GET /img HTTP/1.1
+tcp 192.168.5.15 GET /ws HTTP/1.1
+tcp 192.168.5.15 POST /beacon HTTP/1.1
+tcp 192.168.5.15 GET /css HTTP/1.1
+tcp 192.168.5.15 GET /events HTTP/1.1
+udp 192.168.5.15 20 bytes

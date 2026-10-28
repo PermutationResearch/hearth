@@ -38,7 +38,11 @@ fn fake(dir: &Path, body: &str) -> PathBuf {
 /// Prints the page inside `<html data-hearth-height="321">`, and the scheme
 /// it was asked for on `<body>`.
 const DRAWS: &str = r#"for a; do last=$a; done
-case " $* " in *" --force-dark-mode "*) s=dark ;; *) s=light ;; esac
+case " $* " in
+  *" --blink-settings=preferredColorScheme=0 "*) s=dark ;;
+  *" --blink-settings=preferredColorScheme=1 "*) s=light ;;
+  *) s=none ;;
+esac
 printf '<html data-hearth-height="321"><head></head><body data-scheme="%s">' "$s"
 cat "${last#file://}"
 printf '</body></html>'"#;

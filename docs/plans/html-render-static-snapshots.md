@@ -1,7 +1,9 @@
 # HTML previews as static snapshots (R17 follow-up)
 
-Status: step 1 done (2026-10-28, [record](../verification/render-snapshot-sanitizer-2026-10-28/README.md));
-steps 2 to 5 not started. Written 2026-10-28.
+Status: steps 1 and 2 done (2026-10-28; records:
+[sanitizer](../verification/render-snapshot-sanitizer-2026-10-28/README.md),
+[no network](../verification/render-egress-2026-10-28/README.md)); steps 3
+to 5 not started. Written 2026-10-28.
 
 ## Why
 
@@ -49,29 +51,32 @@ off. A separate unit does the work.
     later edit.
   - `DynamicUser=yes`, `ProtectSystem=strict`, `ProtectHome=yes`,
     `PrivateTmp=yes`, `PrivateDevices=yes`, `NoNewPrivileges=yes`,
-    `MemoryMax=1G`, `TasksMax=256`, `RuntimeMaxSec=30`.
+    `MemoryMax=1G`, `TasksMax=256`, `RuntimeMaxSec=60` (two schemes at
+    most 20 s each).
   - `StandardInput=socket`, `StandardOutput=socket`.
-  - `ExecStart=` a `hearth-control render-page` subcommand: it reads one
-    request, runs Chromium, writes one reply, exits. It needs no config file,
-    database or key.
+  - `ExecStart=` `hearth-render-page`, from its own crate
+    (`crates/hearth-render`) rather than a `hearth-control` subcommand: it
+    reads one request, runs Chromium, writes one reply, exits, and carries
+    no database, key or HTTP code.
 - Chromium runs with `--headless --dump-dom --virtual-time-budget=5000
   --window-size=728,2000 --user-data-dir=$TMPDIR/...` against a file in the
   instance's private `/tmp`. Virtual time lets `setTimeout`-driven drawing
   (d3 transitions) finish without waiting in real time.
-- Each request is drawn twice, light then dark (the exact switch that sets
-  `prefers-color-scheme` in headless Chromium is to be confirmed in step 2;
-  `--blink-settings=preferredColorScheme=…` is the first candidate), because pages that read CSS
-  variables from script bake the colour into the DOM.
+- Each request is drawn twice, light then dark
+  (`--blink-settings=preferredColorScheme=1` and `=0`; `--force-dark-mode`
+  does not set `prefers-color-scheme` in headless Chromium 156), because
+  pages that read CSS variables from script bake the colour into the DOM.
 - Height: Hearth appends a script after the page's own that writes the content
   height to `data-hearth-height` on `<html>` after load and on each timer tick
   until the budget ends. The last value written is the measurement. The
   viewer needs no `postMessage`, which removes the old bridge for good.
 - Wire format: one length-prefixed JSON request `{html, width, schemes}` and
-  one reply `{snapshots: [{scheme, dom, height}]} | {error}`. Requests over
+  one reply `{"drawn": [{scheme, dom, height}]} | {"error": …}`. Requests over
   `MAX_HTML_BYTES` are refused before Chromium starts.
 
-NixOS (`deploy/nixos/control.nix`) adds both units and puts `pkgs.chromium` in
-the instance's path only. The plain systemd files in `deploy/systemd/` get the
+NixOS (`deploy/nixos/control.nix`) adds both units behind
+`services.hearth.control.render.enable` and points the instance at
+`pkgs.chromium` through `HEARTH_RENDER_CHROMIUM`. The plain systemd files in `deploy/systemd/` get the
 same two units.
 
 ### 2. Publication (`threads/mod.rs::publish_render`)
@@ -187,8 +192,10 @@ setup against that control plane.
 
 1. Sanitizer, its property tests and fuzz target (P2). No other code
    depends on it, so it can land first.
-2. `render-page` subcommand and the two units; P1 on fcnest. Stop here if
-   Chromium will not run under these restrictions, and report which one.
+2. The renderer crate and the two units; P1 on fcnest. Done: each of the
+   three settings blocks every channel tried, and the red run shows all of
+   them getting out. Chromium's own sandbox did not start on Ubuntu 26.04
+   (AppArmor restricts user namespaces), so P1 ran with `--no-sandbox`.
 3. Migration, publication and serving; P4, P5.
 4. Console frame; P3, P6.
 5. Docs.
@@ -199,7 +206,10 @@ setup against that control plane.
   sandbox, `/dev/shm`, fonts). Response: loosen only what the error names,
   and record each change with the reason. Never add an address family other
   than `AF_UNIX`. If it only runs with `--no-sandbox`, say so: the systemd
-  unit is then the only process boundary around the page.
+  unit is then the only process boundary around the page. **Happened on
+  Ubuntu 26.04** (2026-10-28): open before deployment is to confirm the
+  sandbox starts under the unit on NixOS, or to ship an AppArmor profile
+  granting `userns` to Chromium on Ubuntu hosts.
 - **Snapshots look wrong** (JS layout fixed at 728 px, colours from script).
   Response: two schemes are drawn; phone width scrolls inside the frame. If
   P6 shows real breakage, add a 360 px snapshot rather than bring scripts back.
