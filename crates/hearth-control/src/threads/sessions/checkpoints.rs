@@ -587,7 +587,11 @@ mod tests {
             .map(|i| entry(ids[i], &format!("g{i}"), 10 + i as u64, Standing::Live))
             .collect();
         let plan = plan_retention(2, &host, &journal);
-        assert_eq!(plan.retire, [ids[0], ids[1], ids[2]]);
+        assert_eq!(
+            plan.retire,
+            [ids[0], ids[1], ids[2]],
+            "the live checkpoints beyond keep are retired, oldest first"
+        );
         assert_eq!(
             plan.release,
             [
