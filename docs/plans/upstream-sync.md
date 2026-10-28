@@ -1,7 +1,8 @@
 # Upstream sync: agents change a fork, upstream merges in only when it is safe
 
-**Status:** proposed 2026-10-27. Nothing is built: no code, migration or test
-exists yet.
+**Status:** proposed 2026-10-27. Slice 1's backend was built on 2026-10-27
+(`b688272`, [as built](#slice-1-as-built-2026-10-27)). Its end-to-end tests
+have not run yet (they need Linux), and there is no console UI.
 
 **Why.** People want to change open-source software through their agents and
 keep receiving upstream releases without merging by hand. Hearth has the
@@ -214,6 +215,88 @@ carrying agent commits goes through a scheduled sync on Linux:
 fetch → merge → checks → publish → checkpoint. The journal must show the
 grant, upstream commit, parent, candidate, verification receipt and
 publication. Every red proof must fail with its guard removed.
+
+## Slice 1 as built, 2026-10-27
+
+The code is in `crates/hearth-control/src/upstream/` and migration 65.
+
+### Where it departs from the design above
+
+- **The grant binds an existing home thread.**
+  - It names a thread its person started on the project's machine; the
+    thread's working directory is the repository.
+  - Merging and checks run through that thread's person-bound
+    `HomeIntegrationExecutor`, as fleet's coordinator thread does.
+  - There is no separate project record.
+- **An upstream commit is a fleet `Proposal`.**
+  - `base` is the grant's basis, `head` is the upstream commit, and the
+    scope is `*`.
+  - `receive_bundle`, `prepare`, `verify_outcome`, `publish_outcome` and
+    `reconcile` are reused unchanged.
+  - Two additive methods were needed: `prepare_with_message`, so the merge
+    commit names its upstream, and `contains`, to settle `up_to_date`.
+- **No ZFS checkpoint.** Session checkpoints apply to session machines, not
+  to a project's home machine, so step 6 records the published commit and
+  the checkpoint is left to a later slice.
+- **`skipped` is a settled state** for a scheduled time that comes due while
+  the grant's previous sync still runs.
+- **A sync's lease is 75 minutes.** That covers its checks (at most an hour)
+  plus fetching, delivery and publication.
+  - An expired lease settles a publishing sync as `uncertain` and every
+    other state as `failed`.
+  - A later sync starts from the observed head. `contains` makes an upstream
+    that was in fact published settle as `up_to_date`, so nothing is merged
+    twice.
+
+### Verified (macOS, plain rustc, PostgreSQL 16)
+
+- `cargo clippy -p hearth-control --all-targets -- -D warnings` passes.
+- The following pass:
+
+  | Suite | Passed |
+  |---|---|
+  | `upstream_store` | 11 |
+  | `migrations` | 9 |
+  | `runtime_role` | 3 |
+  | `heartbox_migration` | 2 |
+  | `heartbox_sessions_migration` | 2 |
+
+- The two heartbox suites now derive their forward migration list from the
+  registry. They had failed since migration 64.
+
+### Not yet verified
+
+- `tests/upstream_driver.rs` has seven end-to-end cases:
+  - a clean merge;
+  - already contained;
+  - a conflict;
+  - failing checks;
+  - a branch that moves during the checks;
+  - a lost publication reply;
+  - a grant revoked mid-sync.
+
+  It is `#![cfg(target_os = "linux")]`, because fleet integration's scripts
+  need GNU `du -sb` and `flock`. It has not run.
+- Red proofs in `tests/mutations/`:
+
+  | Proof | Status |
+  |---|---|
+  | `upstream-sync-requires-grant` | macOS, proven red |
+  | `upstream-fetch-moves-no-branch` | macOS, proven red |
+  | `upstream-conflict-publishes-nothing` | Linux, not yet run |
+  | `upstream-publish-at-recorded-head` | Linux, not yet run |
+
+- `upstream-uncertain-not-replayed` was not written. Fleet's publication
+  script is idempotent once the candidate is published, so a blind replay
+  after a lost reply is harmless in this fixture. A meaningful proof needs
+  a reply lost *before* the script ran.
+- There is no console page yet. The API is:
+  - `POST/GET /api/v1/threads/{id}/upstream-grants`
+  - `POST /api/v1/upstream-grants/{id}/revoke`
+  - `POST /api/v1/upstream-grants/{id}/sync`
+  - `GET /api/v1/upstream-grants/{id}/syncs`
+- **Configuration:** add `[upstream] hosts = ["github.com"]` to the
+  control-plane config. Upstream sync stays off without it.
 
 ## Later
 

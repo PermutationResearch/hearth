@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/upstream/fetch.rs b/crates/hearth-control/src/upstream/fetch.rs
+index 16f8d1d..6801caa 100644
+--- a/crates/hearth-control/src/upstream/fetch.rs
++++ b/crates/hearth-control/src/upstream/fetch.rs
+@@ -83,7 +83,7 @@ impl Fetcher {
+         self.init(&mirror).await?;
+         let source = upstream_ref.as_str();
+         let local = format!(
+-            "refs/upstream/{}",
++            "refs/{}",
+             source.strip_prefix("refs/").unwrap_or(source)
+         );
+         self.git(
