@@ -27,6 +27,8 @@ pub struct FakeSys {
     boot_epoch: Cell<u32>,
     /// ZFS user properties (`zfs create -o module:name=value`) by dataset.
     properties: RefCell<HashMap<String, HashMap<String, String>>>,
+    /// Snapshots (`dataset@name`) and their user properties, in creation order.
+    snapshots: RefCell<Vec<(String, HashMap<String, String>)>>,
     system: RefCell<Option<String>>,
     crash_at: RefCell<Option<String>>,
     usage: RefCell<HashMap<u32, super::ProcessUsage>>,
@@ -263,6 +265,56 @@ impl Sys for FakeSys {
                     };
                     self.volumes.borrow_mut().retain(|name, _| !gone(name));
                     self.properties.borrow_mut().retain(|name, _| !gone(name));
+                    self.snapshots.borrow_mut().retain(|(name, _)| !gone(name));
+                }
+                Some("snapshot") => {
+                    let mut snapshots = self.snapshots.borrow_mut();
+                    if snapshots.iter().any(|(name, _)| name == dataset) {
+                        return Ok(Output {
+                            code: 1,
+                            stdout: String::new(),
+                            stderr: format!(
+                                "cannot create snapshot '{dataset}': dataset already exists"
+                            ),
+                        });
+                    }
+                    let properties = args
+                        .windows(2)
+                        .filter(|pair| pair[0] == "-o")
+                        .filter_map(|pair| pair[1].split_once('='))
+                        .map(|(key, value)| (key.to_string(), value.to_string()))
+                        .collect();
+                    snapshots.push((dataset.into(), properties));
+                }
+                // A snapshot's properties, as `zfs get -Hp -o property,value`
+                // prints them: guid and createtxg follow creation order.
+                Some("get") if dataset.contains('@') => {
+                    let snapshots = self.snapshots.borrow();
+                    let Some(index) = snapshots.iter().position(|(name, _)| name == dataset) else {
+                        return Ok(Output {
+                            code: 1,
+                            stdout: String::new(),
+                            stderr: format!("cannot open '{dataset}': dataset does not exist"),
+                        });
+                    };
+                    let user = &snapshots[index].1;
+                    let stdout = args[args.len() - 2]
+                        .split(',')
+                        .map(|property| {
+                            let value = match property {
+                                "guid" => (1_000_000 + index).to_string(),
+                                "createtxg" => (10 + index).to_string(),
+                                "creation" => "1793150000".to_string(),
+                                other => user.get(other).cloned().unwrap_or_else(|| "-".into()),
+                            };
+                            format!("{property}\t{value}\n")
+                        })
+                        .collect();
+                    return Ok(Output {
+                        code: 0,
+                        stdout,
+                        stderr: String::new(),
+                    });
                 }
                 // A user property (`module:name`) of a volume: its value, `-`
                 // when unset, or the error zfs gives for a missing dataset.

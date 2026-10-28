@@ -3,8 +3,10 @@
 //! The Threads factory publishes committed events; the standalone component
 //! constructor deliberately provides persistence only.
 use super::*;
+mod checkpoints;
 mod lifecycle;
 mod permissions;
+pub use checkpoints::{CheckpointConsistency, HostCheckpoint, PublishedCheckpoint};
 use hearth_provider_registry::{
     Architecture, Capability, Deployment, OperatingSystem, ProviderBinding, ProviderId,
     ProviderRegistry,

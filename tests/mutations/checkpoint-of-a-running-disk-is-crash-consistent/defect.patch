@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/host/checkpoint.rs b/crates/hearth-host/src/host/checkpoint.rs
+index 872f092..77ba239 100644
+--- a/crates/hearth-host/src/host/checkpoint.rs
++++ b/crates/hearth-host/src/host/checkpoint.rs
+@@ -65,7 +65,7 @@ impl<S: Sys> Host<S> {
+         if let Some(found) = self.read_checkpoint(name, &snapshot)? {
+             return Ok(found);
+         }
+-        let consistency = if !machine.is_running() && self.require_idle_disk(&machine).is_ok() {
++        let consistency = if true {
+             Consistency::Stopped
+         } else {
+             Consistency::Crash

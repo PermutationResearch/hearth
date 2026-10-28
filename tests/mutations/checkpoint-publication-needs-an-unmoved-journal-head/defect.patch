@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/sessions/checkpoints.rs b/crates/hearth-control/src/threads/sessions/checkpoints.rs
+index 8aa4baf..3ce1c14 100644
+--- a/crates/hearth-control/src/threads/sessions/checkpoints.rs
++++ b/crates/hearth-control/src/threads/sessions/checkpoints.rs
+@@ -93,7 +93,7 @@ impl ProviderSessions {
+         lock(&tx, scope.thread).await?;
+         self.recheck(&tx, lease).await?;
+         // An event after the watermark may or may not be on the disk.
+-        if journal_head(&tx, scope.thread).await? != watermark {
++        if false {
+             return Err(Error::Conflict(
+                 "the journal moved while the checkpoint was taken; it was not published".into(),
+             ));

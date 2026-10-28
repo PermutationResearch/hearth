@@ -74,6 +74,11 @@ pub enum Request {
     Delete {
         name: String,
     },
+    /// Snapshot the disk as checkpoint `id` (32 hex digits); retry-safe.
+    Checkpoint {
+        name: String,
+        id: String,
+    },
     Show {
         name: String,
     },
@@ -174,6 +179,7 @@ pub fn handle<S: Sys>(host: &Host<S>, req: Request) -> Result<Value> {
             host.delete(&name)?;
             Ok(json!({ "deleted": name }))
         }
+        Request::Checkpoint { name, id } => Ok(serde_json::to_value(host.checkpoint(&name, &id)?)?),
         Request::Show { name } => view(&host.show(&name)?),
         Request::ResourcePresence { name } => Ok(json!(host.machine_resource_present(&name)?)),
         Request::List {} => {

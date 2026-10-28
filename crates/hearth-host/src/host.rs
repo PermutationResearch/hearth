@@ -1,5 +1,6 @@
 pub mod accounts;
 mod capacity;
+mod checkpoint;
 mod cleanup;
 mod connect;
 mod filesystem;
@@ -28,6 +29,7 @@ use crate::store::{Layout, read_json, write_json_atomic};
 use crate::sys::Sys;
 use crate::{Error, Result, bail};
 
+pub use checkpoint::{Checkpoint, Consistency};
 pub use images::{IMPORT_PROPERTY, ImportAttempt, Recovery};
 pub use usage::{MachineUsage, UsageReport, parse_volume_space};
 

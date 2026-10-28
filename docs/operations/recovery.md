@@ -42,6 +42,34 @@ and keeps the newest N of that class on every disk. It never touches
 cannot be destroyed (a clone was made from it, a hold) is kept and
 reported. Deleting a machine deletes its local snapshots; its replica stays.
 
+## Session checkpoints
+
+A session checkpoint is a ZFS snapshot of one machine's disk, named in the
+thread's journal. The snapshot holds the bytes; PostgreSQL holds its
+identity and the journal head it was taken under. Provider state such as
+Pi Durable can be referenced by a checkpoint record, but is never its source.
+
+`hearth-host rpc` op `checkpoint` (`name`, `id`: 32 lowercase hex digits)
+takes `<pool>/machines/<name>@checkpoint-<id>` and reports its guid,
+createtxg, creation time and consistency. Retrying an id returns the
+snapshot already taken. It is refused while the host's own account or disk
+growth changes are unfinished. Consistency is `stopped` when the machine was
+stopped with no disk writer, and `crash` otherwise: a running guest's
+filesystem is not frozen first, so the disk is what a power cut would leave.
+
+`ProviderSessions::publish_checkpoint` publishes one under a live session
+lease. It reads the journal head, asks the host for the snapshot, then
+re-checks the lease under the thread lock and appends
+`provider.checkpoint.published` only if the head has not moved. Otherwise
+the snapshot stays on the host, unpublished and without authority.
+Publication grants no restore or resume authority.
+
+Not built yet: freezing the guest filesystem before a snapshot, a caller in
+the native runner, retention (checkpoint snapshots are kept until the
+machine is deleted; `hearth-snapshots.sh` does not prune them), restore with
+fencing of the old epoch and reconciliation against the journal, and the
+scheduler handoff after a restore.
+
 ## Off-host replication
 
 ```bash

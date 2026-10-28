@@ -96,8 +96,9 @@ pub use native_runtime::{
 };
 
 pub use sessions::{
-    NativePermissionOption, NativePermissionReply, NativePermissionRequest, ProviderObservation,
-    ProviderSessions, RecordedNativeLaunch, SessionLease, SessionReconciliation, SessionScope,
+    CheckpointConsistency, HostCheckpoint, NativePermissionOption, NativePermissionReply,
+    NativePermissionRequest, ProviderObservation, ProviderSessions, PublishedCheckpoint,
+    RecordedNativeLaunch, SessionLease, SessionReconciliation, SessionScope,
 };
 
 pub use fleet::{BoundFleetCommand, FleetTools, HomeIntegrationExecutor};
