@@ -277,6 +277,14 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             post(stop::<R, P>),
         )
         .route(
+            "/api/v1/teams/{team}/machines/{machine}/fence",
+            post(fence::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/restore",
+            post(restore::<R, P>),
+        )
+        .route(
             "/api/v1/teams/{team}/machines/{machine}/resize",
             post(resize::<R, P>),
         )
@@ -1148,6 +1156,42 @@ async fn stop<R: HostRpc, P: IdentityProvider>(
     let who = principal(&app, &headers).await?;
     Ok(Json(json!(
         app.control.stop_machine(&who, &team, &machine).await?
+    )))
+}
+
+/// Stop the machine and retire its unresolved provider sessions
+/// (docs/plans/session-restore.md).
+async fn fence<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.threads
+            .fence_machine(&app.control, &who, &team, &machine)
+            .await?
+    )))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RestoreBody {
+    checkpoint: uuid::Uuid,
+}
+
+/// Fence the machine, then roll its disk back to a published checkpoint.
+async fn restore<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+    Json(req): Json<RestoreBody>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.threads
+            .restore_machine(&app.control, &who, &team, &machine, req.checkpoint)
+            .await?
     )))
 }
 

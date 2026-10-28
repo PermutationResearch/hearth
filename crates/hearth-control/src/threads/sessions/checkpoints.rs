@@ -31,6 +31,15 @@ pub struct HostCheckpoint {
     pub consistency: CheckpointConsistency,
 }
 
+/// The host's report of a restore (op `restore`): the checkpoint the disk is
+/// back at, and every newer snapshot and bookmark the rollback destroyed.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(in crate::threads) struct HostRestored {
+    pub checkpoint: HostCheckpoint,
+    pub discarded: Vec<String>,
+}
+
 /// A host snapshot the journal names, taken while the thread's journal head
 /// was `journal_seq` (hash `journal_sha256`). Disk writes the journal does
 /// not record may follow the head unless the snapshot is `stopped`.

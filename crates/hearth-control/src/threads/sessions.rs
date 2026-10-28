@@ -6,12 +6,14 @@ use super::*;
 mod checkpoints;
 mod lifecycle;
 mod permissions;
+pub(in crate::threads) use checkpoints::HostRestored;
 pub use checkpoints::{CheckpointConsistency, HostCheckpoint, PublishedCheckpoint};
 use hearth_provider_registry::{
     Architecture, Capability, Deployment, OperatingSystem, ProviderBinding, ProviderId,
     ProviderRegistry,
 };
-pub use lifecycle::{RecordedNativeLaunch, SessionReconciliation};
+pub use lifecycle::{FencedSession, RecordedNativeLaunch, SessionReconciliation};
+pub(in crate::threads) use lifecycle::{HostStop, fence_machine};
 pub use permissions::{NativePermissionOption, NativePermissionReply, NativePermissionRequest};
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]

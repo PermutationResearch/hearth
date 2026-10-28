@@ -93,10 +93,13 @@ pub enum Action {
     /// Add or remove the team's approval rules (docs/plans/approval-rules.md),
     /// which every tool call of the team's threads is decided with.
     ManageApprovalRules,
+    /// Roll a machine's disk back to a session checkpoint, discarding what
+    /// was written since (docs/plans/session-restore.md).
+    RestoreMachine,
 }
 
 impl Action {
-    pub const ALL: [Action; 45] = [
+    pub const ALL: [Action; 46] = [
         Action::CreateTeam,
         Action::EnrollHost,
         Action::ViewTeam,
@@ -142,6 +145,7 @@ impl Action {
         Action::DraftSkill,
         Action::ManageSkills,
         Action::ManageApprovalRules,
+        Action::RestoreMachine,
     ];
 
     pub fn name(self) -> &'static str {
@@ -191,6 +195,7 @@ impl Action {
             Action::DraftSkill => "skill.draft",
             Action::ManageSkills => "skill.manage",
             Action::ManageApprovalRules => "team.rules",
+            Action::RestoreMachine => "machine.restore",
         }
     }
 }
@@ -265,9 +270,11 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         | Action::UpdateTeammate
         | Action::RemoveTeammate
         | Action::AskTeammate => machine_at_least(subject, MachineRole::Editor),
-        Action::Resize | Action::Clone | Action::Configure | Action::Delete => {
-            machine_at_least(subject, MachineRole::Owner)
-        }
+        Action::Resize
+        | Action::Clone
+        | Action::Configure
+        | Action::Delete
+        | Action::RestoreMachine => machine_at_least(subject, MachineRole::Owner),
     };
     if allowed {
         Decision::Allow

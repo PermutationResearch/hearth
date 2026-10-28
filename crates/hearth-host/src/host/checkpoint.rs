@@ -42,6 +42,15 @@ pub struct Checkpoint {
     pub consistency: Consistency,
 }
 
+/// A disk rolled back to a checkpoint, and every newer snapshot and bookmark
+/// of it that the rollback destroyed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Restored {
+    pub checkpoint: Checkpoint,
+    pub discarded: Vec<String>,
+}
+
 /// A checkpoint id is the control plane's: 32 lowercase hex digits.
 fn validate_id(id: &str) -> Result<()> {
     if id.len() != 32 || !id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
@@ -74,6 +83,82 @@ impl<S: Sys> Host<S> {
         self.sh("zfs", &["snapshot", "-o", &property, &snapshot])?;
         self.read_checkpoint(name, &snapshot)?
             .ok_or_else(|| Error::msg(format!("snapshot {snapshot} vanished after creation")))
+    }
+
+    /// Roll `name`'s disk back to checkpoint `id`, which the control plane
+    /// published with `guid`. The machine must be stopped with no disk
+    /// writer. Newer snapshots are destroyed and reported; one with a clone
+    /// refuses the restore, since clones are never destroyed (`-R`). A retry
+    /// after success discards nothing more.
+    pub fn restore(&self, name: &str, id: &str, guid: &str) -> Result<Restored> {
+        validate_id(id)?;
+        let _lock = self.lock()?;
+        self.require_filesystem_ready()?;
+        let machine = self.refresh(self.load(name)?)?;
+        if machine.is_running() {
+            bail!("machine {name} is running; stop it before restoring its disk");
+        }
+        self.require_idle_disk(&machine)?;
+        self.require_complete_accounts(name)?;
+        self.require_complete_growth(name)?;
+        let dataset = self.machine_dataset(name);
+        let snapshot = format!("{dataset}@checkpoint-{id}");
+        let checkpoint = self
+            .read_checkpoint(name, &snapshot)?
+            .ok_or_else(|| Error::msg(format!("machine {name} has no checkpoint {id}")))?;
+        if checkpoint.guid != guid {
+            bail!(
+                "snapshot {snapshot} is not the published checkpoint (guid {}, published {guid})",
+                checkpoint.guid
+            );
+        }
+        // The control plane's quota and the host's record hold today's size.
+        let volsize = |target: &str| -> Result<String> {
+            Ok(self
+                .sh("zfs", &["get", "-Hp", "-o", "value", "volsize", target])?
+                .trim()
+                .to_string())
+        };
+        if volsize(&snapshot)? != volsize(&dataset)? {
+            bail!("machine {name}'s disk was resized after checkpoint {id}; it cannot be restored");
+        }
+        let before = self.snapshots_of(&dataset)?;
+        self.sh("zfs", &["rollback", "-r", &snapshot])?;
+        let after = self.snapshots_of(&dataset)?;
+        let discarded = before
+            .into_iter()
+            .filter(|name| !after.contains(name))
+            .collect();
+        Ok(Restored {
+            checkpoint,
+            discarded,
+        })
+    }
+
+    /// The dataset's own snapshots and bookmarks, oldest first.
+    fn snapshots_of(&self, dataset: &str) -> Result<Vec<String>> {
+        let out = self.sh(
+            "zfs",
+            &[
+                "list",
+                "-H",
+                "-t",
+                "snapshot,bookmark",
+                "-d",
+                "1",
+                "-s",
+                "createtxg",
+                "-o",
+                "name",
+                dataset,
+            ],
+        )?;
+        Ok(out
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .map(String::from)
+            .collect())
     }
 
     fn read_checkpoint(&self, name: &str, snapshot: &str) -> Result<Option<Checkpoint>> {

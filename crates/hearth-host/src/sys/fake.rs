@@ -29,6 +29,7 @@ pub struct FakeSys {
     properties: RefCell<HashMap<String, HashMap<String, String>>>,
     /// Snapshots (`dataset@name`) and their user properties, in creation order.
     snapshots: RefCell<Vec<(String, HashMap<String, String>)>>,
+    snapshots_taken: Cell<u32>,
     system: RefCell<Option<String>>,
     crash_at: RefCell<Option<String>>,
     usage: RefCell<HashMap<u32, super::ProcessUsage>>,
@@ -278,16 +279,47 @@ impl Sys for FakeSys {
                             ),
                         });
                     }
-                    let properties = args
+                    let mut properties: HashMap<String, String> = args
                         .windows(2)
                         .filter(|pair| pair[0] == "-o")
                         .filter_map(|pair| pair[1].split_once('='))
                         .map(|(key, value)| (key.to_string(), value.to_string()))
                         .collect();
+                    // guid and createtxg follow creation order and stay with
+                    // the snapshot; volsize is the volume's when it was taken.
+                    let taken = self.snapshots_taken.get() + 1;
+                    self.snapshots_taken.set(taken);
+                    let origin = dataset.split('@').next().unwrap_or_default();
+                    let volsize = self
+                        .volumes
+                        .borrow()
+                        .get(origin)
+                        .copied()
+                        .unwrap_or(2 << 30);
+                    properties.insert("guid".into(), (1_000_000 + taken).to_string());
+                    properties.insert("createtxg".into(), (10 + taken).to_string());
+                    properties.insert("volsize".into(), volsize.to_string());
                     snapshots.push((dataset.into(), properties));
                 }
+                // `zfs rollback -r`: every newer snapshot of the dataset goes.
+                Some("rollback") => {
+                    let mut snapshots = self.snapshots.borrow_mut();
+                    let Some(index) = snapshots.iter().position(|(name, _)| name == dataset) else {
+                        return Ok(Output {
+                            code: 1,
+                            stdout: String::new(),
+                            stderr: format!("cannot open '{dataset}': dataset does not exist"),
+                        });
+                    };
+                    let prefix = format!("{}@", dataset.split('@').next().unwrap_or_default());
+                    let mut position = 0;
+                    snapshots.retain(|(name, _)| {
+                        position += 1;
+                        position <= index + 1 || !name.starts_with(&prefix)
+                    });
+                }
                 // A snapshot's properties, as `zfs get -Hp -o property,value`
-                // prints them: guid and createtxg follow creation order.
+                // prints them, or their values alone with `-o value`.
                 Some("get") if dataset.contains('@') => {
                     let snapshots = self.snapshots.borrow();
                     let Some(index) = snapshots.iter().position(|(name, _)| name == dataset) else {
@@ -298,16 +330,19 @@ impl Sys for FakeSys {
                         });
                     };
                     let user = &snapshots[index].1;
+                    let values_only = arg_after(args, "-o") == Some("value");
                     let stdout = args[args.len() - 2]
                         .split(',')
                         .map(|property| {
                             let value = match property {
-                                "guid" => (1_000_000 + index).to_string(),
-                                "createtxg" => (10 + index).to_string(),
                                 "creation" => "1793150000".to_string(),
                                 other => user.get(other).cloned().unwrap_or_else(|| "-".into()),
                             };
-                            format!("{property}\t{value}\n")
+                            if values_only {
+                                format!("{value}\n")
+                            } else {
+                                format!("{property}\t{value}\n")
+                            }
                         })
                         .collect();
                     return Ok(Output {
@@ -421,6 +456,19 @@ impl Sys for FakeSys {
             datasets.sort();
             datasets.dedup();
             format!("{}\n", datasets.join("\n"))
+        } else if stdout.is_empty()
+            && program == "zfs"
+            && args.first() == Some(&"list")
+            && args.contains(&"snapshot,bookmark")
+        {
+            // A dataset's own snapshots, oldest first (`-d 1 -s createtxg`).
+            let prefix = format!("{}@", args.last().unwrap());
+            self.snapshots
+                .borrow()
+                .iter()
+                .filter(|(name, _)| name.starts_with(&prefix))
+                .map(|(name, _)| format!("{name}\n"))
+                .collect()
         } else if stdout.is_empty()
             && program == "zfs"
             && args.first() == Some(&"get")

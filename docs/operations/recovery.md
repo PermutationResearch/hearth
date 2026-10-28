@@ -64,11 +64,47 @@ re-checks the lease under the thread lock and appends
 the snapshot stays on the host, unpublished and without authority.
 Publication grants no restore or resume authority.
 
+### Fencing and restore
+
+A native session whose guest boot is gone can never send a root cleanup
+receipt, so it stays `cleanup_uncertain` and blocks every later epoch of its
+thread. Two machine operations end that (plan:
+[session-restore](../plans/session-restore.md)):
+
+- `POST /api/v1/teams/{team}/machines/{machine}/fence` (stop right) stops the
+  machine through the host. Once the host's reply shows it `stopped`, every
+  `active` or `cleanup_uncertain` session on the machine becomes `stopped`,
+  with a `provider_runtime_fences` row. The row keeps the host's report and
+  the boot and root key the launch was pinned to. Each such thread gets
+  `provider.session.fenced`.
+- `POST /api/v1/teams/{team}/machines/{machine}/restore {"checkpoint": id}`
+  (owner right) fences the machine, then has the host roll its disk back to
+  that published checkpoint (`hearth-host rpc` op `restore`: `name`, `id`,
+  `guid`). The checkpoint's thread gets `provider.checkpoint.restored`. Every
+  other thread on the machine with events after the watermark gets
+  `machine.disk.restored`.
+
+Both refuse while any turn on the machine is running or waiting for
+approval. Neither resumes a thread: the interrupted turn stays ended, and the
+next human message opens a new epoch. The machine is left stopped. Its next
+boot needs the operator to enroll that boot's identity before native turns
+run again.
+
+The host restores only a stopped machine with an idle disk. It also checks
+that the snapshot has the published guid and that the disk was not resized
+since the checkpoint. It runs `zfs rollback -r`, which destroys every newer
+snapshot and bookmark of that disk: hourly and daily snapshots, replication
+snapshots and newer checkpoints. The reply lists them, and the journal
+records the published checkpoints among them. It never uses `-R`, so a newer
+snapshot that has a clone refuses the restore. After a restore, the replica
+still holds replication snapshots newer than any the disk has left, and
+Hearth never receives with `-F`. So `hearth-replicate.sh` fails that disk's
+incremental send, reports it, and goes on with the other disks, until an
+operator reconciles the replica's copy.
+
 Not built yet: freezing the guest filesystem before a snapshot, a caller in
-the native runner, retention (checkpoint snapshots are kept until the
-machine is deleted; `hearth-snapshots.sh` does not prune them), restore with
-fencing of the old epoch and reconciliation against the journal, and the
-scheduler handoff after a restore.
+the native runner, and retention. Checkpoint snapshots are kept until the
+machine is deleted, and `hearth-snapshots.sh` does not prune them.
 
 ## Off-host replication
 

@@ -188,6 +188,128 @@ impl ProviderSessions {
         Ok(())
     }
 }
+/// The authenticated host's reply to a machine stop, accepted only when its
+/// machine view says `stopped`: then no process of any earlier guest boot is
+/// left, whatever the guest could or could not sign.
+pub(in crate::threads) struct HostStop {
+    outcome: &'static str,
+    report: Value,
+}
+
+impl HostStop {
+    pub(in crate::threads) fn confirmed(reply: Value) -> Result<Self> {
+        if reply
+            .pointer("/machine/power/state")
+            .and_then(Value::as_str)
+            != Some("stopped")
+        {
+            return Err(Error::Conflict(
+                "the host did not confirm the machine stopped; nothing was fenced".into(),
+            ));
+        }
+        let outcome = match reply.get("outcome").and_then(Value::as_str) {
+            Some("clean") => "clean",
+            Some("forced") => "forced",
+            Some("already_stopped") => "already_stopped",
+            _ => {
+                return Err(Error::Host(
+                    "the host reported no known stop outcome".into(),
+                ));
+            }
+        };
+        Ok(Self {
+            outcome,
+            report: reply,
+        })
+    }
+
+    pub(in crate::threads) fn outcome(&self) -> &'static str {
+        self.outcome
+    }
+}
+
+/// A provider session a host-confirmed stop retired.
+#[derive(Clone, Debug, Serialize)]
+pub struct FencedSession {
+    pub thread: Uuid,
+    pub session: Uuid,
+    pub run: Uuid,
+    pub epoch: i64,
+}
+
+/// Retire every unresolved provider session on `machine` after the host
+/// confirmed it stopped. Each fence keeps the host's evidence and the launch
+/// incarnation it retired. The caller holds the lock of every thread on the
+/// machine, and publishes the returned events after commit.
+pub(in crate::threads) async fn fence_machine(
+    tx: &impl GenericClient,
+    machine: Uuid,
+    stop: &HostStop,
+    who: &Principal,
+) -> Result<(Vec<FencedSession>, Vec<(Uuid, StoredEvent)>)> {
+    const REASON: &str = "the host confirmed the machine stopped";
+    let rows = tx
+        .query(
+            "SELECT * FROM provider_runtime_sessions
+              WHERE machine_id=$1 AND state IN ('active','cleanup_uncertain')
+              ORDER BY thread_id FOR UPDATE",
+            &[&machine],
+        )
+        .await?;
+    let mut fenced = Vec::new();
+    let mut events = Vec::new();
+    for row in rows {
+        let scope = scope_from_row(&row);
+        let (boot, key): (Option<Uuid>, Option<String>) = recorded_launch(tx, scope.session)
+            .await?
+            .map(|launch| (launch.machine_boot_id, launch.root_key_sha256))
+            .unzip();
+        tx.execute(
+            "INSERT INTO provider_runtime_fences
+                 (session_id,machine_id,machine_boot_id,root_key_sha256,stop_outcome,host_report)
+             VALUES($1,$2,$3,$4,$5,$6)",
+            &[
+                &scope.session,
+                &machine,
+                &boot,
+                &key,
+                &stop.outcome,
+                &stop.report,
+            ],
+        )
+        .await?;
+        for event in super::permissions::invalidate_permissions(tx, &scope, REASON).await? {
+            events.push((scope.thread, event));
+        }
+        tx.execute(
+            "UPDATE provider_runtime_sessions SET state='stopped',
+                    interrupted_reason=coalesce(interrupted_reason,$2), updated_at=clock_timestamp()
+              WHERE id=$1",
+            &[&scope.session, &REASON],
+        )
+        .await?;
+        let event = insert_event(
+            tx,
+            scope.thread,
+            who,
+            "provider.session.fenced",
+            json!({
+                "session": scope.session, "run": scope.run, "epoch": scope.epoch,
+                "cleanup": "fenced", "stop_outcome": stop.outcome, "boot_id": boot,
+            }),
+        )
+        .await?;
+        events.push((scope.thread, event));
+        fenced.push(FencedSession {
+            thread: scope.thread,
+            session: scope.session,
+            run: scope.run,
+            epoch: scope.epoch,
+        });
+    }
+    Ok((fenced, events))
+}
+
 async fn recorded_launch(
     tx: &impl GenericClient,
     session: Uuid,

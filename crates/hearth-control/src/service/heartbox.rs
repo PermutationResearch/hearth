@@ -245,6 +245,7 @@ impl<R: HostRpc> Control<R> {
             json!({"heartbox_attempt":id,"initiating_user":user,"authority":authority}),
         )
         .await
+        .map(|(machine, _)| machine)
     }
     pub(crate) async fn destroy_heartbox(&self, user: Uuid, team: &str, id: Uuid) -> Result<()> {
         self.heartbox_binding(user, team, id).await?;

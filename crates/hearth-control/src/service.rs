@@ -1593,17 +1593,19 @@ impl<R: HostRpc> Control<R> {
         let (machine, host, target) = self.machine_for(who, team, name, Action::Stop).await?;
         self.stop_admitted_machine(who, &machine, &host, target, json!({}))
             .await
+            .map(|(machine, _)| machine)
     }
 
     /// Fixed internal callers must establish ownership before entering here.
-    async fn stop_admitted_machine(
+    /// Returns the host's reply too: only its machine view can prove a stop.
+    pub(crate) async fn stop_admitted_machine(
         &self,
         who: &Principal,
         machine: &Machine,
         host: &Host,
         target: Target,
         mut detail: Value,
-    ) -> Result<Machine> {
+    ) -> Result<(Machine, Value)> {
         let mut client = self.pool.get().await?;
         let guard = client.transaction().await?;
         guard
@@ -1648,7 +1650,7 @@ impl<R: HostRpc> Control<R> {
                 .await?;
         }
         guard.commit().await?;
-        Ok(stopped)
+        Ok((stopped, reply))
     }
 
     pub async fn resize_machine(

@@ -79,6 +79,12 @@ pub enum Request {
         name: String,
         id: String,
     },
+    /// Roll the stopped disk back to checkpoint `id`, published with `guid`.
+    Restore {
+        name: String,
+        id: String,
+        guid: String,
+    },
     Show {
         name: String,
     },
@@ -180,6 +186,9 @@ pub fn handle<S: Sys>(host: &Host<S>, req: Request) -> Result<Value> {
             Ok(json!({ "deleted": name }))
         }
         Request::Checkpoint { name, id } => Ok(serde_json::to_value(host.checkpoint(&name, &id)?)?),
+        Request::Restore { name, id, guid } => {
+            Ok(serde_json::to_value(host.restore(&name, &id, &guid)?)?)
+        }
         Request::Show { name } => view(&host.show(&name)?),
         Request::ResourcePresence { name } => Ok(json!(host.machine_resource_present(&name)?)),
         Request::List {} => {

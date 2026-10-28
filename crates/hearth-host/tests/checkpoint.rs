@@ -2,11 +2,12 @@
 mod common;
 
 use common::{TempDir, create, host_with_image};
-use hearth_host::host::{Consistency, Host};
-use hearth_host::sys::FakeSys;
+use hearth_host::host::{Consistency, Host, Resize};
+use hearth_host::sys::{FakeSys, Sys};
 use serde_json::Value;
 
 const ID: &str = "0123456789abcdef0123456789abcdef";
+const LATER: &str = "fedcba9876543210fedcba9876543210";
 
 fn snapshots(host: &Host<FakeSys>) -> Vec<String> {
     host.sys()
@@ -106,6 +107,200 @@ fn the_rpc_reports_the_checkpoint_identity_and_refuses_unknown_fields() {
     let refused: Value = serde_json::from_str(&hearth_host::rpc::handle_json(
         &host,
         &format!(r#"{{"op":"checkpoint","name":"alpha","id":"{ID}","quiesce":true}}"#),
+    ))
+    .unwrap();
+    assert_eq!(refused["ok"], false, "{refused}");
+}
+
+fn rollbacks(host: &Host<FakeSys>) -> Vec<String> {
+    host.sys()
+        .calls()
+        .into_iter()
+        .filter(|c| c.starts_with("zfs rollback"))
+        .collect()
+}
+
+/// Every snapshot of alpha's disk, oldest first, as `zfs list` reports them.
+fn alpha_snapshots(host: &Host<FakeSys>) -> Vec<String> {
+    host.sys()
+        .run(
+            "zfs",
+            &[
+                "list",
+                "-H",
+                "-t",
+                "snapshot,bookmark",
+                "-d",
+                "1",
+                "-s",
+                "createtxg",
+                "-o",
+                "name",
+                "tank/machines/alpha",
+            ],
+        )
+        .unwrap()
+        .stdout
+        .lines()
+        .map(String::from)
+        .collect()
+}
+
+#[test]
+fn a_restore_rolls_the_stopped_disk_back_and_names_what_it_destroyed() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    let checkpoint = host.checkpoint("alpha", ID).unwrap();
+    host.sys()
+        .run(
+            "zfs",
+            &["snapshot", "tank/machines/alpha@hearth-auto-hourly-1"],
+        )
+        .unwrap();
+    host.checkpoint("alpha", LATER).unwrap();
+    let restored = host.restore("alpha", ID, &checkpoint.guid).unwrap();
+    assert_eq!(restored.checkpoint, checkpoint);
+    assert_eq!(
+        restored.discarded,
+        [
+            "tank/machines/alpha@hearth-auto-hourly-1".to_string(),
+            format!("tank/machines/alpha@checkpoint-{LATER}"),
+        ]
+    );
+    assert_eq!(
+        rollbacks(&host),
+        [format!(
+            "zfs rollback -r tank/machines/alpha@checkpoint-{ID}"
+        )],
+        "a rollback never destroys clones (-R)"
+    );
+    assert_eq!(
+        alpha_snapshots(&host).last(),
+        Some(&format!("tank/machines/alpha@checkpoint-{ID}"))
+    );
+}
+
+#[test]
+fn retrying_a_restore_discards_nothing_more() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    let checkpoint = host.checkpoint("alpha", ID).unwrap();
+    host.checkpoint("alpha", LATER).unwrap();
+    host.restore("alpha", ID, &checkpoint.guid).unwrap();
+    let again = host.restore("alpha", ID, &checkpoint.guid).unwrap();
+    assert!(again.discarded.is_empty(), "{:?}", again.discarded);
+}
+
+#[test]
+fn a_running_machine_is_not_restored() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    let checkpoint = host.checkpoint("alpha", ID).unwrap();
+    host.start("alpha").unwrap();
+    let err = host.restore("alpha", ID, &checkpoint.guid).unwrap_err();
+    assert!(err.message().contains("is running"), "{err}");
+    assert!(rollbacks(&host).is_empty());
+}
+
+#[test]
+fn a_restore_needs_the_published_snapshot() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    let checkpoint = host.checkpoint("alpha", ID).unwrap();
+    let err = host
+        .restore("alpha", ID, "42")
+        .expect_err("a snapshot with another guid is not the published checkpoint");
+    assert!(
+        err.message().contains("not the published checkpoint"),
+        "{err}"
+    );
+    let err = host.restore("alpha", LATER, &checkpoint.guid).unwrap_err();
+    assert!(err.message().contains("no checkpoint"), "{err}");
+    host.sys()
+        .run(
+            "zfs",
+            &[
+                "snapshot",
+                &format!("tank/machines/alpha@checkpoint-{LATER}"),
+            ],
+        )
+        .unwrap();
+    let err = host.restore("alpha", LATER, &checkpoint.guid).unwrap_err();
+    assert!(err.message().contains("not a Hearth checkpoint"), "{err}");
+    let err = host.restore("alpha", "0123", &checkpoint.guid).unwrap_err();
+    assert!(err.message().contains("32 lowercase hex"), "{err}");
+    assert!(rollbacks(&host).is_empty());
+}
+
+#[test]
+fn a_disk_resized_after_its_checkpoint_is_not_restored() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    let checkpoint = host.checkpoint("alpha", ID).unwrap();
+    host.resize(
+        "alpha",
+        &Resize {
+            disk_gib: Some(8),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let err = host
+        .restore("alpha", ID, &checkpoint.guid)
+        .expect_err("a disk resized after its checkpoint is not restored");
+    assert!(err.message().contains("resized"), "{err}");
+    assert!(rollbacks(&host).is_empty());
+}
+
+#[test]
+fn a_newer_snapshot_with_a_clone_refuses_the_restore() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    let checkpoint = host.checkpoint("alpha", ID).unwrap();
+    host.sys().fail_next(
+        "zfs rollback",
+        "cannot rollback to 'tank/machines/alpha@checkpoint-0123456789abcdef0123456789abcdef': clones of previous snapshots exist",
+        1,
+    );
+    let err = host.restore("alpha", ID, &checkpoint.guid).unwrap_err();
+    assert!(
+        err.message().contains("clones of previous snapshots"),
+        "{err}"
+    );
+}
+
+#[test]
+fn the_rpc_restores_and_refuses_unknown_fields() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    let checkpoint = host.checkpoint("alpha", ID).unwrap();
+    let reply: Value = serde_json::from_str(&hearth_host::rpc::handle_json(
+        &host,
+        &format!(
+            r#"{{"op":"restore","name":"alpha","id":"{ID}","guid":"{}"}}"#,
+            checkpoint.guid
+        ),
+    ))
+    .unwrap();
+    assert_eq!(reply["ok"], true, "{reply}");
+    assert_eq!(
+        reply["result"]["checkpoint"]["snapshot"],
+        format!("tank/machines/alpha@checkpoint-{ID}")
+    );
+    assert_eq!(reply["result"]["discarded"], serde_json::json!([]));
+    let refused: Value = serde_json::from_str(&hearth_host::rpc::handle_json(
+        &host,
+        &format!(
+            r#"{{"op":"restore","name":"alpha","id":"{ID}","guid":"{}","force":true}}"#,
+            checkpoint.guid
+        ),
     ))
     .unwrap();
     assert_eq!(refused["ok"], false, "{refused}");

@@ -78,6 +78,7 @@ mod providers;
 mod questions;
 mod recovery;
 mod redaction;
+mod restore;
 mod review;
 mod routines;
 mod run;
@@ -97,10 +98,11 @@ pub use native_runtime::{
     validate_gateway_scope,
 };
 
+pub use restore::{MachineRecovery, RestoredCheckpoint};
 pub use sessions::{
-    CheckpointConsistency, HostCheckpoint, NativePermissionOption, NativePermissionReply,
-    NativePermissionRequest, ProviderObservation, ProviderSessions, PublishedCheckpoint,
-    RecordedNativeLaunch, SessionLease, SessionReconciliation, SessionScope,
+    CheckpointConsistency, FencedSession, HostCheckpoint, NativePermissionOption,
+    NativePermissionReply, NativePermissionRequest, ProviderObservation, ProviderSessions,
+    PublishedCheckpoint, RecordedNativeLaunch, SessionLease, SessionReconciliation, SessionScope,
 };
 
 pub use fleet::{BoundFleetCommand, FleetTools, HomeIntegrationExecutor};
