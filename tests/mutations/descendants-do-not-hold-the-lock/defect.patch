@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/sshexec.rs b/crates/hearth-control/src/sshexec.rs
+index 0f7bc35..6e8f73f 100644
+--- a/crates/hearth-control/src/sshexec.rs
++++ b/crates/hearth-control/src/sshexec.rs
+@@ -381,7 +381,7 @@ if mkdir -m 700 "$d" 2>/dev/null; then
+   sleep 0.02 2>/dev/null || sleep 1
+   setsid sh -c 'exec 9>"$1/lock"; flock 9 || exit 70
+ printf %s "$$" > "$1/pgid.t" && mv -f "$1/pgid.t" "$1/pgid"
+-sh -c "$2" < /dev/null > "$1/out" 2> "$1/err" 9>&-
++sh -c "$2" < /dev/null > "$1/out" 2> "$1/err"
+ s=$?
+ printf %s "$s" > "$1/status.t" && mv -f "$1/status.t" "$1/status"' sh "$d" "$2" < /dev/null > /dev/null 2>&1 &
+ fi

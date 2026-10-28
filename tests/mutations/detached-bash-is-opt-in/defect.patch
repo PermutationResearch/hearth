@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/calls.rs b/crates/hearth-control/src/threads/calls.rs
+index 2bee743..b893016 100644
+--- a/crates/hearth-control/src/threads/calls.rs
++++ b/crates/hearth-control/src/threads/calls.rs
+@@ -736,7 +736,7 @@ impl Threads {
+     /// the machine, when the operator turned it on. Fleet workers never
+     /// launch one, whatever their `tool.started` says.
+     fn detaches(&self, tool: &str, pinned: bool) -> bool {
+-        tool == "bash" && !pinned && self.inner.tool_setup.detached_bash
++        tool == "bash" && !pinned
+     }
+ 
+     /// Collect a detached call its control plane stopped in the middle of.

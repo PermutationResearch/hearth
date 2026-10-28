@@ -239,6 +239,8 @@ async fn a_call_the_machine_has_no_record_of_is_uncertain_and_not_launched() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     assert!(!dir.exists());
+    // A relaunch would now finish at once, and show in the log.
+    std::fs::write(w.sshd.work().join("gate"), "").unwrap();
 
     let next = take_over(&w, &id).await;
     next.idle_for_tests().await;

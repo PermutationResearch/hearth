@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service.rs b/crates/hearth-control/src/service.rs
+index 88fa8d8..7262c3a 100644
+--- a/crates/hearth-control/src/service.rs
++++ b/crates/hearth-control/src/service.rs
+@@ -2255,7 +2255,7 @@ impl<R: HostRpc> Control<R> {
+                    AND NOT EXISTS (SELECT 1 FROM threads t
+                                      JOIN thread_tool_calls c ON c.thread_id = t.id
+                                     WHERE t.machine_id = machines.id AND t.state = 'running'
+-                                      AND c.state = 'running')
++                                      AND c.state = 'never')
+                    {extra}"
+             )
+         };

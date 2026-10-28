@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/calls.rs b/crates/hearth-control/src/threads/calls.rs
+index 2bee743..b6cfa24 100644
+--- a/crates/hearth-control/src/threads/calls.rs
++++ b/crates/hearth-control/src/threads/calls.rs
+@@ -750,7 +750,7 @@ impl Threads {
+         arguments: &Value,
+         cancelled: &mut watch::Receiver<Option<Principal>>,
+     ) -> Result<Option<Collected>> {
+-        if tool != "bash" {
++        if tool == tool {
+             return Ok(None);
+         }
+         // What is left of its own timeout, counted from when it started.
