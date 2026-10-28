@@ -66,16 +66,33 @@ class EvalVerdictGuardTests(unittest.TestCase):
         self.assertRefused(run(OLD, NEW, passing_run(candidate=OLD)), "its candidate is")
         self.assertRefused(run(OLD, NEW, passing_run(baseline=NEW)), "its baseline is")
 
-    def test_only_a_passing_improve_run_counts(self):
+    def test_only_a_passing_improve_or_trim_run_counts(self):
         self.assertRefused(run(OLD, NEW, passing_run(state="failed")), "did not pass")
-        self.assertRefused(run(OLD, NEW, passing_run(mode="hold")), "needs an `improve` run")
+        self.assertRefused(
+            run(OLD, NEW, passing_run(mode="hold")), "needs an `improve` or `trim` run"
+        )
         self.assertRefused(
             run(OLD, NEW, passing_run(verdict={"pass": False, "mode": "improve"})),
             "its verdict did not pass",
         )
         self.assertRefused(
             run(OLD, NEW, passing_run(verdict={"pass": True, "mode": "hold"})),
-            "not an `improve` verdict",
+            "in `hold` mode, not `improve`",
+        )
+
+    def test_a_trim_run_counts_only_with_a_smaller_tool_block(self):
+        def trim(before, after):
+            return passing_run(mode="trim", verdict={
+                "pass": True, "mode": "trim", "reason": None,
+                "baseline_tool_tokens": before, "candidate_tool_tokens": after,
+            })
+        self.assertCovered(run(OLD, NEW, trim(2000, 1500)))
+        self.assertRefused(run(OLD, NEW, trim(2000, 2000)), "smaller tool block")
+        self.assertRefused(run(OLD, NEW, trim(2000, 2500)), "smaller tool block")
+        self.assertRefused(run(OLD, NEW, trim(None, 1500)), "smaller tool block")
+        # A trim run judged as improve, or the other way, does not count.
+        self.assertRefused(
+            run(OLD, NEW, passing_run(mode="trim")), "in `improve` mode, not `trim`"
         )
 
     def test_an_exemption_names_why_and_who(self):

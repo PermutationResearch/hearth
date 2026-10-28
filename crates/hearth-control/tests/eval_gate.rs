@@ -1,11 +1,11 @@
 //! The eval gate and what a run's fairness rests on (docs/plans/eval-harness.md,
 //! phase 2): the split by chain, the order arms run in, the noise floor, the
-//! two modes and the exact McNemar test. Offline: no database, no model.
+//! three modes and the exact McNemar test. Offline: no database, no model.
 
 use hearth_agent_tools::ToolDefinition;
 use hearth_control::eval::{
-    Arm, Configuration, Mode, Split, Tally, arm_order, configuration_digest, gate, mcnemar_exact,
-    split_for,
+    Arm, Configuration, Mode, Split, TRIM_MIN_HELD_OUT, Tally, ToolTokens, arm_order,
+    configuration_digest, gate, gate_sized, mcnemar_exact, split_for,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -174,4 +174,85 @@ fn a_configurations_digest_covers_every_part_it_changes() {
         serde_json::from_value::<Configuration>(json!({"compact": "x"})).is_err(),
         "compressor prompts are not a configuration's"
     );
+}
+
+/// `n` held-out cases where every arm passes every repeat.
+fn steady(n: u32) -> Vec<Tally> {
+    (0..n).map(|_| held(3, 3, 3)).collect()
+}
+
+const SMALLER: ToolTokens = ToolTokens {
+    baseline: 2_000,
+    candidate: 1_500,
+};
+
+#[test]
+fn trim_holds_the_pass_rate_with_a_smaller_tool_block() {
+    let v = gate_sized(Mode::Trim, &steady(TRIM_MIN_HELD_OUT), SMALLER);
+    assert!(v.pass, "{v:?}");
+    assert_eq!(
+        (v.baseline_tool_tokens, v.candidate_tool_tokens),
+        (2_000, 1_500)
+    );
+    // Within the floor counts as holding: baseline 30, replica 29, candidate 29.
+    let mut noisy = steady(TRIM_MIN_HELD_OUT);
+    noisy[0] = held(3, 2, 2);
+    assert!(gate_sized(Mode::Trim, &noisy, SMALLER).pass);
+}
+
+#[test]
+fn trim_refuses_an_equal_or_larger_tool_block() {
+    let cases = steady(TRIM_MIN_HELD_OUT);
+    for (baseline, candidate) in [(2_000, 2_000), (2_000, 2_400), (0, 0)] {
+        let v = gate_sized(
+            Mode::Trim,
+            &cases,
+            ToolTokens {
+                baseline,
+                candidate,
+            },
+        );
+        assert_eq!(
+            v.reason.as_deref(),
+            Some("not_smaller"),
+            "{baseline} -> {candidate}"
+        );
+    }
+    // Without sizes, a trim is never smaller.
+    assert_eq!(
+        gate(Mode::Trim, &cases).reason.as_deref(),
+        Some("not_smaller")
+    );
+}
+
+#[test]
+fn trim_needs_enough_held_out_cases_and_no_regression() {
+    let few = gate_sized(Mode::Trim, &steady(TRIM_MIN_HELD_OUT - 1), SMALLER);
+    assert_eq!(few.reason.as_deref(), Some("too_few_held_out"));
+    let mut worse = steady(TRIM_MIN_HELD_OUT);
+    worse[0] = held(3, 3, 0);
+    assert_eq!(
+        gate_sized(Mode::Trim, &worse, SMALLER).reason.as_deref(),
+        Some("regression")
+    );
+    let mut must = steady(TRIM_MIN_HELD_OUT);
+    must[0] = held(3, 3, 2);
+    must[0].must_pass = true;
+    assert_eq!(
+        gate_sized(Mode::Trim, &must, SMALLER).reason.as_deref(),
+        Some("must_pass")
+    );
+}
+
+#[test]
+fn a_mode_reads_back_as_stored() {
+    for mode in [Mode::Improve, Mode::Hold, Mode::Trim] {
+        assert_eq!(Mode::parse(mode.as_str()), Some(mode));
+        assert_eq!(
+            serde_json::to_value(mode).unwrap(),
+            json!(mode.as_str()),
+            "the API and the database spell it alike"
+        );
+    }
+    assert_eq!(Mode::parse("loose"), None);
 }

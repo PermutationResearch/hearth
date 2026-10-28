@@ -1,0 +1,13 @@
+diff --git a/scripts/eval_verdict_guard.py b/scripts/eval_verdict_guard.py
+index 97f7a31..e9ac210 100644
+--- a/scripts/eval_verdict_guard.py
++++ b/scripts/eval_verdict_guard.py
+@@ -125,7 +125,7 @@ def check(old_text, new_text, record_of):
+     elif mode == "trim":
+         before, after = verdict.get("baseline_tool_tokens"), verdict.get("candidate_tool_tokens")
+         sizes = (before, after)
+-        if not all(isinstance(n, int) and not isinstance(n, bool) for n in sizes) or after >= before:
++        if not all(isinstance(n, int) and not isinstance(n, bool) for n in sizes) or after > before:
+             found.append(
+                 "{}: a `trim` verdict shows a smaller tool block (candidate_tool_tokens {} "
+                 "below baseline_tool_tokens {})".format(name, after, before)

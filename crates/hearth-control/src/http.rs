@@ -454,6 +454,10 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             get(eval_verdict::<R, P>),
         )
         .route(
+            "/api/v1/teams/{team}/evals/{suite}/recheck",
+            post(recheck_evals::<R, P>),
+        )
+        .route(
             "/api/v1/teams/{team}/teammates",
             get(list_teammates::<R, P>).post(create_teammate::<R, P>),
         )
@@ -2444,6 +2448,34 @@ async fn start_eval_run<R: HostRpc, P: IdentityProvider>(
     Ok((StatusCode::ACCEPTED, Json(json!(run))))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RecheckRequest {
+    #[serde(default)]
+    dry_run: bool,
+}
+
+/// Run again each verdict of the suite a model change left stale, or with
+/// `dry_run`, only list them (docs/plans/eval-tool-sets.md, phase 3).
+async fn recheck_evals<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, suite)): Path<(String, String)>,
+    Json(req): Json<RecheckRequest>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let recheck = app
+        .threads
+        .recheck_evals(&app.control, &who, &team, &suite, req.dry_run)
+        .await?;
+    let status = if recheck.queued.is_empty() {
+        StatusCode::OK
+    } else {
+        StatusCode::ACCEPTED
+    };
+    Ok((status, Json(json!(recheck))))
+}
+
 async fn show_eval_run<R: HostRpc, P: IdentityProvider>(
     State(app): Shared<R, P>,
     headers: HeaderMap,
@@ -2462,6 +2494,8 @@ async fn show_eval_run<R: HostRpc, P: IdentityProvider>(
 struct VerdictQuery {
     candidate: String,
     model: String,
+    /// The digest of the candidate's `grade_as`; absent when it has none.
+    grading: Option<String>,
 }
 
 /// The latest passing run that still holds for a configuration digest on a
@@ -2475,7 +2509,15 @@ async fn eval_verdict<R: HostRpc, P: IdentityProvider>(
     let who = principal(&app, &headers).await?;
     match app
         .threads
-        .eval_verdict(&app.control, &who, &team, &suite, &q.candidate, &q.model)
+        .eval_verdict(
+            &app.control,
+            &who,
+            &team,
+            &suite,
+            &q.candidate,
+            &q.model,
+            q.grading.as_deref(),
+        )
         .await?
     {
         Some(run) => Ok(Json(json!(run))),

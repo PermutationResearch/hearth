@@ -1,0 +1,15 @@
+diff --git a/crates/hearth-control/src/threads/evals.rs b/crates/hearth-control/src/threads/evals.rs
+index ecb6731..9a782c1 100644
+--- a/crates/hearth-control/src/threads/evals.rs
++++ b/crates/hearth-control/src/threads/evals.rs
+@@ -537,8 +537,9 @@ pub fn code_configuration_digest() -> String {
+ /// It digests to [`code_configuration_digest`], so run on a control plane
+ /// built from the code before a change, it measures that change.
+ pub fn code_candidate() -> Configuration {
+-    let tool_set = tools::definitions(&tools::builtin())
++    let tool_set = tools::builtin()
+         .into_iter()
++        .map(|s| ToolDefinition::function(s.name, s.description, s.parameters))
+         .map(|tool| eval::ToolText {
+             name: tool.name,
+             description: tool.description,

@@ -345,6 +345,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "history_search_passages",
         sql: include_str!("../migrations/0064_history_search_passages.sql"),
     },
+    Migration {
+        version: 65,
+        name: "eval_tool_sets",
+        sql: include_str!("../migrations/0065_eval_tool_sets.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the

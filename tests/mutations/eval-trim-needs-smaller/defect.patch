@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/eval.rs b/crates/hearth-control/src/eval.rs
+index ae90589..e069a69 100644
+--- a/crates/hearth-control/src/eval.rs
++++ b/crates/hearth-control/src/eval.rs
+@@ -868,7 +868,7 @@ pub fn gate_sized(mode: Mode, cases: &[Tally], tools: ToolTokens) -> RunVerdict
+     if i64::from(candidate) < i64::from(baseline) - i64::from(floor) {
+         return fail(verdict, "regression");
+     }
+-    if mode == Mode::Trim && tools.candidate >= tools.baseline {
++    if mode == Mode::Trim && tools.candidate > tools.baseline {
+         return fail(verdict, "not_smaller");
+     }
+     if mode == Mode::Improve {

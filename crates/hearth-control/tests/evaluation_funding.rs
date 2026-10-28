@@ -815,7 +815,8 @@ async fn evaluation_funding_upgrade_preserves_existing_people_and_migration_rece
         .await
         .unwrap()
         .get(0);
-    assert_eq!(migrate_with(&mut client, MIGRATIONS).await.unwrap(), [63]);
+    let later: Vec<i32> = MIGRATIONS[funding..].iter().map(|m| m.version).collect();
+    assert_eq!(migrate_with(&mut client, MIGRATIONS).await.unwrap(), later);
     let retained = client
         .query_one(
             "SELECT oidc_subject,email,unix_name,unix_uid,

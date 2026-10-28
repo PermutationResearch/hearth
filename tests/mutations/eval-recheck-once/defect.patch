@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/evals.rs b/crates/hearth-control/src/threads/evals.rs
+index ecb6731..b3341d4 100644
+--- a/crates/hearth-control/src/threads/evals.rs
++++ b/crates/hearth-control/src/threads/evals.rs
+@@ -1132,7 +1132,7 @@ impl Threads {
+                 )
+                 .await?
+                 .is_some();
+-            if started {
++            if started && false {
+                 continue;
+             }
+             let rerun = NewRun {

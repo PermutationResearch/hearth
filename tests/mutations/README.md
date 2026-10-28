@@ -22,6 +22,16 @@ The script refuses to patch a file with uncommitted changes. While Hearth's work
 is uncommitted, replay the mutations in a committed snapshot of the working tree
 instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
+## Eval tool sets — 2026-10-27
+
+Seven proofs guard the [eval tool sets](../../docs/plans/eval-tool-sets.md):
+`eval-tool-set-keeps-thread-selection`, `eval-candidate-digest-is-portable`,
+`eval-grade-as-candidate-only`, `eval-verdict-reuse-keys-grading`,
+`eval-trim-needs-smaller`, `eval-recheck-once` (VM checks) and
+`eval-guard-trim-needs-smaller` (host). All seven were caught on macOS with
+plain rustc against `5653c9f`; their VM `check` scripts have not been
+replayed in `fcnest` ([record](../../docs/verification/eval-tool-sets-2026-10-27/README.md)).
+
 ## Repair replay status — 2026-10-23
 
 All 96 replays were run on the repair candidate (tree `0f0bec93`, on `622f8a8`), and every one was caught: the 7 host proofs with `scripts/regression-mutation-check.sh` in a clean clone, the 89 VM proofs in `fcnest`. The [final candidate verification](../../docs/verification/repair-2026-10-23/README.md#final-candidate-verification--omp-fix-2026-10-24) records the harness and its deviations. This is nested-Lima evidence, not production qualification.

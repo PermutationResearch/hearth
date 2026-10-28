@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/evals.rs b/crates/hearth-control/src/threads/evals.rs
+index ecb6731..0d37f31 100644
+--- a/crates/hearth-control/src/threads/evals.rs
++++ b/crates/hearth-control/src/threads/evals.rs
+@@ -588,7 +588,7 @@ impl RunRow {
+     fn graded(&self, arm: Arm, reply: &crate::models::Reply) -> eval::Reply {
+         match arm {
+             Arm::Candidate => self.overrides.graded(graded(reply)),
+-            Arm::Baseline | Arm::Replica => graded(reply),
++            Arm::Baseline | Arm::Replica => self.overrides.graded(graded(reply)),
+         }
+     }
+ }
