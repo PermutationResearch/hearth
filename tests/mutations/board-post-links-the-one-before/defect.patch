@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/migrations/0067_boards.sql b/crates/hearth-control/migrations/0067_boards.sql
+index 52f574b..c70d0b5 100644
+--- a/crates/hearth-control/migrations/0067_boards.sql
++++ b/crates/hearth-control/migrations/0067_boards.sql
+@@ -91,7 +91,7 @@ BEGIN
+     NEW.at := clock_timestamp();
+     NEW.text_sha256 := sha256(convert_to(NEW.text, 'UTF8'));
+     NEW.prev_hash := b.head;
+-    NEW.hash := sha256(b.head || board_post_bytes(NEW));
++    NEW.hash := sha256(board_post_bytes(NEW));
+     PERFORM set_config('hearth.board_chain', NEW.board_id::text, true);
+     UPDATE boards SET seq = NEW.seq, head = NEW.hash WHERE id = NEW.board_id;
+     PERFORM set_config('hearth.board_chain', '', true);

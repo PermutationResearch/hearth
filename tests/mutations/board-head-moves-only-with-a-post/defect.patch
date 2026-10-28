@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/migrations/0067_boards.sql b/crates/hearth-control/migrations/0067_boards.sql
+index 52f574b..f0bc9e0 100644
+--- a/crates/hearth-control/migrations/0067_boards.sql
++++ b/crates/hearth-control/migrations/0067_boards.sql
+@@ -125,7 +125,6 @@ BEGIN
+     END IF;
+     IF (NEW.seq, NEW.head) IS DISTINCT FROM (OLD.seq, OLD.head)
+        AND (NEW.seq <> OLD.seq + 1
+-            OR coalesce(current_setting('hearth.board_chain', true), '') <> NEW.id::text
+             OR current_user <> (SELECT pg_get_userbyid(relowner) FROM pg_class
+                                  WHERE oid = 'boards'::regclass)) THEN
+         RAISE EXCEPTION 'a board''s head moves only with a post';

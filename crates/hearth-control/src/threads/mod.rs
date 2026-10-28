@@ -53,6 +53,7 @@ use crate::tools::{self, Extra, Friction, Outcome, Spec};
 use crate::{Error, Result};
 
 mod agents;
+mod boards;
 pub mod bus;
 mod calls;
 mod changes;
@@ -103,6 +104,7 @@ pub use sessions::{
 
 pub use fleet::{BoundFleetCommand, FleetTools, HomeIntegrationExecutor};
 
+pub use boards::{MAX_POST_CHARS, MAX_POSTS, NewBoard, NewPost};
 pub use compaction::CompactionEnd;
 pub use configuration::ReloadConfiguration;
 pub use eval::Rebuilt;

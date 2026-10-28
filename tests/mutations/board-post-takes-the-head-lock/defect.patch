@@ -1,0 +1,26 @@
+diff --git a/crates/hearth-control/migrations/0067_boards.sql b/crates/hearth-control/migrations/0067_boards.sql
+index 52f574b..0eba78e 100644
+--- a/crates/hearth-control/migrations/0067_boards.sql
++++ b/crates/hearth-control/migrations/0067_boards.sql
+@@ -79,7 +79,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+ DECLARE
+     b boards;
+ BEGIN
+-    SELECT * INTO b FROM boards WHERE id = NEW.board_id FOR UPDATE;
++    SELECT * INTO b FROM boards WHERE id = NEW.board_id;
+     IF NOT FOUND THEN
+         RAISE EXCEPTION 'no board %', NEW.board_id;
+     END IF;
+diff --git a/crates/hearth-control/src/threads/boards.rs b/crates/hearth-control/src/threads/boards.rs
+index a3b043f..c999d89 100644
+--- a/crates/hearth-control/src/threads/boards.rs
++++ b/crates/hearth-control/src/threads/boards.rs
+@@ -78,7 +78,7 @@ pub(super) async fn post(
+ ) -> Result<i64> {
+     check_text(text)?;
+     let seq: i64 = tx
+-        .query_opt("SELECT seq FROM boards WHERE id = $1 FOR UPDATE", &[&board])
++        .query_opt("SELECT seq FROM boards WHERE id = $1", &[&board])
+         .await?
+         .ok_or_else(|| Error::NotFound(format!("no board {board}")))?
+         .get(0);

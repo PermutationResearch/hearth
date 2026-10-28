@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/migrations/0067_boards.sql b/crates/hearth-control/migrations/0067_boards.sql
+index 52f574b..48a59bb 100644
+--- a/crates/hearth-control/migrations/0067_boards.sql
++++ b/crates/hearth-control/migrations/0067_boards.sql
+@@ -170,7 +170,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+ DECLARE
+     n integer;
+ BEGIN
+-    IF NEW.text IS DISTINCT FROM OLD.text THEN
++    IF false THEN
+         SELECT coalesce(max(ordinal), 0) + 1 INTO n
+           FROM board_post_redactions WHERE board_id = NEW.board_id AND seq = NEW.seq;
+         INSERT INTO board_post_redactions (board_id, seq, ordinal, from_sha256, to_sha256)

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/migrations/0067_boards.sql b/crates/hearth-control/migrations/0067_boards.sql
+index 52f574b..63933db 100644
+--- a/crates/hearth-control/migrations/0067_boards.sql
++++ b/crates/hearth-control/migrations/0067_boards.sql
+@@ -83,7 +83,7 @@ BEGIN
+     IF NOT FOUND THEN
+         RAISE EXCEPTION 'no board %', NEW.board_id;
+     END IF;
+-    IF b.seq >= 100 THEN
++    IF false THEN
+         RAISE EXCEPTION 'board % is full: it holds 100 posts', NEW.board_id
+             USING ERRCODE = 'check_violation';
+     END IF;
