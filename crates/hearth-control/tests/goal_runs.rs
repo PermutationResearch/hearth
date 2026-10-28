@@ -177,10 +177,27 @@ async fn accepting_reserves_once_under_the_boards_lock() {
         )
         .await;
     assert_eq!(status, StatusCode::CREATED, "{body}");
-    // Both accepted at once: one wave, one reservation, one decision.
-    let ((a, _), (b, _)) = join(
-        decide(&w, &w.alice, &rid, 1, "accept"),
-        decide(&w, &w.alice, &rid, 2, "accept"),
+    // Both accepted at once: one wave, one reservation, one decision. The
+    // test holds the board's row lock until both have read the run, so
+    // they overlap for certain.
+    let board = run["board"]["id"].as_str().unwrap().to_owned();
+    let blocker = w.h.db.connect().await;
+    blocker
+        .batch_execute(&format!(
+            "BEGIN; SELECT 1 FROM boards WHERE id = '{board}' FOR UPDATE"
+        ))
+        .await
+        .unwrap();
+    let release = async {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        blocker.batch_execute("COMMIT").await.unwrap();
+    };
+    let (((a, _), (b, _)), ()) = join(
+        join(
+            decide(&w, &w.alice, &rid, 1, "accept"),
+            decide(&w, &w.alice, &rid, 2, "accept"),
+        ),
+        release,
     )
     .await;
     let accepted = [a, b].iter().filter(|s| **s == StatusCode::OK).count();

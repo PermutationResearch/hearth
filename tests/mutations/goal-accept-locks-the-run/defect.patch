@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/goals.rs b/crates/hearth-control/src/threads/goals.rs
+index f046045..f95bd4a 100644
+--- a/crates/hearth-control/src/threads/goals.rs
++++ b/crates/hearth-control/src/threads/goals.rs
+@@ -554,7 +554,7 @@ impl Threads {
+             .await?;
+         let mut client = self.inner.pool.get().await?;
+         let tx = client.transaction().await?;
+-        let run = load(&tx, id, true).await?;
++        let run = load(&tx, id, false).await?;
+         if run.state != "waiting" || run.stage != "decide" {
+             return Err(Error::Conflict(format!(
+                 "the run is {} ({}): it is not waiting for a decision",
