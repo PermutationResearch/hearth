@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/evals.rs b/crates/hearth-control/src/threads/evals.rs
+index ecb6731..72613da 100644
+--- a/crates/hearth-control/src/threads/evals.rs
++++ b/crates/hearth-control/src/threads/evals.rs
+@@ -1058,7 +1058,7 @@ impl Threads {
+                 "SELECT id FROM eval_runs
+                   WHERE suite_id = $1 AND state = 'passed' AND suite_version = $2
+                     AND case_set = $3 AND baseline = $4 AND candidate = $5 AND model = $6
+-                    AND binding = $7 AND grader_version = $8 AND grading IS NOT DISTINCT FROM $9
++                    AND binding = $7 AND grader_version = $8 AND ($9::text IS NULL OR grading IS NOT DISTINCT FROM $9)
+                   ORDER BY finished_at DESC LIMIT 1",
+                 &[
+                     &row.id,

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/evals.rs b/crates/hearth-control/src/threads/evals.rs
+index ecb6731..3caf7bd 100644
+--- a/crates/hearth-control/src/threads/evals.rs
++++ b/crates/hearth-control/src/threads/evals.rs
+@@ -337,7 +337,7 @@ fn candidate_tools(
+     let mut tools: Vec<ToolDefinition> = set
+         .iter()
+         .filter(|tool| match config.grade_as.get(&tool.name) {
+-            _ if configured.contains(&tool.name.as_str()) => was_offered(&tool.name),
++            _ if configured.contains(&tool.name.as_str()) => true,
+             Some(grade) => reaches(&grade.tool),
+             None => true,
+         })
