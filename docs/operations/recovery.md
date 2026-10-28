@@ -64,6 +64,32 @@ re-checks the lease under the thread lock and appends
 the snapshot stays on the host, unpublished and without authority.
 Publication grants no restore or resume authority.
 
+Turns publish them when the operator keeps them (plan:
+[turn-checkpoints](../plans/turn-checkpoints.md)):
+
+```toml
+[checkpoints]
+keep = 10        # per machine, 1..=100; absent: turns take none
+```
+
+- A native turn takes one after its launch is recorded and before its
+  gateway opens. A built-in turn takes one after `turn.started` and before
+  its first model call, under its run lease. Subagent threads and fleet
+  workers take none.
+- A failed or slow snapshot (bounded at 30 s) never stops the turn. The
+  thread gets `provider.checkpoint.failed` with a reason class (`host`,
+  `timeout`, `conflict` or `error`); the host's error text is only in the
+  control plane's log.
+- After such a turn ends, retention keeps the newest `keep` live
+  checkpoints of the machine. It journals `provider.checkpoint.retired` for
+  each older one, then has the host destroy it (`hearth-host rpc` op
+  `release_checkpoint`: `name`, `id`, `guid`, a plain `zfs destroy`). It
+  also destroys snapshots a restore discarded and unpublished ones at least
+  an hour old. A snapshot the host could not destroy (a clone, a hold, a
+  busy dataset) stays retired and is tried again after the next turn. Op
+  `checkpoints` (`name`) lists a disk's checkpoint snapshots.
+- Restore refuses a retired checkpoint.
+
 ### Fencing and restore
 
 A native session whose guest boot is gone can never send a root cleanup
@@ -102,9 +128,10 @@ Hearth never receives with `-F`. So `hearth-replicate.sh` fails that disk's
 incremental send, reports it, and goes on with the other disks, until an
 operator reconciles the replica's copy.
 
-Not built yet: freezing the guest filesystem before a snapshot, a caller in
-the native runner, and retention. Checkpoint snapshots are kept until the
-machine is deleted, and `hearth-snapshots.sh` does not prune them.
+Not built yet: freezing the guest filesystem before a snapshot.
+`hearth-snapshots.sh` does not prune checkpoint snapshots; turn retention
+does, and without `[checkpoints]` they are kept until the machine is
+deleted.
 
 ## Off-host replication
 

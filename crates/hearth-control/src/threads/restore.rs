@@ -224,6 +224,9 @@ impl Threads {
                     AND NOT EXISTS (SELECT 1 FROM thread_events r JOIN threads u ON u.id=r.thread_id
                          WHERE u.machine_id=$1 AND r.kind='provider.checkpoint.restored'
                            AND r.payload->'discarded_checkpoints' @> jsonb_build_array(e.payload->>'checkpoint'))
+                    AND NOT EXISTS (SELECT 1 FROM thread_events r
+                         WHERE r.machine_id=$1 AND r.kind='provider.checkpoint.retired'
+                           AND r.payload->>'checkpoint'=e.payload->>'checkpoint')
                   ORDER BY e.machine_seq",
                 &[&machine.id, &(published.snapshot.createtxg as i64)],
             )
@@ -302,7 +305,7 @@ impl Threads {
 }
 
 /// The published checkpoint `id` of a thread on `machine`, unless an earlier
-/// restore discarded its snapshot.
+/// restore discarded its snapshot or retention retired it.
 async fn published(tx: &impl GenericClient, machine: Uuid, id: Uuid) -> Result<Published> {
     let row = tx
         .query_opt(
@@ -325,6 +328,20 @@ async fn published(tx: &impl GenericClient, machine: Uuid, id: Uuid) -> Result<P
     if discarded {
         return Err(Error::Conflict(format!(
             "checkpoint {id} was discarded by an earlier restore"
+        )));
+    }
+    let retired: bool = tx
+        .query_one(
+            "SELECT EXISTS(SELECT 1 FROM thread_events
+                WHERE machine_id=$1 AND kind='provider.checkpoint.retired'
+                  AND payload->>'checkpoint'=$2)",
+            &[&machine, &id.to_string()],
+        )
+        .await?
+        .get(0);
+    if retired {
+        return Err(Error::Conflict(format!(
+            "checkpoint {id} was retired; its snapshot is no longer kept"
         )));
     }
     let payload: Value = row.get(1);

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/sessions/checkpoints.rs b/crates/hearth-control/src/threads/sessions/checkpoints.rs
+index 151ff41..637087a 100644
+--- a/crates/hearth-control/src/threads/sessions/checkpoints.rs
++++ b/crates/hearth-control/src/threads/sessions/checkpoints.rs
+@@ -196,7 +196,7 @@ fn plan_retention(
+             (entry.standing == Standing::Live && entry.guid == snapshot.guid).then_some(entry)
+         })
+         .collect();
+-    live.sort_by_key(|entry| std::cmp::Reverse(entry.createtxg));
++    live.sort_by_key(|entry| entry.createtxg);
+     let mut retire: Vec<&JournaledCheckpoint> = live.into_iter().skip(keep).collect();
+     retire.sort_by_key(|entry| entry.createtxg);
+     let retire: Vec<Uuid> = retire.into_iter().map(|entry| entry.id).collect();

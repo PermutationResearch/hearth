@@ -51,6 +51,23 @@ pub struct Restored {
     pub discarded: Vec<String>,
 }
 
+/// A machine's checkpoint snapshots, oldest first, and the host's clock, so
+/// the control plane can judge a snapshot's age without comparing clocks.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Checkpoints {
+    pub now_unix: u64,
+    pub checkpoints: Vec<Checkpoint>,
+}
+
+/// A released checkpoint: `released` is false when it was already gone.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Released {
+    pub snapshot: String,
+    pub released: bool,
+}
+
 /// A checkpoint id is the control plane's: 32 lowercase hex digits.
 fn validate_id(id: &str) -> Result<()> {
     if id.len() != 32 || !id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
@@ -132,6 +149,60 @@ impl<S: Sys> Host<S> {
         Ok(Restored {
             checkpoint,
             discarded,
+        })
+    }
+
+    /// `name`'s checkpoint snapshots, oldest first. Other snapshots of the
+    /// disk (scheduled, replication, clone origins) are not listed.
+    pub fn checkpoints(&self, name: &str) -> Result<Checkpoints> {
+        let _lock = self.lock()?;
+        self.require_filesystem_ready()?;
+        self.load(name)?;
+        let dataset = self.machine_dataset(name);
+        let prefix = format!("{dataset}@checkpoint-");
+        let mut checkpoints = Vec::new();
+        for snapshot in self.snapshots_of(&dataset)? {
+            let Some(id) = snapshot.strip_prefix(&prefix) else {
+                continue;
+            };
+            if validate_id(id).is_err() {
+                continue;
+            }
+            if let Some(checkpoint) = self.read_checkpoint(name, &snapshot)? {
+                checkpoints.push(checkpoint);
+            }
+        }
+        Ok(Checkpoints {
+            now_unix: super::now_unix(),
+            checkpoints,
+        })
+    }
+
+    /// Destroy `name`'s checkpoint `id` if it is still the snapshot with
+    /// `guid`. A plain `zfs destroy`: a clone or a hold refuses it, and no
+    /// other snapshot goes with it. A retry after success destroys nothing.
+    pub fn release_checkpoint(&self, name: &str, id: &str, guid: &str) -> Result<Released> {
+        validate_id(id)?;
+        let _lock = self.lock()?;
+        self.require_filesystem_ready()?;
+        self.load(name)?;
+        let snapshot = format!("{}@checkpoint-{id}", self.machine_dataset(name));
+        let Some(checkpoint) = self.read_checkpoint(name, &snapshot)? else {
+            return Ok(Released {
+                snapshot,
+                released: false,
+            });
+        };
+        if checkpoint.guid != guid {
+            bail!(
+                "snapshot {snapshot} is not the checkpoint to release (guid {}, expected {guid})",
+                checkpoint.guid
+            );
+        }
+        self.sh("zfs", &["destroy", &snapshot])?;
+        Ok(Released {
+            snapshot,
+            released: true,
         })
     }
 

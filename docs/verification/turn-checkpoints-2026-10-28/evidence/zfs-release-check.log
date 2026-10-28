@@ -1,0 +1,58 @@
+zfs-2.4.1-1ubuntu5.1
+$ zfs snapshot -o hearth:checkpoint-consistency=crash hrrelease12137/machines/m1@checkpoint-0123456789abcdef0123456789abcdef
+[exit 0]
+$ zfs snapshot -r hrrelease12137/machines@hearth-auto-hourly-1
+[exit 0]
+$ zfs bookmark hrrelease12137/machines/m1@hearth-auto-hourly-1 hrrelease12137/machines/m1#hourly-1
+[exit 0]
+$ zfs snapshot -o hearth:checkpoint-consistency=crash hrrelease12137/machines/m1@checkpoint-fedcba9876543210fedcba9876543210
+[exit 0]
+$ zfs snapshot -o hearth:checkpoint-consistency=stopped hrrelease12137/machines/m1@checkpoint-00000000000000000000000000000000
+[exit 0]
+== the disk's snapshots and bookmarks, oldest first (the host keeps @checkpoint-<32 hex>)
+$ zfs list -H -t snapshot,bookmark -d 1 -s createtxg -o name hrrelease12137/machines/m1
+hrrelease12137/machines/m1@checkpoint-0123456789abcdef0123456789abcdef
+hrrelease12137/machines/m1@hearth-auto-hourly-1
+hrrelease12137/machines/m1#hourly-1
+hrrelease12137/machines/m1@checkpoint-fedcba9876543210fedcba9876543210
+hrrelease12137/machines/m1@checkpoint-00000000000000000000000000000000
+[exit 0]
+$ zfs get -Hp -o property,value guid,createtxg,creation,hearth:checkpoint-consistency hrrelease12137/machines/m1@checkpoint-0123456789abcdef0123456789abcdef
+guid	17439341621226608173
+createtxg	9
+creation	1793198791
+hearth:checkpoint-consistency	crash
+[exit 0]
+== release A: a plain destroy of that one snapshot
+$ zfs destroy hrrelease12137/machines/m1@checkpoint-0123456789abcdef0123456789abcdef
+[exit 0]
+$ zfs list -H -t snapshot,bookmark -d 1 -s createtxg -o name hrrelease12137/machines/m1
+hrrelease12137/machines/m1@hearth-auto-hourly-1
+hrrelease12137/machines/m1#hourly-1
+hrrelease12137/machines/m1@checkpoint-fedcba9876543210fedcba9876543210
+hrrelease12137/machines/m1@checkpoint-00000000000000000000000000000000
+[exit 0]
+== a retry first reads the snapshot: it is gone
+$ zfs get -Hp -o property,value guid,createtxg,creation,hearth:checkpoint-consistency hrrelease12137/machines/m1@checkpoint-0123456789abcdef0123456789abcdef
+cannot open 'hrrelease12137/machines/m1@checkpoint-0123456789abcdef0123456789abcdef': dataset does not exist
+[exit 1]
+== B has a clone: its release is refused and B stays
+$ zfs clone hrrelease12137/machines/m1@checkpoint-fedcba9876543210fedcba9876543210 hrrelease12137/machines/m2
+[exit 0]
+$ zfs destroy hrrelease12137/machines/m1@checkpoint-fedcba9876543210fedcba9876543210
+cannot destroy 'hrrelease12137/machines/m1@checkpoint-fedcba9876543210fedcba9876543210': snapshot has dependent clones
+use '-R' to destroy the following datasets:
+hrrelease12137/machines/m2
+[exit 1]
+== C is held: its release is refused and C stays
+$ zfs hold keep hrrelease12137/machines/m1@checkpoint-00000000000000000000000000000000
+[exit 0]
+$ zfs destroy hrrelease12137/machines/m1@checkpoint-00000000000000000000000000000000
+cannot destroy snapshot hrrelease12137/machines/m1@checkpoint-00000000000000000000000000000000: it's being held. Run 'zfs holds -r hrrelease12137/machines/m1@checkpoint-00000000000000000000000000000000' to see holders.
+[exit 1]
+$ zfs list -H -t snapshot,bookmark -d 1 -s createtxg -o name hrrelease12137/machines/m1
+hrrelease12137/machines/m1@hearth-auto-hourly-1
+hrrelease12137/machines/m1#hourly-1
+hrrelease12137/machines/m1@checkpoint-fedcba9876543210fedcba9876543210
+hrrelease12137/machines/m1@checkpoint-00000000000000000000000000000000
+[exit 0]

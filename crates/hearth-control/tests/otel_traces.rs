@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use common::TestDb;
-use common::agent::world;
+use common::agent::{world, world_checkpointed};
 use common::harness::Harness;
 use hearth_control::{db, otel};
 use hearth_testmodel::{Reply, Usage};
@@ -490,4 +490,70 @@ async fn a_request_continues_its_callers_trace_and_keeps_no_path() {
         "{:?}",
         unrouted.attributes
     );
+}
+
+/// Queries a turn's checkpoint makes, and a retention pass that retires and
+/// releases one checkpoint (docs/plans/turn-checkpoints.md).
+const CHECKPOINT_QUERIES: usize = 13;
+const PRUNE_QUERIES: usize = 9;
+
+#[tokio::test]
+async fn a_checkpointed_turn_stays_within_its_query_budget() {
+    exported();
+    let w = world_checkpointed(
+        vec![Reply::text("one"), Reply::text("two")],
+        Duration::from_secs(30),
+        1,
+    )
+    .await;
+    let id = w.start("first", json!({})).await;
+    assert_eq!(w.settled(&id).await["state"], "idle");
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{id}/messages"),
+            Some(json!({"text": "second"})),
+        )
+        .await;
+    assert!(status.is_success(), "{status} {body}");
+    assert_eq!(w.settled(&id).await["state"], "idle");
+    let runs: Vec<_> = spans()
+        .into_iter()
+        .filter(|s| {
+            s.name == "invoke_agent hearth"
+                && attr(s, "gen_ai.conversation.id").as_deref() == Some(id.as_str())
+        })
+        .collect();
+    assert_eq!(runs.len(), 2);
+    let second = runs.iter().max_by_key(|s| s.start_time).unwrap();
+    let trace: Vec<_> = spans()
+        .into_iter()
+        .filter(|s| s.span_context.trace_id() == second.span_context.trace_id())
+        .collect();
+    for (name, budget) in [
+        ("hearth.checkpoint.turn", CHECKPOINT_QUERIES),
+        ("hearth.checkpoint.prune", PRUNE_QUERIES),
+    ] {
+        let step = one(&trace, name);
+        let mut queries: Vec<_> = children(&trace, step)
+            .into_iter()
+            .filter(|s| is_query(s) && attr(s, "db.operation.name").as_deref() != Some("SET"))
+            .collect();
+        queries.sort_by_key(|q| q.start_time);
+        let listed: Vec<String> = queries
+            .iter()
+            .map(|q| {
+                let text = attr(q, "db.query.text").unwrap_or_default();
+                let text: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
+                format!("{}  {}", q.name, text.chars().take(120).collect::<String>())
+            })
+            .collect();
+        assert!(
+            queries.len() <= budget,
+            "{name} made {} queries (budget {budget}):\n{}",
+            queries.len(),
+            listed.join("\n")
+        );
+    }
 }

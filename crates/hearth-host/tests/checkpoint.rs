@@ -305,3 +305,119 @@ fn the_rpc_restores_and_refuses_unknown_fields() {
     .unwrap();
     assert_eq!(refused["ok"], false, "{refused}");
 }
+
+fn destroys(host: &Host<FakeSys>) -> Vec<String> {
+    host.sys()
+        .calls()
+        .into_iter()
+        .filter(|c| c.starts_with("zfs destroy"))
+        .collect()
+}
+
+#[test]
+fn a_machine_lists_only_its_checkpoints_oldest_first() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    let first = host.checkpoint("alpha", ID).unwrap();
+    host.sys()
+        .run(
+            "zfs",
+            &[
+                "snapshot",
+                "tank/machines/alpha@hearth-auto-hourly-20261028T000000Z",
+            ],
+        )
+        .unwrap();
+    let later = host.checkpoint("alpha", LATER).unwrap();
+    let listed = host.checkpoints("alpha").unwrap();
+    assert_eq!(listed.checkpoints, [first, later]);
+    assert!(listed.now_unix > 0, "the host reports its own clock");
+}
+
+#[test]
+fn a_release_destroys_only_that_checkpoint_and_a_retry_nothing_more() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    let first = host.checkpoint("alpha", ID).unwrap();
+    let later = host.checkpoint("alpha", LATER).unwrap();
+    let released = host.release_checkpoint("alpha", ID, &first.guid).unwrap();
+    assert!(released.released);
+    assert_eq!(released.snapshot, first.snapshot);
+    assert_eq!(
+        destroys(&host),
+        [format!("zfs destroy {}", first.snapshot)],
+        "a plain destroy of that one snapshot"
+    );
+    assert_eq!(
+        alpha_snapshots(&host),
+        std::slice::from_ref(&later.snapshot)
+    );
+    let again = host.release_checkpoint("alpha", ID, &first.guid).unwrap();
+    assert!(!again.released, "already gone");
+    assert_eq!(destroys(&host).len(), 1);
+}
+
+#[test]
+fn a_release_needs_the_published_snapshot() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    let checkpoint = host.checkpoint("alpha", ID).unwrap();
+    let err = host
+        .release_checkpoint("alpha", ID, "424242")
+        .expect_err("a snapshot with another guid is not released");
+    assert!(err.message().contains("not the checkpoint"), "{err}");
+    assert!(destroys(&host).is_empty());
+    assert_eq!(alpha_snapshots(&host), [checkpoint.snapshot]);
+}
+
+#[test]
+fn a_checkpoint_with_a_clone_is_not_released() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    let checkpoint = host.checkpoint("alpha", ID).unwrap();
+    host.sys().fail_next(
+        "zfs destroy",
+        "cannot destroy 'tank/machines/alpha@checkpoint-0123456789abcdef0123456789abcdef': snapshot has dependent clones",
+        1,
+    );
+    let err = host
+        .release_checkpoint("alpha", ID, &checkpoint.guid)
+        .unwrap_err();
+    assert!(err.message().contains("dependent clones"), "{err}");
+    assert_eq!(alpha_snapshots(&host), [checkpoint.snapshot]);
+}
+
+#[test]
+fn the_rpc_lists_and_releases_checkpoints_and_refuses_unknown_fields() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    let checkpoint = host.checkpoint("alpha", ID).unwrap();
+    let rpc = |request: &str| -> Value {
+        serde_json::from_str(&hearth_host::rpc::handle_json(&host, request)).unwrap()
+    };
+    let listed = rpc(r#"{"op":"checkpoints","name":"alpha"}"#);
+    assert_eq!(listed["ok"], true, "{listed}");
+    assert_eq!(
+        listed["result"]["checkpoints"][0]["snapshot"],
+        checkpoint.snapshot
+    );
+    assert!(listed["result"]["now_unix"].as_u64().unwrap() > 0);
+    let refused = rpc(r#"{"op":"checkpoints","name":"alpha","all":true}"#);
+    assert_eq!(refused["ok"], false, "{refused}");
+    let released = rpc(&format!(
+        r#"{{"op":"release_checkpoint","name":"alpha","id":"{ID}","guid":"{}"}}"#,
+        checkpoint.guid
+    ));
+    assert_eq!(released["ok"], true, "{released}");
+    assert_eq!(released["result"]["released"], true);
+    let refused = rpc(&format!(
+        r#"{{"op":"release_checkpoint","name":"alpha","id":"{ID}","guid":"{}","recursive":true}}"#,
+        checkpoint.guid
+    ));
+    assert_eq!(refused["ok"], false, "{refused}");
+}

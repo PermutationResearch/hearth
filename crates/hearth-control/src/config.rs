@@ -23,6 +23,9 @@ use crate::{Error, Result};
 /// routine_min_interval_secs = 300                  # routines fire at most this often
 /// background_compaction = false                    # summarize idle threads between turns
 ///
+/// [checkpoints]                                     # a disk snapshot at the start of every turn
+/// keep = 10                                         # per machine; absent: turns take none
+///
 /// [tools]
 /// debug_adapter = "gdb -q -i=dap"                  # what `debug` runs (DAP on stdio)
 /// integration_factory = "node /opt/hearth/tools/hearth-integrations/bin/hearth-integrations.mjs" # optional, on the guest
@@ -155,6 +158,19 @@ pub struct Config {
     /// extension (`[tools.lsp]`). Defaults to common servers.
     #[serde(default)]
     pub tools: crate::tools::ToolSetup,
+    /// A checkpoint of the machine's disk at the start of every turn, and
+    /// how many each machine keeps (docs/plans/turn-checkpoints.md). Absent:
+    /// turns take none.
+    #[serde(default)]
+    pub checkpoints: Option<CheckpointsConfig>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct CheckpointsConfig {
+    /// The newest this many (1..=100) are kept per machine; older ones are
+    /// retired and their snapshots destroyed.
+    pub keep: usize,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
