@@ -15,6 +15,7 @@ libfuzzer-sys = "0.4"
 hearth-optchat = { path = "../crates/hearth-optchat" }
 hearth-agent-provider-http = { path = "../crates/agent/provider-http", default-features = false }
 hearth-provider-registry = { path = "../crates/hearth-provider-registry" }
+hearth-render-sanitize = { path = "../crates/hearth-render-sanitize" }
 
 [workspace]
 members = ["."]
@@ -43,6 +44,13 @@ bench = false
 [[bin]]
 name = "optchat_restore"
 path = "fuzz_targets/optchat_restore.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "render_sanitize"
+path = "fuzz_targets/render_sanitize.rs"
 test = false
 doc = false
 bench = false
