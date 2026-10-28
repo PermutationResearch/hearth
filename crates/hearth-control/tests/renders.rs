@@ -270,6 +270,13 @@ fn a_page_is_drawn_with_its_schemes_theme_and_d3_only_where_it_asks() {
         !dark.contains("postMessage") && !light.contains("postMessage"),
         "no bridge to the console: the reader never runs the page"
     );
+    let frames = dark
+        .find("window.requestAnimationFrame = function")
+        .expect("frames on timers");
+    assert!(
+        frames < dark.find("d3js.org").unwrap(),
+        "animation frames run on timers before any of the page's scripts"
+    );
     let plain = page_for("<p>no chart here</p>", Scheme::Light);
     assert!(!plain.contains("d3js.org"), "d3 only when a page asks");
     let single = page_for("<script src='hearth:d3'></script>", Scheme::Light);

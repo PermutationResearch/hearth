@@ -36,6 +36,15 @@ tests of the retention planner) and `release-needs-the-published-guid`
 `checkpoint-publication-needs-an-unmoved-journal-head` patch, so both were
 regenerated. [Record](../../docs/verification/turn-checkpoints-2026-10-28/README.md).
 
+## Render snapshots: the console frame — 2026-10-28
+
+Two proofs guard step 4 of the [snapshot plan](../../docs/plans/html-render-static-snapshots.md):
+`console-static-frame-grants-no-scripts` and
+`console-static-frame-follows-the-scheme` (VM Vitest checks of
+`tests/render-frame.test.tsx`). Both were caught on macOS; their VM `check`
+scripts have not been replayed
+([record](../../docs/verification/render-snapshot-console-2026-10-28/README.md)).
+
 ## Render snapshots: publication and serving — 2026-10-28
 
 Three proofs guard step 3 of the [snapshot plan](../../docs/plans/html-render-static-snapshots.md)

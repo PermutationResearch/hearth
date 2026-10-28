@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HtmlRenderFrame, frameHeight } from "../src/components/HtmlRenderFrame";
+import { HtmlRenderFrame, STATIC_SANDBOX, frameHeight } from "../src/components/HtmlRenderFrame";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -39,5 +39,48 @@ describe("historical HTML source", () => {
     expect(frameHeight(320)).toBe(320);
     expect(frameHeight(10)).toBe(80);
     expect(frameHeight(5000)).toBe(2000);
+  });
+});
+
+/** A matchMedia (the test DOM has none) whose dark-scheme answer the test
+ * sets and changes. */
+function scheme(dark: boolean) {
+  const listeners = new Set<() => void>();
+  const list = {
+    get matches() { return dark; },
+    addEventListener: (_: string, f: () => void) => listeners.add(f),
+    removeEventListener: (_: string, f: () => void) => listeners.delete(f),
+  };
+  Object.defineProperty(window, "matchMedia", { value: () => list, configurable: true, writable: true });
+  return (next: boolean) => { dark = next; act(() => listeners.forEach((f) => f())); };
+}
+
+describe("static snapshots", () => {
+  afterEach(() => { Reflect.deleteProperty(window, "matchMedia"); });
+
+  it("shows the snapshot of the reader's scheme, may only open links in a new tab, and takes its drawn height", () => {
+    const set = scheme(false);
+    render(<HtmlRenderFrame id={42} title="Build times" height={340} isStatic heights={{ light: 300, dark: 340 }} />);
+    const frame = screen.getByTitle("Build times") as HTMLIFrameElement;
+    expect(frame.getAttribute("src")).toBe("/api/v1/renders/42?policy=static-v1&scheme=light");
+    expect(frame.getAttribute("sandbox"), "no scripts, no same-origin, no self-navigation").toBe(STATIC_SANDBOX);
+    expect(STATIC_SANDBOX.split(" ").sort()).toEqual(["allow-popups", "allow-popups-to-escape-sandbox"]);
+    expect(frame.getAttribute("height")).toBe("300");
+    expect(screen.queryByText(/Historical HTML source/)).toBeNull();
+
+    set(true);
+    expect(frame.getAttribute("src"), "the frame follows the reader's scheme").toBe("/api/v1/renders/42?policy=static-v1&scheme=dark");
+    expect(frame.getAttribute("height")).toBe("340");
+
+    fireEvent.click(screen.getByRole("button", { name: "Open full screen" }));
+    const big = screen.getByTitle("Build times, full screen");
+    expect(big.getAttribute("sandbox")).toBe(STATIC_SANDBOX);
+    expect(big.getAttribute("src")).toBe("/api/v1/renders/42?policy=static-v1&scheme=dark");
+  });
+
+  it("falls back to the page's height when a scheme's is missing", () => {
+    scheme(true);
+    render(<HtmlRenderFrame id={3} title="Q3" height={5000} isStatic />);
+    expect((screen.getByTitle("Q3") as HTMLIFrameElement).getAttribute("height")).toBe("2000");
   });
 });

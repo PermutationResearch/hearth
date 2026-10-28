@@ -34,7 +34,17 @@ export type Item =
   | { kind: "waiting"; seq: number; agent: string; title: string; call: string; what: string; rule?: HeldRule }
   | { kind: "end"; seq: number; outcome: "completed" | "failed" | "cancelled" | "stopped"; reason?: string }
   | { kind: "changes"; seq: number; files: number; repo: boolean }
-  | { kind: "render"; seq: number; id: number; title: string; height: number }
+  | {
+      kind: "render";
+      seq: number;
+      id: number;
+      title: string;
+      height: number;
+      /** Drawn once with no network and served as a still snapshot per scheme. */
+      static: boolean;
+      /** The drawn height in each scheme, when static. */
+      heights: { light?: number; dark?: number };
+    }
   | { kind: "note"; seq: number; text: string }
   | NativeTool
   | NativeStatus
@@ -365,6 +375,8 @@ export function timeline(events: ThreadEvent[]): Item[] {
           id: Number(p.render),
           title: str(p.title),
           height: typeof p.height === "number" ? p.height : 320,
+          static: p.static === true,
+          heights: drawnHeights(p.heights),
         });
         break;
       case "changes.snapshot":
@@ -653,4 +665,15 @@ export function conversationMatches(items: Item[], streaming: string, query: str
   }
   if (streaming.toLocaleLowerCase().includes(needle)) matches.push({ key: "streaming", text: streaming });
   return matches;
+}
+
+/** A static page's drawn height per scheme; anything else is dropped. */
+function drawnHeights(raw: unknown): { light?: number; dark?: number } {
+  const out: { light?: number; dark?: number } = {};
+  if (raw && typeof raw === "object") {
+    const r = raw as Record<string, unknown>;
+    if (typeof r.light === "number") out.light = r.light;
+    if (typeof r.dark === "number") out.dark = r.dark;
+  }
+  return out;
 }

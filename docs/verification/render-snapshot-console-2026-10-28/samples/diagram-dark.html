@@ -1,0 +1,43 @@
+<!doctype html><html><head></head><body>
+<style id="hearth-theme">
+:root { color-scheme: dark;
+  --background: #060606; --foreground: #e8e8ea; --muted: #141416; --muted-foreground: #a9a9ae;
+  --card: #0e0e0e; --card-foreground: #e8e8ea; --popover: #1b1b1c; --popover-foreground: #e8e8ea;
+  --secondary: #141416; --secondary-foreground: #e8e8ea; --border: rgba(255, 255, 255, 0.10); --input: rgba(255, 255, 255, 0.18);
+  --ring: #8b7cf6; --primary: #ebebef; --primary-foreground: #000000; --accent: #8b7cf6; --accent-foreground: #000000;
+  --success: #34d399; --warning: #facc15; --destructive: #f87171; --info: #60a5fa;
+  --code-background: rgba(255, 255, 255, 0.035); --code-foreground: #e8e8ea;
+  --chart-1: #3987e5; --chart-2: #d95926; --chart-3: #199e70; --chart-4: #c98500;
+  --chart-5: #d55181; --chart-6: #008300; --chart-7: #9085e9; --chart-8: #e66767;
+  --radius: 10px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --hearth-text: var(--foreground); --hearth-muted: var(--muted-foreground); --hearth-border: var(--border);
+  --hearth-surface: var(--card); --hearth-accent: var(--accent); --hearth-chart-1: var(--chart-1);
+  --hearth-chart-2: var(--chart-2); --hearth-chart-3: var(--chart-3); --hearth-chart-4: var(--chart-4);
+  --hearth-chart-5: var(--chart-5); --hearth-chart-6: var(--chart-6);
+  --hearth-font: var(--font-sans); --hearth-mono: var(--font-mono); }
+html { background: var(--background); color: var(--foreground); font-family: var(--font-sans); font-size: 14px;
+  line-height: 1.5; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
+body { margin: 0; }
+code, kbd, pre, samp { font-family: var(--font-mono); }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+</style>
+
+<style>
+svg text { font: 13px var(--font-sans); fill: var(--foreground); }
+.box { fill: var(--card); stroke: var(--border); } .hot { stroke: var(--accent); stroke-width: 2; }
+.edge { stroke: var(--muted-foreground); fill: none; marker-end: url(#arrow); }
+</style>
+<svg viewBox="0 0 700 180" width="100%" role="img" aria-label="How a page is shown">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M0,0 L10,5 L0,10 z" fill="var(--muted-foreground)"></path></marker></defs>
+<rect class="box" x="10" y="60" width="140" height="56" rx="10"></rect><text x="80" y="93" text-anchor="middle">agent's page</text>
+<rect class="box hot" x="200" y="60" width="140" height="56" rx="10"></rect><text x="270" y="86" text-anchor="middle">renderer</text>
+<text x="270" y="104" text-anchor="middle" style="fill: var(--muted-foreground); font-size: 11px">no network</text>
+<rect class="box" x="390" y="60" width="140" height="56" rx="10"></rect><text x="460" y="93" text-anchor="middle">sanitizer</text>
+<rect class="box" x="580" y="60" width="110" height="56" rx="10"></rect><text x="635" y="93" text-anchor="middle">reader</text>
+<path class="edge" d="M150,88 H196"></path><path class="edge" d="M340,88 H386"></path><path class="edge" d="M530,88 H576"></path>
+</svg>
+</body></html>

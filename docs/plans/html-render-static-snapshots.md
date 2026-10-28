@@ -3,8 +3,10 @@
 Status: steps 1 to 3 done (2026-10-28; records:
 [sanitizer](../verification/render-snapshot-sanitizer-2026-10-28/README.md),
 [no network](../verification/render-egress-2026-10-28/README.md),
-[publication and serving](../verification/render-snapshot-publication-2026-10-28/README.md));
-steps 4 and 5 not started. Written 2026-10-28.
+[publication and serving](../verification/render-snapshot-publication-2026-10-28/README.md),
+[console](../verification/render-snapshot-console-2026-10-28/README.md));
+step 4 done for desktop and full screen, while the phone width needs the
+360 px drawing from Risks; step 5 not started. Written 2026-10-28.
 
 ## Why
 
@@ -157,7 +159,10 @@ which one was load-bearing.
   `src=/api/v1/renders/{id}?policy=static-v1&scheme={theme}` and the measured
   height. The "Historical HTML source" caption only shows for old pages.
 - The scheme follows the console's theme, and the frame reloads when the
-  theme changes.
+  theme changes. Its height is that scheme's drawn height.
+- Done 2026-10-28. P6 found that `requestAnimationFrame` never advances
+  under virtual time, so `page_for` now puts animation frames on timers
+  before the page's scripts.
 
 ### 6. Storage
 
@@ -228,7 +233,8 @@ setup against that control plane.
    (AppArmor restricts user namespaces), so P1 ran with `--no-sandbox`.
 3. Migration, publication and serving; P4, P5. Done 2026-10-28 on macOS
    with a stand-in renderer (the Linux renderer is P1's).
-4. Console frame; P3, P6.
+4. Console frame; P3, P6. Done 2026-10-28 on macOS (system Chrome, no
+   stack). P6 shows the phone width is broken (see Risks).
 5. Docs.
 
 ## Risks
@@ -244,6 +250,10 @@ setup against that control plane.
 - **Snapshots look wrong** (JS layout fixed at 728 px, colours from script).
   Response: two schemes are drawn; phone width scrolls inside the frame. If
   P6 shows real breakage, add a 360 px snapshot rather than bring scripts back.
+  **Happened** (2026-10-28, P6). A d3 chart keeps its 728 px geometry and
+  shows two of five bars at 343 px, and a CSS dashboard reflows taller
+  than its frame. The frame's scrollbar is hidden. Open: the 360 px
+  drawing.
 - **ammonia drops SVG or `<style>`**. Response: html5ever allowlist walk, same
   P2 properties.
 

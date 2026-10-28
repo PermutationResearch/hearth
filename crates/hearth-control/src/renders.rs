@@ -104,13 +104,26 @@ const DARK: &str = theme!(
   --chart-5: #d55181; --chart-6: #008300; --chart-7: #9085e9; --chart-8: #e66767;"#
 );
 
-/// The page as the renderer draws it in `scheme`: that scheme's theme first
-/// in its head (or first of all), and d3 inlined where it asks for it.
+/// Animation frames on timers, before any of the page's scripts. The
+/// renderer runs a page under virtual time, which fires timers but not
+/// animation frames, so a d3 transition (or any `requestAnimationFrame`
+/// loop) would be caught at its first frame. On timers it runs to its end
+/// within the budget. The snapshot keeps no script, this one included.
+const FRAMES_ON_TIMERS: &str = r#"<script>(function () {
+  window.requestAnimationFrame = function (f) { return setTimeout(function () { f(performance.now()); }, 16); };
+  window.cancelAnimationFrame = function (id) { clearTimeout(id); };
+})();</script>
+"#;
+
+/// The page as the renderer draws it in `scheme`: that scheme's theme and
+/// animation frames on timers first in its head (or first of all), and d3
+/// inlined where it asks for it.
 pub fn page_for(html: &str, scheme: Scheme) -> String {
     let theme = match scheme {
         Scheme::Light => LIGHT,
         Scheme::Dark => DARK,
     };
+    let theme = format!("{theme}{FRAMES_ON_TIMERS}");
     let html = with_d3(html);
     let lower = html.to_ascii_lowercase();
     match lower.find("<head") {
