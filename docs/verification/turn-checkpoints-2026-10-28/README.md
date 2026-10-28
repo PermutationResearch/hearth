@@ -112,6 +112,30 @@ log is `evidence/zfs-release-check.log`. It showed:
 
 The hearth-host binary itself did not run against real ZFS.
 
+## After the merges
+
+`slice-2/control-plane` is now `dd00905`. Two later records ran this
+change's suites or touched what failed above:
+
+- Subagent wakes merged `630cba8` as `2d6fe5f`
+  ([subagent-wakes](../subagent-wakes-2026-10-28/README.md)). On that tree,
+  strict Clippy for hearth-control (all targets, without
+  `synthetic-provider`) was clean on macOS. In fcnest, the lib unit tests
+  (62), `turn_checkpoints` (5) and `provider_native_turn_checkpoints` (3)
+  passed.
+- The reach budget failure was fixed in `20a64da` and merged as `d45572c`
+  ([reach-query-budget](../reach-query-budget-2026-10-28/README.md)). The fix
+  makes one Heartbox probe and sets `REACH_QUERIES = [33, 27]`. Its runs used
+  a tree without this change.
+
+Since `2d6fe5f`, only `service/heartbox.rs` and `tests/otel_traces.rs` have
+changed under `crates/`. The checkpoint step calls the host RPC directly, not
+through the Heartbox probe, and its budget check is an upper bound. On
+`dd00905`, all 11 `defect.patch` files of this change apply.
+
+Not run on a tree with both changes: `otel_traces`, Clippy with
+`synthetic-provider`, and the 11 replays.
+
 ## Not covered
 
 - No live machine ran a checkpointed turn, and checkpoints are off unless
