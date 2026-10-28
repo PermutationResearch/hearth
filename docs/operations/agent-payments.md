@@ -1,6 +1,6 @@
 # Agent payments
 
-Hearth supports foreground wallet purchases through chat and its authenticated MCP endpoint. Direct mode pays the data vendor. Retail mode pays Hearth's cost-plus price and uses the operator's existing upstream account access. Linking a wallet proves ownership; each purchase still requires consent or an external client's payment proof.
+Hearth supports foreground wallet purchases through chat and its authenticated MCP endpoint. Direct mode pays the data vendor. Retail mode pays Hearth's cost-plus price and uses the operator's existing upstream account access. Linking a wallet proves ownership; each purchase still requires the person's approval in Hearth. An external client's payment proof is evidence for the submission, not that approval.
 
 Real Rust routing, PostgreSQL, SDK helper subprocesses and official MCP clients have been tested with ephemeral wallet signatures and local chain/vendor/facilitator fixtures. Live funds and deployment are unqualified. See [continuation evidence](../verification/universal-harness-payments/continuation.md), [protocol matrix](../verification/universal-harness-payments/compatibility.md), and [the plan](../plans/2026-10-24-universal-harness-ui-payments.md).
 
@@ -62,7 +62,7 @@ The broker owns the fixed helper over private stdin/stdout; the helper has no wa
 
 As the thread starter, link a wallet, open Payments, choose a service/payer, request a quote and approve its terms. Recover payment submits the saved public MPP hash after reload without another wallet action. Finish paid access resumes only already-settled, unclaimed retail fulfillment. Claimed vendor calls are never replayed automatically.
 
-External clients use `POST /mcp/{thread_uuid}` with a Hearth bearer session. Discovery is uncharged. Tool arguments are `{purchase_id,wallet_id,arguments}`; keep the UUID across retries. Standard x402/MPP metadata carries proof and receipt. Direct and retail services share the broker and account/thread checks.
+External clients use `POST /mcp/{thread_uuid}` with a Hearth bearer session. Discovery is uncharged. Tool arguments are `{purchase_id,wallet_id,arguments}`; keep the UUID across retries. The first call quotes the purchase and returns no payment challenge. The person approves it in Hearth (`POST /api/v1/purchases/{id}/approve`; the Payments panel also asks the browser wallet to pay at once). A retry then returns the challenge to pay, or the finished result if the person already paid. Standard x402/MPP metadata carries proof and receipt. Direct and retail services share the broker and account/thread checks.
 
 Live vendor/wallet/facilitator qualification remains a release gate. Paid sessions, delegated/background spending, automatic refunds, invoices and broader vendor OAuth remain unfinished. No live transfer or deployment occurred.
 

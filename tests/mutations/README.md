@@ -161,6 +161,8 @@ The [native prompt repair](../../docs/verification/repair-2026-10-23/README.md#n
 | `todo-added-stays-counted` | a task added after the first list stays counted when a later list repeats it | VM |
 | `console-progress-dropped-needs-reason` | the console refuses a journaled dropped task without a reason (Vitest) | VM |
 | `console-progress-dropped-not-work-left` | a dropped task leaves the done/total count and is counted apart (Vitest) | VM |
+| `paid-mcp-proof-cannot-approve` | a paid-MCP payment proof never approves a purchase; nothing is reserved or paid until the person approves in Hearth | VM |
+| `paid-mcp-challenge-waits-for-approval` | paid MCP serves no payment challenge before the person approves, so no client pays first | VM |
 
 Add one when a fix's regression test proves itself red: make the defect, save
 `git diff -- <file> > defect.patch`, undo it with `git apply -R defect.patch`, and

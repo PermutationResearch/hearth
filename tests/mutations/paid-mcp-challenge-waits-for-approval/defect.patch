@@ -1,0 +1,14 @@
+diff --git a/crates/hearth-control/src/commerce/broker.rs b/crates/hearth-control/src/commerce/broker.rs
+index bd5e04d..865fba5 100644
+--- a/crates/hearth-control/src/commerce/broker.rs
++++ b/crates/hearth-control/src/commerce/broker.rs
+@@ -271,8 +271,7 @@ impl PurchaseBroker {
+         id: Uuid,
+     ) -> Result<Option<Value>> {
+         let (request, _) = self.request(control, threads, who, id).await?;
+-        let awaiting_payment = !request.dispatched
+-            && (request.state == "approved" || (request.armed && request.state == "submitted"));
++        let awaiting_payment = !request.dispatched;
+         if !awaiting_payment {
+             return Ok(None);
+         }

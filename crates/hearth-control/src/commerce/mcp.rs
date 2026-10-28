@@ -141,22 +141,26 @@ async fn call<R: HostRpc, P: IdentityProvider>(
             .get("org.paymentauth/credential")
             .map(|credential| json!({"credential":credential}))
     };
+    // Approval is the person's journaled decision in Hearth
+    // (POST /api/v1/purchases/{id}/approve). A payment proof is evidence for
+    // the submission only: submit refuses a purchase that was not approved.
     if let Some(proof) = proof {
-        broker
-            .approve(&app.control, &app.threads, who, args.purchase_id)
-            .await?;
         return Ok(Call::Value(outcome(
             broker
                 .submit(&app.control, &app.threads, who, args.purchase_id, proof)
                 .await?,
         )));
     }
-    if view.state != "quoted" {
-        return Ok(Call::Value(outcome(view)));
-    }
-    let challenge = broker
+    let Some(challenge) = broker
         .challenge(&app.control, &app.threads, who, args.purchase_id)
-        .await?;
+        .await?
+    else {
+        return Ok(Call::Value(if view.state == "quoted" {
+            awaiting_approval(&view)
+        } else {
+            outcome(view)
+        }));
+    };
     if view.protocol == "mpp" {
         Ok(Call::Mpp(challenge))
     } else {
@@ -164,6 +168,13 @@ async fn call<R: HostRpc, P: IdentityProvider>(
             json!({"isError":true,"content":[{"type":"text","text":challenge.to_string()}],"structuredContent":challenge}),
         ))
     }
+}
+fn awaiting_approval(view: &PurchaseView) -> Value {
+    let text = format!(
+        "Purchase {} needs the person's approval in Hearth before payment. No payment was requested.",
+        view.id
+    );
+    json!({"isError":true,"content":[{"type":"text","text":text}],"_meta":{"hearth/purchase_id":view.id,"hearth/payment_state":view.state,"hearth/purchase_state":view.state}})
 }
 fn outcome(view: PurchaseView) -> Value {
     let success = view.state == "completed";

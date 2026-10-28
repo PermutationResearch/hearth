@@ -419,7 +419,7 @@ async fn expired_consent_denies_a_new_nonbroadcast_submission() {
     f.close().await;
 }
 #[tokio::test]
-async fn unpaid_mcp_discovery_and_challenges_never_reach_wholesale() {
+async fn mcp_serves_a_payment_challenge_only_after_the_person_approves() {
     let f = Fixture::new().await;
     let uri = format!("/mcp/{}", f.thread);
     let (status, listed, _) =
@@ -432,16 +432,74 @@ async fn unpaid_mcp_discovery_and_challenges_never_reach_wholesale() {
         .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 3);
+    for (service, approved) in [("retail", "approved"), ("tempo", "submitted")] {
+        let id = Uuid::new_v4();
+        let call = json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":service,"arguments":{"purchase_id":id,"wallet_id":f.wallet,"arguments":{}}}});
+        let (status, quoted, _) =
+            f.h.call("POST", &uri, Some(&f.token), Some(call.clone()))
+                .await;
+        assert_eq!(status, StatusCode::OK, "{quoted}");
+        assert!(
+            quoted["result"]["structuredContent"].is_null() && quoted["error"].is_null(),
+            "no payment challenge before the person approves: {quoted}"
+        );
+        assert_eq!(quoted["result"]["isError"], true, "{quoted}");
+        assert_eq!(
+            quoted["result"]["_meta"]["hearth/purchase_state"], "quoted",
+            "{quoted}"
+        );
+        assert_eq!(f.action(id, "approve", None).await["state"], approved);
+        let (_, challenge, _) = f.h.call("POST", &uri, Some(&f.token), Some(call)).await;
+        if service == "tempo" {
+            assert_eq!(challenge["error"]["code"], -32042, "{challenge}");
+        } else {
+            assert_eq!(
+                challenge["result"]["structuredContent"]["x402Version"], 2,
+                "{challenge}"
+            );
+        }
+    }
+    assert_eq!((f.count("execute"), f.count("fulfill")), (0, 0));
+    f.close().await;
+}
+#[tokio::test]
+async fn mcp_payment_proof_cannot_approve_a_purchase() {
+    let f = Fixture::new().await;
+    let uri = format!("/mcp/{}", f.thread);
     let id = Uuid::new_v4();
     let call = json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"retail","arguments":{"purchase_id":id,"wallet_id":f.wallet,"arguments":{}}}});
-    let (status, challenge, _) =
-        f.h.call("POST", &uri, Some(&f.token), Some(call.clone()))
-            .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(challenge["result"]["structuredContent"]["x402Version"], 2);
-    assert_eq!((f.count("execute"), f.count("fulfill")), (0, 0));
+    f.h.call("POST", &uri, Some(&f.token), Some(call.clone()))
+        .await;
     let mut paid = call.clone();
     paid["params"]["_meta"] = json!({"x402/payment":{"fixture":true}});
+    let (status, refused, _) =
+        f.h.call("POST", &uri, Some(&f.token), Some(paid.clone()))
+            .await;
+    assert_eq!(status, StatusCode::OK, "{refused}");
+    assert_eq!(
+        refused["result"]["isError"], true,
+        "a payment proof is not the person's approval: {refused}"
+    );
+    let client = f.h.db.connect().await;
+    let state: String = client
+        .query_one("SELECT state FROM payment_requests WHERE id=$1", &[&id])
+        .await
+        .unwrap()
+        .get(0);
+    let allowances: i64 = client
+        .query_one(
+            "SELECT count(*) FROM commerce_allowances WHERE id=$1",
+            &[&id],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(
+        (state.as_str(), allowances, f.count("execute")),
+        ("quoted", 0, 0),
+        "nothing was approved, reserved or paid"
+    );
+    f.action(id, "approve", None).await;
     let (_, done, _) = f.h.call("POST", &uri, Some(&f.token), Some(paid)).await;
     assert_eq!(done["result"]["isError"], false, "{done}");
     assert!(done["result"]["_meta"]["x402/payment-response"].is_object());
@@ -775,13 +833,41 @@ async fn verified_direct_payment_survives_unknown_vendor_outcome_without_payment
             f.action(id, "submit", Some(proof)).await["receipt"],
             result["receipt"]
         );
-        let (status, outcome, _) = f.h.call("POST", &format!("/mcp/{}", f.thread), Some(&f.token), Some(json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":service,"arguments":{"purchase_id":id,"wallet_id":f.wallet,"arguments":args}}}))).await;
+        let call = json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":service,"arguments":{"purchase_id":id,"wallet_id":f.wallet,"arguments":args}}});
+        let (status, outcome, _) =
+            f.h.call(
+                "POST",
+                &format!("/mcp/{}", f.thread),
+                Some(&f.token),
+                Some(call.clone()),
+            )
+            .await;
         assert_eq!(status, StatusCode::OK, "{outcome}");
         assert_eq!(outcome["result"]["isError"], true);
         let metadata = &outcome["result"]["_meta"];
         assert_eq!(metadata["hearth/payment_state"], "settled");
         assert_eq!(metadata["hearth/purchase_state"], "uncertain");
         assert_eq!(metadata[receipt_key], result["receipt"]);
+        // A client retrying with its payment proof gets the same uncertain
+        // purchase back, not a second submission.
+        let mut paid = call;
+        paid["params"]["_meta"] = if service == "vendor" {
+            json!({"x402/payment":{"fixture":true}})
+        } else {
+            json!({"org.paymentauth/credential":"fixture"})
+        };
+        let (_, retried, _) =
+            f.h.call(
+                "POST",
+                &format!("/mcp/{}", f.thread),
+                Some(&f.token),
+                Some(paid),
+            )
+            .await;
+        assert_eq!(
+            retried["result"]["_meta"]["hearth/purchase_state"], "uncertain",
+            "{retried}"
+        );
         assert_eq!((f.count("execute"), f.count("fulfill")), (1, 0));
         f.close().await;
     }
