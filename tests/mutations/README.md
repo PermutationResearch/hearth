@@ -27,14 +27,14 @@ instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 Seven patches no longer applied on slice-2 (`c013de2`) because the code around
 their guards had changed. Every guard still exists, so each patch was made again
 with `git diff` as the same defect against the current code. The checks are
-unchanged and one `expect` changed. All 193 patches apply on `630cba8`.
+unchanged and one `expect` changed. All 198 patches apply on slice-2 `d45572c`.
 
 | Mutation | Defect | Why the old patch failed |
 | --- | --- | --- |
 | `authz-owner-actions-need-owner` | the owner-only arm of `authorize()` asks for `MachineRole::Editor` | `626fb16` added `Action::RestoreMachine` to that arm, which is now one line |
 | `configuration-tools-stay-selected` | `specs_for` loses the whole `configuration["tools"]` filter, as before | a `thread.goal_run_id` block was inserted above it (the old patch also lacked its `diff --git` and `index` lines, which did not stop it applying) |
 | `eval-loads-in-every-arm` | only the candidate arm loads a skill | same line; the lines around it changed |
-| `library-refuses-uncached-queries` | `open_run` calls `query_opt` on the raw `tokio_postgres::Client` through `(**client)` | same line; the lines around it changed |
+| `library-refuses-uncached-queries` | `open_run` calls `query_opt` on the raw `tokio_postgres::Client` through `(**client)` | same line; the lines around it changed, and `cd85f93` changed its query again |
 | `console-board-column-from-state` | the board places a card by `ready` and `status` instead of `state` | same line; the lines around it changed |
 | `console-rules-only-admins-write` | any member may change rules | same line; the lines around it changed |
 | `console-sidebar-icons-distinct` | Tasks, Notes and Skills fall back to `House`, Your notes to `Shield` | `ACCOUNT_ICON` gained `Wallet` |
@@ -47,9 +47,9 @@ and the test fails when it looks it up. The test for
 `console-rules-only-admins-write` gained a suffix ("…, with nothing to
 change"); its `-t` selector and `expect` still match, so both were kept.
 
-How each ran. The console and Rust test replays ran before this change was
-rebased onto `630cba8`, as `c7d8a40` on `c013de2`; the clippy replay ran after,
-on `f4ee54d`:
+How each ran. The console and Rust test replays ran as `c7d8a40`, on
+`c013de2`. The clippy replay ran on `1e4176c`, on `d45572c`, after its patch
+was made again:
 
 - **Console (3), caught on macOS.** `scripts/regression-mutation-check.sh` with
   `REGRESSION_MUTATIONS_DIR` set to copies whose `check` runs
@@ -70,9 +70,9 @@ on `f4ee54d`:
   cargo arguments with stable clippy 0.1.99, a private `CARGO_HOME` and the
   machine build queue.
 
-`630cba8` changes `threads/mod.rs` only outside `specs_for` and `open_run` and
-leaves the other five patched files alone. The other six replays were not
-repeated there.
+Between `c013de2` and `d45572c`, slice-2 leaves `specs_for` and the other five
+patched files unchanged; in `threads/mod.rs` it changes only other functions
+and `open_run`'s query. The other six replays were not repeated on `d45572c`.
 
 ## Machine reach: one Heartbox probe — 2026-10-28
 
