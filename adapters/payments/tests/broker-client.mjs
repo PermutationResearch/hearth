@@ -102,6 +102,11 @@ async function publicMcp(context) {
     for (const service of services) {
       assert.ok(tools.tools.some(tool => tool.name === service.id), `missing tool ${service.id}`);
       const args = { purchase_id: randomUUID(), wallet_id: wallet(context, service), arguments: { query: 'official MCP e2e' } };
+      const awaiting = await client.callTool({ name: service.id, arguments: args });
+      assert.equal(awaiting.isError, true, 'no payment challenge before the person approves');
+      assert.equal(awaiting._meta?.['hearth/purchase_state'], 'quoted', JSON.stringify(awaiting));
+      const approved = await api(context, 'POST', `/api/v1/purchases/${args.purchase_id}/approve`, {});
+      assert.equal(approved.status, 200, JSON.stringify(approved.value));
       let unpaid;
       try { unpaid = { result: await client.callTool({ name: service.id, arguments: args }) }; }
       catch (error) { unpaid = { error: { code: error.code, message: error.message, data: error.data } }; }

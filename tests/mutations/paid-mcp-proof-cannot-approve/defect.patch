@@ -1,0 +1,14 @@
+diff --git a/crates/hearth-control/src/commerce/mcp.rs b/crates/hearth-control/src/commerce/mcp.rs
+index abe296d..c970fc0 100644
+--- a/crates/hearth-control/src/commerce/mcp.rs
++++ b/crates/hearth-control/src/commerce/mcp.rs
+@@ -145,6 +145,9 @@ async fn call<R: HostRpc, P: IdentityProvider>(
+     // (POST /api/v1/purchases/{id}/approve). A payment proof is evidence for
+     // the submission only: submit refuses a purchase that was not approved.
+     if let Some(proof) = proof {
++        broker
++            .approve(&app.control, &app.threads, who, args.purchase_id)
++            .await?;
+         return Ok(Call::Value(outcome(
+             broker
+                 .submit(&app.control, &app.threads, who, args.purchase_id, proof)

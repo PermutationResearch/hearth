@@ -260,17 +260,25 @@ impl PurchaseBroker {
         tx.commit().await?;
         Ok(view)
     }
+    /// The stored payment challenge, served only once the person's approval is
+    /// journaled: a client pays from it, so an earlier challenge would let a
+    /// payment precede the decision. `None` while nothing awaits payment.
     pub(crate) async fn challenge<R: HostRpc>(
         &self,
         control: &Control<R>,
         threads: &Threads,
         who: &Principal,
         id: Uuid,
-    ) -> Result<Value> {
-        self.request(control, threads, who, id)
-            .await?
-            .0
+    ) -> Result<Option<Value>> {
+        let (request, _) = self.request(control, threads, who, id).await?;
+        let awaiting_payment = !request.dispatched
+            && (request.state == "approved" || (request.armed && request.state == "submitted"));
+        if !awaiting_payment {
+            return Ok(None);
+        }
+        request
             .challenge
+            .map(Some)
             .ok_or_else(|| Error::Conflict("payment quote is not ready".into()))
     }
 }
