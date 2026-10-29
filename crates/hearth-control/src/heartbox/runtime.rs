@@ -13,6 +13,7 @@ use uuid::Uuid;
 
 use super::{
     Command, CommandKind, HeartboxStore, NewSession, OperationRequest, Session, Settings, scripts,
+    types::{LifecycleState, SessionState},
 };
 use crate::{
     Error, Result,
@@ -83,7 +84,7 @@ impl Heartboxes {
         self.host()?;
         self.reap().await?;
         let (session, fresh) = self.store.reserve(who, &request, &self.settings).await?;
-        if fresh || (session.state == "creating" && session.active_command.is_none()) {
+        if fresh || (session.state == SessionState::Creating && session.active_command.is_none()) {
             let initialize = OperationRequest {
                 id: session.id,
                 kind: CommandKind::Initialize,
@@ -115,7 +116,7 @@ impl Heartboxes {
                         .lifecycle(
                             session.id,
                             session.epoch,
-                            "uncertain",
+                            LifecycleState::Uncertain,
                             Some(&error.to_string()),
                         )
                         .await?;
@@ -415,7 +416,7 @@ impl Heartboxes {
         self.host()?;
         self.reap().await?;
         let (session, _) = self.store.begin_destroy(who, id, discard).await?;
-        if session.state == "destroyed" {
+        if session.state == SessionState::Destroyed {
             return Ok(session);
         }
         {

@@ -63,6 +63,55 @@ pub struct NewSession {
     pub seed_head: String,
     pub bundle: Vec<u8>,
 }
+/// A persisted Heartbox session lifecycle state.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionState {
+    Creating,
+    Initializing,
+    Ready,
+    Uncertain,
+    Destroying,
+    Destroyed,
+}
+
+impl SessionState {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Creating => "creating",
+            Self::Initializing => "initializing",
+            Self::Ready => "ready",
+            Self::Uncertain => "uncertain",
+            Self::Destroying => "destroying",
+            Self::Destroyed => "destroyed",
+        }
+    }
+}
+
+impl PartialEq<&str> for SessionState {
+    fn eq(&self, other: &&str) -> bool {
+        self.as_str() == *other
+    }
+}
+
+/// States the runtime may report via `lifecycle`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LifecycleState {
+    Initializing,
+    Ready,
+    Uncertain,
+}
+
+impl LifecycleState {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Initializing => "initializing",
+            Self::Ready => "ready",
+            Self::Uncertain => "uncertain",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct Session {
     pub id: Uuid,
@@ -73,7 +122,7 @@ pub struct Session {
     pub login: String,
     pub uid: u32,
     pub epoch: i64,
-    pub state: String,
+    pub state: SessionState,
     pub seed_head: String,
     pub image: String,
     pub vcpus: u8,

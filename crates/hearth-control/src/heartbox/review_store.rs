@@ -1,5 +1,5 @@
 //! Immutable, owner-readable selected-file review packages, independent of guest lifetime.
-use super::{HeartboxStore, review_types::ReviewPackage};
+use super::{HeartboxStore, review_types::ReviewPackage, types::SessionState};
 use crate::{Error, Result, db::GenericClient, principal::Principal};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use deadpool_postgres::Pool;
@@ -75,7 +75,7 @@ impl ReviewStore {
                 "review capture identity differs from the admitted person".into(),
             ));
         }
-        if s.state != "ready" {
+        if s.state != SessionState::Ready {
             return Err(Error::Conflict(
                 "review capture requires a ready session".into(),
             ));

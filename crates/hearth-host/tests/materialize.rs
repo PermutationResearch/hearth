@@ -754,3 +754,30 @@ fn a_materialized_image_is_used_only_by_naming_its_artifact() {
         .collect();
     assert_eq!(artifacts, vec![&json!(id), &Value::Null], "nixos, ubuntu");
 }
+
+#[test]
+fn failed_import_inventory_is_not_treated_as_empty() {
+    let tmp = TempDir::new();
+    let host = host(&tmp);
+    assert!(host.import_attempts().unwrap().is_empty());
+    fs::create_dir_all(tmp.0.join("state")).unwrap();
+    fs::write(tmp.0.join("state/imports"), b"not a directory").unwrap();
+    assert!(host.import_attempts().is_err());
+    let artifact = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    let staged = tmp.0.join("state/staging").join(artifact);
+    fs::create_dir_all(&staged).unwrap();
+    assert!(host.unstage(artifact).is_err());
+    assert!(
+        staged.exists(),
+        "failed inventory must not delete staged data"
+    );
+}
+
+#[test]
+fn failed_machine_inventory_is_not_treated_as_empty() {
+    let tmp = TempDir::new();
+    let host = host(&tmp);
+    assert!(host.list().unwrap().is_empty());
+    fs::write(tmp.0.join("state/machines"), b"not a directory").unwrap();
+    assert!(host.list().is_err());
+}

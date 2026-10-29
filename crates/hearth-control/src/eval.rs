@@ -137,12 +137,22 @@ pub struct ToolArgs {
 #[serde(deny_unknown_fields)]
 pub struct Predicate {
     pub pointer: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_present_value",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub equals: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub matches: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub present: Option<bool>,
+}
+
+fn deserialize_present_value<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(deserializer).map(Some)
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -250,6 +260,9 @@ impl Grader {
     /// Grade one reply. A grader with [`problems`](Self::problems) fails
     /// every reply, with the reason `grader.invalid`.
     pub fn grade(&self, reply: &Reply) -> Verdict {
+        if !self.problems().is_empty() {
+            return Some("grader.invalid".into());
+        }
         match self {
             Grader::NextAction(expected) => match (expected, reply.calls.first()) {
                 (NextAction::Answer, None) => None,

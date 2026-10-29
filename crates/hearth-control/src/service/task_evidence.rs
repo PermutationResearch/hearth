@@ -1,10 +1,14 @@
 //! Source-authorized task evidence. A link never verifies a claim.
 use super::{Control, Target};
-use crate::{Error, Result, authz::Action, hostrpc::HostRpc, principal::Principal, tasks};
+use crate::authz::Action;
+use crate::hostrpc::HostRpc;
+use crate::principal::Principal;
+use crate::{Error, Result, tasks};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+/// A note or conversation memory selected as a task evidence claim.
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum EvidenceSource {
@@ -170,6 +174,10 @@ impl<R: HostRpc> Control<R> {
         Ok(result)
     }
 
+    /// Links a readable evidence source to a task the principal may add to.
+    ///
+    /// A link asserts the relationship; it does not verify the claim. Only a
+    /// person with access to the source can create the link.
     pub async fn link_task_evidence(
         &self,
         who: &Principal,

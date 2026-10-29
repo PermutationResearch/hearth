@@ -140,9 +140,17 @@ async fn refresh(team: &str, machine: &str) -> Result<Value> {
     Ok(issued)
 }
 
+fn read_or_empty(path: &Path) -> Result<String> {
+    match std::fs::read_to_string(path) {
+        Ok(contents) => Ok(contents),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(error) => Err(format!("read {}: {error}", path.display())),
+    }
+}
+
 /// Replace the known_hosts line for `name` with the registry's key.
 fn pin_host_key(file: &Path, name: &str, host_key: &str) -> Result<()> {
-    let existing = std::fs::read_to_string(file).unwrap_or_default();
+    let existing = read_or_empty(file)?;
     let mut lines: Vec<&str> = existing
         .lines()
         .filter(|l| l.split_whitespace().next() != Some(name))
@@ -399,7 +407,7 @@ pub async fn config(install: bool) -> Result<String> {
     }
     let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
     let user_config = PathBuf::from(home).join(".ssh").join("config");
-    let current = std::fs::read_to_string(&user_config).unwrap_or_default();
+    let current = read_or_empty(&user_config)?;
     if current.lines().any(|l| l.trim() == include) {
         return Ok(format!("{} already includes it.", user_config.display()));
     }

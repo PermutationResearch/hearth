@@ -257,3 +257,32 @@ fn a_journaled_reply_is_graded_with_its_arguments_parsed() {
     assert_eq!(r.calls[0].arguments, json!({"command": "ls"}));
     assert_eq!(r.calls[1].arguments, json!("not json"));
 }
+
+#[test]
+fn null_equality_is_distinct_from_a_missing_predicate() {
+    let g = grader(
+        json!({"tool_args": {"tool": "inspect", "where": [{"pointer": "/x", "equals": null}]}}),
+    );
+    assert!(g.problems().is_empty());
+    assert_eq!(
+        g.grade(&reply("", &[("inspect", json!({"x": null}))])),
+        None
+    );
+    assert_eq!(
+        g.grade(&reply("", &[("inspect", json!({}))])).as_deref(),
+        Some("tool_args.unmet:0")
+    );
+    assert_eq!(
+        serde_json::to_value(&g).unwrap()["tool_args"]["where"][0]["equals"],
+        Value::Null
+    );
+}
+
+#[test]
+fn invalid_grader_never_accepts_a_matching_tool_call() {
+    let g = grader(json!({"tool_args": {"tool": "inspect", "where": []}}));
+    assert_eq!(
+        g.grade(&reply("", &[("inspect", json!({}))])).as_deref(),
+        Some("grader.invalid")
+    );
+}

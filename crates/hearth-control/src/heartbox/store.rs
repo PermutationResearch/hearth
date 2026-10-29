@@ -191,9 +191,9 @@ impl HeartboxStore {
         }
         current(&tx, &s, s.epoch).await?;
         let allowed = if new.kind == CommandKind::Initialize {
-            s.state == "creating"
+            s.state == SessionState::Creating
         } else {
-            s.state == "ready"
+            s.state == SessionState::Ready
         };
         if !allowed || s.active_command.is_some() {
             return Err(Error::Conflict(
@@ -246,7 +246,7 @@ impl HeartboxStore {
             ));
         }
         if command.state == "queued" {
-            if command.kind == CommandKind::Initialize && s.state == "creating" {
+            if command.kind == CommandKind::Initialize && s.state == SessionState::Creating {
                 tx.execute("UPDATE heartbox_sessions SET state='initializing',updated_at=clock_timestamp() WHERE id=$1", &[&id]).await?;
             }
             tx.execute("UPDATE heartbox_commands SET state='running',updated_at=clock_timestamp() WHERE id=$1", &[&op]).await?;
@@ -304,7 +304,7 @@ impl HeartboxStore {
         let state = if uncertain { "uncertain" } else { "completed" };
         let error = bounded_error(error);
         tx.execute("UPDATE heartbox_commands SET state=$2,result=$3,stdout=$4,stderr=$5,error=$6,updated_at=clock_timestamp() WHERE id=$1", &[&op,&state,&result,&stdout,&stderr,&error]).await?;
-        let next_state = if s.state == "destroying" {
+        let next_state = if s.state == SessionState::Destroying {
             "destroying"
         } else if uncertain || (old.kind == CommandKind::Initialize && output.status != Some(0)) {
             "uncertain"
@@ -505,7 +505,7 @@ impl HeartboxStore {
             .await?
             .ok_or_else(|| Error::NotFound("Heartbox session not found".into()))?;
         own(&s, person(who)?)?;
-        if matches!(s.state.as_str(), "destroying" | "destroyed") {
+        if matches!(s.state, SessionState::Destroying | SessionState::Destroyed) {
             tx.commit().await?;
             return Ok((s, false));
         }
@@ -540,10 +540,13 @@ impl HeartboxStore {
         let Some(s) = self.session_binding(id).await? else {
             return Ok(false);
         };
-        if s.state == "destroyed" {
+        if s.state == SessionState::Destroyed {
             return Ok(true);
         }
-        if s.state != "destroying" || s.active_command.is_some() || s.destroy_receipt.is_none() {
+        if s.state != SessionState::Destroying
+            || s.active_command.is_some()
+            || s.destroy_receipt.is_none()
+        {
             return Err(Error::Conflict("Heartbox deletion requires destruction intent, joined work and a collection/discard receipt".into()));
         }
         Ok(true)
@@ -558,7 +561,7 @@ impl HeartboxStore {
         if s.epoch != epoch {
             return Err(Error::Conflict("old Heartbox epoch".into()));
         }
-        if s.state != "destroyed" {
+        if s.state != SessionState::Destroyed {
             tx.execute("UPDATE heartbox_sessions SET state='destroyed',error=NULL,updated_at=clock_timestamp() WHERE id=$1", &[&id]).await?;
             event(&tx, id, None, "session.destroyed", json!({"epoch":epoch})).await?;
         }
@@ -578,11 +581,11 @@ impl HeartboxStore {
         if s.epoch != epoch {
             return Err(Error::Conflict("old Heartbox epoch".into()));
         }
-        if s.state == "destroyed" {
+        if s.state == SessionState::Destroyed {
             tx.commit().await?;
             return Ok(());
         }
-        if s.state != "destroying" {
+        if s.state != SessionState::Destroying {
             return Err(Error::Conflict(
                 "Heartbox cleanup has no destruction intent".into(),
             ));
@@ -601,14 +604,10 @@ impl HeartboxStore {
         &self,
         id: Uuid,
         epoch: i64,
-        state: &str,
+        state: LifecycleState,
         error: Option<&str>,
     ) -> Result<Session> {
-        if !matches!(state, "initializing" | "ready" | "uncertain") {
-            return Err(Error::Invalid(
-                "invalid Heartbox lifecycle transition".into(),
-            ));
-        }
+        let state = state.as_str();
         let mut c = self.pool.get().await?;
         let tx = c.transaction().await?;
         let s = load_session(&tx, id, true)
@@ -617,7 +616,9 @@ impl HeartboxStore {
         if s.epoch != epoch {
             return Err(Error::Conflict("old Heartbox epoch".into()));
         }
-        if matches!(s.state.as_str(), "destroying" | "destroyed") || s.state == state {
+        if matches!(s.state, SessionState::Destroying | SessionState::Destroyed)
+            || s.state.as_str() == state
+        {
             tx.commit().await?;
             return Ok(s);
         }
@@ -648,7 +649,7 @@ impl HeartboxStore {
             let expired:bool=tx.query_one("SELECT state IN ('queued','running') AND deadline_at<clock_timestamp() FROM heartbox_commands WHERE id=$1", &[&op]).await?.get(0);
             if expired {
                 tx.execute("UPDATE heartbox_commands SET state='uncertain',cancel_requested=true,result=$2,error='operation deadline expired; execution must not be replayed',updated_at=clock_timestamp() WHERE id=$1", &[&op,&json!({"exit_code":null,"timed_out":true,"cancelled":false,"dropped_bytes":0,"group_started":false,"cleanup_confirmed":false})]).await?;
-                let state = if s.state == "destroying" {
+                let state = if s.state == SessionState::Destroying {
                     "destroying"
                 } else {
                     "uncertain"
@@ -703,7 +704,12 @@ fn chunk(bytes: &[u8], offset: usize, limit: usize) -> Result<(&[u8], usize)> {
     Ok((&bytes[offset..end], end))
 }
 pub(super) async fn current(c: &impl GenericClient, s: &Session, epoch: i64) -> Result<()> {
-    if s.epoch != epoch || !matches!(s.state.as_str(), "creating" | "initializing" | "ready") {
+    if s.epoch != epoch
+        || !matches!(
+            s.state,
+            SessionState::Creating | SessionState::Initializing | SessionState::Ready
+        )
+    {
         return Err(Error::Conflict(
             "Heartbox session is no longer current".into(),
         ));
@@ -712,7 +718,7 @@ pub(super) async fn current(c: &impl GenericClient, s: &Session, epoch: i64) -> 
     let exists: bool = row.get(1);
     if !row.get::<_, bool>(0)
         || (exists && !row.get::<_, bool>(2))
-        || (!exists && s.state == "ready")
+        || (!exists && s.state == SessionState::Ready)
     {
         return Err(Error::Denied(
             "Heartbox requires the initiating person's current team and machine editor access"
@@ -731,7 +737,12 @@ pub(super) async fn load_session(
     } else {
         "SELECT * FROM heartbox_sessions WHERE id=$1"
     };
-    Ok(c.query_opt(query, &[&id]).await?.map(|r| Session {
+    let Some(r) = c.query_opt(query, &[&id]).await? else {
+        return Ok(None);
+    };
+    let state: SessionState = serde_json::from_value(json!(r.get::<_, String>("state")))
+        .map_err(|error| Error::Internal(format!("invalid stored Heartbox state: {error}")))?;
+    Ok(Some(Session {
         id: r.get("id"),
         resource_id: r.get("resource_id"),
         owner_id: r.get("owner_id"),
@@ -740,7 +751,7 @@ pub(super) async fn load_session(
         login: r.get("login"),
         uid: r.get::<_, i32>("uid") as u32,
         epoch: r.get("epoch"),
-        state: r.get("state"),
+        state,
         seed_head: r.get("seed_head"),
         image: r.get("image"),
         vcpus: r.get::<_, i32>("vcpus") as u8,

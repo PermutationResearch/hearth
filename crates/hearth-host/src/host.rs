@@ -756,8 +756,10 @@ impl<S: Sys> Host<S> {
 
     fn all_machines(&self) -> Result<Vec<Machine>> {
         let mut machines = Vec::new();
-        let Ok(entries) = fs::read_dir(self.layout.machines_dir()) else {
-            return Ok(machines);
+        let entries = match fs::read_dir(self.layout.machines_dir()) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(machines),
+            Err(error) => return Err(error.into()),
         };
         for entry in entries {
             let entry = entry?;
