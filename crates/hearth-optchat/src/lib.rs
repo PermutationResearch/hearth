@@ -59,6 +59,7 @@ pub const FALLBACK_AFTER_FAILURES: u32 = 10;
 /// Bytes of the `<chat>\n` and `</chat>` wrapper around the view's lines.
 const CHAT_WRAPPER_BYTES: usize = "<chat>\n</chat>".len();
 
+/// Byte budgets for summary nodes, the rendered view, and compressor context.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
     /// Size of one summary line.
@@ -80,6 +81,7 @@ impl Default for Limits {
     }
 }
 
+/// The kind of entry in a thread's memory log.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MessageKind {
     /// The person's words.
@@ -91,6 +93,7 @@ pub enum MessageKind {
 }
 
 impl MessageKind {
+    /// Parse a stored `user`, `talk`, or `tool` tag.
     #[must_use]
     pub fn from_tag(tag: &str) -> Option<Self> {
         match tag {
@@ -101,6 +104,7 @@ impl MessageKind {
         }
     }
 
+    /// The stable tag used in stored and rendered entries.
     #[must_use]
     pub const fn tag(self) -> &'static str {
         match self {
@@ -115,15 +119,18 @@ impl MessageKind {
 /// byte size matters: a leaf that already has its summary.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LogEntry {
+    /// The entry's message kind.
     pub kind: MessageKind,
     /// Bytes of `"{kind}: {text}"`.
     pub bytes: usize,
     /// Unix seconds.
     pub at: i64,
+    /// Message text, or `None` when its summary is already available.
     pub text: Option<String>,
 }
 
 impl LogEntry {
+    /// Create a loaded entry and calculate its rendered byte count.
     #[must_use]
     pub fn new(kind: MessageKind, text: impl Into<String>, at: i64) -> Self {
         let text = text.into();
@@ -139,28 +146,39 @@ impl LogEntry {
 /// A summary line and the time of the oldest message under it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Node {
+    /// The summary line.
     pub text: String,
     /// Unix seconds.
     pub oldest_at: i64,
 }
 
+/// A binary-tree range of log entries: `index * 2^level` through the next
+/// `2^level` entries, with the end excluded.
+///
+/// Fields are public and are not validated on construction. Callers of the
+/// range arithmetic must provide a level below 64 and representable bounds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Part {
+    /// Tree level: zero is one log entry.
     pub level: u32,
+    /// Zero-based index within this level.
     pub index: u64,
 }
 
 impl Part {
+    /// The first log sequence covered by this part.
     #[must_use]
     pub const fn start(self) -> u64 {
         self.index << self.level
     }
 
+    /// The number of log entries covered by this part.
     #[must_use]
     pub const fn span(self) -> u64 {
         1 << self.level
     }
 
+    /// The exclusive end of the log range covered by this part.
     #[must_use]
     pub const fn end(self) -> u64 {
         self.start() + self.span()
@@ -185,12 +203,14 @@ impl Part {
 pub enum NodeSource {
     /// Its source already fit and is the line, word for word.
     Verbatim,
+    /// The line came from a compressor response.
     Compressor,
     /// The deterministic cut of [`Tree::fallback_text`].
     Fallback,
 }
 
 impl NodeSource {
+    /// The stable storage tag for this source.
     #[must_use]
     pub const fn tag(self) -> &'static str {
         match self {
@@ -205,8 +225,11 @@ impl NodeSource {
 /// [`Tree::give_up`], to be persisted.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResolvedNode {
+    /// Tree part whose summary was resolved.
     pub part: Part,
+    /// The resolved summary and its oldest timestamp.
     pub node: Node,
+    /// How the summary was produced.
     pub source: NodeSource,
 }
 
@@ -222,7 +245,9 @@ pub struct Plan {
 /// One compressor request: a fixed system prompt and one user message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CompressorRequest {
+    /// Fixed compressor system prompt.
     pub system: &'static str,
+    /// User message containing sources and available context.
     pub user: String,
 }
 
@@ -274,9 +299,11 @@ impl std::error::Error for RestoreError {}
 /// [`Tree::render`] refused: these view lines have no summary yet.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unbuilt {
+    /// View parts whose summaries are not available.
     pub parts: Vec<Part>,
 }
 
+/// An in-memory log, its summary nodes, and the current view over them.
 pub struct Tree {
     log: Vec<LogEntry>,
     nodes: HashMap<Part, Node>,
