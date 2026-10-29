@@ -76,6 +76,13 @@ pub enum ProviderStreamEvent {
         name: Option<String>,
         arguments: String,
     },
+    /// A tool call in full, as the provider reports it once it is finished.
+    /// Its arguments replace any streamed in deltas: a provider may send none
+    /// (OpenAI's ChatGPT-plan Responses route, for parallel calls).
+    ToolCallDone {
+        index: usize,
+        call: ProviderToolCall,
+    },
     /// Private provider reasoning state. It is accumulated but deliberately
     /// does not emit an assistant delta to surface observers.
     ReasoningDelta {
@@ -469,6 +476,30 @@ struct ToolCallAccumulator {
     arguments: String,
 }
 
+impl ToolCallAccumulator {
+    /// Record the call's id and name, which must not change mid-stream.
+    fn identify(
+        &mut self,
+        index: usize,
+        id: Option<String>,
+        name: Option<String>,
+    ) -> Result<(), String> {
+        if let Some(id) = id {
+            if !self.id.is_empty() && self.id != id {
+                return Err(format!("tool call {index} changed id during stream"));
+            }
+            self.id = id;
+        }
+        if let Some(name) = name {
+            if !self.name.is_empty() && self.name != name {
+                return Err(format!("tool call {index} changed name during stream"));
+            }
+            self.name = name;
+        }
+        Ok(())
+    }
+}
+
 #[derive(Default)]
 struct ReasoningAccumulator {
     provider: String,
@@ -511,19 +542,14 @@ impl StreamAccumulator {
                 arguments,
             } => {
                 let call = self.tool_calls.entry(index).or_default();
-                if let Some(id) = id {
-                    if !call.id.is_empty() && call.id != id {
-                        return Err(format!("tool call {index} changed id during stream"));
-                    }
-                    call.id = id;
-                }
-                if let Some(name) = name {
-                    if !call.name.is_empty() && call.name != name {
-                        return Err(format!("tool call {index} changed name during stream"));
-                    }
-                    call.name = name;
-                }
+                call.identify(index, id, name)?;
                 call.arguments.push_str(&arguments);
+                Ok(None)
+            }
+            ProviderStreamEvent::ToolCallDone { index, call: done } => {
+                let call = self.tool_calls.entry(index).or_default();
+                call.identify(index, Some(done.id), Some(done.name))?;
+                call.arguments = done.arguments;
                 Ok(None)
             }
             ProviderStreamEvent::ReasoningDelta {
@@ -697,6 +723,7 @@ async fn read_streaming_response<C: HttpCodec>(
                         &event,
                         ProviderStreamEvent::TextDelta(_)
                             | ProviderStreamEvent::ToolCallDelta { .. }
+                            | ProviderStreamEvent::ToolCallDone { .. }
                             | ProviderStreamEvent::ReasoningDelta { .. }
                     )
                 {

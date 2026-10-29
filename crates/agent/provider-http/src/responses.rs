@@ -236,6 +236,19 @@ impl HttpCodec for ResponsesCodec {
                     arguments: parsed["delta"].as_str().unwrap_or_default().to_owned(),
                 }])
             }
+            // The finished call, arguments whole. The ChatGPT-plan route
+            // streams no argument deltas for parallel calls, so this is the
+            // only event that carries them.
+            "response.output_item.done" => {
+                let item = &parsed["item"];
+                if item["type"].as_str() != Some("function_call") {
+                    return Ok(Vec::new());
+                }
+                Ok(vec![ProviderStreamEvent::ToolCallDone {
+                    index: parsed["output_index"].as_u64().unwrap_or(0) as usize,
+                    call: parse_function_call(item)?,
+                }])
+            }
             "response.completed" | "response.done" | "response.incomplete" => {
                 let usage = &parsed["response"]["usage"];
                 let mut events = Vec::new();
@@ -686,6 +699,22 @@ mod tests {
                 id: None,
                 name: None,
                 arguments: r#"{"q":"#.into(),
+            }]
+        );
+        assert_eq!(
+            codec()
+                .decode_sse(
+                    Some("response.output_item.done"),
+                    r#"{"output_index":3,"item":{"type":"function_call","call_id":"call-3","name":"lookup","arguments":"{\"q\":1}"}}"#,
+                )
+                .unwrap(),
+            vec![ProviderStreamEvent::ToolCallDone {
+                index: 3,
+                call: ProviderToolCall {
+                    id: "call-3".into(),
+                    name: "lookup".into(),
+                    arguments: r#"{"q":1}"#.into(),
+                },
             }]
         );
     }
