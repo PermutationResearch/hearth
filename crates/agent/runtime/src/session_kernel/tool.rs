@@ -261,6 +261,7 @@ pub struct ToolReceipt {
 #[serde(deny_unknown_fields)]
 pub struct ToolLimits {
     pub max_input_bytes: usize,
+    /// Maximum UTF-8 bytes of serialized completed output retained as JSON.
     pub max_output_bytes: usize,
     pub max_preview_bytes: usize,
     pub max_diagnostic_bytes: usize,
@@ -510,13 +511,17 @@ impl ToolLifecycle {
                         event: "completed",
                     });
                 }
+                let serialized = serde_json::to_string(output)
+                    .map_err(|error| ToolError::InvalidInput(error.to_string()))?;
+                if serialized.len() > self.limits.max_output_bytes {
+                    return Err(ToolError::OutputTooLarge {
+                        bytes: serialized.len(),
+                        limit: self.limits.max_output_bytes,
+                    });
+                }
                 self.state = ToolLifecycleState::Completed;
                 self.output_value = Some(output.clone());
-                self.output.push(
-                    &serde_json::to_string(output)
-                        .map_err(|error| ToolError::InvalidInput(error.to_string()))?,
-                    self.limits.max_output_bytes,
-                );
+                self.output.push(&serialized, self.limits.max_output_bytes);
                 self.finish_receipt(ToolReceiptStatus::Completed, *truncated);
                 Ok(())
             }
@@ -632,6 +637,8 @@ pub enum ToolError {
     InputTooLarge(usize),
     #[error("tool input could not be encoded: {0}")]
     InvalidInput(String),
+    #[error("tool output is {bytes} bytes and exceeds the configured limit {limit}")]
+    OutputTooLarge { bytes: usize, limit: usize },
     #[error("tool diagnostics are {0} bytes and exceed the configured limit")]
     DiagnosticsTooLarge(usize),
     #[error("tool diagnostic contains control characters")]
