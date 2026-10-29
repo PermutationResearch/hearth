@@ -1,4 +1,6 @@
-use std::{future::Future, pin::Pin, time::Duration};
+use std::future::Future;
+use std::pin::Pin;
+use std::time::Duration;
 
 /// One fully materialized HTTP request at the host transport seam.
 ///

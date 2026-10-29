@@ -1,14 +1,13 @@
-use std::{
-    future::Future,
-    pin::Pin,
-    sync::Arc,
-    task::{Context, Poll},
-    time::Duration,
-};
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+use std::task::{Context, Poll};
+use std::time::Duration;
 
+use hearth_agent_transport::tower::Service;
 use hearth_agent_transport::{
-    tower::Service, ChatMessage, ChatResponse, ChatRole, OutputStop, ProviderAttempt,
-    ProviderToolCall, ProviderUsage, ReasoningItem, TokenUsage, TransportError,
+    ChatMessage, ChatResponse, ChatRole, OutputStop, ProviderAttempt, ProviderToolCall,
+    ProviderUsage, ReasoningItem, TokenUsage, TransportError,
 };
 use serde_json::json;
 
