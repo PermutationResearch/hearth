@@ -6,6 +6,44 @@ mod recovery;
 mod support;
 use support::*;
 
+#[cfg_attr(
+    not(target_os = "linux"),
+    ignore = "requires the Linux protected-key fixture"
+)]
+#[tokio::test]
+async fn identity_requests_obey_the_decoded_body_limit() {
+    let f = fixture(ModelApi::OpenaiResponses).await;
+    let mut upstream = Upstream::start(completed()).await;
+    let mut boundary = request();
+    boundary.extend_from_slice(b"        ");
+    let mut limit = limits();
+    limit.decoded_body_bytes = boundary.len();
+    let (proxy, token) = f.proxy(&upstream, ModelApi::OpenaiResponses, limit).await;
+    for headers in [&[][..], &[("content-encoding", "identity")][..]] {
+        let response = send(
+            &proxy,
+            &token,
+            "POST",
+            "/v1/responses",
+            boundary.clone(),
+            headers,
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let _ = response.into_body().collect().await.unwrap();
+        let mut oversized = boundary.clone();
+        oversized.push(b' ');
+        let response = send(&proxy, &token, "POST", "/v1/responses", oversized, headers).await;
+        assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        let _ = response.into_body().collect().await.unwrap();
+    }
+    finish(&proxy, &mut upstream).await;
+    let seen = upstream.seen().await;
+    assert_eq!(seen.len(), 2, "only bodies at the limit reach the upstream");
+    assert!(seen.iter().all(|request| request.body == boundary));
+    f.db.drop_db().await;
+}
+
 #[tokio::test]
 async fn missing_authoritative_context_capacity_refuses_before_reservation_or_upstream() {
     let f = fixture(ModelApi::OpenaiResponses).await;
