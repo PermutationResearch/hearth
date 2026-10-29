@@ -1,7 +1,7 @@
 # `bash` calls that outlive their control plane
 
-Status: approved, and built on `feat/detached-bash` (from
-`slice-2/control-plane` `5bad4df`). Drafted 2026-10-28 from `d45572c`. The
+Status: approved, built and tested on `feat/detached-bash` (from
+`slice-2/control-plane` `5bad4df`); not merged, not deployed. Drafted 2026-10-28 from `d45572c`. The
 owner approved D1 to D3 as written on 2026-10-28. Building it changed three
 details, marked *Changed in building* below.
 
@@ -198,6 +198,30 @@ Tests use the real sshd fixture (`tests/common/sshd.rs`) on `fcnest`
 through `scripts/lima-dev.sh`. A restart is simulated the way
 `restarted_threads` does in `fleet_wakeup.rs`: a second `Threads` over the
 same database once the lease has expired.
+
+## Verification (2026-10-28, fcnest)
+
+Run on `feat/detached-bash` at `489c8c6` and `0dcdb9d`, in fcnest with
+the toolroot's cargo and rustc 1.93 (debug test profile, `-j1`) and a
+private PostgreSQL 18. `scripts/lima-dev.sh` needs the VM's own cargo and
+Postgres, which this fcnest lacks, so the checks ran the same selectors
+directly.
+
+- `hearth-control` lib: 77 passed, including the 18 `sshexec` tests (the
+  report parser, the call key property, and the scripts run under `sh`).
+- `--test detached_calls`: 7 passed.
+- `thread_tools` 39, `otel_traces` 7 (query budgets unchanged), `threads`
+  21, `command_writes` 5, `multi_instance` 5, `read_only_commands` 11,
+  `tool_replay` 7: all passed.
+- Red proofs: all eight below caught, each by its `expect`.
+  `uncertain-call-never-rerun` was remade for the reattach arm and caught.
+  `interrupted-call-replays-only-when-safe` was caught unchanged. Both of
+  those were replayed through the guest's cargo in debug, not their
+  committed `lima-dev.sh --release` command.
+
+Not run: clippy (no clippy in the guest; the Mac had 2.4 GiB free on `/`),
+the full `hearth-control` suite, a measured query budget for a
+reattachment (step 5), and the live run (step 6).
 
 ## Red proofs (`tests/mutations/`)
 
