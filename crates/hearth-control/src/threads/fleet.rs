@@ -188,10 +188,9 @@ impl Threads {
                 },
                 task,
                 None,
+                json!({"thread":attempt.id,"parent":parent.id,"fleet":attempt.run,"attempt":attempt.id,"epoch":attempt.epoch}),
             )
             .await?;
-        access.record(&starter, Action::CreateThread, parent.team_id, parent.machine_id,
-            json!({"thread":attempt.id,"parent":parent.id,"fleet":attempt.run,"attempt":attempt.id,"epoch":attempt.epoch})).await?;
         // spawn_run rechecks the binding before any model work begins.
         self.spawn_run(attempt.id, owner).await?;
         Ok(attempt.id)

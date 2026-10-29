@@ -966,6 +966,22 @@ impl Threads {
         }
         let turn_id = check_turn_id(new.turn_id)?;
         let id = new.id.unwrap_or_else(Uuid::new_v4);
+        let mut detail = json!({"thread": id});
+        if let Some(firing) = origin.routine_firing {
+            detail["routine_firing"] = json!(firing);
+        }
+        if let Some(teammate) = origin.teammate {
+            detail["teammate"] = json!(teammate);
+        }
+        if let Some(ask) = origin.teammate_ask {
+            detail["teammate_ask"] = json!(ask);
+        }
+        if let Some(predecessor) = origin.predecessor {
+            detail["predecessor"] = json!(predecessor);
+        }
+        if let Some(task) = origin.task {
+            detail["task"] = json!(task);
+        }
         let owner = self
             .insert_thread(
                 who,
@@ -987,30 +1003,6 @@ impl Threads {
                 },
                 &new.message,
                 turn_id,
-            )
-            .await?;
-        let mut detail = json!({"thread": id});
-        if let Some(firing) = origin.routine_firing {
-            detail["routine_firing"] = json!(firing);
-        }
-        if let Some(teammate) = origin.teammate {
-            detail["teammate"] = json!(teammate);
-        }
-        if let Some(ask) = origin.teammate_ask {
-            detail["teammate_ask"] = json!(ask);
-        }
-        if let Some(predecessor) = origin.predecessor {
-            detail["predecessor"] = json!(predecessor);
-        }
-        if let Some(task) = origin.task {
-            detail["task"] = json!(task);
-        }
-        control
-            .record_ok(
-                who,
-                Action::CreateThread,
-                target.team,
-                Some(machine.id),
                 detail,
             )
             .await?;
@@ -1069,6 +1061,7 @@ impl Threads {
         row: ThreadRow,
         text: &str,
         turn_id: Option<String>,
+        audit_detail: Value,
     ) -> Result<String> {
         let binding = match row.provider_binding.as_ref() {
             Some(binding) => binding.clone(),
@@ -1269,7 +1262,21 @@ impl Threads {
             ),
             None => None,
         };
+        crate::audit::record(
+            &tx,
+            crate::audit::Event {
+                actor,
+                action: Action::CreateThread.name(),
+                outcome: crate::audit::Outcome::Ok,
+                team: Some(row.team),
+                machine: Some(row.machine),
+                host: None,
+                detail: audit_detail,
+            },
+        )
+        .await?;
         tx.commit().await?;
+        drop(client);
         self.publish(row.id, Live::Event(created));
         self.publish(row.id, Live::Event(initial));
         if let (Some(handover), Some(event)) = (&handover, succeeded) {
@@ -1313,22 +1320,47 @@ impl Threads {
         let addressed =
             !leading.is_empty() && leading.iter().all(|h| mates.iter().any(|m| &m.handle == h));
         if addressed {
-            self.append(id, who, "user.note", json!({"text": text, "to": leading}))
-                .await?;
+            let mut client = self.inner.pool.get().await?;
+            let tx = client.transaction().await?;
+            lock(&tx, id).await?;
+            let event = insert_event(
+                &tx,
+                id,
+                who,
+                "user.note",
+                json!({"text": text, "to": leading}),
+            )
+            .await?;
+            Self::audit_message(&tx, who, &thread).await?;
+            tx.commit().await?;
+            drop(client);
+            self.publish(id, Live::Event(event));
         } else {
-            self.start_run(id, who, text, turn_id).await?;
+            self.start_run(id, who, text, turn_id, Some(&thread))
+                .await?;
         }
         self.hand_mentions(control, who, &thread, text, &mates)
-            .await?;
-        control
-            .record_ok(
-                who,
-                Action::MessageThread,
-                Some(thread.team_id),
-                Some(thread.machine_id),
-                json!({"thread": id}),
-            )
             .await
+    }
+
+    async fn audit_message(
+        client: &impl GenericClient,
+        who: &Principal,
+        thread: &Thread,
+    ) -> Result<()> {
+        crate::audit::record(
+            client,
+            crate::audit::Event {
+                actor: who,
+                action: Action::MessageThread.name(),
+                outcome: crate::audit::Outcome::Ok,
+                team: Some(thread.team_id),
+                machine: Some(thread.machine_id),
+                host: None,
+                detail: json!({"thread": thread.id}),
+            },
+        )
+        .await
     }
 
     /// Cancel the open run: a running one stops (and kills a running
@@ -1358,8 +1390,23 @@ impl Threads {
                 return Err(Error::Conflict("no turn is running in this thread".into()));
             }
             let event = insert_event(&tx, id, who, "turn.cancel_requested", json!({})).await?;
-            // Signal only the generation whose state we locked. A new turn
-            // cannot acquire the row between this request and the signal.
+            control
+                .audit_in(
+                    &tx,
+                    who,
+                    Action::CancelThread,
+                    crate::audit::Outcome::Ok,
+                    crate::service::Target {
+                        team: Some(thread.team_id),
+                        machine: Some(thread.machine_id),
+                        host: None,
+                    },
+                    json!({"thread": id}),
+                )
+                .await?;
+            tx.commit().await?;
+            // Signal only the generation whose state was locked. A newer
+            // generation cannot share its run owner.
             let sent = self
                 .inner
                 .runs
@@ -1368,7 +1415,6 @@ impl Threads {
                 .get(&id)
                 .filter(|run| Some(run.owner.as_str()) == owner.as_deref())
                 .is_some_and(|run| run.cancel.send(Some(who.clone())).is_ok());
-            tx.commit().await?;
             self.publish(id, Live::Event(event));
             (state, sent)
         };
@@ -1383,15 +1429,7 @@ impl Threads {
             self.finish(id, Ending::Cancelled(Some(who.clone())))
                 .await?;
         }
-        control
-            .record_ok(
-                who,
-                Action::CancelThread,
-                Some(thread.team_id),
-                Some(thread.machine_id),
-                json!({"thread": id}),
-            )
-            .await
+        Ok(())
     }
 
     /// Change the token budget; a thread stopped by its budget can go on.
@@ -1402,44 +1440,8 @@ impl Threads {
         id: Uuid,
         budget: Option<i64>,
     ) -> Result<Thread> {
-        let thread = self
-            .authorized(control, who, id, Action::MessageThread)
-            .await?;
-        if budget.is_some_and(|b| b <= 0) {
-            return Err(Error::Invalid("token_budget must be positive".into()));
-        }
-        {
-            let mut client = self.inner.pool.get().await?;
-            let tx = client.transaction().await?;
-            lock(&tx, id).await?;
-            tx.execute(
-                "UPDATE threads SET token_budget = $2, updated_at = clock_timestamp(),
-                        state = CASE WHEN state = 'waiting_budget' THEN 'idle' ELSE state END
-                  WHERE id = $1",
-                &[&id, &budget],
-            )
-            .await?;
-            let event = insert_event(
-                &tx,
-                id,
-                who,
-                "thread.budget",
-                json!({"token_budget": budget}),
-            )
-            .await?;
-            tx.commit().await?;
-            self.publish(id, Live::Event(event));
-        }
-        control
-            .record_ok(
-                who,
-                Action::MessageThread,
-                Some(thread.team_id),
-                Some(thread.machine_id),
-                json!({"thread": id, "token_budget": budget}),
-            )
-            .await?;
-        self.thread(id).await
+        self.update_settings(control, who, id, None, Some(budget))
+            .await
     }
 
     /// Change the mode (T-D4). People only: the agent has no tool for it.
@@ -1450,33 +1452,112 @@ impl Threads {
         id: Uuid,
         mode: &str,
     ) -> Result<Thread> {
-        let thread = self
-            .authorized(control, who, id, Action::SetThreadMode)
-            .await?;
-        check_mode(mode)?;
-        {
-            let mut client = self.inner.pool.get().await?;
-            let tx = client.transaction().await?;
-            lock(&tx, id).await?;
+        self.update_settings(control, who, id, Some(mode), None)
+            .await
+    }
+
+    /// Update the requested settings, their journal events and audits atomically.
+    /// A present `budget` containing `None` removes the token budget.
+    pub async fn update_settings<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+        mode: Option<&str>,
+        budget: Option<Option<i64>>,
+    ) -> Result<Thread> {
+        if mode.is_none() && budget.is_none() {
+            return Err(Error::Invalid(
+                "nothing to change: send token_budget or mode".into(),
+            ));
+        }
+        let mut thread = None;
+        if mode.is_some() {
+            thread = Some(
+                self.authorized(control, who, id, Action::SetThreadMode)
+                    .await?,
+            );
+        }
+        if budget.is_some() {
+            thread = Some(
+                self.authorized(control, who, id, Action::MessageThread)
+                    .await?,
+            );
+        }
+        let thread = thread.expect("at least one setting was requested");
+        if let Some(mode) = mode {
+            check_mode(mode)?;
+        }
+        if budget.flatten().is_some_and(|value| value <= 0) {
+            return Err(Error::Invalid("token_budget must be positive".into()));
+        }
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        lock(&tx, id).await?;
+        let mut events = Vec::new();
+        if let Some(mode) = mode {
             tx.execute(
                 "UPDATE threads SET mode = $2, updated_at = clock_timestamp() WHERE id = $1",
                 &[&id, &mode],
             )
             .await?;
-            let event = insert_event(&tx, id, who, "thread.mode", json!({"mode": mode})).await?;
-            tx.commit().await?;
+            events.push(insert_event(&tx, id, who, "thread.mode", json!({"mode": mode})).await?);
+        }
+        if let Some(budget) = budget {
+            tx.execute(
+                "UPDATE threads SET token_budget = $2, updated_at = clock_timestamp(),
+                    state = CASE WHEN state = 'waiting_budget' THEN 'idle' ELSE state END WHERE id = $1",
+                &[&id, &budget],
+            ).await?;
+            events.push(
+                insert_event(
+                    &tx,
+                    id,
+                    who,
+                    "thread.budget",
+                    json!({"token_budget": budget}),
+                )
+                .await?,
+            );
+        }
+        let updated = self.thread_in(&tx, id).await?;
+        if let Some(mode) = mode {
+            control
+                .audit_in(
+                    &tx,
+                    who,
+                    Action::SetThreadMode,
+                    crate::audit::Outcome::Ok,
+                    crate::service::Target {
+                        team: Some(thread.team_id),
+                        machine: Some(thread.machine_id),
+                        host: None,
+                    },
+                    json!({"thread": id, "mode": mode}),
+                )
+                .await?;
+        }
+        if let Some(budget) = budget {
+            control
+                .audit_in(
+                    &tx,
+                    who,
+                    Action::MessageThread,
+                    crate::audit::Outcome::Ok,
+                    crate::service::Target {
+                        team: Some(thread.team_id),
+                        machine: Some(thread.machine_id),
+                        host: None,
+                    },
+                    json!({"thread": id, "token_budget": budget}),
+                )
+                .await?;
+        }
+        tx.commit().await?;
+        for event in events {
             self.publish(id, Live::Event(event));
         }
-        control
-            .record_ok(
-                who,
-                Action::SetThreadMode,
-                Some(thread.team_id),
-                Some(thread.machine_id),
-                json!({"thread": id, "mode": mode}),
-            )
-            .await?;
-        self.thread(id).await
+        Ok(updated)
     }
 
     /// Decide a call that waits for approval. The first decision wins; the
@@ -1592,19 +1673,25 @@ impl Threads {
             events.push(result);
         }
         let owner = self.claim(&tx, id).await?;
-        tx.commit().await?;
-        for event in events {
-            self.publish(id, Live::Event(event));
-        }
         control
-            .record_ok(
+            .audit_in(
+                &tx,
                 who,
                 action,
-                Some(thread.team_id),
-                Some(thread.machine_id),
+                crate::audit::Outcome::Ok,
+                crate::service::Target {
+                    team: Some(thread.team_id),
+                    machine: Some(thread.machine_id),
+                    host: None,
+                },
                 json!({"thread": id, "call": call_id, "tool": tool}),
             )
             .await?;
+        tx.commit().await?;
+        drop(client);
+        for event in events {
+            self.publish(id, Live::Event(event));
+        }
         self.spawn_run(id, owner).await?;
         Ok(())
     }
@@ -1889,6 +1976,10 @@ impl Threads {
 
     async fn thread(&self, id: Uuid) -> Result<Thread> {
         let client = self.inner.pool.get().await?;
+        self.thread_in(&*client, id).await
+    }
+
+    async fn thread_in(&self, client: &impl GenericClient, id: Uuid) -> Result<Thread> {
         client
             .query_opt(
                 &format!("SELECT {THREAD_COLUMNS} FROM threads WHERE id = $1"),
@@ -2159,6 +2250,7 @@ impl Threads {
         who: &Principal,
         text: &str,
         turn_id: Option<String>,
+        audit_thread: Option<&Thread>,
     ) -> Result<()> {
         if who.user_id().is_none() {
             return Err(Error::Denied("only people send messages".into()));
@@ -2196,7 +2288,11 @@ impl Threads {
             payload["turn_id"] = json!(turn);
         }
         let event = insert_event(&tx, id, who, "user.message", payload).await?;
+        if let Some(thread) = audit_thread {
+            Self::audit_message(&tx, who, thread).await?;
+        }
         tx.commit().await?;
+        drop(client);
         self.publish(id, Live::Event(event));
         self.spawn_run(id, owner).await?;
         Ok(())
@@ -2422,7 +2518,7 @@ impl Threads {
             .await?
             .and_then(|r| r.get(0));
         let events = match started_seq {
-            Some(seq) => self.events(id, seq).await?,
+            Some(seq) => events_after(&*client, id, seq).await?,
             None => Vec::new(),
         };
         Ok(Some(OpenRun {

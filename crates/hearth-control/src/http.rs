@@ -2132,17 +2132,16 @@ async fn patch_thread<R: HostRpc, P: IdentityProvider>(
     if req.token_budget.is_none() && req.mode.is_none() {
         return Err(Error::Invalid("nothing to change: send token_budget or mode".into()).into());
     }
-    let mut thread = None;
-    if let Some(mode) = &req.mode {
-        thread = Some(app.threads.set_mode(&app.control, &who, id, mode).await?);
-    }
-    if let Some(budget) = req.token_budget {
-        thread = Some(
-            app.threads
-                .set_budget(&app.control, &who, id, budget)
-                .await?,
-        );
-    }
+    let thread = app
+        .threads
+        .update_settings(
+            &app.control,
+            &who,
+            id,
+            req.mode.as_deref(),
+            req.token_budget,
+        )
+        .await?;
     Ok(Json(json!(thread)))
 }
 

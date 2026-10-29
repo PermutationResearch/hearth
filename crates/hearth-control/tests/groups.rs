@@ -571,6 +571,35 @@ async fn a_paused_routine_and_an_ask_that_could_not_start_are_told() {
 }
 
 #[tokio::test]
+async fn failed_message_audit_does_not_send_a_teammate_mention() {
+    let w = world(
+        vec![Reply::text("first"), Reply::text("must not run")],
+        Duration::from_secs(30),
+    )
+    .await;
+    reviewer(&w, "dev", "reviewer").await;
+    let id = w.start("first", json!({})).await;
+    w.settled(&id).await;
+    let before = w.kinds(&id).await;
+    let owner = w.h.db.connect().await;
+    owner.batch_execute("CREATE FUNCTION reject_message_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$; CREATE TRIGGER reject_message_audit BEFORE INSERT ON audit_events FOR EACH ROW WHEN (NEW.action = 'thread.message' AND NEW.outcome = 'ok') EXECUTE FUNCTION reject_message_audit()").await.unwrap();
+    assert_eq!(
+        say(&w, &w.alice, &id, "@reviewer please inspect").await,
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+    w.h.app.threads.idle_for_tests().await;
+    assert_eq!(
+        w.kinds(&id).await,
+        before,
+        "failed audit must not append a note"
+    );
+    assert!(
+        asks(&w).await.is_empty(),
+        "failed audit must not dispatch a teammate"
+    );
+}
+
+#[tokio::test]
 async fn failed_agent_ask_audit_leaves_no_queued_ask() {
     let w = world(
         vec![

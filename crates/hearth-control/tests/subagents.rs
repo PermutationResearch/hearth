@@ -514,3 +514,32 @@ async fn a_child_waiting_on_its_ancestor_does_not_hold_the_child_row() {
             .any(|kind| kind == "turn.failed")
     );
 }
+
+#[tokio::test]
+async fn failed_child_creation_audit_leaves_no_child() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "s1",
+                "spawn_agent",
+                json!({"task":"inspect", "title":"child"}),
+            ),
+            Reply::text("could not start child"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let owner = w.h.db.connect().await;
+    owner.batch_execute("CREATE FUNCTION reject_child_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$; CREATE TRIGGER reject_child_audit BEFORE INSERT ON audit_events FOR EACH ROW WHEN (NEW.action = 'thread.create' AND NEW.outcome = 'ok' AND NEW.detail ? 'parent') EXECUTE FUNCTION reject_child_audit()").await.unwrap();
+    let parent = w.start("delegate", json!({})).await;
+    w.settled(&parent).await;
+    let count: i64 = owner
+        .query_one(
+            "SELECT count(*) FROM threads WHERE parent_thread_id = $1::text::uuid",
+            &[&parent],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(count, 0, "failed audit must roll back the child");
+}
