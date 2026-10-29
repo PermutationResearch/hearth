@@ -58,7 +58,8 @@ pub struct ContextConfig {
     pub tool_output_token_limit: usize,
     /// Budget for retained user messages when a compaction is installed.
     pub retained_message_token_budget: usize,
-    /// Recent user turns a compaction plan must leave untouched.
+    /// Recent user turns a compaction plan must leave untouched. Zero allows
+    /// the plan to summarize the entire history.
     pub min_preserved_recent_turns: usize,
     /// `(start, end)` marker pairs identifying contextual (re-injectable)
     /// user messages that are NOT conversation turns.
@@ -754,7 +755,11 @@ impl ContextManager {
             return None;
         }
         // Cut at the boundary that leaves exactly `preserved` recent turns.
-        let cut = boundaries[boundaries.len() - preserved];
+        let cut = if preserved == 0 {
+            self.items.len()
+        } else {
+            boundaries[boundaries.len() - preserved]
+        };
         if cut == 0 {
             return None;
         }
