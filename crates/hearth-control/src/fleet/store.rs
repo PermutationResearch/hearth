@@ -399,6 +399,222 @@ impl FleetStore {
         tx.commit().await?;
         Ok(())
     }
+    /// Park a received proposal for a person's landing decision. The worker
+    /// environment is already destroyed, so the park holds no capacity slot;
+    /// the item keeps its paths reserved until someone decides.
+    pub async fn await_review(&self, lease: &Attempt) -> Result<()> {
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        check_lease(&tx, lease).await?;
+        let parked = tx
+            .execute(
+                "UPDATE fleet_attempts SET state='awaiting_review',lease_expires_at=clock_timestamp() WHERE id=$1 AND state='submitted'",
+                &[&lease.id],
+            )
+            .await?;
+        if parked != 1 {
+            return Err(Error::Conflict(
+                "attempt has no submitted proposal to park".into(),
+            ));
+        }
+        tx.execute(
+            "UPDATE fleet_items SET state='awaiting_review' WHERE id=$1",
+            &[&lease.item],
+        )
+        .await?;
+        event(
+            &tx,
+            lease.run,
+            Some(lease.id),
+            "review.requested",
+            json!({"epoch":lease.epoch}),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(())
+    }
+    /// Whether this attempt is parked for a landing decision.
+    pub async fn awaiting_review(&self, id: Uuid, epoch: i64) -> Result<bool> {
+        let client = self.pool.get().await?;
+        let row = client
+            .query_one(
+                "SELECT state='awaiting_review' FROM fleet_attempts WHERE id=$1 AND epoch=$2",
+                &[&id, &epoch],
+            )
+            .await?;
+        Ok(row.get(0))
+    }
+    /// The stored proposal and receipt of a parked attempt. Both are durable:
+    /// the bundle they name lives under the run's artifact root, not in the
+    /// worker environment that produced them.
+    pub async fn parked_proposal(&self, a: &Attempt) -> Result<(Proposal, ArtifactReceipt)> {
+        let client = self.pool.get().await?;
+        let Some(row) = client
+            .query_opt(
+                "SELECT a.proposal_head,a.base_head,a.receipt,i.task_id,i.paths FROM fleet_attempts a JOIN fleet_items i ON i.id=a.item_id WHERE a.id=$1 AND a.epoch=$2 AND a.state='awaiting_review'",
+                &[&a.id, &a.epoch],
+            )
+            .await?
+        else {
+            return Err(Error::Conflict("attempt is not parked for review".into()));
+        };
+        let head: String = row.get(0);
+        let base: String = row.get(1);
+        let receipt: Value = row.get(2);
+        let proposal = Proposal {
+            task: Some(row.get(3)),
+            attempt: a.id,
+            epoch: a.epoch,
+            base,
+            head,
+            allowed_paths: row.get(4),
+        };
+        Ok((proposal, serde_json::from_value(receipt)?))
+    }
+    /// Decide a parked proposal. Any person with current editor or owner access
+    /// to the run's machine may decide; the coordinator and workers cannot,
+    /// because they carry no person identity.
+    pub async fn decide_review(
+        &self,
+        who: &Principal,
+        attempt: Uuid,
+        approved: bool,
+        reason: Option<&str>,
+    ) -> Result<()> {
+        let user = person(who)?;
+        let reason = reason.map(str::trim).filter(|reason| !reason.is_empty());
+        if let Some(reason) = reason {
+            if reason.chars().count() > 2000 {
+                return Err(Error::Invalid(
+                    "a review reason must be at most 2000 characters".into(),
+                ));
+            }
+        }
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        let Some(row) = tx
+            .query_opt(
+                "SELECT i.run_id,i.id,a.epoch,a.state FROM fleet_attempts a JOIN fleet_items i ON i.id=a.item_id WHERE a.id=$1",
+                &[&attempt],
+            )
+            .await?
+        else {
+            return Err(Error::NotFound("no such fleet attempt".into()));
+        };
+        let run: Uuid = row.get(0);
+        let item: Uuid = row.get(1);
+        let epoch: i64 = row.get(2);
+        if row.get::<_, String>(3) != "awaiting_review" {
+            return Err(Error::Conflict("attempt is not awaiting review".into()));
+        }
+        // Authority is the run's team and machine, not whoever started the run:
+        // a review is a person's decision on someone else's proposal.
+        let owner = tx
+            .query_one(
+                "SELECT team_id,machine_id FROM fleet_runs WHERE id=$1",
+                &[&run],
+            )
+            .await?;
+        authorize(&tx, user, owner.get(0), owner.get(1), true).await?;
+        let decision = if approved { "approved" } else { "rejected" };
+        let recorded = tx
+            .execute(
+                "INSERT INTO fleet_reviews(id,attempt_id,epoch,decided_by,decision,reason) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT (attempt_id,epoch) DO NOTHING",
+                &[&Uuid::new_v4(), &attempt, &epoch, &user, &decision, &reason],
+            )
+            .await?;
+        if recorded != 1 {
+            return Err(Error::Conflict(
+                "this proposal already has a decision".into(),
+            ));
+        }
+        if approved {
+            event(
+                &tx,
+                run,
+                Some(attempt),
+                "review.approved",
+                json!({"epoch":epoch,"by":user}),
+            )
+            .await?;
+        } else {
+            tx.execute(
+                "UPDATE fleet_attempts SET state='failed',error=$2 WHERE id=$1 AND state='awaiting_review'",
+                &[&attempt, &reason],
+            )
+            .await?;
+            tx.execute(
+                "UPDATE fleet_items SET state='failed' WHERE id=$1",
+                &[&item],
+            )
+            .await?;
+            event(
+                &tx,
+                run,
+                Some(attempt),
+                "review.rejected",
+                json!({"epoch":epoch,"by":user,"reason":reason}),
+            )
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+    /// Claim an approved park. Its worker environment is already destroyed, so
+    /// this reserves no capacity slot; the caller's own execution slots bound it.
+    pub async fn claim_reviewed(
+        &self,
+        run: Uuid,
+        holder: Uuid,
+        lease_secs: i32,
+    ) -> Result<Option<Attempt>> {
+        if holder.is_nil() || !(3..=300).contains(&lease_secs) {
+            return Err(Error::Invalid(
+                "reviewed work requires a holder and a 3..=300 second lease".into(),
+            ));
+        }
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        run_scope(&tx, run, None, true).await?;
+        let Some(row) = tx
+            .query_opt(
+                "SELECT a.id,i.id,i.task_id,i.paths,a.epoch FROM fleet_attempts a JOIN fleet_items i ON i.id=a.item_id JOIN fleet_reviews v ON v.attempt_id=a.id AND v.epoch=a.epoch AND v.decision='approved' WHERE i.run_id=$1 AND a.state='awaiting_review' AND a.lease_expires_at<=clock_timestamp() ORDER BY v.decided_at LIMIT 1 FOR UPDATE OF a SKIP LOCKED",
+                &[&run],
+            )
+            .await?
+        else {
+            tx.commit().await?;
+            return Ok(None);
+        };
+        let id: Uuid = row.get(0);
+        let item: Uuid = row.get(1);
+        let task: i64 = row.get(2);
+        let paths: Vec<String> = row.get(3);
+        let epoch: i64 = row.get(4);
+        tx.execute(
+            "UPDATE fleet_attempts SET holder=$2,lease_expires_at=clock_timestamp()+make_interval(secs=>$3::integer) WHERE id=$1",
+            &[&id, &holder, &lease_secs],
+        )
+        .await?;
+        event(
+            &tx,
+            run,
+            Some(id),
+            "review.claimed",
+            json!({"epoch":epoch,"holder":holder}),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(Some(Attempt {
+            id,
+            item,
+            run,
+            task,
+            epoch,
+            holder,
+            paths,
+        }))
+    }
     pub async fn prepare_integration(&self, lease: &Attempt, expected: &str) -> Result<Uuid> {
         validate_hash(expected)?;
         let mut client = self.pool.get().await?;
@@ -426,7 +642,7 @@ impl FleetStore {
         }
         let n = tx
             .execute(
-                "UPDATE fleet_attempts SET state='verifying' WHERE id=$1 AND state IN ('submitted','verifying')",
+                "UPDATE fleet_attempts SET state='verifying' WHERE id=$1 AND state IN ('submitted','verifying','awaiting_review')",
                 &[&lease.id],
             )
             .await?;
@@ -715,7 +931,10 @@ pub(super) async fn run_scope(
 }
 pub(super) async fn check_lease(tx: &impl GenericClient, a: &Attempt) -> Result<Scope> {
     let scope = run_scope(tx, a.run, None, true).await?;
-    let valid:bool=tx.query_one("SELECT EXISTS(SELECT 1 FROM fleet_attempts a JOIN fleet_items i ON i.id=a.item_id WHERE a.id=$1 AND a.epoch=$2 AND a.holder=$3 AND a.item_id=$4 AND i.run_id=$5 AND i.task_id=$6 AND i.paths=$7 AND i.active_attempt=a.id AND a.lease_expires_at>clock_timestamp() AND a.state IN ('provisioning','executing','submitted','verifying'))", &[&a.id,&a.epoch,&a.holder,&a.item,&a.run,&a.task,&a.paths]).await?.get(0);
+    // `awaiting_review` is a leased state here: an approved park is re-leased to
+    // the supervisor and then integrated exactly like submitted work. Lease
+    // recovery deliberately does not scan it.
+    let valid:bool=tx.query_one("SELECT EXISTS(SELECT 1 FROM fleet_attempts a JOIN fleet_items i ON i.id=a.item_id WHERE a.id=$1 AND a.epoch=$2 AND a.holder=$3 AND a.item_id=$4 AND i.run_id=$5 AND i.task_id=$6 AND i.paths=$7 AND i.active_attempt=a.id AND a.lease_expires_at>clock_timestamp() AND a.state IN ('provisioning','executing','submitted','verifying','awaiting_review'))", &[&a.id,&a.epoch,&a.holder,&a.item,&a.run,&a.task,&a.paths]).await?.get(0);
     if !valid {
         return Err(Error::Conflict(
             "fleet attempt lost its lease or epoch".into(),

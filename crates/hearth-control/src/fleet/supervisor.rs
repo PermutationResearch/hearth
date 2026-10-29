@@ -248,11 +248,20 @@ async fn dispatch_tick(
     }
     for run in store.runnable_runs().await? {
         while execution_count(active) < options.max_workers && !*stopped.borrow() {
-            let Some(attempt) = store
+            let attempt = match store
                 .claim_next_bounded(run, holder, options.lease_secs, options.max_workers as i32)
                 .await?
-            else {
-                break;
+            {
+                Some(attempt) => attempt,
+                // Nothing to admit: an approved park still needs integration,
+                // and it holds no worker capacity because its environment is gone.
+                None => match store
+                    .claim_reviewed(run, holder, options.lease_secs)
+                    .await?
+                {
+                    Some(attempt) => attempt,
+                    None => break,
+                },
             };
             let owned = attempt.clone();
             let handle = jobs.spawn(run_attempt(

@@ -27,6 +27,10 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>() -> Router<A
             "/api/v1/fleets/{id}/attempts/{attempt}/retention",
             post(retention::<R, P>),
         )
+        .route(
+            "/api/v1/fleets/{id}/attempts/{attempt}/review",
+            post(review::<R, P>),
+        )
         .route("/api/v1/threads/{id}/fleets", get(list::<R, P>))
 }
 async fn create<R: HostRpc, P: IdentityProvider>(
@@ -122,6 +126,37 @@ async fn retention<R: HostRpc, P: IdentityProvider>(
             &body.resource,
             body.retain_hours,
             body.acknowledge_discard,
+        )
+        .await?;
+    Ok(Json(store.view(&who, id).await?))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Decision {
+    Approved,
+    Rejected,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Review {
+    decision: Decision,
+    reason: Option<String>,
+}
+async fn review<R: HostRpc, P: IdentityProvider>(
+    State(app): State<Arc<App<R, P>>>,
+    headers: HeaderMap,
+    Path((id, attempt)): Path<(Uuid, Uuid)>,
+    Json(body): Json<Review>,
+) -> Result<Json<Value>, ApiError> {
+    let who = principal(&app, &headers).await?;
+    let store = FleetStore::new(app.control.pool.clone());
+    store
+        .decide_review(
+            &who,
+            attempt,
+            matches!(body.decision, Decision::Approved),
+            body.reason.as_deref(),
         )
         .await?;
     Ok(Json(store.view(&who, id).await?))

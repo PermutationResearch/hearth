@@ -39,7 +39,10 @@ Gating after verification would make the reviewer look at a verified commit. But
 - **Red proofs:** delete the park call and a test sees an unreviewed publish; drop the principal check and the coordinator approval succeeds.
 - **Fresh and upgrade migration runs**, then a Linux run through `scripts/lima-dev.sh`.
 
-Owner approval of this shape: pending.
+Owner approval of this shape: pending. Status 2026-10-29: implemented in the
+working tree (migration 73, store park/decision/claim, worker park and resume,
+supervisor dispatch, review route) with the tests listed above; nothing is
+compiled or run yet, and the two red proofs are still owed.
 
 On 2026-10-29 an omp review session took the raise out of the working tree to
 match the rule above, before this gate exists. Both halves are preserved at

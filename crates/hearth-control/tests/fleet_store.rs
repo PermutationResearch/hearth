@@ -21,6 +21,7 @@ async fn fleet_coordination_has_durable_tables() {
         "fleet_environments",
         "fleet_integrations",
         "fleet_events",
+        "fleet_reviews",
     ] {
         let exists: bool = c
             .query_one("SELECT to_regclass($1) IS NOT NULL", &[&table])
@@ -956,4 +957,118 @@ async fn current_authority_observation_tracks_committed_grants_quarantine_and_ex
             "admission ignored committed {changed}"
         );
     }
+}
+
+#[tokio::test]
+async fn a_received_proposal_parks_until_a_person_approves_it() {
+    let f = Fixture::new().await;
+    f.task("reviewed", &["src"], &[]).await;
+    let a = f.claim().await;
+    f.submit(&a).await;
+    f.store.await_review(&a).await.unwrap();
+    assert!(
+        f.store
+            .claim_next(f.run, Uuid::new_v4(), 30)
+            .await
+            .unwrap()
+            .is_none(),
+        "a parked proposal must not admit a worker"
+    );
+    assert!(
+        f.store
+            .claim_reviewed(f.run, Uuid::new_v4(), 30)
+            .await
+            .unwrap()
+            .is_none(),
+        "an undecided park must not be claimable"
+    );
+    f.store
+        .decide_review(&f.who, a.id, true, Some("read the diff"))
+        .await
+        .unwrap();
+    let claimed = f
+        .store
+        .claim_reviewed(f.run, Uuid::new_v4(), 30)
+        .await
+        .unwrap()
+        .expect("an approved park is claimable");
+    assert_eq!(claimed.id, a.id);
+    assert_eq!(claimed.epoch, a.epoch);
+    let (proposal, receipt) = f.store.parked_proposal(&claimed).await.unwrap();
+    assert_eq!(proposal.attempt, a.id);
+    assert_eq!(proposal.epoch, a.epoch);
+    assert_eq!(proposal.allowed_paths, a.paths);
+    assert_eq!(receipt.attempt, a.id);
+    assert!(
+        f.store
+            .decide_review(&f.who, a.id, true, None)
+            .await
+            .is_err(),
+        "one decision per attempt epoch"
+    );
+}
+
+#[tokio::test]
+async fn a_rejected_proposal_fails_the_attempt_and_leaves_the_task_open() {
+    let f = Fixture::new().await;
+    f.task("rejected", &["src"], &[]).await;
+    let a = f.claim().await;
+    f.submit(&a).await;
+    f.store.await_review(&a).await.unwrap();
+    f.store
+        .decide_review(&f.who, a.id, false, Some("the label is wrong"))
+        .await
+        .unwrap();
+    let c = f.db.connect().await;
+    let state: String = c
+        .query_one("SELECT state FROM fleet_attempts WHERE id=$1", &[&a.id])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(state, "failed");
+    let item: String = c
+        .query_one("SELECT state FROM fleet_items WHERE id=$1", &[&a.item])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(item, "failed");
+    let task: String = c
+        .query_one("SELECT status FROM machine_tasks WHERE id=$1", &[&a.task])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(task, "open", "a rejection must leave the task open");
+    drop(c);
+    assert!(
+        f.store
+            .claim_reviewed(f.run, Uuid::new_v4(), 30)
+            .await
+            .unwrap()
+            .is_none(),
+        "a rejected proposal is never claimed"
+    );
+}
+
+#[tokio::test]
+async fn a_coordinator_principal_cannot_decide_a_review() {
+    let f = Fixture::new().await;
+    f.task("authority", &["src"], &[]).await;
+    let a = f.claim().await;
+    f.submit(&a).await;
+    f.store.await_review(&a).await.unwrap();
+    assert!(
+        f.store
+            .decide_review(&Principal::System, a.id, true, None)
+            .await
+            .is_err(),
+        "only a person with current access decides"
+    );
+    assert!(
+        f.store
+            .claim_reviewed(f.run, Uuid::new_v4(), 30)
+            .await
+            .unwrap()
+            .is_none(),
+        "a refused decision releases nothing"
+    );
 }

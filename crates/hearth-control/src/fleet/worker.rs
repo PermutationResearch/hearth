@@ -293,7 +293,13 @@ impl FleetRuntime {
         attempt: Attempt,
         mut cancel: watch::Receiver<bool>,
     ) -> Result<()> {
-        let result = self.drive_attempt(&threads, &attempt, &mut cancel).await;
+        let result = match self.store.awaiting_review(attempt.id, attempt.epoch).await {
+            // An approved park resumes straight into integration: its worker
+            // environment was destroyed before the person decided.
+            Ok(true) => self.resume_attempt(&threads, &attempt, &mut cancel).await,
+            Ok(false) => self.drive_attempt(&threads, &attempt, &mut cancel).await,
+            Err(error) => Err(error),
+        };
         if result.is_err() {
             // Stopping an admitted worker is allowed after cancellation or
             // expiry; that request is not remote process-join evidence.
@@ -313,6 +319,48 @@ impl FleetRuntime {
             }
         }
         result
+    }
+    /// Integrate an approved park. Nothing accumulated in a worker survives it:
+    /// the proposal and receipt are re-read from the attempt row, and the bundle
+    /// they name still lives on the canonical home.
+    async fn resume_attempt(
+        &self,
+        threads: &Threads,
+        a: &Attempt,
+        cancel: &mut watch::Receiver<bool>,
+    ) -> Result<()> {
+        let context = self.context(a).await?;
+        let project = self.project(context.machine, &context.repo)?.clone();
+        qualify_project(&project)?;
+        let io = self.io_for(context.user).await?;
+        let deadline = Instant::now() + Duration::from_secs(context.timeout);
+        let (proposal, receipt) = self.store.parked_proposal(a).await?;
+        let email = format!("{}@hearth.invalid", context.user.simple());
+        let home = FencedHome {
+            home: Arc::new(HomeIntegrationExecutor::new(
+                threads.clone(),
+                context.coordinator,
+            )),
+            store: self.store.clone(),
+            attempt: a.clone(),
+            cancel: cancel.clone(),
+            deadline,
+        };
+        home.gate().await?;
+        let integrator = Integrator::new(
+            home.clone(),
+            IntegrationTarget {
+                repository: context.repo.clone(),
+                target_ref: context.target_ref.clone(),
+                artifact_root: project.artifact_root.clone(),
+                author_name: io.login,
+                author_email: email,
+            },
+        )?;
+        self.integrate_received(
+            a, &context, integrator, &proposal, &receipt, cancel, deadline,
+        )
+        .await
     }
     async fn context(&self, a: &Attempt) -> Result<RunContext> {
         self.store.ensure_current(a).await?;
@@ -502,6 +550,22 @@ impl FleetRuntime {
         threads.stop_fleet_worker(worker).await?;
         self.dispose_received(a, &project, owner, &resource.id, cancel, deadline)
             .await?;
+        let require_review: bool = {
+            let client = self.pool.get().await?;
+            let row = client
+                .query_one(
+                    "SELECT require_review FROM fleet_runs WHERE id=$1",
+                    &[&a.run],
+                )
+                .await?;
+            row.get(0)
+        };
+        if require_review {
+            // Gate before any integration row exists: a waiting proposal is
+            // outside the per-repository busy set and blocks nothing.
+            self.store.await_review(a).await?;
+            return Ok(());
+        }
         self.integrate_received(
             a, &context, integrator, &proposal, &receipt, cancel, deadline,
         )
