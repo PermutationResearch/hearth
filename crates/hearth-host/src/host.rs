@@ -139,8 +139,11 @@ impl<S: Sys> Host<S> {
 
     pub fn images(&self) -> Result<Vec<Image>> {
         let mut images = Vec::new();
-        let Ok(entries) = fs::read_dir(self.layout.images_dir()) else {
-            return Ok(images);
+        let dir = self.layout.images_dir();
+        let entries = match fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(images),
+            Err(error) => return Err(Error::msg(format!("read {}: {error}", dir.display()))),
         };
         for entry in entries {
             let path = entry?.path();
@@ -756,8 +759,11 @@ impl<S: Sys> Host<S> {
 
     fn all_machines(&self) -> Result<Vec<Machine>> {
         let mut machines = Vec::new();
-        let Ok(entries) = fs::read_dir(self.layout.machines_dir()) else {
-            return Ok(machines);
+        let dir = self.layout.machines_dir();
+        let entries = match fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(machines),
+            Err(error) => return Err(Error::msg(format!("read {}: {error}", dir.display()))),
         };
         for entry in entries {
             let entry = entry?;

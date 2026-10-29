@@ -230,8 +230,11 @@ impl<S: Sys> Host<S> {
     /// Imports that were interrupted (none run while this host is locked).
     pub fn import_attempts(&self) -> Result<Vec<ImportAttempt>> {
         let mut attempts = Vec::new();
-        let Ok(entries) = fs::read_dir(self.layout.imports_dir()) else {
-            return Ok(attempts);
+        let dir = self.layout.imports_dir();
+        let entries = match fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(attempts),
+            Err(error) => return Err(Error::msg(format!("read {}: {error}", dir.display()))),
         };
         for entry in entries {
             let path = entry?.path();

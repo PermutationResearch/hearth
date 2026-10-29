@@ -360,6 +360,21 @@ fn run(raw: Vec<String>) -> Result<()> {
     let pos = args.positional.clone();
     let group = pos[0].as_str();
     let command = pos.get(1).map(String::as_str).unwrap_or("");
+    let max_positionals = match (group, command) {
+        ("rpc", "") => Some(1),
+        ("filesystem", "reconcile") | ("image", "list") | ("machine", "list") => Some(2),
+        ("image", "import" | "stage" | "materialize" | "receipt" | "recover" | "unstage")
+        | ("machine", "create" | "start" | "reconcile" | "stop" | "resize" | "delete" | "show") => {
+            Some(3)
+        }
+        ("machine", "clone" | "connect") => Some(4),
+        _ => None,
+    };
+    if let Some(max) = max_positionals
+        && let Some(extra) = pos.get(max)
+    {
+        bail!("unexpected positional argument {extra:?} (see hearth-host --help)");
+    }
 
     match (group, command) {
         ("filesystem", "reconcile") => {

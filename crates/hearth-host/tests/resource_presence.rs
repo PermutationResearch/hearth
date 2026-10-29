@@ -20,6 +20,38 @@ fn presence(host: &Host<FakeSys>, name: &str) -> Value {
 }
 
 #[test]
+fn unreadable_machine_inventory_is_an_error() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    fs::write(host.layout().machines_dir(), b"not a directory").unwrap();
+    assert!(
+        host.list().is_err(),
+        "an unknown machine inventory is not empty"
+    );
+}
+
+#[test]
+fn unreadable_image_inventory_is_an_error() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    fs::remove_dir_all(host.layout().images_dir()).unwrap();
+    fs::write(host.layout().images_dir(), b"not a directory").unwrap();
+    assert!(
+        host.images().is_err(),
+        "an unknown image inventory is not empty"
+    );
+}
+
+#[test]
+fn missing_inventories_are_empty() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    assert!(host.list().unwrap().is_empty());
+    fs::remove_dir_all(host.layout().images_dir()).unwrap();
+    assert!(host.images().unwrap().is_empty());
+}
+
+#[test]
 fn unrecorded_state_directory_is_present_without_recovery() {
     let tmp = TempDir::new();
     let host = host_with_image(&tmp);
