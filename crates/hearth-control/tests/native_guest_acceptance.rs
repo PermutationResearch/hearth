@@ -28,6 +28,43 @@ use support::{
 };
 use uuid::Uuid;
 
+#[tokio::test]
+async fn completed_server_is_joined() {
+    let task = tokio::spawn(async { Ok(()) });
+    support::join_server(task, Duration::from_secs(1)).await;
+}
+
+#[tokio::test]
+async fn timed_out_server_is_aborted_and_joined() {
+    struct OnDrop(tokio::sync::oneshot::Sender<()>);
+    impl Drop for OnDrop {
+        fn drop(&mut self) {
+            let (replacement, _) = tokio::sync::oneshot::channel();
+            let _ = std::mem::replace(&mut self.0, replacement).send(());
+        }
+    }
+    let (finished, finished_rx) = tokio::sync::oneshot::channel();
+    let (started, started_rx) = tokio::sync::oneshot::channel();
+    let task = tokio::spawn(async move {
+        let _on_drop = OnDrop(finished);
+        let _ = started.send(());
+        std::future::pending::<std::io::Result<()>>().await
+    });
+    started_rx.await.unwrap();
+    let result =
+        std::panic::AssertUnwindSafe(support::join_server(task, Duration::from_millis(20)))
+            .catch_unwind()
+            .await;
+    assert!(result.is_err(), "a timeout must be reported");
+    assert!(
+        matches!(
+            tokio::time::timeout(Duration::from_secs(1), finished_rx).await,
+            Ok(Ok(()))
+        ),
+        "the server task must be joined before returning"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "requires the explicitly provisioned real Linux guest acceptance fixture"]
 async fn production_guest_native_approval_accounting_and_recovery() {

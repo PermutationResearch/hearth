@@ -284,6 +284,21 @@ pub(super) struct GatewayServer {
     task: Option<tokio::task::JoinHandle<std::io::Result<()>>>,
 }
 
+/// Join a server after shutdown, aborting and joining it before reporting a timeout.
+pub(super) async fn join_server(
+    mut task: tokio::task::JoinHandle<std::io::Result<()>>,
+    wait: Duration,
+) {
+    match tokio::time::timeout(wait, &mut task).await {
+        Ok(result) => result.unwrap().unwrap(),
+        Err(_) => {
+            task.abort();
+            let _ = task.await;
+            panic!("server did not stop within {wait:?}");
+        }
+    }
+}
+
 impl GatewayServer {
     pub async fn start(
         address: std::net::SocketAddr,
@@ -313,11 +328,7 @@ impl GatewayServer {
             let _ = stop.send(());
         }
         if let Some(task) = self.task.take() {
-            tokio::time::timeout(Duration::from_secs(10), task)
-                .await
-                .unwrap()
-                .unwrap()
-                .unwrap();
+            join_server(task, Duration::from_secs(10)).await;
         }
     }
 }
@@ -474,11 +485,7 @@ impl ApprovalUpstream {
             let _ = stop.send(());
         }
         if let Some(task) = self.task.take() {
-            tokio::time::timeout(Duration::from_secs(10), task)
-                .await
-                .unwrap()
-                .unwrap()
-                .unwrap();
+            join_server(task, Duration::from_secs(10)).await;
         }
     }
 }
