@@ -1,19 +1,13 @@
 //! Only the external machine executor is replaced; durable file behavior is real.
-use hearth_control::{
-    Error, Result,
-    fleet::{
-        diagnostics::persist_diagnostics,
-        integration::{CommandResult, IntegrationExecutor},
-        retention::RetainedDiagnostic,
-    },
-};
+use hearth_control::fleet::diagnostics::persist_diagnostics;
+use hearth_control::fleet::integration::{CommandResult, IntegrationExecutor};
+use hearth_control::fleet::retention::RetainedDiagnostic;
+use hearth_control::{Error, Result};
 use serde_json::json;
 use sha2::{Digest, Sha256};
-use std::{
-    os::unix::fs::{MetadataExt, PermissionsExt, symlink},
-    path::{Path, PathBuf},
-    time::Duration,
-};
+use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 use uuid::Uuid;
 struct Local;
 #[async_trait::async_trait]

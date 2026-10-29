@@ -1,10 +1,10 @@
 mod common;
 
-use common::{
-    TestDb,
-    idp::{FakeIdp, ISSUER},
-};
-use hearth_control::{auth::Auth, db, secret::sha256_hex};
+use common::TestDb;
+use common::idp::{FakeIdp, ISSUER};
+use hearth_control::auth::Auth;
+use hearth_control::db;
+use hearth_control::secret::sha256_hex;
 use std::time::Duration;
 use uuid::Uuid;
 

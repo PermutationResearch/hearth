@@ -1,11 +1,9 @@
 mod common;
 use common::{FakeRpc, World};
-use hearth_control::{
-    Error, Result,
-    hostrpc::HostRpc,
-    registry::Host,
-    service::{Control, MachineResize, NewMachine},
-};
+use hearth_control::hostrpc::HostRpc;
+use hearth_control::registry::Host;
+use hearth_control::service::{Control, MachineResize, NewMachine};
+use hearth_control::{Error, Result};
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;

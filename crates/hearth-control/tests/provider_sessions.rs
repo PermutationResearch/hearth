@@ -1,16 +1,15 @@
 #![cfg(feature = "synthetic-provider")]
 mod common;
 use common::TestDb;
+use hearth_control::models::Models;
+use hearth_control::principal::Principal;
+use hearth_control::service::Control;
+use hearth_control::threads::{Live, SyntheticProgram, SyntheticStep, Threads};
 use hearth_control::threads::{ProviderObservation, ProviderSessions};
-use hearth_control::{
-    models::Models,
-    principal::Principal,
-    service::Control,
-    threads::{Live, SyntheticProgram, SyntheticStep, Threads},
-};
 use hearth_provider_registry::*;
 use serde_json::json;
-use std::{collections::BTreeSet, time::Duration};
+use std::collections::BTreeSet;
+use std::time::Duration;
 use uuid::Uuid;
 
 struct Fixture {

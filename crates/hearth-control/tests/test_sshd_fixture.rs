@@ -7,7 +7,8 @@ mod common;
 
 use std::process::Command;
 
-use common::{TempDir, sshd::TestSshd};
+use common::TempDir;
+use common::sshd::TestSshd;
 use hearth_control::sshca::SshCa;
 
 #[test]

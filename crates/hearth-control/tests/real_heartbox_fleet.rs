@@ -14,46 +14,41 @@ mod deterministic_model;
 #[path = "fixtures/real_heartbox_evidence.rs"]
 mod evidence;
 
-use common::{TestDb, idp::FakeIdp};
+use common::TestDb;
+use common::idp::FakeIdp;
 use deterministic_model::{FIRST, ModelServer, SECOND};
 use evidence::Evidence;
 use futures_util::FutureExt;
-use hearth_control::{
-    auth::Auth,
-    authz::TeamRole,
-    config::GuestRoute,
-    console::Console,
-    fleet::{
-        heartbox::{HeartboxConfig, HeartboxExecution, HeartboxHost, Ownership},
-        integration::{Proposal, manifest_digest},
-        runtime::{FleetConfig, FleetProject, FleetRuntime},
-        store::NewFleet,
-        supervisor::FleetSupervisor,
-    },
-    hostrpc::{HostRpc, SshHostRpc},
-    http::{App, Web},
-    models::{ModelConfig, ModelKind, Models},
-    placement::Policy,
-    principal::Principal,
-    registry::{Host, Machine},
-    service::{Control, HostEnrollment, NewMachine},
-    sshca::SshCa,
-    sshexec::{AgentKey, Output, SshTarget, group_script, quote},
-    tasks::NewTask,
-    threads::{MachineAccess, NewThread, Threads},
-};
+use hearth_control::auth::Auth;
+use hearth_control::authz::TeamRole;
+use hearth_control::config::GuestRoute;
+use hearth_control::console::Console;
+use hearth_control::fleet::heartbox::{HeartboxConfig, HeartboxExecution, HeartboxHost, Ownership};
+use hearth_control::fleet::integration::{Proposal, manifest_digest};
+use hearth_control::fleet::runtime::{FleetConfig, FleetProject, FleetRuntime};
+use hearth_control::fleet::store::NewFleet;
+use hearth_control::fleet::supervisor::FleetSupervisor;
+use hearth_control::hostrpc::{HostRpc, SshHostRpc};
+use hearth_control::http::{App, Web};
+use hearth_control::models::{ModelConfig, ModelKind, Models};
+use hearth_control::placement::Policy;
+use hearth_control::principal::Principal;
+use hearth_control::registry::{Host, Machine};
+use hearth_control::service::{Control, HostEnrollment, NewMachine};
+use hearth_control::sshca::SshCa;
+use hearth_control::sshexec::{AgentKey, Output, SshTarget, group_script, quote};
+use hearth_control::tasks::NewTask;
+use hearth_control::threads::{MachineAccess, NewThread, Threads};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{
-    collections::BTreeSet,
-    fs::{DirBuilder, File},
-    io::Read,
-    os::unix::fs::DirBuilderExt,
-    path::{Path, PathBuf},
-    sync::Arc,
-    time::Duration,
-};
+use std::collections::BTreeSet;
+use std::fs::{DirBuilder, File};
+use std::io::Read;
+use std::os::unix::fs::DirBuilderExt;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
 use tokio::sync::watch;
 use uuid::Uuid;
 

@@ -1,11 +1,9 @@
 //! Bounded diagnostic retention through the public store, against PostgreSQL.
 mod common;
 use common::TestDb;
-use hearth_control::{
-    fleet::store::{Attempt, FleetStore, NewFleet},
-    principal::Principal,
-    tasks::{self, Actor, NewTask, Scope},
-};
+use hearth_control::fleet::store::{Attempt, FleetStore, NewFleet};
+use hearth_control::principal::Principal;
+use hearth_control::tasks::{self, Actor, NewTask, Scope};
 use uuid::Uuid;
 struct Fixture {
     db: TestDb,

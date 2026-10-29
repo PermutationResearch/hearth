@@ -5,24 +5,18 @@ mod common;
 mod locked_cancel;
 #[path = "fixtures/fleet_driver_support.rs"]
 mod support;
-use hearth_control::{
-    Error, Result,
-    fleet::{
-        heartbox::Ownership,
-        integration::{
-            CommandResult, IntegrationExecutor, IntegrationTarget, Integrator, Proposal,
-            PublicationState, Verification, manifest_digest,
-        },
-    },
-    threads::HomeIntegrationExecutor,
+use hearth_control::fleet::heartbox::Ownership;
+use hearth_control::fleet::integration::{
+    CommandResult, IntegrationExecutor, IntegrationTarget, Integrator, Proposal, PublicationState,
+    Verification, manifest_digest,
 };
+use hearth_control::threads::HomeIntegrationExecutor;
+use hearth_control::{Error, Result};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{
-    path::{Path, PathBuf},
-    sync::atomic::{AtomicBool, Ordering},
-    time::Duration,
-};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 use support::{Journey, git};
 use tokio::sync::watch;
 use uuid::Uuid;

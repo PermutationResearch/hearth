@@ -9,12 +9,11 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
-use common::{TempDir, sshd::TestSshd};
-use hearth_control::{
-    sshca::SshCa,
-    sshexec::{AgentKey, SshTarget},
-    tools::{self, Outcome, ToolSetup, sha256_hex},
-};
+use common::TempDir;
+use common::sshd::TestSshd;
+use hearth_control::sshca::SshCa;
+use hearth_control::sshexec::{AgentKey, SshTarget};
+use hearth_control::tools::{self, Outcome, ToolSetup, sha256_hex};
 use serde_json::{Value, json};
 use tokio::sync::watch;
 

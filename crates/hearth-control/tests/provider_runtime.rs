@@ -4,18 +4,15 @@ mod common;
 
 use axum::http::StatusCode;
 use common::agent::{self, World};
-use common::{harness::Harness, sshd::TestSshd};
-use hearth_control::{
-    models::ModelKind,
-    sshexec::AgentKey,
-    threads::{MachineAccess, SyntheticProgram, SyntheticStep, Threads},
-};
+use common::harness::Harness;
+use common::sshd::TestSshd;
+use hearth_control::models::ModelKind;
+use hearth_control::sshexec::AgentKey;
+use hearth_control::threads::{MachineAccess, SyntheticProgram, SyntheticStep, Threads};
 use hearth_testmodel::{Reply, ScriptedModel};
 use serde_json::{Value, json};
-use std::sync::{
-    Arc,
-    atomic::{AtomicUsize, Ordering},
-};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 async fn fixture(steps: Vec<SyntheticStep>) -> World {

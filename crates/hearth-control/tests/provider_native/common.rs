@@ -7,10 +7,8 @@ use common::TestDb;
 use hearth_control::threads::ProviderSessions;
 use hearth_provider_registry::*;
 use serde_json::json;
-use std::{
-    collections::BTreeSet,
-    time::{Duration, SystemTime, UNIX_EPOCH},
-};
+use std::collections::BTreeSet;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use uuid::Uuid;
 pub struct Fixture {
     pub db: TestDb,

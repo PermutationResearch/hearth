@@ -3,12 +3,11 @@
 //! Real sshd, real agent key and certificate; no model.
 mod common;
 
-use common::{TempDir, sshd::TestSshd};
-use hearth_control::{
-    sshca::SshCa,
-    sshexec::{AgentKey, SshTarget},
-    tools::{self, FileChange, sha256_hex},
-};
+use common::TempDir;
+use common::sshd::TestSshd;
+use hearth_control::sshca::SshCa;
+use hearth_control::sshexec::{AgentKey, SshTarget};
+use hearth_control::tools::{self, FileChange, sha256_hex};
 use serde_json::json;
 use tokio::sync::watch;
 

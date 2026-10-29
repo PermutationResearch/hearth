@@ -5,7 +5,8 @@
 //! with the test key.
 mod common;
 
-use axum::{Json, Router, routing::get, routing::post};
+use axum::routing::{get, post};
+use axum::{Json, Router};
 use common::idp::{CLIENT_ID, Signer, claims, jwks, sign};
 use hearth_control::oidc::Oidc;
 use serde_json::json;

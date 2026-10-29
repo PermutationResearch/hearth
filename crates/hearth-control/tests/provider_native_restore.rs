@@ -23,7 +23,8 @@ use hearth_host::sys::Sys;
 use hearth_provider_registry::*;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
+use std::time::Duration;
 use uuid::Uuid;
 
 const HOST_MACHINE: &str = "m-0123456789ab";

@@ -8,15 +8,11 @@ mod common;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use common::{
-    TempDir,
-    sshd::{TestSshd, processes},
-};
-use hearth_control::{
-    sshca::SshCa,
-    sshexec::{AgentKey, SshTarget},
-    tools::{self, Outcome, ToolSetup},
-};
+use common::TempDir;
+use common::sshd::{TestSshd, processes};
+use hearth_control::sshca::SshCa;
+use hearth_control::sshexec::{AgentKey, SshTarget};
+use hearth_control::tools::{self, Outcome, ToolSetup};
 use serde_json::{Value, json};
 use tokio::sync::watch;
 

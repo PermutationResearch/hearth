@@ -1,16 +1,15 @@
 //! Built-in coordinator tools exercise the actual model loop and task ledger.
 mod common;
 use common::agent::{World, model, service, world};
-use hearth_control::{
-    Result,
-    fleet::store::{FleetStore, NewFleet},
-    principal::Principal,
-    threads::{BoundFleetCommand, FleetTools, MachineAccess, Threads},
-    tools::{self, Class, Replay},
-};
+use hearth_control::Result;
+use hearth_control::fleet::store::{FleetStore, NewFleet};
+use hearth_control::principal::Principal;
+use hearth_control::threads::{BoundFleetCommand, FleetTools, MachineAccess, Threads};
+use hearth_control::tools::{self, Class, Replay};
 use hearth_testmodel::{Reply, ScriptedModel};
 use serde_json::{Value, json};
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
+use std::time::Duration;
 use uuid::Uuid;
 struct NoWorker {
     pool: deadpool_postgres::Pool,

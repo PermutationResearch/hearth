@@ -8,21 +8,22 @@ mod support;
 
 use ed25519_dalek::SigningKey;
 use futures_util::FutureExt;
-use hearth_control::{
-    auth::Auth,
-    console::Console,
-    gateway_accounting::GatewayAccounting,
-    gateway_grants::GatewayGrants,
-    http::{App, Web},
-    models::Models,
-    native_gateway::NativeGateway,
-    principal::Principal,
-    service::Control,
-    threads::{MachineAccess, NativeMachineTrust, NativeRuntime, NewThread, Threads},
+use hearth_control::auth::Auth;
+use hearth_control::console::Console;
+use hearth_control::gateway_accounting::GatewayAccounting;
+use hearth_control::gateway_grants::GatewayGrants;
+use hearth_control::http::{App, Web};
+use hearth_control::models::Models;
+use hearth_control::native_gateway::NativeGateway;
+use hearth_control::principal::Principal;
+use hearth_control::service::Control;
+use hearth_control::threads::{
+    MachineAccess, NativeMachineTrust, NativeRuntime, NewThread, Threads,
 };
 use hearth_provider_registry::{NativeInstallation, Platform, ProviderId};
 use serde_json::json;
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
+use std::time::Duration;
 use support::{
     ApprovalUpstream, Config, GatewayKeys, GatewayServer, ObservedGuestRpc, ReadinessFiles,
 };

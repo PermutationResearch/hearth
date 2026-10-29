@@ -1,11 +1,9 @@
 mod common;
 
 use common::{FakeRpc, World};
-use hearth_control::{
-    db,
-    service::{Control, NewMachine},
-    tasks::NewTask,
-};
+use hearth_control::db;
+use hearth_control::service::{Control, NewMachine};
+use hearth_control::tasks::NewTask;
 use std::time::Duration;
 use uuid::Uuid;
 

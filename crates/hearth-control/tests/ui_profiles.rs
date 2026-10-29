@@ -230,7 +230,9 @@ async fn browser_profile_mutations_keep_existing_origin_and_csrf_checks() {
 async fn populated_pre_feature_database_preserves_login_and_accepts_new_routes_after_upgrade() {
     use std::time::Duration;
 
-    use hearth_control::{db, models::Models, threads::Threads};
+    use hearth_control::db;
+    use hearth_control::models::Models;
+    use hearth_control::threads::Threads;
 
     let previous: Vec<db::Migration> = db::MIGRATIONS
         .iter()

@@ -1,19 +1,18 @@
 #![cfg(feature = "synthetic-provider")]
 mod common;
 use common::{TempDir, TestDb};
+use hearth_control::gateway_accounting::GatewayAccounting;
+use hearth_control::gateway_grants::{GATEWAY_AUDIENCE, GATEWAY_ISSUER, GatewayGrants};
 use hearth_control::threads::ProviderSessions;
-use hearth_control::{
-    gateway_accounting::GatewayAccounting,
-    gateway_grants::{GATEWAY_AUDIENCE, GATEWAY_ISSUER, GatewayGrants},
-};
 use hearth_provider_registry::*;
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode};
 use serde_json::Value;
 use serde_json::json;
-use std::{
-    collections::BTreeSet, os::unix::fs::PermissionsExt, path::PathBuf, process::Command,
-    time::Duration,
-};
+use std::collections::BTreeSet;
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
+use std::process::Command;
+use std::time::Duration;
 use uuid::Uuid;
 
 struct Fixture {

@@ -2,10 +2,12 @@
 mod common;
 
 use axum::http::StatusCode;
-use common::{TempDir, World, harness::Harness};
-use hearth_control::{
-    Error, principal::Principal, service::NewMachine, warfare::RegisterWarfareKey,
-};
+use common::harness::Harness;
+use common::{TempDir, World};
+use hearth_control::Error;
+use hearth_control::principal::Principal;
+use hearth_control::service::NewMachine;
+use hearth_control::warfare::RegisterWarfareKey;
 use serde_json::json;
 
 fn p256(tmp: &TempDir) -> String {
@@ -196,10 +198,8 @@ async fn api_authentication_ownership_csrf_and_public_only_input() {
 #[tokio::test]
 async fn migration_upgrades_existing_users_and_allows_owner_deletion_cascade() {
     use common::{TestDb, insert_user, user};
-    use hearth_control::{
-        db::{self, MIGRATIONS},
-        service::Control,
-    };
+    use hearth_control::db::{self, MIGRATIONS};
+    use hearth_control::service::Control;
     let db = TestDb::with_migrations(&MIGRATIONS[..21]).await;
     let id = insert_user(&db.pool, "existing@test").await;
     let mut client = db.connect().await;

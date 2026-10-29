@@ -16,13 +16,13 @@ mod store_cases;
 #[path = "fixtures/heartbox_review_support.rs"]
 mod support;
 
-use std::{os::unix::fs::PermissionsExt, time::Duration};
+use std::os::unix::fs::PermissionsExt;
+use std::time::Duration;
 
-use base64::{Engine, engine::general_purpose::STANDARD};
-use hearth_control::heartbox::{
-    review_capture,
-    review_types::{self, ReviewPackage},
-};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use hearth_control::heartbox::review_capture;
+use hearth_control::heartbox::review_types::{self, ReviewPackage};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use support::{World, commit, git, git_text};

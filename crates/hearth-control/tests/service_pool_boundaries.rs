@@ -1,7 +1,10 @@
 mod common;
 
 use common::{FakeRpc, World};
-use hearth_control::{Error, authz::TeamRole, db, principal::Principal, service::Control};
+use hearth_control::authz::TeamRole;
+use hearth_control::principal::Principal;
+use hearth_control::service::Control;
+use hearth_control::{Error, db};
 use serde_json::json;
 use std::time::Duration;
 use uuid::Uuid;

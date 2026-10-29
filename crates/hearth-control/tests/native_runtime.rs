@@ -140,18 +140,14 @@ mod native_fixture;
 #[cfg(feature = "synthetic-provider")]
 #[tokio::test]
 async fn missing_person_agent_key_fails_before_launch_persistence_or_gateway_admission() {
-    use hearth_control::{
-        models::Models,
-        threads::{NativeGatewayFactory, NativeGatewaySession, SessionLease, Threads},
+    use hearth_control::models::Models;
+    use hearth_control::threads::{
+        NativeGatewayFactory, NativeGatewaySession, SessionLease, Threads,
     };
     use hearth_guest_session::LaunchBinding;
-    use std::{
-        sync::{
-            Arc,
-            atomic::{AtomicUsize, Ordering},
-        },
-        time::Duration,
-    };
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
     struct Gateway(Arc<AtomicUsize>);
     #[async_trait::async_trait]
     impl NativeGatewayFactory for Gateway {
@@ -231,15 +227,16 @@ async fn missing_person_agent_key_fails_before_launch_persistence_or_gateway_adm
 #[cfg(feature = "synthetic-provider")]
 #[tokio::test]
 async fn public_native_creation_negotiates_only_an_explicit_composed_installation() {
-    use hearth_control::{
-        models::{ModelKind, Models},
-        principal::Principal,
-        service::Control,
-        threads::{NativeGatewayFactory, NativeGatewaySession, NewThread, SessionLease, Threads},
+    use hearth_control::models::{ModelKind, Models};
+    use hearth_control::principal::Principal;
+    use hearth_control::service::Control;
+    use hearth_control::threads::{
+        NativeGatewayFactory, NativeGatewaySession, NewThread, SessionLease, Threads,
     };
     use hearth_guest_session::LaunchBinding;
     use hearth_testmodel::ScriptedModel;
-    use std::{sync::Arc, time::Duration};
+    use std::sync::Arc;
+    use std::time::Duration;
     struct NoGateway;
     #[async_trait::async_trait]
     impl NativeGatewayFactory for NoGateway {
@@ -317,12 +314,13 @@ async fn public_native_creation_negotiates_only_an_explicit_composed_installatio
 #[cfg(feature = "synthetic-provider")]
 #[tokio::test]
 async fn native_composition_rejects_unsupported_parent_lease_intervals() {
-    use hearth_control::{
-        models::Models,
-        threads::{NativeGatewayFactory, NativeGatewaySession, SessionLease, Threads},
+    use hearth_control::models::Models;
+    use hearth_control::threads::{
+        NativeGatewayFactory, NativeGatewaySession, SessionLease, Threads,
     };
     use hearth_guest_session::LaunchBinding;
-    use std::{sync::Arc, time::Duration};
+    use std::sync::Arc;
+    use std::time::Duration;
     struct NoGateway;
     #[async_trait::async_trait]
     impl NativeGatewayFactory for NoGateway {
@@ -367,28 +365,22 @@ async fn native_composition_rejects_unsupported_parent_lease_intervals() {
 #[cfg(feature = "synthetic-provider")]
 #[tokio::test]
 async fn native_prompt_constraint_is_persisted_before_compaction_or_transport() {
-    use hearth_control::{
-        authz::Action,
-        memory,
-        models::{ModelKind, Models},
-        principal::Principal,
-        service::{Control, IssuedCertificate, TunnelTicket},
-        sshexec::AgentKey,
-        threads::{
-            MachineAccess, NativeGatewayFactory, NativeGatewaySession, SessionLease, Threads,
-        },
+    use hearth_control::authz::Action;
+    use hearth_control::memory;
+    use hearth_control::models::{ModelKind, Models};
+    use hearth_control::principal::Principal;
+    use hearth_control::service::{Control, IssuedCertificate, TunnelTicket};
+    use hearth_control::sshexec::AgentKey;
+    use hearth_control::threads::{
+        MachineAccess, NativeGatewayFactory, NativeGatewaySession, SessionLease, Threads,
     };
     use hearth_guest_session::LaunchBinding;
     use hearth_optchat::{Limits, LogEntry, MessageKind, Tree};
     use hearth_testmodel::{Reply, ScriptedModel};
     use serde_json::Value;
-    use std::{
-        sync::{
-            Arc,
-            atomic::{AtomicUsize, Ordering},
-        },
-        time::Duration,
-    };
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
 
     struct NoRemote(Arc<AtomicUsize>);
     #[async_trait::async_trait]

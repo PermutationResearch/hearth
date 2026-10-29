@@ -1,9 +1,7 @@
 //! Actual producer -> journal/ledger -> authorized HTTP contracts on PostgreSQL.
 mod common;
-use axum::{
-    body::Body,
-    http::{Request, StatusCode},
-};
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
 use common::agent::world;
 use hearth_testmodel::Reply;
 use http_body_util::BodyExt;
@@ -113,7 +111,8 @@ async fn reported_tasks_do_not_approve_work_and_accounting_is_person_scoped() {
 
 #[tokio::test]
 async fn usage_distinguishes_pending_failed_unpriced_and_priced_attempts() {
-    use hearth_control::{ledger, models::Usage};
+    use hearth_control::ledger;
+    use hearth_control::models::Usage;
     let w = world(vec![Reply::text("ready")], Duration::from_secs(30)).await;
     let id = w.start("create an accounting owner", json!({})).await;
     w.settled(&id).await;
@@ -570,13 +569,13 @@ async fn usage_snapshot_includes_attempts_started_in_the_current_subsecond() {
 #[cfg(feature = "synthetic-provider")]
 #[tokio::test]
 async fn usage_proves_paired_gateway_zero_without_calling_legacy_zero_or_partial_cost_known() {
-    use hearth_control::{
-        gateway_accounting::{Admission, CallOutcome, FinalizationKind, GatewayAccounting},
-        ledger,
-        models::Usage,
-        service::Control,
-        threads::ProviderSessions,
+    use hearth_control::gateway_accounting::{
+        Admission, CallOutcome, FinalizationKind, GatewayAccounting,
     };
+    use hearth_control::ledger;
+    use hearth_control::models::Usage;
+    use hearth_control::service::Control;
+    use hearth_control::threads::ProviderSessions;
     use hearth_provider_registry::*;
     use std::collections::BTreeSet;
     use uuid::Uuid;

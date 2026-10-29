@@ -1,25 +1,19 @@
 //! Known failures release ownership; unknown external effects retain it.
 mod common;
 use common::TestDb;
-use hearth_control::{
-    Error, Result,
-    fleet::{
-        integration::{
-            ArtifactReceipt, CommandResult, IntegrationExecutor, IntegrationTarget, Integrator,
-            Proposal, RejectedCandidate, Verification, VerificationOutcome, manifest_digest,
-        },
-        store::{Attempt, FleetStore, NewFleet},
-    },
-    principal::Principal,
-    tasks::{self, Actor, NewTask, Scope},
+use hearth_control::fleet::integration::{
+    ArtifactReceipt, CommandResult, IntegrationExecutor, IntegrationTarget, Integrator, Proposal,
+    RejectedCandidate, Verification, VerificationOutcome, manifest_digest,
 };
+use hearth_control::fleet::store::{Attempt, FleetStore, NewFleet};
+use hearth_control::principal::Principal;
+use hearth_control::tasks::{self, Actor, NewTask, Scope};
+use hearth_control::{Error, Result};
 use serde_json::json;
 use sha2::{Digest, Sha256};
-use std::{
-    path::{Path, PathBuf},
-    process::Command,
-    time::Duration,
-};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
 use uuid::Uuid;
 struct DbFixture {
     db: TestDb,

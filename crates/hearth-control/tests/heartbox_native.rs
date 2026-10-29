@@ -2,16 +2,12 @@
 mod common;
 
 use common::harness::Harness;
-use hearth_control::{
-    fleet::{
-        heartbox::{HeartboxConfig, HeartboxCreate, HeartboxHost, Ownership},
-        integration::{ArtifactReceipt, Proposal, manifest_digest},
-        store::{Attempt, FleetStore, NewFleet},
-    },
-    principal::Principal,
-    registry::Machine,
-    tasks::{self, Actor, NewTask, Scope},
-};
+use hearth_control::fleet::heartbox::{HeartboxConfig, HeartboxCreate, HeartboxHost, Ownership};
+use hearth_control::fleet::integration::{ArtifactReceipt, Proposal, manifest_digest};
+use hearth_control::fleet::store::{Attempt, FleetStore, NewFleet};
+use hearth_control::principal::Principal;
+use hearth_control::registry::Machine;
+use hearth_control::tasks::{self, Actor, NewTask, Scope};
 use serde_json::json;
 use uuid::Uuid;
 

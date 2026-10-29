@@ -53,10 +53,8 @@ async fn fleet_routes_apply_machine_and_initiator_authority() {
 
 #[tokio::test]
 async fn retention_route_requires_the_initiators_explicit_discard_decision() {
-    use hearth_control::{
-        fleet::store::FleetStore,
-        tasks::{self, Actor, NewTask, Scope},
-    };
+    use hearth_control::fleet::store::FleetStore;
+    use hearth_control::tasks::{self, Actor, NewTask, Scope};
     use uuid::Uuid;
     let w = world(vec![Reply::text("ready")], Duration::from_secs(30)).await;
     let coordinator = w.start("coordinate", json!({})).await;

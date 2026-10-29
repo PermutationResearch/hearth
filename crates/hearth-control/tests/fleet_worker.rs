@@ -1,19 +1,13 @@
 //! Heartbox preparation/collection uses real Git through the command seam.
 //! The local fixture does not establish guest isolation or host qualification.
-use hearth_control::{
-    Error, Result,
-    fleet::{
-        store::Attempt,
-        worker::{MAX_BUNDLE_BYTES, WorkerWorkspace},
-    },
-    sshexec::{Output, SshTarget},
-    tools::MachineCommand,
-};
-use std::{
-    path::{Path, PathBuf},
-    process::Command,
-    time::Duration,
-};
+use hearth_control::fleet::store::Attempt;
+use hearth_control::fleet::worker::{MAX_BUNDLE_BYTES, WorkerWorkspace};
+use hearth_control::sshexec::{Output, SshTarget};
+use hearth_control::tools::MachineCommand;
+use hearth_control::{Error, Result};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
 use tokio::sync::watch;
 use uuid::Uuid;
 
