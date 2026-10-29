@@ -1,11 +1,9 @@
 //! Root-owned bounded crash records. A unit-only report is never persisted as completed IPC.
 use crate::{rootfs, *};
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::HashSet,
-    os::unix::fs::MetadataExt,
-    path::{Path, PathBuf},
-};
+use std::collections::HashSet;
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
 use uuid::Uuid;
 const MAX_RECORDS: usize = 4096;
 const MAX_BYTES: usize = 32 * 1024 * 1024;

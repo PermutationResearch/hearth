@@ -1,18 +1,13 @@
 use crate::rootfs;
 use crate::*;
 use rustix::fs::{OFlags, fcntl_getfl, fcntl_setfl};
-use std::{
-    os::{
-        fd::AsFd,
-        unix::fs::{FileTypeExt, MetadataExt},
-    },
-    path::Path,
-    time::Duration,
-};
-use tokio::{
-    io::AsyncWriteExt,
-    net::{UnixStream, unix::pipe},
-};
+use std::os::fd::AsFd;
+use std::os::unix::fs::{FileTypeExt, MetadataExt};
+use std::path::Path;
+use std::time::Duration;
+use tokio::io::AsyncWriteExt;
+use tokio::net::UnixStream;
+use tokio::net::unix::pipe;
 
 /// Pipe registration changes the shared open-file-description flags even on a duplicate.
 /// Preserve and restore them on all success/error paths, without touching borrowed raw FDs.

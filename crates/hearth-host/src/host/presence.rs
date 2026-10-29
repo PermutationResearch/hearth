@@ -1,8 +1,10 @@
 //! Read-only resource presence, including interrupted creates without a record.
-use std::{fs, io::ErrorKind};
+use std::fs;
+use std::io::ErrorKind;
 
 use super::Host;
-use crate::{Result, names, sys::Sys};
+use crate::sys::Sys;
+use crate::{Result, names};
 
 impl<S: Sys> Host<S> {
     /// Whether a native name still has state or an exact ZFS dataset.

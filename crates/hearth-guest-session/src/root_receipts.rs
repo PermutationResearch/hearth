@@ -2,7 +2,10 @@
 use crate::rootfs;
 use crate::*;
 use ed25519_dalek::SigningKey;
-use std::{io::Read, os::unix::fs::MetadataExt, path::Path, sync::Arc};
+use std::io::Read;
+use std::os::unix::fs::MetadataExt;
+use std::path::Path;
+use std::sync::Arc;
 use uuid::Uuid;
 pub(crate) fn boot_id() -> LaunchResult<Uuid> {
     let mut bytes = Vec::new();

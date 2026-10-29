@@ -1,9 +1,9 @@
 //! Root-only, bounded disposable test bridge. Never installed as a provider.
-use std::{os::unix::fs::PermissionsExt, path::Path, time::Duration};
-use tokio::{
-    net::{TcpStream, UnixListener},
-    task::JoinSet,
-};
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+use std::time::Duration;
+use tokio::net::{TcpStream, UnixListener};
+use tokio::task::JoinSet;
 
 pub async fn run(
     socket: &Path,

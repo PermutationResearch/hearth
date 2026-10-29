@@ -10,12 +10,10 @@ mod synthetic_acp;
 mod synthetic_http;
 #[cfg(target_os = "linux")]
 fn main() {
-    use std::{
-        io::{Read, Write},
-        os::unix::fs::MetadataExt,
-        process::Command,
-        time::Duration,
-    };
+    use std::io::{Read, Write};
+    use std::os::unix::fs::MetadataExt;
+    use std::process::Command;
+    use std::time::Duration;
     let args: Vec<_> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("--gateway-bridge") {
         if args.len() != 6 || args[2] != "--socket" || args[4] != "--target" {

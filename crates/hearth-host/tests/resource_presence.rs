@@ -1,14 +1,13 @@
 //! Native presence observes partial resources without recovery or mutation.
 mod common;
 
-use std::{fs, os::unix::fs::symlink};
+use std::fs;
+use std::os::unix::fs::symlink;
 
 use common::{TempDir, dataset_absent, host_with_image};
-use hearth_host::{
-    host::{CreateRequest, Host},
-    rpc::handle_json,
-    sys::{FakeSys, Sys},
-};
+use hearth_host::host::{CreateRequest, Host};
+use hearth_host::rpc::handle_json;
+use hearth_host::sys::{FakeSys, Sys};
 use serde_json::{Value, json};
 
 fn presence(host: &Host<FakeSys>, name: &str) -> Value {

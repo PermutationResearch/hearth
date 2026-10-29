@@ -1,15 +1,11 @@
 //! Internal signed managed-native handoff. Mount destinations are root-controlled.
 use crate::*;
 use crate::{rootfs, systemd};
-use std::{
-    fs::{File, OpenOptions},
-    io::Read,
-    os::{
-        fd::AsRawFd,
-        unix::fs::{MetadataExt, OpenOptionsExt},
-    },
-    path::{Path, PathBuf},
-};
+use std::fs::{File, OpenOptions};
+use std::io::Read;
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+use std::path::{Path, PathBuf};
 
 pub(crate) struct HeldNative {
     pub bundle: VerifiedBundle,

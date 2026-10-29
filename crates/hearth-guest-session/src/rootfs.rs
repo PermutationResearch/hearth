@@ -1,14 +1,10 @@
 use crate::*;
 use sha2::{Digest, Sha256};
-use std::{
-    fs::{DirBuilder, File, OpenOptions},
-    io::{Read, Write},
-    os::{
-        fd::AsRawFd,
-        unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt},
-    },
-    path::{Component, Path, PathBuf},
-};
+use std::fs::{DirBuilder, File, OpenOptions};
+use std::io::{Read, Write};
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::path::{Component, Path, PathBuf};
 
 pub(crate) const MAX_DOCUMENT: usize = 64 * 1024;
 pub(crate) fn require_root() -> LaunchResult<()> {

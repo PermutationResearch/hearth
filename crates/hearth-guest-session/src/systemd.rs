@@ -1,14 +1,10 @@
 use crate::*;
-use std::{
-    path::{Path, PathBuf},
-    process::Stdio,
-    time::Duration,
-};
-use tokio::{
-    io::AsyncReadExt,
-    process::Command,
-    time::{Instant, timeout},
-};
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::time::Duration;
+use tokio::io::AsyncReadExt;
+use tokio::process::Command;
+use tokio::time::{Instant, timeout};
 
 pub(crate) fn unit(handle: &SessionHandle) -> String {
     format!(

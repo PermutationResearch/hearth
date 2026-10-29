@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
-use std::{fs::File, path::PathBuf};
+use std::fs::File;
+use std::path::PathBuf;
 use uuid::Uuid;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

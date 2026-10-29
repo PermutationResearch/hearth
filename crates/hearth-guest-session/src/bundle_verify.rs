@@ -2,12 +2,10 @@
 use super::{BundleEntry, BundleManifest, VerifiedBundle, relative_path};
 use crate::{InstalledArtifact, LaunchError, LaunchResult, rootfs};
 use sha2::{Digest, Sha256};
-use std::{
-    collections::{HashMap, HashSet, VecDeque},
-    fs::{File, Metadata, OpenOptions},
-    io::{Read, Seek},
-    os::unix::fs::{MetadataExt, OpenOptionsExt},
-};
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::fs::{File, Metadata, OpenOptions};
+use std::io::{Read, Seek};
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 const MAX_FILE: u64 = 512 * 1024 * 1024;
 const MAX_TOTAL: u64 = 4 * 1024 * 1024 * 1024;
 const MAX_NODES: usize = 60000;
