@@ -7,11 +7,15 @@
 
 use serde::{Deserialize, Serialize};
 
+/// The speaker of a transcript message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum MessageRole {
+    /// Instructions supplied as system context.
     System,
+    /// Input from a user.
     User,
+    /// Output from the assistant.
     Assistant,
 }
 
@@ -19,9 +23,21 @@ pub enum MessageRole {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "part", rename_all = "snake_case")]
 pub enum OutputPart {
-    Text { text: String },
-    Image { data_url: String },
-    Encrypted { payload: String },
+    /// Text returned by a tool.
+    Text {
+        /// The returned text.
+        text: String,
+    },
+    /// An image represented by a data URL.
+    Image {
+        /// The image data URL.
+        data_url: String,
+    },
+    /// An opaque encrypted tool output.
+    Encrypted {
+        /// The encrypted payload.
+        payload: String,
+    },
 }
 
 /// Provider-owned reasoning continuation state.
@@ -31,9 +47,18 @@ pub enum OutputPart {
 /// must be replayed byte-for-byte only to a compatible provider adapter.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReasoningItem {
+    /// Adapter-defined origin used with `kind` to select compatible replay.
+    /// The HTTP adapters use `anthropic`, `openai-compatible`, and
+    /// `openai-responses`; other adapters may define their own identifiers.
     pub provider: String,
+    /// Adapter-defined representation of the continuation state. The HTTP
+    /// adapters use `thinking`, `reasoning_content`, and `reasoning` for the
+    /// respective providers above. Preserve both identifiers when replaying.
     pub kind: String,
+    /// Opaque continuation content interpreted only by the originating adapter.
+    /// For OpenAI Responses this is a serialized reasoning item, not just text.
     pub content: String,
+    /// Optional provider proof; keep it unchanged with its continuation state.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signature: Option<String>,
 }
@@ -42,26 +67,41 @@ pub struct ReasoningItem {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "item", rename_all = "snake_case")]
 pub enum TranscriptItem {
+    /// A speaker's message and any private provider continuation state.
     Message {
+        /// The speaker of the message.
         role: MessageRole,
+        /// The message text.
         content: String,
+        /// Provider-owned continuation state retained for compatible replay.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         reasoning: Vec<ReasoningItem>,
     },
+    /// A tool call requested by the model.
     ToolCall {
+        /// Identifier used to associate the call with its output.
         call_id: String,
+        /// Name of the requested tool.
         name: String,
+        /// Serialized tool arguments.
         arguments: String,
     },
+    /// Output associated with a tool call.
     ToolOutput {
+        /// Identifier of the corresponding call.
         call_id: String,
+        /// Ordered output parts.
         parts: Vec<OutputPart>,
     },
     /// An installed, gate-admitted compaction summary.
-    Compaction { summary: String },
+    Compaction {
+        /// The summary text.
+        summary: String,
+    },
 }
 
 impl TranscriptItem {
+    /// Create a user message with no provider reasoning.
     pub fn user(content: impl Into<String>) -> Self {
         Self::Message {
             role: MessageRole::User,
@@ -70,6 +110,7 @@ impl TranscriptItem {
         }
     }
 
+    /// Create an assistant message with no provider reasoning.
     pub fn assistant(content: impl Into<String>) -> Self {
         Self::Message {
             role: MessageRole::Assistant,
@@ -78,6 +119,7 @@ impl TranscriptItem {
         }
     }
 
+    /// Create an assistant message retaining provider continuation state.
     pub fn assistant_with_reasoning(
         content: impl Into<String>,
         reasoning: Vec<ReasoningItem>,
@@ -89,6 +131,7 @@ impl TranscriptItem {
         }
     }
 
+    /// Create a tool output containing one text part.
     pub fn tool_output_text(call_id: impl Into<String>, text: impl Into<String>) -> Self {
         Self::ToolOutput {
             call_id: call_id.into(),
