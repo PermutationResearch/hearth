@@ -255,10 +255,7 @@ async fn dispatch_tick(
                 Some(attempt) => attempt,
                 // Nothing to admit: an approved park still needs integration,
                 // and it holds no worker capacity because its environment is gone.
-                None => match store
-                    .claim_reviewed(run, holder, options.lease_secs)
-                    .await?
-                {
+                None => match store.claim_reviewed(run, options.lease_secs).await? {
                     Some(attempt) => attempt,
                     None => break,
                 },

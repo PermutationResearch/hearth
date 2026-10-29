@@ -975,11 +975,7 @@ async fn a_received_proposal_parks_until_a_person_approves_it() {
         "a parked proposal must not admit a worker"
     );
     assert!(
-        f.store
-            .claim_reviewed(f.run, Uuid::new_v4(), 30)
-            .await
-            .unwrap()
-            .is_none(),
+        f.store.claim_reviewed(f.run, 30).await.unwrap().is_none(),
         "an undecided park must not be claimable"
     );
     f.store
@@ -988,7 +984,7 @@ async fn a_received_proposal_parks_until_a_person_approves_it() {
         .unwrap();
     let claimed = f
         .store
-        .claim_reviewed(f.run, Uuid::new_v4(), 30)
+        .claim_reviewed(f.run, 30)
         .await
         .unwrap()
         .expect("an approved park is claimable");
@@ -1040,35 +1036,61 @@ async fn a_rejected_proposal_fails_the_attempt_and_leaves_the_task_open() {
     assert_eq!(task, "open", "a rejection must leave the task open");
     drop(c);
     assert!(
-        f.store
-            .claim_reviewed(f.run, Uuid::new_v4(), 30)
-            .await
-            .unwrap()
-            .is_none(),
+        f.store.claim_reviewed(f.run, 30).await.unwrap().is_none(),
         "a rejected proposal is never claimed"
     );
 }
 
 #[tokio::test]
-async fn a_coordinator_principal_cannot_decide_a_review() {
+async fn a_review_needs_current_editor_access_not_just_team_membership() {
     let f = Fixture::new().await;
     f.task("authority", &["src"], &[]).await;
     let a = f.claim().await;
     f.submit(&a).await;
     f.store.await_review(&a).await.unwrap();
+    // A team member with viewer access must not approve a landing. This is the
+    // assertion that fails if `decide_review` drops its machine-grant check.
+    let viewer = Uuid::new_v4();
+    let c = f.db.connect().await;
+    c.execute(
+        "INSERT INTO users(id,oidc_issuer,oidc_subject) VALUES($1,'fixture','viewer')",
+        &[&viewer],
+    )
+    .await
+    .unwrap();
+    c.execute(
+        "INSERT INTO team_members(team_id,user_id,role) VALUES($1,$2,'owner')",
+        &[&f.scope.team, &viewer],
+    )
+    .await
+    .unwrap();
+    c.execute(
+        "INSERT INTO machine_grants(machine_id,user_id,role) VALUES($1,$2,'viewer')",
+        &[&f.scope.machine, &viewer],
+    )
+    .await
+    .unwrap();
+    drop(c);
+    let member = Principal::User {
+        id: viewer,
+        instance_admin: false,
+    };
+    assert!(
+        f.store
+            .decide_review(&member, a.id, true, None)
+            .await
+            .is_err(),
+        "viewer access must not approve a landing"
+    );
     assert!(
         f.store
             .decide_review(&Principal::System, a.id, true, None)
             .await
             .is_err(),
-        "only a person with current access decides"
+        "a coordinator carries no person identity"
     );
     assert!(
-        f.store
-            .claim_reviewed(f.run, Uuid::new_v4(), 30)
-            .await
-            .unwrap()
-            .is_none(),
+        f.store.claim_reviewed(f.run, 30).await.unwrap().is_none(),
         "a refused decision releases nothing"
     );
 }

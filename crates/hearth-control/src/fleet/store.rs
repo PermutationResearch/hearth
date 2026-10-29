@@ -562,15 +562,10 @@ impl FleetStore {
     }
     /// Claim an approved park. Its worker environment is already destroyed, so
     /// this reserves no capacity slot; the caller's own execution slots bound it.
-    pub async fn claim_reviewed(
-        &self,
-        run: Uuid,
-        holder: Uuid,
-        lease_secs: i32,
-    ) -> Result<Option<Attempt>> {
-        if holder.is_nil() || !(3..=300).contains(&lease_secs) {
+    pub async fn claim_reviewed(&self, run: Uuid, lease_secs: i32) -> Result<Option<Attempt>> {
+        if !(3..=300).contains(&lease_secs) {
             return Err(Error::Invalid(
-                "reviewed work requires a holder and a 3..=300 second lease".into(),
+                "reviewed work requires a 3..=300 second lease".into(),
             ));
         }
         let mut client = self.pool.get().await?;
@@ -578,7 +573,7 @@ impl FleetStore {
         run_scope(&tx, run, None, true).await?;
         let Some(row) = tx
             .query_opt(
-                "SELECT a.id,i.id,i.task_id,i.paths,a.epoch FROM fleet_attempts a JOIN fleet_items i ON i.id=a.item_id JOIN fleet_reviews v ON v.attempt_id=a.id AND v.epoch=a.epoch AND v.decision='approved' WHERE i.run_id=$1 AND a.state='awaiting_review' AND a.lease_expires_at<=clock_timestamp() ORDER BY v.decided_at LIMIT 1 FOR UPDATE OF a SKIP LOCKED",
+                "SELECT a.id,i.id,i.task_id,i.paths,a.epoch,a.holder FROM fleet_attempts a JOIN fleet_items i ON i.id=a.item_id JOIN fleet_reviews v ON v.attempt_id=a.id AND v.epoch=a.epoch AND v.decision='approved' WHERE i.run_id=$1 AND a.state='awaiting_review' AND a.lease_expires_at<=clock_timestamp() ORDER BY v.decided_at LIMIT 1 FOR UPDATE OF a SKIP LOCKED",
                 &[&run],
             )
             .await?
@@ -591,19 +586,16 @@ impl FleetStore {
         let task: i64 = row.get(2);
         let paths: Vec<String> = row.get(3);
         let epoch: i64 = row.get(4);
+        // `holder` is immutable for an attempt (0052) and identifies the lease,
+        // not the process: a park resumes under the token it was created with,
+        // so only the expiry moves.
+        let holder: Uuid = row.get(5);
         tx.execute(
-            "UPDATE fleet_attempts SET holder=$2,lease_expires_at=clock_timestamp()+make_interval(secs=>$3::integer) WHERE id=$1",
-            &[&id, &holder, &lease_secs],
+            "UPDATE fleet_attempts SET lease_expires_at=clock_timestamp()+make_interval(secs=>$2::integer) WHERE id=$1 AND lease_expires_at<=clock_timestamp()",
+            &[&id, &lease_secs],
         )
         .await?;
-        event(
-            &tx,
-            run,
-            Some(id),
-            "review.claimed",
-            json!({"epoch":epoch,"holder":holder}),
-        )
-        .await?;
+        event(&tx, run, Some(id), "review.claimed", json!({"epoch":epoch})).await?;
         tx.commit().await?;
         Ok(Some(Attempt {
             id,
