@@ -578,6 +578,41 @@ async fn a_secret_only_memory_shows_is_redacted_there_and_memory_still_matches()
     );
     let check = memory_ok(&w, &id).await;
     assert_eq!(check.redacted, 1, "{check:?}");
+
+    let before = memory_text(&w, &id).await;
+    let first_redacted = before.iter().position(|text| text.contains(AWS)).unwrap();
+    let thread: Uuid = id.parse().unwrap();
+    let owner = w.h.db.connect().await;
+    owner
+        .batch_execute("ALTER TABLE thread_memory_log DISABLE TRIGGER USER")
+        .await
+        .unwrap();
+    owner
+        .execute(
+            "DELETE FROM thread_memory_log WHERE thread_id = $1 AND seq >= $2",
+            &[&thread, &(first_redacted as i64)],
+        )
+        .await
+        .unwrap();
+    owner
+        .batch_execute("ALTER TABLE thread_memory_log ENABLE TRIGGER USER")
+        .await
+        .unwrap();
+    w.h.app
+        .threads
+        .restore_memory(&w.h.app.control, &Principal::LocalAdmin, thread)
+        .await
+        .unwrap();
+    let after = memory_text(&w, &id).await;
+    assert!(
+        after.iter().all(|text| !text.contains(&key)),
+        "restoration exposed a previously redacted secret"
+    );
+    assert_eq!(
+        after, before,
+        "restoration must reapply recorded redactions"
+    );
+    memory_ok(&w, &id).await;
 }
 
 #[tokio::test]
