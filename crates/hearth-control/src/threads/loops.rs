@@ -20,13 +20,12 @@ use std::time::Duration;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 use uuid::Uuid;
 
 use super::{
     NewThread, Origin, Reach, Thread, Threads, VERIFY_TIMEOUT, check_message, check_mode,
-    check_verify, check_workdir, hex,
+    check_verify, check_workdir,
 };
 use crate::audit::{self, Event, Outcome};
 use crate::authz::Action;
@@ -47,14 +46,21 @@ pub const DEFAULT_NO_PROGRESS_AFTER: i32 = 3;
 const CHECKING_SECS: i64 = 900;
 /// A thread in these states still works; any other state has ended.
 const ACTIVE: [&str; 2] = ["running", "waiting_approval"];
-/// The workdir's state, printed for a digest: in a git work tree, the
-/// commit, the status, and the content of what changed; elsewhere, every
-/// file's content.
-const STATE_SCRIPT: &str = "if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then \
-    git rev-parse HEAD 2>/dev/null; git status --porcelain=v1 --untracked-files=all; \
-    git diff HEAD --binary 2>/dev/null | sha256sum; \
-    git ls-files -z --others --exclude-standard | xargs -0 -r sha256sum; \
-    else find . -type f -print0 | sort -z | xargs -0 -r sha256sum; fi";
+/// Hash the full inventory on the guest, so the SSH output cap cannot hide
+/// changes after the captured prefix. Fail if any inventory command fails.
+const STATE_SCRIPT: &str = r#"bash -o pipefail -c '
+set -e
+{
+    if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        git rev-parse HEAD
+        git status --porcelain=v1 --untracked-files=all
+        git diff HEAD --binary | sha256sum
+        git ls-files -z --others --exclude-standard | xargs -0 -r sha256sum
+    else
+        find . -type f -print0 | sort -z | xargs -0 -r sha256sum
+    fi
+} | sha256sum
+'"#;
 const STATE_TIMEOUT: Duration = Duration::from_secs(120);
 
 #[derive(Clone, Debug, Deserialize)]
@@ -780,7 +786,14 @@ impl Threads {
             .await;
         session.close().await;
         let state = match state {
-            Ok(state) if state.status == Some(0) => state,
+            Ok(state)
+                if state.status == Some(0)
+                    && !state.timed_out
+                    && !state.cancelled
+                    && state.dropped == 0 =>
+            {
+                state
+            }
             Ok(state) => {
                 return Ok(Checked::Unreachable(format!(
                     "the workdir's state could not be read: {}",
@@ -788,6 +801,24 @@ impl Threads {
                 )));
             }
             Err(e) => return Ok(Checked::Unreachable(e.to_string())),
+        };
+        let Ok(receipt_text) = std::str::from_utf8(&state.stdout) else {
+            return Ok(Checked::Unreachable(
+                "invalid workdir digest receipt".into(),
+            ));
+        };
+        let mut receipt = receipt_text.split_ascii_whitespace();
+        let digest = match (receipt.next(), receipt.next(), receipt.next()) {
+            (Some(digest), Some("-"), None)
+                if digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_hexdigit()) =>
+            {
+                digest.to_owned()
+            }
+            _ => {
+                return Ok(Checked::Unreachable(
+                    "invalid workdir digest receipt".into(),
+                ));
+            }
         };
         let mut output = format!(
             "{}{}",
@@ -803,7 +834,7 @@ impl Threads {
         Ok(Checked::Ran {
             status: ran.status,
             output: cut_end(&output, OUTPUT_KEEP),
-            digest: hex(&Sha256::digest(&state.stdout)),
+            digest,
         })
     }
 
