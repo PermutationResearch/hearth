@@ -76,15 +76,15 @@ export function MachineCard({ team, machine, usage, threads }: { team: string; m
             <span>
               {live?.disk_bytes != null && live.disk_provisioned_bytes != null
                 ? `${bytes(Math.max(0, live.disk_provisioned_bytes - live.disk_bytes))} free`
-                : `${machine.disk_gib} GiB set`}
+                : machine.disk_gib == null ? "Disk size pending" : `${machine.disk_gib} GiB set`}
             </span>
           </div>
-          <Meter
+          {(live?.disk_provisioned_bytes != null || machine.disk_gib != null) && <Meter
             used={live?.disk_bytes ?? 0}
-            total={live?.disk_provisioned_bytes ?? machine.disk_gib * GIB}
+            total={live?.disk_provisioned_bytes ?? (machine.disk_gib ?? 0) * GIB}
             label="Disk written of provisioned"
             live={live?.disk_bytes != null && live.disk_provisioned_bytes != null}
-          />
+          />}
         </div>
       </div>
 

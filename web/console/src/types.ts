@@ -20,7 +20,7 @@ export interface Machine {
   image: string;
   vcpus: number;
   mem_mib: number;
-  disk_gib: number;
+  disk_gib: number | null;
   state: MachineState;
   /** How it last stopped: `clean`, `forced` or `crashed`. */
   last_stop: string | null;
@@ -33,6 +33,9 @@ export interface Machine {
   /** Whether the caller may grant roles on it: its owner, or a team admin. */
   can_share: boolean;
 }
+
+/** Machine data returned by mutations, before caller-specific roles are attached. */
+export type MachineRecord = Omit<Machine, "my_role" | "can_share">;
 
 export interface Image {
   name: string;

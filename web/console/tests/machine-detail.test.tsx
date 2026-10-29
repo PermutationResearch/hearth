@@ -101,6 +101,18 @@ beforeEach(() => vi.unstubAllGlobals());
 afterEach(cleanup);
 
 describe("machine detail", () => {
+  it("allows CPU changes without inventing an unknown disk size", async () => {
+    serve({ ...machine("owner"), disk_gib: null });
+    const user = userEvent.setup();
+    show("/machines/acme/dev");
+    await user.click(await screen.findByRole("button", { name: "Resize…" }));
+    expect((screen.getByLabelText("Disk (GiB)") as HTMLInputElement).value).toBe("");
+    const cpus = screen.getByLabelText("vCPUs");
+    await user.clear(cpus);
+    await user.type(cpus, "3");
+    expect((screen.getByRole("button", { name: "Resize" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it.each([
     ["grant", "active", "locks_at_next_start"],
     ["membership", "active", "locks_at_next_start"],

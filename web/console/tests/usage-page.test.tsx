@@ -11,7 +11,7 @@ const snapshot: UsageSnapshot = { scope: "me", team: null, since_unix: 179029440
   cost_basis: "Configured ledger pricing; unknown costs are excluded." };
 function show(body: UsageSnapshot, status = 200, pending?: Promise<Response>, entry = "/", role = "owner") {
   vi.stubGlobal("fetch", async (input: string) => {
-    if (input === "/api/v1/me") return Response.json({ user: { id: "u1" }, teams: body.team ? [{ slug: body.team, name: "Acme", role }] : [] });
+    if (input === "/api/v1/me") return Response.json({ user: { id: "u1", email: null, display_name: null, instance_admin: false, issuer: "https://idp.test" }, teams: body.team ? [{ slug: body.team, name: "Acme", role }] : [], login: null });
     if (pending) return pending;
     return Response.json(status === 200 ? body : { error: "Usage unavailable" }, { status });
   });

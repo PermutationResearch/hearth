@@ -30,6 +30,23 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 describe("api client", () => {
+  it("rejects malformed successful JSON at the API boundary", async () => {
+    const { api } = fake([() => new Response("not json", { status: 200 })]);
+    await expect(api.get("/api/v1/machines")).rejects.toThrow(/invalid JSON.*\/api\/v1\/machines/i);
+  });
+
+  it("rejects an invalid CSRF response before sending a mutation and retries token acquisition", async () => {
+    const { api, calls } = fake([
+      () => json(200, { csrf: 7 }),
+      () => json(200, { csrf: "fresh" }),
+      () => json(200, { ok: true }),
+    ]);
+    await expect(api.post("/change", {})).rejects.toThrow(/invalid csrf/i);
+    expect(calls.map(c => c.path)).toEqual(["/api/v1/csrf"]);
+    expect(await api.post("/change", {})).toEqual({ ok: true });
+    expect(calls.map(c => c.path)).toEqual(["/api/v1/csrf", "/api/v1/csrf", "/change"]);
+  });
+
   it("sends reads without a CSRF token", async () => {
     const { api, calls } = fake([() => json(200, { ok: 1 })]);
     expect(await api.get("/api/v1/me")).toEqual({ ok: 1 });

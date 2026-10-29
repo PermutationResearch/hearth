@@ -9,7 +9,7 @@ import type { Task } from "../src/types";
 
 beforeEach(() => {
   localStorage.clear();
-  vi.stubGlobal("fetch", async (url: string) => new Response(JSON.stringify(url.endsWith("/notifications") ? { unread: 0, items: [] } : { user: { id: "u", display_name: "Alice" }, teams: [] })));
+  vi.stubGlobal("fetch", async (url: string) => new Response(JSON.stringify(url.endsWith("/notifications") ? { unread: 0, items: [] } : { user: { id: "u", email: null, display_name: "Alice", instance_admin: false, issuer: "https://idp.test" }, teams: [], login: null })));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); });
 

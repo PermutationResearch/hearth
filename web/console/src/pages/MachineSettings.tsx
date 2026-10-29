@@ -117,14 +117,14 @@ function ResizeForm({ team, m, onClose }: { team: string; m: Machine; onClose: (
   const { resize } = useMachineActions(team, m.name);
   const [vcpus, setVcpus] = useState(String(m.vcpus));
   const [mem, setMem] = useState(String(m.mem_mib));
-  const [disk, setDisk] = useState(String(m.disk_gib));
+  const [disk, setDisk] = useState(m.disk_gib == null ? "" : String(m.disk_gib));
   const v = whole(vcpus);
   const mm = whole(mem);
   const d = whole(disk);
   const errors = {
     vcpus: v === null || v < 1 || v > 32 ? "Use 1 to 32." : undefined,
     mem: mm === null || mm < 256 ? "Use at least 256 MiB." : undefined,
-    disk: d === null || d < m.disk_gib ? `Disks only grow: at least ${m.disk_gib} GiB.` : undefined,
+    disk: disk === "" && m.disk_gib == null ? undefined : d === null || d < (m.disk_gib ?? 1) ? `Disks only grow: at least ${m.disk_gib ?? 1} GiB.` : undefined,
   };
   const body = {
     ...(v !== m.vcpus && v !== null ? { vcpus: v } : {}),

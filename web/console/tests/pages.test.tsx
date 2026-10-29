@@ -1,3 +1,4 @@
+import { machineFixture } from "./contractFixtures";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -331,7 +332,7 @@ const thread = (state: Thread["state"]): Thread => ({
   preamble: null,
 });
 
-const machineAs = (role: MachineRole) => ({ name: "dev", state: "running", my_role: role }) as unknown as Machine;
+const machineAs = (role: MachineRole): Machine => machineFixture({ my_role: role, can_share: role === "owner" });
 
 const journal: ThreadEvent[] = [
   { seq: 1, at_unix: 1, actor_kind: "user", actor_user: "u1", kind: "user.message", payload: { text: "ship it" } },

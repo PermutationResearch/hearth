@@ -48,6 +48,11 @@ const tile = (name: string) => screen.getByText(name, { selector: "dt" }).parent
 afterEach(cleanup);
 
 describe("machine resources", () => {
+  it("shows pending storage when the server has not reported a disk size", () => {
+    render(<MachineResources machine={machine("creating", { disk_gib: null })} />);
+    expect(within(tile("Disk")).getByText("Pending")).toBeTruthy();
+  });
+
   it("shows what a running machine uses, with meters against its allocation", () => {
     render(<MachineResources machine={machine()} usage={usage()} />);
     expect(screen.getByLabelText("Resources in use")).toBeTruthy();

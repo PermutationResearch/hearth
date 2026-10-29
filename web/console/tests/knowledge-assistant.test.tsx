@@ -1,3 +1,4 @@
+import { machineFixture } from "./contractFixtures";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -26,9 +27,9 @@ function show(kind: "notes" | "skills" | "rules", role = "owner", personal = fal
     requests.push({ method, path, body });
     const ok = (data: unknown) => new Response(JSON.stringify(data));
     if (path.endsWith("/csrf")) return ok({ csrf: "t" });
-    if (path === "/api/v1/me") return ok({ user: { id: "u", display_name: "Alice" }, teams: [{ slug: "acme", name: "Acme", role }] });
+    if (path === "/api/v1/me") return ok({ user: { id: "u", email: null, display_name: "Alice", instance_admin: false, issuer: "https://idp.test" }, teams: [{ slug: "acme", name: "Acme", role }], login: null });
     if (path.endsWith("/notifications")) return ok({ unread: 0, items: [] });
-    if (path.endsWith("/machines")) return ok([{ name: "dev", state: "stopped", my_role: "owner" }, { name: "workspace", state: "running", my_role: "editor" }]);
+    if (path.endsWith("/machines")) return ok([machineFixture({ name: "dev", state: "stopped", my_role: "owner", can_share: true }), machineFixture({ id: "workspace", name: "workspace", state: "running", my_role: "editor" })]);
     if (path.endsWith("/threads")) return ok(method === "POST" ? { id: "draft-1" } : []);
     if (path.endsWith("/cancel")) return ok({});
     if (path.endsWith("/skills")) return ok({ skills: [], index_cap: 3000, index_used: 0, index_omitted: 0, can_manage: role !== "member" });

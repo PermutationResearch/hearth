@@ -57,7 +57,7 @@ export function percent(p: number): string {
 }
 
 export function size(m: Pick<Machine, "vcpus" | "mem_mib" | "disk_gib">): string {
-  return `${m.vcpus} vCPU · ${memory(m.mem_mib)} · ${m.disk_gib} GiB disk`;
+  return `${m.vcpus} vCPU · ${memory(m.mem_mib)} · ${m.disk_gib == null ? "disk size pending" : `${m.disk_gib} GiB disk`}`;
 }
 
 export function minutes(n: number): string {

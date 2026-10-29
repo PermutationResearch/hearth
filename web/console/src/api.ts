@@ -31,13 +31,18 @@ export function createApi(deps: ApiDeps) {
   let csrf: Promise<string> | null = null;
 
   function token(): Promise<string> {
-    csrf ??= request<{ csrf: string }>("GET", "/api/v1/csrf").then(
-      (r) => r.csrf,
-      (e: unknown) => {
+    csrf ??= request<unknown>("GET", "/api/v1/csrf")
+      .then((value) => {
+        if (!value || typeof value !== "object" || !("csrf" in value)
+          || typeof value.csrf !== "string" || value.csrf.length === 0) {
+          throw new ApiError(200, "Invalid CSRF response from /api/v1/csrf");
+        }
+        return value.csrf;
+      })
+      .catch((error: unknown) => {
         csrf = null;
-        throw e;
-      },
-    );
+        throw error;
+      });
     return csrf;
   }
 
@@ -53,12 +58,13 @@ export function createApi(deps: ApiDeps) {
     });
   }
 
-  async function read(res: Response): Promise<unknown> {
+  async function read(res: Response, path: string): Promise<unknown> {
     const text = await res.text();
     if (!text) return undefined;
     try {
       return JSON.parse(text);
     } catch {
+      if (res.ok) throw new ApiError(res.status, `Invalid JSON response from ${path} (${res.status})`);
       return undefined;
     }
   }
@@ -66,12 +72,12 @@ export function createApi(deps: ApiDeps) {
   async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
     const mutation = method !== "GET";
     let res = await send(method, path, body, mutation ? await token() : undefined);
-    let data = await read(res);
+    let data = await read(res, path);
     if (mutation && res.status === 403 && isCsrfRefusal(data)) {
       // The token belongs to a session; after signing in again it changes.
       csrf = null;
       res = await send(method, path, body, await token());
-      data = await read(res);
+      data = await read(res, path);
     }
     if (res.status === 401) {
       deps.signIn(deps.here());

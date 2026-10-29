@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { ago, bytes, clientName, percent, shortAgo, createBody, isWorkdir, nameProblem, sshFingerprint, stateBadge, vscodeUrl } from "../src/format";
+import { ago, bytes, clientName, percent, shortAgo, createBody, isWorkdir, nameProblem, sshFingerprint, stateBadge, size, vscodeUrl } from "../src/format";
 
 describe("sshFingerprint", () => {
   it("matches ssh-keygen -l", async () => {
@@ -16,6 +16,10 @@ describe("sshFingerprint", () => {
 });
 
 describe("usage figures", () => {
+  it("shows an unknown disk size as pending", () => {
+    expect(size({ vcpus: 2, mem_mib: 1024, disk_gib: null })).toBe("2 vCPU · 1 GiB · disk size pending");
+  });
+
   it("counts bytes in binary units, with a decimal only below ten", () => {
     expect(bytes(512)).toBe("512 B");
     expect(bytes(612 * 2 ** 20)).toBe("612 MiB");

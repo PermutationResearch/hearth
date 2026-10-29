@@ -1,10 +1,11 @@
 import { Inbox } from "lucide-react";
+import { alertsOn, setAlertsOn } from "../browserAlerts";
 import { ConsolePage } from "../components/ConsolePage";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
 import { ago } from "../format";
-import { useInbox, useReadNotifications } from "../queries";
+import { useInbox, useReadNotifications } from "../inbox/queries";
 import type { HearthNotification, NotificationKind } from "../types";
 
 const KIND: Record<NotificationKind, string> = {
@@ -29,21 +30,6 @@ export function notificationLink(n: HearthNotification): string {
   if (n.teammate) return `/teammates/${team}/${encodeURIComponent(n.teammate)}`;
   if (n.routine && n.routine_machine) return `/machines/${team}/${encodeURIComponent(n.routine_machine)}/threads#routines`;
   return "/inbox";
-}
-
-export const ALERTS_KEY = "hearth.alerts";
-
-/** Whether this browser should show notifications as they arrive. */
-export function alertsOn(): boolean {
-  try {
-    return (
-      localStorage.getItem(ALERTS_KEY) === "on" &&
-      typeof Notification !== "undefined" &&
-      Notification.permission === "granted"
-    );
-  } catch {
-    return false;
-  }
 }
 
 /** What needs or concerns you: decisions agents wait for, threads that
@@ -101,11 +87,7 @@ function BrowserAlerts() {
         return;
       }
     }
-    try {
-      localStorage.setItem(ALERTS_KEY, next ? "on" : "off");
-    } catch {
-      // Private windows may refuse storage; the choice lasts this page only.
-    }
+    setAlertsOn(next);
     setBlocked(false);
     setOn(next);
   }

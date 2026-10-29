@@ -6,7 +6,8 @@ import { ErrorNote } from "../components/ErrorNote";
 import { KnowledgeAssistant } from "../components/KnowledgeAssistant";
 import { Field } from "../components/Field";
 import { ago, timestamp } from "../format";
-import { useMe, useMyNotes, useNoteActions, useTeamNotes } from "../queries";
+import { useMe } from "../queries";
+import { useMyNotes, useNoteActions, useTeamNotes } from "../notes/queries";
 import { isTeamAdmin } from "../roles";
 import type { NoteProposal, NotesListing } from "../types";
 

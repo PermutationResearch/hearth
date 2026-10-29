@@ -1,5 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, p } from "./api";
+import { accountResponse } from "./account/response";
+import { machinePath, pollEvery } from "./queryPaths";
 import type { Answer } from "./questions";
 import type {
   AuditFilter,
@@ -12,19 +14,14 @@ import type {
   Image,
   NewTask,
   Template,
-  Inbox,
   Loop,
-  Machine,
   MachineCheckpoint,
   MachineRecovery,
   MachineRole,
-  MachineUsage,
-  Me,
   RestorePreview,
   Member,
   NewLoop,
   NewRule,
-  NotesListing,
   RulesListing,
   SkillsListing,
   SkillVersion,
@@ -53,51 +50,11 @@ import type {
   Worktree,
 } from "./types";
 
-export const keys = {
-  me: ["me"] as const,
-  images: ["images"] as const,
-  templates: (team: string) => ["templates", team] as const,
-  machines: (team: string) => ["machines", team] as const,
-  usage: (team: string) => ["usage", team] as const,
-  machine: (team: string, name: string) => ["machine", team, name] as const,
-  /** A machine's checkpoints; a prefix of each restore preview's key. */
-  checkpoints: (team: string, name: string) => ["checkpoints", team, name] as const,
-  restorePreview: (team: string, name: string, id: string) => ["checkpoints", team, name, "preview", id] as const,
-  grants: (team: string, name: string) => ["grants", team, name] as const,
-  durable: (team: string, name: string) => ["durable", team, name] as const,
-  accounts: (team: string, name: string) => ["accounts", team, name] as const,
-  audit: (team: string, machine: string) => ["audit", team, machine] as const,
-  auditLog: (team: string, filter: AuditFilter) => ["audit-log", team, filter] as const,
-  members: (team: string) => ["members", team] as const,
-  sessions: ["sessions"] as const,
-  certificates: ["certificates"] as const,
-  threads: (team: string, machine: string) => ["threads", team, machine] as const,
-  /** Every thread of a team the person may see; a prefix of each machine's. */
-  teamThreads: (team: string) => ["threads", team] as const,
-  models: ["models"] as const,
-  providers: (team: string, machine: string) => ["providers", team, machine] as const,
-  thread: (id: string) => ["thread", id] as const,
-  toolCalls: (id: string) => ["tool-calls", id] as const,
-  permissions: (id: string) => ["provider-permissions", id] as const,
-  tasks: (team: string, machine: string, all: boolean) => ["tasks", team, machine, all] as const,
-  task: (team: string, machine: string, id: number) => ["tasks", team, machine, "task", id] as const,
-  teamTasks: (team: string, machine: string) => ["team-tasks", team, machine] as const,
-  papercuts: (team: string, all: boolean) => ["papercuts", team, all] as const,
-  worktrees: (team: string, machine: string) => ["worktrees", team, machine] as const,
-  routines: (team: string, machine: string) => ["routines", team, machine] as const,
-  /** A machine's loops; a prefix of each loop's key, so one refresh covers both. */
-  loops: (team: string, machine: string) => ["loops", team, machine] as const,
-  loop: (team: string, machine: string, id: string) => ["loops", team, machine, id] as const,
-  teammates: (team: string) => ["teammates", team] as const,
-  teammate: (team: string, handle: string) => ["teammate", team, handle] as const,
-  /** Instance-wide; a prefix of each run's key, so one refresh covers both. */
-  redaction: ["redaction"] as const,
-  redactionRun: (id: string) => ["redaction", "run", id] as const,
-  teamNotes: (team: string) => ["notes", team] as const,
-  myNotes: ["notes", "mine"] as const,
-  skills: (team: string) => ["skills", team] as const,
-  rules: (team: string) => ["approval-rules", team] as const,
-};
+export { keys } from "./queryKeys";
+export { useTeamNotes, useMyNotes, useNoteActions } from "./notes/queries";
+export { useInbox, useReadNotifications } from "./inbox/queries";
+import { keys } from "./queryKeys";
+export { useMachineUsage, useMachines, useMachine, useMachineActions, useCreateMachine } from "./machines/queries";
 
 /** The audit endpoint for one page: filters left out when empty, `before`
  * from the previous page's `next_before`. */
@@ -111,14 +68,9 @@ export function auditPath(team: string, filter: AuditFilter, before?: number, li
   return `/api/v1/teams/${p(team)}/audit?${q}`;
 }
 
-const machinesPath = (team: string) => `/api/v1/teams/${p(team)}/machines`;
-const machinePath = (team: string, name: string) => `${machinesPath(team)}/${p(name)}`;
-
-/** Poll faster while something is booting, so the page settles by itself. */
-const pollEvery = (busy: boolean) => (busy ? 2000 : 15000);
 
 export function useMe() {
-  return useQuery({ queryKey: keys.me, queryFn: () => api.get<Me>("/api/v1/me"), staleTime: 60_000 });
+  return useQuery({ queryKey: keys.me, queryFn: async () => accountResponse(await api.get<unknown>("/api/v1/me")), staleTime: 60_000 });
 }
 
 export function useImages(enabled: boolean) {
@@ -134,40 +86,12 @@ export function useTemplates(team: string, enabled: boolean) {
   });
 }
 
-/** What each machine of the team uses now, refreshed as hosts are sampled
- * (every 15 s by default). A failure leaves the page on allocations. */
-export function useMachineUsage(team: string) {
-  return useQuery({
-    queryKey: keys.usage(team),
-    queryFn: () => api.get<MachineUsage[]>(`/api/v1/teams/${p(team)}/usage`),
-    enabled: !!team,
-    retry: false,
-    refetchInterval: 15_000,
-  });
-}
-
-export function useMachines(team: string) {
-  return useQuery({
-    queryKey: keys.machines(team),
-    queryFn: () => api.get<Machine[]>(machinesPath(team)),
-    refetchInterval: (q) => pollEvery(q.state.data?.some((m) => m.state === "creating") ?? false),
-  });
-}
-
 export function useProviders(team: string, machine: string) {
   return useQuery({
     queryKey: keys.providers(team, machine),
     queryFn: () => api.get<ProviderInfo[]>(`${machinePath(team, machine)}/providers`),
     enabled: !!team && !!machine,
     retry: false,
-  });
-}
-
-export function useMachine(team: string, name: string) {
-  return useQuery({
-    queryKey: keys.machine(team, name),
-    queryFn: () => api.get<Machine>(machinePath(team, name)),
-    refetchInterval: (q) => pollEvery(q.state.data?.state === "creating"),
   });
 }
 
@@ -227,45 +151,6 @@ export function useRestore(team: string, name: string) {
         qc.invalidateQueries({ queryKey: keys.machines(team) }),
         qc.invalidateQueries({ queryKey: keys.audit(team, name) }),
       ]),
-  });
-}
-
-/** Mutations on one machine; each refreshes what it may have changed. */
-export function useMachineActions(team: string, name: string) {
-  const qc = useQueryClient();
-  const settle = () =>
-    Promise.all([
-      qc.invalidateQueries({ queryKey: keys.machines(team) }),
-      qc.invalidateQueries({ queryKey: keys.machine(team, name) }),
-      qc.invalidateQueries({ queryKey: keys.accounts(team, name) }),
-      qc.invalidateQueries({ queryKey: keys.audit(team, name) }),
-      qc.invalidateQueries({ queryKey: ["audit-log", team] }),
-    ]);
-  const path = machinePath(team, name);
-  const one = <V,>(fn: (v: V) => Promise<unknown>) => useMutation({ mutationFn: fn, onSettled: settle });
-  return {
-    start: one((_: void) => api.post<Machine>(`${path}/start`)),
-    reprovisionAccounts: one((_: void) => api.act<Machine>(`${path}/accounts/reprovision`)),
-    stop: one((_: void) => api.post<Machine>(`${path}/stop`)),
-    resize: one((body: { vcpus?: number; mem_mib?: number; disk_gib?: number }) =>
-      api.post<Machine>(`${path}/resize`, body),
-    ),
-    clone: one((clone: string) => api.post<Machine>(`${path}/clone`, { name: clone })),
-    configure: one((idle_stop_minutes: number) => api.patch<Machine>(path, { idle_stop_minutes })),
-    // The machine's own query is left alone: dropping it while its page is
-    // still mounted makes the page fetch the deleted machine again (a 404).
-    remove: useMutation({
-      mutationFn: () => api.del(path),
-      onSuccess: () => qc.invalidateQueries({ queryKey: keys.machines(team) }),
-    }),
-  };
-}
-
-export function useCreateMachine(team: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: unknown) => api.post<Machine>(machinesPath(team), body),
-    onSettled: () => qc.invalidateQueries({ queryKey: keys.machines(team) }),
   });
 }
 
@@ -370,36 +255,6 @@ export function useCertificates(limit = 100) {
     queryKey: [...keys.certificates, limit],
     queryFn: () => api.get<Certificate[]>(`/api/v1/me/certificates?limit=${limit}`),
   });
-}
-
-// ---- notes (docs/plans/notes.md) -------------------------------------------
-
-export function useTeamNotes(team: string) {
-  return useQuery({
-    queryKey: keys.teamNotes(team),
-    queryFn: () => api.get<NotesListing>(`/api/v1/teams/${p(team)}/notes`),
-  });
-}
-
-export function useMyNotes() {
-  return useQuery({ queryKey: keys.myNotes, queryFn: () => api.get<NotesListing>("/api/v1/me/notes") });
-}
-
-/** Writes to one list of notes: a team's, or the caller's own when `team` is absent. */
-export function useNoteActions(team?: string) {
-  const qc = useQueryClient();
-  const base = team === undefined ? "/api/v1/me/notes" : `/api/v1/teams/${p(team)}/notes`;
-  const settle = () => qc.invalidateQueries({ queryKey: team === undefined ? keys.myNotes : keys.teamNotes(team) });
-  return {
-    add: useMutation({ mutationFn: (text: string) => api.post<NotesListing>(base, { text }), onSettled: settle }),
-    remove: useMutation({ mutationFn: (id: number) => api.del(`${base}/${id}`), onSettled: settle }),
-    /** Accept (with the text as edited, if it was) or decline a proposal. */
-    decide: useMutation({
-      mutationFn: ({ id, verb, text }: { id: number; verb: "accept" | "decline"; text?: string }) =>
-        api.post<NotesListing>(`${base}/proposals/${id}/${verb}`, text === undefined ? {} : { text }),
-      onSettled: () => Promise.all([settle(), qc.invalidateQueries({ queryKey: ["inbox"] })]),
-    }),
-  };
 }
 
 // ---- approval rules (docs/plans/approval-rules.md) --------------------------
@@ -803,24 +658,6 @@ export function useTeammateActions(team: string, handle: string) {
       onSettled: settle,
     }),
   };
-}
-
-/** The person's notifications; the count stays fresh by polling. */
-export function useInbox(all = false) {
-  return useQuery({
-    queryKey: ["inbox", all],
-    queryFn: () => api.get<Inbox>(`/api/v1/me/notifications${all ? "?all=true" : ""}`),
-    refetchInterval: 20_000,
-  });
-}
-
-/** Mark these notifications read, or all of them. */
-export function useReadNotifications() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (ids?: number[]) => api.post<{ read: number }>("/api/v1/me/notifications/read", ids ? { ids } : {}),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["inbox"] }),
-  });
 }
 
 const durablePath = (team: string, name: string) => `${machinePath(team, name)}/durable`;

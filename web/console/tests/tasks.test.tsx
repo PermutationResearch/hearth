@@ -1,3 +1,4 @@
+import { machineFixture } from "./contractFixtures";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -53,7 +54,7 @@ function serve(tasks: Task[], role: MachineRole, detail?: TaskDetail) {
     const base = "/api/v1/teams/acme/machines/dev";
     if (url === "/api/v1/csrf") return ok({ csrf: "t" });
     if (url === "/api/v1/me") return ok(me);
-    if (url === base) return ok({ name: "dev", my_role: role });
+    if (url === base) return ok(machineFixture({ my_role: role, can_share: role === "owner" }));
     if (url === `${base}/tasks` && method === "GET") return ok(tasks);
     if (url === `${base}/tasks` && method === "POST") return ok(task(9, "ready", { title: (body as Task).title }), 201);
     if (detail && url === `${base}/tasks/${detail.id}`) return ok(detail);

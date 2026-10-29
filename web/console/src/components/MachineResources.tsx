@@ -45,13 +45,13 @@ export function MachineResources({ machine, usage, compact = false }: { machine:
         {live && written != null ? (
           <dd>
             <span className="resource-value">{bytes(written)}</span>
-            <span className="resource-caption">Written to its volume, of {machine.disk_gib} GiB</span>
+            <span className="resource-caption">Written to its volume{machine.disk_gib == null ? "" : `, of ${machine.disk_gib} GiB`}</span>
             {live.disk_provisioned_bytes != null && (
               <Meter used={written} total={live.disk_provisioned_bytes} label="Disk written of provisioned" />
             )}
           </dd>
         ) : (
-          <dd><span className="resource-value">{machine.disk_gib} <small>GiB</small></span><span className="resource-caption">Provisioned storage</span></dd>
+          <dd><span className="resource-value">{machine.disk_gib == null ? "Pending" : <>{machine.disk_gib} <small>GiB</small></>}</span><span className="resource-caption">Provisioned storage</span></dd>
         )}
       </div>
     </dl>
