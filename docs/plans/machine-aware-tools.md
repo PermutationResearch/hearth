@@ -1,8 +1,8 @@
 # Tools only a machine owner can offer: status, trial clones, port previews
 
-Status: draft for the owner, 2026-10-28, from `slice-2/control-plane`
-`f9a6a4c`. Nothing is built. Each "Choice" below has a recommendation; none
-is approved.
+Status: approved, 2026-10-28, from `slice-2/control-plane` `f9a6a4c`.
+The owner accepted all seven recommended choices below without changes.
+Nothing is built.
 
 ## Why
 
@@ -90,15 +90,15 @@ the host row (migration 72, `hosts.pool_available_bytes`; check the next
 free version before taking it). The level comes from that number and
 `disk_gib_total`.
 
-**Choice 1. Show the host pool in bytes or as a level?** Recommended: a
+**Choice 1. Show the host pool in bytes or as a level?** Decided (owner, 2026-10-28): a
 level. A host is shared between teams, and bytes would tell one team how
 much the others use.
 
-**Choice 2. Thresholds.** Recommended: in `ToolSetup` (operator-owned), with
+**Choice 2. Thresholds.** Decided (owner, 2026-10-28): in `ToolSetup` (operator-owned), with
 defaults of guest free below 2 GiB or 10 %, inodes below 5 %, and host pool
 below 10 % (`low`) or 3 % (`critical`).
 
-**Choice 3. Nudge without being asked?** Recommended: yes, cheaply. When a
+**Choice 3. Nudge without being asked?** Decided (owner, 2026-10-28): yes, cheaply. When a
 `bash` result contains `No space left on device`, `Disk quota exceeded` or
 `Input/output error`, the control plane appends the `machine_status` text to
 that result and records a `Friction`. It doesn't run `df` on every call.
@@ -170,12 +170,12 @@ written at that moment may be torn, so a build directory may need cleaning);
 it costs machine minutes; and it takes as long as booting a machine. That
 boot time hasn't been measured, and slice 2 measures it first.
 
-**Choice 4. One command or a subagent?** Recommended: one command first. A
+**Choice 4. One command or a subagent?** Decided (owner, 2026-10-28): one command first. A
 subagent on the clone (`spawn_agent { clone: true }`) fits multi-step trials
 better, but it ties the clone's life to a thread's life, which is a harder
 cleanup. Add it after the one-command version has run on a real host.
 
-**Choice 5. Show trial clones in the console's machine list?** Recommended:
+**Choice 5. Show trial clones in the console's machine list?** Decided (owner, 2026-10-28):
 yes, labelled "trial of `<machine>`", with a column on `machines`
 (`trial_of_call`, a later migration) so people see what is costing them and
 recovery can find orphans.
@@ -218,12 +218,12 @@ as the same site. So:
   closes their previews at their next request.
 
 **Choice 6. Previews on the tailnet instance.** MagicDNS has no wildcard
-subdomains, so `<token>.preview` names aren't available there. Recommended:
+subdomains, so `<token>.preview` names aren't available there. Decided (owner, 2026-10-28):
 wildcard DNS and TLS where the operator has a domain. On a tailnet, use one
 extra preview host name for all previews, routed by path, and say plainly
 that previews then share one origin with each other (not with the console).
 
-**Choice 7. Public share links.** Recommended: not in this plan. Every
+**Choice 7. Public share links.** Decided (owner, 2026-10-28): not in this plan. Every
 preview needs a signed-in person who may view the machine.
 
 **First step: a spike.** Before building, confirm on a real guest that
