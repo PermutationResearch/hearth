@@ -293,9 +293,11 @@ pub async fn listing(client: &impl GenericClient, team: Uuid) -> Result<Value> {
 }
 
 /// Write a draft as the next version of its name. Versions of one name are
-/// numbered under a lock, so two drafts written at once cannot share one.
+/// numbered under a lock held until the caller's transaction ends, so two
+/// drafts written at once cannot share one. Commit on success and roll back
+/// on error.
 pub async fn create_draft(
-    client: &impl GenericClient,
+    client: &deadpool_postgres::Transaction<'_>,
     team: Uuid,
     by: Option<Uuid>,
     draft: &Draft,

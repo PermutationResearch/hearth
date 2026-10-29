@@ -450,9 +450,10 @@ pub enum Decision {
 /// Decide proposal `id` of these notes (`kind`, `owner`), as `by`. Accepting
 /// makes the change it proposes, through the same writes (and so the same
 /// cap) as a person's own. Returns the entry an accepted add or replace
-/// added.
+/// added. The caller must commit the transaction on success and roll it back
+/// on error, so the lock and all changes remain atomic.
 pub async fn decide(
-    client: &impl GenericClient,
+    client: &deadpool_postgres::Transaction<'_>,
     kind: Kind,
     owner: Uuid,
     id: i64,
