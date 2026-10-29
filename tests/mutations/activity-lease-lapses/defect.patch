@@ -1,7 +1,8 @@
 diff --git a/crates/hearth-control/src/service.rs b/crates/hearth-control/src/service.rs
+index 88fa8d8..d21d524 100644
 --- a/crates/hearth-control/src/service.rs
 +++ b/crates/hearth-control/src/service.rs
-@@ -1973,7 +1973,7 @@
+@@ -2247,7 +2247,7 @@ impl<R: HostRpc> Control<R> {
                     AND GREATEST(COALESCE(last_activity_at, created_at), COALESCE(state_checked_at, created_at))
                         < clock_timestamp() - make_interval(mins => idle_stop_minutes)
                     AND NOT EXISTS (SELECT 1 FROM machine_activity_leases l
@@ -9,4 +10,4 @@ diff --git a/crates/hearth-control/src/service.rs b/crates/hearth-control/src/se
 +                                    WHERE l.machine_id = machines.id)
                     AND NOT EXISTS (SELECT 1 FROM provider_runtime_sessions s
                                      WHERE s.machine_id = machines.id AND s.state IN ('active','cleanup_uncertain'))
-                    {extra}"
+                    -- A call still running on a running thread: its command
