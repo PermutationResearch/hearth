@@ -30,6 +30,7 @@ mod approval_rules;
 mod heartbox;
 mod notes;
 mod skills;
+pub mod task_evidence;
 mod templates;
 mod usage;
 
@@ -3035,6 +3036,8 @@ impl<R: HostRpc> Control<R> {
         let mut task = crate::tasks::show(&*client, scope, id).await?;
         task["review_feedback"] =
             json!(crate::review::task_review_links(&*client, scope, id).await?);
+        drop(client);
+        task["evidence"] = json!(self.task_evidence(who, scope, id, team).await?);
         Ok(task)
     }
 

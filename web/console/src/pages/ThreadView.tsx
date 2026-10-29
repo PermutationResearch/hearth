@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { jumpToSourceEvent } from "../eventJump";
 import {
   ArrowDown,
   Columns2,
@@ -23,7 +24,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { AgentText } from "../components/AgentText";
 import { ConversationFind } from "../components/ConversationFind";
 import { DiffReview } from "../components/DiffReview";
@@ -220,6 +221,8 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
   const [fleetOpen, setFleetOpen] = useState(false);
   const [query, setQuery] = useState("");
   const items = useMemo(() => query.trim() || profile.renderers.tool === "expanded" ? all : fold(all), [all, query, profile.renderers.tool]);
+  const { hash } = useLocation();
+  const sourceJump = useRef("");
   const [params, setParams] = useSearchParams();
   const reviewControls: Omit<ComponentProps<typeof ReviewWorkbench>, "changes"> = {
     thread: t, observedSeq: newest,
@@ -249,6 +252,12 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
   const list = useRef<HTMLOListElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const { atEnd, toEnd } = useFollow(scroll, list, `${items.length}:${live.streaming.length}`, !!query.trim());
+  useEffect(() => {
+    const key = `${t.id}:${hash}`;
+    if (!secondary && sourceJump.current !== key && jumpToSourceEvent(list.current, hash)) {
+      sourceJump.current = key;
+    }
+  }, [all, hash, secondary, t.id]);
   const s = THREAD_STATE[t.state];
   const running = t.state === "running";
   const liveCall = all.some((i) => i.kind === "call" && (i.status === "running" || i.status === "approved"));

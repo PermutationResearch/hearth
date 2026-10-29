@@ -7,6 +7,7 @@ import { Dialog } from "./Dialog";
 import { ErrorNote } from "./ErrorNote";
 import { Field } from "./Field";
 import { TableWrap } from "./TableWrap";
+import { TaskEvidence } from "./TaskEvidence";
 
 // The views of tasks a machine's page and a team's page share
 // (docs/plans/tasks-surface.md TS-D5, TS-D6): the board, the list, a task's
@@ -290,6 +291,7 @@ export function TaskPanel({
             </li>)}</ul>
             {t.review_feedback?.some(link => link.truncated) && <p className="dim small">Showing the latest 100 review links.</p>}
           </section>}
+          {t.evidence ? <TaskEvidence taskId={t.id} items={t.evidence} /> : <p className="dim small">Task evidence is unavailable.</p>}
           <h3 className="small">History</h3>
           <ol className="task-history">
             {t.events.map((e, i) => (
@@ -315,6 +317,8 @@ function eventText(e: TaskEvent): string {
   switch (e.kind) {
     case "created":
       return "added";
+    case "evidence_linked":
+      return "linked evidence";
     case "claimed":
       return e.detail.took_over ? "claimed, taking over a stopped thread's claim" : "claimed";
     case "released":

@@ -332,7 +332,7 @@ export interface Task {
 }
 
 export interface TaskEvent {
-  kind: "created" | "claimed" | "released" | "closed";
+  kind: "created" | "claimed" | "released" | "closed" | "evidence_linked";
   at_unix: number;
   thread: string | null;
   user: string | null;
@@ -341,7 +341,17 @@ export interface TaskEvent {
   detail: Record<string, unknown>;
 }
 
+/** Records supplied by the authorized task-evidence reader. */
+export interface TaskEvidenceItem {
+  id: string;
+  title: string;
+  excerpt: string;
+  status: "asserted" | "verified";
+  source: { kind: "thread"; threadId: string; level: number; idx: number; eventSeq: number } | { kind: "team_note"; team: string; noteId: number } | { kind: "personal_note"; noteId: number };
+}
+
 export interface TaskDetail extends Task {
+  evidence?: TaskEvidenceItem[];
   /** Recent links are observations, never task completion or verification state. */
   review_feedback?: ReviewTaskLink[];
   blocked_by: { id: number; status: Task["status"] }[];

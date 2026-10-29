@@ -393,6 +393,10 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             get(show_task::<R, P>),
         )
         .route(
+            "/api/v1/teams/{team}/machines/{machine}/tasks/{id}/evidence",
+            post(link_task_evidence::<R, P>),
+        )
+        .route(
             "/api/v1/teams/{team}/machines/{machine}/tasks/{id}/release",
             post(release_task::<R, P>),
         )
@@ -3109,6 +3113,19 @@ async fn show_task<R: HostRpc, P: IdentityProvider>(
 ) -> ApiResult<Json<Value>> {
     let who = principal(&app, &headers).await?;
     Ok(Json(app.control.task(&who, &team, &machine, id).await?))
+}
+
+async fn link_task_evidence<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine, id)): Path<(String, String, i64)>,
+    Json(body): Json<crate::service::task_evidence::EvidenceSource>,
+) -> ApiResult<StatusCode> {
+    let who = principal(&app, &headers).await?;
+    app.control
+        .link_task_evidence(&who, &team, &machine, id, body)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn release_task<R: HostRpc, P: IdentityProvider>(

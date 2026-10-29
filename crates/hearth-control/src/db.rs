@@ -380,6 +380,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "render_snapshots",
         sql: include_str!("../migrations/0071_render_snapshots.sql"),
     },
+    Migration {
+        version: 72,
+        name: "task_evidence",
+        sql: include_str!("../migrations/0072_task_evidence.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the
@@ -672,6 +677,21 @@ pub async fn apply_runtime_grants(client: &impl tokio_postgres::GenericClient) -
         client
             .batch_execute(&format!(
                 "REVOKE INSERT, UPDATE, DELETE ON history_search_passages FROM {role}"
+            ))
+            .await?;
+    }
+    // The panel consumes receipts but has no authority to create them.
+    let has_task_evidence_receipts: bool = client
+        .query_one(
+            "SELECT to_regclass('public.task_evidence_receipts') IS NOT NULL",
+            &[],
+        )
+        .await?
+        .get(0);
+    if has_task_evidence_receipts {
+        client
+            .batch_execute(&format!(
+                "REVOKE INSERT ON task_evidence_receipts FROM {role}"
             ))
             .await?;
     }

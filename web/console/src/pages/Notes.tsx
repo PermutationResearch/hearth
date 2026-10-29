@@ -1,7 +1,7 @@
 import { NotebookPen } from "lucide-react";
 import { ConsolePage } from "../components/ConsolePage";
-import { useLayoutEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link, useLocation, useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
 import { KnowledgeAssistant } from "../components/KnowledgeAssistant";
 import { Field } from "../components/Field";
@@ -73,6 +73,12 @@ function NotesList({
   what: string;
 }) {
   const { remove } = useNoteActions(team);
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (listing && /^#note-[0-9]+$/.test(hash)) {
+      document.getElementById(hash.slice(1))?.scrollIntoView?.({ block: "center" });
+    }
+  }, [listing, hash]);
   return (
     <>
       <section className="card" aria-labelledby="notes-list">
@@ -92,7 +98,7 @@ function NotesList({
             ) : (
               <ul className="notes">
                 {listing.notes.map((n) => (
-                  <li key={n.id}>
+                  <li key={n.id} id={`note-${n.id}`}>
                     <p className="note-text">{n.text}</p>
                     <div className="note-meta">
                       <span className="dim small" title={timestamp(n.created_at_unix)}>
