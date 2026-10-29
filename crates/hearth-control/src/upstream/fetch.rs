@@ -6,6 +6,7 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use sha2::{Digest, Sha256};
+use tokio::io::AsyncReadExt;
 use uuid::Uuid;
 
 use super::{UpstreamRef, UpstreamUrl, object_id};
@@ -169,8 +170,8 @@ impl Fetcher {
                     "the upstream commit is the basis; nothing to deliver".into(),
                 ));
             }
-            let contained = self
-                .git(
+            let output = self
+                .git_output(
                     &mirror,
                     &[
                         "merge-base",
@@ -182,12 +183,13 @@ impl Fetcher {
                     LOCAL_GIT_TIMEOUT,
                     None,
                 )
-                .await;
-            if contained.is_err() {
-                return Err(Error::Conflict(
-                    "the upstream's history no longer contains the grant's basis (rewritten?); a person must record a new basis"
-                        .into(),
-                ));
+                .await?;
+            match output.status.code() {
+                Some(0) => {}
+                Some(1) => return Err(Error::Conflict(
+                    "the upstream's history no longer contains the grant's basis (rewritten?); a person must record a new basis".into(),
+                )),
+                _ => return Err(git_failure("merge-base", &output)),
             }
         }
         let name = format!("refs/hearth/bundle/{commit}");
@@ -217,15 +219,30 @@ impl Fetcher {
             )
             .await;
         let read = match created {
-            Ok(_) => tokio::fs::read(&file).await.map_err(Error::from),
+            Ok(_) => {
+                async {
+                    let input = tokio::fs::File::open(&file).await?;
+                    let mut bytes = Vec::new();
+                    input
+                        .take(MAX_BUNDLE_BYTES as u64 + 1)
+                        .read_to_end(&mut bytes)
+                        .await?;
+                    Ok::<_, Error>(bytes)
+                }
+                .await
+            }
             Err(error) => Err(error),
         };
         let _ = tokio::fs::remove_file(&file).await;
         let bytes = read?;
-        if bytes.is_empty() || bytes.len() > MAX_BUNDLE_BYTES {
+        if bytes.is_empty() {
             return Err(Error::Invalid(format!(
-                "the upstream change is {} bytes; one delivery carries 1..={MAX_BUNDLE_BYTES} (record a newer basis)",
-                bytes.len()
+                "the upstream change is empty; one delivery carries 1..={MAX_BUNDLE_BYTES} bytes"
+            )));
+        }
+        if bytes.len() > MAX_BUNDLE_BYTES {
+            return Err(Error::Invalid(format!(
+                "the upstream change exceeds {MAX_BUNDLE_BYTES} bytes (record a newer basis)"
             )));
         }
         let sha256 = format!("{:x}", Sha256::digest(&bytes));
@@ -259,8 +276,8 @@ impl Fetcher {
                 &[
                     "ls-tree",
                     "-r",
+                    "-z",
                     "--full-tree",
-                    "--format=%(objectmode)",
                     "--end-of-options",
                     commit,
                 ],
@@ -268,24 +285,36 @@ impl Fetcher {
                 None,
             )
             .await?;
-        if tree.lines().any(|mode| mode == "160000") {
-            return Err(Error::Invalid(
-                "the upstream uses submodules, which upstream sync does not merge yet".into(),
-            ));
-        }
-        if let Ok(attributes) = self
-            .git(
-                mirror,
-                &["cat-file", "blob", &format!("{commit}:.gitattributes")],
-                LOCAL_GIT_TIMEOUT,
-                None,
-            )
-            .await
-            && attributes.contains("filter=lfs")
-        {
-            return Err(Error::Invalid(
-                "the upstream uses Git LFS, which upstream sync does not merge yet".into(),
-            ));
+        for entry in tree.split_terminator('\0') {
+            let (header, path) = entry
+                .split_once('\t')
+                .ok_or_else(|| Error::Host("git ls-tree returned a malformed entry".into()))?;
+            let mut fields = header.split(' ');
+            let (Some(mode), Some(_kind), Some(object), None) =
+                (fields.next(), fields.next(), fields.next(), fields.next())
+            else {
+                return Err(Error::Host("git ls-tree returned a malformed entry".into()));
+            };
+            if mode == "160000" {
+                return Err(Error::Invalid(
+                    "the upstream uses submodules, which upstream sync does not merge yet".into(),
+                ));
+            }
+            if path == ".gitattributes" || path.ends_with("/.gitattributes") {
+                let attributes = self
+                    .git(
+                        mirror,
+                        &["cat-file", "blob", object],
+                        LOCAL_GIT_TIMEOUT,
+                        None,
+                    )
+                    .await?;
+                if attributes.contains("filter=lfs") {
+                    return Err(Error::Invalid(
+                        "the upstream uses Git LFS, which upstream sync does not merge yet".into(),
+                    ));
+                }
+            }
         }
         Ok(())
     }
@@ -300,6 +329,21 @@ impl Fetcher {
         timeout: Duration,
         remote: Option<&str>,
     ) -> Result<String> {
+        let output = self.git_output(mirror, args, timeout, remote).await?;
+        if !output.status.success() {
+            return Err(git_failure(args[0], &output));
+        }
+        String::from_utf8(output.stdout)
+            .map_err(|_| Error::Host(format!("git {} returned non-UTF-8 output", args[0])))
+    }
+
+    async fn git_output(
+        &self,
+        mirror: &Path,
+        args: &[&str],
+        timeout: Duration,
+        remote: Option<&str>,
+    ) -> Result<std::process::Output> {
         let mut command = tokio::process::Command::new("git");
         command
             .env_clear()
@@ -355,19 +399,18 @@ impl Fetcher {
                 args[0]
             )));
         }
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            let stderr: String = stderr.chars().take(500).collect();
-            return Err(Error::Host(format!(
-                "git {} failed ({:?}): {}",
-                args[0],
-                output.status.code(),
-                stderr.trim()
-            )));
-        }
-        String::from_utf8(output.stdout)
-            .map_err(|_| Error::Host(format!("git {} returned non-UTF-8 output", args[0])))
+        Ok(output)
     }
+}
+
+fn git_failure(command: &str, output: &std::process::Output) -> Error {
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stderr: String = stderr.chars().take(500).collect();
+    Error::Host(format!(
+        "git {command} failed ({:?}): {}",
+        output.status.code(),
+        stderr.trim()
+    ))
 }
 
 fn dir_bytes(path: &Path) -> Result<u64> {
