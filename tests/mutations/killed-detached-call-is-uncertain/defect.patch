@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/tools.rs b/crates/hearth-control/src/tools.rs
+index 18eeda1..adc7965 100644
+--- a/crates/hearth-control/src/tools.rs
++++ b/crates/hearth-control/src/tools.rs
+@@ -1154,7 +1154,7 @@ pub async fn reattach_bash(
+             return Reattached::Lost("its result could not be read from the machine".into());
+         }
+         Report::Ended(output)
+-            if output.status.is_none() && !output.timed_out && !output.cancelled =>
++            if output.status.is_none() && output.timed_out && !output.cancelled =>
+         {
+             return Reattached::Lost("it was stopped before it recorded an exit status".into());
+         }

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Guard: a command that backgrounds a long-lived child still reports when its leader exits
+# Needs a disposable PostgreSQL (unused by this unit test); Linux (setsid, util-linux flock).
+set -uo pipefail
+: "${HEARTH_TEST_DATABASE_URL:?set the disposable PostgreSQL test database URL}"
+out=$(cargo test --offline -j1 -p hearth-control --lib -- --exact sshexec::detached_script_tests::descendants_of_the_command_do_not_hold_the_call_open --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"
