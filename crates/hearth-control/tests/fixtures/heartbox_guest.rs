@@ -1,15 +1,14 @@
 //! Execute the shipped Python/Git guest operations in fresh local repositories.
 //! This is script conformance, not guest isolation or native lifecycle evidence.
 
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use hearth_control::heartbox::scripts;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{
-    io::Write,
-    path::{Path, PathBuf},
-    process::{Command, Stdio},
-};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 use super::common::TempDir;
 

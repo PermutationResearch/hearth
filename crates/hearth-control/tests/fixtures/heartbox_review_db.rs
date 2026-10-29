@@ -1,18 +1,20 @@
 //! Public stores use the restricted serving role; owner SQL only seeds fixture state.
-use super::{common::TestDb, support::World};
-use base64::{Engine, engine::general_purpose::STANDARD};
+use super::common::TestDb;
+use super::support::World;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use deadpool_postgres::Pool;
-use hearth_control::{
-    db,
-    fleet::integration::Verification,
-    heartbox::{
-        CommandKind, HeartboxStore, NewSession, OperationRequest, Session, Settings,
-        publication_store::PublicationStore, publication_types::Project, review_capture,
-        review_store::ReviewStore, review_types::ReviewPackage,
-    },
-    principal::Principal,
-    sshexec::Output,
+use hearth_control::db;
+use hearth_control::fleet::integration::Verification;
+use hearth_control::heartbox::publication_store::PublicationStore;
+use hearth_control::heartbox::publication_types::Project;
+use hearth_control::heartbox::review_store::ReviewStore;
+use hearth_control::heartbox::review_types::ReviewPackage;
+use hearth_control::heartbox::{
+    CommandKind, HeartboxStore, NewSession, OperationRequest, Session, Settings, review_capture,
 };
+use hearth_control::principal::Principal;
+use hearth_control::sshexec::Output;
 use serde_json::{Value, json};
 use std::time::Duration;
 use tokio::sync::watch;
@@ -317,13 +319,9 @@ impl Database {
         hearth_control::fleet::store::FleetStore,
         hearth_control::fleet::store::Attempt,
     ) {
-        use hearth_control::{
-            fleet::{
-                integration::{ArtifactReceipt, Proposal, manifest_digest},
-                store::{FleetStore, NewFleet},
-            },
-            tasks::{self, Actor, NewTask, Scope},
-        };
+        use hearth_control::fleet::integration::{ArtifactReceipt, Proposal, manifest_digest};
+        use hearth_control::fleet::store::{FleetStore, NewFleet};
+        use hearth_control::tasks::{self, Actor, NewTask, Scope};
         let thread = Uuid::new_v4();
         self.db.connect().await.execute("INSERT INTO threads(id,team_id,machine_id,started_by,title,model,profile_digest,workdir) VALUES($1,$2,$3,$4,'Coordinate','fixture','fixture',$5)",&[&thread,&self.team,&self.canonical,&self.alice.user_id().unwrap(),&self.project("true").repository]).await.unwrap();
         let store = FleetStore::new(self.pool.clone());

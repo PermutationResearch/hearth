@@ -1,10 +1,8 @@
 //! Read-only probes of the explicitly selected, dedicated real Docker daemon.
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{
-    path::{Path, PathBuf},
-    time::Duration,
-};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]

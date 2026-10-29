@@ -1,37 +1,40 @@
 //! Genuine native composition and owned cleanup for the opt-in workbench gate.
-use super::{
-    common::{TestDb, idp::FakeIdp},
-    evidence::Evidence,
-    model::Model,
-};
-use base64::{Engine, engine::general_purpose::STANDARD};
-use hearth_control::{
-    auth::Auth,
-    authz::TeamRole,
-    config::GuestRoute,
-    console::Console,
-    fleet::{
-        heartbox::{HeartboxConfig, HeartboxHost},
-        integration::Verification,
-    },
-    heartbox::{Heartboxes, Settings, publication_io::PublicationHost, publication_types::Project},
-    hostrpc::{HostRpc, SshHostRpc},
-    http::{App, Web},
-    models::{ModelConfig, ModelKind, Models},
-    placement::Policy,
-    principal::Principal,
-    registry::{Host, Machine},
-    service::{Control, HostEnrollment, NewMachine},
-    sshca::SshCa,
-    sshexec::{AgentKey, Output, SshTarget, group_script, quote},
-    threads::{MachineAccess, NewThread, Threads},
-    tools::ToolSetup,
-};
+use super::common::TestDb;
+use super::common::idp::FakeIdp;
+use super::evidence::Evidence;
+use super::model::Model;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use hearth_control::auth::Auth;
+use hearth_control::authz::TeamRole;
+use hearth_control::config::GuestRoute;
+use hearth_control::console::Console;
+use hearth_control::fleet::heartbox::{HeartboxConfig, HeartboxHost};
+use hearth_control::fleet::integration::Verification;
+use hearth_control::heartbox::publication_io::PublicationHost;
+use hearth_control::heartbox::publication_types::Project;
+use hearth_control::heartbox::{Heartboxes, Settings};
+use hearth_control::hostrpc::{HostRpc, SshHostRpc};
+use hearth_control::http::{App, Web};
+use hearth_control::models::{ModelConfig, ModelKind, Models};
+use hearth_control::placement::Policy;
+use hearth_control::principal::Principal;
+use hearth_control::registry::{Host, Machine};
+use hearth_control::service::{Control, HostEnrollment, NewMachine};
+use hearth_control::sshca::SshCa;
+use hearth_control::sshexec::{AgentKey, Output, SshTarget, group_script, quote};
+use hearth_control::threads::{MachineAccess, NewThread, Threads};
+use hearth_control::tools::ToolSetup;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{fs::DirBuilder, os::unix::fs::DirBuilderExt, path::PathBuf, sync::Arc, time::Duration};
-use tokio::{sync::watch, task::JoinHandle};
+use std::fs::DirBuilder;
+use std::os::unix::fs::DirBuilderExt;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::watch;
+use tokio::task::JoinHandle;
 use uuid::Uuid;
 
 pub type RealApp = App<SshHostRpc, FakeIdp>;

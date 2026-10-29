@@ -1,11 +1,9 @@
 //! Durable run checkpoints outside disposable workers and test harness dirs.
 use serde_json::{Value, json};
-use std::{
-    fs::{File, OpenOptions},
-    io::Write,
-    os::unix::fs::{DirBuilderExt, OpenOptionsExt},
-    path::{Path, PathBuf},
-};
+use std::fs::{File, OpenOptions};
+use std::io::Write;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::path::{Path, PathBuf};
 use uuid::Uuid;
 pub(super) struct Evidence {
     pub root: PathBuf,

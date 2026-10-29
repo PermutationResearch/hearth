@@ -1,33 +1,24 @@
 //! Real HTTP/PG/Git composition with only remote execution replaced by a local fixture.
-use super::{
-    common::{TestDb, harness::Harness},
-    db_fixture::Database,
-    support::{LocalExecutor, git_text},
-};
+use super::common::TestDb;
+use super::common::harness::Harness;
+use super::db_fixture::Database;
+use super::support::{LocalExecutor, git_text};
 use futures_util::FutureExt;
-use hearth_control::{
-    Error, Result,
-    fleet::heartbox::{HeartboxCreate, HeartboxExecution, HeartboxHost},
-    heartbox::{
-        Heartboxes,
-        publication_io::{PublicationExecution, PublicationHost},
-        publication_store::PublicationStore,
-        publication_types::Publication,
-        publisher::Publications,
-    },
-    registry::Machine,
-    sshexec::Output,
-};
-use std::{
-    ops::AsyncFnOnce,
-    panic::AssertUnwindSafe,
-    path::PathBuf,
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
-    },
-    time::Duration,
-};
+use hearth_control::fleet::heartbox::{HeartboxCreate, HeartboxExecution, HeartboxHost};
+use hearth_control::heartbox::Heartboxes;
+use hearth_control::heartbox::publication_io::{PublicationExecution, PublicationHost};
+use hearth_control::heartbox::publication_store::PublicationStore;
+use hearth_control::heartbox::publication_types::Publication;
+use hearth_control::heartbox::publisher::Publications;
+use hearth_control::registry::Machine;
+use hearth_control::sshexec::Output;
+use hearth_control::{Error, Result};
+use std::ops::AsyncFnOnce;
+use std::panic::AssertUnwindSafe;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tokio::sync::{oneshot, watch};
 use uuid::Uuid;
 
