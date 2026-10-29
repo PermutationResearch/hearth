@@ -38,12 +38,16 @@ pub struct PaJwt {
     /// The Provider-assigned audience, verbatim. One string, never derived
     /// from a card URL.
     pub aud: String,
+    /// Issuance time in Unix seconds.
     pub iat: u64,
+    /// Expiration time in Unix seconds; must follow `iat` within the TTL limit.
     pub exp: u64,
+    /// Optional token identifier supplied by the issuer.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub jti: Option<String>,
 }
 
+/// A PACT identity or wire-contract operation failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PactError(String);
 

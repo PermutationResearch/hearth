@@ -20,7 +20,11 @@ pub struct AgentCard {
 }
 
 impl AgentCard {
-    /// Select the advertised HTTP+JSON 1.0 interface, independently of position.
+    /// Return the URL of the first advertised HTTP+JSON 1.0 interface.
+    ///
+    /// Rejects a missing match or an empty URL on the first match. This selects
+    /// a string from the card; it does not validate the URL or establish trust
+    /// in the advertised endpoint.
     pub fn interface_url(&self) -> Result<&str, PactError> {
         self.supported_interfaces
             .iter()
@@ -32,7 +36,10 @@ impl AgentCard {
             .ok_or_else(|| PactError("card has no HTTP+JSON 1.0 interface".into()))
     }
 
-    /// Require the card's standalone personal-agent Bearer JWT alternative.
+    /// Require a standalone personal-agent Bearer JWT security alternative.
+    ///
+    /// This checks the advertised scheme and empty scope list, not a token or
+    /// the provider's identity.
     pub fn validate_identity(&self) -> Result<(), PactError> {
         if self.security_requirements.iter().any(|requirement| {
             requirement.schemes.len() == 1
@@ -59,7 +66,10 @@ impl AgentCard {
             })
     }
 
-    /// Select delegation only when a requirement combines it with PA identity.
+    /// Select the first device-code delegation flow advertised alongside PA identity.
+    ///
+    /// The card must also allow PA identity alone and provide a nonempty OAuth
+    /// metadata URL. This does not validate or contact the advertised endpoints.
     pub fn device_flow(&self) -> Result<&DeviceCodeFlow, PactError> {
         self.validate_identity()?;
         for requirement in &self.security_requirements {
@@ -153,7 +163,10 @@ pub struct DeviceCodeFlow {
 }
 
 impl DeviceCodeFlow {
-    /// Reject undeclared or malformed OAuth scope ids before requesting consent.
+    /// Require at least one syntactically valid scope advertised by this flow.
+    ///
+    /// Every requested scope must be nonempty, use allowed ASCII scope bytes,
+    /// and appear in the advertised scope map. This does not authorize a request.
     pub fn validate_scopes(&self, scopes: &[String]) -> Result<(), PactError> {
         if scopes.is_empty()
             || scopes.iter().any(|scope| {
