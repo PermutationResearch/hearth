@@ -1,11 +1,10 @@
 //! Checksum-retained review downloads followed by local journaled export.
-use super::{
-    api,
-    export_journal::{self, MAX_BYTES, Request},
-    review_api,
-};
+use super::api;
+use super::export_journal::{self, MAX_BYTES, Request};
+use super::review_api;
 use crate::Result;
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::path::Path;

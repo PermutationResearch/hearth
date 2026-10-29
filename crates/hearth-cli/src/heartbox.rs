@@ -10,12 +10,11 @@ mod review_cli;
 mod review_tools;
 
 use crate::{Result, done, positional, print_json, take_flag, take_num, take_switch};
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
-use std::{
-    path::PathBuf,
-    time::{Duration, Instant},
-};
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
 use uuid::Uuid;
 
 pub async fn run(mut args: Vec<String>) -> Result<()> {

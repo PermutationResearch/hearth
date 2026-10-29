@@ -1,10 +1,12 @@
 //! One authenticated HTTP mapping for CLI and MCP calls.
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use reqwest::Method;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::{Result, session::Session};
+use crate::Result;
+use crate::session::Session;
 
 pub const MAX_SEED_BYTES: usize = 64 * 1024 * 1024;
 pub const CHUNK_BYTES: u64 = 65_536;

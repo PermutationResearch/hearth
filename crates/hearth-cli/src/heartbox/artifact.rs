@@ -1,10 +1,14 @@
 //! Download a retained archive without overwriting a local file.
 use super::api;
 use crate::Result;
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{fs::OpenOptions, io::Write, os::unix::fs::OpenOptionsExt, path::Path};
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::Path;
 
 pub async fn download(session: &str, artifact: &str, path: &Path) -> Result<Value> {
     let mut file = OpenOptions::new()
