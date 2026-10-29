@@ -431,16 +431,21 @@ impl Threads {
             &[&m.id, &user],
         )
         .await?;
+        audit::record(
+            &tx,
+            Event {
+                actor: who,
+                action: Action::RemoveTeammate.name(),
+                outcome: Outcome::Ok,
+                team: Some(m.team),
+                machine: Some(m.machine),
+                host: None,
+                detail: json!({"teammate": m.id, "handle": m.handle, "asks_cancelled": cancelled}),
+            },
+        )
+        .await?;
         tx.commit().await?;
-        control
-            .record_ok(
-                who,
-                Action::RemoveTeammate,
-                Some(m.team),
-                Some(m.machine),
-                json!({"teammate": m.id, "handle": m.handle, "asks_cancelled": cancelled}),
-            )
-            .await
+        Ok(())
     }
 
     /// Hand a teammate work. It starts at once if the teammate is free;
@@ -484,26 +489,23 @@ impl Threads {
             }
             other => other,
         };
-        let client = self.inner.pool.get().await?;
-        let id = insert_ask(
-            &*client,
-            m.id,
-            user,
-            &ask.message,
-            title.as_deref(),
-            source,
-            via,
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        let id = insert_ask(&tx, m.id, user, &ask.message, title.as_deref(), source, via).await?;
+        audit::record(
+            &tx,
+            Event {
+                actor: who,
+                action: Action::AskTeammate.name(),
+                outcome: Outcome::Ok,
+                team: Some(m.team),
+                machine: Some(m.machine),
+                host: None,
+                detail: json!({"teammate": m.id, "ask": id, "via": via, "thread": source}),
+            },
         )
         .await?;
-        control
-            .record_ok(
-                who,
-                Action::AskTeammate,
-                Some(m.team),
-                Some(m.machine),
-                json!({"teammate": m.id, "ask": id, "via": via, "thread": source}),
-            )
-            .await?;
+        tx.commit().await?;
         drop(client);
         self.dispatch(control, m.id).await?;
         let client = self.inner.pool.get().await?;
@@ -523,12 +525,13 @@ impl Threads {
         let m = self
             .mate_for(control, who, team, handle, Action::AskTeammate)
             .await?;
-        let client = self.inner.pool.get().await?;
-        let email: Option<String> = client
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        let email: Option<String> = tx
             .query_one("SELECT email FROM users WHERE id = $1", &[&user])
             .await?
             .get(0);
-        let n = client
+        let n = tx
             .execute(
                 "UPDATE teammate_asks SET state = 'cancelled', detail = $3
                   WHERE id = $1 AND teammate_id = $2 AND state = 'queued'",
@@ -545,15 +548,20 @@ impl Threads {
                 m.handle
             )));
         }
-        control
-            .record_ok(
-                who,
-                Action::AskTeammate,
-                Some(m.team),
-                Some(m.machine),
-                json!({"teammate": m.id, "ask": ask, "cancelled": true}),
-            )
-            .await?;
+        audit::record(
+            &tx,
+            Event {
+                actor: who,
+                action: Action::AskTeammate.name(),
+                outcome: Outcome::Ok,
+                team: Some(m.team),
+                machine: Some(m.machine),
+                host: None,
+                detail: json!({"teammate": m.id, "ask": ask, "cancelled": true}),
+            },
+        )
+        .await?;
+        tx.commit().await?;
         ask_json(&*client, ask).await
     }
 
@@ -919,17 +927,13 @@ impl Threads {
                     "agent",
                 )
                 .await?;
+                audit::record(&tx, Event {
+                    actor: &starter, action: Action::AskTeammate.name(), outcome: crate::audit::Outcome::Ok,
+                    team: Some(m.team), machine: Some(m.machine), host: None,
+                    detail: json!({"teammate": m.id, "ask": id, "via": "agent", "thread": thread.id}),
+                }).await?;
                 tx.commit().await?;
                 drop(client);
-                access
-                    .record(
-                        &starter,
-                        Action::AskTeammate,
-                        m.team,
-                        m.machine,
-                        json!({"teammate": m.id, "ask": id, "via": "agent", "thread": thread.id}),
-                    )
-                    .await?;
                 access.dispatch_teammate(m.id).await?;
                 let report = self.wait_ask(id, &m.handle, ASK_WAIT, cancelled).await?;
                 Ok(Outcome::ok(format!(

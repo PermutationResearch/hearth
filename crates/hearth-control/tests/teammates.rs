@@ -873,3 +873,87 @@ async fn a_historical_bare_ask_thread_requires_reconciliation_without_replay() {
     );
     assert!(w.chat.requests().is_empty());
 }
+
+async fn reject_teammate_audit(w: &World, action: &str) {
+    let client = w.h.db.connect().await;
+    client.batch_execute(&format!("CREATE FUNCTION reject_teammate_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$; CREATE TRIGGER reject_teammate_audit BEFORE INSERT ON audit_events FOR EACH ROW WHEN (NEW.action = '{action}' AND NEW.outcome = 'ok') EXECUTE FUNCTION reject_teammate_audit()" )).await.unwrap();
+}
+
+async fn busy_teammate_with_queued_ask() -> (World, i64) {
+    let w = world(
+        vec![Reply::tool("d1", "deploy", json!({"env":"prod"}))],
+        Duration::from_secs(30),
+    )
+    .await;
+    reviewer(&w).await;
+    let first = thread_of(&ask(&w, &w.alice, "first").await);
+    w.settled(&first).await;
+    let queued = ask(&w, &w.alice, "second").await;
+    assert_eq!(queued["state"], "queued");
+    (w, queued["id"].as_i64().unwrap())
+}
+
+#[tokio::test]
+async fn failed_ask_audit_leaves_no_queued_ask() {
+    let w = world(vec![], Duration::from_secs(30)).await;
+    reviewer(&w).await;
+    reject_teammate_audit(&w, "teammate.ask").await;
+    let (status, _) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("{REVIEWER}/asks"),
+            Some(json!({"message":"do work"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    let count: i64 =
+        w.h.db
+            .connect()
+            .await
+            .query_one("SELECT count(*) FROM teammate_asks", &[])
+            .await
+            .unwrap()
+            .get(0);
+    assert_eq!(count, 0, "an unaudited ask must not remain queued");
+}
+
+#[tokio::test]
+async fn failed_cancel_ask_audit_leaves_the_ask_queued() {
+    let (w, id) = busy_teammate_with_queued_ask().await;
+    reject_teammate_audit(&w, "teammate.ask").await;
+    assert_eq!(
+        w.call(
+            &w.alice,
+            "POST",
+            &format!("{REVIEWER}/asks/{id}/cancel"),
+            None
+        )
+        .await
+        .0,
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+    let state: String =
+        w.h.db
+            .connect()
+            .await
+            .query_one("SELECT state FROM teammate_asks WHERE id=$1", &[&id])
+            .await
+            .unwrap()
+            .get(0);
+    assert_eq!(state, "queued");
+}
+
+#[tokio::test]
+async fn failed_remove_teammate_audit_leaves_teammate_and_asks_unchanged() {
+    let (w, id) = busy_teammate_with_queued_ask().await;
+    reject_teammate_audit(&w, "teammate.remove").await;
+    assert_eq!(
+        w.call(&w.alice, "DELETE", REVIEWER, None).await.0,
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+    let client = w.h.db.connect().await;
+    let row = client.query_one("SELECT t.removed_at IS NULL, a.state FROM teammate_asks a JOIN teammates t ON t.id=a.teammate_id WHERE a.id=$1", &[&id]).await.unwrap();
+    assert!(row.get::<_, bool>(0), "teammate must stay active");
+    assert_eq!(row.get::<_, String>(1), "queued");
+}
