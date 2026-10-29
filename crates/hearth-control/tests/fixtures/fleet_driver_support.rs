@@ -629,6 +629,7 @@ pub(super) struct Journey {
     pub(super) canonical: PathBuf,
     pub(super) base: String,
     pub(super) checks: PathBuf,
+    pub(super) who: Principal,
 }
 impl Journey {
     pub(super) async fn new(count: usize, fail_verify: bool, hold_models: bool) -> Self {
@@ -778,7 +779,56 @@ impl Journey {
             canonical,
             base,
             checks,
+            who,
         }
+    }
+    /// Drive one admitted attempt to its landing park. Review is required by
+    /// default, so the production driver must stop there and report success.
+    pub(super) async fn park(&self, attempt: &Attempt) {
+        let (signal, cancel) = watch::channel(false);
+        tokio::time::timeout(
+            Duration::from_secs(90),
+            self.runtime
+                .execute_attempt(self.threads.clone(), attempt.clone(), cancel),
+        )
+        .await
+        .expect("production driver reaches the landing park")
+        .expect("parking for review is not a failure");
+        drop(signal);
+        self.assert_parked(attempt).await;
+    }
+    /// A received proposal waits for a person: nothing published, nothing landed.
+    pub(super) async fn assert_parked(&self, attempt: &Attempt) {
+        let c = self.w.h.db.connect().await;
+        let r = c.query_one("SELECT a.state,(SELECT count(*) FROM fleet_integrations g WHERE g.attempt_id=a.id) FROM fleet_attempts a WHERE a.id=$1",&[&attempt.id]).await.unwrap();
+        assert_eq!(
+            r.get::<_, String>(0),
+            "awaiting_review",
+            "a received proposal must wait for a person before it lands"
+        );
+        assert_eq!(
+            r.get::<_, i64>(1),
+            0,
+            "a parked proposal has no integration"
+        );
+    }
+    /// Approve a parked proposal as the person who started the run, then claim
+    /// it as the supervisor does; `execute_attempt` on the result lands it.
+    pub(super) async fn approve(&self, parked: &Attempt) -> Attempt {
+        self.runtime
+            .store
+            .decide_review(&self.who, parked.id, true, Some("fixture review"))
+            .await
+            .unwrap();
+        let claimed = self
+            .runtime
+            .store
+            .claim_reviewed(self.run, 300)
+            .await
+            .unwrap()
+            .expect("an approved park is claimable");
+        assert_eq!(claimed.id, parked.id);
+        claimed
     }
     pub(super) async fn open_tasks(&self) -> i64 {
         self.w.h.db.connect().await.query_one("SELECT count(*) FROM machine_tasks t JOIN fleet_items i ON i.task_id=t.id WHERE i.run_id=$1 AND t.status='open'",&[&self.run]).await.unwrap().get(0)

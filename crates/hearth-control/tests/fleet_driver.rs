@@ -27,7 +27,7 @@ use support::{Journey, git};
 use tokio::sync::watch;
 use uuid::Uuid;
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn two_builtin_workers_overlap_then_publish_verified_results_sequentially() {
+async fn two_builtin_workers_overlap_park_for_review_then_publish_sequentially() {
     let f = Journey::new(2, false, true).await;
     let (signal_a, cancel_a) = watch::channel(false);
     let (signal_b, cancel_b) = watch::channel(false);
@@ -60,6 +60,24 @@ async fn two_builtin_workers_overlap_then_publish_verified_results_sequentially(
         2,
         "actual built-in model work overlapped"
     );
+    for a in &f.attempts {
+        f.assert_parked(a).await;
+    }
+    assert_eq!(f.open_tasks().await, 2, "parked proposals close no task");
+    assert_eq!(git(&f.canonical, &["rev-parse", "HEAD"]), f.base);
+    for a in &f.attempts {
+        let approved = f.approve(a).await;
+        let (signal, cancel) = watch::channel(false);
+        tokio::time::timeout(
+            Duration::from_secs(90),
+            f.runtime
+                .execute_attempt(f.threads.clone(), approved, cancel),
+        )
+        .await
+        .expect("an approved park lands")
+        .unwrap();
+        drop(signal);
+    }
     assert_eq!(f.open_tasks().await, 0);
     assert_eq!(
         std::fs::read_to_string(f.canonical.join("first.txt")).unwrap(),
@@ -166,11 +184,13 @@ async fn two_builtin_workers_overlap_then_publish_verified_results_sequentially(
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn failed_combined_verification_retains_receipt_and_never_closes_or_publishes() {
     let f = Journey::new(1, true, false).await;
+    f.park(&f.attempts[0]).await;
+    let approved = f.approve(&f.attempts[0]).await;
     let (signal, cancel) = watch::channel(false);
     let error = tokio::time::timeout(
         Duration::from_secs(90),
         f.runtime
-            .execute_attempt(f.threads.clone(), f.attempts[0].clone(), cancel),
+            .execute_attempt(f.threads.clone(), approved, cancel),
     )
     .await
     .unwrap()

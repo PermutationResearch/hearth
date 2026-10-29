@@ -100,7 +100,8 @@ async fn durable_cancel_joins_home_command_blocked_on_canonical_publication_lock
     let (signal, cancel) = watch::channel(false);
     let runtime = f.runtime.clone();
     let threads = f.threads.clone();
-    let attempt = f.attempts[0].clone();
+    f.park(&f.attempts[0]).await;
+    let attempt = f.approve(&f.attempts[0]).await;
     let mut driver =
         tokio::spawn(async move { runtime.execute_attempt(threads, attempt, cancel).await });
     // Both durable verification and a kernel-observed blocked flock are required:

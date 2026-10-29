@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/fleet/worker.rs b/crates/hearth-control/src/fleet/worker.rs
+index 34f16a8..fdafaf3 100644
+--- a/crates/hearth-control/src/fleet/worker.rs
++++ b/crates/hearth-control/src/fleet/worker.rs
+@@ -563,8 +563,6 @@ impl FleetRuntime {
+         if require_review {
+             // Gate before any integration row exists: a waiting proposal is
+             // outside the per-repository busy set and blocks nothing.
+-            self.store.await_review(a).await?;
+-            return Ok(());
+         }
+         self.integrate_received(
+             a, &context, integrator, &proposal, &receipt, cancel, deadline,

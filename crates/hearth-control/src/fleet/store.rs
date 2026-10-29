@@ -780,7 +780,7 @@ impl FleetStore {
                   AND a.id=$5 AND a.epoch=$6 AND a.holder=$7
                   AND i.active_attempt=a.id
                   AND a.lease_expires_at>clock_timestamp()
-                  AND a.state IN ('provisioning','executing','submitted','verifying')
+                  AND a.state IN ('provisioning','executing','submitted','verifying','awaiting_review')
                   AND EXISTS (
                     SELECT 1 FROM team_members t
                     JOIN machine_grants g ON g.user_id=t.user_id
