@@ -120,7 +120,7 @@ describe("machine checkpoints", () => {
     const dialog = await screen.findByRole("dialog", { name: "Restore dev" });
     const effects = await within(dialog).findByRole("list", { name: "Not undone by this restore" });
     expect(within(effects).getByText("git push origin main")).toBeTruthy();
-    expect(within(dialog).getByText(/1 file change after it the restore undoes/)).toBeTruthy();
+    expect(within(dialog).getByText("The restore undoes 1 file change made after it.")).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Restore" }));
     await waitFor(() => expect(requests.some((r) => r.method === "POST" && r.url === `${base}/restore`)).toBe(true));
     expect(requests.find((r) => r.url === `${base}/restore`)?.body).toEqual({ checkpoint: "c-first" });

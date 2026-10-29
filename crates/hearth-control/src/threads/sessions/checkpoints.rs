@@ -815,13 +815,19 @@ mod tests {
             &host(vec![kept_disk("aa", &[&before_snapshot, &live_snapshot])]),
             &journal,
         );
-        assert!(plan.drop.is_empty(), "{plan:?}");
+        assert!(
+            plan.drop.is_empty(),
+            "a live checkpoint on it keeps it: {plan:?}"
+        );
         // An unpublished one keeps it too, however old.
         let mut orphan = host(vec![]);
         let young_snapshot = snapshot(young, "y", 5, NOW - 10 * UNPUBLISHED_GRACE_SECS);
         orphan.checkpoints.push(young_snapshot.clone());
         orphan.kept = vec![kept_disk("aa", &[&newer_snapshot, &young_snapshot])];
         let plan = plan_retention(1, &orphan, &journal);
-        assert!(plan.drop.is_empty(), "{plan:?}");
+        assert!(
+            plan.drop.is_empty(),
+            "an unpublished checkpoint on it keeps it: {plan:?}"
+        );
     }
 }

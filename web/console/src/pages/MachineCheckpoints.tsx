@@ -166,7 +166,7 @@ function Effects({ preview, name }: { preview: RestorePreview; name: string }) {
           <ul className="restore-effects" aria-label="Not undone by this restore">
             {preview.outside_effects.map((e) => (
               <li key={`${e.thread}/${e.call_id}`}>
-                <span className="mono">{e.tool}</span> <span className="mono">{e.summary}</span>{" "}
+                <span className="dim small">{e.tool}</span> <span className="mono">{e.summary}</span>{" "}
                 <span className="dim small">
                   {ago(e.at)}
                   {e.state ? `, ${e.state}` : ""}
@@ -177,7 +177,7 @@ function Effects({ preview, name }: { preview: RestorePreview; name: string }) {
         </>
       )}
       {preview.undone_calls > 0 && (
-        <p className="dim">{count(preview.undone_calls, "file change")} after it the restore undoes.</p>
+        <p className="dim">The restore undoes {count(preview.undone_calls, "file change")} made after it.</p>
       )}
     </>
   );
