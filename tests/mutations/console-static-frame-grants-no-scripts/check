@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Guard: a static page's frame grants only popups: no scripts, no same-origin, no self-navigation
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first).
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh npm test -- --run tests/render-frame.test.tsx -t "shows the snapshot of the reader's scheme, may only open links in a new tab, and takes its drawn height" 2>&1)
+status=$?
+# Vitest colours its output even into a pipe; match the plain text.
+out=$(printf '%s\n' "$out" | perl -pe 's/\e\[[0-9;]*m//g')
+printf '%s\n' "$out"
+grep -Eq 'Tests +[0-9]*[1-9][0-9]* (passed|failed)' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

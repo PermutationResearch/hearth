@@ -1,0 +1,4297 @@
+
+ RUN  v5.0.5 /private/tmp/claude-501/-Users-cno-hyper-stigmergic-morphogenesisII/2d3ea2b3-9b94-43f3-9ae9-c6757a2ac8c9/scratchpad/wt/web/console
+
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ❯ tests/embedded-wallet.test.tsx (17 tests | 16 failed) 28762ms
+   × loads the wallet only on source selection and requires separate login and creation actions 5018ms
+   × offers wallet sign-in before wallet accounts have initialized 10064ms
+   × preserves the chat and lets the user retry an embedded SDK initialization failure 1115ms
+   × links the explicitly selected embedded account and network through Hearth ownership proof 1073ms
+   × does not sign a late ownership challenge after the wallet source changes 1037ms
+   × uncovers an ownership prompt if Payments was opened while the challenge was pending 1039ms
+   × clears the active provider on wallet sign-out without invoking a signature 1032ms
+   × keeps x402 payment accounting tied to the original provider selection 1032ms
+   × keeps mpp payment accounting tied to the original provider selection 1028ms
+   × allows explicit embedded creation while external connectors remain unready 1023ms
+   × waits for a linked embedded account's connected provider rather than external connectors 1020ms
+   × does not offer creation before the authenticated user has resolved 1022ms
+   × does not sign a late ownership challenge after its embedded metadata disappears 1024ms
+   × applies a network change explicitly and keeps cancelled settings on the active network 1024ms
+   × can apply the account that arrives while wallet settings are open 1021ms
+   × restores the active account and network when a new thread wallet view mounts 28ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 16 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > loads the wallet only on source selection and requires separate login and creation actions
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/embedded-wallet.test.tsx:125:1
+    123| });
+    124|
+    125| it("loads the wallet only on source selection and requires separate lo…
+       | ^
+    126|   shell(<><Draft /><WalletConnect person="alice" /></>);
+    127|   await userEvent.type(screen.getByLabelText("Draft"), "keep this draf…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/16]⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > offers wallet sign-in before wallet accounts have initialized
+AssertionError: expected +0 to be 1 // Object.is equality
+
+Ignored nodes: comments, script, style
+<html>
+  <head />
+  <body>
+    <div>
+      <div
+        class="wallet-overview"
+      >
+        <div
+          class="wallet-overview-top"
+        >
+          <div
+            class="wallet-identity"
+          >
+            <span
+              aria-hidden="true"
+              class="wallet-mark"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-wallet"
+                fill="none"
+                height="20"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="20"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+                />
+                <path
+                  d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+                />
+              </svg>
+            </span>
+            <div>
+              <span
+                class="wallet-eyebrow"
+              >
+                Hearth wallet
+              </span>
+              <span
+                class="wallet-identity-note"
+              >
+                Create or restore your account
+              </span>
+            </div>
+          </div>
+          <button
+            aria-label="Manage wallet"
+            class="wallet-manage"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-settings-2"
+              fill="none"
+              height="14"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="14"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M14 17H5"
+              />
+              <path
+                d="M19 7h-9"
+              />
+              <circle
+                cx="17"
+                cy="17"
+                r="3"
+              />
+              <circle
+                cx="7"
+                cy="7"
+                r="3"
+              />
+            </svg>
+            Manage
+          </button>
+        </div>
+        <div
+          class="wallet-welcome"
+        >
+          <h3>
+            Sign in to your wallet
+          </h3>
+          <p>
+            Sign in to create or restore your wallet.
+          </p>
+        </div>
+        <p
+          class="wallet-loading"
+          role="status"
+        >
+          Preparing wallet…
+        </p>
+        <p
+          class="wallet-error"
+          role="alert"
+        >
+          Could not load the embedded wallet. Try again or use a browser wallet.
+        </p>
+        <button
+          class="wallet-text-action"
+          type="button"
+        >
+          Retry embedded wallet
+        </button>
+        <footer
+          class="wallet-overview-footer"
+        >
+          <span>
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-shield-check"
+              fill="none"
+              height="13"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="13"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+              />
+              <path
+                d="m9 12 2 2 4-4"
+              />
+            </svg>
+            Approval for every payment
+          </span>
+        </footer>
+      </div>
+    </div>
+  </body>
+</html>
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ waitFor.timeout tests/embedded-wallet.test.tsx:152:50
+    150|   await manage();
+    151|   await userEvent.selectOptions(await screen.findByLabelText("Wallet s…
+    152|   await waitFor(() => expect(sdk.configs.length).toBe(1), { timeout: 1…
+       |                                                  ^
+    153|   expect(screen.queryByRole("button", { name: "Sign in to wallet" })).…
+    154|   await userEvent.click(screen.getByRole("button", { name: "Sign in to…
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/16]⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > preserves the chat and lets the user retry an embedded SDK initialization failure
+TestingLibraryElementError: Unable to find an element with the text: The embedded wallet could not start. Retry it or use a browser wallet.. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <input
+      aria-label="Draft"
+      value="keep the chat"
+    />
+    <div
+      class="wallet-overview"
+    >
+      <div
+        class="wallet-overview-top"
+      >
+        <div
+          class="wallet-identity"
+        >
+          <span
+            aria-hidden="true"
+            class="wallet-mark"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-wallet"
+              fill="none"
+              height="20"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+              />
+              <path
+                d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+              />
+            </svg>
+          </span>
+          <div>
+            <span
+              class="wallet-eyebrow"
+            >
+              Hearth wallet
+            </span>
+            <span
+              class="wallet-identity-note"
+            >
+              Create or restore your account
+            </span>
+          </div>
+        </div>
+        <button
+          aria-label="Manage wallet"
+          class="wallet-manage"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-settings-2"
+            fill="none"
+            height="14"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="14"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M14 17H5"
+            />
+            <path
+              d="M19 7h-9"
+            />
+            <circle
+              cx="17"
+              cy="17"
+              r="3"
+            />
+            <circle
+              cx="7"
+              cy="7"
+              r="3"
+            />
+          </svg>
+          Manage
+        </button>
+      </div>
+      <div
+        class="wallet-welcome"
+      >
+        <h3>
+          Sign in to your wallet
+        </h3>
+        <p>
+          Sign in to create or restore your wallet.
+        </p>
+      </div>
+      <p
+        class="wallet-loading"
+        role="status"
+      >
+        Preparing wallet…
+      </p>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <button
+        class="wallet-text-action"
+        type="button"
+      >
+        Retry embedded wallet
+      </button>
+      <footer
+        class="wallet-overview-footer"
+      >
+        <span>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-shield-check"
+            fill="none"
+            height="13"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="13"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+            />
+            <path
+              d="m9 12 2 2 4-4"
+            />
+          </svg>
+          Approval for every payment
+        </span>
+      </footer>
+    </div>
+  </div>
+</body>
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <input
+      aria-label="Draft"
+      value="keep the chat"
+    />
+    <div
+      class="wallet-overview"
+    >
+      <div
+        class="wallet-overview-top"
+      >
+        <div
+          class="wallet-identity"
+        >
+          <span
+            aria-hidden="true"
+            class="wallet-mark"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-wallet"
+              fill="none"
+              height="20"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+              />
+              <path
+                d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+              />
+            </svg>
+          </span>
+          <div>
+            <span
+              class="wallet-eyebrow"
+            >
+              Hearth wallet
+            </span>
+            <span
+              class="wallet-identity-note"
+            >
+              Create or restore your account
+            </span>
+          </div>
+        </div>
+        <button
+          aria-label="Manage wallet"
+          class="wallet-manage"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-settings-2"
+            fill="none"
+            height="14"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="14"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M14 17H5"
+            />
+            <path
+              d="M19 7h-9"
+            />
+            <circle
+              cx="17"
+              cy="17"
+              r="3"
+            />
+            <circle
+              cx="7"
+              cy="7"
+              r="3"
+            />
+          </svg>
+          Manage
+        </button>
+      </div>
+      <div
+        class="wallet-welcome"
+      >
+        <h3>
+          Sign in to your wallet
+        </h3>
+        <p>
+          Sign in to create or restore your wallet.
+        </p>
+      </div>
+      <p
+        class="wallet-loading"
+        role="status"
+      >
+        Preparing wallet…
+      </p>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <button
+        class="wallet-text-action"
+        type="button"
+      >
+        Retry embedded wallet
+      </button>
+      <footer
+        class="wallet-overview-footer"
+      >
+        <span>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-shield-check"
+            fill="none"
+            height="13"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="13"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+            />
+            <path
+              d="m9 12 2 2 4-4"
+            />
+          </svg>
+          Approval for every payment
+        </span>
+      </footer>
+    </div>
+  </div>
+</body>
+ ❯ waitForWrapper ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/embedded-wallet.test.tsx:167:18
+    165|     await userEvent.type(screen.getByLabelText("Draft"), "keep the cha…
+    166|     await enable();
+    167|     await screen.findByText("The embedded wallet could not start. Retr…
+       |                  ^
+    168|     expect(screen.getByLabelText<HTMLInputElement>("Draft").value).toB…
+    169|     sdk.failInit = false;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/16]⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > links the explicitly selected embedded account and network through Hearth ownership proof
+TestingLibraryElementError: Unable to find a label with the text of: Wallet network
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="wallet-settings"
+    >
+      <button
+        class="wallet-back"
+        type="button"
+      >
+        <svg
+          aria-hidden="true"
+          class="lucide lucide-arrow-left"
+          fill="none"
+          height="15"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          viewBox="0 0 24 24"
+          width="15"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="m12 19-7-7 7-7"
+          />
+          <path
+            d="M19 12H5"
+          />
+        </svg>
+        Back to wallet
+      </button>
+      <div
+        class="wallet-settings-heading"
+      >
+        <h3>
+          Wallet settings
+        </h3>
+        <p>
+          Choose how you connect to Hearth.
+        </p>
+      </div>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <label
+        class="wallet-setting"
+      >
+        Wallet source
+        <select
+          aria-label="Wallet source"
+        >
+          <option
+            value="injected"
+          >
+            Browser wallet
+          </option>
+          <option
+            value="embedded"
+          >
+            Embedded wallet
+          </option>
+        </select>
+      </label>
+    </div>
+  </div>
+</body>
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="wallet-settings"
+    >
+      <button
+        class="wallet-back"
+        type="button"
+      >
+        <svg
+          aria-hidden="true"
+          class="lucide lucide-arrow-left"
+          fill="none"
+          height="15"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          viewBox="0 0 24 24"
+          width="15"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="m12 19-7-7 7-7"
+          />
+          <path
+            d="M19 12H5"
+          />
+        </svg>
+        Back to wallet
+      </button>
+      <div
+        class="wallet-settings-heading"
+      >
+        <h3>
+          Wallet settings
+        </h3>
+        <p>
+          Choose how you connect to Hearth.
+        </p>
+      </div>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <label
+        class="wallet-setting"
+      >
+        Wallet source
+        <select
+          aria-label="Wallet source"
+        >
+          <option
+            value="injected"
+          >
+            Browser wallet
+          </option>
+          <option
+            value="embedded"
+          >
+            Embedded wallet
+          </option>
+        </select>
+      </label>
+    </div>
+  </div>
+</body>
+ ❯ waitForWrapper ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/embedded-wallet.test.tsx:181:46
+    179|   await enable();
+    180|   await manage();
+    181|   await userEvent.selectOptions(await screen.findByLabelText("Wallet n…
+       |                                              ^
+    182|   await userEvent.click(screen.getByRole("button", { name: "Apply chan…
+    183|   await screen.findByText("Ready to verify");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/16]⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > does not sign a late ownership challenge after the wallet source changes
+TestingLibraryElementError: Unable to find role="button" and name "Use this wallet"
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="wallet-overview"
+    >
+      <div
+        class="wallet-overview-top"
+      >
+        <div
+          class="wallet-identity"
+        >
+          <span
+            aria-hidden="true"
+            class="wallet-mark"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-wallet"
+              fill="none"
+              height="20"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+              />
+              <path
+                d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+              />
+            </svg>
+          </span>
+          <div>
+            <span
+              class="wallet-eyebrow"
+            >
+              Hearth wallet
+            </span>
+            <span
+              class="wallet-identity-note"
+            >
+              Create or restore your account
+            </span>
+          </div>
+        </div>
+        <button
+          aria-label="Manage wallet"
+          class="wallet-manage"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-settings-2"
+            fill="none"
+            height="14"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="14"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M14 17H5"
+            />
+            <path
+              d="M19 7h-9"
+            />
+            <circle
+              cx="17"
+              cy="17"
+              r="3"
+            />
+            <circle
+              cx="7"
+              cy="7"
+              r="3"
+            />
+          </svg>
+          Manage
+        </button>
+      </div>
+      <div
+        class="wallet-welcome"
+      >
+        <h3>
+          Sign in to your wallet
+        </h3>
+        <p>
+          Sign in to create or restore your wallet.
+        </p>
+      </div>
+      <p
+        class="wallet-loading"
+        role="status"
+      >
+        Preparing wallet…
+      </p>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <button
+        class="wallet-text-action"
+        type="button"
+      >
+        Retry embedded wallet
+      </button>
+      <footer
+        class="wallet-overview-footer"
+      >
+        <span>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-shield-check"
+            fill="none"
+            height="13"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="13"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+            />
+            <path
+              d="m9 12 2 2 4-4"
+            />
+          </svg>
+          Approval for every payment
+        </span>
+      </footer>
+    </div>
+  </div>
+</body>
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="wallet-overview"
+    >
+      <div
+        class="wallet-overview-top"
+      >
+        <div
+          class="wallet-identity"
+        >
+          <span
+            aria-hidden="true"
+            class="wallet-mark"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-wallet"
+              fill="none"
+              height="20"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+              />
+              <path
+                d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+              />
+            </svg>
+          </span>
+          <div>
+            <span
+              class="wallet-eyebrow"
+            >
+              Hearth wallet
+            </span>
+            <span
+              class="wallet-identity-note"
+            >
+              Create or restore your account
+            </span>
+          </div>
+        </div>
+        <button
+          aria-label="Manage wallet"
+          class="wallet-manage"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-settings-2"
+            fill="none"
+            height="14"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="14"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M14 17H5"
+            />
+            <path
+              d="M19 7h-9"
+            />
+            <circle
+              cx="17"
+              cy="17"
+              r="3"
+            />
+            <circle
+              cx="7"
+              cy="7"
+              r="3"
+            />
+          </svg>
+          Manage
+        </button>
+      </div>
+      <div
+        class="wallet-welcome"
+      >
+        <h3>
+          Sign in to your wallet
+        </h3>
+        <p>
+          Sign in to create or restore your wallet.
+        </p>
+      </div>
+      <p
+        class="wallet-loading"
+        role="status"
+      >
+        Preparing wallet…
+      </p>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <button
+        class="wallet-text-action"
+        type="button"
+      >
+        Retry embedded wallet
+      </button>
+      <footer
+        class="wallet-overview-footer"
+      >
+        <span>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-shield-check"
+            fill="none"
+            height="13"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="13"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+            />
+            <path
+              d="m9 12 2 2 4-4"
+            />
+          </svg>
+          Approval for every payment
+        </span>
+      </footer>
+    </div>
+  </div>
+</body>
+ ❯ waitForWrapper ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ selectEmbedded tests/embedded-wallet.test.tsx:66:38
+     64| async function selectEmbedded() {
+     65|   await enable();
+     66|   await userEvent.click(await screen.findByRole("button", { name: "Use…
+       |                                      ^
+     67|   await screen.findByText(/^(Ready to verify|Verified in Hearth)$/);
+     68| }
+ ❯ tests/embedded-wallet.test.tsx:195:44
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/16]⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > uncovers an ownership prompt if Payments was opened while the challenge was pending
+TestingLibraryElementError: Unable to find role="button" and name "Use this wallet"
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="purchase-controls"
+    >
+      <div
+        class="wallet-overview"
+      >
+        <div
+          class="wallet-overview-top"
+        >
+          <div
+            class="wallet-identity"
+          >
+            <span
+              aria-hidden="true"
+              class="wallet-mark"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-wallet"
+                fill="none"
+                height="20"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="20"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+                />
+                <path
+                  d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+                />
+              </svg>
+            </span>
+            <div>
+              <span
+                class="wallet-eyebrow"
+              >
+                Hearth wallet
+              </span>
+              <span
+                class="wallet-identity-note"
+              >
+                Create or restore your account
+              </span>
+            </div>
+          </div>
+          <button
+            aria-label="Manage wallet"
+            class="wallet-manage"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-settings-2"
+              fill="none"
+              height="14"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="14"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M14 17H5"
+              />
+              <path
+                d="M19 7h-9"
+              />
+              <circle
+                cx="17"
+                cy="17"
+                r="3"
+              />
+              <circle
+                cx="7"
+                cy="7"
+                r="3"
+              />
+            </svg>
+            Manage
+          </button>
+        </div>
+        <div
+          class="wallet-welcome"
+        >
+          <h3>
+            Sign in to your wallet
+          </h3>
+          <p>
+            Sign in to create or restore your wallet.
+          </p>
+        </div>
+        <p
+          class="wallet-loading"
+          role="status"
+        >
+          Preparing wallet…
+        </p>
+        <p
+          class="wallet-error"
+          role="alert"
+        >
+          Could not load the embedded wallet. Try again or use a browser wallet.
+        </p>
+        <button
+          class="wallet-text-action"
+          type="button"
+        >
+          Retry embedded wallet
+        </button>
+        <footer
+          class="wallet-overview-footer"
+        >
+          <span>
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-shield-check"
+              fill="none"
+              height="13"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="13"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+              />
+              <path
+                d="m9 12 2 2 4-4"
+              />
+            </svg>
+            Approval for every payment
+          </span>
+          <button
+            aria-label="Payments"
+            class="wallet-activity"
+            type="button"
+          >
+            View activity 
+            <span
+              aria-hidden="true"
+            >
+              ↗
+            </span>
+          </button>
+        </footer>
+      </div>
+      <dialog
+        aria-labelledby="_r_0_"
+        class="wide"
+      />
+    </div>
+  </div>
+</body>
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="purchase-controls"
+    >
+      <div
+        class="wallet-overview"
+      >
+        <div
+          class="wallet-overview-top"
+        >
+          <div
+            class="wallet-identity"
+          >
+            <span
+              aria-hidden="true"
+              class="wallet-mark"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-wallet"
+                fill="none"
+                height="20"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="20"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+                />
+                <path
+                  d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+                />
+              </svg>
+            </span>
+            <div>
+              <span
+                class="wallet-eyebrow"
+              >
+                Hearth wallet
+              </span>
+              <span
+                class="wallet-identity-note"
+              >
+                Create or restore your account
+              </span>
+            </div>
+          </div>
+          <button
+            aria-label="Manage wallet"
+            class="wallet-manage"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-settings-2"
+              fill="none"
+              height="14"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="14"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M14 17H5"
+              />
+              <path
+                d="M19 7h-9"
+              />
+              <circle
+                cx="17"
+                cy="17"
+                r="3"
+              />
+              <circle
+                cx="7"
+                cy="7"
+                r="3"
+              />
+            </svg>
+            Manage
+          </button>
+        </div>
+        <div
+          class="wallet-welcome"
+        >
+          <h3>
+            Sign in to your wallet
+          </h3>
+          <p>
+            Sign in to create or restore your wallet.
+          </p>
+        </div>
+        <p
+          class="wallet-loading"
+          role="status"
+        >
+          Preparing wallet…
+        </p>
+        <p
+          class="wallet-error"
+          role="alert"
+        >
+          Could not load the embedded wallet. Try again or use a browser wallet.
+        </p>
+        <button
+          class="wallet-text-action"
+          type="button"
+        >
+          Retry embedded wallet
+        </button>
+        <footer
+          class="wallet-overview-footer"
+        >
+          <span>
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-shield-check"
+              fill="none"
+              height="13"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="13"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+              />
+              <path
+                d="m9 12 2 2 4-4"
+              />
+            </svg>
+            Approval for every payment
+          </span>
+          <button
+            aria-label="Payments"
+            class="wallet-activity"
+            type="button"
+          >
+            View activity 
+            <span
+              aria-hidden="true"
+            >
+              ↗
+            </span>
+          </button>
+        </footer>
+      </div>
+      <dialog
+        aria-labelledby="_r_0_"
+        class="wide"
+      />
+    </div>
+  </div>
+</body>
+ ❯ waitForWrapper ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ selectEmbedded tests/embedded-wallet.test.tsx:66:38
+     64| async function selectEmbedded() {
+     65|   await enable();
+     66|   await userEvent.click(await screen.findByRole("button", { name: "Use…
+       |                                      ^
+     67|   await screen.findByText(/^(Ready to verify|Verified in Hearth)$/);
+     68| }
+ ❯ tests/embedded-wallet.test.tsx:212:59
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/16]⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > clears the active provider on wallet sign-out without invoking a signature
+TestingLibraryElementError: Unable to find role="button" and name "Use this wallet"
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="wallet-overview"
+    >
+      <div
+        class="wallet-overview-top"
+      >
+        <div
+          class="wallet-identity"
+        >
+          <span
+            aria-hidden="true"
+            class="wallet-mark"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-wallet"
+              fill="none"
+              height="20"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+              />
+              <path
+                d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+              />
+            </svg>
+          </span>
+          <div>
+            <span
+              class="wallet-eyebrow"
+            >
+              Hearth wallet
+            </span>
+            <span
+              class="wallet-identity-note"
+            >
+              Create or restore your account
+            </span>
+          </div>
+        </div>
+        <button
+          aria-label="Manage wallet"
+          class="wallet-manage"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-settings-2"
+            fill="none"
+            height="14"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="14"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M14 17H5"
+            />
+            <path
+              d="M19 7h-9"
+            />
+            <circle
+              cx="17"
+              cy="17"
+              r="3"
+            />
+            <circle
+              cx="7"
+              cy="7"
+              r="3"
+            />
+          </svg>
+          Manage
+        </button>
+      </div>
+      <div
+        class="wallet-welcome"
+      >
+        <h3>
+          Sign in to your wallet
+        </h3>
+        <p>
+          Sign in to create or restore your wallet.
+        </p>
+      </div>
+      <p
+        class="wallet-loading"
+        role="status"
+      >
+        Preparing wallet…
+      </p>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <button
+        class="wallet-text-action"
+        type="button"
+      >
+        Retry embedded wallet
+      </button>
+      <footer
+        class="wallet-overview-footer"
+      >
+        <span>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-shield-check"
+            fill="none"
+            height="13"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="13"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+            />
+            <path
+              d="m9 12 2 2 4-4"
+            />
+          </svg>
+          Approval for every payment
+        </span>
+      </footer>
+    </div>
+  </div>
+</body>
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="wallet-overview"
+    >
+      <div
+        class="wallet-overview-top"
+      >
+        <div
+          class="wallet-identity"
+        >
+          <span
+            aria-hidden="true"
+            class="wallet-mark"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-wallet"
+              fill="none"
+              height="20"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+              />
+              <path
+                d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+              />
+            </svg>
+          </span>
+          <div>
+            <span
+              class="wallet-eyebrow"
+            >
+              Hearth wallet
+            </span>
+            <span
+              class="wallet-identity-note"
+            >
+              Create or restore your account
+            </span>
+          </div>
+        </div>
+        <button
+          aria-label="Manage wallet"
+          class="wallet-manage"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-settings-2"
+            fill="none"
+            height="14"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="14"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M14 17H5"
+            />
+            <path
+              d="M19 7h-9"
+            />
+            <circle
+              cx="17"
+              cy="17"
+              r="3"
+            />
+            <circle
+              cx="7"
+              cy="7"
+              r="3"
+            />
+          </svg>
+          Manage
+        </button>
+      </div>
+      <div
+        class="wallet-welcome"
+      >
+        <h3>
+          Sign in to your wallet
+        </h3>
+        <p>
+          Sign in to create or restore your wallet.
+        </p>
+      </div>
+      <p
+        class="wallet-loading"
+        role="status"
+      >
+        Preparing wallet…
+      </p>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <button
+        class="wallet-text-action"
+        type="button"
+      >
+        Retry embedded wallet
+      </button>
+      <footer
+        class="wallet-overview-footer"
+      >
+        <span>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-shield-check"
+            fill="none"
+            height="13"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="13"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+            />
+            <path
+              d="m9 12 2 2 4-4"
+            />
+          </svg>
+          Approval for every payment
+        </span>
+      </footer>
+    </div>
+  </div>
+</body>
+ ❯ waitForWrapper ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ selectEmbedded tests/embedded-wallet.test.tsx:66:38
+     64| async function selectEmbedded() {
+     65|   await enable();
+     66|   await userEvent.click(await screen.findByRole("button", { name: "Use…
+       |                                      ^
+     67|   await screen.findByText(/^(Ready to verify|Verified in Hearth)$/);
+     68| }
+ ❯ tests/embedded-wallet.test.tsx:227:44
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/16]⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > keeps x402 payment accounting tied to the original provider selection
+TestingLibraryElementError: Unable to find role="button" and name "Use this wallet"
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="purchase-controls"
+    >
+      <div
+        class="wallet-overview"
+      >
+        <div
+          class="wallet-overview-top"
+        >
+          <div
+            class="wallet-identity"
+          >
+            <span
+              aria-hidden="true"
+              class="wallet-mark"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-wallet"
+                fill="none"
+                height="20"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="20"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+                />
+                <path
+                  d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+                />
+              </svg>
+            </span>
+            <div>
+              <span
+                class="wallet-eyebrow"
+              >
+                Hearth wallet
+              </span>
+              <span
+                class="wallet-identity-note"
+              >
+                Create or restore your account
+              </span>
+            </div>
+          </div>
+          <button
+            aria-label="Manage wallet"
+            class="wallet-manage"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-settings-2"
+              fill="none"
+              height="14"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="14"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M14 17H5"
+              />
+              <path
+                d="M19 7h-9"
+              />
+              <circle
+                cx="17"
+                cy="17"
+                r="3"
+              />
+              <circle
+                cx="7"
+                cy="7"
+                r="3"
+              />
+            </svg>
+            Manage
+          </button>
+        </div>
+        <div
+          class="wallet-welcome"
+        >
+          <h3>
+            Sign in to your wallet
+          </h3>
+          <p>
+            Sign in to create or restore your wallet.
+          </p>
+        </div>
+        <p
+          class="wallet-loading"
+          role="status"
+        >
+          Preparing wallet…
+        </p>
+        <p
+          class="wallet-error"
+          role="alert"
+        >
+          Could not load the embedded wallet. Try again or use a browser wallet.
+        </p>
+        <button
+          class="wallet-text-action"
+          type="button"
+        >
+          Retry embedded wallet
+        </button>
+        <footer
+          class="wallet-overview-footer"
+        >
+          <span>
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-shield-check"
+              fill="none"
+              height="13"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="13"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+              />
+              <path
+                d="m9 12 2 2 4-4"
+              />
+            </svg>
+            Approval for every payment
+          </span>
+          <button
+            aria-label="Payments"
+            class="wallet-activity"
+            type="button"
+          >
+            View activity 
+            <span
+              aria-hidden="true"
+            >
+              ↗
+            </span>
+          </button>
+        </footer>
+      </div>
+      <dialog
+        aria-labelledby="_r_1_"
+        class="wide"
+      />
+    </div>
+  </div>
+</body>
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="purchase-controls"
+    >
+      <div
+        class="wallet-overview"
+      >
+        <div
+          class="wallet-overview-top"
+        >
+          <div
+            class="wallet-identity"
+          >
+            <span
+              aria-hidden="true"
+              class="wallet-mark"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-wallet"
+                fill="none"
+                height="20"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="20"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+                />
+                <path
+                  d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+                />
+              </svg>
+            </span>
+            <div>
+              <span
+                class="wallet-eyebrow"
+              >
+                Hearth wallet
+              </span>
+              <span
+                class="wallet-identity-note"
+              >
+                Create or restore your account
+              </span>
+            </div>
+          </div>
+          <button
+            aria-label="Manage wallet"
+            class="wallet-manage"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-settings-2"
+              fill="none"
+              height="14"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="14"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M14 17H5"
+              />
+              <path
+                d="M19 7h-9"
+              />
+              <circle
+                cx="17"
+                cy="17"
+                r="3"
+              />
+              <circle
+                cx="7"
+                cy="7"
+                r="3"
+              />
+            </svg>
+            Manage
+          </button>
+        </div>
+        <div
+          class="wallet-welcome"
+        >
+          <h3>
+            Sign in to your wallet
+          </h3>
+          <p>
+            Sign in to create or restore your wallet.
+          </p>
+        </div>
+        <p
+          class="wallet-loading"
+          role="status"
+        >
+          Preparing wallet…
+        </p>
+        <p
+          class="wallet-error"
+          role="alert"
+        >
+          Could not load the embedded wallet. Try again or use a browser wallet.
+        </p>
+        <button
+          class="wallet-text-action"
+          type="button"
+        >
+          Retry embedded wallet
+        </button>
+        <footer
+          class="wallet-overview-footer"
+        >
+          <span>
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-shield-check"
+              fill="none"
+              height="13"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="13"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+              />
+              <path
+                d="m9 12 2 2 4-4"
+              />
+            </svg>
+            Approval for every payment
+          </span>
+          <button
+            aria-label="Payments"
+            class="wallet-activity"
+            type="button"
+          >
+            View activity 
+            <span
+              aria-hidden="true"
+            >
+              ↗
+            </span>
+          </button>
+        </footer>
+      </div>
+      <dialog
+        aria-labelledby="_r_1_"
+        class="wide"
+      />
+    </div>
+  </div>
+</body>
+ ❯ waitForWrapper ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ selectEmbedded tests/embedded-wallet.test.tsx:66:38
+     64| async function selectEmbedded() {
+     65|   await enable();
+     66|   await userEvent.click(await screen.findByRole("button", { name: "Use…
+       |                                      ^
+     67|   await screen.findByText(/^(Ready to verify|Verified in Hearth)$/);
+     68| }
+ ❯ tests/embedded-wallet.test.tsx:238:59
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/16]⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > keeps mpp payment accounting tied to the original provider selection
+TestingLibraryElementError: Unable to find role="button" and name "Use this wallet"
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="purchase-controls"
+    >
+      <div
+        class="wallet-overview"
+      >
+        <div
+          class="wallet-overview-top"
+        >
+          <div
+            class="wallet-identity"
+          >
+            <span
+              aria-hidden="true"
+              class="wallet-mark"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-wallet"
+                fill="none"
+                height="20"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="20"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+                />
+                <path
+                  d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+                />
+              </svg>
+            </span>
+            <div>
+              <span
+                class="wallet-eyebrow"
+              >
+                Hearth wallet
+              </span>
+              <span
+                class="wallet-identity-note"
+              >
+                Create or restore your account
+              </span>
+            </div>
+          </div>
+          <button
+            aria-label="Manage wallet"
+            class="wallet-manage"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-settings-2"
+              fill="none"
+              height="14"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="14"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M14 17H5"
+              />
+              <path
+                d="M19 7h-9"
+              />
+              <circle
+                cx="17"
+                cy="17"
+                r="3"
+              />
+              <circle
+                cx="7"
+                cy="7"
+                r="3"
+              />
+            </svg>
+            Manage
+          </button>
+        </div>
+        <div
+          class="wallet-welcome"
+        >
+          <h3>
+            Sign in to your wallet
+          </h3>
+          <p>
+            Sign in to create or restore your wallet.
+          </p>
+        </div>
+        <p
+          class="wallet-loading"
+          role="status"
+        >
+          Preparing wallet…
+        </p>
+        <p
+          class="wallet-error"
+          role="alert"
+        >
+          Could not load the embedded wallet. Try again or use a browser wallet.
+        </p>
+        <button
+          class="wallet-text-action"
+          type="button"
+        >
+          Retry embedded wallet
+        </button>
+        <footer
+          class="wallet-overview-footer"
+        >
+          <span>
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-shield-check"
+              fill="none"
+              height="13"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="13"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+              />
+              <path
+                d="m9 12 2 2 4-4"
+              />
+            </svg>
+            Approval for every payment
+          </span>
+          <button
+            aria-label="Payments"
+            class="wallet-activity"
+            type="button"
+          >
+            View activity 
+            <span
+              aria-hidden="true"
+            >
+              ↗
+            </span>
+          </button>
+        </footer>
+      </div>
+      <dialog
+        aria-labelledby="_r_2_"
+        class="wide"
+      />
+    </div>
+  </div>
+</body>
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="purchase-controls"
+    >
+      <div
+        class="wallet-overview"
+      >
+        <div
+          class="wallet-overview-top"
+        >
+          <div
+            class="wallet-identity"
+          >
+            <span
+              aria-hidden="true"
+              class="wallet-mark"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-wallet"
+                fill="none"
+                height="20"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="20"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+                />
+                <path
+                  d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+                />
+              </svg>
+            </span>
+            <div>
+              <span
+                class="wallet-eyebrow"
+              >
+                Hearth wallet
+              </span>
+              <span
+                class="wallet-identity-note"
+              >
+                Create or restore your account
+              </span>
+            </div>
+          </div>
+          <button
+            aria-label="Manage wallet"
+            class="wallet-manage"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-settings-2"
+              fill="none"
+              height="14"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="14"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M14 17H5"
+              />
+              <path
+                d="M19 7h-9"
+              />
+              <circle
+                cx="17"
+                cy="17"
+                r="3"
+              />
+              <circle
+                cx="7"
+                cy="7"
+                r="3"
+              />
+            </svg>
+            Manage
+          </button>
+        </div>
+        <div
+          class="wallet-welcome"
+        >
+          <h3>
+            Sign in to your wallet
+          </h3>
+          <p>
+            Sign in to create or restore your wallet.
+          </p>
+        </div>
+        <p
+          class="wallet-loading"
+          role="status"
+        >
+          Preparing wallet…
+        </p>
+        <p
+          class="wallet-error"
+          role="alert"
+        >
+          Could not load the embedded wallet. Try again or use a browser wallet.
+        </p>
+        <button
+          class="wallet-text-action"
+          type="button"
+        >
+          Retry embedded wallet
+        </button>
+        <footer
+          class="wallet-overview-footer"
+        >
+          <span>
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-shield-check"
+              fill="none"
+              height="13"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="13"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+              />
+              <path
+                d="m9 12 2 2 4-4"
+              />
+            </svg>
+            Approval for every payment
+          </span>
+          <button
+            aria-label="Payments"
+            class="wallet-activity"
+            type="button"
+          >
+            View activity 
+            <span
+              aria-hidden="true"
+            >
+              ↗
+            </span>
+          </button>
+        </footer>
+      </div>
+      <dialog
+        aria-labelledby="_r_2_"
+        class="wide"
+      />
+    </div>
+  </div>
+</body>
+ ❯ waitForWrapper ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ selectEmbedded tests/embedded-wallet.test.tsx:66:38
+     64| async function selectEmbedded() {
+     65|   await enable();
+     66|   await userEvent.click(await screen.findByRole("button", { name: "Use…
+       |                                      ^
+     67|   await screen.findByText(/^(Ready to verify|Verified in Hearth)$/);
+     68| }
+ ❯ tests/embedded-wallet.test.tsx:238:59
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/16]⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > allows explicit embedded creation while external connectors remain unready
+TestingLibraryElementError: Unable to find role="button" and name "Create wallet"
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="wallet-overview"
+    >
+      <div
+        class="wallet-overview-top"
+      >
+        <div
+          class="wallet-identity"
+        >
+          <span
+            aria-hidden="true"
+            class="wallet-mark"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-wallet"
+              fill="none"
+              height="20"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+              />
+              <path
+                d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+              />
+            </svg>
+          </span>
+          <div>
+            <span
+              class="wallet-eyebrow"
+            >
+              Hearth wallet
+            </span>
+            <span
+              class="wallet-identity-note"
+            >
+              Create or restore your account
+            </span>
+          </div>
+        </div>
+        <button
+          aria-label="Manage wallet"
+          class="wallet-manage"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-settings-2"
+            fill="none"
+            height="14"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="14"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M14 17H5"
+            />
+            <path
+              d="M19 7h-9"
+            />
+            <circle
+              cx="17"
+              cy="17"
+              r="3"
+            />
+            <circle
+              cx="7"
+              cy="7"
+              r="3"
+            />
+          </svg>
+          Manage
+        </button>
+      </div>
+      <div
+        class="wallet-welcome"
+      >
+        <h3>
+          Sign in to your wallet
+        </h3>
+        <p>
+          Sign in to create or restore your wallet.
+        </p>
+      </div>
+      <p
+        class="wallet-loading"
+        role="status"
+      >
+        Preparing wallet…
+      </p>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <button
+        class="wallet-text-action"
+        type="button"
+      >
+        Retry embedded wallet
+      </button>
+      <footer
+        class="wallet-overview-footer"
+      >
+        <span>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-shield-check"
+            fill="none"
+            height="13"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="13"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+            />
+            <path
+              d="m9 12 2 2 4-4"
+            />
+          </svg>
+          Approval for every payment
+        </span>
+      </footer>
+    </div>
+  </div>
+</body>
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="wallet-overview"
+    >
+      <div
+        class="wallet-overview-top"
+      >
+        <div
+          class="wallet-identity"
+        >
+          <span
+            aria-hidden="true"
+            class="wallet-mark"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-wallet"
+              fill="none"
+              height="20"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+              />
+              <path
+                d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+              />
+            </svg>
+          </span>
+          <div>
+            <span
+              class="wallet-eyebrow"
+            >
+              Hearth wallet
+            </span>
+            <span
+              class="wallet-identity-note"
+            >
+              Create or restore your account
+            </span>
+          </div>
+        </div>
+        <button
+          aria-label="Manage wallet"
+          class="wallet-manage"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-settings-2"
+            fill="none"
+            height="14"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="14"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M14 17H5"
+            />
+            <path
+              d="M19 7h-9"
+            />
+            <circle
+              cx="17"
+              cy="17"
+              r="3"
+            />
+            <circle
+              cx="7"
+              cy="7"
+              r="3"
+            />
+          </svg>
+          Manage
+        </button>
+      </div>
+      <div
+        class="wallet-welcome"
+      >
+        <h3>
+          Sign in to your wallet
+        </h3>
+        <p>
+          Sign in to create or restore your wallet.
+        </p>
+      </div>
+      <p
+        class="wallet-loading"
+        role="status"
+      >
+        Preparing wallet…
+      </p>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <button
+        class="wallet-text-action"
+        type="button"
+      >
+        Retry embedded wallet
+      </button>
+      <footer
+        class="wallet-overview-footer"
+      >
+        <span>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-shield-check"
+            fill="none"
+            height="13"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="13"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+            />
+            <path
+              d="m9 12 2 2 4-4"
+            />
+          </svg>
+          Approval for every payment
+        </span>
+      </footer>
+    </div>
+  </div>
+</body>
+ ❯ waitForWrapper ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/embedded-wallet.test.tsx:262:16
+    260|   await manage();
+    261|   await userEvent.selectOptions(await screen.findByLabelText("Wallet s…
+    262|   await screen.findByRole("button", { name: "Create wallet" });
+       |                ^
+    263|   expect(sdk.create).not.toHaveBeenCalled();
+    264|   await userEvent.click(screen.getByRole("button", { name: "Create wal…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/16]⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > waits for a linked embedded account's connected provider rather than external connectors
+TestingLibraryElementError: Unable to find an element with the text: Loading wallet accounts…. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="wallet-overview"
+    >
+      <div
+        class="wallet-overview-top"
+      >
+        <div
+          class="wallet-identity"
+        >
+          <span
+            aria-hidden="true"
+            class="wallet-mark"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-wallet"
+              fill="none"
+              height="20"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+              />
+              <path
+                d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+              />
+            </svg>
+          </span>
+          <div>
+            <span
+              class="wallet-eyebrow"
+            >
+              Hearth wallet
+            </span>
+            <span
+              class="wallet-identity-note"
+            >
+              Create or restore your account
+            </span>
+          </div>
+        </div>
+        <button
+          aria-label="Manage wallet"
+          class="wallet-manage"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-settings-2"
+            fill="none"
+            height="14"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="14"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M14 17H5"
+            />
+            <path
+              d="M19 7h-9"
+            />
+            <circle
+              cx="17"
+              cy="17"
+              r="3"
+            />
+            <circle
+              cx="7"
+              cy="7"
+              r="3"
+            />
+          </svg>
+          Manage
+        </button>
+      </div>
+      <div
+        class="wallet-welcome"
+      >
+        <h3>
+          Sign in to your wallet
+        </h3>
+        <p>
+          Sign in to create or restore your wallet.
+        </p>
+      </div>
+      <p
+        class="wallet-loading"
+        role="status"
+      >
+        Preparing wallet…
+      </p>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <button
+        class="wallet-text-action"
+        type="button"
+      >
+        Retry embedded wallet
+      </button>
+      <footer
+        class="wallet-overview-footer"
+      >
+        <span>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-shield-check"
+            fill="none"
+            height="13"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="13"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+            />
+            <path
+              d="m9 12 2 2 4-4"
+            />
+          </svg>
+          Approval for every payment
+        </span>
+      </footer>
+    </div>
+  </div>
+</body>
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="wallet-overview"
+    >
+      <div
+        class="wallet-overview-top"
+      >
+        <div
+          class="wallet-identity"
+        >
+          <span
+            aria-hidden="true"
+            class="wallet-mark"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-wallet"
+              fill="none"
+              height="20"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+              />
+              <path
+                d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+              />
+            </svg>
+          </span>
+          <div>
+            <span
+              class="wallet-eyebrow"
+            >
+              Hearth wallet
+            </span>
+            <span
+              class="wallet-identity-note"
+            >
+              Create or restore your account
+            </span>
+          </div>
+        </div>
+        <button
+          aria-label="Manage wallet"
+          class="wallet-manage"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-settings-2"
+            fill="none"
+            height="14"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="14"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M14 17H5"
+            />
+            <path
+              d="M19 7h-9"
+            />
+            <circle
+              cx="17"
+              cy="17"
+              r="3"
+            />
+            <circle
+              cx="7"
+              cy="7"
+              r="3"
+            />
+          </svg>
+          Manage
+        </button>
+      </div>
+      <div
+        class="wallet-welcome"
+      >
+        <h3>
+          Sign in to your wallet
+        </h3>
+        <p>
+          Sign in to create or restore your wallet.
+        </p>
+      </div>
+      <p
+        class="wallet-loading"
+        role="status"
+      >
+        Preparing wallet…
+      </p>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <button
+        class="wallet-text-action"
+        type="button"
+      >
+        Retry embedded wallet
+      </button>
+      <footer
+        class="wallet-overview-footer"
+      >
+        <span>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-shield-check"
+            fill="none"
+            height="13"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="13"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+            />
+            <path
+              d="m9 12 2 2 4-4"
+            />
+          </svg>
+          Approval for every payment
+        </span>
+      </footer>
+    </div>
+  </div>
+</body>
+ ❯ waitForWrapper ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/embedded-wallet.test.tsx:274:16
+    272|   await manage();
+    273|   await userEvent.selectOptions(await screen.findByLabelText("Wallet s…
+    274|   await screen.findByText("Loading wallet accounts…");
+       |                ^
+    275|   expect(screen.queryByRole("button", { name: "Create wallet" })).toBe…
+    276|   expect(screen.queryByRole("button", { name: "Use this wallet" })).to…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/16]⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > does not offer creation before the authenticated user has resolved
+TestingLibraryElementError: Unable to find an element with the text: Loading wallet accounts…. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="wallet-overview"
+    >
+      <div
+        class="wallet-overview-top"
+      >
+        <div
+          class="wallet-identity"
+        >
+          <span
+            aria-hidden="true"
+            class="wallet-mark"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-wallet"
+              fill="none"
+              height="20"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+              />
+              <path
+                d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+              />
+            </svg>
+          </span>
+          <div>
+            <span
+              class="wallet-eyebrow"
+            >
+              Hearth wallet
+            </span>
+            <span
+              class="wallet-identity-note"
+            >
+              Create or restore your account
+            </span>
+          </div>
+        </div>
+        <button
+          aria-label="Manage wallet"
+          class="wallet-manage"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-settings-2"
+            fill="none"
+            height="14"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="14"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M14 17H5"
+            />
+            <path
+              d="M19 7h-9"
+            />
+            <circle
+              cx="17"
+              cy="17"
+              r="3"
+            />
+            <circle
+              cx="7"
+              cy="7"
+              r="3"
+            />
+          </svg>
+          Manage
+        </button>
+      </div>
+      <div
+        class="wallet-welcome"
+      >
+        <h3>
+          Sign in to your wallet
+        </h3>
+        <p>
+          Sign in to create or restore your wallet.
+        </p>
+      </div>
+      <p
+        class="wallet-loading"
+        role="status"
+      >
+        Preparing wallet…
+      </p>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <button
+        class="wallet-text-action"
+        type="button"
+      >
+        Retry embedded wallet
+      </button>
+      <footer
+        class="wallet-overview-footer"
+      >
+        <span>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-shield-check"
+            fill="none"
+            height="13"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="13"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+            />
+            <path
+              d="m9 12 2 2 4-4"
+            />
+          </svg>
+          Approval for every payment
+        </span>
+      </footer>
+    </div>
+  </div>
+</body>
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="wallet-overview"
+    >
+      <div
+        class="wallet-overview-top"
+      >
+        <div
+          class="wallet-identity"
+        >
+          <span
+            aria-hidden="true"
+            class="wallet-mark"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-wallet"
+              fill="none"
+              height="20"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+              />
+              <path
+                d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+              />
+            </svg>
+          </span>
+          <div>
+            <span
+              class="wallet-eyebrow"
+            >
+              Hearth wallet
+            </span>
+            <span
+              class="wallet-identity-note"
+            >
+              Create or restore your account
+            </span>
+          </div>
+        </div>
+        <button
+          aria-label="Manage wallet"
+          class="wallet-manage"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-settings-2"
+            fill="none"
+            height="14"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="14"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M14 17H5"
+            />
+            <path
+              d="M19 7h-9"
+            />
+            <circle
+              cx="17"
+              cy="17"
+              r="3"
+            />
+            <circle
+              cx="7"
+              cy="7"
+              r="3"
+            />
+          </svg>
+          Manage
+        </button>
+      </div>
+      <div
+        class="wallet-welcome"
+      >
+        <h3>
+          Sign in to your wallet
+        </h3>
+        <p>
+          Sign in to create or restore your wallet.
+        </p>
+      </div>
+      <p
+        class="wallet-loading"
+        role="status"
+      >
+        Preparing wallet…
+      </p>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <button
+        class="wallet-text-action"
+        type="button"
+      >
+        Retry embedded wallet
+      </button>
+      <footer
+        class="wallet-overview-footer"
+      >
+        <span>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-shield-check"
+            fill="none"
+            height="13"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="13"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+            />
+            <path
+              d="m9 12 2 2 4-4"
+            />
+          </svg>
+          Approval for every payment
+        </span>
+      </footer>
+    </div>
+  </div>
+</body>
+ ❯ waitForWrapper ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/embedded-wallet.test.tsx:288:16
+    286|   await manage();
+    287|   await userEvent.selectOptions(await screen.findByLabelText("Wallet s…
+    288|   await screen.findByText("Loading wallet accounts…");
+       |                ^
+    289|   expect(screen.queryByRole("button", { name: "Create wallet" })).toBe…
+    290|   await act(async () => { sdk.userResolved = true; emit(); });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/16]⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > does not sign a late ownership challenge after its embedded metadata disappears
+TestingLibraryElementError: Unable to find role="button" and name "Use this wallet"
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="wallet-overview"
+    >
+      <div
+        class="wallet-overview-top"
+      >
+        <div
+          class="wallet-identity"
+        >
+          <span
+            aria-hidden="true"
+            class="wallet-mark"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-wallet"
+              fill="none"
+              height="20"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+              />
+              <path
+                d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+              />
+            </svg>
+          </span>
+          <div>
+            <span
+              class="wallet-eyebrow"
+            >
+              Hearth wallet
+            </span>
+            <span
+              class="wallet-identity-note"
+            >
+              Create or restore your account
+            </span>
+          </div>
+        </div>
+        <button
+          aria-label="Manage wallet"
+          class="wallet-manage"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-settings-2"
+            fill="none"
+            height="14"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="14"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M14 17H5"
+            />
+            <path
+              d="M19 7h-9"
+            />
+            <circle
+              cx="17"
+              cy="17"
+              r="3"
+            />
+            <circle
+              cx="7"
+              cy="7"
+              r="3"
+            />
+          </svg>
+          Manage
+        </button>
+      </div>
+      <div
+        class="wallet-welcome"
+      >
+        <h3>
+          Sign in to your wallet
+        </h3>
+        <p>
+          Sign in to create or restore your wallet.
+        </p>
+      </div>
+      <p
+        class="wallet-loading"
+        role="status"
+      >
+        Preparing wallet…
+      </p>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <button
+        class="wallet-text-action"
+        type="button"
+      >
+        Retry embedded wallet
+      </button>
+      <footer
+        class="wallet-overview-footer"
+      >
+        <span>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-shield-check"
+            fill="none"
+            height="13"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="13"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+            />
+            <path
+              d="m9 12 2 2 4-4"
+            />
+          </svg>
+          Approval for every payment
+        </span>
+      </footer>
+    </div>
+  </div>
+</body>
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="wallet-overview"
+    >
+      <div
+        class="wallet-overview-top"
+      >
+        <div
+          class="wallet-identity"
+        >
+          <span
+            aria-hidden="true"
+            class="wallet-mark"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-wallet"
+              fill="none"
+              height="20"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+              />
+              <path
+                d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+              />
+            </svg>
+          </span>
+          <div>
+            <span
+              class="wallet-eyebrow"
+            >
+              Hearth wallet
+            </span>
+            <span
+              class="wallet-identity-note"
+            >
+              Create or restore your account
+            </span>
+          </div>
+        </div>
+        <button
+          aria-label="Manage wallet"
+          class="wallet-manage"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-settings-2"
+            fill="none"
+            height="14"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="14"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M14 17H5"
+            />
+            <path
+              d="M19 7h-9"
+            />
+            <circle
+              cx="17"
+              cy="17"
+              r="3"
+            />
+            <circle
+              cx="7"
+              cy="7"
+              r="3"
+            />
+          </svg>
+          Manage
+        </button>
+      </div>
+      <div
+        class="wallet-welcome"
+      >
+        <h3>
+          Sign in to your wallet
+        </h3>
+        <p>
+          Sign in to create or restore your wallet.
+        </p>
+      </div>
+      <p
+        class="wallet-loading"
+        role="status"
+      >
+        Preparing wallet…
+      </p>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <button
+        class="wallet-text-action"
+        type="button"
+      >
+        Retry embedded wallet
+      </button>
+      <footer
+        class="wallet-overview-footer"
+      >
+        <span>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-shield-check"
+            fill="none"
+            height="13"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="13"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+            />
+            <path
+              d="m9 12 2 2 4-4"
+            />
+          </svg>
+          Approval for every payment
+        </span>
+      </footer>
+    </div>
+  </div>
+</body>
+ ❯ waitForWrapper ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ selectEmbedded tests/embedded-wallet.test.tsx:66:38
+     64| async function selectEmbedded() {
+     65|   await enable();
+     66|   await userEvent.click(await screen.findByRole("button", { name: "Use…
+       |                                      ^
+     67|   await screen.findByText(/^(Ready to verify|Verified in Hearth)$/);
+     68| }
+ ❯ tests/embedded-wallet.test.tsx:299:44
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/16]⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > applies a network change explicitly and keeps cancelled settings on the active network
+TestingLibraryElementError: Unable to find role="button" and name "Use this wallet"
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="wallet-overview"
+    >
+      <div
+        class="wallet-overview-top"
+      >
+        <div
+          class="wallet-identity"
+        >
+          <span
+            aria-hidden="true"
+            class="wallet-mark"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-wallet"
+              fill="none"
+              height="20"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+              />
+              <path
+                d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+              />
+            </svg>
+          </span>
+          <div>
+            <span
+              class="wallet-eyebrow"
+            >
+              Hearth wallet
+            </span>
+            <span
+              class="wallet-identity-note"
+            >
+              Create or restore your account
+            </span>
+          </div>
+        </div>
+        <button
+          aria-label="Manage wallet"
+          class="wallet-manage"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-settings-2"
+            fill="none"
+            height="14"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="14"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M14 17H5"
+            />
+            <path
+              d="M19 7h-9"
+            />
+            <circle
+              cx="17"
+              cy="17"
+              r="3"
+            />
+            <circle
+              cx="7"
+              cy="7"
+              r="3"
+            />
+          </svg>
+          Manage
+        </button>
+      </div>
+      <div
+        class="wallet-welcome"
+      >
+        <h3>
+          Sign in to your wallet
+        </h3>
+        <p>
+          Sign in to create or restore your wallet.
+        </p>
+      </div>
+      <p
+        class="wallet-loading"
+        role="status"
+      >
+        Preparing wallet…
+      </p>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <button
+        class="wallet-text-action"
+        type="button"
+      >
+        Retry embedded wallet
+      </button>
+      <footer
+        class="wallet-overview-footer"
+      >
+        <span>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-shield-check"
+            fill="none"
+            height="13"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="13"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+            />
+            <path
+              d="m9 12 2 2 4-4"
+            />
+          </svg>
+          Approval for every payment
+        </span>
+      </footer>
+    </div>
+  </div>
+</body>
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="wallet-overview"
+    >
+      <div
+        class="wallet-overview-top"
+      >
+        <div
+          class="wallet-identity"
+        >
+          <span
+            aria-hidden="true"
+            class="wallet-mark"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-wallet"
+              fill="none"
+              height="20"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+              />
+              <path
+                d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+              />
+            </svg>
+          </span>
+          <div>
+            <span
+              class="wallet-eyebrow"
+            >
+              Hearth wallet
+            </span>
+            <span
+              class="wallet-identity-note"
+            >
+              Create or restore your account
+            </span>
+          </div>
+        </div>
+        <button
+          aria-label="Manage wallet"
+          class="wallet-manage"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-settings-2"
+            fill="none"
+            height="14"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="14"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M14 17H5"
+            />
+            <path
+              d="M19 7h-9"
+            />
+            <circle
+              cx="17"
+              cy="17"
+              r="3"
+            />
+            <circle
+              cx="7"
+              cy="7"
+              r="3"
+            />
+          </svg>
+          Manage
+        </button>
+      </div>
+      <div
+        class="wallet-welcome"
+      >
+        <h3>
+          Sign in to your wallet
+        </h3>
+        <p>
+          Sign in to create or restore your wallet.
+        </p>
+      </div>
+      <p
+        class="wallet-loading"
+        role="status"
+      >
+        Preparing wallet…
+      </p>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <button
+        class="wallet-text-action"
+        type="button"
+      >
+        Retry embedded wallet
+      </button>
+      <footer
+        class="wallet-overview-footer"
+      >
+        <span>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-shield-check"
+            fill="none"
+            height="13"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="13"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+            />
+            <path
+              d="m9 12 2 2 4-4"
+            />
+          </svg>
+          Approval for every payment
+        </span>
+      </footer>
+    </div>
+  </div>
+</body>
+ ❯ waitForWrapper ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ selectEmbedded tests/embedded-wallet.test.tsx:66:38
+     64| async function selectEmbedded() {
+     65|   await enable();
+     66|   await userEvent.click(await screen.findByRole("button", { name: "Use…
+       |                                      ^
+     67|   await screen.findByText(/^(Ready to verify|Verified in Hearth)$/);
+     68| }
+ ❯ tests/embedded-wallet.test.tsx:312:44
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/16]⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > can apply the account that arrives while wallet settings are open
+TestingLibraryElementError: Unable to find an element with the text: Loading wallet accounts…. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="wallet-overview"
+    >
+      <div
+        class="wallet-overview-top"
+      >
+        <div
+          class="wallet-identity"
+        >
+          <span
+            aria-hidden="true"
+            class="wallet-mark"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-wallet"
+              fill="none"
+              height="20"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+              />
+              <path
+                d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+              />
+            </svg>
+          </span>
+          <div>
+            <span
+              class="wallet-eyebrow"
+            >
+              Hearth wallet
+            </span>
+            <span
+              class="wallet-identity-note"
+            >
+              Create or restore your account
+            </span>
+          </div>
+        </div>
+        <button
+          aria-label="Manage wallet"
+          class="wallet-manage"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-settings-2"
+            fill="none"
+            height="14"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="14"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M14 17H5"
+            />
+            <path
+              d="M19 7h-9"
+            />
+            <circle
+              cx="17"
+              cy="17"
+              r="3"
+            />
+            <circle
+              cx="7"
+              cy="7"
+              r="3"
+            />
+          </svg>
+          Manage
+        </button>
+      </div>
+      <div
+        class="wallet-welcome"
+      >
+        <h3>
+          Sign in to your wallet
+        </h3>
+        <p>
+          Sign in to create or restore your wallet.
+        </p>
+      </div>
+      <p
+        class="wallet-loading"
+        role="status"
+      >
+        Preparing wallet…
+      </p>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <button
+        class="wallet-text-action"
+        type="button"
+      >
+        Retry embedded wallet
+      </button>
+      <footer
+        class="wallet-overview-footer"
+      >
+        <span>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-shield-check"
+            fill="none"
+            height="13"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="13"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+            />
+            <path
+              d="m9 12 2 2 4-4"
+            />
+          </svg>
+          Approval for every payment
+        </span>
+      </footer>
+    </div>
+  </div>
+</body>
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="wallet-overview"
+    >
+      <div
+        class="wallet-overview-top"
+      >
+        <div
+          class="wallet-identity"
+        >
+          <span
+            aria-hidden="true"
+            class="wallet-mark"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-wallet"
+              fill="none"
+              height="20"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"
+              />
+              <path
+                d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"
+              />
+            </svg>
+          </span>
+          <div>
+            <span
+              class="wallet-eyebrow"
+            >
+              Hearth wallet
+            </span>
+            <span
+              class="wallet-identity-note"
+            >
+              Create or restore your account
+            </span>
+          </div>
+        </div>
+        <button
+          aria-label="Manage wallet"
+          class="wallet-manage"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-settings-2"
+            fill="none"
+            height="14"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="14"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M14 17H5"
+            />
+            <path
+              d="M19 7h-9"
+            />
+            <circle
+              cx="17"
+              cy="17"
+              r="3"
+            />
+            <circle
+              cx="7"
+              cy="7"
+              r="3"
+            />
+          </svg>
+          Manage
+        </button>
+      </div>
+      <div
+        class="wallet-welcome"
+      >
+        <h3>
+          Sign in to your wallet
+        </h3>
+        <p>
+          Sign in to create or restore your wallet.
+        </p>
+      </div>
+      <p
+        class="wallet-loading"
+        role="status"
+      >
+        Preparing wallet…
+      </p>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <button
+        class="wallet-text-action"
+        type="button"
+      >
+        Retry embedded wallet
+      </button>
+      <footer
+        class="wallet-overview-footer"
+      >
+        <span>
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-shield-check"
+            fill="none"
+            height="13"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="13"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+            />
+            <path
+              d="m9 12 2 2 4-4"
+            />
+          </svg>
+          Approval for every payment
+        </span>
+      </footer>
+    </div>
+  </div>
+</body>
+ ❯ waitForWrapper ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ tests/embedded-wallet.test.tsx:333:16
+    331|   await manage();
+    332|   await userEvent.selectOptions(screen.getByLabelText("Wallet source")…
+    333|   await screen.findByText("Loading wallet accounts…");
+       |                ^
+    334|   await manage();
+    335|   const back = screen.getByRole("button", { name: "Back to wallet" });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/16]⎯
+
+ FAIL  tests/embedded-wallet.test.tsx > restores the active account and network when a new thread wallet view mounts
+TestingLibraryElementError: Unable to find a label with the text of: Embedded account
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <button>
+      Next thread
+    </button>
+    <div
+      class="wallet-settings"
+    >
+      <button
+        class="wallet-back"
+        type="button"
+      >
+        <svg
+          aria-hidden="true"
+          class="lucide lucide-arrow-left"
+          fill="none"
+          height="15"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          viewBox="0 0 24 24"
+          width="15"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="m12 19-7-7 7-7"
+          />
+          <path
+            d="M19 12H5"
+          />
+        </svg>
+        Back to wallet
+      </button>
+      <div
+        class="wallet-settings-heading"
+      >
+        <h3>
+          Wallet settings
+        </h3>
+        <p>
+          Choose how you connect to Hearth.
+        </p>
+      </div>
+      <p
+        class="wallet-error"
+        role="alert"
+      >
+        Could not load the embedded wallet. Try again or use a browser wallet.
+      </p>
+      <label
+        class="wallet-setting"
+      >
+        Wallet source
+        <select
+          aria-label="Wallet source"
+        >
+          <option
+            value="injected"
+          >
+            Browser wallet
+          </option>
+          <option
+            value="embedded"
+          >
+            Embedded wallet
+          </option>
+        </select>
+      </label>
+    </div>
+  </div>
+</body>
+ ❯ Object.getElementError ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/config.js:37:19
+ ❯ getAllByLabelText ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/queries/label-text.js:111:38
+ ❯ ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/query-helpers.js:52:17
+ ❯ ../../../../../../../../../Users/cno/hearth/docs/.review-gaeD85/source/web/console/node_modules/@testing-library/dom/dist/query-helpers.js:95:19
+ ❯ tests/embedded-wallet.test.tsx:357:40
+    355|   }
+    356|   shell(<ThreadWallet />); await enable(); await manage();
+    357|   await userEvent.selectOptions(screen.getByLabelText("Embedded accoun…
+       |                                        ^
+    358|   await userEvent.selectOptions(screen.getByLabelText("Wallet network"…
+    359|   await userEvent.click(screen.getByRole("button", { name: "Apply chan…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/16]⎯
+
+
+ Test Files  1 failed | 52 passed (53)
+      Tests  16 failed | 455 passed (471)
+   Start at  18:39:26
+   Duration  35.20s (tests 32%, import 31%, environment 28%, transform 8%)
+
+Environment  jsdom was created 53 times · 60.30s total, 28% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+

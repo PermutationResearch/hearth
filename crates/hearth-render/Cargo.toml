@@ -1,0 +1,18 @@
+[package]
+name = "hearth-render"
+description = "Draws an html_render page once in headless Chromium, with no network, and returns the DOM its scripts left and its height. The binary is what the sandboxed hearth-render@.service runs; the library is its wire format and client."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "hearth-render-page"
+path = "src/bin/hearth-render-page.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

@@ -375,6 +375,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "subagent_spawns",
         sql: include_str!("../migrations/0070_subagent_spawns.sql"),
     },
+    Migration {
+        version: 71,
+        name: "render_snapshots",
+        sql: include_str!("../migrations/0071_render_snapshots.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the

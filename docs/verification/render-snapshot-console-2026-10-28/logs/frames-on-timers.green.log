@@ -1,0 +1,9 @@
+   Compiling hearth-control v0.1.0 (/private/tmp/claude-501/-Users-cno-hyper-stigmergic-morphogenesisII/2d3ea2b3-9b94-43f3-9ae9-c6757a2ac8c9/scratchpad/wt/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 2m 31s
+     Running tests/render_samples.rs (/Volumes/HearthRender2d3e/target/debug/deps/render_samples-42814121abb4bdf7)
+
+running 1 test
+test draws_the_samples ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.17s
+

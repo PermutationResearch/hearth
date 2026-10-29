@@ -142,6 +142,48 @@ were regenerated with the same defects:
 
 [Record](../../docs/verification/undoable-restore-2026-10-28/README.md).
 
+## Render snapshots: the console frame — 2026-10-28
+
+Three proofs guard step 4 of the [snapshot plan](../../docs/plans/html-render-static-snapshots.md):
+`console-static-frame-grants-no-scripts`,
+`console-static-frame-follows-the-scheme` and
+`console-static-frame-fits-the-phone` (VM Vitest checks of
+`tests/render-frame.test.tsx`). All three were caught on macOS, the first
+two again after the phone drawing changed the frame (patches regenerated);
+their VM `check` scripts have not been replayed
+([record](../../docs/verification/render-snapshot-console-2026-10-28/README.md),
+[phone](../../docs/verification/render-snapshot-phone-2026-10-28/README.md)).
+
+## Render snapshots: publication and serving — 2026-10-28
+
+Three proofs guard step 3 of the [snapshot plan](../../docs/plans/html-render-static-snapshots.md)
+(P4, P5): `render-page-kept-only-after-it-is-drawn`,
+`render-snapshot-rechecked-when-served` and
+`render-tool-offered-only-with-a-renderer` (VM cargo checks of
+`hearth-control --test renders`, with a test database). All three were
+caught on macOS with a private PostgreSQL 16; their VM `check` scripts
+have not been replayed
+([record](../../docs/verification/render-snapshot-publication-2026-10-28/README.md)).
+
+## Render snapshots: the renderer has no network — 2026-10-28
+
+One proof guards the NixOS renderer unit: `render-unit-has-no-network`
+(host nix evaluation; deletes `PrivateNetwork = true;`, and the eval check
+names the renderer). Caught on macOS. The network itself is proved by
+`tests/render-egress/proof.sh`, run in `fcnest`, not by a mutation
+([record](../../docs/verification/render-egress-2026-10-28/README.md)).
+
+## Render snapshots: the sanitizer — 2026-10-28
+
+Five proofs guard the [snapshot sanitizer](../../docs/plans/html-render-static-snapshots.md)
+(step 1, proof P2): `render-snapshot-check-catches-what-ammonia-keeps`,
+`render-snapshot-urls-only-web-links-and-data-images`,
+`render-snapshot-links-open-in-a-new-tab`,
+`render-snapshot-cleaned-to-a-fixed-point` and
+`render-snapshot-check-finds-elements` (VM cargo checks). All five were
+caught on macOS against `fdcce0b`; their VM `check` scripts have not been
+replayed in `fcnest` ([record](../../docs/verification/render-snapshot-sanitizer-2026-10-28/README.md)).
+
 ## Goal runs: the review starts with the report — 2026-10-28
 
 One proof guards the runner's review step: `goal-review-starts-with-the-report`

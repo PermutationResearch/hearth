@@ -79,6 +79,7 @@ mod providers;
 mod questions;
 mod recovery;
 mod redaction;
+mod renders;
 mod restore;
 mod review;
 mod routines;
@@ -588,6 +589,8 @@ struct Inner {
     /// The machine of each thread whose running turn published a checkpoint:
     /// retention runs once that turn has ended.
     checkpointed: StdMutex<HashMap<Uuid, Uuid>>,
+    /// The page renderer; `None`: `html_render` is not offered (`[render]`).
+    renderer: Option<crate::renders::Renderer>,
 }
 
 tokio::task_local! {
@@ -693,6 +696,7 @@ impl Threads {
                 tool_setup: tools::ToolSetup::default(),
                 checkpoint_keep: None,
                 checkpointed: StdMutex::new(HashMap::new()),
+                renderer: None,
             }),
         }
     }
@@ -801,6 +805,9 @@ impl Threads {
 
     fn specs(&self) -> Vec<Spec> {
         let mut specs = tools::builtin();
+        if self.inner.renderer.is_some() {
+            specs.push(tools::html_render_spec());
+        }
         specs.extend(self.inner.extras.iter().map(|e| e.spec.clone()));
         specs
     }
@@ -2048,28 +2055,6 @@ impl Threads {
             Err(Error::NotFound(_)) => Ok(None),
             Err(err) => Err(err),
         }
-    }
-
-    /// A page an agent showed, for someone who may view its thread.
-    pub async fn render<R: HostRpc>(
-        &self,
-        control: &Control<R>,
-        who: &Principal,
-        id: i64,
-    ) -> Result<String> {
-        let client = self.inner.pool.get().await?;
-        let row = client
-            .query_opt(
-                "SELECT thread_id, html FROM thread_renders WHERE id = $1",
-                &[&id],
-            )
-            .await?
-            .ok_or_else(|| Error::NotFound(format!("no render {id}")))?;
-        drop(client);
-        let (thread, html): (Uuid, String) = (row.get(0), row.get(1));
-        self.authorized(control, who, thread, Action::ViewThread)
-            .await?;
-        Ok(html)
     }
 
     /// The person's notifications (TM-D10).

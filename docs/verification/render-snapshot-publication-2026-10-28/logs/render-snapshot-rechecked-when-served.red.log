@@ -1,0 +1,24 @@
+   Compiling hearth-control v0.1.0 (/private/tmp/claude-501/-Users-cno-hyper-stigmergic-morphogenesisII/2d3ea2b3-9b94-43f3-9ae9-c6757a2ac8c9/scratchpad/wt/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 2m 20s
+     Running tests/renders.rs (/Volumes/HearthRender2d3e/target/debug/deps/renders-b2b41e7f7a137cfe)
+
+running 1 test
+test a_stored_snapshot_that_fails_the_check_is_served_as_source ... FAILED
+
+failures:
+
+---- a_stored_snapshot_that_fails_the_check_is_served_as_source stdout ----
+
+thread 'a_stored_snapshot_that_fails_the_check_is_served_as_source' (3204284) panicked at crates/hearth-control/tests/renders.rs:541:9:
+assertion `left == right` failed: ?scheme=light: the source, as text
+  left: "<!doctype html><html><head></head><body><p onclick=\"x()\">hi</p></body></html>"
+ right: "<!doctype html><html><head><title>c</title></head><body><div id=\"c\" onclick=\"alert(1)\">Build times</div><script>document.getElementById('c').dataset.ready='1'</script><a href=\"https://example.org/runs\">runs</a></body></html>"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_stored_snapshot_that_fails_the_check_is_served_as_source
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 16.37s
+
+error: test failed, to rerun pass `-p hearth-control --test renders`

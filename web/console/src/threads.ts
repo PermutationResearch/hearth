@@ -15,6 +15,9 @@ export type CallStatus =
   | "uncertain"
   | "cancelled";
 
+/** One drawing of a static page (docs/plans/html-render-static-snapshots.md). */
+export type RenderSize = { scheme: "light" | "dark"; width: number; height: number };
+
 export type Item =
   | { kind: "user"; seq: number; text: string; at: number; to?: string[] }
   | { kind: "mention"; seq: number; handle: string; thread?: string; reason?: string }
@@ -34,7 +37,17 @@ export type Item =
   | { kind: "waiting"; seq: number; agent: string; title: string; call: string; what: string; rule?: HeldRule }
   | { kind: "end"; seq: number; outcome: "completed" | "failed" | "cancelled" | "stopped"; reason?: string }
   | { kind: "changes"; seq: number; files: number; repo: boolean }
-  | { kind: "render"; seq: number; id: number; title: string; height: number }
+  | {
+      kind: "render";
+      seq: number;
+      id: number;
+      title: string;
+      height: number;
+      /** Drawn once with no network and served as a still snapshot per scheme. */
+      static: boolean;
+      /** Each drawing of a static page: its scheme, width and height. */
+      sizes: RenderSize[];
+    }
   | { kind: "note"; seq: number; text: string }
   | NativeTool
   | NativeStatus
@@ -366,6 +379,8 @@ export function timeline(events: ThreadEvent[]): Item[] {
           id: Number(p.render),
           title: str(p.title),
           height: typeof p.height === "number" ? p.height : 320,
+          static: p.static === true,
+          sizes: drawnSizes(p.sizes),
         });
         break;
       case "changes.snapshot":
@@ -654,4 +669,15 @@ export function conversationMatches(items: Item[], streaming: string, query: str
   }
   if (streaming.toLocaleLowerCase().includes(needle)) matches.push({ key: "streaming", text: streaming });
   return matches;
+}
+
+/** A static page's drawings; anything malformed is dropped. */
+function drawnSizes(raw: unknown): RenderSize[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((r): RenderSize[] => {
+    if (!r || typeof r !== "object") return [];
+    const { scheme, width, height } = r as Record<string, unknown>;
+    if ((scheme !== "light" && scheme !== "dark") || typeof width !== "number" || typeof height !== "number") return [];
+    return [{ scheme, width, height }];
+  });
 }

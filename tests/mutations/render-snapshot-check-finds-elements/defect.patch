@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-render-sanitize/src/lib.rs b/crates/hearth-render-sanitize/src/lib.rs
+index 7b74bce..ac21ba2 100644
+--- a/crates/hearth-render-sanitize/src/lib.rs
++++ b/crates/hearth-render-sanitize/src/lib.rs
+@@ -470,7 +470,7 @@ fn check(
+     attributes: &HashSet<&str>,
+     found: &mut Vec<String>,
+ ) {
+-    if !allowed.contains(element) {
++    if false && !allowed.contains(element) {
+         found.push(format!("element <{element}>"));
+     }
+     for a in attrs {

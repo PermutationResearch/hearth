@@ -1,0 +1,15 @@
+
+Running 10 tests using 1 worker
+
+  ✓   1 [desktop] › e2e/static-render.spec.ts:134:3 › P3: a hostile snapshot in the reader's frame › with the sandbox and the CSP, nothing runs and nothing loads; links still open a new tab (2.6s)
+  ✓   2 [desktop] › e2e/static-render.spec.ts:143:3 › P3: a hostile snapshot in the reader's frame › with the sandbox alone, nothing runs, but the CSP is what stops loads (2.4s)
+  ✓   3 [desktop] › e2e/static-render.spec.ts:151:3 › P3: a hostile snapshot in the reader's frame › with the CSP alone, against a frame that grants scripts, nothing runs and nothing loads (2.4s)
+  ✓   4 [desktop] › e2e/static-render.spec.ts:157:3 › P3: a hostile snapshot in the reader's frame › red: with neither, the script runs and reaches the network (2.4s)
+  ✓   5 [desktop] › e2e/static-render.spec.ts:176:7 › P6: drawn samples, light and dark › chart, light (910ms)
+  ✓   6 [desktop] › e2e/static-render.spec.ts:176:7 › P6: drawn samples, light and dark › chart, dark (833ms)
+  ✓   7 [desktop] › e2e/static-render.spec.ts:176:7 › P6: drawn samples, light and dark › dashboard, light (924ms)
+  ✓   8 [desktop] › e2e/static-render.spec.ts:176:7 › P6: drawn samples, light and dark › dashboard, dark (906ms)
+  ✓   9 [desktop] › e2e/static-render.spec.ts:176:7 › P6: drawn samples, light and dark › diagram, light (852ms)
+  ✓  10 [desktop] › e2e/static-render.spec.ts:176:7 › P6: drawn samples, light and dark › diagram, dark (858ms)
+
+  10 passed (16.2s)

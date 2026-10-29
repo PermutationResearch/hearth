@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-render-sanitize/src/lib.rs b/crates/hearth-render-sanitize/src/lib.rs
+index 7b74bce..05e22db 100644
+--- a/crates/hearth-render-sanitize/src/lib.rs
++++ b/crates/hearth-render-sanitize/src/lib.rs
+@@ -404,7 +404,7 @@ fn builder() -> Builder<'static> {
+         // below decides which relative URLs stay.
+         .url_relative(UrlRelative::PassThrough)
+         .attribute_filter(|element, attribute, value| {
+-            if matches!(attribute, "href" | "src") && !url_allowed(element, attribute, value) {
++            if false && !url_allowed(element, attribute, value) {
+                 None
+             } else {
+                 Some(value.into())

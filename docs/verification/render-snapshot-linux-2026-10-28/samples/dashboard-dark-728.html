@@ -1,0 +1,52 @@
+<!doctype html><html><head></head><body>
+<style id="hearth-theme">
+:root { color-scheme: dark;
+  --background: #060606; --foreground: #e8e8ea; --muted: #141416; --muted-foreground: #a9a9ae;
+  --card: #0e0e0e; --card-foreground: #e8e8ea; --popover: #1b1b1c; --popover-foreground: #e8e8ea;
+  --secondary: #141416; --secondary-foreground: #e8e8ea; --border: rgba(255, 255, 255, 0.10); --input: rgba(255, 255, 255, 0.18);
+  --ring: #8b7cf6; --primary: #ebebef; --primary-foreground: #000000; --accent: #8b7cf6; --accent-foreground: #000000;
+  --success: #34d399; --warning: #facc15; --destructive: #f87171; --info: #60a5fa;
+  --code-background: rgba(255, 255, 255, 0.035); --code-foreground: #e8e8ea;
+  --chart-1: #3987e5; --chart-2: #d95926; --chart-3: #199e70; --chart-4: #c98500;
+  --chart-5: #d55181; --chart-6: #008300; --chart-7: #9085e9; --chart-8: #e66767;
+  --radius: 10px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --hearth-text: var(--foreground); --hearth-muted: var(--muted-foreground); --hearth-border: var(--border);
+  --hearth-surface: var(--card); --hearth-accent: var(--accent); --hearth-chart-1: var(--chart-1);
+  --hearth-chart-2: var(--chart-2); --hearth-chart-3: var(--chart-3); --hearth-chart-4: var(--chart-4);
+  --hearth-chart-5: var(--chart-5); --hearth-chart-6: var(--chart-6);
+  --hearth-font: var(--font-sans); --hearth-mono: var(--font-mono); }
+html { background: var(--background); color: var(--foreground); font-family: var(--font-sans); font-size: 14px;
+  line-height: 1.5; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
+body { margin: 0; }
+code, kbd, pre, samp { font-family: var(--font-mono); }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+</style>
+<style id="hearth-width">html { width: 728px; }</style>
+
+<style>
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tile { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+.tile b { display: block; font-size: 22px; } .tile span { color: var(--muted-foreground); font-size: 12px; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+th { color: var(--muted-foreground); font-weight: 500; } td.n { text-align: right; }
+.bad { color: var(--destructive); } .good { color: var(--success); }
+</style>
+<div class="tiles">
+  <div class="tile"><b>41</b><span>builds this week</span></div>
+  <div class="tile"><b class="good">93%</b><span>passed</span></div>
+  <div class="tile"><b class="bad">3</b><span>flaky tests</span></div>
+  <div class="tile"><b>13.4 min</b><span>median build</span></div>
+</div>
+<table><thead><tr><th>Branch</th><th>Builds</th><th class="n">Median</th><th class="n">Failed</th></tr></thead>
+<tbody>
+<tr><td>slice-2/control-plane</td><td>18</td><td class="n">12.1 min</td><td class="n">1</td></tr>
+<tr><td>feat/render-snapshots</td><td>9</td><td class="n">14.8 min</td><td class="n bad">2</td></tr>
+<tr><td>feat/subagent-wake</td><td>14</td><td class="n">13.0 min</td><td class="n">0</td></tr>
+</tbody></table>
+<p><a href="https://example.org/builds" target="_blank" rel="noopener noreferrer">All builds</a> · </p><details style="display:inline"><summary>Notes</summary>Medians exclude cached builds.</details><p></p>
+
+</body></html>

@@ -1,0 +1,43 @@
+# One page drawn in headless Chromium for the control plane, from a
+# connection to hearth-render.socket (request on stdin, reply on stdout).
+# The page's own scripts run here, so this unit has no network: each of the
+# three settings under "No network" blocks it by itself
+# (docs/verification/render-egress-2026-10-28/).
+[Unit]
+Description=Hearth page renderer (one page)
+
+[Service]
+ExecStart=/run/hearth-render-proof/hearth-render-page
+Environment=HEARTH_RENDER_CHROMIUM=/run/hearth-render-proof/root/usr/lib/chromium/chromium-headless-shell
+Environment=LD_LIBRARY_PATH=/run/hearth-render-proof/root/usr/lib/aarch64-linux-gnu:/run/hearth-render-proof/root/usr/lib/aarch64-linux-gnu/pulseaudio
+Environment=FONTCONFIG_FILE=/run/hearth-render-proof/fonts.conf
+Environment=HEARTH_RENDER_NO_SANDBOX=1
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+DynamicUser=yes
+# No network.
+# Nothing else of the host.
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+# Not set, because Chromium needs them: RestrictNamespaces (its own sandbox
+# uses user namespaces) and MemoryDenyWriteExecute (V8 compiles code).
+MemoryMax=1G
+TasksMax=256
+# Two schemes at most 20 s each, and starting up.
+RuntimeMaxSec=60

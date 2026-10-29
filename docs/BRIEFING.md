@@ -197,7 +197,12 @@ The layout follows T3 Code (MIT; studied from its source):
 - **Content:**
   - Markdown replies;
   - code highlighted by Shiki in a worker;
-  - **`html_render`** pages, sandboxed and network-free, with a vendored **d3 v7.9.0** via `<script src="hearth:d3">`. Active HTML is disabled, so the tool is no longer offered ([first trim](plans/eval-tool-sets.md#as-built-the-first-trim-2026-10-28)). Pages kept from before are served as inert source through `/api/v1/renders/{id}`.
+  - **`html_render`** pages as **static snapshots** ([plan](plans/html-render-static-snapshots.md); branch `feat/render-snapshots`, not merged).
+    - A page is drawn once, when it is published, by `hearth-render@.service`: headless Chromium in a unit with no network, with a vendored **d3 v7.9.0** via `<script src="hearth:d3">`.
+    - It is drawn light and dark, at 728 px and 320 px, then cleaned of every script.
+    - The reader sees the snapshot that fits their scheme and width, in a frame that may only open links in a new tab.
+    - The tool is offered only where `[render] socket` is configured. Elsewhere it stays unoffered, as the [first trim](plans/eval-tool-sets.md#as-built-the-first-trim-2026-10-28) left it.
+    - Pages from before are served as inert source through `/api/v1/renders/{id}`.
 - **The look:** Zeron's design tokens (dark `#060606` with accent `#8b7cf6`), Geist fonts and lucide icons.
 - **Numeric Markdown tables get a chart drawn by the console** (`src/tableChart.ts`): change, bars, share, progress, line, diverging. The palette is validated for contrast.
 - **SVG and Mermaid** appear in cards (Source, Copy, Expand).

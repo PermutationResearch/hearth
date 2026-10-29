@@ -26,6 +26,10 @@ let
     database_url = "host=${socket} dbname=${db} user=hearth_serve";
     owner_database_url = "host=${socket} dbname=${db} user=hearth";
   }
+  # The control plane offers html_render only when it has a renderer.
+  // lib.optionalAttrs cfg.render.enable {
+    render.socket = "/run/hearth-render/render.sock";
+  }
   // cfg.settings;
   configFile = toml.generate "control.toml" settings;
   pitr = cfg.backups.pitr;
@@ -111,6 +115,20 @@ in
           type = types.str;
           default = "*:0/5";
         };
+      };
+    };
+    render = {
+      enable = mkEnableOption "the html_render renderer: hearth-render.socket, which draws each page in headless Chromium with no network (docs/plans/html-render-static-snapshots.md)";
+      chromium = mkOption {
+        type = types.package;
+        default = pkgs.chromium;
+        defaultText = lib.literalExpression "pkgs.chromium";
+        description = "The Chromium whose `bin/chromium` draws pages.";
+      };
+      maxConnections = mkOption {
+        type = types.ints.positive;
+        default = 4;
+        description = "Pages drawn at once; each may use 1 GiB.";
       };
     };
   };
@@ -232,6 +250,59 @@ in
         AmbientCapabilities = "";
         # Drain, then hand running threads to other instances.
         TimeoutStopSec = "30s";
+      };
+    };
+
+    # The same units as deploy/systemd/hearth-render.socket and
+    # hearth-render@.service. The page's scripts run in the service, so it
+    # has no network: each of PrivateNetwork, RestrictAddressFamilies and
+    # IPAddressDeny blocks it by itself.
+    systemd.sockets.hearth-render = mkIf cfg.render.enable {
+      description = "Hearth page renderer";
+      wantedBy = [ "sockets.target" ];
+      socketConfig = {
+        ListenStream = "/run/hearth-render/render.sock";
+        SocketUser = "root";
+        SocketGroup = "hearth";
+        SocketMode = "0660";
+        DirectoryMode = "0755";
+        Accept = true;
+        MaxConnections = cfg.render.maxConnections;
+      };
+    };
+
+    systemd.services."hearth-render@" = mkIf cfg.render.enable {
+      description = "Hearth page renderer (one page)";
+      environment.HEARTH_RENDER_CHROMIUM = "${cfg.render.chromium}/bin/chromium";
+      serviceConfig = {
+        ExecStart = "${cfg.package}/bin/hearth-render-page";
+        StandardInput = "socket";
+        StandardOutput = "socket";
+        StandardError = "journal";
+        DynamicUser = true;
+        PrivateNetwork = true;
+        RestrictAddressFamilies = "AF_UNIX";
+        IPAddressDeny = "any";
+        PrivateTmp = true;
+        PrivateDevices = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        ProtectKernelTunables = true;
+        ProtectKernelModules = true;
+        ProtectKernelLogs = true;
+        ProtectControlGroups = true;
+        ProtectClock = true;
+        ProtectHostname = true;
+        NoNewPrivileges = true;
+        RestrictSUIDSGID = true;
+        RestrictRealtime = true;
+        LockPersonality = true;
+        SystemCallArchitectures = "native";
+        CapabilityBoundingSet = "";
+        AmbientCapabilities = "";
+        MemoryMax = "1G";
+        TasksMax = 256;
+        RuntimeMaxSec = 60;
       };
     };
 

@@ -1,0 +1,37 @@
+
+ RUN  v5.0.5 /private/tmp/claude-501/-Users-cno-hyper-stigmergic-morphogenesisII/2d3ea2b3-9b94-43f3-9ae9-c6757a2ac8c9/scratchpad/wt/web/console
+
+ ❯ tests/render-frame.test.tsx (6 tests | 1 failed | 5 skipped) 22ms
+   ❯ static snapshots (2)
+     × shows the snapshot of the reader's scheme, may only open links in a new tab, and takes its drawn height 21ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/render-frame.test.tsx > static snapshots > shows the snapshot of the reader's scheme, may only open links in a new tab, and takes its drawn height
+AssertionError: expected [ 'allow-popups', …(2) ] to deeply equal [ 'allow-popups', …(1) ]
+
+- Expected
++ Received
+
+  [
+    "allow-popups",
+    "allow-popups-to-escape-sandbox",
++   "allow-scripts",
+  ]
+
+ ❯ tests/render-frame.test.tsx:67:46
+     65|     expect(frame.getAttribute("src")).toBe("/api/v1/renders/42?policy=…
+     66|     expect(frame.getAttribute("sandbox"), "no scripts, no same-origin,…
+     67|     expect(STATIC_SANDBOX.split(" ").sort()).toEqual(["allow-popups", …
+       |                                              ^
+     68|     expect(frame.getAttribute("height")).toBe("300");
+     69|     expect(screen.queryByText(/Historical HTML source/)).toBeNull();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 skipped (6)
+   Start at  18:13:32
+   Duration  593ms (environment 62%, import 19%, transform 14%, tests 4%)
+

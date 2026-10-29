@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Guard: every link in a snapshot opens in a new tab, so the frame never navigates itself
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first).
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --release --locked --offline -j 1 \
+  -p hearth-render-sanitize --test properties -- --exact a_generated_page_is_never_refused --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

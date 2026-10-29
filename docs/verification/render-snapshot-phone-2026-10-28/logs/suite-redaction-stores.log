@@ -1,0 +1,10 @@
+   Compiling hearth-control v0.1.0 (/private/tmp/claude-501/-Users-cno-hyper-stigmergic-morphogenesisII/2d3ea2b3-9b94-43f3-9ae9-c6757a2ac8c9/scratchpad/wt/crates/hearth-control)
+    Finished `test` profile [unoptimized] target(s) in 2m 57s
+     Running tests/redaction_scan.rs (/Volumes/HearthRender2d3e/target/debug/deps/redaction_scan-788d146370459649)
+
+running 2 tests
+test the_scanner_knows_the_stores_the_database_lets_it_redact ... ok
+test the_marker_lets_only_a_stores_text_columns_change ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 49.41s
+

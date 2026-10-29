@@ -3,7 +3,9 @@ import { ALICE, PASSWORD, check, newContext, signIn } from "./support";
 
 // T-D17 and C2-D3 in a real browser, against the stack that
 // scripts/smoke-visuals.sh starts: the scripted model streams a reply with an
-// ```svg block slowly, one with a Mermaid diagram, and calls html_render.
+// ```svg block slowly, one with a Mermaid diagram, and calls html_render,
+// whose page the renderer draws once and the reader sees as a still snapshot
+// (docs/plans/html-render-static-snapshots.md).
 
 test.skip(!PASSWORD || !process.env.HEARTH_E2E_VISUALS, "run through scripts/smoke-visuals.sh");
 
@@ -66,24 +68,54 @@ test("a Mermaid diagram grows line by line, drawn by Pele", async ({ browser }) 
   await context.close();
 });
 
-test("active HTML rendering is refused without issuing network probes", async ({ browser }) => {
+test("a page an agent shows is a still snapshot: drawn, themed, script-free and offline", async ({ browser }) => {
+  const project = test.info().project;
+  const scheme = project.use.colorScheme === "dark" ? "dark" : "light";
+  // The phone's thread column is narrower than the desktop drawing.
+  const width = (project.use.viewport?.width ?? 1280) < 728 + 64 ? 320 : 728;
   const context = await newContext(browser);
   const alice = await signIn(context, ALICE);
   const probes: string[] = [];
-  alice.on("request", request => {
+  context.on("request", request => {
     if (request.url().includes("probe-from-render")) probes.push(request.url());
   });
   await alice.goto("/machines/acme/dev/threads");
   await alice.getByLabel("Task", { exact: true }).fill("chart the build times");
   await alice.getByRole("button", { name: "Start" }).click();
   await expect(alice).toHaveURL(/\/threads\//);
-  const call = alice.locator("li.j-call").filter({ hasText: "Build times" });
-  await expect(call.locator("summary")).toBeVisible({ timeout: 30_000 });
-  await call.locator("summary").click();
-  await expect(call).toContainText("Active HTML rendering is disabled");
-  await expect(alice.locator("li.j-render iframe")).toHaveCount(0);
-  expect(probes, "refused HTML cannot issue a network probe").toEqual([]);
-  await check(alice, "render-refused");
+
+  const frame = alice.locator("li.j-render iframe").first();
+  await expect(frame).toBeVisible({ timeout: 60_000 });
+  await expect(frame).toHaveAttribute("sandbox", "allow-popups allow-popups-to-escape-sandbox");
+  await expect(frame).toHaveAttribute("src", new RegExp(`\\?policy=static-v1&scheme=${scheme}&width=${width}$`));
+  await expect(alice.getByText("Historical HTML source")).toHaveCount(0);
+
+  // What the page drew when the renderer ran it, and nothing that runs now.
+  const page = alice.frameLocator("li.j-render iframe").first();
+  await expect(page.locator("rect.bar")).toHaveCount(5);
+  await expect(page.locator("#net"), "the page could not reach the network when it was drawn").toHaveText("blocked");
+  await expect(page.locator("script")).toHaveCount(0);
+  await expect(page.locator("#out")).toHaveAttribute("target", "_blank");
+  const height = Number(await frame.getAttribute("height"));
+  expect(height, "the frame takes the drawn height").toBeGreaterThanOrEqual(80);
+
+  // A link opens a new tab, outside the frame.
+  const popup = context.waitForEvent("page");
+  await page.locator("#out").click();
+  const opened = await popup;
+  expect(opened.url()).toContain("127.0.0.1:8080");
+  await opened.close();
+
+  // Full screen shows the same snapshot under the same sandbox.
+  await alice.locator("li.j-render").first().hover();
+  await alice.getByRole("button", { name: "Open full screen" }).first().click();
+  const big = alice.getByTitle("Build times, full screen");
+  await expect(big).toHaveAttribute("sandbox", "allow-popups allow-popups-to-escape-sandbox");
+  await expect(alice.frameLocator('iframe[title="Build times, full screen"]').locator("rect.bar")).toHaveCount(5);
+  await alice.keyboard.press("Escape");
+
+  expect(probes, "no request for the page's probe left the reader's browser").toEqual([]);
+  await check(alice, "render-static");
   await context.close();
 });
 

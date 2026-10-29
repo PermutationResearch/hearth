@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-render-sanitize/src/lib.rs b/crates/hearth-render-sanitize/src/lib.rs
+index 7b74bce..44ef674 100644
+--- a/crates/hearth-render-sanitize/src/lib.rs
++++ b/crates/hearth-render-sanitize/src/lib.rs
+@@ -375,7 +375,7 @@ pub fn sanitize(rendered: &str) -> Result<Snapshot, Refused> {
+     let mut settled = false;
+     for _ in 1..PASSES {
+         let again = builder.clean(&kept).to_string();
+-        if again == kept {
++        if true {
+             settled = true;
+             break;
+         }

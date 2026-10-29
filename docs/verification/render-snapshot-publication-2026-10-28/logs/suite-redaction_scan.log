@@ -1,0 +1,39 @@
+
+running 12 tests
+test a_secret_cut_off_at_the_memory_cap_leaves_no_piece_behind ... FAILED
+test a_second_pass_reads_and_writes_nothing ... ok
+test a_secret_only_memory_shows_is_redacted_there_and_memory_still_matches ... ok
+test a_successor_takes_over_redacted_memory_and_still_matches_its_journal ... ok
+test a_thread_and_its_successor_are_redacted_together ... ok
+test a_threads_secrets_become_exact_markers_wherever_they_were_copied ... FAILED
+test redact_stored_changes_only_what_it_is_given_for_a_published_profile ... ok
+test a_turn_waiting_for_an_approval_is_left_for_later ... ok
+test summaries_are_redacted_and_only_digests_that_held_are_made_again ... ok
+test redacted_text_is_cut_to_its_columns_limit ... ok
+test the_scanner_knows_the_stores_the_database_lets_it_redact ... ok
+test the_marker_lets_only_a_stores_text_columns_change ... ok
+
+failures:
+
+---- a_secret_cut_off_at_the_memory_cap_leaves_no_piece_behind stdout ----
+hearth-control: thread 9da2c4ac-4a65-49a4-97b7-b5d0a9711fef: changes: host: could not read the changes: zsh:2: no such file or directory: /usr/bin/setpriv
+
+thread 'a_secret_cut_off_at_the_memory_cap_leaves_no_piece_behind' (3166109) panicked at crates/hearth-control/tests/redaction_scan.rs:507:5:
+the fixture cuts the key in memory, keeping a piece of it: None
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- a_threads_secrets_become_exact_markers_wherever_they_were_copied stdout ----
+hearth-control: thread 183835c3-515d-44b3-9b28-1189fb4c9d34: changes: host: could not read the changes: zsh:2: no such file or directory: /usr/bin/setpriv
+
+thread 'a_threads_secrets_become_exact_markers_wherever_they_were_copied' (3168664) panicked at crates/hearth-control/tests/redaction_scan.rs:367:5:
+assertion `left == right` failed: what the command printed
+  left: String("exit 127\n[stderr]\nzsh:2: no such file or directory: /usr/bin/setpriv\n")
+ right: "exit 0\n[REDACTED:aws-access-token]\n"
+
+
+failures:
+    a_secret_cut_off_at_the_memory_cap_leaves_no_piece_behind
+    a_threads_secrets_become_exact_markers_wherever_they_were_copied
+
+test result: FAILED. 10 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 225.52s
+

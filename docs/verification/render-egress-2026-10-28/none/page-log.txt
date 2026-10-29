@@ -1,0 +1,9 @@
+beacon: ok true
+fetch: ok opaque
+xhr: ok 200
+dns: failed TypeError: Failed to fetch
+eventsource: failed error
+websocket: failed error
+webrtc: ok gathering gathering
+scheme light: page saw light, height 659
+scheme dark: page saw dark, height 659

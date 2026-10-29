@@ -1,0 +1,11 @@
+--- a/web/console/src/components/HtmlRenderFrame.tsx
++++ b/web/console/src/components/HtmlRenderFrame.tsx
+@@ -71,7 +71,7 @@
+   const figure = useRef<HTMLElement>(null);
+   const available = useWidth(figure);
+   const dark = useMedia("(prefers-color-scheme: dark)");
+-  const scheme = dark ? "dark" : "light";
++  const scheme = dark ? "light" : "light";
+   const width = drawnWidth(available, [...new Set(sizes.map((s) => s.width))]);
+   const drawn = sizes.find((s) => s.scheme === scheme && s.width === width);
+   const src = isStatic

@@ -1,0 +1,18 @@
+--- a/crates/hearth-control/src/threads/renders.rs
++++ b/crates/hearth-control/src/threads/renders.rs
+@@ -31,6 +31,15 @@
+                 pages::MAX_HTML_BYTES
+             ));
+         }
++        // The source first, as before snapshots: then draw it.
++        if let Ok(client) = self.inner.pool.get().await {
++            let _ = client
++                .execute(
++                    "INSERT INTO thread_renders (thread_id, title, height, html) VALUES ($1, $2, 80, $3)",
++                    &[&thread.id, &title, &html],
++                )
++                .await;
++        }
+         let shots = match pages::draw(renderer, html).await {
+             Ok(shots) => shots,
+             Err(reason) => {

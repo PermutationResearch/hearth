@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Guard: a stored snapshot is checked again each time it is served; one that fails is served as inert source, never as HTML
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first). Needs the test database the VM provides.
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --release --locked --offline -j 1 \
+  --config profile.release.package.hearth-control.opt-level=0 -p hearth-control --test renders -- --exact a_stored_snapshot_that_fails_the_check_is_served_as_source --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

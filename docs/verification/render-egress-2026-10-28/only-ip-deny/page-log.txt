@@ -1,0 +1,3 @@
+renderer error: drawing took longer than 20s
+scheme light: page saw light, height 659
+scheme dark: page saw dark, height 659

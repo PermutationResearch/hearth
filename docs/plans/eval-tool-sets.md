@@ -303,6 +303,13 @@ points to it, while active HTML stays disabled (`renders.rs`, since
 call now gets "There is no tool called html_render." Pages kept from before
 are still served as inert source.
 
+*Later the same day:* `html_render` came back as static snapshots
+([plan](html-render-static-snapshots.md), branch `feat/render-snapshots`).
+It is offered only where a renderer is configured, so this trim's verdict
+still describes every instance without one. Where one runs, the tool adds a
+description of about 1,600 characters. That trade has not been measured
+with this suite.
+
 **The suite.** `trim-real-failures`, 40 decision points. The cases are kept
 privately, outside the repo; they name journal points and copy no one's text.
 - **Where they come from.** The live instance's journals, with the

@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -796,7 +796,7 @@
+ 
+     fn specs(&self) -> Vec<Spec> {
+         let mut specs = tools::builtin();
+-        if self.inner.renderer.is_some() {
++        if self.inner.renderer.is_some() || self.inner.renderer.is_none() {
+             specs.push(tools::html_render_spec());
+         }
+         specs.extend(self.inner.extras.iter().map(|e| e.spec.clone()));

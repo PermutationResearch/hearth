@@ -1,0 +1,15 @@
+
+running 10 tests
+test a_busy_thread_is_deferred_and_swept_once_idle ... ok
+test a_cancelled_run_stops_and_is_settled ... ok
+test a_crash_after_a_claim_is_recovered_by_another_worker ... ok
+test a_crash_after_a_batchs_writes_writes_nothing_twice ... ok
+test a_pause_stops_a_batch_already_claimed_and_a_resume_finishes_it ... ok
+test a_retired_profile_stops_its_run ... ok
+test a_shutdown_hands_its_shards_back ... ok
+test a_run_redacts_everything_then_what_was_written_during_it ... ok
+test settings_are_checked ... ok
+test runs_move_only_as_the_plan_says_and_only_for_an_admin ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 197.96s
+

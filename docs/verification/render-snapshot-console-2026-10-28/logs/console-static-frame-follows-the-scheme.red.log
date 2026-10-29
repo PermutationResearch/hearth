@@ -1,0 +1,31 @@
+
+ RUN  v5.0.5 /private/tmp/claude-501/-Users-cno-hyper-stigmergic-morphogenesisII/2d3ea2b3-9b94-43f3-9ae9-c6757a2ac8c9/scratchpad/wt/web/console
+
+ ❯ tests/render-frame.test.tsx (6 tests | 1 failed | 5 skipped) 25ms
+   ❯ static snapshots (2)
+     × shows the snapshot of the reader's scheme, may only open links in a new tab, and takes its drawn height 24ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/render-frame.test.tsx > static snapshots > shows the snapshot of the reader's scheme, may only open links in a new tab, and takes its drawn height
+AssertionError: the frame follows the reader's scheme: expected '/api/v1/renders/42?policy=static-v1&s…' to be '/api/v1/renders/42?policy=static-v1&s…' // Object.is equality
+
+Expected: "/api/v1/renders/42?policy=static-v1&scheme=dark"
+Received: "/api/v1/renders/42?policy=static-v1&scheme=light"
+
+ ❯ tests/render-frame.test.tsx:72:80
+     70|
+     71|     set(true);
+     72|     expect(frame.getAttribute("src"), "the frame follows the reader's …
+       |                                                                                ^
+     73|     expect(frame.getAttribute("height")).toBe("340");
+     74|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 skipped (6)
+   Start at  18:13:33
+   Duration  525ms (environment 69%, import 21%, tests 5%, transform 4%)
+

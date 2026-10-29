@@ -1058,6 +1058,7 @@ impl Threads {
                         None => Outcome::error(format!("no message {id}")),
                     })
                 }
+                "html_render" => Ok(self.publish_render(thread, arguments).await),
                 "papercut" => {
                     let summary = arguments
                         .get("summary")
