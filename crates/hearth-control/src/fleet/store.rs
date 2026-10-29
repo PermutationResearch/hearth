@@ -483,12 +483,12 @@ impl FleetStore {
     ) -> Result<()> {
         let user = person(who)?;
         let reason = reason.map(str::trim).filter(|reason| !reason.is_empty());
-        if let Some(reason) = reason {
-            if reason.chars().count() > 2000 {
-                return Err(Error::Invalid(
-                    "a review reason must be at most 2000 characters".into(),
-                ));
-            }
+        if let Some(reason) = reason
+            && reason.chars().count() > 2000
+        {
+            return Err(Error::Invalid(
+                "a review reason must be at most 2000 characters".into(),
+            ));
         }
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;

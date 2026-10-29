@@ -1,0 +1,8 @@
+diff --git a/crates/hearth-control/src/fleet/store.rs b/crates/hearth-control/src/fleet/store.rs
+--- a/crates/hearth-control/src/fleet/store.rs
++++ b/crates/hearth-control/src/fleet/store.rs
+@@ -517,4 +517,3 @@
+             )
+             .await?;
+-        authorize(&tx, user, owner.get(0), owner.get(1), true).await?;
+         let decision = if approved { "approved" } else { "rejected" };
