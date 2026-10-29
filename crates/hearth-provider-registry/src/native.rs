@@ -1,12 +1,22 @@
 //! Explicit operator installation; no repository or HTTP executable configuration.
-use super::*;
+use super::{
+    ArtifactReference, Capability, CapabilitySet, Deployment, Platform, ProviderId,
+    ProviderRegistry, RegistryError, validate_name,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 
+/// An operator-supplied reference to a protected native provider bundle.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NativeInstallation {
+    /// The native provider whose descriptor is qualified.
     pub provider: ProviderId,
+    /// The platform for which the bundle is qualified.
     pub platform: Platform,
+    /// The operator-owned bundle name.
     pub name: String,
+    /// Lowercase hexadecimal SHA-256 of the bundle manifest, without a prefix.
     pub manifest_sha256: String,
 }
 impl ProviderRegistry {

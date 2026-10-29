@@ -4,11 +4,14 @@
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::{collections::BTreeSet, fmt, str::FromStr};
+use std::collections::BTreeSet;
+use std::fmt;
+use std::str::FromStr;
 
 mod native;
 pub use native::NativeInstallation;
 
+/// A provider selected from Hearth's closed registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ProviderId {
@@ -51,6 +54,7 @@ impl FromStr for ProviderId {
     }
 }
 
+/// An operation a provider may be qualified and authorized to perform.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Capability {
@@ -68,11 +72,13 @@ pub enum Capability {
     ConfigOptions,
 }
 
+/// An ordered set of provider capabilities used in policies and bindings.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct CapabilitySet(BTreeSet<Capability>);
 
 impl CapabilitySet {
+    /// All capabilities known to this version, regardless of qualification.
     pub fn all() -> Self {
         Self::from([
             Capability::TextPrompt,
@@ -109,6 +115,7 @@ impl<const N: usize> From<[Capability; N]> for CapabilitySet {
     }
 }
 
+/// The operating system on which a provider executes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OperatingSystem {
@@ -116,12 +123,14 @@ pub enum OperatingSystem {
     Macos,
     Windows,
 }
+/// The instruction-set architecture on which a provider executes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Architecture {
     Aarch64,
     X86_64,
 }
+/// The operating system and architecture required by a binding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Platform {
@@ -139,6 +148,7 @@ impl Platform {
     };
 }
 
+/// The wire API used by the selected model route.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ModelApi {
@@ -146,6 +156,7 @@ pub enum ModelApi {
     OpenaiChatCompletions,
     AnthropicMessages,
 }
+/// A model route and the control plane's authorization decision for it.
 #[derive(Debug, Clone)]
 pub struct ModelRoute {
     pub id: String,
@@ -153,6 +164,7 @@ pub struct ModelRoute {
     pub authorized: bool,
 }
 
+/// Whether a provider is available for selection, with a reason when it is not.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Deployment {
@@ -160,6 +172,7 @@ pub enum Deployment {
     Disabled { reason: String },
     Unavailable { reason: String },
 }
+/// Where and how a provider is executed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExecutionKind {
@@ -168,6 +181,7 @@ pub enum ExecutionKind {
     #[cfg(feature = "synthetic")]
     SyntheticFixture,
 }
+/// An artifact reference, including built-in and unqualified providers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ArtifactReference {
@@ -184,6 +198,7 @@ pub enum ArtifactReference {
     SyntheticFixture { version: u32 },
 }
 
+/// Registry-owned provider metadata used when resolving a binding.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProviderDescriptor {
@@ -233,6 +248,7 @@ impl ProviderDescriptor {
     }
 }
 
+/// A validated policy revision and the capabilities it permits.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PolicySnapshot {
@@ -253,6 +269,7 @@ impl<'de> Deserialize<'de> for PolicySnapshot {
 }
 
 impl PolicySnapshot {
+    /// Validates the revision name and captures the allowed capabilities.
     pub fn new(revision: &str, allowed: CapabilitySet) -> Result<Self, RegistryError> {
         validate_name(revision)?;
         Ok(Self {
@@ -271,16 +288,22 @@ impl PolicySnapshot {
     }
 }
 
+/// Inputs to provider selection, including control-plane authorization.
 #[derive(Debug, Clone)]
 pub struct SelectionRequest {
+    /// The requested provider; `None` selects the built-in provider.
     pub provider: Option<ProviderId>,
+    /// Where the provider must be qualified to run.
     pub platform: Platform,
+    /// The model route and its authorization decision.
     pub route: ModelRoute,
     /// Supplied by Hearth authorization, never by the provider or repository.
     pub authorized_providers: BTreeSet<ProviderId>,
     /// Absent external negotiation grants no external capability.
     pub negotiated: Option<CapabilitySet>,
+    /// Policy whose allowed capabilities constrain the binding.
     pub policy: PolicySnapshot,
+    /// Capabilities that must survive qualification, negotiation and policy.
     pub required: CapabilitySet,
 }
 
@@ -297,6 +320,10 @@ struct BindingSnapshot {
     effective_capabilities: CapabilitySet,
 }
 
+/// An immutable selection snapshot with a digest for detecting corruption.
+///
+/// The digest is not a signature; a decoded binding still needs authorization
+/// before execution.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ProviderBinding {
     snapshot: BindingSnapshot,
@@ -403,6 +430,7 @@ impl ProviderBinding {
     }
 }
 
+/// Operator-owned descriptors used to select qualified providers.
 #[derive(Debug, Clone)]
 pub struct ProviderRegistry {
     descriptors: Vec<ProviderDescriptor>,
@@ -488,6 +516,9 @@ impl ProviderRegistry {
     pub fn descriptor(&self, id: ProviderId) -> Option<&ProviderDescriptor> {
         self.descriptors.iter().find(|d| d.id == id)
     }
+    /// Resolves an authorized route and provider, refusing missing requirements.
+    /// Effective capabilities are qualified and policy-allowed; external
+    /// providers must also negotiate them. The built-in uses its qualified set.
     pub fn resolve(&self, request: &SelectionRequest) -> Result<ProviderBinding, RegistryError> {
         let provider = request.provider.unwrap_or(ProviderId::Builtin);
         if !request.authorized_providers.contains(&provider) {
@@ -579,6 +610,7 @@ fn validate_name(value: &str) -> Result<(), RegistryError> {
     }
 }
 
+/// A rejected registry configuration, selection or stored binding.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RegistryError {
     UnknownProvider,
