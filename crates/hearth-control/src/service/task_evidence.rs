@@ -1,6 +1,9 @@
 //! Source-authorized task evidence. A link never verifies a claim.
 use super::{Control, Target};
-use crate::{Error, Result, authz::Action, hostrpc::HostRpc, principal::Principal, tasks};
+use crate::authz::Action;
+use crate::hostrpc::HostRpc;
+use crate::principal::Principal;
+use crate::{Error, Result, tasks};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;

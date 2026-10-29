@@ -1,34 +1,26 @@
 //! Explicit session ingress: root evidence, durable replay fence, JWT scope, then accounting.
 use crate::db::GenericClient;
-use crate::{
-    Error, Result,
-    gateway_accounting::GatewayAccounting,
-    gateway_grants::{GatewayGrants, IssuedGrant},
-    gateway_proxy::{GatewayLimits, GatewayProxy},
-    models::Models,
-    threads::{
-        NativeGatewayFactory, NativeGatewaySession, NativeMachineTrust, SessionLease,
-        validate_gateway_scope,
-    },
+use crate::gateway_accounting::GatewayAccounting;
+use crate::gateway_grants::{GatewayGrants, IssuedGrant};
+use crate::gateway_proxy::{GatewayLimits, GatewayProxy};
+use crate::models::Models;
+use crate::threads::{
+    NativeGatewayFactory, NativeGatewaySession, NativeMachineTrust, SessionLease,
+    validate_gateway_scope,
 };
-use axum::{
-    Router,
-    body::Body,
-    extract::State,
-    http::{Request, Response, StatusCode},
-};
+use crate::{Error, Result};
+use axum::Router;
+use axum::body::Body;
+use axum::extract::State;
+use axum::http::{Request, Response, StatusCode};
 use hearth_guest_session::{
     LaunchBinding, ROOT_RECEIPT_MAX_BYTES, RootGatewayRequest, SignedRootReceipt,
 };
 use sha2::{Digest, Sha256};
-use std::{
-    collections::BTreeMap,
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
-    },
-    time::{Duration, SystemTime, UNIX_EPOCH},
-};
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use uuid::Uuid;
 
 pub const ROOT_RECEIPT_HEADER: &str = "x-hearth-root-receipt";

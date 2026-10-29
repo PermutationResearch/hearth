@@ -32,9 +32,9 @@ use hearth_agent_provider_http::{
     AnthropicConfig, AnthropicModel, HttpModel, OpenAiCompatibleConfig, OpenAiCompatibleModel,
     OpenAiResponsesConfig, OpenAiResponsesModel,
 };
+use hearth_agent_transport::tower::Service;
 use hearth_agent_transport::{
     ChatMessage, ChatRole, ProviderAttempt, RecoveryCapability, ToolChoice, TraceContext,
-    tower::Service,
 };
 use serde::Deserialize;
 use sha2::{Digest, Sha256};

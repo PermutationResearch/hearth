@@ -1,9 +1,7 @@
 use super::*;
-use crate::{
-    Error,
-    gateway_accounting::{AccountingScope, Admission},
-    models::{Model, ModelKind},
-};
+use crate::Error;
+use crate::gateway_accounting::{AccountingScope, Admission};
+use crate::models::{Model, ModelKind};
 use hearth_provider_registry::ModelApi;
 use sha2::{Digest, Sha256};
 
@@ -379,10 +377,8 @@ pub(super) fn end_to_end(headers: &HeaderMap, request: bool) -> HeaderMap {
 
 #[cfg(target_os = "linux")]
 fn load_key(path: &std::path::Path) -> Result<axum::http::HeaderValue> {
-    use std::{
-        io::Read,
-        os::unix::fs::{MetadataExt, OpenOptionsExt},
-    };
+    use std::io::Read;
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
     let invalid = || Error::Invalid("upstream key must be an explicit protected file".into());
     if !path.is_absolute() {
         return Err(invalid());

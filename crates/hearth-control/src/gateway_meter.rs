@@ -1,10 +1,8 @@
 //! Passive bounded provider usage observation. Callers forward original bytes unchanged.
 //! Unknown evidence never means zero usage and must not authorize a refund.
 use hearth_agent_transport::ProviderUsage;
-use serde::{
-    Deserialize, Deserializer,
-    de::{self, MapAccess, SeqAccess, Visitor},
-};
+use serde::de::{self, MapAccess, SeqAccess, Visitor};
+use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Number, Value};
 use std::fmt;
 const LIMIT: usize = 64 * 1024;

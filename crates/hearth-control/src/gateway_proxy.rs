@@ -1,22 +1,18 @@
 //! Component gateway whose accepting transport supplies immutable machine identity.
 //! Production machine-bound bridge wiring is a separate qualification gate.
-use crate::{
-    Error, Result,
-    gateway_accounting::{Finalization, GatewayAccounting},
-    gateway_grants::GatewayGrants,
-    models::Models,
-};
-use axum::{
-    Router,
-    body::{Body, Bytes},
-    extract::State,
-    http::{HeaderMap, Request, Response, StatusCode},
-};
-use std::{collections::BTreeMap, sync::Arc, time::Duration};
-use tokio::{
-    sync::{Mutex, mpsc, oneshot, watch},
-    task::{JoinHandle, JoinSet},
-};
+use crate::gateway_accounting::{Finalization, GatewayAccounting};
+use crate::gateway_grants::GatewayGrants;
+use crate::models::Models;
+use crate::{Error, Result};
+use axum::Router;
+use axum::body::{Body, Bytes};
+use axum::extract::State;
+use axum::http::{HeaderMap, Request, Response, StatusCode};
+use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::{Mutex, mpsc, oneshot, watch};
+use tokio::task::{JoinHandle, JoinSet};
 use uuid::Uuid;
 
 mod encoding;

@@ -1,16 +1,12 @@
 //! Review endpoints share Hearth authentication and CSRF middleware.
 use super::{Comment, Context, NewComment, Review};
-use crate::{
-    auth::IdentityProvider,
-    hostrpc::HostRpc,
-    http::{ApiError, App, principal},
-};
-use axum::{
-    Json, Router,
-    extract::{Path, Query, State},
-    http::HeaderMap,
-    routing::{get, post},
-};
+use crate::auth::IdentityProvider;
+use crate::hostrpc::HostRpc;
+use crate::http::{ApiError, App, principal};
+use axum::extract::{Path, Query, State};
+use axum::http::HeaderMap;
+use axum::routing::{get, post};
+use axum::{Json, Router};
 use serde::Deserialize;
 use std::sync::Arc;
 use uuid::Uuid;
