@@ -746,6 +746,9 @@ impl Tree {
 
     /// Apply a summary built for `part` (by the compressor, or found already
     /// stored) to the tree.
+    ///
+    /// Replaces any node already stored for the part. The caller is responsible
+    /// for supplying a valid part and an appropriate summary line and source.
     pub fn resolve(&mut self, part: Part, text: String, source: NodeSource) -> ResolvedNode {
         let oldest_at = self.oldest_at(part).unwrap_or_default();
         let node = Node { text, oldest_at };
@@ -754,15 +757,20 @@ impl Tree {
         ResolvedNode { part, node, source }
     }
 
-    /// Resolve `part` with its deterministic cut, after the compressor failed
-    /// [`FALLBACK_AFTER_FAILURES`] times. The line never changes afterwards,
-    /// so the prompt prefix stays stable.
+    /// Resolve `part` with its deterministic cut.
+    ///
+    /// Callers normally use this after [`FALLBACK_AFTER_FAILURES`] failures;
+    /// this method does not count failures or prevent a later replacement.
+    /// Persisting and retaining the result keeps the prompt prefix stable.
     pub fn give_up(&mut self, part: Part) -> ResolvedNode {
         let text = self.fallback_text(part);
         self.resolve(part, text, NodeSource::Fallback)
     }
 
     /// Adopt a node that a concurrent builder stored first.
+    ///
+    /// Replaces any node already stored for the part; the caller is responsible
+    /// for supplying a valid part and the intended persisted node.
     pub fn adopt(&mut self, part: Part, node: Node) {
         self.nodes.insert(part, node);
         self.fit();
