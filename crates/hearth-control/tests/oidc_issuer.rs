@@ -9,10 +9,40 @@ use axum::{Json, Router, routing::get, routing::post};
 use common::idp::{CLIENT_ID, Signer, claims, jwks, sign};
 use hearth_control::oidc::Oidc;
 use serde_json::json;
+use std::time::Duration;
+
+struct Provider {
+    base: String,
+    stop: Option<tokio::sync::oneshot::Sender<()>>,
+    task: Option<tokio::task::JoinHandle<std::io::Result<()>>>,
+}
+
+impl Provider {
+    async fn close(mut self) {
+        let _ = self.stop.take().unwrap().send(());
+        let mut task = self.task.take().unwrap();
+        match tokio::time::timeout(Duration::from_secs(5), &mut task).await {
+            Ok(result) => result.unwrap().unwrap(),
+            Err(_) => {
+                task.abort();
+                let _ = task.await;
+                panic!("OIDC test provider did not stop");
+            }
+        }
+    }
+}
+
+impl Drop for Provider {
+    fn drop(&mut self) {
+        if let Some(task) = self.task.take() {
+            task.abort();
+        }
+    }
+}
 
 /// A provider at `http://127.0.0.1:<port>/` whose stated issuer is
 /// `stated(base)`; its tokens carry that issuer too.
-async fn provider(stated: fn(&str) -> String) -> String {
+async fn provider(stated: fn(&str) -> String) -> Provider {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let issuer = stated(&base);
@@ -38,13 +68,25 @@ async fn provider(stated: fn(&str) -> String) -> String {
             "/token",
             post(move || async move { Json(json!({"id_token": id_token})) }),
         );
-    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    base
+    let (stop, stopped) = tokio::sync::oneshot::channel();
+    let task = tokio::spawn(async move {
+        axum::serve(listener, app)
+            .with_graceful_shutdown(async {
+                let _ = stopped.await;
+            })
+            .await
+    });
+    Provider {
+        base,
+        stop: Some(stop),
+        task: Some(task),
+    }
 }
 
 #[tokio::test]
 async fn an_issuer_ending_in_a_slash_signs_people_in() {
-    let base = provider(|base| format!("{base}/")).await;
+    let provider = provider(|base| format!("{base}/")).await;
+    let base = &provider.base;
     let oidc = Oidc::new(
         &format!("{base}/"),
         CLIENT_ID,
@@ -58,19 +100,23 @@ async fn an_issuer_ending_in_a_slash_signs_people_in() {
         .expect("a correctly issued token from a slash issuer is accepted");
     assert_eq!(identity.issuer, format!("{base}/"));
     assert_eq!(identity.subject, "slash-person");
+    provider.close().await;
 }
 
 #[tokio::test]
 async fn an_issuer_without_a_slash_still_signs_people_in() {
-    let base = provider(|base| base.to_owned()).await;
+    let provider = provider(|base| base.to_owned()).await;
+    let base = &provider.base;
     let oidc = Oidc::new(&base, CLIENT_ID, "secret", "http://127.0.0.1:9/cb").unwrap();
     let identity = oidc.complete("code", "verifier", "n-1").await.unwrap();
-    assert_eq!(identity.issuer, base);
+    assert_eq!(identity.issuer, *base);
+    provider.close().await;
 }
 
 #[tokio::test]
 async fn a_configured_issuer_that_differs_from_the_stated_one_is_named() {
-    let base = provider(|base| format!("{base}/")).await;
+    let provider = provider(|base| format!("{base}/")).await;
+    let base = &provider.base;
     let oidc = Oidc::new(&base, CLIENT_ID, "secret", "http://127.0.0.1:9/cb").unwrap();
     let error = oidc
         .complete("code", "verifier", "n-1")
@@ -81,4 +127,5 @@ async fn a_configured_issuer_that_differs_from_the_stated_one_is_named() {
         error.contains(&format!("{base}/")) && error.contains("exactly"),
         "the operator is told the exact value: {error}"
     );
+    provider.close().await;
 }
