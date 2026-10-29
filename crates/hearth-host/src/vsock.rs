@@ -85,19 +85,29 @@ pub fn relay(
     mut output: impl Write,
 ) -> Result<()> {
     let mut to_guest = stream.try_clone()?;
+    let (send, receive) = std::sync::mpsc::channel();
     let pump = std::thread::spawn(move || {
         let mut input = BufReader::new(input);
-        loop {
-            let chunk = match input.fill_buf() {
-                Ok([]) | Err(_) => break,
-                Ok(chunk) => chunk.to_vec(),
-            };
-            input.consume(chunk.len());
-            if to_guest.write_all(&chunk).is_err() {
-                break;
+        let result = (|| -> std::io::Result<()> {
+            loop {
+                let chunk = input.fill_buf()?;
+                if chunk.is_empty() {
+                    break;
+                }
+                to_guest.write_all(chunk)?;
+                let len = chunk.len();
+                input.consume(len);
             }
-        }
-        let _ = to_guest.shutdown(std::net::Shutdown::Write);
+            Ok(())
+        })();
+        let failed = result.is_err();
+        let _ = send.send(result);
+        let shutdown = if failed {
+            std::net::Shutdown::Both
+        } else {
+            std::net::Shutdown::Write
+        };
+        let _ = to_guest.shutdown(shutdown);
     });
     let mut from_guest = stream;
     let mut buf = vec![0u8; 32 * 1024];
@@ -112,6 +122,9 @@ pub fn relay(
     // The guest closed: stop waiting for more input.
     let _ = from_guest.shutdown(std::net::Shutdown::Both);
     drop(pump);
+    if let Ok(Err(error)) = receive.try_recv() {
+        return Err(error.into());
+    }
     Ok(())
 }
 

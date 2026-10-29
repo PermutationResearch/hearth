@@ -20,6 +20,47 @@ use hearth_host::vsock;
 /// Linux's limit on a Unix socket path (108 bytes, with its NUL).
 const SOCKET_PATH_MAX: usize = 107;
 
+#[test]
+fn relay_reports_an_input_read_failure() {
+    struct FailedInput;
+    impl Read for FailedInput {
+        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("injected input failure"))
+        }
+    }
+    let (stream, mut guest) = UnixStream::pair().unwrap();
+    let guest_task = std::thread::spawn(move || {
+        let mut received = Vec::new();
+        guest.read_to_end(&mut received).unwrap();
+    });
+    let result = vsock::relay(stream, FailedInput, Vec::new());
+    guest_task.join().unwrap();
+    let error = result.unwrap_err();
+    assert!(
+        error.message().contains("injected input failure"),
+        "{error}"
+    );
+}
+
+#[test]
+fn relay_reports_a_failed_write_to_the_guest() {
+    let (stream, guest) = UnixStream::pair().unwrap();
+    stream.shutdown(std::net::Shutdown::Write).unwrap();
+    let mut probe = stream.try_clone().unwrap();
+    assert!(
+        probe.write_all(b"probe").is_err(),
+        "the fixture must make writes fail"
+    );
+    let (send, receive) = std::sync::mpsc::channel();
+    let relay = std::thread::spawn(move || {
+        let _ = send.send(vsock::relay(stream, &b"data"[..], Vec::new()));
+    });
+    let result = receive.recv_timeout(Duration::from_secs(2));
+    drop(guest);
+    relay.join().unwrap();
+    assert!(result.expect("write failure must end the relay").is_err());
+}
+
 /// Accept one connection on `socket`: answer the handshake for `listening`,
 /// then echo back in upper case.
 fn fake_firecracker(socket: &Path, listening: u32) -> std::thread::JoinHandle<String> {
