@@ -1,0 +1,14 @@
+
+running 9 tests
+test a_page_is_drawn_with_its_schemes_theme_and_d3_only_where_it_asks ... ok
+test a_page_is_drawn_in_both_schemes_at_both_widths_and_kept_with_its_snapshots_and_one_event ... ok
+test a_page_the_renderer_does_not_finish_keeps_nothing ... ok
+test a_page_the_renderer_refuses_keeps_nothing ... ok
+test a_stored_snapshot_that_fails_the_check_is_served_as_source ... ok
+test the_composer_can_list_the_models ... ok
+test historical_html_remains_authorized_but_is_served_as_inert_uncached_source ... ok
+test without_a_renderer_html_render_is_not_offered_and_a_stray_call_persists_no_page ... ok
+test the_sidebar_lists_the_team_threads_a_person_may_see ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.28s
+

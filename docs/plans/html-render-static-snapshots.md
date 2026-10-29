@@ -6,8 +6,11 @@ Status: steps 1 to 3 done (2026-10-28; records:
 [publication and serving](../verification/render-snapshot-publication-2026-10-28/README.md),
 [console](../verification/render-snapshot-console-2026-10-28/README.md),
 [phone drawing](../verification/render-snapshot-phone-2026-10-28/README.md));
-step 5 (docs) done. Not merged or deployed. Before deployment: Chromium's own
-sandbox under the unit, a Linux run of P3 to P6, and the full smoke
+step 5 (docs) done;
+[Linux run](../verification/render-snapshot-linux-2026-10-28/README.md)
+done (suites, Chromium's sandbox under the unit, drawings). Not merged or
+deployed. Before deployment: a host AppArmor profile for its own Chromium
+path, a live control plane with the console, and the full smoke
 (`scripts/smoke-visuals.sh` still describes the 10-20 refusal). Written 2026-10-28.
 
 ## Why
@@ -254,9 +257,11 @@ setup against that control plane.
   and record each change with the reason. Never add an address family other
   than `AF_UNIX`. If it only runs with `--no-sandbox`, say so: the systemd
   unit is then the only process boundary around the page. **Happened on
-  Ubuntu 26.04** (2026-10-28): open before deployment is to confirm the
-  sandbox starts under the unit on NixOS, or to ship an AppArmor profile
-  granting `userns` to Chromium on Ubuntu hosts.
+  Ubuntu 26.04** (2026-10-28). **Answered** the same day: a one-binary
+  AppArmor profile granting `userns` lets the sandbox start under the unit,
+  with P1 still green and its red run still seeing egress
+  ([Linux record](../verification/render-snapshot-linux-2026-10-28/README.md)).
+  NixOS is not run.
 - **Snapshots look wrong** (JS layout fixed at 728 px, colours from script).
   Response: two schemes are drawn; phone width scrolls inside the frame. If
   P6 shows real breakage, add a 360 px snapshot rather than bring scripts back.

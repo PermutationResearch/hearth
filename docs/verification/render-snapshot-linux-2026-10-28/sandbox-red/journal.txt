@@ -1,0 +1,6 @@
+Oct 29 00:11:25 lima-fcnest systemd[1]: Started hearth-render-proof@0-2-66457_70263-0.service - Hearth page renderer (one page) (PID 66457/UID 0).
+Oct 29 00:11:25 lima-fcnest systemd[1]: hearth-render-proof@0-2-66457_70263-0.service: Main process exited, code=exited, status=1/FAILURE
+Oct 29 00:11:25 lima-fcnest systemd[1]: hearth-render-proof@0-2-66457_70263-0.service: Failed with result 'exit-code'.
+Oct 29 00:11:25 lima-fcnest systemd[1]: Started hearth-render-proof@1-4099-66492_70272-0.service - Hearth page renderer (one page) (PID 66492/UID 0).
+Oct 29 00:11:25 lima-fcnest systemd[1]: hearth-render-proof@1-4099-66492_70272-0.service: Main process exited, code=exited, status=1/FAILURE
+Oct 29 00:11:25 lima-fcnest systemd[1]: hearth-render-proof@1-4099-66492_70272-0.service: Failed with result 'exit-code'.

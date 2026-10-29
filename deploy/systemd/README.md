@@ -36,11 +36,26 @@ itself is PostgreSQL's `archive_command`.
   socket = "/run/hearth-render/render.sock"
   ```
 
-  On Ubuntu 26.04 Chromium's own sandbox does not start under this unit:
-  AppArmor restricts unprivileged user namespaces. Until an AppArmor profile
-  grants it, the unit needs `Environment=HEARTH_RENDER_NO_SANDBOX=1`. The
-  unit is then the only boundary around the page's process. See
-  `docs/plans/html-render-static-snapshots.md`.
+  On Ubuntu 24.04 and later, Chromium's own sandbox needs user namespaces,
+  which AppArmor restricts. Grant them to the Chromium binary alone, with
+  the path of the binary `HEARTH_RENDER_CHROMIUM` runs, in
+  `/etc/apparmor.d/hearth-render-chromium`, then
+  `sudo apparmor_parser -r /etc/apparmor.d/hearth-render-chromium`:
+
+  ```
+  abi <abi/4.0>,
+  include <tunables/global>
+  profile hearth-render-chromium /usr/lib/chromium/chromium-headless-shell flags=(unconfined) {
+    userns,
+  }
+  ```
+
+  Without it Chromium refuses to start ("No usable sandbox!"). The fallback
+  is `Environment=HEARTH_RENDER_NO_SANDBOX=1`, which leaves the unit as the
+  only boundary around the page's process. Verified with the staged
+  Debian binary in `fcnest`
+  (`docs/verification/render-snapshot-linux-2026-10-28/`); the path above
+  is Debian's package layout and was not itself tested.
 
 ```bash
 sudo useradd --system --home /var/lib/hearth-control --shell /usr/sbin/nologin hearth

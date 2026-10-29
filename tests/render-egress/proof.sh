@@ -23,7 +23,12 @@
 #                  and the libraries and fonts it needs, under usr/
 #   BINARY         hearth-render-page for this host
 #   OUT            where the logs, capture and reply go
-# Environment: NO_SANDBOX=1 runs Chromium with --no-sandbox.
+# Environment:
+#   NO_SANDBOX=1      runs Chromium with --no-sandbox.
+#   APPARMOR_USERNS=1 loads, for this run only, an AppArmor profile from /run
+#                     that lets the staged Chromium create user namespaces
+#                     (Ubuntu 24.04 and later restrict them), so Chromium's own
+#                     sandbox can start inside the unit; it is removed at the end.
 set -euo pipefail
 
 variant=$1 chromium_root=$2 binary=$3 out=$4
@@ -55,6 +60,18 @@ cat > "$run/fonts.conf" <<EOF
 <fontconfig><dir>$run/root/usr/share/fonts</dir><cachedir>/tmp/fontconfig</cachedir></fontconfig>
 EOF
 lib=$run/root/usr/lib/aarch64-linux-gnu
+profile=""
+if [ "${APPARMOR_USERNS:-}" = 1 ]; then
+  profile=$run/apparmor-chromium
+  cat > "$profile" <<EOF
+abi <abi/4.0>,
+include <tunables/global>
+profile hearth-render-chromium $run/root/usr/lib/chromium/chromium-headless-shell flags=(unconfined) {
+  userns,
+}
+EOF
+  apparmor_parser -r "$profile"
+fi
 
 sed -e "s|^ListenStream=.*|ListenStream=$run/render.sock|" \
     -e "s|^SocketGroup=.*|SocketGroup=root|" \
@@ -90,6 +107,7 @@ journalctl --since "$since" -u 'hearth-render-proof@*' --no-pager > "$out/journa
 systemctl stop hearth-render-proof.socket
 rm -f "$units/hearth-render-proof.socket" "$service"
 systemctl daemon-reload
+if [ -n "$profile" ]; then apparmor_parser -R "$profile"; fi
 
 hits=$(wc -l < "$out/listener.log")
 packets=$(tcpdump -r "$out/capture.pcap" -n "port $port" 2>/dev/null | wc -l)

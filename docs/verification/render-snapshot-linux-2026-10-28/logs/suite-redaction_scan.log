@@ -1,0 +1,17 @@
+
+running 12 tests
+test a_second_pass_reads_and_writes_nothing ... ok
+test a_secret_cut_off_at_the_memory_cap_leaves_no_piece_behind ... ok
+test a_secret_only_memory_shows_is_redacted_there_and_memory_still_matches ... ok
+test a_successor_takes_over_redacted_memory_and_still_matches_its_journal ... ok
+test a_thread_and_its_successor_are_redacted_together ... ok
+test a_threads_secrets_become_exact_markers_wherever_they_were_copied ... ok
+test redact_stored_changes_only_what_it_is_given_for_a_published_profile ... ok
+test a_turn_waiting_for_an_approval_is_left_for_later ... ok
+test redacted_text_is_cut_to_its_columns_limit ... ok
+test summaries_are_redacted_and_only_digests_that_held_are_made_again ... ok
+test the_scanner_knows_the_stores_the_database_lets_it_redact ... ok
+test the_marker_lets_only_a_stores_text_columns_change ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.51s
+
