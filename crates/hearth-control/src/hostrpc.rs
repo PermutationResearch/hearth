@@ -117,6 +117,7 @@ pub fn authorized_keys_line(control_public_key: &str, hearth_host_bin: &str) -> 
     )
 }
 
+#[derive(Clone)]
 pub struct SshHostRpc {
     /// The control plane's private key.
     pub key: PathBuf,
@@ -157,6 +158,15 @@ impl SshHostRpc {
         Ok(path)
     }
 
+    async fn prepare_known_hosts(&self, host: &Host) -> Result<PathBuf> {
+        let rpc = self.clone();
+        let host = host.clone();
+        // Keep the write-and-rename transaction together even if its caller is cancelled.
+        tokio::task::spawn_blocking(move || rpc.known_hosts(&host))
+            .await
+            .map_err(|error| Error::Host(format!("known-hosts preparation failed: {error}")))?
+    }
+
     pub fn ssh_args(&self, host: &Host, known_hosts: &Path) -> Vec<String> {
         vec![
             "-i".into(),
@@ -182,7 +192,7 @@ impl SshHostRpc {
 
 impl HostRpc for SshHostRpc {
     async fn connect(&self, host: &Host, machine: &str, port: u16) -> Result<GuestStream> {
-        let known_hosts = self.known_hosts(host)?;
+        let known_hosts = self.prepare_known_hosts(host).await?;
         let mut child = Command::new("ssh")
             .args(self.ssh_args(host, &known_hosts))
             .args(connect_command(machine, port))
@@ -213,7 +223,7 @@ impl HostRpc for SshHostRpc {
         )
     )]
     async fn call(&self, host: &Host, request: &Value) -> Result<Value> {
-        let known_hosts = self.known_hosts(host)?;
+        let known_hosts = self.prepare_known_hosts(host).await?;
         let mut child = Command::new("ssh")
             .args(self.ssh_args(host, &known_hosts))
             .stdin(Stdio::piped())
@@ -278,6 +288,52 @@ mod tests {
             region: "local".into(),
             arch: "aarch64".into(),
         }
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn slow_known_hosts_read_does_not_block_other_tasks() {
+        use std::io::Write;
+        use std::sync::mpsc;
+
+        let dir =
+            std::env::temp_dir().join(format!("hearth-kh-latency-{}", Uuid::new_v4().simple()));
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join(format!("{}.known_hosts", Uuid::nil()));
+        assert!(
+            std::process::Command::new("mkfifo")
+                .arg(&path)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let (signal, wait) = mpsc::channel();
+        let (ready, opened) = tokio::sync::oneshot::channel();
+        let writer = std::thread::spawn(move || {
+            let mut fifo = std::fs::OpenOptions::new().write(true).open(path).unwrap();
+            let _ = ready.send(());
+            let responsive = wait.recv_timeout(Duration::from_secs(3)).is_ok();
+            fifo.write_all(b"10.0.0.5 ssh-ed25519 AAAAone\n").unwrap();
+            responsive
+        });
+        let rpc = SshHostRpc {
+            key: dir.join("key"),
+            known_hosts_dir: dir.clone(),
+            timeout: Duration::from_secs(1),
+        };
+        let task =
+            tokio::spawn(
+                async move { rpc.connect(&host("ssh-ed25519 AAAAone"), "guest", 22).await },
+            );
+        opened.await.expect("FIFO writer started");
+        let _ = signal.send(());
+        let result = task.await.unwrap();
+        let responsive = writer.join().unwrap();
+        assert!(
+            responsive,
+            "a slow pinned-key read blocked the runtime worker"
+        );
+        assert!(result.is_ok(), "SSH relay should have started");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// Calls run concurrently (several instances' worth of RPCs on one

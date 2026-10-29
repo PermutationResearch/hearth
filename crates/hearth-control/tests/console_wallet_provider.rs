@@ -34,12 +34,12 @@ fn directory() -> TempDir {
     dir
 }
 
-#[test]
-fn unconfigured_wallets_keep_the_exact_strict_policy_for_both_console_sources() {
+#[tokio::test]
+async fn unconfigured_wallets_keep_the_exact_strict_policy_for_both_console_sources() {
     let dir = directory();
     for console in [Console::Embedded, Console::Dir(dir.0.clone())] {
         for path in ["/", "/chat/thread", "/missing.js", "/../outside"] {
-            let response = console.serve(path);
+            let response = console.serve(path).await;
             assert_eq!(response.headers()[header::CONTENT_SECURITY_POLICY], CSP);
             assert_eq!(response.headers()[header::X_FRAME_OPTIONS], "DENY");
             assert_eq!(
@@ -49,15 +49,18 @@ fn unconfigured_wallets_keep_the_exact_strict_policy_for_both_console_sources() 
             assert_eq!(response.headers()[header::REFERRER_POLICY], "same-origin");
         }
         assert_eq!(
-            console.with_wallet_provider(None).serve("/").headers()
-                [header::CONTENT_SECURITY_POLICY],
+            console
+                .with_wallet_provider(None)
+                .serve("/")
+                .await
+                .headers()[header::CONTENT_SECURITY_POLICY],
             CSP
         );
     }
 }
 
-#[test]
-fn the_privy_console_option_allows_only_embedded_email_wallet_and_fixed_rpc_origins() {
+#[tokio::test]
+async fn the_privy_console_option_allows_only_embedded_email_wallet_and_fixed_rpc_origins() {
     let expected = BTreeMap::from([
         ("default-src", vec!["'self'"]),
         (
@@ -94,7 +97,8 @@ fn the_privy_console_option_allows_only_embedded_email_wallet_and_fixed_rpc_orig
     for console in [Console::Embedded, Console::Dir(dir.0.clone())] {
         let response = console
             .with_wallet_provider(Some(WalletProvider::Privy))
-            .serve("/");
+            .serve("/")
+            .await;
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(
             policy(
@@ -107,8 +111,8 @@ fn the_privy_console_option_allows_only_embedded_email_wallet_and_fixed_rpc_orig
     }
 }
 
-#[test]
-fn opting_in_changes_only_console_csp_including_not_found_and_invalid_paths() {
+#[tokio::test]
+async fn opting_in_changes_only_console_csp_including_not_found_and_invalid_paths() {
     let dir = directory();
     for console in [Console::Embedded, Console::Dir(dir.0.clone())] {
         let paths = [
@@ -118,10 +122,13 @@ fn opting_in_changes_only_console_csp_including_not_found_and_invalid_paths() {
             "/missing.js",
             "/../outside",
         ];
-        let strict: Vec<_> = paths.iter().map(|path| console.serve(path)).collect();
+        let mut strict = Vec::new();
+        for path in &paths {
+            strict.push(console.serve(path).await);
+        }
         let opted = console.with_wallet_provider(Some(WalletProvider::Privy));
         for (path, previous) in paths.into_iter().zip(strict) {
-            let response = opted.serve(path);
+            let response = opted.serve(path).await;
             assert_eq!(response.status(), previous.status(), "{path}");
             assert_ne!(
                 response.headers()[header::CONTENT_SECURITY_POLICY],

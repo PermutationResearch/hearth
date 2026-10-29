@@ -44,53 +44,63 @@ impl Console {
         }
     }
 
-    pub fn serve(&self, path: &str) -> Response {
-        if let Self::Privy(console) = self {
-            let mut response = console.serve(path);
+    pub async fn serve(&self, path: &str) -> Response {
+        let mut console = self;
+        let mut privy = false;
+        while let Self::Privy(inner) = console {
+            privy = true;
+            console = inner;
+        }
+        let Some(relative) = clean(path) else {
+            let mut response = not_found();
+            if privy {
+                response.headers_mut().insert(
+                    header::CONTENT_SECURITY_POLICY,
+                    HeaderValue::from_static(PRIVY_CSP),
+                );
+            }
+            return response;
+        };
+        let mut found = console.read(&relative).await;
+        if found.is_none() && !relative.rsplit('/').next().unwrap_or("").contains('.') {
+            found = console
+                .read("index.html")
+                .await
+                .map(|(_, bytes)| ("index.html".to_string(), bytes));
+        }
+        let mut response = match found {
+            Some((name, bytes)) => respond(&name, bytes),
+            None => not_found(),
+        };
+        if privy {
             response.headers_mut().insert(
                 header::CONTENT_SECURITY_POLICY,
                 HeaderValue::from_static(PRIVY_CSP),
             );
-            return response;
         }
-        let Some(relative) = clean(path) else {
-            return not_found();
-        };
-        let found = self.read(&relative).or_else(|| {
-            // A client-side route such as /machines/acme/dev has no extension.
-            let last = relative.rsplit('/').next().unwrap_or("");
-            if last.contains('.') {
-                None
-            } else {
-                self.read("index.html")
-                    .map(|(_, bytes)| ("index.html".to_string(), bytes))
-            }
-        });
-        match found {
-            Some((name, bytes)) => respond(&name, bytes),
-            None => not_found(),
-        }
+        response
     }
 
-    fn read(&self, relative: &str) -> Option<(String, Vec<u8>)> {
+    async fn read(&self, relative: &str) -> Option<(String, Vec<u8>)> {
         let relative = if relative.is_empty() {
             "index.html"
         } else {
             relative
         };
         match self {
-            Console::Privy(console) => console.read(relative),
+            Console::Privy(_) => unreachable!("serve unwraps console providers"),
             Console::Embedded => EMBEDDED
                 .get_file(relative)
                 .map(|f| (relative.to_string(), f.contents().to_vec())),
             Console::Dir(root) => {
-                let root = root.canonicalize().ok()?;
-                let full = root.join(relative).canonicalize().ok()?;
+                let root = tokio::fs::canonicalize(root).await.ok()?;
+                let full = tokio::fs::canonicalize(root.join(relative)).await.ok()?;
                 // Also catches symlinks that point out of the directory.
-                if !full.starts_with(&root) || !full.is_file() {
+                if !full.starts_with(&root) || !tokio::fs::metadata(&full).await.ok()?.is_file() {
                     return None;
                 }
-                std::fs::read(&full)
+                tokio::fs::read(&full)
+                    .await
                     .ok()
                     .map(|bytes| (relative.to_string(), bytes))
             }
@@ -172,8 +182,8 @@ mod tests {
 
     /// The installable app's files: the manifest with its own type, and the
     /// service worker fetched fresh so an update reaches every browser.
-    #[test]
-    fn the_app_manifest_and_service_worker_are_served_as_browsers_require() {
+    #[tokio::test]
+    async fn the_app_manifest_and_service_worker_are_served_as_browsers_require() {
         let dir =
             std::env::temp_dir().join(format!("hearth-console-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(dir.join("assets")).unwrap();
@@ -181,27 +191,36 @@ mod tests {
         std::fs::write(dir.join("sw.js"), "// worker").unwrap();
         std::fs::write(dir.join("assets/app-abc.js"), "// app").unwrap();
         let console = Console::Dir(dir.clone());
-        let header = |path: &str, name: header::HeaderName| {
+        async fn header(console: &Console, path: &str, name: header::HeaderName) -> Option<String> {
             console
                 .serve(path)
+                .await
                 .headers()
                 .get(name)
                 .map(|v| v.to_str().unwrap().to_string())
-        };
+        }
         assert_eq!(
-            header("manifest.webmanifest", header::CONTENT_TYPE).as_deref(),
+            header(&console, "manifest.webmanifest", header::CONTENT_TYPE)
+                .await
+                .as_deref(),
             Some("application/manifest+json")
         );
         assert_eq!(
-            header("sw.js", header::CONTENT_TYPE).as_deref(),
+            header(&console, "sw.js", header::CONTENT_TYPE)
+                .await
+                .as_deref(),
             Some("text/javascript; charset=utf-8")
         );
         assert_eq!(
-            header("sw.js", header::CACHE_CONTROL).as_deref(),
+            header(&console, "sw.js", header::CACHE_CONTROL)
+                .await
+                .as_deref(),
             Some("no-cache")
         );
         assert_eq!(
-            header("assets/app-abc.js", header::CACHE_CONTROL).as_deref(),
+            header(&console, "assets/app-abc.js", header::CACHE_CONTROL)
+                .await
+                .as_deref(),
             Some("public, max-age=31536000, immutable")
         );
         let _ = std::fs::remove_dir_all(dir);

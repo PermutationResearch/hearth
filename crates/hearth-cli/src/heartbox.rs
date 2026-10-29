@@ -79,13 +79,16 @@ pub async fn run(mut args: Vec<String>) -> Result<()> {
             let tool = if command == "write" {
                 let file =
                     take_flag(&mut args, "--file")?.ok_or("write requires --file LOCAL_PATH")?;
-                let length = std::fs::metadata(&file)
+                let length = tokio::fs::metadata(&file)
+                    .await
                     .map_err(|e| format!("{file}: {e}"))?
                     .len();
                 if length > api::MAX_FILE_BYTES as u64 {
                     return Err("file content exceeds the 1 MiB limit".into());
                 }
-                let bytes = std::fs::read(&file).map_err(|e| format!("{file}: {e}"))?;
+                let bytes = tokio::fs::read(&file)
+                    .await
+                    .map_err(|e| format!("{file}: {e}"))?;
                 fields["content_base64"] = json!(STANDARD.encode(bytes));
                 "heartbox_write_file"
             } else {

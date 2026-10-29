@@ -294,6 +294,7 @@ async fn the_console_is_served_with_a_strict_policy_and_never_shadows_the_api() 
     assert_eq!(
         Console::Dir(dir.0.join("site"))
             .serve("/../secret.txt")
+            .await
             .status(),
         StatusCode::NOT_FOUND
     );

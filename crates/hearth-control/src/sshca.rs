@@ -130,7 +130,7 @@ impl SshCa {
         force_command: Option<&str>,
     ) -> Result<Signed> {
         let user = dir.join("user.pub");
-        std::fs::write(&user, format!("{}\n", user_key.trim()))?;
+        tokio::fs::write(&user, format!("{}\n", user_key.trim())).await?;
         let mut keygen = Command::new("ssh-keygen");
         keygen.arg("-q").arg("-s").arg(&self.key).args([
             "-I",
@@ -154,7 +154,8 @@ impl SshCa {
                 String::from_utf8_lossy(&out.stderr).trim()
             )));
         }
-        let certificate = std::fs::read_to_string(dir.join("user-cert.pub"))?
+        let certificate = tokio::fs::read_to_string(dir.join("user-cert.pub"))
+            .await?
             .trim()
             .to_string();
         let fp = Command::new("ssh-keygen")

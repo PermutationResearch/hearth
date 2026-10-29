@@ -844,7 +844,7 @@ async fn console_or_404<R: HostRpc, P: IdentityProvider>(
         )
             .into_response();
     }
-    app.web.console.serve(path)
+    app.web.console.serve(path).await
 }
 
 // ---- people and teams ----------------------------------------------------
@@ -1481,7 +1481,8 @@ async fn terminal<R: HostRpc + 'static, P: IdentityProvider + 'static>(
         issued.host_key.as_deref().unwrap_or_default(),
     );
     let (cols, rows) = crate::terminal::clamp_size(size.cols, size.rows);
-    let session = crate::terminal::Session::spawn(&target, key, &issued.certificate, cols, rows)?;
+    let session =
+        crate::terminal::Session::spawn(&target, key, &issued.certificate, cols, rows).await?;
     // Waking and signing awaited other services; the upgrade itself still
     // needs a live session and current machine authority.
     let who = principal(&app, &headers).await?;

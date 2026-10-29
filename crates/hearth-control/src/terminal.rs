@@ -143,12 +143,15 @@ impl SessionKey {
         let dir =
             std::env::temp_dir().join(format!("hearth-term-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir(&dir)?;
-        std::fs::set_permissions(&dir, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
         // Removed on any failure below, as on success when the session ends.
         let mut key = SessionKey {
             dir,
             public_key: String::new(),
         };
+        std::fs::set_permissions(
+            &key.dir,
+            std::os::unix::fs::PermissionsExt::from_mode(0o700),
+        )?;
         let status = Command::new("ssh-keygen")
             .args([
                 "-q",
@@ -170,7 +173,8 @@ impl SessionKey {
                 "ssh-keygen could not make a session key ({status})"
             )));
         }
-        key.public_key = std::fs::read_to_string(key.key().with_extension("pub"))?
+        key.public_key = tokio::fs::read_to_string(key.key().with_extension("pub"))
+            .await?
             .trim()
             .to_string();
         Ok(key)
@@ -197,7 +201,7 @@ pub struct Session {
 impl Session {
     /// Log in to `target` with `key` and its `certificate`, on a terminal of
     /// `cols` x `rows`.
-    pub fn spawn(
+    pub async fn spawn(
         target: &Target,
         key: SessionKey,
         certificate: &str,
@@ -205,14 +209,14 @@ impl Session {
         rows: u16,
     ) -> Result<Session> {
         let cert = key.dir.join("key-cert.pub");
-        std::fs::write(&cert, format!("{}\n", certificate.trim()))?;
+        tokio::fs::write(&cert, format!("{}\n", certificate.trim())).await?;
         let known_hosts = key.dir.join("known_hosts");
         let host = if target.addr.port() == 22 {
             target.addr.ip().to_string()
         } else {
             format!("[{}]:{}", target.addr.ip(), target.addr.port())
         };
-        std::fs::write(&known_hosts, format!("{host} {}\n", target.host_key.trim()))?;
+        tokio::fs::write(&known_hosts, format!("{host} {}\n", target.host_key.trim())).await?;
         let (pty, slave) = Pty::open(cols, rows)?;
         let mut command = Command::new("setsid");
         // `--ctty`: the new session's controlling terminal is the pty, so a
