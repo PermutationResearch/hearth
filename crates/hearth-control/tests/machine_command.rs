@@ -122,3 +122,164 @@ async fn an_interrupted_transport_cannot_report_a_successful_write() {
         "interrupted write must retain uncertainty"
     );
 }
+
+#[tokio::test]
+async fn incomplete_helper_results_cannot_be_accepted_as_success() {
+    for (name, args) in [
+        (
+            "lsp_find",
+            json!({"path":"main.rs","line":1,"symbol":"x","kind":"definition"}),
+        ),
+        (
+            "debug",
+            json!({"program":"./app","breakpoints":[{"path":"main.rs","line":1}]}),
+        ),
+    ] {
+        for (status, timed_out, dropped) in [
+            (None, true, 0),
+            (Some(1), false, 0),
+            (Some(127), false, 0),
+            (Some(0), false, 1),
+            (None, false, 0),
+        ] {
+            let transport = Transport::new([Output {
+                stdout: b"{\"ok\":true,\"places\":[],\"stops\":[]}\n".to_vec(),
+                status,
+                timed_out,
+                dropped,
+                group_started: true,
+                ..Output::default()
+            }]);
+            let (_send, mut cancel) = watch::channel(false);
+            let outcome = run_machine_tool(
+                &transport,
+                &target(),
+                "/workspace",
+                name,
+                &args,
+                &mut cancel,
+            )
+            .await;
+            assert!(
+                outcome.is_error,
+                "{name}: status={status:?}, timeout={timed_out}, dropped={dropped}"
+            );
+            if name == "debug" {
+                assert!(
+                    outcome.reconciliation_required,
+                    "debug may have affected the program"
+                );
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn successful_helper_result_is_accepted() {
+    let transport = Transport::new([Output {
+        stdout: b"{\"ok\":true,\"places\":[]}\n".to_vec(),
+        status: Some(0),
+        ..Output::default()
+    }]);
+    let (_send, mut cancel) = watch::channel(false);
+    let outcome = run_machine_tool(
+        &transport,
+        &target(),
+        "/workspace",
+        "lsp_find",
+        &json!({"path":"main.rs","line":1,"symbol":"x","kind":"definition"}),
+        &mut cancel,
+    )
+    .await;
+    assert!(!outcome.is_error, "{}", outcome.text);
+}
+
+#[tokio::test]
+async fn cancelled_debugger_reports_uncertain_effects() {
+    let transport = Transport::new([Output {
+        cancelled: true,
+        group_started: true,
+        ..Output::default()
+    }]);
+    let (_send, mut cancel) = watch::channel(false);
+    let outcome = run_machine_tool(
+        &transport,
+        &target(),
+        "/workspace",
+        "debug",
+        &json!({"program":"./app","breakpoints":[{"path":"main.rs","line":1}]}),
+        &mut cancel,
+    )
+    .await;
+    assert!(outcome.cancelled);
+    assert!(outcome.reconciliation_required);
+}
+
+#[tokio::test]
+async fn rename_requires_reconciliation_when_a_successful_write_has_no_receipt() {
+    let old = b"old";
+    let digest = format!("{:x}", Sha256::digest(old));
+    let reply = json!({"ok":true,"files":[{"path":"main.rs","sha256":digest,
+        "edits":[{"start":0,"end":3,"new_text":"new"}]}]});
+    let transport = Transport::new([
+        Output {
+            stdout: format!("{reply}\n").into_bytes(),
+            status: Some(0),
+            ..Output::default()
+        },
+        Output {
+            stdout: old.to_vec(),
+            status: Some(0),
+            ..Output::default()
+        },
+        Output {
+            stdout: Vec::new(),
+            status: Some(0),
+            ..Output::default()
+        },
+    ]);
+    let (_send, mut cancel) = watch::channel(false);
+    let outcome = run_machine_tool(
+        &transport,
+        &target(),
+        "/workspace",
+        "lsp_rename",
+        &json!({"path":"main.rs","line":1,"symbol":"old","new_name":"new"}),
+        &mut cancel,
+    )
+    .await;
+    assert!(outcome.is_error);
+    assert!(outcome.reconciliation_required, "{}", outcome.text);
+    assert!(outcome.text.contains("main.rs"));
+}
+
+#[tokio::test]
+async fn unverified_write_hashes_require_reconciliation() {
+    let actual = format!("{:x}", Sha256::digest(b"new"));
+    for receipt in [
+        format!("hearth-change bad {actual}\n"),
+        format!("hearth-change - {actual} extra\n"),
+        format!("hearth-change - {}\n", "0".repeat(64)),
+    ] {
+        let transport = Transport::new([Output {
+            stdout: receipt.into_bytes(),
+            status: Some(0),
+            ..Output::default()
+        }]);
+        let (_send, mut cancel) = watch::channel(false);
+        let outcome = run_machine_tool(
+            &transport,
+            &target(),
+            "/workspace",
+            "write_file",
+            &json!({"path":"main.rs","content":"new"}),
+            &mut cancel,
+        )
+        .await;
+        assert!(
+            outcome.is_error && outcome.reconciliation_required,
+            "{}",
+            outcome.text
+        );
+    }
+}

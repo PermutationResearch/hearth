@@ -102,6 +102,7 @@ pub(super) async fn debug(
         &request,
         Duration::from_secs(timeout + 15),
         "the debugger",
+        true,
         cancel,
     )
     .await

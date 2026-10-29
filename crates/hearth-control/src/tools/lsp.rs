@@ -97,6 +97,7 @@ async fn ask(
         &request,
         Duration::from_secs(LSP_TIMEOUT_SECS + 15),
         "the language server",
+        false,
         cancel,
     )
     .await?;
