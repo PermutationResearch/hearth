@@ -7,6 +7,9 @@ use tokio::task::{JoinHandle, JoinSet};
 
 use crate::{Error, Result};
 
+/// Keep verifier processes bounded independently of queued requests.
+const MAX_ACTIVE_VERIFIERS: usize = 32;
+
 #[derive(Debug, Default)]
 pub(super) struct Runtime {
     state: Mutex<State>,
@@ -97,7 +100,7 @@ async fn supervise(mut jobs: mpsc::Receiver<Job>, mut stopping: watch::Receiver<
             biased;
             _ = stopping.changed() => break,
             Some(_) = active.join_next(), if !active.is_empty() => {},
-            job = jobs.recv() => match job {
+            job = jobs.recv(), if active.len() < MAX_ACTIVE_VERIFIERS => match job {
                 Some(job) => {
                     let stopping = stopping.clone();
                     active.spawn(async move {

@@ -395,3 +395,73 @@ async fn proof_verification_does_not_hold_a_database_pool_connection() {
     drop(pool);
     h.db.drop_db().await;
 }
+
+#[tokio::test]
+async fn wallet_verifiers_are_bounded_and_queued_requests_resume() {
+    let dir = common::TempDir::new();
+    let script = r#"import json,os,sys,time
+p=sys.argv[1]
+with open(os.path.join(p,str(os.getpid())), 'w') as f: f.write('started')
+while not os.path.exists(os.path.join(p,'release')): time.sleep(0.01)
+print(json.dumps({'valid':True}))"#;
+    let verifier = ProofVerifier::new(
+        "/usr/bin/python3".into(),
+        vec!["-c".into(), script.into(), dir.0.display().to_string()],
+    );
+    let mut requests = tokio::task::JoinSet::new();
+    for _ in 0..32 {
+        let v = verifier.clone();
+        requests.spawn(async move { v.verify(ADDRESS, "ownership", "signature").await });
+    }
+    let starts = || {
+        std::fs::read_dir(&dir.0)
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|entry| entry.file_name() != "release")
+            .count()
+    };
+    let reached = tokio::time::timeout(Duration::from_secs(8), async {
+        while starts() < 32 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .is_ok();
+    let v = verifier.clone();
+    requests.spawn(async move { v.verify(ADDRESS, "ownership", "signature").await });
+    let cancelled_verifier = verifier.clone();
+    let cancelled = tokio::spawn(async move {
+        cancelled_verifier
+            .verify(ADDRESS, "ownership", "signature")
+            .await
+    });
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    cancelled.abort();
+    assert!(cancelled.await.unwrap_err().is_cancelled());
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let active_before_release = starts();
+    std::fs::write(dir.0.join("release"), "go").unwrap();
+    let mut completed = 0;
+    let mut failures = Vec::new();
+    while let Some(result) = requests.join_next().await {
+        match result {
+            Ok(Ok(true)) => completed += 1,
+            other => failures.push(format!("{other:?}")),
+        }
+    }
+    verifier.shutdown().await.unwrap();
+    assert_eq!(
+        starts(),
+        33,
+        "the cancelled queued request must not start a verifier"
+    );
+    assert!(reached, "the first 32 verifiers did not start in time");
+    assert_eq!(
+        active_before_release, 32,
+        "an additional verifier started while all slots were occupied"
+    );
+    assert_eq!(
+        completed, 33,
+        "all queued requests must complete: {failures:?}"
+    );
+}
