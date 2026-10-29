@@ -650,16 +650,30 @@ fn lease_seconds(lease: Duration) -> i64 {
 
 /// The latest scheduled time after `last` that is due by `now`.
 fn latest_due(schedule: &Schedule, last: i64, now: Timestamp) -> Option<i64> {
-    let mut at = Timestamp::from_second(last).ok()?;
-    let mut due = None;
-    for _ in 0..10_000 {
-        match schedule.next_after(at) {
-            Some(next) if next <= now => {
-                due = Some(next.as_second());
-                at = next;
-            }
-            _ => break,
+    const WEEK: i64 = 7 * 24 * 60 * 60;
+    let last_at = Timestamp::from_second(last).ok()?;
+    if last_at >= now {
+        return None;
+    }
+    // Search backward for a recent interval containing a due firing. Starting
+    // one extra week earlier gives the forward walk room to cross a time-zone
+    // gap or repeat before it reaches that interval.
+    let mut start = now.as_second().saturating_sub(WEEK).max(last);
+    loop {
+        let at = Timestamp::from_second(start).ok()?;
+        if schedule.next_after(at).is_some_and(|next| next <= now) {
+            break;
         }
+        if start == last {
+            return None;
+        }
+        start = start.saturating_sub(WEEK).max(last);
+    }
+    let mut at = Timestamp::from_second(start.saturating_sub(WEEK).max(last)).ok()?;
+    let mut due = None;
+    while let Some(next) = schedule.next_after(at).filter(|next| *next <= now) {
+        due = Some(next.as_second());
+        at = next;
     }
     due
 }
