@@ -4,74 +4,125 @@ use ed25519_dalek::{Signer, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+/// Maximum serialized receipt size accepted by the wire decoder and signer.
 pub const ROOT_RECEIPT_MAX_BYTES: usize = 16 * 1024;
 /// Reconstructed by the fixed transport; all other accepted fields are signed end-to-end.
 pub const ROOT_GATEWAY_TRANSPORT_HEADERS: &[&str] =
     &["host", "content-length", "connection", "keep-alive"];
+/// Bootstrap observation included in an admission receipt.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BootstrapReady {
+    /// Session for which bootstrap reported readiness.
     pub handle: SessionHandle,
+    /// Device number of the opened workspace.
     pub workspace_device: u64,
+    /// Inode number of the opened workspace.
     pub workspace_inode: u64,
+    /// Payload process ID observed by bootstrap.
     pub payload_pid: u32,
+    /// Decimal Linux process start time from `/proc/<pid>/stat`; defaults to empty on older wire data.
     #[serde(default)]
     pub payload_start_time: String,
+    /// Loopback gateway URL reported by bootstrap.
     pub gateway_url: String,
 }
+/// Observed session exit and cleanup state.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExitReport {
+    /// Session whose exit was recorded.
     pub handle: SessionHandle,
+    /// Service unit associated with the session.
     pub unit: String,
+    /// Recorded lifecycle status.
     pub status: Status,
+    /// Local process exit code, when available.
     pub local_exit: Option<i32>,
+    /// Number of stderr bytes observed while managing the process.
     pub stderr_bytes: u64,
+    /// Recorded cleanup observations.
     pub cleanup: CleanupReport,
 }
 
+/// Challenge binding a receipt to a bounded time window.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RootChallenge {
+    /// Lowercase hexadecimal challenge nonce.
     pub nonce: String,
+    /// Start of the challenge window, in Unix seconds.
     pub issued_at: u64,
+    /// Exclusive end of the challenge window, in Unix seconds.
     pub expires_at: u64,
 }
+/// Observation carried by a root receipt.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum RootReceiptPayload {
-    GatewayRequest { request: RootGatewayRequest },
-    Admission { ready: BootstrapReady },
-    Stopped { report: ExitReport },
+    /// Metadata for a gateway request.
+    GatewayRequest {
+        /// Canonical observation of the request.
+        request: RootGatewayRequest,
+    },
+    /// Bootstrap readiness for a session.
+    Admission {
+        /// Readiness observation.
+        ready: BootstrapReady,
+    },
+    /// Session exit and cleanup observation.
+    Stopped {
+        /// Exit and cleanup report.
+        report: ExitReport,
+    },
 }
+/// Canonical metadata and digests of a parsed gateway request.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RootGatewayRequest {
+    /// Uppercase HTTP method.
     pub method: String,
+    /// Request path, including any query string.
     pub path: String,
+    /// Lowercase SHA-256 digest of the request body.
     pub body_sha256: String,
     /// Domain-separated digest of both credential header names and their exact values.
     pub authorization_sha256: String,
+    /// Domain-separated digest of accepted end-to-end headers.
     pub headers_sha256: String,
+    /// Observed content type, if present.
     pub content_type: Option<String>,
+    /// Observed content encoding, if present.
     pub content_encoding: Option<String>,
 }
+/// Typed claims covered by a root receipt signature.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RootReceiptClaims {
+    /// Receipt format version.
     pub version: u32,
+    /// Machine to which the receipt is scoped.
     pub machine: Uuid,
+    /// Boot identity associated with the observation.
     pub boot_id: Uuid,
+    /// Launch binding associated with the session.
     pub binding: LaunchBinding,
+    /// Session identity, which must match the binding.
     pub handle: SessionHandle,
+    /// Challenge bound to the observation.
     pub challenge: RootChallenge,
+    /// Receipt issuance time in Unix seconds.
     pub issued_at: u64,
+    /// Observed request or lifecycle event.
     pub payload: RootReceiptPayload,
 }
+/// Root receipt claims and their detached Ed25519 signature.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SignedRootReceipt {
+    /// Claims covered by the signature.
     pub claims: RootReceiptClaims,
+    /// Lowercase hexadecimal signature.
     pub signature: String,
 }
 const ROOT_RECEIPT_DOMAIN: &[u8] = b"hearth.guest-session.root-receipt.v1\0";
@@ -215,12 +266,16 @@ impl SignedRootReceipt {
         }
         Ok(signed)
     }
+    /// Parses bounded wire data without authenticating the receipt.
     pub fn from_json(bytes: &[u8]) -> Result<Self, Error> {
         if bytes.len() > ROOT_RECEIPT_MAX_BYTES {
             return Err(Error::Invalid("root receipt wire bound"));
         }
         serde_json::from_slice(bytes).map_err(|_| Error::Invalid("root receipt document"))
     }
+    /// Validates claim structure and verifies the signature with the supplied key.
+    ///
+    /// The caller must separately establish key trust, expected scope, and current freshness.
     pub fn verify_signature(&self, key: &VerifyingKey) -> Result<(), Error> {
         self.claims.validate()?;
         let signature = crate::lease::decode_signature(&self.signature)?;
