@@ -316,6 +316,196 @@ fn marked(workdir: &str, command: &str, marker: &str, env: &str) -> String {
     )
 }
 
+/// Where a detached call keeps its files on the machine, under the login's
+/// home (docs/plans/detached-tool-calls.md, D1).
+pub const CALLS_DIR: &str = "$HOME/.local/state/hearth/calls";
+/// Bytes a detached call's report keeps from each end of stdout and stderr.
+pub const REPORT_END_BYTES: u64 = 64 * 1024;
+const REPORT_HEADER: &[u8] = b"hearth-report 1\n";
+const REPORT_MISSING: &[u8] = b"hearth-report-missing\n";
+const CALL_ABSENT: &[u8] = b"hearth-absent\n";
+
+/// The name of a detached call's directory: 32 hex digits of
+/// `sha256(thread ":" call)`, so the model's call id never reaches a path
+/// and any control plane can find the directory from the journal alone.
+pub fn call_key(thread: uuid::Uuid, call_id: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(format!("{thread}:{call_id}"));
+    digest[..16].iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The file-record marker of a detached call, in `${TMPDIR:-/tmp}` as
+/// [`marked_group_script`]'s is, but named by the call so a reattaching
+/// control plane lists the same files.
+pub fn call_marker(key: &str) -> String {
+    format!("hearth-bash-{key}")
+}
+
+/// Waits for a call's group to report, reports it as [`group_script`] does,
+/// waits for the group leader to end (its `flock`), then writes the call's
+/// report once and prints it. `$d` is the call's directory.
+const WAIT_AND_REPORT: &str = r#"i=0
+while [ ! -s "$d/pgid" ] && [ ! -e "$d/status" ] && [ "$i" -lt 500 ]; do
+  i=$((i + 1)); sleep 0.01 2>/dev/null || sleep 1
+done
+[ -s "$d/pgid" ] && printf 'hearth-pgid=%s\n' "$(cat "$d/pgid")" >&2
+flock -s "$d/lock" true 2>/dev/null
+r="$d/report"
+if [ ! -s "$r" ]; then
+  {
+    printf 'hearth-report 1\n'
+    if [ -s "$d/status" ]; then printf 'status %s\n' "$(cat "$d/status")"; else printf 'status none\n'; fi
+    for f in out err; do
+      n=$(wc -c < "$d/$f" 2>/dev/null) || n=0
+      n=$((n + 0))
+      h=$n; [ "$h" -gt @END@ ] && h=@END@
+      t=$((n - h)); [ "$t" -gt @END@ ] && t=@END@
+      printf '%s %s %s %s\n' "$f" "$n" "$h" "$t"
+      if [ "$h" -gt 0 ]; then head -c "$h" "$d/$f"; fi
+      if [ "$t" -gt 0 ]; then tail -c "$t" "$d/$f"; fi
+    done
+  } > "$r.t" && mv -f "$r.t" "$r"
+fi
+if [ -s "$r" ]; then rm -f "$d/out" "$d/err"; cat "$r"; else printf 'hearth-report-missing\n'; fi"#;
+
+/// Starts `$2` detached in the call directory `$1`, unless that directory
+/// already exists (`mkdir` is the once-only guard), then waits and reports.
+/// The wrapper holds `lock` for its lifetime; the command runs with that
+/// descriptor closed, so its descendants never make the call look alive.
+/// Directories more than 7 days old whose lock is free are swept first.
+const LAUNCH: &str = r#"c="@CALLS@"; d="$c/$1"
+mkdir -p "$c" 2>/dev/null && chmod 700 "${c%/*}" "$c" 2>/dev/null
+find "$c" -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec sh -c 'flock -n "$1/lock" rm -rf -- "$1"' sh {} \; 2>/dev/null
+if mkdir -m 700 "$d" 2>/dev/null; then
+  : > "${TMPDIR:-/tmp}/$3" 2>/dev/null
+  sleep 0.02 2>/dev/null || sleep 1
+  setsid sh -c 'exec 9>"$1/lock"; flock 9 || exit 70
+printf %s "$$" > "$1/pgid.t" && mv -f "$1/pgid.t" "$1/pgid"
+sh -c "$2" < /dev/null > "$1/out" 2> "$1/err" 9>&-
+s=$?
+printf %s "$s" > "$1/status.t" && mv -f "$1/status.t" "$1/status"' sh "$d" "$2" < /dev/null > /dev/null 2>&1 &
+fi
+"#;
+
+fn with_paths(script: &str) -> String {
+    script
+        .replace("@CALLS@", CALLS_DIR)
+        .replace("@END@", &REPORT_END_BYTES.to_string())
+}
+
+/// Run `command` in `workdir` detached from this SSH channel
+/// (docs/plans/detached-tool-calls.md): its exit status and output go to
+/// the call's directory `key`, and the channel prints the call's report
+/// ([`read_report`]) once the command has ended. Should the channel or the
+/// control plane go away first, [`reattach_script`] collects the report.
+pub fn detached_script(workdir: &str, command: &str, key: &str) -> String {
+    let launch = with_paths(&format!("{LAUNCH}{WAIT_AND_REPORT}"));
+    format!(
+        "cd -- {} && exec sh -c {} sh {} {} {}",
+        quote(workdir),
+        quote(&launch),
+        quote(key),
+        quote(command),
+        quote(&call_marker(key))
+    )
+}
+
+/// Wait for and print the report of the detached call `key`, or
+/// `hearth-absent` when the machine has no directory for it.
+pub fn reattach_script(key: &str) -> String {
+    let reattach = with_paths(&format!(
+        "d=\"@CALLS@/$1\"\n[ -d \"$d\" ] || {{ printf 'hearth-absent\\n'; exit 0; }}\n{WAIT_AND_REPORT}"
+    ));
+    format!("exec sh -c {} sh {}", quote(&reattach), quote(key))
+}
+
+/// What a detached call's channel printed.
+#[derive(Debug)]
+pub enum Report {
+    /// The call's result: the command's own status and output, with what
+    /// the report left out of the middle counted in `dropped`. `status` is
+    /// `None` when the group ended without recording one (it was killed).
+    Ended(Output),
+    /// The machine has no directory for the call.
+    Absent,
+    /// No report: the channel ended first, or the script failed before
+    /// starting the command (`cd`). The channel's own output, unchanged.
+    Channel(Output),
+}
+
+/// Read what [`detached_script`] or [`reattach_script`] printed. The
+/// channel's flags (timed out, cancelled, cleanup) carry over.
+pub fn read_report(mut channel: Output) -> Report {
+    if channel.stdout == CALL_ABSENT {
+        return Report::Absent;
+    }
+    if channel.stdout == REPORT_MISSING {
+        channel.stdout.clear();
+        channel.status = None;
+        return Report::Channel(channel);
+    }
+    let Some(body) = channel.stdout.strip_prefix(REPORT_HEADER) else {
+        return Report::Channel(channel);
+    };
+    let Some((status, mut rest)) = line(body) else {
+        return Report::Channel(channel);
+    };
+    let status = match status.strip_prefix("status ") {
+        Some("none") => None,
+        Some(n) => match n.parse::<i32>() {
+            Ok(n) => Some(n),
+            Err(_) => return Report::Channel(channel),
+        },
+        None => return Report::Channel(channel),
+    };
+    let mut streams = Vec::with_capacity(2);
+    for name in ["out", "err"] {
+        let Some((header, after)) = line(rest) else {
+            return Report::Channel(channel);
+        };
+        let fields: Vec<u64> = match header.strip_prefix(name).map(str::split_whitespace) {
+            Some(fields) => match fields
+                .map(str::parse::<u64>)
+                .collect::<std::result::Result<Vec<u64>, _>>()
+            {
+                Ok(fields) => fields,
+                Err(_) => return Report::Channel(channel),
+            },
+            None => return Report::Channel(channel),
+        };
+        let &[size, head, tail] = fields.as_slice() else {
+            return Report::Channel(channel);
+        };
+        let kept = head.saturating_add(tail);
+        if kept > size || kept > after.len() as u64 {
+            return Report::Channel(channel);
+        }
+        let (bytes, next) = after.split_at(kept as usize);
+        streams.push((bytes.to_vec(), (size - kept) as usize));
+        rest = next;
+    }
+    if !rest.is_empty() {
+        return Report::Channel(channel);
+    }
+    let (err, err_dropped) = streams.pop().expect("two streams");
+    let (out, out_dropped) = streams.pop().expect("two streams");
+    // Anything the script itself said on stderr stays visible.
+    let mut stderr = err;
+    stderr.extend_from_slice(&channel.stderr);
+    Report::Ended(Output {
+        stdout: out,
+        stderr,
+        status,
+        dropped: channel.dropped + out_dropped + err_dropped,
+        ..channel
+    })
+}
+
+fn line(bytes: &[u8]) -> Option<(&str, &[u8])> {
+    let end = bytes.iter().position(|b| *b == b'\n')?;
+    Some((std::str::from_utf8(&bytes[..end]).ok()?, &bytes[end + 1..]))
+}
+
 /// Single-quote for a POSIX shell.
 pub fn quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
@@ -595,5 +785,416 @@ mod pgid_properties {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod report_tests {
+    use super::{Output, Report, call_key, read_report};
+    use proptest::prelude::*;
+
+    fn channel(stdout: &[u8]) -> Output {
+        Output {
+            stdout: stdout.to_vec(),
+            status: Some(0),
+            group_started: true,
+            ..Output::default()
+        }
+    }
+
+    #[test]
+    fn a_report_gives_the_commands_own_status_and_output() {
+        let Report::Ended(output) = read_report(channel(
+            b"hearth-report 1\nstatus 3\nout 6 6 0\nhello\nerr 0 0 0\n",
+        )) else {
+            panic!("a whole report is read");
+        };
+        assert_eq!(
+            output.status,
+            Some(3),
+            "the command's status, not the channel's"
+        );
+        assert_eq!(output.stdout, b"hello\n");
+        assert!(output.stderr.is_empty());
+        assert_eq!(output.dropped, 0);
+        assert!(output.group_started, "the channel's flags carry over");
+    }
+
+    #[test]
+    fn the_middle_a_report_left_out_is_counted_as_dropped() {
+        let Report::Ended(output) = read_report(channel(
+            b"hearth-report 1\nstatus 0\nout 100 2 3\nabxyzerr 7 4 3\n1234567",
+        )) else {
+            panic!("a whole report is read");
+        };
+        assert_eq!(output.stdout, b"abxyz");
+        assert_eq!(output.stderr, b"1234567");
+        assert_eq!(output.dropped, 95, "100 - 5 bytes of stdout were not sent");
+    }
+
+    #[test]
+    fn a_group_that_recorded_no_status_ended_killed() {
+        let Report::Ended(output) = read_report(channel(
+            b"hearth-report 1\nstatus none\nout 0 0 0\nerr 0 0 0\n",
+        )) else {
+            panic!("a whole report is read");
+        };
+        assert_eq!(output.status, None);
+        assert!(
+            output.completion_uncertain(),
+            "a killed group is never `done`"
+        );
+    }
+
+    #[test]
+    fn a_missing_report_is_uncertain_and_absence_is_its_own_answer() {
+        let Report::Channel(output) = read_report(channel(b"hearth-report-missing\n")) else {
+            panic!("no report");
+        };
+        assert!(output.completion_uncertain());
+        assert!(matches!(
+            read_report(channel(b"hearth-absent\n")),
+            Report::Absent
+        ));
+    }
+
+    #[test]
+    fn output_that_is_not_a_report_is_the_channels_own() {
+        let mut cd_failed = channel(b"");
+        cd_failed.status = Some(1);
+        cd_failed.stderr = b"cd: no such directory\n".to_vec();
+        let Report::Channel(output) = read_report(cd_failed) else {
+            panic!("no report");
+        };
+        assert_eq!(output.status, Some(1));
+        for torn in [
+            &b"hearth-report 1\nstatus 0\nout 9 9 0\nshort"[..],
+            b"hearth-report 1\nstatus 0\nout 1 1 0\nxerr 0 0 0\ntrailing",
+            b"hearth-report 1\nstatus zero\nout 0 0 0\nerr 0 0 0\n",
+            b"hearth-report 1\nstatus 0\nout 1 2 0\nxyerr 0 0 0\n",
+        ] {
+            assert!(
+                matches!(read_report(channel(torn)), Report::Channel(_)),
+                "{:?}",
+                String::from_utf8_lossy(torn)
+            );
+        }
+    }
+
+    proptest! {
+        /// A call's directory name is 32 lowercase hex digits whatever the
+        /// model put in its call id, and differs between threads.
+        #[test]
+        fn a_call_key_is_a_plain_fixed_length_name(call in any::<String>(), a in any::<u128>(), b in any::<u128>()) {
+            let (a, b) = (uuid::Uuid::from_u128(a), uuid::Uuid::from_u128(b));
+            let key = call_key(a, &call);
+            prop_assert_eq!(key.len(), 32);
+            prop_assert!(key.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f')), "{}", key);
+            prop_assert_eq!(&key, &call_key(a, &call));
+            if a != b {
+                prop_assert_ne!(key, call_key(b, &call));
+            }
+        }
+
+        /// Any two streams survive a report whole when they fit, and as
+        /// their two ends otherwise.
+        #[test]
+        fn a_report_keeps_both_ends_of_each_stream(
+            out in prop::collection::vec(any::<u8>(), 0..300),
+            err in prop::collection::vec(any::<u8>(), 0..300),
+            end in 1usize..200,
+            status in prop::option::of(0i32..256),
+        ) {
+            let mut report = b"hearth-report 1\n".to_vec();
+            report.extend_from_slice(match status {
+                Some(n) => format!("status {n}\n"),
+                None => "status none\n".to_owned(),
+            }.as_bytes());
+            let mut expected = Vec::new();
+            for (name, bytes) in [("out", &out), ("err", &err)] {
+                let head = bytes.len().min(end);
+                let tail = (bytes.len() - head).min(end);
+                report.extend_from_slice(format!("{name} {} {head} {tail}\n", bytes.len()).as_bytes());
+                let kept = [&bytes[..head], &bytes[bytes.len() - tail..]].concat();
+                report.extend_from_slice(&kept);
+                expected.push((kept, bytes.len() - head - tail));
+            }
+            let Report::Ended(output) = read_report(channel(&report)) else {
+                return Err(TestCaseError::fail("a whole report is read"));
+            };
+            prop_assert_eq!(output.status, status);
+            prop_assert_eq!(&output.stdout, &expected[0].0);
+            prop_assert_eq!(&output.stderr, &expected[1].0);
+            prop_assert_eq!(output.dropped, expected[0].1 + expected[1].1);
+        }
+    }
+}
+
+/// The detached scripts run here under `sh`, with a home of their own, as
+/// the machine's login shell would run them. Linux only: they need
+/// `setsid` and util-linux `flock`, as the guest image has.
+#[cfg(all(test, target_os = "linux"))]
+mod detached_script_tests {
+    use super::{Output, Report, call_marker, detached_script, read_report, reattach_script};
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+    use std::time::{Duration, Instant};
+
+    struct Home(PathBuf);
+
+    impl Home {
+        fn new() -> Home {
+            let dir = std::env::temp_dir()
+                .join(format!("hearth-detached-{}", uuid::Uuid::new_v4().simple()));
+            std::fs::create_dir_all(dir.join("work")).unwrap();
+            Home(dir)
+        }
+
+        fn work(&self) -> String {
+            self.0.join("work").display().to_string()
+        }
+
+        fn call(&self, key: &str) -> PathBuf {
+            self.0.join(".local/state/hearth/calls").join(key)
+        }
+
+        fn run(&self, script: &str) -> Output {
+            let out = Command::new("sh")
+                .arg("-c")
+                .arg(script)
+                .env("HOME", &self.0)
+                .env("TMPDIR", &self.0)
+                .output()
+                .unwrap();
+            // The first stderr line is the group report, as `run` strips it.
+            let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+            let rest = match stderr.split_once('\n') {
+                Some((first, rest)) if first.starts_with("hearth-pgid=") => rest.to_owned(),
+                _ => stderr,
+            };
+            Output {
+                stdout: out.stdout,
+                stderr: rest.into_bytes(),
+                status: out.status.code(),
+                group_started: true,
+                ..Output::default()
+            }
+        }
+
+        fn ended(&self, script: &str) -> Output {
+            match read_report(self.run(script)) {
+                Report::Ended(output) => output,
+                other => panic!("expected a report: {other:?}"),
+            }
+        }
+    }
+
+    impl Drop for Home {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn until(what: &str, done: impl Fn() -> bool) {
+        let start = Instant::now();
+        while !done() {
+            assert!(start.elapsed() < Duration::from_secs(10), "{what}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    fn alive(path: &Path) -> bool {
+        // `flock -n` takes the lock only when no wrapper holds it.
+        !Command::new("flock")
+            .arg("-n")
+            .arg(path)
+            .arg("true")
+            .status()
+            .unwrap()
+            .success()
+    }
+
+    #[test]
+    fn a_detached_call_reports_its_status_output_and_marker() {
+        let home = Home::new();
+        let output = home.ended(&detached_script(
+            &home.work(),
+            "pwd; printf oops >&2; exit 3",
+            "k1",
+        ));
+        assert_eq!(output.status, Some(3));
+        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), home.work());
+        assert_eq!(output.stderr, b"oops");
+        assert!(
+            home.0.join(call_marker("k1")).exists(),
+            "the file-record marker"
+        );
+        let dir = home.call("k1");
+        assert!(
+            dir.join("report").exists(),
+            "the report outlives the channel"
+        );
+        assert!(
+            !dir.join("out").exists() && !dir.join("err").exists(),
+            "the full output does not"
+        );
+    }
+
+    #[test]
+    fn a_reattached_call_gets_the_same_report_and_runs_nothing_again() {
+        let home = Home::new();
+        let first = home.ended(&detached_script(
+            &home.work(),
+            "echo ran >> runs.log; echo once",
+            "k2",
+        ));
+        let again = home.ended(&reattach_script("k2"));
+        assert_eq!((first.status, &first.stdout), (again.status, &again.stdout));
+        let relaunch = home.ended(&detached_script(
+            &home.work(),
+            "echo ran >> runs.log; echo twice",
+            "k2",
+        ));
+        assert_eq!(
+            relaunch.stdout, b"once\n",
+            "an existing directory is never launched again"
+        );
+        assert_eq!(
+            std::fs::read_to_string(home.0.join("work/runs.log")).unwrap(),
+            "ran\n"
+        );
+    }
+
+    #[test]
+    fn a_call_outlives_its_channel_and_is_collected_later() {
+        let home = Home::new();
+        let gate = home.0.join("gate");
+        let mut channel = Command::new("sh")
+            .arg("-c")
+            .arg(detached_script(
+                &home.work(),
+                &format!(
+                    "while [ ! -e '{}' ]; do sleep 0.05; done; echo finished",
+                    gate.display()
+                ),
+                "k3",
+            ))
+            .env("HOME", &home.0)
+            .env("TMPDIR", &home.0)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        until("the wrapper reports its group", || {
+            home.call("k3").join("pgid").exists()
+        });
+        // The control plane goes away: its channel dies with it.
+        channel.kill().unwrap();
+        channel.wait().unwrap();
+        assert!(
+            alive(&home.call("k3").join("lock")),
+            "the command keeps running"
+        );
+        std::fs::write(&gate, "").unwrap();
+        let output = home.ended(&reattach_script("k3"));
+        assert_eq!(output.status, Some(0));
+        assert_eq!(output.stdout, b"finished\n");
+    }
+
+    #[test]
+    fn a_group_killed_before_it_recorded_a_status_reports_none() {
+        let home = Home::new();
+        let mut channel = Command::new("sh")
+            .arg("-c")
+            .arg(detached_script(&home.work(), "sleep 33", "k4"))
+            .env("HOME", &home.0)
+            .env("TMPDIR", &home.0)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let pgid = home.call("k4").join("pgid");
+        until("the wrapper reports its group", || pgid.exists());
+        let group = std::fs::read_to_string(&pgid).unwrap();
+        Command::new("kill")
+            .args(["-KILL", "--", &format!("-{group}")])
+            .status()
+            .unwrap();
+        channel.wait().unwrap();
+        let output = home.ended(&reattach_script("k4"));
+        assert_eq!(output.status, None);
+        assert!(output.completion_uncertain());
+    }
+
+    #[test]
+    fn descendants_of_the_command_do_not_hold_the_call_open() {
+        let home = Home::new();
+        let start = Instant::now();
+        let output = home.ended(&detached_script(
+            &home.work(),
+            "sleep 31 > /dev/null 2>&1 & echo leader done",
+            "k5",
+        ));
+        assert!(
+            start.elapsed() < Duration::from_secs(10),
+            "the report waits only for the leader"
+        );
+        assert_eq!(output.stdout, b"leader done\n");
+        let _ = Command::new("pkill").args(["-f", "^sleep 31$"]).status();
+    }
+
+    #[test]
+    fn a_call_the_machine_has_no_directory_for_is_absent() {
+        let home = Home::new();
+        assert!(matches!(
+            read_report(home.run(&reattach_script("never"))),
+            Report::Absent
+        ));
+    }
+
+    #[test]
+    fn a_missing_working_directory_fails_before_launching() {
+        let home = Home::new();
+        let Report::Channel(output) =
+            read_report(home.run(&detached_script("/nonexistent/hearth", "echo hi", "k6")))
+        else {
+            panic!("no report without a working directory");
+        };
+        assert_ne!(output.status, Some(0));
+        assert!(!home.call("k6").exists(), "nothing was launched");
+    }
+
+    #[test]
+    fn old_finished_calls_are_swept_and_running_ones_kept() {
+        let home = Home::new();
+        home.ended(&detached_script(&home.work(), "true", "old"));
+        let calls = home.0.join(".local/state/hearth/calls");
+        let busy = calls.join("busy");
+        std::fs::create_dir_all(&busy).unwrap();
+        let mut holder = Command::new("flock")
+            .arg(busy.join("lock"))
+            .args(["sleep", "32"])
+            .spawn()
+            .unwrap();
+        until("the holder takes the lock", || alive(&busy.join("lock")));
+        for dir in ["old", "busy"] {
+            assert!(
+                Command::new("touch")
+                    .args(["-d", "8 days ago"])
+                    .arg(calls.join(dir))
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        }
+        home.ended(&detached_script(&home.work(), "true", "new"));
+        assert!(
+            !calls.join("old").exists(),
+            "a free directory over 7 days old is swept"
+        );
+        assert!(busy.exists(), "a held one is not");
+        assert!(calls.join("new").exists());
+        holder.kill().unwrap();
+        holder.wait().unwrap();
     }
 }

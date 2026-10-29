@@ -74,6 +74,11 @@ pub struct Reply {
     /// to return before the text and calls. Other APIs ignore it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning: Option<Value>,
+    /// Send each OpenAI Responses call's arguments only whole, once the call
+    /// is done, with no deltas, as OpenAI's ChatGPT-plan route does for
+    /// parallel calls. Other APIs ignore it.
+    #[serde(default)]
+    pub whole_call_arguments: bool,
 }
 
 /// A tool call the model makes.
@@ -178,6 +183,12 @@ impl Reply {
     #[must_use]
     pub fn slow(mut self, chunk_delay_ms: u64) -> Self {
         self.chunk_delay_ms = chunk_delay_ms;
+        self
+    }
+
+    #[must_use]
+    pub fn whole_call_arguments(mut self) -> Self {
+        self.whole_call_arguments = true;
         self
     }
 }
@@ -691,13 +702,16 @@ fn responses_output(reply: &Reply) -> Vec<Value> {
             "content": [{"type": "output_text", "text": reply.text, "annotations": []}],
         }));
     }
-    for call in &reply.tool_calls {
-        output.push(json!({
-            "type": "function_call", "call_id": call.id, "name": call.name,
-            "arguments": call.arguments.to_string(), "status": "completed",
-        }));
-    }
+    output.extend(reply.tool_calls.iter().map(responses_call));
     output
+}
+
+/// A finished Responses call item.
+fn responses_call(call: &ScriptedCall) -> Value {
+    json!({
+        "type": "function_call", "call_id": call.id, "name": call.name,
+        "arguments": call.arguments.to_string(), "status": "completed",
+    })
 }
 
 fn responses_json(reply: &Reply, model: &str, position: usize) -> Value {
@@ -745,13 +759,24 @@ fn responses_events(reply: &Reply, model: &str, position: usize) -> Vec<String> 
             "response.output_item.added",
             json!({"output_index": index, "item": {"type": "function_call", "call_id": call.id, "name": call.name, "arguments": ""}}),
         ));
-        let (first, second) = argument_halves(&call.arguments);
-        for part in [first, second] {
-            frames.push(event(
-                "response.function_call_arguments.delta",
-                json!({"output_index": index, "delta": part}),
-            ));
+        if !reply.whole_call_arguments {
+            let (first, second) = argument_halves(&call.arguments);
+            for part in [first, second] {
+                frames.push(event(
+                    "response.function_call_arguments.delta",
+                    json!({"output_index": index, "delta": part}),
+                ));
+            }
         }
+        // As OpenAI does, the whole arguments again once the call is done.
+        frames.push(event(
+            "response.function_call_arguments.done",
+            json!({"output_index": index, "arguments": call.arguments.to_string()}),
+        ));
+        frames.push(event(
+            "response.output_item.done",
+            json!({"output_index": index, "item": responses_call(call)}),
+        ));
         index += 1;
     }
     let terminal = if reply.truncated {

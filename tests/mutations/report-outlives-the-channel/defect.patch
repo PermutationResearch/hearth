@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/sshexec.rs b/crates/hearth-control/src/sshexec.rs
+index 0f7bc35..ada2231 100644
+--- a/crates/hearth-control/src/sshexec.rs
++++ b/crates/hearth-control/src/sshexec.rs
+@@ -366,7 +366,7 @@ if [ ! -s "$r" ]; then
+     done
+   } > "$r.t" && mv -f "$r.t" "$r"
+ fi
+-if [ -s "$r" ]; then rm -f "$d/out" "$d/err"; cat "$r"; else printf 'hearth-report-missing\n'; fi"#;
++if [ -s "$r" ]; then rm -f "$d/out" "$d/err"; cat "$r"; rm -f "$r"; else printf 'hearth-report-missing\n'; fi"#;
+ 
+ /// Starts `$2` detached in the call directory `$1`, unless that directory
+ /// already exists (`mkdir` is the once-only guard), then waits and reports.

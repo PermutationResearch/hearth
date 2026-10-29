@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/sshexec.rs b/crates/hearth-control/src/sshexec.rs
+index 0f7bc35..7f8eb32 100644
+--- a/crates/hearth-control/src/sshexec.rs
++++ b/crates/hearth-control/src/sshexec.rs
+@@ -376,7 +376,7 @@ if [ -s "$r" ]; then rm -f "$d/out" "$d/err"; cat "$r"; else printf 'hearth-repo
+ const LAUNCH: &str = r#"c="@CALLS@"; d="$c/$1"
+ mkdir -p "$c" 2>/dev/null && chmod 700 "${c%/*}" "$c" 2>/dev/null
+ find "$c" -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec sh -c 'flock -n "$1/lock" rm -rf -- "$1"' sh {} \; 2>/dev/null
+-if mkdir -m 700 "$d" 2>/dev/null; then
++if mkdir -p -m 700 "$d" 2>/dev/null; then
+   : > "${TMPDIR:-/tmp}/$3" 2>/dev/null
+   sleep 0.02 2>/dev/null || sleep 1
+   setsid sh -c 'exec 9>"$1/lock"; flock 9 || exit 70

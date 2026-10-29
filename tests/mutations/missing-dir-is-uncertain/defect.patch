@@ -1,0 +1,15 @@
+diff --git a/crates/hearth-control/src/tools.rs b/crates/hearth-control/src/tools.rs
+index 18eeda1..8f8d28d 100644
+--- a/crates/hearth-control/src/tools.rs
++++ b/crates/hearth-control/src/tools.rs
+@@ -1142,7 +1142,9 @@ pub async fn reattach_bash(
+     };
+     let output = match read_report(output) {
+         Report::Absent => {
+-            return Reattached::Lost("the machine has no record of the command".into());
++            return Reattached::Ended(
++                bash(key, target, workdir, args, Launch::Detached(call_key), cancel).await,
++            );
+         }
+         Report::Channel(output) if output.ssh_failed() => {
+             return Reattached::Lost(format!(
