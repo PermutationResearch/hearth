@@ -7,7 +7,7 @@
 //! Replies come from a script, in order, whichever format a request uses. A
 //! reply can be text, tool calls, or both, with the token usage to report; it
 //! can require the request to contain some text, fail with an HTTP status, or
-//! stream slowly. Every request is recorded. Nothing is random, so a test run
+//! stream slowly. Every valid JSON request is recorded. Nothing is random, so a test run
 //! is the same every time.
 //!
 //! A request after the script runs out, or one missing its expected text, gets
@@ -227,6 +227,7 @@ struct Shared {
     served: usize,
     requests: Vec<Recorded>,
     record_to: Option<PathBuf>,
+    record_failed: bool,
     /// The window `/props` reports, as llama.cpp's server does; unset: 404.
     context_window: Option<u64>,
     /// The loaded models `/api/ps` lists, as Ollama does; unset: 404.
@@ -253,11 +254,18 @@ impl ScriptedModel {
         script: Vec<Reply>,
         record_to: Option<PathBuf>,
     ) -> std::io::Result<Self> {
+        if let Some(path) = &record_to {
+            std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path)?;
+        }
         let shared = Arc::new(Mutex::new(Shared {
             replies: script.into(),
             served: 0,
             requests: Vec::new(),
             record_to,
+            record_failed: false,
             context_window: None,
             loaded: None,
         }));
@@ -275,6 +283,12 @@ impl ScriptedModel {
             let _ = axum::serve(listener, router).await;
         });
         Ok(Self { addr, shared, task })
+    }
+
+    /// Stop the server and wait until its serving task has ended.
+    pub async fn shutdown(mut self) {
+        self.task.abort();
+        let _ = (&mut self.task).await;
     }
 
     /// The base URL both clients take: `http://127.0.0.1:<port>/v1`.
@@ -351,11 +365,14 @@ fn answer(shared: &Mutex<Shared>, api: Api, headers: &HeaderMap, raw: &[u8]) -> 
     let raw_text = String::from_utf8_lossy(raw);
     let (reply, position) = {
         let mut shared = shared.lock().unwrap();
-        let next = shared.replies.pop_front();
-        let position = shared.served;
-        if next.is_some() {
-            shared.served += 1;
+        if shared.record_failed {
+            return refuse(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "scripted model: request recording failed",
+            );
         }
+        let next = shared.replies.front().cloned();
+        let position = shared.served;
         let refused = match &next {
             None => true,
             Some(reply) => reply
@@ -377,19 +394,29 @@ fn answer(shared: &Mutex<Shared>, api: Api, headers: &HeaderMap, raw: &[u8]) -> 
             body: body.clone(),
             reply: (!refused).then_some(position),
         };
-        if let Some(path) = &shared.record_to
-            && let Ok(mut file) = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(path)
-        {
-            let _ = writeln!(
-                file,
-                "{}",
-                serde_json::to_string(&recorded).unwrap_or_default()
-            );
+        if let Some(path) = &shared.record_to {
+            let write = (|| -> std::io::Result<()> {
+                let mut file = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(path)?;
+                let encoded = serde_json::to_string(&recorded).map_err(std::io::Error::other)?;
+                writeln!(file, "{encoded}")
+            })();
+            if let Err(error) = write {
+                eprintln!("scripted model: request recording failed: {error}");
+                shared.record_failed = true;
+                return refuse(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "scripted model: request recording failed",
+                );
+            }
         }
         shared.requests.push(recorded);
+        if next.is_some() {
+            shared.replies.pop_front();
+            shared.served += 1;
+        }
         (next, position)
     };
     let Some(reply) = reply else {
