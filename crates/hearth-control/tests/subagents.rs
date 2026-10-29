@@ -8,8 +8,9 @@ mod common;
 use std::process::Command;
 use std::time::Duration;
 
-use common::agent::{World, world};
-use hearth_testmodel::Reply;
+use common::agent::{World, model, service, world};
+use common::harness::Harness;
+use hearth_testmodel::{Reply, ScriptedModel};
 use serde_json::{Value, json};
 
 async fn children(w: &World, parent: &str) -> Vec<Value> {
@@ -38,6 +39,80 @@ fn output(results: &[Value], call: &str) -> String {
         .as_str()
         .unwrap()
         .to_owned()
+}
+
+#[tokio::test]
+async fn stopping_a_subagent_cancels_a_remote_runner() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "spawn",
+                "spawn_agent",
+                json!({"task": "first task", "title": "worker", "wait": true}),
+            ),
+            Reply::text("first done"),
+            Reply::text("ready"),
+            Reply::tool("stop", "stop_agent", json!({"id": "worker"})),
+            Reply::text("stopping"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let parent = w.start("start a child", json!({})).await;
+    assert_eq!(w.settled(&parent).await["state"], "idle");
+    let child = children(&w, &parent).await[0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let remote_model = ScriptedModel::start(vec![Reply::text("too late").slow(10_000)])
+        .await
+        .unwrap();
+    let configs = vec![model("chat", &remote_model), model("small", &w.compressor)];
+    let remote = Harness::attach(&w.h.db.url, |pool| {
+        service(pool, &configs, w.lease, &w.key, &w.sshd, &w.deploys)
+    })
+    .await;
+    let (status, body, _) = remote
+        .call(
+            "POST",
+            &format!("/api/v1/threads/{child}/messages"),
+            Some(&w.alice),
+            Some(json!({"text":"remote work"})),
+        )
+        .await;
+    assert!(status.is_success(), "{body}");
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while remote_model.requests().is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("remote runner must reach the model");
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{parent}/messages"),
+            Some(json!({"text":"stop the worker"})),
+        )
+        .await;
+    assert!(status.is_success(), "{body}");
+    assert_eq!(w.settled(&parent).await["state"], "idle");
+    let results = w.results(&parent).await;
+    assert!(
+        output(&results, "stop").contains("Stopping subagent"),
+        "{results:?}"
+    );
+    tokio::time::timeout(Duration::from_secs(5), remote.app.threads.idle_for_tests())
+        .await
+        .expect("remote runner did not stop");
+    assert!(
+        w.events(&child)
+            .await
+            .iter()
+            .any(|(kind, _)| kind == "turn.cancelled")
+    );
+    remote_model.shutdown().await;
 }
 
 #[tokio::test]
