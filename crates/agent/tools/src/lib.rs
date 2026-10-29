@@ -30,9 +30,11 @@
 //! registry keeps its behaviour and capability checks; the adapter that
 //! wraps it lives in `src/tools/agent_tools_facade.rs`.
 
-use std::{collections::HashSet, sync::Arc};
+use std::collections::HashSet;
+use std::sync::Arc;
 
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use serde_json::Value;
 

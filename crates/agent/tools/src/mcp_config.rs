@@ -32,7 +32,9 @@
 //! first duplicate; and the whole build-error matrix (empty set, empty name,
 //! duplicate server, empty command/URL, zero timeout, unsupported option).
 
-use std::{collections::BTreeMap, path::PathBuf, time::Duration};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::time::Duration;
 
 const DEFAULT_STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
 const DEFAULT_TOOL_TIMEOUT: Duration = Duration::from_secs(300);

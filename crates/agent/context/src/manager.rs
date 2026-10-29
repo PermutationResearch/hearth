@@ -33,16 +33,14 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    estimate::{
-        self, estimate_item_tokens_with, estimate_items_tokens_with, message_text_token_count,
-        truncate_middle_with_token_budget,
-    },
-    projection::{self, ProjectionFact, TranscriptProjection},
-    token_count::{ApproxTokenCounter, TokenCounter},
-    transcript::{MessageRole, OutputPart, TranscriptItem},
-    ContextError,
+use crate::estimate::{
+    self, estimate_item_tokens_with, estimate_items_tokens_with, message_text_token_count,
+    truncate_middle_with_token_budget,
 };
+use crate::projection::{self, ProjectionFact, TranscriptProjection};
+use crate::token_count::{ApproxTokenCounter, TokenCounter};
+use crate::transcript::{MessageRole, OutputPart, TranscriptItem};
+use crate::ContextError;
 
 /// Message rewritten over a trimmed tool output (ported verbatim).
 pub const CONTEXT_WINDOW_TRUNCATED_OUTPUT_MESSAGE: &str =

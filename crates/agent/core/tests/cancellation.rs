@@ -1,8 +1,6 @@
-use std::{
-    future::{ready, Ready},
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::future::{ready, Ready};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use futures_channel::oneshot;
 use futures_executor::block_on;
