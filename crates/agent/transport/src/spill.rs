@@ -4,6 +4,12 @@
 //! narrow contract: a tool result larger than the model budget is persisted
 //! before the model sees a UTF-8-safe head/tail preview, and the preview
 //! carries an opaque locator rather than silently destroying the full result.
+//!
+//! New locators use a versioned, byte-escaped namespace. Older locators used
+//! lossy names: two sessions could share one. A store can preserve legacy
+//! recall by implementing an atomic owner-checked read from trusted metadata.
+//! Without that metadata legacy ownership cannot be established from a locator
+//! or content digest; such entries need trusted migration before recall.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -28,18 +34,50 @@ pub trait SpillStore: Send + Sync {
 #[async_trait::async_trait]
 pub trait RecallStore: SpillStore {
     async fn get(&self, locator: &str) -> Result<Option<String>, String>;
+
+    /// Atomically check a legacy locator's recorded owner and read its contents.
+    /// Stores without owner metadata must leave legacy recall unsupported.
+    async fn get_legacy_for_session(
+        &self,
+        _locator: &str,
+        _session_id: &str,
+    ) -> Result<LegacyRecall, String> {
+        Ok(LegacyRecall::Unverified)
+    }
+}
+
+/// The outcome of a store's atomic legacy ownership check.
+#[derive(Debug)]
+pub enum LegacyRecall {
+    /// The locator exists and belongs to the requested session.
+    Found(String),
+    /// The locator does not exist.
+    NotFound,
+    /// The locator belongs to a different session.
+    OutOfScope,
+    /// The store cannot establish the original owner.
+    Unverified,
 }
 
 /// Deterministic in-memory store for focused contract tests.
 #[derive(Default)]
 pub struct MemorySpillStore {
-    values: Mutex<HashMap<String, String>>,
+    values: Mutex<HashMap<String, MemorySpill>>,
+}
+
+struct MemorySpill {
+    owner: String,
+    content: String,
 }
 
 impl MemorySpillStore {
     #[must_use]
     pub fn get(&self, locator: &str) -> Option<String> {
-        self.values.lock().ok()?.get(locator).cloned()
+        self.values
+            .lock()
+            .ok()?
+            .get(locator)
+            .map(|entry| entry.content.clone())
     }
 
     #[must_use]
@@ -61,7 +99,7 @@ impl SpillStore for MemorySpillStore {
     async fn put(
         &self,
         locator: &str,
-        _session_id: &str,
+        session_id: &str,
         _call_id: &str,
         content: &str,
     ) -> Result<(), String> {
@@ -69,7 +107,13 @@ impl SpillStore for MemorySpillStore {
             .values
             .lock()
             .map_err(|_| "spill memory store lock poisoned".to_owned())?;
-        values.insert(locator.to_owned(), content.to_owned());
+        values.insert(
+            locator.to_owned(),
+            MemorySpill {
+                owner: session_id.to_owned(),
+                content: content.to_owned(),
+            },
+        );
         Ok(())
     }
 }
@@ -78,6 +122,22 @@ impl SpillStore for MemorySpillStore {
 impl RecallStore for MemorySpillStore {
     async fn get(&self, locator: &str) -> Result<Option<String>, String> {
         Ok(MemorySpillStore::get(self, locator))
+    }
+
+    async fn get_legacy_for_session(
+        &self,
+        locator: &str,
+        session_id: &str,
+    ) -> Result<LegacyRecall, String> {
+        let values = self
+            .values
+            .lock()
+            .map_err(|_| "spill memory store lock poisoned".to_owned())?;
+        Ok(match values.get(locator) {
+            None => LegacyRecall::NotFound,
+            Some(entry) if entry.owner != session_id => LegacyRecall::OutOfScope,
+            Some(entry) => LegacyRecall::Found(entry.content.clone()),
+        })
     }
 }
 
@@ -541,7 +601,7 @@ pub async fn spill_tool_result(
         });
     }
     let locator = format!(
-        "hsm-spill://{}/{}/{}",
+        "hsm-spill://v2/{}/{}/{}",
         encode_segment(session_id),
         turn,
         encode_segment(call_id)
@@ -582,15 +642,42 @@ pub async fn recall_tool_result(
     if session_id.trim().is_empty() || locator.trim().is_empty() {
         return Err(RecallError::InvalidIdentity);
     }
-    let expected_prefix = format!("hsm-spill://{}/", encode_segment(session_id));
-    if !locator.starts_with(&expected_prefix) {
-        return Err(RecallError::OutOfScope);
-    }
-    let content = store
-        .get(locator)
-        .await
-        .map_err(RecallError::Store)?
-        .ok_or(RecallError::NotFound)?;
+    let v2 = locator.strip_prefix("hsm-spill://v2/").and_then(|rest| {
+        let mut parts = rest.split('/');
+        match (parts.next(), parts.next(), parts.next(), parts.next()) {
+            (Some(session), Some(turn), Some(call), None)
+                if turn.parse::<u64>().is_ok() && !call.is_empty() =>
+            {
+                Some(session)
+            }
+            _ => None,
+        }
+    });
+    let content = if let Some(session) = v2 {
+        if session != encode_segment(session_id) {
+            return Err(RecallError::OutOfScope);
+        }
+        store
+            .get(locator)
+            .await
+            .map_err(RecallError::Store)?
+            .ok_or(RecallError::NotFound)?
+    } else {
+        let prefix = format!("hsm-spill://{}/", legacy_segment(session_id));
+        if !locator.starts_with(&prefix) {
+            return Err(RecallError::OutOfScope);
+        }
+        match store
+            .get_legacy_for_session(locator, session_id)
+            .await
+            .map_err(RecallError::Store)?
+        {
+            LegacyRecall::Found(content) => content,
+            LegacyRecall::NotFound => return Err(RecallError::NotFound),
+            LegacyRecall::OutOfScope => return Err(RecallError::OutOfScope),
+            LegacyRecall::Unverified => return Err(RecallError::LegacyOwnershipUnverified),
+        }
+    };
     let actual_digest = digest(&content);
     if actual_digest != expected_digest {
         return Err(RecallError::DigestMismatch {
@@ -609,6 +696,8 @@ pub enum RecallError {
     OutOfScope,
     #[error("spilled result was not found")]
     NotFound,
+    #[error("legacy spill ownership cannot be verified; migrate it using trusted store metadata")]
+    LegacyOwnershipUnverified,
     #[error("spilled result digest mismatch: expected {expected}, actual {actual}")]
     DigestMismatch { expected: String, actual: String },
     #[error("governed recall store refused the read: {0}")]
@@ -646,6 +735,19 @@ fn safe_suffix(value: &str, max_bytes: usize) -> String {
 }
 
 fn encode_segment(value: &str) -> String {
+    use std::fmt::Write;
+    let mut encoded = String::new();
+    for byte in value.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_') {
+            encoded.push(char::from(byte));
+        } else {
+            write!(&mut encoded, "%{byte:02X}").expect("writing to a string cannot fail");
+        }
+    }
+    encoded
+}
+
+fn legacy_segment(value: &str) -> String {
     value
         .chars()
         .map(|ch| match ch {
@@ -700,7 +802,7 @@ mod tests {
         assert!(result.preview.starts_with("abcd"));
         assert!(result.preview.ends_with("wxyz"));
         assert!(result.preview.contains("18 bytes omitted"));
-        assert!(result.locator.starts_with("hsm-spill://session-1/"));
+        assert!(result.locator.starts_with("hsm-spill://v2/session-1/"));
         assert_eq!(result.byte_size, 26);
         assert_eq!(
             store.get(&result.locator).as_deref(),

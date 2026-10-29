@@ -351,6 +351,7 @@ impl MemoryDetachHost {
         for (_, running) in session.running {
             running.abort.abort();
         }
+        self.inner.landed_notify.notify_waiters();
         count
     }
 

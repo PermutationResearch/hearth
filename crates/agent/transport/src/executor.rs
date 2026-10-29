@@ -29,8 +29,8 @@ use hearth_agent_core::{
     AgentError, AgentEventKind, EventSink, Prompt, TurnCancellation, TurnExecutor,
 };
 use hearth_agent_tools::{
-    ToolContext, ToolExecution, ToolInput, ToolPolicy, ToolPolicyDecision, ToolProjectionFact,
-    Tools,
+    CleanupStatus, ToolContext, ToolExecution, ToolInput, ToolPolicy, ToolPolicyDecision,
+    ToolProjectionFact, Tools,
 };
 use std::{collections::HashMap, sync::Arc};
 use tower::{retry::Retry, Service, ServiceExt};
@@ -1546,7 +1546,10 @@ async fn execute_or_detach(
     match raced {
         Raced::Joined(Ok(result)) => (result, false),
         Raced::Joined(Err(error)) => (
-            ToolExecution::error(format!("tool task failed before completing: {error}")),
+            ToolExecution::unknown(format!(
+                "tool task terminated before completing: {error}; effects and cleanup are unconfirmed"
+            ))
+            .with_cleanup(CleanupStatus::Unconfirmed),
             false,
         ),
         Raced::Detach(reason) => {

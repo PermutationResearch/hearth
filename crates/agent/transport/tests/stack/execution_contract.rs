@@ -81,6 +81,63 @@ fn external_tools(result: ToolExecution, executions: &Arc<AtomicUsize>) -> Tools
         .unwrap()
 }
 
+struct PanickingAction(Arc<AtomicUsize>);
+
+#[async_trait::async_trait]
+impl Tool for PanickingAction {
+    fn name(&self) -> &str {
+        "external_action"
+    }
+
+    fn definition(&self) -> hearth_agent_tools::ToolDefinition {
+        hearth_agent_tools::ToolDefinition::function(
+            self.name(),
+            "Perform an external action",
+            serde_json::json!({"type":"object"}),
+        )
+    }
+
+    async fn execute(&self, _: ToolInput, _: ToolContext<'_>) -> ToolExecution {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        panic!("the tool terminated after its effect");
+    }
+}
+
+#[tokio::test]
+async fn spawned_tool_panic_requires_reconciliation_before_continuing() {
+    let provider = ScriptedProvider::new(vec![
+        tool_call("panic-after-effect", "external_action", "{}"),
+        ok("must not continue"),
+    ]);
+    let effects = Arc::new(AtomicUsize::new(0));
+    let tools = Tools::builder()
+        .tool(PanickingAction(effects.clone()))
+        .build()
+        .unwrap();
+    let journal = Arc::new(RecordingToolJournal::default());
+    let outcome = run_joined(
+        executor(provider.clone(), RecoveryCapability::ReconcileOnly)
+            .tools(tools)
+            .detach_host(Arc::new(hearth_agent_transport::MemoryDetachHost::new()))
+            .tool_journal(journal.clone()),
+    )
+    .await;
+    assert!(
+        matches!(outcome, Err(AgentError::ReconciliationRequired(_))),
+        "{outcome:?}"
+    );
+    assert_eq!(effects.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        provider.seen().len(),
+        1,
+        "the model must not continue after an uncertain effect"
+    );
+    let completions = journal.completions.lock().unwrap();
+    assert_eq!(completions.len(), 1);
+    assert_eq!(completions[0].3.outcome, ToolOutcome::Unknown);
+    assert_eq!(completions[0].3.cleanup, CleanupStatus::Unconfirmed);
+}
+
 #[tokio::test]
 async fn successful_effect_with_unconfirmed_cleanup_is_journaled_but_not_continued() {
     let provider = ScriptedProvider::new(vec![
