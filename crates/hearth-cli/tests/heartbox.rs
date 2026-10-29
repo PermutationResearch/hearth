@@ -423,6 +423,47 @@ fn mcp_foreign_ids_get_server_denial_without_switching_identity() {
 }
 
 #[test]
+fn mcp_output_rejects_non_string_streams_before_network_access() {
+    let mut messages = handshake();
+    for (id, stream) in [(2, json!(null)), (3, json!(5)), (4, json!("other"))] {
+        messages.push(json!({"jsonrpc":"2.0","id":id,"method":"tools/call",
+        "params":{"name":"heartbox_output","arguments":{
+            "session_id":SESSION,"operation_id":OPERATION,"stream":stream
+        }}}));
+    }
+    let output = mcp(&Config::new("http://127.0.0.1:1"), &messages);
+    let replies = stdout(&output)
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(replies.len(), 4);
+    for reply in &replies[1..] {
+        assert_eq!(reply["result"]["isError"], true);
+        assert!(
+            reply["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("stream must be stdout or stderr")
+        );
+    }
+}
+
+#[test]
+fn mcp_output_defaults_to_stdout_and_accepts_stderr() {
+    let (config, http) = server(vec![(200, json!({})), (200, json!({}))]);
+    let mut messages = handshake();
+    messages.push(json!({"jsonrpc":"2.0","id":2,"method":"tools/call",
+        "params":{"name":"heartbox_output","arguments":{"session_id":SESSION,"operation_id":OPERATION}}}));
+    messages.push(json!({"jsonrpc":"2.0","id":3,"method":"tools/call",
+        "params":{"name":"heartbox_output","arguments":{"session_id":SESSION,"operation_id":OPERATION,"stream":"stderr"}}}));
+    let output = mcp(&config, &messages);
+    assert!(output.status.success());
+    let requests = http.join().unwrap();
+    assert!(requests[0].line.contains("stream=stdout"));
+    assert!(requests[1].line.contains("stream=stderr"));
+}
+
+#[test]
 fn client_wait_deadline_bounds_a_slow_status_request_without_replaying_work() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();

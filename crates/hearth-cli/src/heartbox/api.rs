@@ -174,10 +174,10 @@ fn request(name: &str, args: &Value) -> Result<(Method, String, Option<Value>)> 
             let offset = number(args, "offset", 0, 0, u64::MAX)?;
             let limit = number(args, "limit", CHUNK_BYTES, 1, 1024 * 1024)?;
             let path = if name == "heartbox_output" {
-                let stream = args
-                    .get("stream")
-                    .and_then(Value::as_str)
-                    .unwrap_or("stdout");
+                let stream = match args.get("stream") {
+                    None => "stdout",
+                    Some(value) => value.as_str().ok_or("stream must be stdout or stderr")?,
+                };
                 if !matches!(stream, "stdout" | "stderr") {
                     return Err("stream must be stdout or stderr".into());
                 }
