@@ -21,10 +21,7 @@
 //! monotonically increasing `seq` per session, and dropping the [`AgentEvents`]
 //! receiver makes event production a silent no-op rather than an error.
 
-use std::sync::{
-    atomic::{AtomicU64, Ordering},
-    Arc,
-};
+use std::sync::{Arc, Mutex};
 
 use futures_channel::mpsc;
 use futures_util::StreamExt;
@@ -155,7 +152,7 @@ impl AgentEvents {
 #[derive(Clone)]
 pub struct EventSink {
     session_id: Arc<str>,
-    next_seq: Option<Arc<AtomicU64>>,
+    next_seq: Option<Arc<Mutex<u64>>>,
     sender: Option<mpsc::UnboundedSender<AgentEvent>>,
 }
 
@@ -167,7 +164,7 @@ impl EventSink {
         (
             Self {
                 session_id: session_id.into(),
-                next_seq: Some(Arc::new(AtomicU64::new(1))),
+                next_seq: Some(Arc::new(Mutex::new(1))),
                 sender: Some(sender),
             },
             AgentEvents {
@@ -258,11 +255,15 @@ impl EventSink {
             return Ok(());
         }
         let payload = to_raw_value(&payload()).map_err(EventError::Encode)?;
-        let seq = self
+        // Assignment and enqueueing form one ordered operation across clones.
+        let mut next_seq = self
             .next_seq
             .as_ref()
             .expect("connected event sink has a sequence counter")
-            .fetch_add(1, Ordering::Relaxed);
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let seq = *next_seq;
+        *next_seq = next_seq.wrapping_add(1);
         drop(sender.unbounded_send(AgentEvent {
             protocol_version: PROTOCOL_VERSION,
             session_id: Arc::clone(&self.session_id),
@@ -270,6 +271,7 @@ impl EventSink {
             kind,
             payload,
         }));
+        drop(next_seq);
         Ok(())
     }
 }
