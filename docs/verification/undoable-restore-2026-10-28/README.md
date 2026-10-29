@@ -79,6 +79,23 @@ so no workspace wrapper), PostgreSQL 16.14, and
     through `scripts/lima-dev.sh`.
   - All 211 committed `defect.patch` files apply.
 
+## After merging slice-2
+
+The branch merged `570e679` (detached bash) as `37dfad0`, with no
+conflicts. It then merged `a4c109f` as `8726dfb`, which brought only two
+remade `defect.patch` files. Neither merge changed a console or hearth-host
+file. On `37dfad0`, on macOS:
+- Passed: lib 68, `provider_native_restore` 6, `turn_checkpoints` 6,
+  `provider_native_checkpoints` 4, `provider_native_turn_checkpoints` 3,
+  `service` 14, `threads` 21, and hearth-host `checkpoint` 24.
+- `otel_traces` is 6 of 7, failing as above.
+- `detached_calls` (new with the merge) is 0 of 7. Every failure is
+  `/usr/bin/setpriv` missing on macOS: those tests run real `bash` calls and
+  need Linux.
+- Strict Clippy is clean, plain and with `synthetic-provider`.
+
+All 219 committed `defect.patch` files apply on `8726dfb`.
+
 ## In a browser
 
 The built console was served with a fake API (no control plane) and looked
