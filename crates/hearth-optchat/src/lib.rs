@@ -672,11 +672,21 @@ impl Tree {
         )
     }
 
-    /// A node's input cut to fit, marked as cut. A merge keeps the head of
-    /// both halves. The same input always gives the same line.
+    /// A node's input cut to fit, marked as cut as far as the limit permits.
+    /// A merge keeps the head of both halves. The same input always gives the
+    /// same line.
     #[must_use]
     pub fn fallback_text(&self, part: Part) -> String {
-        let room = self.limits.node_bytes.saturating_sub(FALLBACK_MARK.len());
+        let limit = self.limits.node_bytes;
+        let marker = if limit < FALLBACK_MARK.len() {
+            cut_bytes(FALLBACK_MARK.trim_start(), limit)
+        } else {
+            FALLBACK_MARK
+        };
+        let room = limit - marker.len();
+        if room == 0 {
+            return marker.to_owned();
+        }
         if part.level == 0 {
             let text = self
                 .entry(part.index)
@@ -687,7 +697,7 @@ impl Tree {
                         .map(|text| format!("{}: {text}", entry.kind.tag()))
                 })
                 .unwrap_or_default();
-            return format!("{}{FALLBACK_MARK}", cut_bytes(&flat(&text), room));
+            return format!("{}{marker}", cut_bytes(&flat(&text), room));
         }
         let half = (room / 2).saturating_sub(1);
         let (left, right) = self
@@ -695,7 +705,7 @@ impl Tree {
             .map(|(left, right)| (flat(&left.text), flat(&right.text)))
             .unwrap_or_default();
         format!(
-            "{} {}{FALLBACK_MARK}",
+            "{} {}{marker}",
             cut_bytes(&left, half),
             cut_bytes(&right, half)
         )

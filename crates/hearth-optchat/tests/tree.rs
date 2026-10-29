@@ -134,6 +134,26 @@ fn a_node_that_keeps_failing_becomes_a_fixed_cut() {
     assert!(view.contains(FALLBACK_MARK), "{view}");
 }
 
+proptest::proptest! {
+    #[test]
+    fn fallback_fits_every_small_node_limit(limit in 0usize..80) {
+        let mut tree = tree_of(
+            [message(0, 100), message(1, 100)],
+            Limits { node_bytes: limit, view_bytes: 1000, context_bytes: 1000 },
+        );
+        let left = Part { level: 0, index: 0 };
+        let right = Part { level: 0, index: 1 };
+        for part in [left, right] {
+            let (line, source) = tree.line_from_reply(part, " ");
+            proptest::prop_assert_eq!(source, NodeSource::Fallback);
+            proptest::prop_assert!(line.len() <= limit);
+            tree.give_up(part);
+        }
+        let merged = tree.fallback_text(Part { level: 1, index: 0 });
+        proptest::prop_assert!(merged.len() <= limit);
+    }
+}
+
 #[test]
 fn tool_messages_are_their_own_kind() {
     let entry = LogEntry::new(MessageKind::Tool, "bash `ls` exit 0: Cargo.toml src", at(0));
