@@ -1,8 +1,11 @@
 # Hashline edits: anchored `read_file`, anchor form of `edit_file`
 
-Status: draft for the owner, 2026-10-28, from `slice-2/control-plane`
-`6b4a5a0`. Nothing is built. Each "Choice" below has a recommendation; none
-is approved.
+Status: implemented in the working tree of `slice-2/control-plane`
+(uncommitted, 2026-10-29) against the `6b4a5a0` draft. Choices 1, 2(a), 3, 4
+and 5 are in force, and the owner's 2026-10-29 decision on a missing anchor is
+recorded in `edit_file`'s anchor form below. One of the five red proofs exists
+(`tests/mutations/hashline-rejects-changed-lines/`); the other four are still
+owed, so "Done means" below is not met.
 
 ## Why
 
@@ -127,8 +130,11 @@ middle of a long file can still be read, and edited by anchor.
 {"path": "src/main.rs", "anchors": ["12:a3f9c1", "13:07be22"], "new": "…"}
 ```
 
-- Give exactly one of `old` or `anchors`. Giving both, or neither, is an
-  argument error and nothing is read.
+- Give exactly one of `old` or `anchors`. Giving both is an argument error
+  and nothing is read. Giving neither, or an empty `anchors`, writes nothing
+  and returns a fresh bounded read of the file, so the next edit names lines
+  from current bytes rather than from compacted memory (owner decision,
+  2026-10-29: an anchored edit must follow a fresh read, or trigger one).
 - `anchors` must be contiguous and ascending (12, 13, 14…), with at most a
   set number of lines (Choice 2). **Every listed line's hash is checked**,
   not just the first and last, so a change anywhere in the replaced block is
@@ -154,14 +160,18 @@ The `old` form stays as it is (Choice 5). `write_file` doesn't change.
 
 ### Code shape
 
-Add a pure module, `crates/hearth-control/src/tools/hashline.rs`, with no I/O:
+Add a pure workspace crate, `crates/hearth-hashline`, with no I/O. It is a
+crate rather than a `hearth-control` module so its unit and property tests and
+the fuzz target build without the control plane:
 
 - `Anchor`: a validated line number (`NonZeroUsize`) plus `LineHash([u8; 3])`,
   parsed with `FromStr` at the boundary. Bad input never reaches `apply`.
-- `render(text, range) -> String` for `read_file`, including the whole-line
-  cap.
-- `apply(text, &[Anchor], new) -> Result<String, Stale>`, where `Stale` holds
-  the window of current lines.
+- `render(text, range, cap) -> Result<String, String>` for `read_file`,
+  including the whole-line cap.
+- `apply(text, &AnchorRange, new) -> Result<Applied, Stale>`, where `Applied`
+  carries the new text and the anchored region, and `Stale` holds the window
+  of current lines. `AnchorRange::new` rejects an empty, non-contiguous,
+  reversed or over-`MAX_ANCHORS` list, so `apply` never sees one.
 
 `tools.rs` calls these from `read_file` and `edit_file`, and updates the two
 spec descriptions so the model knows the format.
@@ -255,6 +265,12 @@ commands and the number of tests selected.
 | Check only the first and last anchors | 4 (a change inside the range) |
 | Keep `cap_text` instead of the whole-line cap | 9 |
 | Drop the `expected` hash from the anchored write | 10 (anchored A03) |
+
+Present today: only the first row,
+`tests/mutations/hashline-rejects-changed-lines/` (verified red on a
+byte-identical copy of `lib.rs`: the clean copy passes, the patched one fails
+with ``called `Result::unwrap_err()` on an `Ok` value``). The other four rows
+are owed and are what a verification record must show.
 
 ## Out of scope
 

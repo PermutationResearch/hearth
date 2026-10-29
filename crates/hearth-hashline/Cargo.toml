@@ -1,0 +1,14 @@
+[package]
+name = "hearth-hashline"
+description = "Hashline anchors for the built-in agent's file tools: `read_file` shows each line as `N:hash text`, and an anchored `edit_file` lands only on lines that still have the hash that was read. Pure: no I/O."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+sha2.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+regex = "1"

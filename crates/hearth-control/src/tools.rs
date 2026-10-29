@@ -15,6 +15,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use hearth_agent_tools::ToolDefinition;
+use hearth_hashline as hashline;
 use serde::Serialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -484,10 +485,14 @@ pub fn builtin() -> Vec<Spec> {
         },
         Spec {
             name: "read_file",
-            description: "Read a text file on the machine. Relative paths are from the working directory. Long files are cut in the middle.",
+            description: "Read a text file on the machine. Relative paths are from the working directory. Each line comes back as `N:hash text`: its number, a 6-character hash of the line, a space, then the line. Give those anchors to edit_file. Long files are cut in the middle on whole lines; read the cut lines with start_line and end_line (from 1, inclusive).",
             parameters: json!({
                 "type": "object",
-                "properties": {"path": {"type": "string"}},
+                "properties": {
+                    "path": {"type": "string"},
+                    "start_line": {"type": "integer", "minimum": 1},
+                    "end_line": {"type": "integer", "minimum": 1}
+                },
                 "required": ["path"],
                 "additionalProperties": false
             }),
@@ -512,15 +517,16 @@ pub fn builtin() -> Vec<Spec> {
         },
         Spec {
             name: "edit_file",
-            description: "Replace one exact piece of text in a file on the machine. `old` must appear exactly once; include enough surrounding text to make it unique.",
+            description: "Change a file on the machine. Give `anchors` or `old`, not both. With `anchors`: the `N:hash` anchors read_file gave for every line to replace, consecutive and in order (at most 200); those lines are replaced by `new`, and an empty `new` deletes them. If any of them changed since it was read, nothing is written and the current lines come back. With `old`: one exact piece of text that appears exactly once, replaced by `new`.",
             parameters: json!({
                 "type": "object",
                 "properties": {
                     "path": {"type": "string"},
+                    "anchors": {"type": "array", "items": {"type": "string"}, "maxItems": hashline::MAX_ANCHORS},
                     "old": {"type": "string"},
                     "new": {"type": "string"}
                 },
-                "required": ["path", "old", "new"],
+                "required": ["path", "new"],
                 "additionalProperties": false
             }),
             class: Class::Inside,
@@ -1483,12 +1489,32 @@ async fn read_file(
         Ok(p) => p,
         Err(e) => return e,
     };
+    let range = match (line_arg(args, "start_line"), line_arg(args, "end_line")) {
+        (Ok(start), Ok(end)) => hashline::LineRange { start, end },
+        (Err(e), _) | (_, Err(e)) => return e,
+    };
     match read_raw(key, target, workdir, path, cancel).await {
         Ok(bytes) => match String::from_utf8(bytes) {
-            Ok(text) => Outcome::ok(hearth_optchat::cap_text(&text, RESULT_CHARS)),
+            Ok(text) => match hashline::render(&text, range, RESULT_CHARS) {
+                Ok(shown) => Outcome::ok(shown),
+                Err(why) => Outcome::error(why),
+            },
             Err(_) => Outcome::error(format!("{path} is not UTF-8 text")),
         },
         Err(e) => e,
+    }
+}
+
+/// An optional line number (from 1) argument.
+fn line_arg(args: &Value, name: &str) -> Result<Option<std::num::NonZeroUsize>, Outcome> {
+    match args.get(name) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => value
+            .as_u64()
+            .and_then(|n| usize::try_from(n).ok())
+            .and_then(std::num::NonZeroUsize::new)
+            .map(Some)
+            .ok_or_else(|| Outcome::error(format!("`{name}` must be a line number from 1"))),
     }
 }
 
@@ -1629,6 +1655,25 @@ async fn write_file(
     }
 }
 
+// A missing anchor cannot authorize an edit. Return a fresh bounded read so
+// the caller can choose the lines again without relying on compacted memory.
+async fn missing_edit_anchors(
+    key: &dyn MachineCommand,
+    target: &SshTarget,
+    workdir: &str,
+    path: &str,
+    cancel: &mut watch::Receiver<bool>,
+) -> Outcome {
+    let current = read_file(key, target, workdir, &json!({"path": path}), cancel).await;
+    if current.is_error {
+        return current;
+    }
+    Outcome::error(format!(
+        "give `anchors` (from read_file) or `old`; nothing was written. Current lines:\n{}",
+        current.text
+    ))
+}
+
 async fn edit_file(
     key: &dyn MachineCommand,
     target: &SshTarget,
@@ -1636,17 +1681,30 @@ async fn edit_file(
     args: &Value,
     cancel: &mut watch::Receiver<bool>,
 ) -> Outcome {
-    let (path, old, new) = match (
-        text_arg(args, "path"),
-        text_arg(args, "old"),
-        text_arg(args, "new"),
-    ) {
-        (Ok(p), Ok(o), Ok(n)) => (p, o, n),
-        (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => return e,
+    let (path, new) = match (text_arg(args, "path"), text_arg(args, "new")) {
+        (Ok(p), Ok(n)) => (p, n),
+        (Err(e), _) | (_, Err(e)) => return e,
     };
-    if old.is_empty() {
-        return Outcome::error("`old` must not be empty");
-    }
+    let target_lines = match (args.get("anchors"), args.get("old")) {
+        (Some(_), Some(_)) => return Outcome::error("give `anchors` or `old`, not both"),
+        (None, None) => return missing_edit_anchors(key, target, workdir, path, cancel).await,
+        (Some(Value::Array(anchors)), None) if anchors.is_empty() => {
+            return missing_edit_anchors(key, target, workdir, path, cancel).await;
+        }
+        (Some(anchors), None) => match anchor_range(anchors) {
+            Ok(range) => Some(range),
+            Err(why) => return Outcome::error(why),
+        },
+        (None, Some(_)) => None,
+    };
+    let old = match target_lines {
+        Some(_) => "",
+        None => match text_arg(args, "old") {
+            Ok("") => return Outcome::error("`old` must not be empty"),
+            Ok(o) => o,
+            Err(e) => return e,
+        },
+    };
     let bytes = match read_raw(key, target, workdir, path, cancel).await {
         Ok(b) => b,
         Err(e) => return e,
@@ -1655,6 +1713,42 @@ async fn edit_file(
     let Ok(text) = String::from_utf8(bytes) else {
         return Outcome::error(format!("{path} is not UTF-8 text"));
     };
+    if let Some(range) = target_lines {
+        // The anchors are checked against the bytes just read, and the write
+        // refuses if the file changed since (`expected`), so the check and
+        // the write see the same file.
+        let applied = match hashline::apply(&text, &range, new) {
+            Ok(applied) => applied,
+            Err(hashline::Stale(said)) => {
+                return Outcome::error(said.clone()).with(Friction {
+                    kind: "edit_stale_anchor",
+                    category: "tool",
+                    summary: "edit_file's anchors no longer matched the file".into(),
+                    detail: cut(&said, 1500),
+                });
+            }
+        };
+        return match write_raw(
+            key,
+            target,
+            workdir,
+            path,
+            applied.text.into_bytes(),
+            Some(&expected),
+            cancel,
+        )
+        .await
+        {
+            Ok(change) => Outcome {
+                changes: vec![change],
+                ..Outcome::ok(format!(
+                    "edited {path}; the lines around the edit now:\n{}",
+                    applied.region
+                ))
+            },
+            Err(e) => e,
+        };
+    }
     let matches = text.matches(old).count();
     if matches != 1 {
         let (kind, said) = if matches == 0 {
@@ -1699,6 +1793,24 @@ async fn edit_file(
         },
         Err(e) => e,
     }
+}
+
+/// `edit_file`'s `anchors` argument, checked before the file is read.
+fn anchor_range(value: &Value) -> Result<hashline::AnchorRange, String> {
+    let list = value
+        .as_array()
+        .ok_or("`anchors` must be a list of `N:hash` strings from read_file")?;
+    let anchors = list
+        .iter()
+        .map(|item| {
+            item.as_str()
+                .ok_or_else(|| {
+                    "`anchors` must be a list of `N:hash` strings from read_file".to_owned()
+                })?
+                .parse::<hashline::Anchor>()
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    hashline::AnchorRange::new(&anchors)
 }
 
 /// The SSH connection itself failed: the call did not run.

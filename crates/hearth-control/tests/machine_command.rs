@@ -67,7 +67,11 @@ async fn read_file_uses_the_admitted_transport_without_opening_an_ssh_connection
     )
     .await;
     assert!(!outcome.is_error, "{}", outcome.text);
-    assert_eq!(outcome.text, "worker file\n");
+    // read_file anchors each line as `N:hash text`; the hash is the first
+    // 3 bytes of the line's SHA-256 (docs/plans/hashline-edits.md).
+    let hash = Sha256::digest(b"worker file");
+    let anchor = format!("1:{:02x}{:02x}{:02x}", hash[0], hash[1], hash[2]);
+    assert_eq!(outcome.text, format!("{anchor} worker file"));
 }
 #[tokio::test]
 async fn write_file_preserves_binary_utf8_input_and_reports_the_transport_receipt() {

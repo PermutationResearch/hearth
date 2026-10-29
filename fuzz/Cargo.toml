@@ -16,6 +16,7 @@ hearth-optchat = { path = "../crates/hearth-optchat" }
 hearth-agent-provider-http = { path = "../crates/agent/provider-http", default-features = false }
 hearth-provider-registry = { path = "../crates/hearth-provider-registry" }
 hearth-render-sanitize = { path = "../crates/hearth-render-sanitize" }
+hearth-hashline = { path = "../crates/hearth-hashline" }
 
 [workspace]
 members = ["."]
@@ -51,6 +52,13 @@ bench = false
 [[bin]]
 name = "render_sanitize"
 path = "fuzz_targets/render_sanitize.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "hashline"
+path = "fuzz_targets/hashline.rs"
 test = false
 doc = false
 bench = false
