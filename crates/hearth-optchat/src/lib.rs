@@ -415,16 +415,19 @@ impl Tree {
         self.fit();
     }
 
+    /// Number of entries in the log.
     #[must_use]
     pub fn len(&self) -> u64 {
         self.log.len() as u64
     }
 
+    /// Whether the log contains no entries.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.log.is_empty()
     }
 
+    /// Current byte budgets, including any tightened view budget.
     #[must_use]
     pub fn limits(&self) -> Limits {
         self.limits
@@ -445,16 +448,19 @@ impl Tree {
         before != (self.view.len(), self.view_target)
     }
 
+    /// Current view parts in chronological order.
     #[must_use]
     pub fn view(&self) -> &[Part] {
         &self.view
     }
 
+    /// A stored summary node, whether or not its part is in the current view.
     #[must_use]
     pub fn node(&self, part: Part) -> Option<&Node> {
         self.nodes.get(&part)
     }
 
+    /// The log entry at a zero-based sequence, if it exists.
     #[must_use]
     pub fn entry(&self, seq: u64) -> Option<&LogEntry> {
         self.log.get(usize::try_from(seq).ok()?)
@@ -772,6 +778,7 @@ impl Tree {
             .collect()
     }
 
+    /// Number of current view parts whose summaries are not built yet.
     #[must_use]
     pub fn pending(&self) -> usize {
         self.view.iter().filter(|part| !self.built(**part)).count()
