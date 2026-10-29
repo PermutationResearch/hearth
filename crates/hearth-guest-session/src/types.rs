@@ -88,25 +88,40 @@ pub struct Artifact {
     /// Advertised artifact SHA-256 digest.
     pub sha256: String,
 }
-/// Immutable session identity and launch parameters carried by lease claims.
+/// Session identity and launch parameters carried by lease claims.
 ///
 /// A binding is data, not an admission or authorization proof. The supervisor
 /// validates it against the peer, machine, allowlist and other constraints.
+/// Renewals must retain the binding; a later run may change its run ID, epoch
+/// and state directory while retaining the rest of its scope.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LaunchBinding {
+    /// Team that owns the session.
     pub team: Uuid,
+    /// Person on whose behalf the session runs.
     pub person: Uuid,
+    /// Machine on which the session is admitted.
     pub machine: Uuid,
+    /// Thread owning the session.
     pub thread: Uuid,
+    /// Run identified by this binding.
     pub run: Uuid,
+    /// Session epoch used to fence older authority.
     pub epoch: u64,
+    /// Guest user ID that must match the authenticated peer.
     pub uid: GuestUid,
+    /// Non-root guest login used to determine the person's home directory.
     pub login: String,
+    /// Workspace path within the person's home directory.
     pub workspace: String,
+    /// Run-specific state path within the person's home directory.
     pub state_directory: String,
+    /// Artifact identity and digest selected for this session.
     pub artifact: Artifact,
+    /// SHA-256 digest of the policy bound to this session.
     pub policy_sha256: String,
+    /// Managed model route bound to this session.
     pub model_route: String,
 }
 impl LaunchBinding {
