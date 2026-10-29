@@ -1,7 +1,11 @@
 //! Durable standalone admission. This store never contacts a guest or replays work.
 use super::types::*;
-use crate::{Error, Result, audit, db::GenericClient, principal::Principal, sshexec::Output};
-use base64::{Engine, engine::general_purpose::STANDARD};
+use crate::db::GenericClient;
+use crate::principal::Principal;
+use crate::sshexec::Output;
+use crate::{Error, Result, audit};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use deadpool_postgres::Pool;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};

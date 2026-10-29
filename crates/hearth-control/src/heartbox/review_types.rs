@@ -1,6 +1,7 @@
 //! Immutable selected-file snapshots and their portable, checksummed representation.
 use crate::{Error, Result};
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};

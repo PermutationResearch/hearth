@@ -1,5 +1,6 @@
 //! Durable standalone Heartbox records; native effects remain runtime-owned.
-use crate::{Error, Result, fleet::heartbox::HeartboxConfig};
+use crate::fleet::heartbox::HeartboxConfig;
+use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;

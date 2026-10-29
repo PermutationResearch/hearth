@@ -1,18 +1,15 @@
 //! Installation-owned backend composition. Repository prompts cannot choose infrastructure.
-use super::{
-    heartbox::{HeartboxClient, HeartboxConfig},
-    store::{Attempt, FleetStore, validate_hash},
-    transport::{HeartboxCommand, HeartboxIoConfig},
-};
-use crate::{
-    Error, Result,
-    db::GenericClient,
-    sshexec::SshTarget,
-    threads::{BoundFleetCommand, FleetTools},
-};
+use super::heartbox::{HeartboxClient, HeartboxConfig};
+use super::store::{Attempt, FleetStore, validate_hash};
+use super::transport::{HeartboxCommand, HeartboxIoConfig};
+use crate::db::GenericClient;
+use crate::sshexec::SshTarget;
+use crate::threads::{BoundFleetCommand, FleetTools};
+use crate::{Error, Result};
 use deadpool_postgres::Pool;
 use serde::Deserialize;
-use std::{collections::HashSet, sync::Arc};
+use std::collections::HashSet;
+use std::sync::Arc;
 use uuid::Uuid;
 
 #[derive(Clone, Debug, Deserialize)]

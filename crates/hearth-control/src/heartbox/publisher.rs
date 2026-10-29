@@ -1,29 +1,22 @@
 //! Runtime-owned selected import, verified reversal and observation-only recovery.
-use super::{
-    publication_io::{self, PublicationExecution, PublicationHost},
-    publication_store::PublicationStore,
-    publication_types::{Project, Publication},
-    review_store::ReviewStore,
+use super::publication_io::{self, PublicationExecution, PublicationHost};
+use super::publication_store::PublicationStore;
+use super::publication_types::{Project, Publication};
+use super::review_store::ReviewStore;
+use crate::fleet::integration::{
+    ArtifactReceipt, CommandResult, IntegrationExecutor, IntegrationTarget, Integrator, Proposal,
+    PublicationOutcome, PublicationState, VerificationOutcome,
 };
-use crate::{
-    Error, Result,
-    fleet::integration::{
-        ArtifactReceipt, CommandResult, IntegrationExecutor, IntegrationTarget, Integrator,
-        Proposal, PublicationOutcome, PublicationState, VerificationOutcome,
-    },
-    principal::Principal,
-};
+use crate::principal::Principal;
+use crate::{Error, Result};
 use serde::Deserialize;
 use serde_json::json;
-use std::{
-    collections::HashMap,
-    sync::{
-        Arc, Mutex, OnceLock, Weak,
-        atomic::{AtomicBool, Ordering},
-    },
-    time::Duration,
-};
-use tokio::{sync::watch, task::JoinHandle};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::time::Duration;
+use tokio::sync::watch;
+use tokio::task::JoinHandle;
 use uuid::Uuid;
 
 struct Task {

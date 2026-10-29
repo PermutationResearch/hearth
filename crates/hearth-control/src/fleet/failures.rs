@@ -1,9 +1,8 @@
 //! Settle only known failures; an effect intent always retains uncertain ownership.
-use super::{
-    integration::{RejectedCandidate, manifest_digest},
-    store::{Attempt, FleetStore, check_lease, event},
-};
-use crate::{Error, Result, db::GenericClient};
+use super::integration::{RejectedCandidate, manifest_digest};
+use super::store::{Attempt, FleetStore, check_lease, event};
+use crate::db::GenericClient;
+use crate::{Error, Result};
 use serde_json::json;
 use uuid::Uuid;
 

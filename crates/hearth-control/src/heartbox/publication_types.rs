@@ -1,5 +1,6 @@
 //! Immutable canonical target bindings and durable publication observations.
-use crate::{Error, Result, fleet::integration::Verification};
+use crate::fleet::integration::Verification;
+use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;

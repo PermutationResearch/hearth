@@ -1,8 +1,6 @@
 //! Fixed selected-file capture using private Git metadata and literal paths.
-use super::{
-    Command, Session,
-    review_types::{self, FileChange, ReviewPackage},
-};
+use super::review_types::{self, FileChange, ReviewPackage};
+use super::{Command, Session};
 use crate::{Error, Result};
 use serde::Deserialize;
 

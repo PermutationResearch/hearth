@@ -1,6 +1,7 @@
 //! Lease expiry fences unknown effects and never permits blind replay.
 use super::store::{Attempt, FleetStore, check_lease, event};
-use crate::{Error, Result, db::GenericClient};
+use crate::db::GenericClient;
+use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;

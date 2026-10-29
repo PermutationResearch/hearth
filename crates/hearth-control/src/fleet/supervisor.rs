@@ -2,7 +2,9 @@
 use super::recovery::RecoverableEnvironment;
 use super::runtime::FleetRuntime;
 use super::store::{Attempt, FleetStore};
-use crate::{Error, Result, db::GenericClient, threads::Threads};
+use crate::db::GenericClient;
+use crate::threads::Threads;
+use crate::{Error, Result};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;

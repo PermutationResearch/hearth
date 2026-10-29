@@ -1,5 +1,6 @@
 //! Person-bound durable decision metadata for stopped disposable workers.
-use super::{integration::IntegrationExecutor, retention::RetainedDiagnostic};
+use super::integration::IntegrationExecutor;
+use super::retention::RetainedDiagnostic;
 use crate::{Error, Result};
 use serde::Serialize;
 use uuid::Uuid;

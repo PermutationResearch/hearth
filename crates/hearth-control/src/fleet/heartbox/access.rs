@@ -1,8 +1,11 @@
 //! Application composition of native lifecycle and authenticated person-bound execution.
 use super::{HeartboxCreate, HeartboxExecution, HeartboxHost};
-use crate::{
-    Result, auth::IdentityProvider, hostrpc::HostRpc, http::App, registry::Machine, sshexec::Output,
-};
+use crate::Result;
+use crate::auth::IdentityProvider;
+use crate::hostrpc::HostRpc;
+use crate::http::App;
+use crate::registry::Machine;
+use crate::sshexec::Output;
 use tokio::sync::watch;
 use uuid::Uuid;
 

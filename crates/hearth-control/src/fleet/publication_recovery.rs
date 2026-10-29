@@ -1,14 +1,12 @@
 //! Observe retained evidence after a crash; never repeat a Git publication.
-use super::{
-    integration::{ArtifactReceipt, IntegrationTarget, Integrator, Proposal, PublicationState},
-    runtime::FleetRuntime,
-    store::Attempt,
+use super::integration::{
+    ArtifactReceipt, IntegrationTarget, Integrator, Proposal, PublicationState,
 };
-use crate::{
-    Error, Result,
-    db::GenericClient,
-    threads::{HomeIntegrationExecutor, Threads},
-};
+use super::runtime::FleetRuntime;
+use super::store::Attempt;
+use crate::db::GenericClient;
+use crate::threads::{HomeIntegrationExecutor, Threads};
+use crate::{Error, Result};
 use serde_json::Value;
 use uuid::Uuid;
 impl FleetRuntime {
