@@ -43,8 +43,9 @@ use crate::tool_search::DeferredToolEntry;
 /// Upper bound on one accepted response, matching the code-mode wire cap.
 pub const MCP_MAX_RESULT_BYTES: usize = 8 * 1024 * 1024;
 
-/// Every way the protocol core can refuse. All refusals are total: the
-/// session state is unchanged unless a method returns `Ok`.
+/// Every way the protocol core can refuse. Malformed responses leave the
+/// session unchanged. A JSON-RPC error is a terminal response and consumes
+/// the outstanding request.
 #[derive(Debug, thiserror::Error)]
 pub enum McpProtocolError {
     #[error("session configuration must not be empty")]
@@ -250,6 +251,7 @@ impl McpClientSession {
                 returned: returned.to_owned(),
             });
         }
+        self.outstanding = None;
         self.state = SessionState::InitializeAccepted;
         Ok(())
     }
@@ -334,6 +336,7 @@ impl McpClientSession {
             .and_then(Value::as_str)
             .filter(|cursor| !cursor.is_empty())
             .map(str::to_owned);
+        self.outstanding = None;
         Ok(McpToolsPage {
             tools: discovered,
             next_cursor,
@@ -375,6 +378,7 @@ impl McpClientSession {
             .and_then(Value::as_str)
             .filter(|cursor| !cursor.is_empty())
             .map(str::to_owned);
+        self.outstanding = None;
         Ok(McpResourcesPage {
             resources,
             next_cursor,
@@ -413,6 +417,7 @@ impl McpClientSession {
                 "resources/read result has no contents array",
             ))?
             .clone();
+        self.outstanding = None;
         Ok(McpResourceReadResult { contents })
     }
 
@@ -451,6 +456,7 @@ impl McpClientSession {
             .and_then(Value::as_str)
             .filter(|cursor| !cursor.is_empty())
             .map(str::to_owned);
+        self.outstanding = None;
         Ok(McpPromptsPage {
             prompts,
             next_cursor,
@@ -493,6 +499,7 @@ impl McpClientSession {
                 "prompts/get result has no messages array",
             ))?
             .clone();
+        self.outstanding = None;
         Ok(McpPromptGetResult {
             description: result
                 .get("description")
@@ -569,12 +576,16 @@ impl McpClientSession {
             .filter_map(|item| item.get("text").and_then(Value::as_str))
             .collect::<Vec<_>>()
             .join("\n");
+        let is_error = match result.get("isError") {
+            None => false,
+            Some(value) => value.as_bool().ok_or(McpProtocolError::MalformedResult(
+                "tools/call isError must be a boolean",
+            ))?,
+        };
+        self.outstanding = None;
         Ok(McpToolCallResult {
             structured_content: result.get("structuredContent").cloned(),
-            is_error: result
-                .get("isError")
-                .and_then(Value::as_bool)
-                .unwrap_or(false),
+            is_error,
             content,
             text,
         })
@@ -591,8 +602,9 @@ impl McpClientSession {
     }
 
     /// Shared envelope acceptance: size bound, JSON-RPC version, id and
-    /// method matching, and the error-object check. Consumes the outstanding
-    /// request only when every check passes.
+    /// method matching, and the error-object check. An error response
+    /// consumes the request; successful results are consumed by the caller
+    /// after their method-specific validation.
     fn accept(
         &mut self,
         response: &Value,
@@ -633,7 +645,6 @@ impl McpClientSession {
             .get("result")
             .cloned()
             .ok_or(McpProtocolError::MissingResult)?;
-        self.outstanding = None;
         Ok(result)
     }
 
