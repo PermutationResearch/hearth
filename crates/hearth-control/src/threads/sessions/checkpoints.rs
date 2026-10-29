@@ -2,8 +2,9 @@
 //! journal records its identity and the journal head it was taken under.
 //! Publishing grants no restore or resume authority: restore must fence the
 //! old epoch and treat interrupted work as uncertain. Retention retires a
-//! checkpoint in the journal before the host destroys its snapshot
-//! (docs/plans/turn-checkpoints.md).
+//! checkpoint in the journal before the host destroys its snapshot, and drops
+//! a disk a restore kept once nothing it holds is live
+//! (docs/plans/turn-checkpoints.md, docs/plans/undoable-restore.md).
 use super::*;
 use crate::hostrpc::HostRpc;
 use crate::registry;
@@ -49,22 +50,44 @@ impl HostCheckpoint {
     }
 }
 
-/// The host's list of a machine's checkpoint snapshots, oldest first, with
-/// its clock (op `checkpoints`).
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+/// The host's list of a machine's checkpoint snapshots across its disk and
+/// the disks restores kept, oldest first, with its clock (op `checkpoints`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HostCheckpoints {
     now_unix: u64,
     checkpoints: Vec<HostCheckpoint>,
+    /// Snapshots a clone was made from: the host cannot destroy them yet.
+    held: Vec<String>,
+    kept: Vec<HostKept>,
+}
+
+/// A disk a restore kept, and the checkpoint snapshots dropping it destroys.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HostKept {
+    dataset: String,
+    restore: String,
+    doomed: Vec<String>,
 }
 
 /// The host's report of a restore (op `restore`): the checkpoint the disk is
-/// back at, and every newer snapshot and bookmark the rollback destroyed.
+/// now a clone of, the replaced disk's head taken as checkpoint `before`, and
+/// where that disk is kept.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::threads) struct HostRestored {
     pub checkpoint: HostCheckpoint,
-    pub discarded: Vec<String>,
+    pub before: HostCheckpoint,
+    pub kept: String,
+}
+
+/// The host's report of a dropped kept disk (op `drop_kept`).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HostDropped {
+    kept: String,
+    dropped: bool,
 }
 
 /// The host's report of a release (op `release_checkpoint`).
@@ -168,20 +191,28 @@ struct JournaledCheckpoint {
     standing: Standing,
 }
 
-/// What one retention pass does: retire in the journal, then release.
+/// What one retention pass does: retire in the journal, then release, then
+/// drop kept disks.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct RetentionPlan {
     /// Live checkpoints beyond the newest `keep`, oldest first.
     retire: Vec<Uuid>,
     /// Snapshots for the host to destroy afterwards: checkpoint id and guid.
     release: Vec<(Uuid, String)>,
+    /// Kept disks for the host to drop: the restore id, and the checkpoints
+    /// dropping it destroys.
+    drop: Vec<(String, Vec<Uuid>)>,
 }
 
 /// Keep the newest `keep` live checkpoints the host still has; retire the
 /// older ones; release every retired or discarded one the host still has,
 /// and every unpublished one older than [`UNPUBLISHED_GRACE_SECS`] by the
 /// host's clock. A snapshot whose guid is not the published one is left
-/// alone: it is not the snapshot the journal names.
+/// alone: it is not the snapshot the journal names. A snapshot a clone was
+/// made from is not released yet; a kept disk is dropped, with whatever it
+/// would destroy, once each checkpoint it would destroy was published and is
+/// no longer live. An unpublished one keeps it: it may be a whole disk the
+/// journal never heard of.
 fn plan_retention(
     keep: usize,
     host: &HostCheckpoints,
@@ -200,14 +231,41 @@ fn plan_retention(
     let mut retire: Vec<&JournaledCheckpoint> = live.into_iter().skip(keep).collect();
     retire.sort_by_key(|entry| entry.createtxg);
     let retire: Vec<Uuid> = retire.into_iter().map(|entry| entry.id).collect();
+    let spent = |snapshot: &HostCheckpoint, id: Uuid| {
+        published(id).is_some_and(|entry| {
+            entry.guid == snapshot.guid
+                && (entry.standing != Standing::Live || retire.contains(&id))
+        })
+    };
+    let mut drop = Vec::new();
+    for kept in &host.kept {
+        let doomed: Option<Vec<Uuid>> = kept
+            .doomed
+            .iter()
+            .map(|name| {
+                let snapshot = host.checkpoints.iter().find(|c| c.snapshot == *name)?;
+                let id = snapshot.id()?;
+                spent(snapshot, id).then_some(id)
+            })
+            .collect();
+        if let Some(doomed) = doomed {
+            drop.push((kept.restore.clone(), doomed));
+        }
+    }
+    let dropped = |snapshot: &HostCheckpoint| {
+        host.kept.iter().any(|kept| {
+            kept.doomed.contains(&snapshot.snapshot)
+                && drop.iter().any(|(restore, _)| *restore == kept.restore)
+        })
+    };
     let release = host
         .checkpoints
         .iter()
+        .filter(|snapshot| !host.held.contains(&snapshot.snapshot) && !dropped(snapshot))
         .filter_map(|snapshot| {
             let id = snapshot.id()?;
             let gone = match published(id) {
-                Some(entry) if entry.guid != snapshot.guid => false,
-                Some(entry) => entry.standing != Standing::Live || retire.contains(&id),
+                Some(_) => spent(snapshot, id),
                 None => {
                     host.now_unix.saturating_sub(snapshot.created_unix) >= UNPUBLISHED_GRACE_SECS
                 }
@@ -215,7 +273,11 @@ fn plan_retention(
             gone.then(|| (id, snapshot.guid.clone()))
         })
         .collect();
-    RetentionPlan { retire, release }
+    RetentionPlan {
+        retire,
+        release,
+        drop,
+    }
 }
 
 /// What a retention pass did on one machine.
@@ -227,6 +289,8 @@ pub struct Pruned {
     pub released: Vec<String>,
     /// Snapshots the host did not destroy; the next pass tries again.
     pub failed: Vec<String>,
+    /// Kept disks the host dropped.
+    pub dropped: Vec<String>,
 }
 
 impl ProviderSessions {
@@ -431,14 +495,16 @@ impl ProviderSessions {
                 pruned.retired.push(*id);
             }
             // Only what is retired in the journal, or was never published,
-            // is released.
-            plan.release.retain(|(id, _)| {
+            // is released; a kept disk only when all it destroys is retired.
+            let spent = |id: &Uuid| {
                 pruned.retired.contains(id)
                     || current
                         .iter()
                         .find(|entry| entry.id == *id)
                         .is_none_or(|entry| entry.standing != Standing::Live)
-            });
+            };
+            plan.release.retain(|(id, _)| spent(id));
+            plan.drop.retain(|(_, doomed)| doomed.iter().all(spent));
             tx.commit().await?;
             if let Some(publisher) = publisher {
                 for (thread, event) in events {
@@ -468,6 +534,32 @@ impl ProviderSessions {
                 Err(error) => {
                     eprintln!("hearth-control: machine {machine}: release {snapshot}: {error}");
                     pruned.failed.push(snapshot);
+                }
+            }
+        }
+        for (restore, doomed) in &plan.drop {
+            let dropped = control
+                .rpc()
+                .call(
+                    &host,
+                    &json!({
+                        "op": "drop_kept", "name": name, "restore": restore,
+                        "retired": doomed.iter().map(|id| id.simple().to_string()).collect::<Vec<_>>(),
+                    }),
+                )
+                .await
+                .and_then(|reply| {
+                    serde_json::from_value::<HostDropped>(reply)
+                        .map_err(|_| Error::Host("the host returned an invalid drop".into()))
+                });
+            match dropped {
+                Ok(report) if report.dropped => pruned.dropped.push(report.kept),
+                Ok(_) => {}
+                Err(error) => {
+                    eprintln!(
+                        "hearth-control: machine {machine}: drop kept disk {restore}: {error}"
+                    );
+                    pruned.failed.push(format!("kept/{restore}"));
                 }
             }
         }
@@ -580,6 +672,7 @@ mod tests {
                 .enumerate()
                 .map(|(i, id)| snapshot(*id, &format!("g{i}"), 10 + i as u64, NOW - 60))
                 .collect(),
+            ..HostCheckpoints::default()
         };
         // Published out of createtxg order: the planner orders by createtxg.
         let journal: Vec<_> = [3, 0, 4, 1, 2]
@@ -617,6 +710,7 @@ mod tests {
                 snapshot(young, "y", 5, NOW - UNPUBLISHED_GRACE_SECS + 1),
                 snapshot(live, "l", 6, NOW - 10),
             ],
+            ..HostCheckpoints::default()
         };
         let journal = vec![
             entry(retired, "r", 1, Standing::Retired),
@@ -643,6 +737,7 @@ mod tests {
         let host = HostCheckpoints {
             now_unix: NOW,
             checkpoints: vec![snapshot(older, "a", 1, NOW), snapshot(kept, "b", 2, NOW)],
+            ..HostCheckpoints::default()
         };
         let journal = vec![
             entry(older, "a", 1, Standing::Live),
@@ -651,5 +746,82 @@ mod tests {
         ];
         let plan = plan_retention(2, &host, &journal);
         assert_eq!(plan, RetentionPlan::default());
+    }
+
+    fn kept_disk(restore: &str, doomed: &[&HostCheckpoint]) -> HostKept {
+        HostKept {
+            dataset: format!("tank/kept/m/{restore}"),
+            restore: restore.into(),
+            doomed: doomed.iter().map(|c| c.snapshot.clone()).collect(),
+        }
+    }
+
+    #[test]
+    fn a_snapshot_a_clone_was_made_from_is_not_released_yet() {
+        let [origin, after] = std::array::from_fn(|_| Uuid::new_v4());
+        let origin_snapshot = snapshot(origin, "o", 1, NOW);
+        let host = HostCheckpoints {
+            now_unix: NOW,
+            held: vec![origin_snapshot.snapshot.clone()],
+            checkpoints: vec![origin_snapshot, snapshot(after, "a", 2, NOW)],
+            ..HostCheckpoints::default()
+        };
+        let journal = vec![
+            entry(origin, "o", 1, Standing::Retired),
+            entry(after, "a", 2, Standing::Live),
+        ];
+        let plan = plan_retention(1, &host, &journal);
+        assert!(
+            plan.release.is_empty(),
+            "the machine's origin waits for the disk it hangs from: {plan:?}"
+        );
+    }
+
+    #[test]
+    fn a_kept_disk_is_dropped_only_once_all_it_destroys_is_published_and_spent() {
+        let [newer, before, live, young] = std::array::from_fn(|_| Uuid::new_v4());
+        let newer_snapshot = snapshot(newer, "n", 2, NOW - 10);
+        let before_snapshot = snapshot(before, "b", 3, NOW - 10);
+        let live_snapshot = snapshot(live, "l", 4, NOW - 10);
+        let host = |kept: Vec<HostKept>| HostCheckpoints {
+            now_unix: NOW,
+            checkpoints: vec![
+                newer_snapshot.clone(),
+                before_snapshot.clone(),
+                live_snapshot.clone(),
+            ],
+            kept,
+            ..HostCheckpoints::default()
+        };
+        let journal = vec![
+            entry(newer, "n", 2, Standing::Live),
+            entry(before, "b", 3, Standing::Live),
+            entry(live, "l", 4, Standing::Live),
+        ];
+        // keep = 1: newer and before are retired this pass.
+        let plan = plan_retention(
+            1,
+            &host(vec![kept_disk("aa", &[&newer_snapshot, &before_snapshot])]),
+            &journal,
+        );
+        assert_eq!(plan.drop, [("aa".to_string(), vec![newer, before])]);
+        assert!(
+            plan.release.is_empty(),
+            "what the drop destroys is not released one by one: {plan:?}"
+        );
+        // A live checkpoint on it keeps it.
+        let plan = plan_retention(
+            1,
+            &host(vec![kept_disk("aa", &[&before_snapshot, &live_snapshot])]),
+            &journal,
+        );
+        assert!(plan.drop.is_empty(), "{plan:?}");
+        // An unpublished one keeps it too, however old.
+        let mut orphan = host(vec![]);
+        let young_snapshot = snapshot(young, "y", 5, NOW - 10 * UNPUBLISHED_GRACE_SECS);
+        orphan.checkpoints.push(young_snapshot.clone());
+        orphan.kept = vec![kept_disk("aa", &[&newer_snapshot, &young_snapshot])];
+        let plan = plan_retention(1, &orphan, &journal);
+        assert!(plan.drop.is_empty(), "{plan:?}");
     }
 }

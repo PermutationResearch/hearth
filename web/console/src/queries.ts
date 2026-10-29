@@ -15,9 +15,12 @@ import type {
   Inbox,
   Loop,
   Machine,
+  MachineCheckpoint,
+  MachineRecovery,
   MachineRole,
   MachineUsage,
   Me,
+  RestorePreview,
   Member,
   NewLoop,
   NewRule,
@@ -57,6 +60,9 @@ export const keys = {
   machines: (team: string) => ["machines", team] as const,
   usage: (team: string) => ["usage", team] as const,
   machine: (team: string, name: string) => ["machine", team, name] as const,
+  /** A machine's checkpoints; a prefix of each restore preview's key. */
+  checkpoints: (team: string, name: string) => ["checkpoints", team, name] as const,
+  restorePreview: (team: string, name: string, id: string) => ["checkpoints", team, name, "preview", id] as const,
   grants: (team: string, name: string) => ["grants", team, name] as const,
   durable: (team: string, name: string) => ["durable", team, name] as const,
   accounts: (team: string, name: string) => ["accounts", team, name] as const,
@@ -187,6 +193,40 @@ export function useMachineAudit(team: string, name: string, enabled: boolean) {
     queryFn: () =>
       api.get<AuditPage>(`/api/v1/teams/${p(team)}/audit?machine=${encodeURIComponent(name)}&limit=10`),
     enabled,
+  });
+}
+
+/** The machine's published checkpoints, newest first. Owners only. */
+export function useCheckpoints(team: string, name: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.checkpoints(team, name),
+    queryFn: () => api.get<MachineCheckpoint[]>(`${machinePath(team, name)}/checkpoints`),
+    enabled,
+  });
+}
+
+/** What restoring to checkpoint `id` would not undo; read fresh each time. */
+export function useRestorePreview(team: string, name: string, id: string) {
+  return useQuery({
+    queryKey: keys.restorePreview(team, name, id),
+    queryFn: () => api.get<RestorePreview>(`${machinePath(team, name)}/checkpoints/${p(id)}/restore-preview`),
+    staleTime: 0,
+  });
+}
+
+/** Restore the machine's disk to a checkpoint, keeping the replaced disk. */
+export function useRestore(team: string, name: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (checkpoint: string) =>
+      api.post<MachineRecovery>(`${machinePath(team, name)}/restore`, { checkpoint }),
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: keys.checkpoints(team, name) }),
+        qc.invalidateQueries({ queryKey: keys.machine(team, name) }),
+        qc.invalidateQueries({ queryKey: keys.machines(team) }),
+        qc.invalidateQueries({ queryKey: keys.audit(team, name) }),
+      ]),
   });
 }
 

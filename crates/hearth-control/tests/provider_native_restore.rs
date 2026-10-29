@@ -1,8 +1,8 @@
 #![cfg(feature = "synthetic-provider")]
 //! Fencing and restore (docs/plans/session-restore.md). A host-confirmed stop
-//! retires a session whose guest can no longer sign cleanup; a restore rolls
-//! the disk back to a published checkpoint and says so in every journal it
-//! affects. No thread is resumed: the next human turn opens a new epoch.
+//! retires a session whose guest can no longer sign cleanup; a restore swaps
+//! the disk for a clone of a published checkpoint, keeps the replaced one, and
+//! says so in every journal it affects. No thread is resumed: the next human turn opens a new epoch.
 mod common;
 #[path = "provider_native/common.rs"]
 mod fixture;
@@ -272,13 +272,26 @@ fn restarted_threads(f: &Fixture, boot: Uuid, dir: &TempDir) -> Threads {
     .with_agent_key(AgentKey::ensure(&dir.0.join("agent")).unwrap())
 }
 
-fn rollbacks(rpc: &FakeRpc) -> Vec<String> {
+/// The zfs commands that could lose data: a rollback or any destroy.
+fn losses(rpc: &FakeRpc) -> Vec<String> {
     rpc.host()
         .sys()
         .calls()
         .into_iter()
-        .filter(|call| call.starts_with("zfs rollback"))
+        .filter(|call| call.starts_with("zfs rollback") || call.starts_with("zfs destroy"))
         .collect()
+}
+
+/// The snapshot `dataset` was cloned from, as `zfs list -o origin` reports it.
+fn origin_of(rpc: &FakeRpc, dataset: &str) -> String {
+    rpc.host()
+        .sys()
+        .run("zfs", &["list", "-H", "-t", "volume", "-o", "name,origin"])
+        .unwrap()
+        .stdout
+        .lines()
+        .find_map(|line| line.strip_prefix(&format!("{dataset}\t")).map(String::from))
+        .unwrap_or_else(|| panic!("no volume {dataset}"))
 }
 
 fn disk_snapshots(rpc: &FakeRpc) -> Vec<String> {
@@ -401,21 +414,35 @@ async fn an_interrupted_native_turn_is_fenced_restored_and_handed_back_to_its_pe
     );
     let restored = recovered.restored.expect("restored");
     assert_eq!((restored.checkpoint, restored.thread), (first.id, f.thread));
-    assert_eq!(restored.discarded_checkpoints, [second.id]);
-    assert_eq!(
-        restored.discarded,
-        std::slice::from_ref(&second.snapshot.snapshot),
-        "the newer checkpoint's snapshot is gone"
-    );
+    let kept = format!("tank/kept/{HOST_MACHINE}/{}", restored.restore.simple());
+    assert_eq!(restored.kept, kept);
     assert_eq!(
         restored.notified_threads,
         [other],
         "another thread with work after the watermark is told"
     );
-    assert_eq!(rollbacks(control.rpc()).len(), 1);
+    assert!(
+        losses(control.rpc()).is_empty(),
+        "a restore destroys nothing: {:?}",
+        losses(control.rpc())
+    );
     assert_eq!(
-        disk_snapshots(control.rpc()).last(),
-        Some(&first.snapshot.snapshot)
+        origin_of(control.rpc(), &format!("tank/machines/{HOST_MACHINE}")),
+        format!("{kept}@checkpoint-{}", first.id.simple()),
+        "the machine's disk is a clone of the checkpoint"
+    );
+    assert!(disk_snapshots(control.rpc()).is_empty());
+    let before = events(&f, f.thread, "provider.checkpoint.published")
+        .await
+        .into_iter()
+        .chain(events(&f, other, "provider.checkpoint.published").await)
+        .find(|event| event.2["turn"] == "pre_restore")
+        .expect("the replaced disk's head is published as a checkpoint");
+    assert_eq!(before.2["checkpoint"], json!(restored.before));
+    assert_eq!(before.2["restore"], json!(restored.restore));
+    assert_eq!(
+        before.2["snapshot"]["snapshot"],
+        format!("{kept}@checkpoint-{}", restored.before.simple())
     );
 
     let fenced = events(&f, f.thread, "provider.session.fenced").await;
@@ -426,7 +453,9 @@ async fn an_interrupted_native_turn_is_fenced_restored_and_handed_back_to_its_pe
     assert_eq!(journal.len(), 1);
     assert_eq!(journal[0].2["journal_seq"], json!(first.journal_seq));
     assert_eq!(journal[0].2["after_watermark"], "not_on_disk");
-    assert_eq!(journal[0].2["discarded_checkpoints"], json!([second.id]));
+    assert_eq!(journal[0].2["discarded_checkpoints"], json!([]));
+    assert_eq!(journal[0].2["kept"], json!(kept));
+    assert_eq!(journal[0].2["before"], json!(restored.before));
     let told = events(&f, other, "machine.disk.restored").await;
     assert_eq!(
         told.len(),
@@ -448,20 +477,30 @@ async fn an_interrupted_native_turn_is_fenced_restored_and_handed_back_to_its_pe
             .unwrap()
             .get(0);
     assert_eq!(state, "idle");
-    let calls = control.rpc().ops().len();
-    let err = threads
+    // The newer checkpoint was kept with the replaced disk: it is still
+    // restorable, and so is the head the restore replaced.
+    let newer = threads
         .restore_machine(&control, &person(&f), "runtime", "dev", second.id)
         .await
-        .expect_err("a checkpoint an earlier restore discarded is not restored");
-    assert!(
-        err.message().contains("discarded"),
-        "a discarded checkpoint is refused by name: {err}"
-    );
+        .expect("a newer checkpoint survives a restore to an older one")
+        .restored
+        .expect("restored");
     assert_eq!(
-        control.rpc().ops().len(),
-        calls,
-        "a discarded checkpoint never reaches the host"
+        origin_of(control.rpc(), &format!("tank/machines/{HOST_MACHINE}")),
+        format!("{kept}@checkpoint-{}", second.id.simple())
     );
+    let undone = threads
+        .restore_machine(&control, &person(&f), "runtime", "dev", restored.before)
+        .await
+        .expect("restoring the replaced head undoes the first restore")
+        .restored
+        .expect("restored");
+    assert_eq!(
+        origin_of(control.rpc(), &format!("tank/machines/{HOST_MACHINE}")),
+        format!("{kept}@checkpoint-{}", restored.before.simple())
+    );
+    assert_ne!(undone.kept, newer.kept);
+    assert!(losses(control.rpc()).is_empty());
 
     // The next human turn opens a fresh epoch.
     next_human_turn(&f).await;
@@ -489,10 +528,7 @@ async fn fencing_alone_keeps_the_disk_and_lets_the_next_human_turn_begin() {
     assert_eq!(recovered.fenced.len(), 1);
     assert!(recovered.restored.is_none());
     assert_eq!(session_state(&f, lease.scope().session).await, "stopped");
-    assert!(
-        rollbacks(control.rpc()).is_empty(),
-        "fencing keeps the disk"
-    );
+    assert!(losses(control.rpc()).is_empty(), "fencing keeps the disk");
     assert!(
         events(&f, f.thread, "provider.checkpoint.restored")
             .await
@@ -569,8 +605,8 @@ async fn a_refused_restore_keeps_the_fences_it_made() {
     f.store.interrupt(&lease, "transport lost").await.unwrap();
     settled(&f).await;
     control.rpc().host().sys().fail_next(
-        "zfs rollback",
-        "cannot rollback to snapshot: clones of previous snapshots exist",
+        "zfs clone",
+        "cannot create 'tank/machines/m-0123456789ab.restoring': out of space",
         1,
     );
     let dir = TempDir::new();
@@ -579,7 +615,7 @@ async fn a_refused_restore_keeps_the_fences_it_made() {
         .restore_machine(&control, &person(&f), "runtime", "dev", checkpoint.id)
         .await
         .unwrap_err();
-    assert!(err.message().contains("clones"), "{err}");
+    assert!(err.message().contains("out of space"), "{err}");
     assert_eq!(
         session_state(&f, lease.scope().session).await,
         "stopped",

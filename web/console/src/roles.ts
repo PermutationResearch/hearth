@@ -12,6 +12,8 @@ export type MachineAction =
   | "share"
   | "configure"
   | "delete"
+  /** Restore its disk to a checkpoint, and see what that would not undo. */
+  | "restore"
   /** Machine-level thread access and task release. Messaging, decisions,
    * mode and budget changes additionally require the thread's starter. */
   | "steer";
@@ -26,6 +28,7 @@ const NEEDS: Record<MachineAction, MachineRole> = {
   share: "owner",
   configure: "owner",
   delete: "owner",
+  restore: "owner",
   steer: "editor",
 };
 

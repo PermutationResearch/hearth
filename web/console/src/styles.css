@@ -1068,3 +1068,8 @@ pre.code code span { color: var(--d, var(--text)); }
 .knowledge-preview pre { white-space: pre-wrap; font-family: var(--sans); }
 .knowledge-result .button-row { margin-top: 12px; }
 .knowledge-rule-effect { padding: 12px 0; border-block: 1px solid var(--border); }
+
+/* Machine checkpoints: what a restore did not undo, and undoing it. */
+.restore-done { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
+.restore-effects { margin: 6px 0 12px; padding-left: 18px; }
+.restore-effects li { margin: 4px 0; overflow-wrap: anywhere; }

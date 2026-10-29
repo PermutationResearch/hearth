@@ -30,6 +30,8 @@ pub struct FakeSys {
     /// Snapshots (`dataset@name`) and their user properties, in creation order.
     snapshots: RefCell<Vec<(String, HashMap<String, String>)>>,
     snapshots_taken: Cell<u32>,
+    /// The snapshot each clone (`zfs clone`) was made from, by volume.
+    origins: RefCell<HashMap<String, String>>,
     system: RefCell<Option<String>>,
     crash_at: RefCell<Option<String>>,
     usage: RefCell<HashMap<u32, super::ProcessUsage>>,
@@ -264,9 +266,35 @@ impl Sys for FakeSys {
                             || name.starts_with(&format!("{dataset}/"))
                             || name.starts_with(&format!("{dataset}@"))
                     };
+                    // A clone needs its origin snapshot: zfs refuses to
+                    // destroy that snapshot, or its volume, while it exists.
+                    let mut dependents: Vec<String> = self
+                        .origins
+                        .borrow()
+                        .iter()
+                        .filter(|(clone, origin)| !gone(clone) && gone(origin))
+                        .map(|(clone, _)| clone.clone())
+                        .collect();
+                    if !dependents.is_empty() {
+                        dependents.sort();
+                        let kind = if dataset.contains('@') {
+                            "snapshot"
+                        } else {
+                            "volume"
+                        };
+                        return Ok(Output {
+                            code: 1,
+                            stdout: String::new(),
+                            stderr: format!(
+                                "cannot destroy '{dataset}': {kind} has dependent clones\nuse '-R' to destroy the following datasets:\n{}",
+                                dependents.join("\n")
+                            ),
+                        });
+                    }
                     self.volumes.borrow_mut().retain(|name, _| !gone(name));
                     self.properties.borrow_mut().retain(|name, _| !gone(name));
                     self.snapshots.borrow_mut().retain(|(name, _)| !gone(name));
+                    self.origins.borrow_mut().retain(|name, _| !gone(name));
                 }
                 Some("snapshot") => {
                     let mut snapshots = self.snapshots.borrow_mut();
@@ -383,6 +411,86 @@ impl Sys for FakeSys {
                         .copied()
                         .unwrap_or(2 << 30);
                     self.volumes.borrow_mut().insert(dataset.into(), size);
+                    self.origins
+                        .borrow_mut()
+                        .insert(dataset.into(), args[1].into());
+                }
+                // `zfs promote`: the clone takes over its origin's snapshots
+                // up to the one it was made from, and the origin becomes its
+                // clone. guids, createtxg and properties stay with each.
+                Some("promote") => {
+                    let origin = self.origins.borrow().get(dataset).cloned();
+                    let Some(origin) = origin else {
+                        return Ok(Output {
+                            code: 1,
+                            stdout: String::new(),
+                            stderr: format!("cannot promote '{dataset}': not a cloned filesystem"),
+                        });
+                    };
+                    let parent = origin.split('@').next().unwrap_or_default().to_string();
+                    let prefix = format!("{parent}@");
+                    let mut moved = Vec::new();
+                    {
+                        let mut snapshots = self.snapshots.borrow_mut();
+                        let upto = snapshots
+                            .iter()
+                            .position(|(name, _)| *name == origin)
+                            .unwrap_or(0);
+                        for (index, (name, _)) in snapshots.iter_mut().enumerate() {
+                            if index <= upto && name.starts_with(&prefix) {
+                                let renamed = format!("{dataset}@{}", &name[prefix.len()..]);
+                                moved.push((name.clone(), renamed.clone()));
+                                *name = renamed;
+                            }
+                        }
+                    }
+                    let mut origins = self.origins.borrow_mut();
+                    let inherited = origins.remove(&parent);
+                    origins.remove(dataset);
+                    for value in origins.values_mut() {
+                        if let Some((_, to)) = moved.iter().find(|(from, _)| from == value) {
+                            *value = to.clone();
+                        }
+                    }
+                    if let Some(inherited) = inherited {
+                        origins.insert(dataset.into(), inherited);
+                    }
+                    if let Some((_, to)) = moved.iter().find(|(from, _)| *from == origin) {
+                        origins.insert(parent, to.clone());
+                    }
+                }
+                // `zfs rename` of a volume: its snapshots and its place as an
+                // origin go with it.
+                Some("rename") => {
+                    let (from, to) = (args[1], args[2]);
+                    let size = self.volumes.borrow_mut().remove(from);
+                    let Some(size) = size else {
+                        return Ok(Output {
+                            code: 1,
+                            stdout: String::new(),
+                            stderr: format!("cannot open '{from}': dataset does not exist"),
+                        });
+                    };
+                    self.volumes.borrow_mut().insert(to.into(), size);
+                    let properties = self.properties.borrow_mut().remove(from);
+                    if let Some(properties) = properties {
+                        self.properties.borrow_mut().insert(to.into(), properties);
+                    }
+                    let prefix = format!("{from}@");
+                    let rename = |name: &str| match name.strip_prefix(&prefix) {
+                        Some(snapshot) => format!("{to}@{snapshot}"),
+                        None => name.to_string(),
+                    };
+                    for (name, _) in self.snapshots.borrow_mut().iter_mut() {
+                        *name = rename(name);
+                    }
+                    let mut origins = self.origins.borrow_mut();
+                    if let Some(origin) = origins.remove(from) {
+                        origins.insert(to.into(), origin);
+                    }
+                    for value in origins.values_mut() {
+                        *value = rename(value);
+                    }
                 }
                 Some("set") if args[1].starts_with("volsize=") => {
                     let gib: u64 = args[1]
@@ -469,6 +577,61 @@ impl Sys for FakeSys {
                 .filter(|(name, _)| name.starts_with(&prefix))
                 .map(|(name, _)| format!("{name}\n"))
                 .collect()
+        } else if stdout.is_empty()
+            && program == "zfs"
+            && args == ["list", "-H", "-t", "volume", "-o", "name,origin"]
+        {
+            // Every volume and the snapshot it was cloned from, or `-`.
+            let origins = self.origins.borrow();
+            let mut volumes: Vec<String> = self
+                .volumes
+                .borrow()
+                .keys()
+                .map(|name| {
+                    let origin = origins.get(name).map(String::as_str).unwrap_or("-");
+                    format!("{name}\t{origin}\n")
+                })
+                .collect();
+            volumes.sort();
+            volumes.concat()
+        } else if stdout.is_empty()
+            && program == "zfs"
+            && args.len() == 8
+            && args[..7] == ["list", "-H", "-o", "name", "-t", "volume", "-r"]
+        {
+            // The volumes under a dataset; zfs fails when it is missing.
+            let root = args[7];
+            let prefix = format!("{root}/");
+            let mut volumes: Vec<String> = self
+                .volumes
+                .borrow()
+                .keys()
+                .filter(|name| name.starts_with(&prefix))
+                .map(|name| format!("{name}\n"))
+                .collect();
+            if volumes.is_empty() && !self.properties.borrow().contains_key(root) {
+                return Ok(Output {
+                    code: 1,
+                    stdout: String::new(),
+                    stderr: format!("cannot open '{root}': dataset does not exist"),
+                });
+            }
+            volumes.sort();
+            volumes.concat()
+        } else if stdout.is_empty()
+            && program == "zfs"
+            && args.len() == 7
+            && args[..6] == ["list", "-H", "-o", "name", "-t", "volume"]
+        {
+            // One volume, or the error zfs gives when it is missing.
+            if !self.volumes.borrow().contains_key(args[6]) {
+                return Ok(Output {
+                    code: 1,
+                    stdout: String::new(),
+                    stderr: format!("cannot open '{}': dataset does not exist", args[6]),
+                });
+            }
+            format!("{}\n", args[6])
         } else if stdout.is_empty()
             && program == "zfs"
             && args.first() == Some(&"get")

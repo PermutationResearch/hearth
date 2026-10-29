@@ -243,3 +243,118 @@ async fn a_snapshot_the_host_failed_to_release_is_released_by_the_next_pass() {
         "the next pass released the snapshot the host had kept"
     );
 }
+
+#[tokio::test]
+async fn a_restore_says_what_it_cannot_undo_and_can_itself_be_undone() {
+    let w = world_checkpointed(
+        vec![
+            Reply::text("one"),
+            Reply::tool("c1", "bash", json!({"command": "touch released.txt"})).and_tool(
+                "c2",
+                "write_file",
+                json!({"path": "notes.txt", "content": "draft"}),
+            ),
+            Reply::text("done"),
+        ],
+        LEASE,
+        10,
+    )
+    .await;
+    let id = w.start("first", json!({})).await;
+    assert_eq!(w.settled(&id).await["state"], "idle");
+    say(&w, &id, "release it").await;
+    let published = journal(&w, &id, "provider.checkpoint.published").await;
+    assert_eq!(published.len(), 2);
+    let first = published[0].1["checkpoint"].as_str().unwrap().to_owned();
+
+    let (status, listed) = w
+        .call(
+            &w.alice,
+            "GET",
+            "/api/v1/teams/acme/machines/dev/checkpoints",
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{listed}");
+    let listed = listed.as_array().unwrap();
+    assert_eq!(listed.len(), 2, "{listed:?}");
+    assert_eq!(listed[1]["id"], first, "newest first");
+    assert_eq!(listed[1]["kind"], "builtin");
+    assert_eq!(listed[1]["message"], "first");
+    assert_eq!(listed[1]["standing"], "live");
+    assert_eq!(listed[0]["message"], "release it");
+
+    let preview_path =
+        format!("/api/v1/teams/acme/machines/dev/checkpoints/{first}/restore-preview");
+    let (status, preview) = w.call(&w.alice, "GET", &preview_path, None).await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    let outside = preview["outside_effects"].as_array().unwrap();
+    assert_eq!(
+        outside.len(),
+        1,
+        "a command can reach anything; a file write is undone: {preview}"
+    );
+    assert_eq!(outside[0]["tool"], "bash");
+    assert_eq!(outside[0]["call_id"], "c1");
+    assert_eq!(outside[0]["summary"], "touch released.txt");
+    assert_eq!(preview["undone_calls"], 1);
+    let (status, refused) = w.call(&w.bob, "GET", &preview_path, None).await;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "a viewer sees no preview: {refused}"
+    );
+
+    let (status, restored) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/teams/acme/machines/dev/restore",
+            Some(json!({ "checkpoint": first })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{restored}");
+    let restored = &restored["restored"];
+    assert_eq!(restored["outside_effects"], preview["outside_effects"]);
+    assert_eq!(restored["undone_calls"], 1);
+    let journaled = journal(&w, &id, "provider.checkpoint.restored").await;
+    assert_eq!(
+        journaled[0].1["outside_effects"],
+        preview["outside_effects"]
+    );
+
+    let (status, undone) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/teams/acme/machines/dev/restore",
+            Some(json!({ "checkpoint": restored["before"] })),
+        )
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "restoring the replaced head undoes it: {undone}"
+    );
+    assert_eq!(
+        undone["restored"]["outside_effects"],
+        json!([]),
+        "nothing ran after the head the first restore replaced"
+    );
+    let (_, listed) = w
+        .call(
+            &w.alice,
+            "GET",
+            "/api/v1/teams/acme/machines/dev/checkpoints",
+            None,
+        )
+        .await;
+    let kinds: Vec<_> = listed
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["kind"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(kinds, ["pre_restore", "pre_restore", "builtin", "builtin"]);
+    assert_eq!(listed[1]["restore"], restored["restore"]);
+}

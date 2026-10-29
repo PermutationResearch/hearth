@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { type MachineAction, assignableRoles, can, canChangeMember, isTeamAdmin } from "../src/roles";
 
 it("mirrors authorize(): viewers see, editors also power and connect, owners do the rest", () => {
-  const actions: MachineAction[] = ["view", "ssh", "start", "stop", "resize", "clone", "share", "configure", "delete"];
+  const actions: MachineAction[] = ["view", "ssh", "start", "stop", "resize", "clone", "share", "configure", "delete", "restore"];
   const allowed = (role: Parameters<typeof can>[0]) => actions.filter((a) => can(role, a));
   expect(allowed(null)).toEqual([]);
   expect(allowed("viewer")).toEqual(["view"]);

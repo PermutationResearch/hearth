@@ -1,0 +1,18 @@
+$ zfs clone hcopen15405/machines/m@checkpoint-x hcopen15405/machines/m.restoring
+(exit 0)
+$ zfs rename hcopen15405/machines/m hcopen15405/kept/m/r1
+(exit 0)
+$ zfs rename hcopen15405/machines/m.restoring hcopen15405/machines/m
+(exit 0)
+holder 15477 has it open: 1
+$ zfs promote hcopen15405/machines/m
+(exit 0)
+$ zfs destroy -r hcopen15405/kept/m/r1
+(exit 0)
+still writable: yes
+hcopen15405	-
+hcopen15405/kept	-
+hcopen15405/kept/m	-
+hcopen15405/machines	-
+hcopen15405/machines/m	-
+hcopen15405/machines/m@checkpoint-x	-

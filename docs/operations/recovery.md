@@ -84,10 +84,18 @@ keep = 10        # per machine, 1..=100; absent: turns take none
   checkpoints of the machine. It journals `provider.checkpoint.retired` for
   each older one, then has the host destroy it (`hearth-host rpc` op
   `release_checkpoint`: `name`, `id`, `guid`, a plain `zfs destroy`). It
-  also destroys snapshots a restore discarded and unpublished ones at least
-  an hour old. A snapshot the host could not destroy (a clone, a hold, a
-  busy dataset) stays retired and is tried again after the next turn. Op
-  `checkpoints` (`name`) lists a disk's checkpoint snapshots.
+  also destroys snapshots an older restore discarded and unpublished ones at
+  least an hour old. A snapshot the host could not destroy (a hold, a busy
+  dataset) stays retired and is tried again after the next turn. One a
+  clone was made from is not tried until that clone is gone. Op
+  `checkpoints` (`name`) lists the checkpoint snapshots on the machine's
+  disk and on the disks restores kept for it.
+- A disk a restore kept is dropped once every checkpoint dropping it would
+  destroy was published and is no longer live (op `drop_kept`: `name`,
+  `restore`, `retired`). The host first promotes its newest clone, so the
+  snapshots that clone needs move to it. An unpublished checkpoint on a
+  kept disk keeps the disk, however old: it may be a whole disk the
+  journal never heard of. Inspect it by hand.
 - Restore refuses a retired checkpoint.
 
 ### Fencing and restore
@@ -104,11 +112,19 @@ thread. Two machine operations end that (plan:
   the boot and root key the launch was pinned to. Each such thread gets
   `provider.session.fenced`.
 - `POST /api/v1/teams/{team}/machines/{machine}/restore {"checkpoint": id}`
-  (owner right) fences the machine, then has the host roll its disk back to
-  that published checkpoint (`hearth-host rpc` op `restore`: `name`, `id`,
-  `guid`). The checkpoint's thread gets `provider.checkpoint.restored`. Every
-  other thread on the machine with events after the watermark gets
-  `machine.disk.restored`.
+  (owner right) fences the machine, then has the host swap its disk for a
+  clone of that published checkpoint (`hearth-host rpc` op `restore`:
+  `name`, `id`, `guid`, `restore`, `before`; plan:
+  [undoable-restore](../plans/undoable-restore.md)). The checkpoint's thread
+  gets `provider.checkpoint.restored`, with the calls after the watermark
+  that may have reached outside the machine (`outside_effects`). The
+  replaced disk's head is published as a checkpoint (`"turn":
+  "pre_restore"`), so restoring it undoes the restore. Every other thread on
+  the machine with events after the watermark gets `machine.disk.restored`.
+- `GET …/machines/{machine}/checkpoints` lists the published checkpoints,
+  newest first. `GET …/checkpoints/{id}/restore-preview` lists what a
+  restore to one would not undo. Both need the owner right, as restore
+  does. The console shows them under **Checkpoints** on the machine page.
 
 Both refuse while any turn on the machine is running or waiting for
 approval. Neither resumes a thread: the interrupted turn stays ended, and the
@@ -118,15 +134,24 @@ run again.
 
 The host restores only a stopped machine with an idle disk. It also checks
 that the snapshot has the published guid and that the disk was not resized
-since the checkpoint. It runs `zfs rollback -r`, which destroys every newer
-snapshot and bookmark of that disk: hourly and daily snapshots, replication
-snapshots and newer checkpoints. The reply lists them, and the journal
-records the published checkpoints among them. It never uses `-R`, so a newer
-snapshot that has a clone refuses the restore. After a restore, the replica
-still holds replication snapshots newer than any the disk has left, and
-Hearth never receives with `-F`. So `hearth-replicate.sh` fails that disk's
-incremental send, reports it, and goes on with the other disks, until an
-operator reconciles the replica's copy.
+since the checkpoint. It destroys nothing:
+1. It snapshots the current disk as checkpoint `before`.
+2. It clones the target to `<pool>/machines/<name>.restoring`.
+3. It renames the current disk to `<pool>/kept/<name>/<restore>`.
+4. It renames the clone to `<pool>/machines/<name>`.
+
+The kept disk keeps every snapshot it had: hourly and daily ones,
+replication snapshots and newer checkpoints. Kept disks are outside
+`machines/`, so replication and the snapshot classes do not see them. A
+retry with the same `restore` id finishes a half-done swap or reports the
+finished one, and never makes a second. Deleting the machine drops its kept
+disks first.
+
+After a restore, the replica still holds replication snapshots newer than
+any the machine's disk has, and Hearth never receives with `-F`. So
+`hearth-replicate.sh` fails that disk's incremental send, reports it, and
+goes on with the other disks, until an operator reconciles the replica's
+copy.
 
 Not built yet: freezing the guest filesystem before a snapshot.
 `hearth-snapshots.sh` does not prune checkpoint snapshots; turn retention

@@ -1,4 +1,4 @@
-import { Activity, ArrowUpRight, LayoutGrid, Network, Settings2, Terminal, Users } from "lucide-react";
+import { Activity, ArrowUpRight, History, LayoutGrid, Network, Settings2, Terminal, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
@@ -12,6 +12,7 @@ import type { Machine, MachineUsage } from "../types";
 import { ConnectPanel } from "./ConnectPanel";
 import { DurableState } from "./DurableState";
 import { MachineActivity } from "./MachineActivity";
+import { MachineCheckpoints } from "./MachineCheckpoints";
 import { Accounts, CloneDialog, DeleteDialog, IdleLimit, ResizeDialog } from "./MachineSettings";
 import { PowerButton } from "./PowerButton";
 import { ShareDialog } from "./ShareDialog";
@@ -95,6 +96,7 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
         <a href="#overview"><LayoutGrid size={16} strokeWidth={STROKE} aria-hidden="true" /> Overview</a>
         {can(m.my_role, "ssh") && <a href="#connect"><Terminal size={16} strokeWidth={STROKE} aria-hidden="true" /> Connect</a>}
         <a href="#accounts"><Users size={16} strokeWidth={STROKE} aria-hidden="true" /> Accounts</a>
+        {can(m.my_role, "restore") && <a href="#checkpoints"><History size={16} strokeWidth={STROKE} aria-hidden="true" /> Checkpoints</a>}
         {owner && <a href="#manage"><Settings2 size={16} strokeWidth={STROKE} aria-hidden="true" /> Manage</a>}
         {teamAdmin && <a href="#activity"><Activity size={16} strokeWidth={STROKE} aria-hidden="true" /> Activity</a>}
       </nav>
@@ -134,6 +136,7 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
       {can(m.my_role, "ssh") && <ConnectPanel team={team} name={m.name} />}
       <Accounts team={team} m={m} owner={owner} />
       <DurableState team={team} name={m.name} me={me} />
+      {can(m.my_role, "restore") && <MachineCheckpoints team={team} m={m} />}
       {owner && (
         <section aria-labelledby="manage" className="card">
           <h2 id="manage">Manage</h2>

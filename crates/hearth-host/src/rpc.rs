@@ -79,11 +79,15 @@ pub enum Request {
         name: String,
         id: String,
     },
-    /// Roll the stopped disk back to checkpoint `id`, published with `guid`.
+    /// Swap the stopped disk for a clone of checkpoint `id`, published with
+    /// `guid`, keeping the replaced disk as restore `restore`, its head taken
+    /// as checkpoint `before`.
     Restore {
         name: String,
         id: String,
         guid: String,
+        restore: String,
+        before: String,
     },
     /// The disk's checkpoint snapshots, oldest first, with the host's clock.
     Checkpoints {
@@ -94,6 +98,13 @@ pub enum Request {
         name: String,
         id: String,
         guid: String,
+    },
+    /// Drop the disk restore `restore` kept, unless it holds a checkpoint
+    /// that is not in `retired`.
+    DropKept {
+        name: String,
+        restore: String,
+        retired: Vec<String>,
     },
     Show {
         name: String,
@@ -196,10 +207,23 @@ pub fn handle<S: Sys>(host: &Host<S>, req: Request) -> Result<Value> {
             Ok(json!({ "deleted": name }))
         }
         Request::Checkpoint { name, id } => Ok(serde_json::to_value(host.checkpoint(&name, &id)?)?),
-        Request::Restore { name, id, guid } => {
-            Ok(serde_json::to_value(host.restore(&name, &id, &guid)?)?)
-        }
+        Request::Restore {
+            name,
+            id,
+            guid,
+            restore,
+            before,
+        } => Ok(serde_json::to_value(
+            host.restore(&name, &id, &guid, &restore, &before)?,
+        )?),
         Request::Checkpoints { name } => Ok(serde_json::to_value(host.checkpoints(&name)?)?),
+        Request::DropKept {
+            name,
+            restore,
+            retired,
+        } => Ok(serde_json::to_value(
+            host.drop_kept(&name, &restore, &retired)?,
+        )?),
         Request::ReleaseCheckpoint { name, id, guid } => Ok(serde_json::to_value(
             host.release_checkpoint(&name, &id, &guid)?,
         )?),

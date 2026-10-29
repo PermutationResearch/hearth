@@ -285,6 +285,14 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             post(restore::<R, P>),
         )
         .route(
+            "/api/v1/teams/{team}/machines/{machine}/checkpoints",
+            get(machine_checkpoints::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/checkpoints/{checkpoint}/restore-preview",
+            get(restore_preview::<R, P>),
+        )
+        .route(
             "/api/v1/teams/{team}/machines/{machine}/resize",
             post(resize::<R, P>),
         )
@@ -1180,7 +1188,37 @@ struct RestoreBody {
     checkpoint: uuid::Uuid,
 }
 
-/// Fence the machine, then roll its disk back to a published checkpoint.
+/// The machine's published checkpoints, newest first
+/// (docs/plans/undoable-restore.md).
+async fn machine_checkpoints<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.threads
+            .machine_checkpoints(&app.control, &who, &team, &machine)
+            .await?
+    )))
+}
+
+/// What restoring the machine to a checkpoint would not undo.
+async fn restore_preview<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine, checkpoint)): Path<(String, String, uuid::Uuid)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(
+        app.threads
+            .restore_preview(&app.control, &who, &team, &machine, checkpoint)
+            .await?
+    )))
+}
+
+/// Fence the machine, then swap its disk for a clone of a published
+/// checkpoint, keeping the replaced disk.
 async fn restore<R: HostRpc, P: IdentityProvider>(
     State(app): Shared<R, P>,
     headers: HeaderMap,

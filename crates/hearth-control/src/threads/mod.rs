@@ -100,7 +100,9 @@ pub use native_runtime::{
     validate_gateway_scope,
 };
 
-pub use restore::{MachineRecovery, RestoredCheckpoint};
+pub use restore::{
+    MachineCheckpoint, MachineRecovery, OutsideEffect, RestorePreview, RestoredCheckpoint,
+};
 pub use sessions::{
     CheckpointConsistency, CheckpointTurn, FencedSession, HostCheckpoint, NativePermissionOption,
     NativePermissionReply, NativePermissionRequest, ProviderObservation, ProviderSessions, Pruned,

@@ -118,7 +118,11 @@ its own `@hearth-repl-*` snapshots, so checkpoints never reach the replica
 unless something was cloned from one.
 
 Restore changes: `published()` refuses a retired checkpoint, and the
-`discarded_checkpoints` it reports leaves out ones retention retired.
+`discarded_checkpoints` it reports leaves out ones retention retired. Since
+[undoable-restore](undoable-restore.md), a restore discards nothing: newer
+checkpoints stay live on the kept disk, retention counts them toward `keep`
+across the machine's disks, and it drops a kept disk once nothing on it that
+dropping would destroy is live.
 
 ## How the runner reaches the host
 

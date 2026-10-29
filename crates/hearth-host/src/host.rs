@@ -29,7 +29,7 @@ use crate::store::{Layout, read_json, write_json_atomic};
 use crate::sys::Sys;
 use crate::{Error, Result, bail};
 
-pub use checkpoint::{Checkpoint, Checkpoints, Consistency, Released, Restored};
+pub use checkpoint::{Checkpoint, Checkpoints, Consistency, Dropped, Kept, Released, Restored};
 pub use images::{IMPORT_PROPERTY, ImportAttempt, Recovery};
 pub use usage::{MachineUsage, UsageReport, parse_volume_space};
 
@@ -542,6 +542,8 @@ impl<S: Sys> Host<S> {
         let dataset = self.machine_dataset(name);
         self.require_idle_disk(&machine)?;
         self.cleanup_jail(name)?;
+        // The disks earlier restores kept go first, so none outlives it.
+        self.drop_all_kept(name)?;
         // A backup or replication reading one of its snapshots (`zfs send`)
         // makes the disk briefly busy: wait for that, as cleanup does.
         let mut first = self.sys.run("zfs", &["destroy", "-r", &dataset])?;
@@ -684,13 +686,23 @@ impl<S: Sys> Host<S> {
     }
 
     fn dependent_clones(&self, dataset: &str) -> Result<Vec<String>> {
-        let listing = self.sh("zfs", &["list", "-H", "-t", "volume", "-o", "name,origin"])?;
         let prefix = format!("{dataset}@");
+        Ok(self
+            .clone_origins()?
+            .into_iter()
+            .filter(|(_, origin)| origin.starts_with(&prefix))
+            .map(|(name, _)| name)
+            .collect())
+    }
+
+    /// Every cloned volume in the pool and the snapshot it was made from.
+    fn clone_origins(&self) -> Result<Vec<(String, String)>> {
+        let listing = self.sh("zfs", &["list", "-H", "-t", "volume", "-o", "name,origin"])?;
         Ok(listing
             .lines()
             .filter_map(|line| line.split_once('\t'))
-            .filter(|(_, origin)| origin.starts_with(&prefix))
-            .map(|(name, _)| name.to_string())
+            .filter(|(_, origin)| origin.contains('@'))
+            .map(|(name, origin)| (name.to_string(), origin.trim().to_string()))
             .collect())
     }
 

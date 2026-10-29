@@ -1,0 +1,139 @@
+zfs-2.4.1-1ubuntu5.1
+zfs-kmod-2.4.1-1ubuntu5.1
+
+## history: hourly-1, checkpoint A, bookmark, checkpoint B, hourly-2, then the live head
+hcswap15102/machines/m-test@hourly-1	10244089319572676019	15
+hcswap15102/machines/m-test@checkpoint-aaaa	14301834080872219109	20
+hcswap15102/machines/m-test#bm-a	14301834080872219109	20
+hcswap15102/machines/m-test@checkpoint-bbbb	13133743794559703	26
+hcswap15102/machines/m-test@hourly-2	12714207610945167633	31
+head reads: head
+
+## restore to A, keeping the old disk: snapshot the head, clone A, promote, swap
+$ zfs snapshot -o hearth:checkpoint-consistency=stopped hcswap15102/machines/m-test@checkpoint-pre1
+(exit 0)
+$ zfs clone hcswap15102/machines/m-test@checkpoint-aaaa hcswap15102/machines/m-test.restoring
+(exit 0)
+$ zfs promote hcswap15102/machines/m-test.restoring
+(exit 0)
+$ zfs rename hcswap15102/machines/m-test hcswap15102/kept/m-test/r1
+(exit 0)
+$ zfs rename hcswap15102/machines/m-test.restoring hcswap15102/machines/m-test
+(exit 0)
+hcswap15102/machines/m-test@hourly-1	10244089319572676019	15
+hcswap15102/machines/m-test@checkpoint-aaaa	14301834080872219109	20
+hcswap15102/machines/m-test#bm-a	14301834080872219109	20
+hcswap15102/kept/m-test/r1@checkpoint-bbbb	13133743794559703	26
+hcswap15102/kept/m-test/r1@hourly-2	12714207610945167633	31
+hcswap15102/kept/m-test/r1@checkpoint-pre1	10767105330538181251	36
+hcswap15102/kept/m-test/r1 origin=hcswap15102/machines/m-test@checkpoint-aaaa
+hcswap15102/machines/m-test origin=-
+machine reads: A (want A)
+kept reads:    head (want head)
+A guid kept across promote: yes
+A consistency property: crash
+
+## the machine writes after the restore
+
+## a plain destroy of A (origin of the kept disk) is refused
+$ zfs destroy hcswap15102/machines/m-test@checkpoint-aaaa
+cannot destroy 'hcswap15102/machines/m-test@checkpoint-aaaa': snapshot has dependent clones
+use '-R' to destroy the following datasets:
+hcswap15102/kept/m-test/r1@checkpoint-bbbb
+hcswap15102/kept/m-test/r1@hourly-2
+hcswap15102/kept/m-test/r1@checkpoint-pre1
+hcswap15102/kept/m-test/r1
+(exit 1)
+
+## restore to B, which now lives on the kept disk
+$ zfs snapshot -o hearth:checkpoint-consistency=stopped hcswap15102/machines/m-test@checkpoint-pre2
+(exit 0)
+$ zfs clone hcswap15102/kept/m-test/r1@checkpoint-bbbb hcswap15102/machines/m-test.restoring
+(exit 0)
+$ zfs promote hcswap15102/machines/m-test.restoring
+(exit 0)
+$ zfs rename hcswap15102/machines/m-test hcswap15102/kept/m-test/r2
+(exit 0)
+$ zfs rename hcswap15102/machines/m-test.restoring hcswap15102/machines/m-test
+(exit 0)
+hcswap15102/kept/m-test/r2@hourly-1	10244089319572676019	15
+hcswap15102/kept/m-test/r2@checkpoint-aaaa	14301834080872219109	20
+hcswap15102/kept/m-test/r2#bm-a	14301834080872219109	20
+hcswap15102/machines/m-test@checkpoint-bbbb	13133743794559703	26
+hcswap15102/kept/m-test/r1@hourly-2	12714207610945167633	31
+hcswap15102/kept/m-test/r1@checkpoint-pre1	10767105330538181251	36
+hcswap15102/kept/m-test/r2@checkpoint-pre2	17671374395749611536	46
+hcswap15102/kept/m-test/r1 origin=hcswap15102/machines/m-test@checkpoint-bbbb
+hcswap15102/kept/m-test/r2 origin=-
+hcswap15102/machines/m-test origin=hcswap15102/kept/m-test/r2@checkpoint-aaaa
+machine reads: B (want B)
+r1 reads: head (want head)  r2 reads: after1 (want after1)
+
+## undo: restore to pre1 (the head before the first restore), on r1
+$ zfs snapshot -o hearth:checkpoint-consistency=stopped hcswap15102/machines/m-test@checkpoint-pre3
+(exit 0)
+$ zfs clone hcswap15102/kept/m-test/r1@checkpoint-pre1 hcswap15102/machines/m-test.restoring
+(exit 0)
+$ zfs promote hcswap15102/machines/m-test.restoring
+(exit 0)
+$ zfs rename hcswap15102/machines/m-test hcswap15102/kept/m-test/r3
+(exit 0)
+$ zfs rename hcswap15102/machines/m-test.restoring hcswap15102/machines/m-test
+(exit 0)
+hcswap15102/kept/m-test/r2@hourly-1	10244089319572676019	15
+hcswap15102/kept/m-test/r2@checkpoint-aaaa	14301834080872219109	20
+hcswap15102/kept/m-test/r2#bm-a	14301834080872219109	20
+hcswap15102/kept/m-test/r3@checkpoint-bbbb	13133743794559703	26
+hcswap15102/machines/m-test@hourly-2	12714207610945167633	31
+hcswap15102/machines/m-test@checkpoint-pre1	10767105330538181251	36
+hcswap15102/kept/m-test/r2@checkpoint-pre2	17671374395749611536	46
+hcswap15102/kept/m-test/r3@checkpoint-pre3	8936514434115134307	51
+hcswap15102/kept/m-test/r1 origin=hcswap15102/machines/m-test@checkpoint-pre1
+hcswap15102/kept/m-test/r2 origin=-
+hcswap15102/kept/m-test/r3 origin=hcswap15102/kept/m-test/r2@checkpoint-aaaa
+hcswap15102/machines/m-test origin=hcswap15102/kept/m-test/r3@checkpoint-bbbb
+machine reads: head (want head)
+
+## destroying the machine's whole family: today's delete (destroy -r of the machine) first
+$ zfs destroy -r hcswap15102/machines/m-test
+cannot destroy 'hcswap15102/machines/m-test': volume has dependent clones
+use '-R' to destroy the following datasets:
+hcswap15102/kept/m-test/r1
+(exit 1)
+
+## kept disks first, newest first, then the machine
+$ zfs destroy -r hcswap15102/kept/m-test/r3
+cannot destroy 'hcswap15102/kept/m-test/r3': volume has dependent clones
+use '-R' to destroy the following datasets:
+hcswap15102/machines/m-test@hourly-2
+hcswap15102/kept/m-test/r1
+hcswap15102/machines/m-test@checkpoint-pre1
+hcswap15102/machines/m-test
+(exit 1)
+$ zfs destroy -r hcswap15102/kept/m-test/r2
+cannot destroy 'hcswap15102/kept/m-test/r2': volume has dependent clones
+use '-R' to destroy the following datasets:
+hcswap15102/machines/m-test@hourly-2
+hcswap15102/kept/m-test/r1
+hcswap15102/machines/m-test@checkpoint-pre1
+hcswap15102/machines/m-test
+hcswap15102/kept/m-test/r3@checkpoint-bbbb
+hcswap15102/kept/m-test/r3@checkpoint-pre3
+hcswap15102/kept/m-test/r3
+(exit 1)
+$ zfs destroy -r hcswap15102/kept/m-test/r1
+(exit 0)
+$ zfs destroy -r hcswap15102/machines/m-test
+(exit 0)
+hcswap15102	390K	352M	24K	none
+hcswap15102/kept	97K	352M	24K	none
+hcswap15102/kept/m-test	73K	352M	24K	none
+hcswap15102/kept/m-test/r2	36K	352M	12K	-
+hcswap15102/kept/m-test/r2@hourly-1	12K	-	12K	-
+hcswap15102/kept/m-test/r2@checkpoint-aaaa	12K	-	12K	-
+hcswap15102/kept/m-test/r2@checkpoint-pre2	0B	-	12K	-
+hcswap15102/kept/m-test/r2#bm-a	-	-	12K	-
+hcswap15102/kept/m-test/r3	13K	352M	12K	-
+hcswap15102/kept/m-test/r3@checkpoint-bbbb	1K	-	12K	-
+hcswap15102/kept/m-test/r3@checkpoint-pre3	0B	-	12K	-
+hcswap15102/machines	24K	352M	24K	none

@@ -789,3 +789,54 @@ export interface MachineUsage {
   /** Its host's build against this control plane's. */
   host_build: "same" | "different" | "unknown";
 }
+
+/** A checkpoint the journal published for a machine, newest first
+ * (`GET …/machines/{machine}/checkpoints`). */
+export type MachineCheckpoint = {
+  id: string;
+  thread: string;
+  thread_title: string;
+  /** A turn's (`builtin` or `native`), or the disk a restore replaced. */
+  kind: "builtin" | "native" | "pre_restore";
+  /** The person's last message before it, cut short. */
+  message: string | null;
+  at: number;
+  consistency: "stopped" | "crash";
+  standing: "live" | "retired" | "discarded";
+  /** The restore that took it, for a `pre_restore` checkpoint. */
+  restore: string | null;
+};
+
+/** A call after a checkpoint that a restore of the machine's disk does not
+ * undo: it may have reached outside the machine. */
+export type OutsideEffect = {
+  thread: string;
+  call_id: string;
+  tool: string;
+  at: number;
+  state: string | null;
+  /** Its arguments as journaled (and redacted then), cut short. */
+  summary: string;
+};
+
+export type RestorePreview = {
+  checkpoint: string;
+  thread: string;
+  outside_effects: OutsideEffect[];
+  /** Calls after it that only touched the machine's files: undone. */
+  undone_calls: number;
+};
+
+/** `POST …/machines/{machine}/restore`. */
+export type MachineRecovery = {
+  stop_outcome: "clean" | "forced" | "already_stopped";
+  restored: {
+    checkpoint: string;
+    /** The replaced disk, published as a checkpoint: restoring it undoes this. */
+    before: string;
+    restore: string;
+    kept: string;
+    outside_effects: OutsideEffect[];
+    undone_calls: number;
+  } | null;
+};

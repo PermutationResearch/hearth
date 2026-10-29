@@ -5,6 +5,11 @@ Status: built on `feat/zfs-session-restore`, from `slice-2/control-plane`
 (`974e837`), which the owner ruled out on 2026-10-27: checkpoint bytes are a
 ZFS snapshot taken by the host, never bytes uploaded into the guest.
 
+Since 2026-10-28 a restore destroys nothing: it swaps in a clone of the
+checkpoint and keeps the replaced disk, whose head becomes a checkpoint too
+([undoable-restore](undoable-restore.md)). The rollback described in step 2
+and under "What a restore loses" is how it was first built.
+
 ## The problem
 
 A native provider session ends `stopped` only with a root cleanup receipt
@@ -80,8 +85,9 @@ also need the operator to enroll that boot's identity, as they did before.
   failing it until an operator reconciles the replica's copy.
 
 A restore that keeps the newer snapshots (clone, promote and swap the
-dataset) is possible. It is not built: it interacts with machine deletion,
-local snapshot retention and replication.
+dataset) is built since: [undoable-restore](undoable-restore.md). Machine
+deletion drops the kept disks first, retention drops one once nothing it
+would destroy is live, and replication is unchanged.
 
 ## Not built
 

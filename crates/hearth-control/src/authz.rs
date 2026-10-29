@@ -93,8 +93,9 @@ pub enum Action {
     /// Add or remove the team's approval rules (docs/plans/approval-rules.md),
     /// which every tool call of the team's threads is decided with.
     ManageApprovalRules,
-    /// Roll a machine's disk back to a session checkpoint, discarding what
-    /// was written since (docs/plans/session-restore.md).
+    /// Swap a machine's disk for a clone of a session checkpoint, keeping the
+    /// replaced disk as a checkpoint too; and list its checkpoints and what a
+    /// restore would not undo (docs/plans/undoable-restore.md).
     RestoreMachine,
 }
 
