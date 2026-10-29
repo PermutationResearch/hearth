@@ -11,10 +11,15 @@ use crate::PactError;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentCard {
+    /// Provider-published display name.
     pub name: String,
+    /// Protocol bindings advertised by the provider, in card order.
     pub supported_interfaces: Vec<AgentInterface>,
+    /// Security schemes keyed by their names in the card.
     pub security_schemes: BTreeMap<String, SecurityScheme>,
+    /// Alternative combinations of schemes accepted by the provider.
     pub security_requirements: Vec<SecurityRequirement>,
+    /// Other card fields retained when forwarding or serializing the card.
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
 }
@@ -106,8 +111,11 @@ impl AgentCard {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentInterface {
+    /// Advertised endpoint; parsing this field does not validate the URL.
     pub url: String,
+    /// Advertised protocol binding, such as `HTTP+JSON`.
     pub protocol_binding: String,
+    /// Advertised protocol version, such as `1.0`.
     pub protocol_version: String,
 }
 
@@ -115,10 +123,13 @@ pub struct AgentInterface {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SecurityScheme {
+    /// HTTP authentication scheme, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub http_auth_security_scheme: Option<HttpAuthSecurityScheme>,
+    /// OAuth 2.0 scheme, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oauth2_security_scheme: Option<OAuth2SecurityScheme>,
+    /// Other scheme fields retained for round trips.
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
 }
@@ -127,7 +138,9 @@ pub struct SecurityScheme {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HttpAuthSecurityScheme {
+    /// HTTP authentication scheme name.
     pub scheme: String,
+    /// Advertised bearer token format, when present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bearer_format: Option<String>,
 }
@@ -136,9 +149,12 @@ pub struct HttpAuthSecurityScheme {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OAuth2SecurityScheme {
+    /// OAuth flows advertised for this scheme.
     pub flows: OAuthFlows,
+    /// Advertised OAuth metadata URL, when present; not validated on parsing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oauth2_metadata_url: Option<String>,
+    /// Other scheme fields retained for round trips.
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
 }
@@ -147,8 +163,10 @@ pub struct OAuth2SecurityScheme {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OAuthFlows {
+    /// Device authorization flow, when advertised.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device_code: Option<DeviceCodeFlow>,
+    /// Other flows or extensions retained for round trips.
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
 }
@@ -157,8 +175,11 @@ pub struct OAuthFlows {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeviceCodeFlow {
+    /// Advertised device authorization endpoint.
     pub device_authorization_url: String,
+    /// Advertised token endpoint.
     pub token_url: String,
+    /// Scope identifiers mapped to provider descriptions.
     pub scopes: BTreeMap<String, String>,
 }
 
@@ -190,12 +211,14 @@ impl DeviceCodeFlow {
 /// One alternative combination of A2A authentication schemes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SecurityRequirement {
+    /// Scheme names mapped to their required scope lists; entries are combined.
     pub schemes: BTreeMap<String, ScopeList>,
 }
 
 /// A2A wraps each requirement's scope list in an object.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScopeList {
+    /// Scope identifiers required by the associated scheme.
     pub list: Vec<String>,
 }
 
@@ -203,21 +226,33 @@ pub struct ScopeList {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Message {
+    /// Sender-provided message identifier.
     pub message_id: String,
+    /// Wire role, such as `ROLE_USER`.
     pub role: String,
+    /// Ordered wire parts, retained as JSON values.
     pub parts: Vec<Value>,
+    /// Optional conversation context identifier.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_id: Option<String>,
+    /// Optional task identifier.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub task_id: Option<String>,
+    /// Optional message metadata.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metadata: Option<Value>,
+    /// Other message fields retained for forwarding.
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
 }
 
 impl Message {
-    /// Validate PACT §4.1's supported incoming message shape.
+    /// Validate PACT §4.1's supported incoming user text message shape.
+    ///
+    /// Requires a nonblank message ID, `ROLE_USER`, no task ID, and at least
+    /// one nonblank text part, with a text string in every part. Rejects empty
+    /// context IDs and data, file, raw, or URL part fields; other metadata and
+    /// extension fields are retained.
     pub fn validate_user_text(&self) -> Result<(), PactError> {
         if self.message_id.trim().is_empty()
             || self.role != "ROLE_USER"
@@ -248,9 +283,12 @@ impl Message {
 /// HTTP+JSON request for the `message:send` operation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SendMessageRequest {
+    /// Message to send.
     pub message: Message,
+    /// Optional operation configuration.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub configuration: Option<Value>,
+    /// Optional request metadata.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metadata: Option<Value>,
 }
@@ -258,19 +296,27 @@ pub struct SendMessageRequest {
 /// Form body for a device authorization request; client id is the PA issuer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeviceAuthorizationRequest {
+    /// Client identifier; the personal-agent issuer in PACT.
     pub client_id: String,
+    /// Space-delimited requested scope identifiers.
     pub scope: String,
 }
 
 /// Device grant response, containing a confidential polling credential.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeviceAuthorizationResponse {
+    /// Confidential credential used to poll for authorization.
     pub device_code: String,
+    /// Code the user enters at the verification URI.
     pub user_code: String,
+    /// URI the user visits to authorize the request.
     pub verification_uri: String,
+    /// Optional verification URI containing the user code.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verification_uri_complete: Option<String>,
+    /// Device-code lifetime in seconds.
     pub expires_in: u64,
+    /// Minimum polling interval in seconds; defaults to five when omitted.
     #[serde(default = "default_poll_interval")]
     pub interval: u64,
 }
@@ -285,26 +331,36 @@ pub const DEVICE_CODE_GRANT_TYPE: &str = "urn:ietf:params:oauth:grant-type:devic
 /// Form body for a device grant poll; never log the device credential.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeviceTokenRequest {
+    /// OAuth grant type, normally [`DEVICE_CODE_GRANT_TYPE`].
     pub grant_type: String,
+    /// Confidential device credential returned by authorization.
     pub device_code: String,
+    /// Client identifier used for the authorization request.
     pub client_id: String,
 }
 
 /// Successful OAuth token response; credentials deliberately have no Debug impl.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TokenResponse {
+    /// Type of the issued access token.
     pub token_type: String,
+    /// Confidential access token.
     pub access_token: String,
+    /// Optional confidential refresh token.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refresh_token: Option<String>,
+    /// Access-token lifetime in seconds.
     pub expires_in: u64,
+    /// Granted scope string.
     pub scope: String,
 }
 
 /// OAuth error code, retained independently of the transport status.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OAuthError {
+    /// OAuth error code.
     pub error: String,
+    /// Optional provider-supplied description.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error_description: Option<String>,
 }
