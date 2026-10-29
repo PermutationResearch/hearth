@@ -1,20 +1,19 @@
 //! Public processes exercise Phase 2 HTTP identity and local undo behavior.
 mod common;
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use common::{Config, Request, accept, read_request, respond};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{
-    fs,
-    io::Write,
-    net::TcpListener,
-    os::unix::fs::{PermissionsExt, symlink},
-    path::PathBuf,
-    process::Output,
-    sync::atomic::{AtomicUsize, Ordering},
-    thread,
-    time::{Duration, Instant},
-};
+use std::fs;
+use std::io::Write;
+use std::net::TcpListener;
+use std::os::unix::fs::{PermissionsExt, symlink};
+use std::path::PathBuf;
+use std::process::Output;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
 
 const SESSION: &str = "11111111-1111-4111-8111-111111111111";
 const REVIEW: &str = "22222222-2222-4222-8222-222222222222";

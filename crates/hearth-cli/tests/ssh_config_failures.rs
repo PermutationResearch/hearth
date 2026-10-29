@@ -2,13 +2,11 @@
 mod common;
 
 use serde_json::{Value, json};
-use std::{
-    fs,
-    net::TcpListener,
-    path::PathBuf,
-    sync::atomic::{AtomicUsize, Ordering},
-    thread,
-};
+use std::fs;
+use std::net::TcpListener;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
