@@ -724,7 +724,13 @@ impl<R: HostRpc, P: IdentityProvider> Conn<R, P> {
             self.echoes.remove(&key);
             return reject(self, err.to_string());
         }
-        self.catch_up().await.unwrap_or_default()
+        match self.catch_up().await {
+            Ok(frames) => frames,
+            Err(_) => {
+                self.closing = true;
+                Vec::new()
+            }
+        }
     }
 
     /// The upgrade is not an authorization lease: re-resolve the live session
