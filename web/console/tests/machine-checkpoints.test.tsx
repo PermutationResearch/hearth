@@ -59,7 +59,7 @@ let requests: { method: string; url: string; body?: unknown }[];
 
 /** Serve the machine page and its checkpoints; a restore adds the replaced
  * disk's checkpoint to the list. */
-function serve(m: Machine) {
+function serve(m: Machine, effects: RestorePreview = preview) {
   requests = [];
   let checkpoints = [turn("c-second", "release it", now - 60), turn("c-first", "first", now - 600)];
   vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
@@ -74,7 +74,7 @@ function serve(m: Machine) {
     if (url === `${base}/checkpoints`) return ok(checkpoints);
     if (url.startsWith(`${base}/checkpoints/`) && url.endsWith("/restore-preview")) {
       const id = url.split("/").at(-2);
-      return ok(id === "c-first" ? preview : { ...preview, checkpoint: id, outside_effects: [], undone_calls: 0 });
+      return ok(id === "c-first" ? effects : { ...effects, checkpoint: id, outside_effects: [], outside_effects_total: 0, undone_calls: 0 });
     }
     if (url === `${base}/restore` && method === "POST") {
       const before = { ...turn("c-before", "", now), kind: "pre_restore" as const, message: null, consistency: "stopped" as const, restore: "r1" };
@@ -84,7 +84,7 @@ function serve(m: Machine) {
         fenced: [],
         restored: {
           checkpoint: "c-first", before: "c-before", restore: "r1", kept: "tank/kept/m-0123456789ab/r1",
-          outside_effects: preview.outside_effects, undone_calls: 1,
+          outside_effects: effects.outside_effects, outside_effects_total: effects.outside_effects_total, undone_calls: 1,
         },
       });
     }
@@ -132,6 +132,26 @@ describe("machine checkpoints", () => {
     const again = await screen.findByRole("dialog", { name: "Restore dev" });
     expect(within(again).getByText(/the disk a restore replaced/)).toBeTruthy();
     expect(await within(again).findByText("Nothing after it reached outside dev.")).toBeTruthy();
+  });
+
+  it("shows the total and identifies omitted outside effects", async () => {
+    const effects = {
+      ...preview,
+      outside_effects: Array.from({ length: 100 }, (_, i) => ({ ...preview.outside_effects[0], call_id: `c${i}` })),
+      outside_effects_total: 101,
+    };
+    serve(machine("owner"), effects);
+    const user = userEvent.setup();
+    show();
+    const section = await screen.findByRole("region", { name: "Checkpoints" });
+    await within(section).findByText("release it");
+    await user.click(within(section).getByRole("button", { name: "Restore to before “first”" }));
+    const dialog = await screen.findByRole("dialog", { name: "Restore dev" });
+    expect(await within(dialog).findByText(/101 calls may have reached outside/)).toBeTruthy();
+    expect(within(dialog).getByText("Showing 100 of 101 calls.")).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Restore" }));
+    const status = await within(section).findByRole("status");
+    expect(status.textContent).toContain("101 calls after that checkpoint may have reached outside dev");
   });
 
   it("is not shown, or asked for, without the restore right", async () => {

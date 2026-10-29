@@ -46,6 +46,8 @@ pub struct RestoredCheckpoint {
     pub notified_threads: Vec<Uuid>,
     /// Calls after the watermark that the restore does not undo.
     pub outside_effects: Vec<OutsideEffect>,
+    /// Total outside effects, including any omitted from the bounded list.
+    pub outside_effects_total: usize,
     /// Calls after the watermark that only touched the machine's files: the
     /// restore undoes them.
     pub undone_calls: usize,
@@ -72,6 +74,8 @@ pub struct RestorePreview {
     pub checkpoint: Uuid,
     pub thread: Uuid,
     pub outside_effects: Vec<OutsideEffect>,
+    /// Total outside effects, including any omitted from the bounded list.
+    pub outside_effects_total: usize,
     pub undone_calls: usize,
 }
 
@@ -314,7 +318,8 @@ impl Threads {
             ));
         }
         let boundary = watermark(tx, published).await?;
-        let (outside_effects, undone_calls) = self.calls_after(tx, machine.id, boundary).await?;
+        let (outside_effects, outside_effects_total, undone_calls) =
+            self.calls_after(tx, machine.id, boundary).await?;
         let mut events = Vec::new();
         // The replaced disk held everything journaled so far, on every
         // thread: its watermark is the machine's newest event.
@@ -350,7 +355,7 @@ impl Threads {
                 "snapshot": report.checkpoint, "restore": restore, "before": before,
                 "kept": report.kept, "discarded": [], "discarded_checkpoints": [],
                 "after_watermark": "not_on_disk",
-                "outside_effects": outside_effects, "undone_calls": undone_calls,
+                "outside_effects": outside_effects, "outside_effects_total": outside_effects_total, "undone_calls": undone_calls,
             }),
         )
         .await?;
@@ -393,6 +398,7 @@ impl Threads {
                 kept: report.kept,
                 notified_threads: others,
                 outside_effects,
+                outside_effects_total,
                 undone_calls,
             },
             events,
@@ -415,12 +421,13 @@ impl Threads {
         let client = self.inner.pool.get().await?;
         let published = published(&*client, machine.id, checkpoint).await?;
         let boundary = watermark(&*client, &published).await?;
-        let (outside_effects, undone_calls) =
+        let (outside_effects, outside_effects_total, undone_calls) =
             self.calls_after(&*client, machine.id, boundary).await?;
         Ok(RestorePreview {
             checkpoint,
             thread: published.thread,
             outside_effects,
+            outside_effects_total,
             undone_calls,
         })
     }
@@ -502,7 +509,7 @@ impl Threads {
         client: &impl GenericClient,
         machine: Uuid,
         boundary: i64,
-    ) -> Result<(Vec<OutsideEffect>, usize)> {
+    ) -> Result<(Vec<OutsideEffect>, usize, usize)> {
         let rows = client
             .query(
                 "SELECT DISTINCT ON (e.thread_id, e.payload->>'call_id')
@@ -547,12 +554,14 @@ impl Threads {
             }
         }
         calls.sort_by_key(|(seq, _)| *seq);
+        let total = calls.len();
         Ok((
             calls
                 .into_iter()
                 .take(MAX_OUTSIDE_EFFECTS)
                 .map(|(_, call)| call)
                 .collect(),
+            total,
             undone,
         ))
     }

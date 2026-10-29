@@ -833,6 +833,8 @@ export type RestorePreview = {
   checkpoint: string;
   thread: string;
   outside_effects: OutsideEffect[];
+  /** Total effects, including entries omitted from the bounded list. */
+  outside_effects_total?: number;
   /** Calls after it that only touched the machine's files: undone. */
   undone_calls: number;
 };
@@ -847,6 +849,8 @@ export type MachineRecovery = {
     restore: string;
     kept: string;
     outside_effects: OutsideEffect[];
+    /** Total effects, including entries omitted from the bounded list. */
+    outside_effects_total?: number;
     undone_calls: number;
   } | null;
 };

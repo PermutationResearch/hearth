@@ -358,3 +358,49 @@ async fn a_restore_says_what_it_cannot_undo_and_can_itself_be_undone() {
     assert_eq!(kinds, ["pre_restore", "pre_restore", "builtin", "builtin"]);
     assert_eq!(listed[1]["restore"], restored["restore"]);
 }
+
+#[tokio::test]
+async fn restore_reports_total_outside_effects_when_the_list_is_capped() {
+    let w = world_checkpointed(vec![Reply::text("done")], LEASE, 10).await;
+    let id = w.start("start", json!({})).await;
+    w.settled(&id).await;
+    let checkpoint = journal(&w, &id, "provider.checkpoint.published").await[0].1["checkpoint"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let mut owner = w.h.db.connect().await;
+    let tx = owner.transaction().await.unwrap();
+    for index in 0..101 {
+        let counter = tx.query_one("UPDATE machine_event_counters SET seq = seq + 1 WHERE machine_id = (SELECT machine_id FROM threads WHERE id = $1::text::uuid) RETURNING machine_id, seq", &[&id]).await.unwrap();
+        let payload = json!({"call_id": format!("outside-{index}"), "tool": "bash", "arguments": {"command": format!("touch file-{index}")}});
+        tx.execute("INSERT INTO thread_events (thread_id, seq, machine_id, machine_seq, actor_kind, kind, payload) SELECT id, (SELECT max(seq) + 1 FROM thread_events WHERE thread_id = t.id), $2, $3, 'system', 'tool.started', $4 FROM threads t WHERE id = $1::text::uuid", &[&id, &counter.get::<_, uuid::Uuid>(0), &counter.get::<_, i64>(1), &payload]).await.unwrap();
+    }
+    tx.commit().await.unwrap();
+    let path = format!("/api/v1/teams/acme/machines/dev/checkpoints/{checkpoint}/restore-preview");
+    let (status, preview) = w.call(&w.alice, "GET", &path, None).await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    assert_eq!(preview["outside_effects"].as_array().unwrap().len(), 100);
+    assert_eq!(
+        preview["outside_effects_total"], 101,
+        "preview must reveal omitted effects"
+    );
+    let (status, response) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/teams/acme/machines/dev/restore",
+            Some(json!({"checkpoint": checkpoint})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{response}");
+    assert_eq!(response["restored"]["outside_effects_total"], 101);
+    assert_eq!(
+        response["restored"]["outside_effects"]
+            .as_array()
+            .unwrap()
+            .len(),
+        100
+    );
+    let events = journal(&w, &id, "provider.checkpoint.restored").await;
+    assert_eq!(events[0].1["outside_effects_total"], 101);
+}
