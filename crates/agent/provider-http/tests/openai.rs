@@ -1,26 +1,21 @@
-use std::{
-    convert::Infallible,
-    sync::{
-        atomic::{AtomicUsize, Ordering},
-        Arc, Mutex,
-    },
-    time::Duration,
-};
+use std::convert::Infallible;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use axum::{
-    body::{Body, Bytes},
-    http::{HeaderMap, StatusCode},
-    response::IntoResponse,
-    routing::post,
-    Json, Router,
-};
+use axum::body::{Body, Bytes};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::IntoResponse;
+use axum::routing::post;
+use axum::{Json, Router};
 use hearth_agent_core::{AgentEventKind, AgentEvents, EventSink};
 use hearth_agent_provider_http::{
     OpenAiCompatibleConfig, OpenAiCompatibleModel, ProviderAcceptedEvidence,
     ProviderDispatchJournal, ProviderFinishEvidence, ProviderIntentEvidence,
 };
+use hearth_agent_transport::tower::Service;
 use hearth_agent_transport::{
-    tower::Service, BoundaryOutcome, ChatMessage, ChatRole, Model, ProviderAttempt, ReasoningItem,
+    BoundaryOutcome, ChatMessage, ChatRole, Model, ProviderAttempt, ReasoningItem,
     RecoveryCapability,
 };
 use serde_json::{json, Value};

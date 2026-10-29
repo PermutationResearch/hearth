@@ -1,12 +1,8 @@
-use std::{
-    collections::VecDeque,
-    future,
-    sync::{
-        atomic::{AtomicUsize, Ordering},
-        Arc, Mutex,
-    },
-    time::Duration,
-};
+use std::collections::VecDeque;
+use std::future;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use hearth_agent_core::{AgentEventKind, EventSink};
 use hearth_agent_provider_http::{
@@ -14,9 +10,9 @@ use hearth_agent_provider_http::{
     HttpDispatchError, HttpDispatchFuture, HttpRequest, HttpResponse, HttpResponseMode,
     ProviderStreamEvent, StreamingHttpBody, StreamingHttpTransport,
 };
+use hearth_agent_transport::tower::Service;
 use hearth_agent_transport::{
-    tower::Service, BoundaryOutcome, ChatMessage, ChatResponse, ChatRole, ProviderAttempt,
-    RecoveryCapability,
+    BoundaryOutcome, ChatMessage, ChatResponse, ChatRole, ProviderAttempt, RecoveryCapability,
 };
 
 struct FixedTransport {

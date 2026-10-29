@@ -1,17 +1,17 @@
-use std::{
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use axum::{http::HeaderMap, routing::post, Json, Router};
+use axum::http::HeaderMap;
+use axum::routing::post;
+use axum::{Json, Router};
 use hearth_agent_core::EventSink;
 use hearth_agent_provider_http::{
     AnthropicConfig, AnthropicModel, GenericHttpConfig, GenericHttpModel, HttpCodec,
     LocalHttpConfig, LocalHttpModel,
 };
+use hearth_agent_transport::tower::Service;
 use hearth_agent_transport::{
-    tower::Service, ChatMessage, ChatResponse, ChatRole, Model, ProviderAttempt, ReasoningItem,
-    RecoveryCapability,
+    ChatMessage, ChatResponse, ChatRole, Model, ProviderAttempt, ReasoningItem, RecoveryCapability,
 };
 use serde_json::{json, Value};
 
