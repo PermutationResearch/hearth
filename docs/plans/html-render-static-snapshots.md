@@ -10,8 +10,10 @@ step 5 (docs) done;
 [Linux run](../verification/render-snapshot-linux-2026-10-28/README.md)
 done (suites, Chromium's sandbox under the unit, drawings). Not merged or
 deployed. Before deployment: a host AppArmor profile for its own Chromium
-path, a live control plane with the console, and the full smoke
-(`scripts/smoke-visuals.sh` still describes the 10-20 refusal). Written 2026-10-28.
+path, and a run of the full smoke, which exercises a live control plane
+with the console. `scripts/smoke-visuals.sh` and `e2e/visuals.spec.ts` are
+rewritten for snapshots (`--chromium-root`, `--chromium-sandbox`) but not
+run: fcnest has no Node, Dex or release builds for it. Written 2026-10-28.
 
 ## Why
 
