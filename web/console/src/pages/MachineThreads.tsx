@@ -225,7 +225,7 @@ function Worktrees({ team, m }: { team: string; m: Machine }) {
               for <Link to={`/threads/${encodeURIComponent(w.thread)}`}>{w.thread_title}</Link> ·{" "}
               {w.uncommitted == null
                 ? "not checked yet"
-                : `${w.commits ?? 0} commit${w.commits === 1 ? "" : "s"}, ${w.uncommitted} file${w.uncommitted === 1 ? "" : "s"} not committed`}
+                : `${(w.commits_truncated ?? (w.commits === 50)) ? "at least " : ""}${w.commits ?? 0} commit${w.commits === 1 ? "" : "s"}, ${(w.status_truncated ?? (w.uncommitted === 500)) ? "at least " : ""}${w.uncommitted} file${w.uncommitted === 1 ? "" : "s"} not committed`}
               {w.checked_at_unix != null && ` (as of ${ago(w.checked_at_unix)})`}
             </span>
             <div className="mono small dim">{w.path}</div>

@@ -901,7 +901,9 @@ describe("changes and worktrees", () => {
         head: "1234567890abcdef",
         base: "fedcba0987654321",
         commits: [{ sha: "1234567890abcdef", subject: "add y" }],
+        commits_truncated: true,
         status: [" M README.md"],
+        status_truncated: true,
         diff: "diff --git a/README.md b/README.md\n@@ -1 +1,2 @@\n hello\n+y\n",
         truncated: false,
       },
@@ -909,9 +911,28 @@ describe("changes and worktrees", () => {
     const card = (await screen.findByRole("heading", { name: "Changes" })).closest("section") as HTMLElement;
     await within(card).findByText("hearth/agent-abc");
     expect(within(card).getByText("add y")).toBeTruthy();
+    expect(within(card).getByText(/Showing the first 50 commits/)).toBeTruthy();
+    expect(within(card).getByText(/Showing the first 500 status entries/)).toBeTruthy();
     expect(await within(card).findByText("+y")).toBeTruthy();
     await userEvent.click(within(card).getByRole("button", { name: "Refresh" }));
     await waitFor(() => expect(requests.some((r) => r.method === "POST" && r.url === "/api/v1/threads/th1/changes")).toBe(true));
+  });
+
+  it("labels capped worktree counts as lower bounds", async () => {
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("editor") }),
+      "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [] }),
+      "GET /api/v1/teams/acme/machines/dev/tasks": () => ({ body: [] }),
+      "GET /api/v1/teams/acme/machines/dev/worktrees": () => ({ body: [{
+        id: 7, thread: "c1", thread_title: "brancher", thread_state: "idle",
+        repo: "/repo", path: "/worktree", branch: "branch", base: "abc", created_at_unix: 1,
+        uncommitted: 500, commits: 50, status_truncated: true, commits_truncated: true,
+        checked_at_unix: 1,
+      }] }),
+    });
+    show("/machines/acme/dev/threads");
+    expect(await screen.findByText(/at least 50 commits, at least 500 files not committed/)).toBeTruthy();
   });
 
   it("removes a worktree, and asks again before discarding uncommitted changes", async () => {

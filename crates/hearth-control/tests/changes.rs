@@ -64,6 +64,102 @@ fn strings(v: &Value) -> Vec<String> {
 }
 
 #[tokio::test]
+async fn worktree_counts_report_truncation_and_handle_older_snapshots() {
+    let w = world(vec![Reply::text("done")], Duration::from_secs(30)).await;
+    let id = w.start("hello", json!({})).await;
+    w.settled(&id).await;
+    let thread = uuid::Uuid::parse_str(&id).unwrap();
+    let mut c = w.h.db.connect().await;
+    let row = c
+        .query_one(
+            "SELECT machine_id, team_id FROM threads WHERE id=$1",
+            &[&thread],
+        )
+        .await
+        .unwrap();
+    let machine: uuid::Uuid = row.get(0);
+    let team: uuid::Uuid = row.get(1);
+    c.execute("INSERT INTO machine_worktrees(machine_id,team_id,thread_id,repo,path,branch,base) VALUES($1,$2,$3,'/repo','/repo/tree','hearth/agent-test','abcdef0')", &[&machine,&team,&thread]).await.unwrap();
+    let status = vec![" M file"; 500];
+    let commits = vec![json!({"sha":"abc", "subject":"commit"}); 50];
+    for (flags, expected) in [(Some(false), false), (Some(true), true), (None, true)] {
+        let mut source = json!({"repo": true, "status": status, "commits": commits});
+        if let Some(flag) = flags {
+            source["status_truncated"] = json!(flag);
+            source["commits_truncated"] = json!(flag);
+        }
+        let tx = c.transaction().await.unwrap();
+        tx.query_one("SELECT id FROM threads WHERE id=$1 FOR UPDATE", &[&thread])
+            .await
+            .unwrap();
+        let machine_seq: i64 = tx.query_one("INSERT INTO machine_event_counters(machine_id,seq) VALUES($1,1) ON CONFLICT(machine_id) DO UPDATE SET seq=machine_event_counters.seq+1 RETURNING seq", &[&machine]).await.unwrap().get(0);
+        tx.execute("INSERT INTO thread_events(thread_id,seq,machine_id,machine_seq,actor_kind,kind,payload) VALUES($1,(SELECT coalesce(max(seq),0)+1 FROM thread_events WHERE thread_id=$1),$2,$3,'system','changes.snapshot',$4)", &[&thread,&machine,&machine_seq,&source]).await.unwrap();
+        tx.commit().await.unwrap();
+        let (http, trees) = w
+            .call(
+                &w.alice,
+                "GET",
+                "/api/v1/teams/acme/machines/dev/worktrees",
+                None,
+            )
+            .await;
+        assert_eq!(http, StatusCode::OK, "{trees}");
+        assert_eq!(trees[0]["uncommitted"], 500);
+        assert_eq!(trees[0]["commits"], 50);
+        assert_eq!(trees[0]["status_truncated"], expected, "{trees}");
+        assert_eq!(trees[0]["commits_truncated"], expected, "{trees}");
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn snapshot_reports_real_git_boundaries() {
+    let w = world(vec![Reply::text("done")], Duration::from_secs(30)).await;
+    let repo = repo(&w);
+    let base = git(&repo, &["rev-parse", "HEAD"]);
+    for i in 0..50 {
+        git(
+            &repo,
+            &[
+                "commit",
+                "--allow-empty",
+                "-q",
+                "-m",
+                &format!("change {i}"),
+            ],
+        );
+    }
+    for i in 0..500 {
+        std::fs::write(repo.join(format!("untracked-{i:03}")), b"x").unwrap();
+    }
+    let id = w
+        .start("hello", json!({"workdir": repo.display().to_string()}))
+        .await;
+    w.settled(&id).await;
+    let thread = uuid::Uuid::parse_str(&id).unwrap();
+    let c = w.h.db.connect().await;
+    let path = repo.display().to_string();
+    c.execute("INSERT INTO machine_worktrees(machine_id,team_id,thread_id,repo,path,branch,base) SELECT machine_id,team_id,id,$2,$2,'hearth/agent-boundary',$3 FROM threads WHERE id=$1", &[&thread, &path, &base]).await.unwrap();
+    let route = format!("/api/v1/threads/{id}/changes");
+    let (status, first) = w.call(&w.alice, "POST", &route, None).await;
+    assert_eq!(status, StatusCode::CREATED, "{first}");
+    let snapshot = &first["payload"];
+    assert_eq!(snapshot["commits"].as_array().unwrap().len(), 50);
+    assert_eq!(snapshot["status"].as_array().unwrap().len(), 500);
+    assert_eq!(snapshot["commits_truncated"], false);
+    assert_eq!(snapshot["status_truncated"], false);
+    git(&repo, &["commit", "--allow-empty", "-q", "-m", "one more"]);
+    std::fs::write(repo.join("untracked-500"), b"x").unwrap();
+    let (status, second) = w.call(&w.alice, "POST", &route, None).await;
+    assert_eq!(status, StatusCode::CREATED, "{second}");
+    let snapshot = &second["payload"];
+    assert_eq!(snapshot["commits"].as_array().unwrap().len(), 50);
+    assert_eq!(snapshot["status"].as_array().unwrap().len(), 500);
+    assert_eq!(snapshot["commits_truncated"], true);
+    assert_eq!(snapshot["status_truncated"], true);
+}
+
+#[tokio::test]
 async fn a_run_records_what_it_changed() {
     let w = world(
         vec![

@@ -199,8 +199,8 @@ impl Threads {
             quote(&thread.workdir),
             quote(base.as_deref().unwrap_or("")),
             SNAPSHOT
-                .replace("COMMITS", &COMMITS.to_string())
-                .replace("STATUS_LINES", &STATUS_LINES.to_string())
+                .replace("COMMITS", &(COMMITS + 1).to_string())
+                .replace("STATUS_LINES", &(STATUS_LINES + 1).to_string())
                 .replace("DIFF_PLUS_ONE", &(DIFF_BYTES + 1).to_string())
         );
         let call = format!("changes-{}", Uuid::new_v4().simple());
@@ -221,7 +221,7 @@ impl Threads {
             .await;
         session.close().await;
         let output = ran?;
-        if output.status != Some(0) || output.timed_out || output.cancelled {
+        if output.status != Some(0) || output.timed_out || output.cancelled || output.dropped != 0 {
             return Err(Error::Host(format!(
                 "could not read the changes: {}",
                 tools::cut(String::from_utf8_lossy(&output.stderr).trim(), 500)
@@ -278,6 +278,8 @@ impl Threads {
                     // committed, and commits on the branch since its base.
                     "uncommitted": snapshot.as_ref().map(|s| s["status"].as_array().map_or(0, Vec::len)),
                     "commits": snapshot.as_ref().map(|s| s["commits"].as_array().map_or(0, Vec::len)),
+                    "status_truncated": snapshot.as_ref().map(|s| s["status_truncated"].as_bool().unwrap_or_else(|| s["status"].as_array().is_some_and(|v| v.len() >= STATUS_LINES))),
+                    "commits_truncated": snapshot.as_ref().map(|s| s["commits_truncated"].as_bool().unwrap_or_else(|| s["commits"].as_array().is_some_and(|v| v.len() >= COMMITS))),
                     "checked_at_unix": r.get::<_, Option<i64>>(10),
                 })
             })
@@ -501,6 +503,8 @@ pub(super) fn parse_snapshot(stdout: &[u8]) -> Value {
             })
             .unwrap_or_default()
     };
+    let statuses = lines("status");
+    let commits = lines("commits");
     let diff = diff_from.map_or("", |from| &text[from..]);
     let truncated = diff.len() > DIFF_BYTES;
     let mut cut = diff.len().min(DIFF_BYTES);
@@ -514,14 +518,17 @@ pub(super) fn parse_snapshot(stdout: &[u8]) -> Value {
         "branch": one("branch"),
         "head": one("head"),
         "base": one("base"),
-        "commits": lines("commits")
+        "commits": commits
             .iter()
+            .take(COMMITS)
             .map(|l| {
                 let (sha, subject) = l.split_once(' ').unwrap_or((l, ""));
                 json!({"sha": sha, "subject": subject})
             })
             .collect::<Vec<_>>(),
-        "status": lines("status"),
+        "commits_truncated": commits.len() > COMMITS,
+        "status": statuses.iter().take(STATUS_LINES).collect::<Vec<_>>(),
+        "status_truncated": statuses.len() > STATUS_LINES,
         "diff": &diff[..cut],
         "truncated": truncated,
     })
