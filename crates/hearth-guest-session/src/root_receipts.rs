@@ -144,6 +144,10 @@ impl RootService {
     pub async fn open_authenticated(config: &Path, receipt_key: &Path) -> LaunchResult<Self> {
         Self::open_inner(config, Some(receipt_key)).await
     }
+    /// Signs recorded readiness for an active session owned by `peer_uid`.
+    ///
+    /// Returns an error when the root identity is unavailable, the session is no
+    /// longer active, readiness is missing, or the challenge is invalid or expired.
     pub async fn admission_receipt(
         &self,
         peer_uid: u32,
@@ -163,6 +167,11 @@ impl RootService {
             .ok_or(LaunchError::Invalid("root readiness not recorded"))?;
         attestor.receipt(binding, challenge, RootReceiptPayload::Admission { ready })
     }
+    /// Waits for recorded completion and signs the resulting stop report.
+    ///
+    /// Returns an error when the root identity or completion evidence is unavailable,
+    /// the peer or handle is invalid, or the challenge is invalid or expired. The
+    /// challenge must still be current when the report is signed.
     pub async fn stopped_receipt(
         &self,
         peer_uid: u32,
