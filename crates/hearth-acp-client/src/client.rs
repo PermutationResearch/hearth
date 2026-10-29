@@ -12,15 +12,18 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, timeout};
 
+/// Cloneable handle for sending commands to an ACP agent.
 #[derive(Clone)]
 pub struct Client {
     commands: mpsc::Sender<Command>,
     bytes: Arc<Semaphore>,
     limits: Limits,
 }
+/// Receiver for bounded agent callbacks.
 pub struct Events {
     receiver: mpsc::Receiver<Event>,
 }
+/// Owner of the transport task, which can be joined after use.
 pub struct Connection {
     task: JoinHandle<Result<(), Error>>,
     join_timeout: Duration,
@@ -122,6 +125,7 @@ impl Client {
         let value = wait.await.map_err(|_| Error::Closed)??;
         serde_json::from_value(value).map_err(|_| Error::Protocol("invalid method result".into()))
     }
+    /// Negotiate ACP version and capabilities with the agent.
     pub async fn initialize(&self) -> Result<InitializeResult, Error> {
         self.send(
             Kind::Initialize,
@@ -129,6 +133,7 @@ impl Client {
         )
         .await
     }
+    /// Create a session rooted at the supplied absolute working directory.
     pub async fn new_session(&self, cwd: &str) -> Result<SessionId, Error> {
         validate_cwd(cwd)?;
         #[derive(serde::Deserialize)]
@@ -150,6 +155,7 @@ impl Client {
         )
         .await
     }
+    /// Send a text prompt to the bound session and await its completion.
     pub async fn prompt(&self, session: &SessionId, text: &str) -> Result<PromptResult, Error> {
         if text.len() > self.limits.max_frame_bytes {
             return Err(Error::Limit("outbound frame bytes"));
@@ -160,6 +166,7 @@ impl Client {
         )
         .await
     }
+    /// Send cancellation and invalidate pending permission decisions.
     pub async fn cancel(&self, session: &SessionId) -> Result<(), Error> {
         self.send(Kind::Cancel, json!({"sessionId":session})).await
     }
@@ -176,6 +183,7 @@ impl Client {
         self.send(Kind::Permission, json!({"id":id,"outcome":outcome}))
             .await
     }
+    /// Request transport shutdown; use [`Connection::join`] to await completion.
     pub async fn shutdown(&self) -> Result<(), Error> {
         self.send(Kind::Shutdown, Value::Null).await
     }
@@ -185,6 +193,7 @@ impl Events {
     pub fn try_recv(&mut self) -> Result<Event, tokio::sync::mpsc::error::TryRecvError> {
         self.receiver.try_recv()
     }
+    /// Wait for the next event, or return `None` when the event channel closes.
     pub async fn recv(&mut self) -> Option<Event> {
         self.receiver.recv().await
     }
