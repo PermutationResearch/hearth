@@ -883,3 +883,38 @@ async fn usage_exposes_safe_failure_reasons_without_provider_error_bodies() {
             .contains("test-only-private-upstream-detail")
     );
 }
+
+#[tokio::test]
+async fn progress_task_text_rejects_line_breaks_before_journaling() {
+    let progress = |text: &str| json!({"phases":[{"id":"build","title":"Build","tasks":[{"id":"proof","text":text,"state":"pending"}]}]});
+    let w = world(
+        vec![
+            Reply::tool("lf", "todo", progress("first\nsecond")),
+            Reply::tool("cr", "todo", progress("first\rsecond")),
+            Reply::tool("separator", "todo", progress("first\u{2028}second")),
+            Reply::tool("valid", "todo", progress("One line")),
+            Reply::text("done"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("track progress", json!({})).await;
+    w.settled(&id).await;
+    let updates: Vec<_> = w
+        .events(&id)
+        .await
+        .into_iter()
+        .filter(|(kind, _)| kind == "todo.updated")
+        .collect();
+    assert_eq!(
+        updates.len(),
+        1,
+        "multiline updates must not be journaled: {updates:?}"
+    );
+    assert_eq!(updates[0].1["call_id"], "valid");
+    let results = w.results(&id).await;
+    for call in ["lf", "cr", "separator"] {
+        let result = results.iter().find(|r| r["call_id"] == call).unwrap();
+        assert_eq!(result["is_error"], true, "{call} must be rejected");
+    }
+}

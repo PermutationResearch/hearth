@@ -77,7 +77,19 @@ fn validate(value: &Value) -> std::result::Result<Progress, String> {
             if !text(&task.id, 80) || task.text.trim().is_empty() || !ids.insert(task.id.as_str()) {
                 return Err("tasks need unique IDs and nonempty text".into());
             }
-            if task.text.chars().count() > TASK_TEXT_CHARS {
+            if task.text.chars().count() > TASK_TEXT_CHARS
+                || task.text.chars().any(|ch| {
+                    matches!(
+                        ch,
+                        '\n' | '\r'
+                            | '\u{000b}'
+                            | '\u{000c}'
+                            | '\u{0085}'
+                            | '\u{2028}'
+                            | '\u{2029}'
+                    )
+                })
+            {
                 return Err(format!(
                     "task text is one short line (at most {TASK_TEXT_CHARS} characters); put files and reasons in detail"
                 ));
