@@ -34,8 +34,9 @@ pub const MIN_WIDTH: u32 = 200;
 pub const MAX_WIDTH: u32 = 2000;
 
 /// The largest frame either side reads: a request, or a reply with both
-/// schemes' DOMs.
-const MAX_FRAME_BYTES: usize = 2 * MAX_DOM_BYTES + 64 * 1024;
+/// schemes' DOMs. A one-byte control character can expand to six JSON bytes
+/// (for example, `\u0001`), so budget for the worst case for each DOM.
+const MAX_FRAME_BYTES: usize = 2 * MAX_DOM_BYTES * 6 + 64 * 1024;
 
 /// The reader's colour scheme the page is drawn for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

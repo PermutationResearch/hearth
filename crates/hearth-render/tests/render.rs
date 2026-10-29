@@ -192,6 +192,27 @@ fn a_frame_longer_than_allowed_is_refused_before_its_body_is_read() {
     assert!(read.expect_err("refused").to_string().contains("too large"));
 }
 
+#[test]
+fn frame_round_trips_two_maximum_doms_with_json_escaping() {
+    let dom = "\u{1}".repeat(hearth_render::MAX_DOM_BYTES);
+    let reply = Reply::Drawn(vec![
+        Drawn {
+            scheme: Scheme::Light,
+            dom: dom.clone(),
+            height: 1,
+        },
+        Drawn {
+            scheme: Scheme::Dark,
+            dom,
+            height: 1,
+        },
+    ]);
+    let mut frame = Vec::new();
+    write_frame(&mut frame, &reply).expect("accepted DOMs must fit in the reply frame");
+    let decoded = read_frame::<Reply>(&mut frame.as_slice()).expect("reply frame must decode");
+    assert_eq!(decoded, reply);
+}
+
 /// The binary as the unit runs it: the request on stdin, the reply on
 /// stdout.
 fn run_binary(chromium: &Path, input: &[u8]) -> (bool, Reply) {
