@@ -1,0 +1,6 @@
+{
+  "exempt": "New read_file parameters (start_line, end_line), anchored read_file output and the anchors form of edit_file change the tool schemas and cannot be expressed by a configuration-only candidate. This records the owner-requested hashline edits (docs/plans/hashline-edits.md); it does not claim a measured model-quality improvement.",
+  "by": "Claude Code, implementing the owner-requested Hearth hashline edits",
+  "baseline": "sha256:41d41e49bca8ae7510f6b85f3cbaf6ab4248e3608fa92a6490cdeaa16243d1aa",
+  "candidate": "sha256:fc77548fc8c44f370955b07ba3e971897cb5237991ca2e68ceaa3a5869736349"
+}

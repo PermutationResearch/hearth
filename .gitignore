@@ -12,3 +12,5 @@
 
 # Finder resource-fork sidecars on external volumes.
 ._*
+
+.omp/

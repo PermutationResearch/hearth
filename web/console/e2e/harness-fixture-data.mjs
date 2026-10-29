@@ -7,7 +7,14 @@ const thread = {
   team: 'acme', machine: 'dev', parent_thread_id: null, depth: 0, routine_id: null,
   routine_name: null, teammate_id: null, teammate_handle: null, preamble: null,
 };
-const machine = { id: 'm', team_id: 't', name: 'dev', state: 'running', my_role: 'owner', can_share: true, vcpus: 2, mem_mib: 2048, disk_gib: 10 };
+// The control plane's full machine read shape (src/machines/response.ts,
+// tests/contractFixtures.ts). A short fixture is rejected at runtime, which
+// silently turns these harness scenes into an error state.
+const machine = {
+  id: 'm', team_id: 't', name: 'dev', host_id: 'h1', host_machine_name: 'dev', image: 'ubuntu',
+  vcpus: 2, mem_mib: 2048, disk_gib: 10, state: 'running', last_stop: null, guest_ip: null,
+  guest_host_key: null, idle_stop_minutes: 30, cloned_from: null, my_role: 'owner', can_share: true,
+};
 const me = { user: { id: 'u1', email: 'alice@example.test', display_name: 'Alice', instance_admin: false, issuer: 'https://idp.test' }, teams: [{ slug: 'acme', name: 'Acme', role: 'owner' }], login: 'alice' };
 const events = [
   { seq: 1, at_unix: 1, actor_kind: 'user', actor_user: 'u1', kind: 'user.message', payload: { text: 'Compare these research results.' } },
