@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/sessions/checkpoints.rs b/crates/hearth-control/src/threads/sessions/checkpoints.rs
+index 40142a4..7dd3272 100644
+--- a/crates/hearth-control/src/threads/sessions/checkpoints.rs
++++ b/crates/hearth-control/src/threads/sessions/checkpoints.rs
+@@ -245,7 +245,7 @@ fn plan_retention(
+             .map(|name| {
+                 let snapshot = host.checkpoints.iter().find(|c| c.snapshot == *name)?;
+                 let id = snapshot.id()?;
+-                spent(snapshot, id).then_some(id)
++                Some(id)
+             })
+             .collect();
+         if let Some(doomed) = doomed {

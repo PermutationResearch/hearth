@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/restore.rs b/crates/hearth-control/src/threads/restore.rs
+index 37849a3..d5ebfec 100644
+--- a/crates/hearth-control/src/threads/restore.rs
++++ b/crates/hearth-control/src/threads/restore.rs
+@@ -410,7 +410,7 @@ impl Threads {
+         checkpoint: Uuid,
+     ) -> Result<RestorePreview> {
+         let (machine, _, _) = control
+-            .machine_for(who, team, machine, Action::RestoreMachine)
++            .machine_for(who, team, machine, Action::ViewMachine)
+             .await?;
+         let client = self.inner.pool.get().await?;
+         let published = published(&*client, machine.id, checkpoint).await?;

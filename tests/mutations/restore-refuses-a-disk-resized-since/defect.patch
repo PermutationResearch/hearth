@@ -1,13 +1,13 @@
 diff --git a/crates/hearth-host/src/host/checkpoint.rs b/crates/hearth-host/src/host/checkpoint.rs
-index dfa7a3e..982226a 100644
+index c59ab61..aa7b852 100644
 --- a/crates/hearth-host/src/host/checkpoint.rs
 +++ b/crates/hearth-host/src/host/checkpoint.rs
-@@ -119,7 +119,7 @@ impl<S: Sys> Host<S> {
-                 .trim()
-                 .to_string())
-         };
--        if volsize(&snapshot)? != volsize(&dataset)? {
-+        if volsize(&snapshot)?.is_empty() || volsize(&dataset)?.is_empty() {
-             bail!("machine {name}'s disk was resized after checkpoint {id}; it cannot be restored");
-         }
-         let before = self.snapshots_of(&dataset)?;
+@@ -179,7 +179,7 @@ impl<S: Sys> Host<S> {
+                     .trim()
+                     .to_string())
+             };
+-            if volsize(&target.snapshot)? != volsize(&dataset)? {
++            if volsize(&target.snapshot)?.is_empty() || volsize(&dataset)?.is_empty() {
+                 bail!(
+                     "machine {name}'s disk was resized after checkpoint {id}; it cannot be restored"
+                 );

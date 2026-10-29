@@ -1,13 +1,13 @@
 diff --git a/crates/hearth-control/src/threads/sessions/checkpoints.rs b/crates/hearth-control/src/threads/sessions/checkpoints.rs
-index 151ff41..8d15fb2 100644
+index 40142a4..f457635 100644
 --- a/crates/hearth-control/src/threads/sessions/checkpoints.rs
 +++ b/crates/hearth-control/src/threads/sessions/checkpoints.rs
-@@ -207,7 +207,7 @@ fn plan_retention(
-             let id = snapshot.id()?;
-             let gone = match published(id) {
-                 Some(entry) if entry.guid != snapshot.guid => false,
--                Some(entry) => entry.standing != Standing::Live || retire.contains(&id),
-+                Some(entry) => retire.contains(&id),
-                 None => {
-                     host.now_unix.saturating_sub(snapshot.created_unix) >= UNPUBLISHED_GRACE_SECS
-                 }
+@@ -234,7 +234,7 @@ fn plan_retention(
+     let spent = |snapshot: &HostCheckpoint, id: Uuid| {
+         published(id).is_some_and(|entry| {
+             entry.guid == snapshot.guid
+-                && (entry.standing != Standing::Live || retire.contains(&id))
++                && retire.contains(&id)
+         })
+     };
+     let mut drop = Vec::new();

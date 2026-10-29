@@ -1,11 +1,11 @@
 diff --git a/crates/hearth-host/src/host/checkpoint.rs b/crates/hearth-host/src/host/checkpoint.rs
-index 635d38d..b7e357d 100644
+index c59ab61..23c9297 100644
 --- a/crates/hearth-host/src/host/checkpoint.rs
 +++ b/crates/hearth-host/src/host/checkpoint.rs
-@@ -193,12 +193,6 @@ impl<S: Sys> Host<S> {
-                 released: false,
+@@ -295,12 +295,6 @@ impl<S: Sys> Host<S> {
              });
          };
+         let snapshot = checkpoint.snapshot.clone();
 -        if checkpoint.guid != guid {
 -            bail!(
 -                "snapshot {snapshot} is not the checkpoint to release (guid {}, expected {guid})",

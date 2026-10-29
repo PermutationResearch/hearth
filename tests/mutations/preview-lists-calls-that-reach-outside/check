@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Guard: a restore lists a command among what it cannot undo, and counts a file write as undone (a lib unit test)
+# A lib unit test: no database needed.
+set -uo pipefail
+out=$(cargo test --offline -j1 -p hearth-control --lib -- --exact threads::restore::tests::a_restore_undoes_only_calls_that_touched_the_machines_files --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

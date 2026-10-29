@@ -1,0 +1,13 @@
+diff --git a/web/console/src/pages/MachineDetail.tsx b/web/console/src/pages/MachineDetail.tsx
+index 8c353eb..c7b4ac5 100644
+--- a/web/console/src/pages/MachineDetail.tsx
++++ b/web/console/src/pages/MachineDetail.tsx
+@@ -136,7 +136,7 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
+       {can(m.my_role, "ssh") && <ConnectPanel team={team} name={m.name} />}
+       <Accounts team={team} m={m} owner={owner} />
+       <DurableState team={team} name={m.name} me={me} />
+-      {can(m.my_role, "restore") && <MachineCheckpoints team={team} m={m} />}
++      <MachineCheckpoints team={team} m={m} />
+       {owner && (
+         <section aria-labelledby="manage" className="card">
+           <h2 id="manage">Manage</h2>

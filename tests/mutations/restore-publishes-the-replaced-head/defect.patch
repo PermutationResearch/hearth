@@ -1,0 +1,24 @@
+diff --git a/crates/hearth-control/src/threads/restore.rs b/crates/hearth-control/src/threads/restore.rs
+index 37849a3..343d42f 100644
+--- a/crates/hearth-control/src/threads/restore.rs
++++ b/crates/hearth-control/src/threads/restore.rs
+@@ -326,19 +326,6 @@ impl Threads {
+             )
+             .await?;
+         let head_thread: Uuid = head.get(0);
+-        let before_event = insert_event(
+-            tx,
+-            head_thread,
+-            who,
+-            "provider.checkpoint.published",
+-            json!({
+-                "turn": "pre_restore", "restore": restore, "restored": published.id,
+-                "machine": machine.id, "snapshot": report.before, "checkpoint": before,
+-                "journal_seq": head.get::<_, i64>(1), "journal_sha256": head.get::<_, String>(2),
+-            }),
+-        )
+-        .await?;
+-        events.push((head_thread, before_event));
+         let restored_event = insert_event(
+             tx,
+             published.thread,

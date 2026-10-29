@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/host/checkpoint.rs b/crates/hearth-host/src/host/checkpoint.rs
+index c59ab61..cb2b6be 100644
+--- a/crates/hearth-host/src/host/checkpoint.rs
++++ b/crates/hearth-host/src/host/checkpoint.rs
+@@ -171,7 +171,7 @@ impl<S: Sys> Host<S> {
+         let restoring = format!("{dataset}.restoring");
+         let kept = self.kept_dataset(name, restore);
+         let target = self.published_checkpoint(name, id, guid)?;
+-        if !self.volume_exists(&kept)? {
++        if true {
+             // The control plane's quota and the host's record hold today's size.
+             let volsize = |target: &str| -> Result<String> {
+                 Ok(self

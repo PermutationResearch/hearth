@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/restore.rs b/crates/hearth-control/src/threads/restore.rs
+index 37849a3..b0c0de2 100644
+--- a/crates/hearth-control/src/threads/restore.rs
++++ b/crates/hearth-control/src/threads/restore.rs
+@@ -96,7 +96,7 @@ pub struct MachineCheckpoint {
+ }
+ 
+ /// Tools whose changing calls only touch the machine's files.
+-const DISK_ONLY: [&str; 3] = ["write_file", "edit_file", "lsp_rename"];
++const DISK_ONLY: [&str; 4] = ["write_file", "edit_file", "lsp_rename", "bash"];
+ 
+ /// How a restore of the machine's disk stands to a call.
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,0 +1,12 @@
+diff --git a/web/console/src/pages/MachineCheckpoints.tsx b/web/console/src/pages/MachineCheckpoints.tsx
+index 62f2c10..368f0a0 100644
+--- a/web/console/src/pages/MachineCheckpoints.tsx
++++ b/web/console/src/pages/MachineCheckpoints.tsx
+@@ -137,7 +137,6 @@ function RestoreForm({ team, m, c, onClose, onRestored }: {
+       </p>
+       {preview.isPending && <p role="status">Checking what came after it…</p>}
+       {preview.error && <ErrorNote error={preview.error} what={m.name} />}
+-      {preview.data && <Effects preview={preview.data} name={m.name} />}
+       {restore.error && <ErrorNote error={restore.error} what={m.name} />}
+       <footer className="dialog-foot">
+         <button type="button" className="secondary" onClick={onClose}>

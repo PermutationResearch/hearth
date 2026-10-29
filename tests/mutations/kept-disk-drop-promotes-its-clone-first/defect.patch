@@ -1,0 +1,14 @@
+diff --git a/crates/hearth-host/src/host/checkpoint.rs b/crates/hearth-host/src/host/checkpoint.rs
+index c59ab61..a454fc7 100644
+--- a/crates/hearth-host/src/host/checkpoint.rs
++++ b/crates/hearth-host/src/host/checkpoint.rs
+@@ -359,9 +359,6 @@ impl<S: Sys> Host<S> {
+ 
+     fn remove_kept(&self, kept: &str, origins: &[(String, String)]) -> Result<()> {
+         let snapshots = self.snapshots_of(kept)?;
+-        if let Some((clone, _)) = newest_clone(kept, &snapshots, origins) {
+-            self.sh("zfs", &["promote", &clone])?;
+-        }
+         self.retry_busy("zfs", &["destroy", "-r", kept])?;
+         Ok(())
+     }

@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-host/src/host.rs b/crates/hearth-host/src/host.rs
+index 9f43cca..5f42a8c 100644
+--- a/crates/hearth-host/src/host.rs
++++ b/crates/hearth-host/src/host.rs
+@@ -543,7 +543,6 @@ impl<S: Sys> Host<S> {
+         self.require_idle_disk(&machine)?;
+         self.cleanup_jail(name)?;
+         // The disks earlier restores kept go first, so none outlives it.
+-        self.drop_all_kept(name)?;
+         // A backup or replication reading one of its snapshots (`zfs send`)
+         // makes the disk briefly busy: wait for that, as cleanup does.
+         let mut first = self.sys.run("zfs", &["destroy", "-r", &dataset])?;

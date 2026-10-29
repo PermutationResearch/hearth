@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/host/checkpoint.rs b/crates/hearth-host/src/host/checkpoint.rs
+index c59ab61..d82fe38 100644
+--- a/crates/hearth-host/src/host/checkpoint.rs
++++ b/crates/hearth-host/src/host/checkpoint.rs
+@@ -200,7 +200,7 @@ impl<S: Sys> Host<S> {
+             }
+             self.sys.checkpoint("restore-cloned");
+             self.create_kept_root(name)?;
+-            self.sh("zfs", &["rename", &dataset, &kept])?;
++            self.sh("zfs", &["destroy", "-r", &dataset])?;
+             self.sys.checkpoint("restore-kept");
+         }
+         if self.volume_exists(&restoring)? {

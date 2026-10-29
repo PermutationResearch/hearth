@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/sessions/checkpoints.rs b/crates/hearth-control/src/threads/sessions/checkpoints.rs
+index 40142a4..e6dbb5a 100644
+--- a/crates/hearth-control/src/threads/sessions/checkpoints.rs
++++ b/crates/hearth-control/src/threads/sessions/checkpoints.rs
+@@ -261,7 +261,7 @@ fn plan_retention(
+     let release = host
+         .checkpoints
+         .iter()
+-        .filter(|snapshot| !host.held.contains(&snapshot.snapshot) && !dropped(snapshot))
++        .filter(|snapshot| !dropped(snapshot))
+         .filter_map(|snapshot| {
+             let id = snapshot.id()?;
+             let gone = match published(id) {

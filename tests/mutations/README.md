@@ -108,6 +108,40 @@ tests of the retention planner) and `release-needs-the-published-guid`
 `checkpoint-publication-needs-an-unmoved-journal-head` patch, so both were
 regenerated. [Record](../../docs/verification/turn-checkpoints-2026-10-28/README.md).
 
+## Undoable restore — 2026-10-28
+
+Thirteen proofs guard [undoable restore](../../docs/plans/undoable-restore.md).
+
+- Host (FakeSys):
+  - `restore-keeps-the-replaced-disk`
+  - `restore-retry-makes-no-second-swap`
+  - `restore-never-adopts-a-leftover-clone`
+  - `kept-disk-drop-needs-retired-checkpoints`
+  - `kept-disk-drop-promotes-its-clone-first`
+  - `machine-delete-drops-kept-disks`
+- Control, lib unit tests:
+  - `retention-spares-held-snapshots`
+  - `retention-drops-only-spent-kept-disks`
+  - `preview-lists-calls-that-reach-outside`
+- Control, with a test database:
+  - `restore-publishes-the-replaced-head`
+  - `restore-preview-needs-the-restore-right`
+- Console (Vitest):
+  - `console-checkpoints-need-the-restore-right`
+  - `console-restore-lists-what-it-cannot-undo`
+
+The same change rewrote the code that seven earlier proofs patch, so they
+were regenerated with the same defects:
+- `checkpoint-of-a-running-disk-is-crash-consistent`
+- `checkpoint-retry-returns-the-snapshot-taken`
+- `failed-release-is-retried`
+- `release-needs-the-published-guid`
+- `restore-needs-the-published-guid`
+- `restore-refuses-a-disk-resized-since`
+- `retention-spares-young-orphans`
+
+[Record](../../docs/verification/undoable-restore-2026-10-28/README.md).
+
 ## Goal runs: the review starts with the report — 2026-10-28
 
 One proof guards the runner's review step: `goal-review-starts-with-the-report`

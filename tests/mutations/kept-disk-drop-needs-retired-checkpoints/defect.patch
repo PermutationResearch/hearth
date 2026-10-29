@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-host/src/host/checkpoint.rs b/crates/hearth-host/src/host/checkpoint.rs
+index c59ab61..9dbfc35 100644
+--- a/crates/hearth-host/src/host/checkpoint.rs
++++ b/crates/hearth-host/src/host/checkpoint.rs
+@@ -334,7 +334,6 @@ impl<S: Sys> Host<S> {
+         for snapshot in doomed(&kept, &snapshots, &origins) {
+             let id = snapshot.strip_prefix(&prefix).unwrap_or(&snapshot);
+             if !retired.iter().any(|r| r == id) {
+-                bail!("kept disk {kept} still holds checkpoint {id}, which is not retired");
+             }
+         }
+         self.remove_kept(&kept, &origins)?;

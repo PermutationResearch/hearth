@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/host/checkpoint.rs b/crates/hearth-host/src/host/checkpoint.rs
+index c59ab61..fbefb00 100644
+--- a/crates/hearth-host/src/host/checkpoint.rs
++++ b/crates/hearth-host/src/host/checkpoint.rs
+@@ -193,7 +193,7 @@ impl<S: Sys> Host<S> {
+                 None => {
+                     self.sh("zfs", &["clone", &target.snapshot, &restoring])?;
+                 }
+-                Some(origin) if origin == target.snapshot => {}
++                Some(_) => {}
+                 Some(origin) => bail!(
+                     "{restoring} is a clone of {origin}, left by another restore of {name}; inspect it"
+                 ),

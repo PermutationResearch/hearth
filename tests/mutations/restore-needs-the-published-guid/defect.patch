@@ -1,13 +1,13 @@
 diff --git a/crates/hearth-host/src/host/checkpoint.rs b/crates/hearth-host/src/host/checkpoint.rs
-index dfa7a3e..023d16c 100644
+index c59ab61..1a27570 100644
 --- a/crates/hearth-host/src/host/checkpoint.rs
 +++ b/crates/hearth-host/src/host/checkpoint.rs
-@@ -106,7 +106,7 @@ impl<S: Sys> Host<S> {
+@@ -383,7 +383,7 @@ impl<S: Sys> Host<S> {
          let checkpoint = self
-             .read_checkpoint(name, &snapshot)?
+             .find_checkpoint(name, id)?
              .ok_or_else(|| Error::msg(format!("machine {name} has no checkpoint {id}")))?;
 -        if checkpoint.guid != guid {
 +        if checkpoint.guid != guid && guid.is_empty() {
              bail!(
-                 "snapshot {snapshot} is not the published checkpoint (guid {}, published {guid})",
-                 checkpoint.guid
+                 "snapshot {} is not the published checkpoint (guid {}, published {guid})",
+                 checkpoint.snapshot,
