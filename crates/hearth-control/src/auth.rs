@@ -362,8 +362,9 @@ impl<P: IdentityProvider> Auth<P> {
     /// Revoke one of the caller's own sessions. Another person's session id
     /// is "not found", the same as an unknown one.
     pub async fn revoke_session(&self, user: Uuid, id: Uuid) -> Result<()> {
-        let client = self.pool.get().await?;
-        let n = client
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        let n = tx
             .execute(
                 "UPDATE sessions SET revoked_at = clock_timestamp()
                  WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL",
@@ -373,28 +374,37 @@ impl<P: IdentityProvider> Auth<P> {
         if n == 0 {
             return Err(Error::NotFound("no such session".into()));
         }
-        self.audit_session(user, json!({"revoked": id})).await
+        self.audit_session(&tx, user, json!({"revoked": id}))
+            .await?;
+        tx.commit().await?;
+        Ok(())
     }
 
     /// Revoke every session of the caller's except the current one.
     pub async fn revoke_other_sessions(&self, user: Uuid, current_token: &str) -> Result<u64> {
-        let client = self.pool.get().await?;
-        let n = client
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        let n = tx
             .execute(
                 "UPDATE sessions SET revoked_at = clock_timestamp()
                  WHERE user_id = $1 AND token_sha256 <> $2 AND revoked_at IS NULL",
                 &[&user, &sha256_hex(current_token)],
             )
             .await?;
-        self.audit_session(user, json!({"revoked_others": n}))
+        self.audit_session(&tx, user, json!({"revoked_others": n}))
             .await?;
+        tx.commit().await?;
         Ok(n)
     }
 
-    async fn audit_session(&self, user: Uuid, detail: serde_json::Value) -> Result<()> {
-        let client = self.pool.get().await?;
+    async fn audit_session(
+        &self,
+        client: &impl GenericClient,
+        user: Uuid,
+        detail: serde_json::Value,
+    ) -> Result<()> {
         crate::audit::record(
-            &*client,
+            client,
             crate::audit::Event {
                 actor: &Principal::User {
                     id: user,
