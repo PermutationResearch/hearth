@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use super::{Control, Target};
 use crate::authz::Action;
+use crate::db::GenericClient;
 use crate::hostrpc::HostRpc;
 use crate::principal::Principal;
 use crate::registry;
