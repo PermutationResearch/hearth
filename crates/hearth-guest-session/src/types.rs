@@ -8,20 +8,35 @@ use crate::receipt::RootChallenge;
 /// A guest-session contract or authority check failed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Error {
+    /// Input or configuration failed a contract check.
     Invalid(&'static str),
+    /// A lease signature is missing, malformed, or invalid.
     Signature,
+    /// The authenticated peer does not match the lease or session.
     WrongPeer,
+    /// The lease targets a different machine.
     WrongMachine,
+    /// The requested artifact does not match the trusted allowlist.
     UntrustedArtifact,
+    /// The lease has expired.
     Expired,
+    /// The lease was issued after the supplied current time.
     Future,
+    /// The supplied clock moved backward relative to observed authority state.
     ClockRegression,
+    /// The session epoch is stale.
     StaleEpoch,
+    /// A lease sequence or renewal timing would replay older authority.
     Replay,
+    /// A request attempts to change a binding that must remain fixed.
     ImmutableBinding,
+    /// Required stop or cleanup evidence has not been established.
     StopUnproven,
+    /// The session is not active for the requested operation.
     NotActive,
+    /// The supervisor's retained-binding limit was reached.
     Capacity,
+    /// The session handle does not identify a stored session.
     UnknownSession,
 }
 impl std::fmt::Display for Error {
@@ -177,33 +192,51 @@ impl SessionHandle {
         self.epoch
     }
 }
+/// Why the root service requests a session stop.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StopReason {
+    /// The session was cancelled.
     Cancelled,
+    /// Its lease expired.
     LeaseExpired,
+    /// Its work completed.
     Completed,
+    /// Its authority was revoked.
     Revoked,
+    /// The service is shutting down.
     Shutdown,
+    /// The session transport was lost.
     TransportLost,
 }
+/// The supervisor's authority and cleanup state for a session.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Status {
+    /// Authority is active, subject to lease checks.
     Active,
+    /// Stop intent is recorded; cleanup has not yet been proved.
     Stopping(StopReason),
+    /// Root-observed cleanup requirements were satisfied.
     Stopped,
+    /// Required cleanup evidence is incomplete or requires reconciliation.
     CleanupUncertain,
 }
+/// Stop intent for a session, to be acted on by the trusted launcher.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StopDirective {
+    /// Session to stop.
     pub handle: SessionHandle,
+    /// Reason recorded for the stop.
     pub reason: StopReason,
 }
 /// Observations from the trusted root launcher, never values asserted by an adapter.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CleanupReport {
+    /// The session's cgroup is empty.
     pub cgroup_empty: bool,
+    /// The session leader was reaped.
     pub leader_reaped: bool,
+    /// Session IPC was closed.
     pub ipc_closed: bool,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
