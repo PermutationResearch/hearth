@@ -32,22 +32,22 @@ use hearth_agent_tools::{
     CleanupStatus, ToolContext, ToolExecution, ToolInput, ToolPolicy, ToolPolicyDecision,
     ToolProjectionFact, Tools,
 };
-use std::{collections::HashMap, sync::Arc};
-use tower::{retry::Retry, Service, ServiceExt};
+use std::collections::HashMap;
+use std::sync::Arc;
+use tower::retry::Retry;
+use tower::{Service, ServiceExt};
 
-use crate::{
-    attempt::{
-        BoundaryOutcome, ChatMessage, ChatResponse, ChatRole, OutputStop, ProviderAttempt,
-        ProviderToolCall, TraceContext, TransportError,
-    },
-    detach::{detached_stub, DetachedWork, DetachedWorkHost, LandedResult},
-    retry::{ProviderRetryPolicy, RecoveryCapability},
-    spill::{
-        spill_tool_result, EvidenceReducer, ObservationProjectionPolicy,
-        PendingObservationProjection, SpillStore,
-    },
-    tool_loop::{ToolLoopGuard, ToolLoopPolicy},
+use crate::attempt::{
+    BoundaryOutcome, ChatMessage, ChatResponse, ChatRole, OutputStop, ProviderAttempt,
+    ProviderToolCall, TraceContext, TransportError,
 };
+use crate::detach::{detached_stub, DetachedWork, DetachedWorkHost, LandedResult};
+use crate::retry::{ProviderRetryPolicy, RecoveryCapability};
+use crate::spill::{
+    spill_tool_result, EvidenceReducer, ObservationProjectionPolicy, PendingObservationProjection,
+    SpillStore,
+};
+use crate::tool_loop::{ToolLoopGuard, ToolLoopPolicy};
 
 /// Default attempt budget per model call, matching upstream's max attempts.
 const DEFAULT_MAX_ATTEMPTS: u32 = 3;

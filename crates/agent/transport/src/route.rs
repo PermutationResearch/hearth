@@ -5,10 +5,8 @@
 //! permits. Provider adapters still classify failures and the Company OS
 //! admission layer remains the authority that selects the immutable policy.
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    sync::Arc,
-};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};

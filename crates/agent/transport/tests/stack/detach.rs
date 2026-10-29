@@ -4,13 +4,9 @@
 //! going; the real result lands as a later user-role message carrying the
 //! call id, never as a second `tool_result` for the same id.
 
-use std::{
-    sync::{
-        atomic::{AtomicUsize, Ordering},
-        Arc,
-    },
-    time::Duration,
-};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
 
 use hearth_agent_core::AgentEventKind;
 use hearth_agent_runtime::spawn_agent;
