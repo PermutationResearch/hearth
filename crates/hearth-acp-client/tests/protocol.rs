@@ -1,4 +1,6 @@
-use hearth_acp_client::*;
+use hearth_acp_client::{
+    Client, Connection, Error, Event, Events, Limits, PermissionOutcome, SessionId,
+};
 use serde_json::{Value, json};
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream};
@@ -361,10 +363,8 @@ enum WriteOperation {
 }
 
 async fn assert_write_failure_reaches_caller(fault: WriteFault, operation: WriteOperation) {
-    use std::sync::{
-        Arc,
-        atomic::{AtomicU8, Ordering},
-    };
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU8, Ordering};
     let (transport, peer) = tokio::io::duplex(131072);
     let (reader, writer) = tokio::io::split(transport);
     let mode = Arc::new(AtomicU8::new(0));
