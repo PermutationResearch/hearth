@@ -184,7 +184,8 @@ printf 'system,operation,iteration,ms,ok,note\n' > "$SAMPLES"
 ALICE_ID=08a8684b-db88-4b73-90a9-3cd1661f5466
 MACHINE="lat"
 
-now_us() { date +%s%6N; }
+# Bash's clock, not date(1): uutils date (Ubuntu 26.04) ignores %6N's width.
+now_us() { local t=$EPOCHREALTIME; echo "${t//[.,]/}"; }
 elapsed_ms() { awk -v a="$1" -v b="$2" 'BEGIN{ printf "%.3f", (b - a) / 1000 }'; }
 record() { # record <op> <iteration> <ms> <ok> <note>
   local note="${5//\"/}"; note="${note//,/;}"
@@ -202,12 +203,15 @@ wanted() { case " $OPS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 # --- the environment this matrix belongs to ----------------------------------
 disclose() {
   local model kernel zfs fc
-  model=$(awk -F: '/model name/{gsub(/^ +/,"",$2); print $2; exit}' /proc/cpuinfo 2>/dev/null || uname -m)
+  model=$(awk -F: '/model name/{gsub(/^ +/,"",$2); print $2; exit}' /proc/cpuinfo 2>/dev/null)
+  # aarch64's /proc/cpuinfo has no model name.
+  [ -n "$model" ] || model=$(lscpu 2>/dev/null | awk -F: '/Model name/{gsub(/^ +/,"",$2); print $2; exit}')
+  [ -n "$model" ] || model=$(uname -m)
   kernel=$(uname -r)
   zfs=$("$ZFS_BIN" version 2>/dev/null | head -1 || echo "zfs: unknown")
   fc=$(firecracker --version 2>/dev/null | head -1 || echo "firecracker: unknown")
   cat > "$OUT/environment.txt" <<EOF
-commit: $(git -C "$(dirname "$0")/.." rev-parse --short HEAD 2>/dev/null || echo unknown)
+commit: $(git -C "$(dirname "$0")/.." rev-parse --short HEAD 2>/dev/null || echo "${HEARTH_BUILD:-unknown}")
 date: $(date -Is)
 cpu: $model
 cpus: $(nproc)  memory: $(free -g | awk '/^Mem:/{print $2}') GiB
@@ -297,8 +301,11 @@ fi
 # --- the long-lived machine for the remaining operations ----------------------
 as_alice machine create "acme/$MACHINE" --image ubuntu --mem-mib 512 >/dev/null
 as_alice machine start "acme/$MACHINE" >/dev/null
+# The host knows it as m-<first 12 hex of its id> (hearth-control host_machine_name).
+HOST_MACHINE="m-$(as_alice machine show "acme/$MACHINE" | jq -r .id | tr -d - | cut -c1-12)"
 
-ssh_once() { ssh -F "$CFG" -o BatchMode=yes -o ConnectTimeout=180 \
+# The config's ProxyCommand and cert hook are `hearth` itself: they need alice's session.
+ssh_once() { XDG_CONFIG_HOME="$ALICE" ssh -F "$CFG" -o BatchMode=yes -o ConnectTimeout=180 \
   -o StrictHostKeyChecking=accept-new "$MACHINE.acme.hearth" true; }
 
 if wanted wake; then
@@ -370,7 +377,7 @@ if wanted checkpoint; then
   for i in $(seq 1 $((ITER + WARMUP))); do
     id=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
     a=$(now_us)
-    out=$(printf '{"op":"checkpoint","name":"%s","id":"%s"}' "$MACHINE" "$id" | sudo $E2E_HH rpc 2>&1 || true)
+    out=$(printf '{"op":"checkpoint","name":"%s","id":"%s"}' "$HOST_MACHINE" "$id" | sudo $E2E_HH rpc 2>&1 || true)
     b=$(now_us)
     ok=$(printf '%s' "$out" | jq -r '.ok // false')
     if [ "$i" -gt "$WARMUP" ]; then
@@ -380,7 +387,7 @@ if wanted checkpoint; then
     fi
     guid=$(printf '%s' "$out" | jq -r '.result.guid // empty')
     if [ -n "$guid" ]; then
-      printf '{"op":"release_checkpoint","name":"%s","id":"%s","guid":"%s"}' "$MACHINE" "$id" "$guid" \
+      printf '{"op":"release_checkpoint","name":"%s","id":"%s","guid":"%s"}' "$HOST_MACHINE" "$id" "$guid" \
         | sudo $E2E_HH rpc >/dev/null 2>&1 || true
     fi
   done

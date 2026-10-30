@@ -121,7 +121,7 @@ units, `zpool status -x` healthy. The retry streamed the root compressed
 installs Chromium with hard links, so nothing wrote 600 MB at once again.
 The LaCie stayed up.
 
-## 2. Not run: `smoke-visuals.sh`
+## 2. `smoke-visuals.sh`: passed 2026-10-30 (first owed, see below)
 
 It needs a Linux host with ZFS, Firecracker and its jailer, a guest kernel
 and rootfs, Dex, Postgres, release builds of Hearth, Node and Playwright,
@@ -153,4 +153,16 @@ reconcile` runs only after a host reboot.
 
 The smoke still needs a systemd 257+ host: the live `hearth` VM (Ubuntu
 26.04, systemd 259) or a 26.04 test VM.
+
+**Passed 2026-10-30, 12/12, on a systemd 259 host.** `hearthtest` (Lima,
+Ubuntu 26.04, kernel 7.0, nested KVM, 4 GiB) with release binaries of
+`2c4fb8e`, the staged Chromium root, `--chromium-sandbox apparmor` and
+`HEARTH_E2E_RENDER_BASE=/var/lib`. Playwright: phone 4 passed (18.3 s),
+desktop 4 passed (18.0 s). Every smoke check passed: pictures drawn while
+the reply streams; SVG and diagram replies stored whole; `html_render`
+offered; both pages stored, drawn light and dark at both widths (8
+snapshots) and shown as still pages; no snapshot kept a script; d3 drew the
+bars; the page could not reach the network from the renderer; tables are
+charted. The host needed `libfontconfig1` for the staged Chromium (the live
+host needed it too: run `ldd` on each target).
 

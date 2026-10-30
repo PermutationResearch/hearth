@@ -98,8 +98,9 @@ code=$(curl -sS -o "$WORK/cmd.json" -w '%{http_code}' -X POST \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   --data "$BODY" "$E2E_SERVER/api/v1/threads/$T/commands")
 check "the command is accepted with 202" test "$code" = 202
-until_true 30 started || { echo "command.started never appeared"; sql "SELECT seq || ' ' || kind FROM thread_events WHERE thread_id='$T' ORDER BY seq"; }
-check "it ran once before the restart" ran_once
+until_true 30 started || { echo "command.started never appeared"; sql "SELECT seq || ' ' || kind || ' ' || left(payload::text, 300) FROM thread_events WHERE thread_id='$T' ORDER BY seq"; }
+# command.started is journaled before the guest runs the echo; give it a moment.
+check "it ran once before the restart" until_true 15 ran_once
 check "the thread is busy while the command runs" test "$(state_of "$T")" = running
 
 kill -9 "$CONTROL_PID"

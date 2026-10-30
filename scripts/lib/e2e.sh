@@ -365,7 +365,9 @@ e2e_start_dex() { # e2e_start_dex name:uuid ...
   E2E_PASSWORD=$(head -c 18 /dev/urandom | base64 | tr -d '/+=')
   E2E_CLIENT_SECRET=$(head -c 24 /dev/urandom | base64 | tr -d '/+=')
   local hash
-  hash=$(python3 -W ignore -c 'import crypt,sys; print(crypt.crypt(sys.argv[1], crypt.mksalt(crypt.METHOD_BLOWFISH)))' "$E2E_PASSWORD")
+  # Python 3.13 removed `crypt`; newer hosts hash with the bcrypt module (python3-bcrypt).
+  hash=$(python3 -W ignore -c 'import crypt,sys; print(crypt.crypt(sys.argv[1], crypt.mksalt(crypt.METHOD_BLOWFISH)))' "$E2E_PASSWORD" 2>/dev/null ||
+    python3 -c 'import bcrypt,sys; print(bcrypt.hashpw(sys.argv[1].encode(), bcrypt.gensalt()).decode())' "$E2E_PASSWORD")
   {
     cat <<EOF
 issuer: http://127.0.0.1:5556/dex

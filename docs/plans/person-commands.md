@@ -2,8 +2,9 @@
 
 Status: built, tested and **merged** into `slice-2/control-plane` at `c210057`
 (an ancestor of `80acc79`); the `feat/person-commands` branch also holds it.
-Not deployed, and not yet qualified on a live machine: the check in
-[Live-machine check](#live-machine-check--owed) has not run. Drafted
+Deployed to the live instance on 2026-10-30 (slice-2 `2c4fb8e`), and
+qualified on a real machine the same day: see
+[Live-machine check](#live-machine-check). Drafted
 2026-10-29. The owner chose the person-run path (PC-D1 to PC-D3) on
 2026-10-29; PC-D4 to PC-D8 are this plan's defaults, which the owner may
 change.
@@ -173,7 +174,7 @@ guest tree was `~/hearth-pc`:
 Not run: the full control suite, clippy, a console visual check, and a live
 run on a real machine.
 
-## Live-machine check — owed
+## Live-machine check
 
 `scripts/smoke-person-commands.sh --kernel … --rootfs-squashfs …` on a real
 Firecracker machine. Over a real guest it asserts:
@@ -190,10 +191,28 @@ Firecracker machine. Over a real guest it asserts:
 - a later short command ends `ended` and writes its own marker;
 - the thread is `idle` again.
 
-Not run as of 2026-10-30. fcnest was made a host that day (ZFS, Firecracker,
-the appliance, Dex), but it runs Ubuntu 24.04 with systemd 255, and the
-filesystem helper's unit needs `PrivatePIDs=` (systemd 257): `image import`
-fails there before any machine exists. The check needs a systemd 257+ host,
-such as the live `hearth` VM (26.04) or a 26.04 test VM. Until this check passes on a real machine, the feature is
-**not qualified**: the behaviour above is proven against the real test sshd,
-which is not a guest.
+**Passed 2026-10-30, 12/12**, on `hearthtest` (Lima, Ubuntu 26.04, systemd
+259, kernel 7.0, nested KVM on an M4 Mac), with release binaries of `2c4fb8e`
+and a real Firecracker guest (Ubuntu 24.04 rootfs, 512 MiB):
+
+```
+PASS  the command is accepted with 202
+PASS  it ran once before the restart
+PASS  the thread is busy while the command runs
+PASS  the interrupted command is uncertain
+PASS  it started exactly once
+PASS  it produced exactly one result
+PASS  it never ran again after the restart
+PASS  and no second result arrived
+PASS  the thread is idle again
+PASS  the second command is accepted
+PASS  the short command ended
+PASS  it wrote its marker
+person-commands: all checks passed
+```
+
+Two script fixes came first: the check that the command ran before the
+restart now waits up to 15 s for the marker (`command.started` is journaled
+before the guest runs the `echo`), and a missing `command.started` prints
+each event's payload. Ubuntu 24.04 hosts (systemd 255) cannot run this
+check: the filesystem helper's unit needs `PrivatePIDs=` (systemd 257).
