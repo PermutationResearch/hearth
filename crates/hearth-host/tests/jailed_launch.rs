@@ -84,6 +84,9 @@ fn jailed_launch_stages_only_local_resources_and_drops_to_its_slot_identity() {
         serde_json::from_slice(&fs::read(root.join("vm.json")).unwrap()).unwrap();
     assert_eq!(vm["boot-source"]["kernel_image_path"], "/kernel");
     assert_eq!(vm["drives"][0]["path_on_host"], "/rootfs");
+    // Discard is off unless the host turns it on, and virtio-rng is always on.
+    assert!(vm["drives"][0].get("discard").is_none(), "{vm}");
+    assert_eq!(vm["entropy"], serde_json::json!({}));
     assert_eq!(fs::read(root.join("kernel")).unwrap(), b"kernel");
     assert!(root.join("rootfs").is_file());
     let calls = host.sys().calls();

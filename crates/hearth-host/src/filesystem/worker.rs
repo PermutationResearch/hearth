@@ -125,6 +125,7 @@ fn write_identity(
         0o644,
     )?;
     replace_file(&etc.join("machine-id"), &format!("{machine_id}\n"), 0o444)?;
+    remove_random_seed(root)?;
     let ssh = real_dir(root, "etc/ssh")?;
     remove_host_keys(&ssh)?;
     replace_file(&ssh.join("ssh_host_ed25519_key"), private_key, 0o600)?;
@@ -135,6 +136,29 @@ fn write_identity(
     )?;
     accounts::write_shutdown_access(root, os, operator, chown)?;
     write_cert_access(root, machine)
+}
+
+/// systemd's saved seed, mixed into the kernel's random pool at boot. Every
+/// machine made from one image, and every clone, would otherwise boot with the
+/// same one (Firecracker's `docs/snapshotting/random-for-clones.md`); without
+/// it systemd seeds from the kernel and saves a seed of the machine's own.
+const RANDOM_SEED: [&str; 4] = ["var", "lib", "systemd", "random-seed"];
+
+/// Remove [`RANDOM_SEED`] without following a guest symlink: a parent that is
+/// not a real directory means this disk holds no seed at that path.
+fn remove_random_seed(root: &Path) -> Result<()> {
+    let (file, parents) = RANDOM_SEED.split_last().expect("the path is not empty");
+    let mut path = root.to_path_buf();
+    for component in parents {
+        path.push(component);
+        match fs::symlink_metadata(&path) {
+            Ok(meta) if meta.is_dir() => {}
+            Ok(_) => return Ok(()),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(err) => return Err(err.into()),
+        }
+    }
+    remove_entry(&path.join(file))
 }
 
 fn write_cert_access(root: &Path, machine: &Machine) -> Result<()> {
@@ -301,6 +325,37 @@ mod tests {
         assert_eq!(
             fs::read_to_string(fixture.0.join("etc/hostname")).unwrap(),
             "dev\n"
+        );
+    }
+
+    #[test]
+    fn personalization_removes_the_random_seed_every_copy_shares() {
+        let fixture = Fixture::new();
+        fs::create_dir_all(fixture.0.join("var/lib/systemd")).unwrap();
+        fs::write(fixture.0.join("var/lib/systemd/random-seed"), "image seed").unwrap();
+        apply(&fixture.0, &personalize(None), &|_, _, _| Ok(())).unwrap();
+        assert!(
+            !fixture.0.join("var/lib/systemd/random-seed").exists(),
+            "a personalized disk must not keep its image's random seed"
+        );
+        // A disk with no seed (or no /var at all) personalizes as before.
+        let bare = Fixture::new();
+        apply(&bare.0, &personalize(None), &|_, _, _| Ok(())).unwrap();
+        assert!(!bare.0.join("var").exists());
+    }
+
+    #[test]
+    fn random_seed_removal_never_follows_a_guest_symlink() {
+        let fixture = Fixture::new();
+        let outside = Fixture::new();
+        fs::create_dir_all(outside.0.join("systemd")).unwrap();
+        fs::write(outside.0.join("systemd/random-seed"), "owned sentinel").unwrap();
+        fs::create_dir(fixture.0.join("var")).unwrap();
+        std::os::unix::fs::symlink(&outside.0, fixture.0.join("var/lib")).unwrap();
+        apply(&fixture.0, &personalize(None), &|_, _, _| Ok(())).unwrap();
+        assert_eq!(
+            fs::read_to_string(outside.0.join("systemd/random-seed")).unwrap(),
+            "owned sentinel"
         );
     }
 

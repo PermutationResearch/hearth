@@ -5,6 +5,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use hearth_host::cert::CertAccess;
+use hearth_host::firecracker::BlockDiscard;
 use hearth_host::host::{
     CreateRequest, Host, HostConfig, Recovery, Resize, RootfsSource, StopOutcome,
 };
@@ -68,6 +69,7 @@ GLOBAL FLAGS (or environment)
   --jail-memory-overhead-mib <n> HEARTH_JAIL_MEMORY_OVERHEAD_MIB  VMM headroom (256)
   --jail-pids-max <n>       HEARTH_JAIL_PIDS_MAX  per-VM process limit (128)
   --unsafe-direct-development  explicitly bypass jailer for local development only
+  --block-discard           HEARTH_BLOCK_DISCARD=1  pass guest discards to the zvol (Firecracker >= 1.17.0)
   --filesystem-systemd-run <path> HEARTH_FILESYSTEM_SYSTEMD_RUN (/usr/bin/systemd-run)
   --filesystem-systemctl <path> HEARTH_FILESYSTEM_SYSTEMCTL (/usr/bin/systemctl)
   --filesystem-python <path>    HEARTH_FILESYSTEM_PYTHON isolated Python interpreter
@@ -133,7 +135,12 @@ struct Args {
     flags: Vec<(String, String)>,
 }
 
-const BOOL_FLAGS: &[&str] = &["--help", "-h", "--unsafe-direct-development"];
+const BOOL_FLAGS: &[&str] = &[
+    "--help",
+    "-h",
+    "--unsafe-direct-development",
+    "--block-discard",
+];
 
 fn parse(raw: Vec<String>) -> Result<Args> {
     let mut args = Args {
@@ -249,6 +256,15 @@ fn run(raw: Vec<String>) -> Result<()> {
         stop_timeout: Duration::from_secs(args.take_num("--stop-timeout-secs")?.unwrap_or(30)),
     };
     let unsafe_direct = args.take("--unsafe-direct-development").is_some();
+    let discard = if args.take("--block-discard").is_some() {
+        BlockDiscard::On
+    } else {
+        match std::env::var("HEARTH_BLOCK_DISCARD") {
+            Ok(value) => BlockDiscard::from_setting(&value)?,
+            Err(std::env::VarError::NotPresent) => BlockDiscard::Off,
+            Err(_) => bail!("HEARTH_BLOCK_DISCARD must be valid Unicode"),
+        }
+    };
     let jail = JailConfig {
         jailer: PathBuf::from(env_or(
             args.take("--jailer"),
@@ -351,7 +367,9 @@ fn run(raw: Vec<String>) -> Result<()> {
             0,
         )?,
     };
-    let host = Host::new(cfg, RealSys).with_filesystem(filesystem);
+    let host = Host::new(cfg, RealSys)
+        .with_filesystem(filesystem)
+        .with_block_discard(discard);
     let host = if unsafe_direct {
         host.unsafe_direct_development()
     } else {

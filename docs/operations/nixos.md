@@ -31,6 +31,7 @@ each part is off until enabled.
             package = hearthPackage;                  # the built Hearth binaries
             controlPlaneKeys = [ "ssh-ed25519 AAAA… hearth-control" ];
             controlPlaneAddresses = [ "10.77.0.1" ];  # its key works from there only
+            arcMaxMiB = 16384;                        # ZFS ARC bound; size it per host
             replication = { enable = true; target = "backup/hearth";
                             ssh = "replica@vault.example.org"; keepTarget = 0; };
           };
@@ -55,6 +56,21 @@ each part is off until enabled.
 - **Kernel and storage.** `boot.supportedFilesystems = [ "zfs" ]`, the
   `tun` and (on x86) KVM modules, and ZFS scrubbing. Create the pool once by
   hand: `zpool create hearth …`.
+- **Memory.** No swap, and the ZFS ARC bounded by `arcMaxMiB` through the
+  `zfs.zfs_arc_max` kernel parameter. Guest memory must never reach a disk
+  (Firecracker's production host setup), and an unbounded ARC competes with
+  guests for memory. ZFS ignores a bound below `zfs_arc_min` (by default
+  1/32 of RAM).
+- **Volumes.** `hearth-host` creates and clones every image and machine
+  volume with `volmode=dev` (the host kernel reads no partition table a guest
+  writes) and `compression=lz4`, and images with `volblocksize=16K`. A volume
+  made before this keeps its properties: set `volmode=dev` and
+  `compression=lz4` on it by hand; `volmode` applies once the volume is next
+  opened, and compression to new writes only.
+- **Discard.** `HEARTH_BLOCK_DISCARD` is `1` when the configured Firecracker
+  is v1.17.0 or later, which takes a drive's `discard`; nixpkgs 26.05's is
+  1.15.1, so it is `0`. The guest must still trim (`fstrim` or the `discard`
+  mount option) for deleted blocks to return to the pool.
 - **Binaries.**
   - `hearth-host` and a wrapper `hearth-host-env`, which loads
     `/etc/hearth/host.env`: pool, root, static Firecracker and jailer, jail
@@ -103,6 +119,8 @@ each part is off until enabled.
 Evaluation fails, with a message, when:
 
 - ZFS lacks `networking.hostId`;
+- the host has swap (`swapDevices` or `zramSwap`), or no `arcMaxMiB` of at
+  least 128;
 - no control-plane key is given;
 - jail ID ranges overflow;
 - WireGuard has no address, key file or peer, or the key file is in the Nix
@@ -116,10 +134,11 @@ Evaluation fails, with a message, when:
 nix eval "git+file://$PWD?dir=deploy/nixos#evalChecks.x86_64-linux" --json
 ```
 
-- **Checked.** The command prints `{"checked":14,"failures":[],"ok":true}`
+- **Checked.** The command prints `{"checked":20,"failures":[],"ok":true}`
   when the example host and control configurations produce what the table
-  above says, and a host missing its `hostId` and key is refused. It is run
-  on aarch64 in the dev VM. Evaluation needs a git checkout, because the
+  above says, and a host missing its `hostId` and key, or with swap, is
+  refused. Both architectures passed on macOS (Nix, eval only) on
+  2026-10-30. Evaluation needs a git checkout, because the
   modules install `scripts/` from the repository.
 - **Not checked.**
   - Nothing has been built or booted.

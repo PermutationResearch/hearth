@@ -1,7 +1,7 @@
 use std::net::Ipv4Addr;
 use std::path::Path;
 
-use hearth_host::firecracker::vm_config;
+use hearth_host::firecracker::{BlockDiscard, vm_config};
 use hearth_host::model::{Machine, Power};
 use hearth_host::net::{MAX_SLOT, Slot, allocate};
 
@@ -32,23 +32,13 @@ fn allocation_takes_the_lowest_free_slot_and_never_zero() {
 
 #[test]
 fn vm_config_wires_disk_network_and_size() {
-    let machine = Machine {
-        name: "dev".into(),
-        image: "ubuntu".into(),
-        vcpus: 4,
-        mem_mib: 2048,
-        disk_gib: 8,
-        slot: Slot::try_from(7).unwrap(),
-        power: Power::Stopped { last_stop: None },
-        cloned_from: None,
-        created_at_unix: 0,
-        cert_access: None,
-    };
+    let machine = dev_machine();
     let cfg = vm_config(
         &machine,
         Path::new("/k/vmlinux"),
         Path::new("/dev/zvol/tank/machines/dev"),
         Path::new("/var/lib/hearth/machines/dev/vsock.sock"),
+        BlockDiscard::Off,
     );
     assert_eq!(cfg["machine-config"]["vcpu_count"], 4);
     assert_eq!(cfg["machine-config"]["mem_size_mib"], 2048);
@@ -70,4 +60,73 @@ fn vm_config_wires_disk_network_and_size() {
         cfg["vsock"]["uds_path"],
         "/var/lib/hearth/machines/dev/vsock.sock"
     );
+}
+
+#[test]
+fn every_guest_gets_an_entropy_device() {
+    for discard in [BlockDiscard::Off, BlockDiscard::On] {
+        let cfg = vm_config(
+            &dev_machine(),
+            Path::new("/k/vmlinux"),
+            Path::new("/dev/zvol/tank/machines/dev"),
+            Path::new("/vsock.sock"),
+            discard,
+        );
+        assert_eq!(
+            cfg["entropy"],
+            serde_json::json!({}),
+            "{discard:?}: the guest needs virtio-rng to seed its kernel"
+        );
+    }
+}
+
+#[test]
+fn a_drive_names_discard_only_when_the_host_turns_it_on() {
+    let config = |discard| {
+        vm_config(
+            &dev_machine(),
+            Path::new("/k/vmlinux"),
+            Path::new("/dev/zvol/tank/machines/dev"),
+            Path::new("/vsock.sock"),
+            discard,
+        )
+    };
+    let on = config(BlockDiscard::On);
+    assert_eq!(on["drives"][0]["discard"], true);
+    assert_eq!(
+        on["drives"][0]["io_engine"], "Sync",
+        "discard needs the Sync engine"
+    );
+    // A Firecracker before v1.17.0 refuses a config file naming the field.
+    let off = config(BlockDiscard::Off);
+    let drive = off["drives"][0].as_object().unwrap();
+    assert!(
+        !drive.contains_key("discard") && !drive.contains_key("io_engine"),
+        "a Firecracker before v1.17.0 refuses this drive: {drive:?}"
+    );
+}
+
+#[test]
+fn the_discard_setting_accepts_only_one_or_zero() {
+    assert_eq!(BlockDiscard::from_setting("1").unwrap(), BlockDiscard::On);
+    assert_eq!(BlockDiscard::from_setting("0").unwrap(), BlockDiscard::Off);
+    assert_eq!(BlockDiscard::from_setting("").unwrap(), BlockDiscard::Off);
+    for value in ["true", "yes", "2", " 1"] {
+        assert!(BlockDiscard::from_setting(value).is_err(), "{value:?}");
+    }
+}
+
+fn dev_machine() -> Machine {
+    Machine {
+        name: "dev".into(),
+        image: "ubuntu".into(),
+        vcpus: 4,
+        mem_mib: 2048,
+        disk_gib: 8,
+        slot: Slot::try_from(7).unwrap(),
+        power: Power::Stopped { last_stop: None },
+        cloned_from: None,
+        created_at_unix: 0,
+        cert_access: None,
+    }
 }

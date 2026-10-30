@@ -211,7 +211,7 @@ fn a_restore_swaps_in_a_clone_of_the_checkpoint_and_destroys_nothing() {
     assert_eq!(
         restore_clones(&host),
         [format!(
-            "zfs clone {} tank/machines/alpha.restoring",
+            "zfs clone -o volmode=dev -o compression=lz4 {} tank/machines/alpha.restoring",
             checkpoint.snapshot
         )]
     );

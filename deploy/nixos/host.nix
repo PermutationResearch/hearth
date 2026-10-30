@@ -63,6 +63,9 @@ let
     HEARTH_JAIL_CGROUP_PARENT = "hearth.slice";
     HEARTH_JAIL_MEMORY_OVERHEAD_MIB = toString cfg.jail.memoryOverheadMiB;
     HEARTH_JAIL_PIDS_MAX = toString cfg.jail.pidsMax;
+    # Firecracker takes a drive's `discard` from v1.17.0 and refuses a config
+    # file naming it before. nixpkgs 26.05's is 1.15.1.
+    HEARTH_BLOCK_DISCARD = if lib.versionAtLeast (lib.getVersion cfg.firecracker) "1.17.0" then "1" else "0";
     HEARTH_FILESYSTEM_SYSTEMD_RUN = "${config.systemd.package}/bin/systemd-run";
     HEARTH_FILESYSTEM_SYSTEMCTL = "${config.systemd.package}/bin/systemctl";
     HEARTH_FILESYSTEM_PYTHON = "${pkgs.python3}/bin/python3";
@@ -156,6 +159,17 @@ in
         fixed appliance and a package containing the static trusted worker.
       '';
     };
+    arcMaxMiB = mkOption {
+      type = types.nullOr types.ints.positive;
+      default = null;
+      example = 16384;
+      description = ''
+        Upper bound for the ZFS ARC, in MiB; mandatory. Unbounded, the ARC
+        grows into the memory guests are started with, and with no swap the
+        kernel then kills a VMM. ZFS ignores a bound below its minimum
+        (zfs_arc_min, by default 1/32 of RAM), so keep it above that.
+      '';
+    };
     controlPlaneKeys = mkOption {
       type = types.listOf types.str;
       default = [ ];
@@ -225,7 +239,18 @@ in
         assertion = cfg.jail.uidBase + 65536 < 4294967295 && cfg.jail.gidBase + 65536 < 4294967295;
         message = "services.hearth.host: the jail UID/GID ranges must fit below 2^32.";
       }
+      {
+        # Firecracker's production host setup: swapped-out guest memory stays
+        # on disk after the guest is gone.
+        assertion = config.swapDevices == [ ] && !config.zramSwap.enable;
+        message = "services.hearth.host: a Hearth host has no swap (swapDevices and zramSwap); guest memory must never be written to disk.";
+      }
+      {
+        assertion = cfg.arcMaxMiB != null && cfg.arcMaxMiB >= 128;
+        message = "services.hearth.host: set arcMaxMiB (at least 128) to bound the ZFS ARC below the memory guests need.";
+      }
     ];
+    boot.kernelParams = lib.optional (cfg.arcMaxMiB != null) "zfs.zfs_arc_max=${toString (cfg.arcMaxMiB * 1024 * 1024)}";
 
     boot.supportedFilesystems = [ "zfs" ];
     boot.kernelModules = [

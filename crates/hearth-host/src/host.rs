@@ -42,6 +42,18 @@ const POLL: Duration = Duration::from_millis(200);
 const KILL_GRACE_POLLS: u32 = 25;
 const DEVICE_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// What every machine and image volume is created or cloned with, set on the
+/// volume itself so it holds whatever its parent datasets say. `volmode=dev`
+/// keeps the host kernel from reading a partition table a guest writes onto
+/// its own disk; Hearth's root disks have none. `compression=lz4` applies to
+/// blocks written from then on.
+pub const VOLUME_OPTIONS: [&str; 4] = ["-o", "volmode=dev", "-o", "compression=lz4"];
+
+/// The block size of a new image volume, which ZFS fixes at creation; a clone
+/// keeps its origin's. OpenZFS 2.2 makes 16K the default; stating it keeps a
+/// pool made by another release the same.
+pub const VOLBLOCKSIZE: &str = "volblocksize=16K";
+
 #[derive(Clone, Debug)]
 pub struct HostConfig {
     /// State directory, e.g. `/var/lib/hearth`.
@@ -95,6 +107,7 @@ pub struct Host<S: Sys> {
     sys: S,
     launch: LaunchMode,
     filesystem: Option<FilesystemConfig>,
+    discard: firecracker::BlockDiscard,
 }
 
 impl<S: Sys> Host<S> {
@@ -107,6 +120,7 @@ impl<S: Sys> Host<S> {
             sys,
             launch,
             filesystem: None,
+            discard: firecracker::BlockDiscard::Off,
         }
     }
 
@@ -117,6 +131,13 @@ impl<S: Sys> Host<S> {
 
     pub fn with_jailer(mut self, config: JailConfig) -> Self {
         self.launch = LaunchMode::Jailed(config);
+        self
+    }
+
+    /// Pass guest discards to the zvol. Only for a Firecracker of v1.17.0 or
+    /// later (see [`firecracker::BlockDiscard`]).
+    pub fn with_block_discard(mut self, discard: firecracker::BlockDiscard) -> Self {
+        self.discard = discard;
         self
     }
 
@@ -212,7 +233,7 @@ impl<S: Sys> Host<S> {
             .map_err(|err| Error::msg(format!("cannot reserve {}: {err}", state.display())))?;
         let mut cloned = false;
         let built = (|| {
-            self.sh("zfs", &["clone", &origin, &dataset])?;
+            self.clone_volume(&origin, &dataset)?;
             cloned = true;
             if disk_gib > image.size_gib {
                 self.grow_disk(&dataset, disk_gib)?;
@@ -282,8 +303,13 @@ impl<S: Sys> Host<S> {
         let dataset = self.machine_dataset(name);
         let vsock = self.layout.vsock_socket(name);
         let _ = fs::remove_file(&vsock);
-        let config =
-            firecracker::vm_config(&machine, &image.kernel_path, &self.device(&dataset), &vsock);
+        let config = firecracker::vm_config(
+            &machine,
+            &image.kernel_path,
+            &self.device(&dataset),
+            &vsock,
+            self.discard,
+        );
         write_json_atomic(&self.layout.vm_config(name), &config)?;
         let api = self.layout.api_socket(name);
         let _ = fs::remove_file(&api);
@@ -514,7 +540,7 @@ impl<S: Sys> Host<S> {
         let built = (|| {
             self.sh("zfs", &["snapshot", &snapshot])?;
             snapshot_created = true;
-            self.sh("zfs", &["clone", &snapshot, &dataset])?;
+            self.clone_volume(&snapshot, &dataset)?;
             cloned = true;
             self.personalize(&machine)?;
             self.save(&machine)
@@ -666,6 +692,35 @@ impl<S: Sys> Host<S> {
             .sys
             .run("zfs", &["list", "-H", "-o", "name", dataset])?
             .success())
+    }
+
+    /// `zfs clone` with [`VOLUME_OPTIONS`]: a clone takes properties from its
+    /// parent dataset, not from its origin.
+    fn clone_volume(&self, snapshot: &str, dataset: &str) -> Result<()> {
+        let mut args = vec!["clone"];
+        args.extend(VOLUME_OPTIONS);
+        args.extend([snapshot, dataset]);
+        self.sh("zfs", &args)?;
+        Ok(())
+    }
+
+    /// A sparse volume of `size` with the caller's `property`,
+    /// [`VOLBLOCKSIZE`] and [`VOLUME_OPTIONS`].
+    fn create_volume(&self, dataset: &str, size: &str, property: &str) -> Result<()> {
+        let mut args = vec![
+            "create",
+            "-s",
+            "-V",
+            size,
+            "-o",
+            property,
+            "-o",
+            VOLBLOCKSIZE,
+        ];
+        args.extend(VOLUME_OPTIONS);
+        args.push(dataset);
+        self.sh("zfs", &args)?;
+        Ok(())
     }
 
     fn ensure_dataset(&self, dataset: &str) -> Result<()> {

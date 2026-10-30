@@ -403,7 +403,9 @@ impl Sys for FakeSys {
                     });
                 }
                 Some("clone") => {
-                    let origin = args[1].split('@').next().unwrap();
+                    // `zfs clone [-o property=value]... snapshot volume`.
+                    let snapshot = args[args.len() - 2];
+                    let origin = snapshot.split('@').next().unwrap();
                     let size = self
                         .volumes
                         .borrow()
@@ -413,7 +415,7 @@ impl Sys for FakeSys {
                     self.volumes.borrow_mut().insert(dataset.into(), size);
                     self.origins
                         .borrow_mut()
-                        .insert(dataset.into(), args[1].into());
+                        .insert(dataset.into(), snapshot.into());
                 }
                 // `zfs promote`: the clone takes over its origin's snapshots
                 // up to the one it was made from, and the origin becomes its

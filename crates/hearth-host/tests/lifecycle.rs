@@ -1,6 +1,7 @@
 mod common;
 
 use common::{TempDir, clone, create, host_with_image};
+use hearth_host::firecracker::BlockDiscard;
 use hearth_host::host::{CreateRequest, Resize, RootfsSource, StopOutcome};
 use hearth_host::model::{Power, StopKind};
 use hearth_host::names;
@@ -139,9 +140,9 @@ fn clone_gets_its_own_identity_and_address() {
     assert_ne!(beta.slot, alpha.slot);
     let calls = host.sys().calls();
     assert!(
-        calls
-            .iter()
-            .any(|c| c == "zfs clone tank/machines/alpha@clone-beta tank/machines/beta"),
+        calls.iter().any(|c| c
+            == "zfs clone -o volmode=dev -o compression=lz4 \
+                    tank/machines/alpha@clone-beta tank/machines/beta"),
         "{calls:#?}"
     );
 
@@ -157,6 +158,55 @@ fn clone_gets_its_own_identity_and_address() {
         beta_key.split_whitespace().nth(2),
         "a clone must not reuse its source's SSH host key"
     );
+}
+
+#[test]
+fn every_volume_hides_its_partitions_from_the_host() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    clone(&host, "alpha", "beta").unwrap();
+    let calls = host.sys().calls();
+    let creates: Vec<&String> = calls
+        .iter()
+        .filter(|c| c.starts_with("zfs create -s -V"))
+        .collect();
+    let clones: Vec<&String> = calls
+        .iter()
+        .filter(|c| c.starts_with("zfs clone"))
+        .collect();
+    // The image, then a machine from it and a clone of that machine.
+    assert_eq!((creates.len(), clones.len()), (1, 2), "{calls:#?}");
+    for call in creates.iter().chain(&clones) {
+        assert!(
+            call.contains(" -o volmode=dev ") && call.contains(" -o compression=lz4 "),
+            "a volume the host scans for partitions: {call}"
+        );
+    }
+    assert!(
+        creates[0].contains(" -o volblocksize=16K "),
+        "{}",
+        creates[0]
+    );
+}
+
+#[test]
+fn the_written_vm_config_follows_the_hosts_discard_setting() {
+    for discard in [BlockDiscard::Off, BlockDiscard::On] {
+        let tmp = TempDir::new();
+        let host = host_with_image(&tmp).with_block_discard(discard);
+        create(&host, "alpha");
+        host.start("alpha").unwrap();
+        let vm: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(host.layout().vm_config("alpha")).unwrap())
+                .unwrap();
+        assert_eq!(
+            vm["drives"][0].get("discard").cloned(),
+            (discard == BlockDiscard::On).then_some(serde_json::Value::Bool(true)),
+            "{discard:?}: {vm}"
+        );
+        assert_eq!(vm["entropy"], serde_json::json!({}));
+    }
 }
 
 #[test]

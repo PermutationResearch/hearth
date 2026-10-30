@@ -485,7 +485,7 @@ impl<S: Sys> Host<S> {
         owner: &str,
     ) -> Result<()> {
         let size = format!("{size_gib}G");
-        self.sh("zfs", &["create", "-s", "-V", &size, "-o", owner, dataset])?;
+        self.create_volume(dataset, &size, owner)?;
         let dev = self.device(dataset);
         self.sys.wait_for_path(&dev, DEVICE_TIMEOUT)?;
         self.apply_filesystem(
@@ -518,7 +518,7 @@ impl<S: Sys> Host<S> {
             );
         }
         let size = format!("{size_gib}G");
-        self.sh("zfs", &["create", "-s", "-V", &size, "-o", owner, dataset])?;
+        self.create_volume(dataset, &size, owner)?;
         let dev = self.device(dataset);
         self.sys.wait_for_path(&dev, DEVICE_TIMEOUT)?;
         let dev_s = path_str(&dev)?;

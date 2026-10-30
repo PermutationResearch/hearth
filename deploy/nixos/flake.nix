@@ -44,42 +44,41 @@
             )
           ];
         };
-      hostExample =
-        system:
-        example system (
-          { hearth, ... }:
-          {
-            networking.hostName = "h1";
-            networking.hostId = "8425e349";
-            services.hearth.host = {
+      hostExample = system: example system hostModule;
+      hostModule =
+        { hearth, ... }:
+        {
+          networking.hostName = "h1";
+          networking.hostId = "8425e349";
+          services.hearth.host = {
+            enable = true;
+            package = hearth;
+            # Evaluation fixture only; not a built/qualified appliance.
+            filesystem.appliance = hearth;
+            controlPlaneKeys = [ "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIControlPlaneKeyForEvaluation0000 hearth-control" ];
+            controlPlaneAddresses = [ "10.77.0.1" ];
+            arcMaxMiB = 8192;
+            replication = {
               enable = true;
-              package = hearth;
-              # Evaluation fixture only; not a built/qualified appliance.
-              filesystem.appliance = hearth;
-              controlPlaneKeys = [ "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIControlPlaneKeyForEvaluation0000 hearth-control" ];
-              controlPlaneAddresses = [ "10.77.0.1" ];
-              replication = {
-                enable = true;
-                target = "backup/hearth";
-                ssh = "replica@vault.example.org";
-                keepTarget = 0;
-              };
+              target = "backup/hearth";
+              ssh = "replica@vault.example.org";
+              keepTarget = 0;
             };
-            services.hearth.network = {
-              enable = true;
-              address = "10.77.0.2/24";
-              privateKeyFile = "/var/lib/hearth/wireguard.key";
-              peers = [
-                {
-                  name = "control";
-                  publicKey = "xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=";
-                  endpoint = "control.example.org:51820";
-                  allowedIPs = [ "10.77.0.1/32" ];
-                }
-              ];
-            };
-          }
-        );
+          };
+          services.hearth.network = {
+            enable = true;
+            address = "10.77.0.2/24";
+            privateKeyFile = "/var/lib/hearth/wireguard.key";
+            peers = [
+              {
+                name = "control";
+                publicKey = "xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=";
+                endpoint = "control.example.org:51820";
+                allowedIPs = [ "10.77.0.1/32" ];
+              }
+            ];
+          };
+        };
       controlExample =
         system:
         example system (
@@ -136,6 +135,15 @@
           lib = nixpkgs.lib;
           host = (hostExample system).config;
           control = (controlExample system).config;
+          # The host above with a Firecracker that takes a drive's `discard`.
+          discarding =
+            (example system (
+              { pkgs, ... }:
+              {
+                imports = [ hostModule ];
+                services.hearth.host.firecracker = pkgs.writeShellScriptBin "firecracker-1.17.0" "exit 1";
+              }
+            )).config;
           # Missing hostId and control plane key: must be refused.
           broken =
             (example system (
@@ -145,6 +153,7 @@
                   enable = true;
                   package = hearth;
                 };
+                swapDevices = [ { device = "/swapfile"; } ];
               }
             )).config;
         }

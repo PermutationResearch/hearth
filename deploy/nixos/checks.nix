@@ -6,6 +6,7 @@
   host,
   control,
   broken,
+  discarding,
 }:
 let
   has = sub: s: lib.hasInfix sub s;
@@ -84,6 +85,19 @@ let
       && has "/bin/hearth-render-page" sc.ExecStart
       && has "/bin/chromium" control.systemd.services."hearth-render@".environment.HEARTH_RENDER_CHROMIUM
       && so.Accept && so.SocketGroup == "hearth" && so.SocketMode == "0660";
+    "host: no swap and a bounded ZFS ARC" =
+      host.swapDevices == [ ] && !host.zramSwap.enable
+      && lib.elem "zfs.zfs_arc_max=8589934592" host.boot.kernelParams;
+    "broken host: refused for swap and an unbounded ARC" =
+      let
+        messages = failedAssertions broken;
+      in
+      lib.any (has "has no swap") messages && lib.any (has "arcMaxMiB") messages;
+    "host: guest discard only for a Firecracker that takes it" =
+      lib.versionOlder (lib.getVersion host.services.hearth.host.firecracker) "1.17.0"
+      && has "HEARTH_BLOCK_DISCARD=0\n" hostEnv
+      && has "HEARTH_BLOCK_DISCARD=1\n" discarding.environment.etc."hearth/host.env".text
+      && failedAssertions discarding == [ ];
     "broken host: refused for missing hostId and control plane key" =
       let
         messages = failedAssertions broken;

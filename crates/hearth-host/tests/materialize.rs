@@ -171,7 +171,8 @@ fn a_staged_artifact_becomes_an_image_with_its_receipt() {
     assert_eq!(
         calls_starting(&host, "zfs create"),
         vec![format!(
-            "zfs create -s -V 2G -o hearth:import={} tank/images/nixos",
+            "zfs create -s -V 2G -o hearth:import={} -o volblocksize=16K \
+             -o volmode=dev -o compression=lz4 tank/images/nixos",
             receipt.import
         )]
     );

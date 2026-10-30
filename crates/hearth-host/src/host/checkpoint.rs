@@ -191,7 +191,7 @@ impl<S: Sys> Host<S> {
             }
             match self.origin_of(&restoring)? {
                 None => {
-                    self.sh("zfs", &["clone", &target.snapshot, &restoring])?;
+                    self.clone_volume(&target.snapshot, &restoring)?;
                 }
                 Some(origin) if origin == target.snapshot => {}
                 Some(origin) => bail!(
