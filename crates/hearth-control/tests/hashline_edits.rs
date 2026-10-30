@@ -239,7 +239,6 @@ async fn long_reads_are_cut_on_whole_lines() {
     m.write("long.txt", &(file.join("\n") + "\n"));
     let out = m.run("read_file", json!({"path": "long.txt"})).await;
     assert!(!out.is_error, "{out:?}");
-    assert!(out.text.chars().count() <= tools::RESULT_CHARS);
 
     let mut shown = Vec::new();
     let mut gaps = Vec::new();
@@ -267,6 +266,7 @@ async fn long_reads_are_cut_on_whole_lines() {
         format!("[lines {cut_from}–{cut_to} cut; read them with start_line/end_line]")
     );
     assert_eq!((shown[0], *shown.last().unwrap()), (1, file.len()));
+    assert!(out.text.chars().count() <= tools::RESULT_CHARS);
 
     let middle = m
         .run(
