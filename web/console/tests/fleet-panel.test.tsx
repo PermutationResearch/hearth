@@ -24,6 +24,12 @@ const stoppedRun = (overrides: Record<string, unknown> = {}) => ({
     environment: { resource_id: "worker-1", state: "stopped", joined: true }, ...overrides,
   }] }],
 });
+const parkedRun = (review: unknown = null) => ({
+  ...activeRun(), items: [{ ...activeRun().items[0], state: "awaiting_review", attempts: [{
+    ...activeRun().items[0].attempts[0], id: attemptId, state: "awaiting_review", base_head: "d".repeat(40),
+    verification: null, environment: { resource_id: "worker-1", state: "destroyed", joined: true }, review,
+  }] }],
+});
 const retainedRun = (receipt = false) => stoppedRun({retention: {
   operation_id: "retention-operation", retain_hours: 36, delete_after: deletionTime,
   receipt: receipt ? { sha256: "c".repeat(64) } : null,
@@ -41,6 +47,13 @@ function serve(initial: unknown[] = []) {
     if (path === `/api/v1/threads/${thread}/fleets`) return ok(runs);
     if (path === "/api/v1/fleets" && method === "POST") { const run = { ...activeRun(), items: [] }; runs = [run]; return ok(run, 201); }
     if (path === `/api/v1/fleets/${runId}/attempts/${attemptId}/retention`) { const run = retainedRun(); runs = [run]; return ok(run); }
+    if (path === `/api/v1/fleets/${runId}/attempts/${attemptId}/review` && method === "POST") {
+      const decision = (body as { decision: string }).decision;
+      const run = decision === "approved"
+        ? parkedRun({ decision, reason: null, decided_at: deletionTime })
+        : { ...parkedRun(), items: [{ ...parkedRun().items[0], state: "failed", attempts: [{ ...parkedRun().items[0].attempts[0], state: "failed", error: "rejected by reviewer" }] }] };
+      runs = [run]; return ok(run);
+    }
     if (path === `/api/v1/fleets/${runId}/items`) return ok(activeRun());
     if (path === `/api/v1/fleets/${runId}/complete`) { const run = { ...activeRun(), state: "completed" }; runs = [run]; return ok(run); }
     if (path === `/api/v1/fleets/${runId}/cancel`) { const run = { ...activeRun(), state: "cancelled" }; runs = [run]; return ok(run); }
@@ -179,4 +192,43 @@ describe("thread fleet panel", () => {
     expect(screen.queryByText("Retirement pending")).toBeNull();
   });
 
+  it("asks an editor to review a parked proposal and records an approval with its note", async () => {
+    serve([parkedRun()]); show();
+    const review = await screen.findByRole("group", { name: "Landing review for attempt 1" });
+    expect(within(review).getByText("Waiting for review.")).toBeTruthy();
+    expect(within(review).getByText(`git diff ${"d".repeat(40)} ${"a".repeat(40)}`)).toBeTruthy();
+    await userEvent.type(within(review).getByLabelText("Review note"), "  read the diff  ");
+    await userEvent.click(within(review).getByRole("button", { name: "Approve landing" }));
+    await waitFor(() => expect(requests.some((r) => r.path.endsWith("/review") && r.method === "POST")).toBe(true));
+    expect(requests.find((r) => r.path.endsWith("/review"))?.body).toEqual({ decision: "approved", reason: "read the diff" });
+    expect(await screen.findByText("Approved. Waiting to be verified and merged.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Approve landing" })).toBeNull();
+  });
+
+  it("rejects a parked proposal without a note and shows the failed attempt", async () => {
+    serve([parkedRun()]); show();
+    await userEvent.click(await screen.findByRole("button", { name: "Reject proposal" }));
+    await waitFor(() => expect(requests.some((r) => r.path.endsWith("/review") && r.method === "POST")).toBe(true));
+    expect(requests.find((r) => r.path.endsWith("/review"))?.body).toEqual({ decision: "rejected" });
+    expect(await screen.findByText("rejected by reviewer")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Landing review for attempt 1" })).toBeNull();
+  });
+
+  it("shows a viewer that a proposal waits for review without offering a decision", async () => {
+    serve([parkedRun()]); show(false);
+    const review = await screen.findByRole("group", { name: "Landing review for attempt 1" });
+    expect(within(review).getByText("Ask someone with editor access to review it.")).toBeTruthy();
+    expect(within(review).queryByRole("button")).toBeNull();
+  });
+
+  it("reports a refused decision and keeps the proposal waiting", async () => {
+    serve([parkedRun()]); const fetchCurrent = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit) => {
+      if (new URL(input, "https://hearth.test").pathname.endsWith("/review")) return new Response(JSON.stringify({ error: "editor access required" }), { status: 403 });
+      return fetchCurrent(input, init);
+    });
+    show(); await userEvent.click(await screen.findByRole("button", { name: "Approve landing" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("editor access required");
+    expect(screen.getByText("Waiting for review.")).toBeTruthy();
+  });
 });

@@ -982,6 +982,13 @@ async fn a_received_proposal_parks_until_a_person_approves_it() {
         .decide_review(&f.who, a.id, true, Some("read the diff"))
         .await
         .unwrap();
+    let view = f.store.view(&f.who, f.run).await.unwrap();
+    let review = &view["items"][0]["attempts"][0]["review"];
+    assert_eq!(
+        review["decision"], "approved",
+        "the view shows the decision: {view}"
+    );
+    assert_eq!(review["reason"], "read the diff");
     let claimed = f
         .store
         .claim_reviewed(f.run, 30)

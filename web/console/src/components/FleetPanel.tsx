@@ -8,7 +8,9 @@ interface FleetAttempt {
   id: string;
   epoch: number;
   state: string;
+  base_head?: string | null;
   proposal_head?: string | null;
+  review?: { decision: "approved" | "rejected"; reason?: string | null; decided_at: string } | null;
   receipt?: { durable?: boolean; path?: string } | null;
   error?: string | null;
   cleanup_state?: string | null;
@@ -65,7 +67,7 @@ export function FleetPanel({ threadId, canEdit }: { threadId: string; canEdit: b
       <h2 id={heading}>Fleet work</h2>
       <button type="button" className="secondary small" disabled={runs.isFetching} onClick={() => { void runs.refetch(); }}>Refresh fleet work</button>
     </div>
-    <p className="dim small">Independent tasks run on separate workers. Changes enter the repository after sequential verification and merging.</p>
+    <p className="dim small">Independent tasks run on separate workers. Each proposal waits for a person’s approval, then enters the repository after sequential verification and merging.</p>
     {runs.isPending && <p role="status">Loading fleet work…</p>}
     {runs.error && <ErrorNote error={runs.error} what="fleet work" />}
     {runs.data?.length === 0 && <p className="dim">No fleet work yet.</p>}
@@ -120,7 +122,36 @@ function Attempt({ attempt, runId, canEdit, onChange }: { attempt: FleetAttempt;
     <p>Cleanup: {cleanup ? stateName(cleanup) : "not reported"}</p>
     {attempt.receipt?.durable === true && <details><summary>Artifact receipt recorded</summary><p className="mono small">{attempt.receipt.path ?? "Storage reference retained by Hearth"}</p></details>}
     {error && <p className="error" role="alert">{error}</p>}
+    {attempt.state === "awaiting_review" && <LandingReview attempt={attempt} runId={runId} canEdit={canEdit} onChange={onChange} />}
     <WorkerRetention attempt={attempt} runId={runId} canEdit={canEdit} onChange={onChange} />
+  </div>;
+}
+
+/** A received proposal parks here until a person with editor access decides;
+ * approval lets the supervisor verify and merge it, rejection fails the attempt. */
+function LandingReview({ attempt, runId, canEdit, onChange }: { attempt: FleetAttempt; runId: string; canEdit: boolean; onChange: (run: FleetRun) => void }) {
+  const [reason, setReason] = useState("");
+  const decide = useMutation({
+    mutationFn: (body: { decision: "approved" | "rejected"; reason?: string }) =>
+      api.post<FleetRun>(`/api/v1/fleets/${p(runId)}/attempts/${p(attempt.id)}/review`, body),
+    onSuccess: (run) => { setReason(""); onChange(run); },
+  });
+  if (attempt.review?.decision === "approved") return <p role="status">Approved. Waiting to be verified and merged.</p>;
+  const range = attempt.base_head && attempt.proposal_head ? `git diff ${attempt.base_head} ${attempt.proposal_head}` : null;
+  const send = (decision: "approved" | "rejected") => {
+    const trimmed = reason.trim();
+    decide.mutate(trimmed ? { decision, reason: trimmed } : { decision });
+  };
+  return <div aria-label={`Landing review for attempt ${attempt.epoch}`} role="group">
+    <p><strong>Waiting for review.</strong> This proposal lands only after a person with editor access approves it.</p>
+    {range && <p className="small">Review the change with <code>{range}</code></p>}
+    {!canEdit ? <p className="dim small">Ask someone with editor access to review it.</p> : <>
+      <Field label="Review note" hint="Optional, at most 2000 characters. Recorded with your decision."><textarea value={reason} maxLength={2000} rows={2} onChange={(e) => setReason(e.target.value)} /></Field>
+      {decide.error && <ErrorNote error={decide.error} what="landing review" />}
+      <button type="button" className="small" disabled={decide.isPending} onClick={() => send("approved")}>{decide.isPending ? "Recording decision…" : "Approve landing"}</button>
+      {" "}
+      <button type="button" className="secondary small" disabled={decide.isPending} onClick={() => send("rejected")}>Reject proposal</button>
+    </>}
   </div>;
 }
 
