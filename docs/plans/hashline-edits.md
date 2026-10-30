@@ -268,11 +268,10 @@ commands and the number of tests selected.
 | Keep `cap_text` instead of the whole-line cap | 9 |
 | Drop the `expected` hash from the anchored write | 10 (anchored A03) |
 
-Present today: only the first row,
-`tests/mutations/hashline-rejects-changed-lines/` (verified red on a
-byte-identical copy of `lib.rs`: the clean copy passes, the patched one fails
-with ``called `Result::unwrap_err()` on an `Ok` value``). The other four rows
-are owed and are what a verification record must show.
+All five rows are committed under `tests/mutations/hashline-*` and were
+caught in `fcnest` on 2026-10-29; test 9 is
+`long_reads_are_cut_on_whole_lines`. Record:
+[`docs/verification/hashline-edits-2026-10-29.md`](../verification/hashline-edits-2026-10-29.md).
 
 ## Out of scope
 
