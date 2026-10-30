@@ -7,11 +7,12 @@ use serde_json::json;
 
 /// The reviewed classification: the tools that only read (or wait). Giving
 /// another tool `Replay::Safe` means changing this list, in review.
-const SAFE: [&str; 16] = [
+const SAFE: [&str; 17] = [
     "agent_result",
     "date",
     "fleet_status",
     "list_agents",
+    "machine_status",
     "read_file",
     "spec_get",
     "spec_graph",

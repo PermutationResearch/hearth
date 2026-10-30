@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/host/usage.rs b/crates/hearth-host/src/host/usage.rs
+index db1c872..d54bc9e 100644
+--- a/crates/hearth-host/src/host/usage.rs
++++ b/crates/hearth-host/src/host/usage.rs
+@@ -103,7 +103,7 @@ impl<S: Sys> Host<S> {
+                 ],
+             )
+             .ok()?;
+-        out.trim().parse().ok()
++        out.trim().parse::<u64>().ok().and(None)
+     }
+ 
+     /// `used` of every machine volume, by dataset, in one `zfs get`.

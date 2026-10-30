@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/status.rs b/crates/hearth-control/src/threads/status.rs
+index 985fd91..5359779 100644
+--- a/crates/hearth-control/src/threads/status.rs
++++ b/crates/hearth-control/src/threads/status.rs
+@@ -37,7 +37,7 @@ impl Threads {
+         target: &SshTarget,
+         flag: &mut watch::Receiver<bool>,
+     ) {
+-        if tool != "bash" || outcome.cancelled {
++        if tool == "bash" || outcome.cancelled {
+             return;
+         }
+         let Some(phrase) = machine_status::disk_trouble(&outcome.text) else {

@@ -1,0 +1,12 @@
+baseline machine-status-runs-unasked-in-ask: PASS
+baseline machine-status-refuses-arguments: PASS
+baseline machine-status-old-pool-figure-is-unknown: PASS
+baseline machine-status-disk-trouble-nudges-bash: PASS
+baseline usage-keeps-last-pool-figure: PASS
+baseline host-usage-reports-pool-free-space: PASS
+machine-status-runs-unasked-in-ask: CAUGHT (exit 101) :: assertion `left == right` failed: it never waited: {"configuration":{"definitions_sha256":"sha256:c747d83e5fa451e5473bf4bb348d70bc97f96ddf5f6fca29822bb67463558b
+machine-status-refuses-arguments: CAUGHT (exit 101) :: assertion `left == right` failed
+machine-status-old-pool-figure-is-unknown: CAUGHT (exit 101) :: assertion `left == right` failed: an old figure is no figure
+machine-status-disk-trouble-nudges-bash: CAUGHT (exit 101) :: exit 1
+usage-keeps-last-pool-figure: CAUGHT (exit 101) :: assertion `left == right` failed
+host-usage-reports-pool-free-space: CAUGHT (exit 101) :: assertion `left == right` failed

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/tools/machine_status.rs b/crates/hearth-control/src/tools/machine_status.rs
+index cba633b..f3f08d4 100644
+--- a/crates/hearth-control/src/tools/machine_status.rs
++++ b/crates/hearth-control/src/tools/machine_status.rs
+@@ -140,7 +140,7 @@ impl PoolLevel {
+         else {
+             return PoolLevel::Unknown;
+         };
+-        if total <= 0 || age > POOL_STALE_SECS {
++        if total <= 0 {
+             return PoolLevel::Unknown;
+         }
+         let percent = available as f64 * 100.0 / (total as f64 * GIB);

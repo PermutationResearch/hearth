@@ -2,7 +2,8 @@
 
 Status: approved, 2026-10-28, from `slice-2/control-plane` `f9a6a4c`.
 The owner accepted all seven recommended choices below without changes.
-Nothing is built.
+Slice 1 (`machine_status`) built 2026-10-30 on `feat/machine-aware-tools`
+([as built](#slice-1-as-built-2026-10-30)); slices 2 and 3 are not built.
 
 ## Why
 
@@ -106,6 +107,32 @@ that result and records a `Friction`. It doesn't run `df` on every call.
 **Limit, said in the tool's description.** The host pool level doesn't see a
 full disk underneath the host. A host that is itself a VM on a laptop whose
 disk is full gives guest `EIO` while its pool still looks fine.
+
+### Slice 1 as built (2026-10-30)
+
+Evidence: [machine-status-2026-10-30](../verification/machine-status-2026-10-30/README.md).
+
+- `tools/machine_status.rs`: the spec, the fixed probe (`df -Pk -- . /`,
+  `df -Pi -- . /`, `MemAvailable`, `nproc`, `loadavg`), its parser, the
+  `Thresholds` (`[tools.machine_status]`, validated at config load) and the
+  text. A call with any argument is refused before the guest is reached.
+- `threads/status.rs`: runs the probe over the thread's session, pinned, with
+  a 30 s limit, and joins Hearth's records: machine size, the latest
+  `machine_usage` sample and its age, the team's quota left
+  (`placement::team_holdings`, the unlocked read `lock_team` now uses, with
+  `[placement] assumed_disk_gib`), and the host pool level. The nudge runs the
+  same status after a `bash` result, on both the reached-machine and fleet
+  paths.
+- **Migration 75** (`0075_host_pool_available.sql`) adds
+  `hosts.pool_available_bytes` and `pool_sampled_at`. The host's usage report
+  gains `pool_available_bytes`; a report without it keeps the last figure and
+  its time. A figure older than 30 minutes, or a host without
+  `disk_gib_total`, shows `unknown`.
+- `Replay::Safe` was added to the reviewed list in `tests/tool_replay.rs`. The
+  configuration digest changed; `docs/verification/evals/` records an
+  exemption for the new tool schema.
+- On a fleet worker, the guest figures are the worker's and the rest are the
+  thread's machine's.
 
 ## 2. `try_in_clone`
 

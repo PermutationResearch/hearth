@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/tools/machine_status.rs b/crates/hearth-control/src/tools/machine_status.rs
+index cba633b..12cef1c 100644
+--- a/crates/hearth-control/src/tools/machine_status.rs
++++ b/crates/hearth-control/src/tools/machine_status.rs
+@@ -510,7 +510,7 @@ pub fn disk_trouble(text: &str) -> Option<&'static str> {
+ pub fn check_arguments(arguments: &Value) -> Result<(), String> {
+     match arguments {
+         Value::Null => Ok(()),
+-        Value::Object(map) if map.is_empty() => Ok(()),
++        Value::Object(_) => Ok(()),
+         _ => Err(format!(
+             "{NAME} takes no arguments; call it with {{}} (got {})",
+             super::cut(&arguments.to_string(), 200)

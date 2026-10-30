@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/tools/machine_status.rs b/crates/hearth-control/src/tools/machine_status.rs
+index cba633b..923c0fe 100644
+--- a/crates/hearth-control/src/tools/machine_status.rs
++++ b/crates/hearth-control/src/tools/machine_status.rs
+@@ -51,7 +51,7 @@ pub fn spec() -> Spec {
+             "additionalProperties": false
+         }),
+         class: Class::Inside,
+-        changes: false,
++        changes: true,
+         machine: true,
+         replay: Replay::Safe,
+     }

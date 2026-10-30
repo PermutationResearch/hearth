@@ -1,0 +1,4 @@
+no machines: {"pool_available_bytes":null,"machines":[]}
+one machine: report pool_available_bytes=3703319040 zfs get available=3703319040 machines=[{"name":"alpha","disk_used_bytes":1024}]
+MATCH
+pool destroyed

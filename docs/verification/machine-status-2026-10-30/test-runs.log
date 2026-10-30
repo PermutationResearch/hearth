@@ -1,0 +1,38 @@
+     Running unittests src/lib.rs (/home/cno.guest/hearth-target/debug/deps/hearth_control-b30e88683393f36e)
+test result: ok. 86 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+     Running tests/approval_rules.rs (/home/cno.guest/hearth-target/debug/deps/approval_rules-c1f2dcd04d0eaf4a)
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.67s
+     Running tests/eval_configuration.rs (/home/cno.guest/hearth-target/debug/deps/eval_configuration-a1c0fcb2d03e72d4)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/machine_status.rs (/home/cno.guest/hearth-target/debug/deps/machine_status-d23cb560bb2bdae7)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.43s
+     Running tests/migrations.rs (/home/cno.guest/hearth-target/debug/deps/migrations-695908da000697ff)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.48s
+     Running tests/thread_tools.rs (/home/cno.guest/hearth-target/debug/deps/thread_tools-aac0233be2b70479)
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.69s
+     Running tests/usage.rs (/home/cno.guest/hearth-target/debug/deps/usage-d71f915a28c3ccf6)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/configuration_reload.rs (/home/cno.guest/hearth-target/debug/deps/configuration_reload-72aebf25637935ff)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.25s
+     Running tests/detached_calls.rs (/home/cno.guest/hearth-target/debug/deps/detached_calls-bf3d293c3f370492)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.60s
+     Running tests/eval_tool_sets.rs (/home/cno.guest/hearth-target/debug/deps/eval_tool_sets-e7948af2d5f18b9a)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/fleet_tools.rs (/home/cno.guest/hearth-target/debug/deps/fleet_tools-fe1c60f479e1ebde)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.68s
+     Running tests/tool_replay.rs (/home/cno.guest/hearth-target/debug/deps/tool_replay-375c70b890b9db2e)
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/tool_replay.rs (/home/cno.guest/hearth-target/debug/deps/tool_replay-375c70b890b9db2e)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/integration_tools.rs (/home/cno.guest/hearth-target/debug/deps/integration_tools-95ee0f3aa6c7ac86)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+     Running tests/note_proposals.rs (/home/cno.guest/hearth-target/debug/deps/note_proposals-182ac886ee9e8a9d)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.23s
+     Running tests/provider_schedules.rs (/home/cno.guest/hearth-target/debug/deps/provider_schedules-12605bce338883c3)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.57s
+     Running tests/tool_definitions.rs (/home/cno.guest/hearth-target/debug/deps/tool_definitions-4f254737b8104b1b)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/machine_status.rs (/home/cno.guest/hearth-target/debug/deps/machine_status-d23cb560bb2bdae7)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.43s
+     Running tests/machine_usage.rs (/home/cno.guest/hearth-target/debug/deps/machine_usage-e0e1b4cac9540fa1)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.30s
