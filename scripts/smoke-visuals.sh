@@ -193,9 +193,14 @@ e2e_seed_team
 as() { local who="$1"; shift; XDG_CONFIG_HOME="$who" "$HEARTH" "$@"; }
 as "$WORK/alice" machine create acme/dev --image ubuntu --mem-mib 1024 > /dev/null
 
+# Playwright drives the same staged Chromium, so the host needs no
+# Playwright browser download.
+chromium_lib="$CHROMIUM_ROOT/usr/lib/aarch64-linux-gnu"
 status=0
 for project in phone desktop; do
   (cd "$CONSOLE" && HEARTH_URL="$E2E_SERVER" HEARTH_E2E_PASSWORD="$E2E_PASSWORD" HEARTH_E2E_OUT="$OUT" \
+    HEARTH_E2E_CHROME="$CHROMIUM_ROOT/usr/lib/chromium/chromium-headless-shell" \
+    LD_LIBRARY_PATH="$chromium_lib:$chromium_lib/pulseaudio" \
     HEARTH_E2E_VISUALS=1 npx playwright test e2e/visuals.spec.ts --project "$project") || status=$?
 done
 check "Playwright: a picture drawn while the reply streams, then finished" test "$status" = 0
