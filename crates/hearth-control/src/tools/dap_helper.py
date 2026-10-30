@@ -34,7 +34,9 @@ try:
                                stderr=subprocess.PIPE, cwd=ROOT)
 except FileNotFoundError:
     out({"ok": False, "error": f"debug adapter `{argv[0]}` is not installed on this machine"})
-    sys.exit(0)
+    # Every finished session ends the same way, so Hearth reads one exit
+    # status for it (the group kill below).
+    os.killpg(os.getpgrp(), signal.SIGKILL)
 
 inbox = queue.Queue()
 errors, events, responses = [], [], {}

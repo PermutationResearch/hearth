@@ -1384,12 +1384,14 @@ async fn recovery_fences_a_live_old_runner_without_aborting_its_task() {
     assert_eq!(w.settled(&id).await["state"], "idle");
 }
 
-/// Creation commits the thread and its audit together, then starts the run.
-/// Every run start first reads `fleet_attempts`, so holding that table stops
-/// the creating request between the two: its work is durable and running,
-/// its run not yet spawned. Recovery then takes the run over and stops at the
-/// same place after committing its lease. Whichever spawn goes first once the
-/// table is free, the old generation's must find the lease gone.
+/// Creation commits the thread and its audit together, then starts the run,
+/// and every run start first reads `fleet_attempts`. The test stops creation
+/// inside its transaction (at its `thread.created` event, after it has read
+/// `fleet_attempts`), queues an exclusive lock on that table behind it, then
+/// lets it commit: its work is durable and running, its run start held back.
+/// Recovery then takes the run over and stops at the same place after
+/// committing its lease. Whichever spawn goes first once the table is free,
+/// the old generation's must find the lease gone.
 #[tokio::test]
 async fn a_late_spawn_cannot_replace_the_recovered_generations_handle() {
     let w = world(
@@ -1398,15 +1400,26 @@ async fn a_late_spawn_cannot_replace_the_recovered_generations_handle() {
         Duration::from_secs(30),
     )
     .await;
-    let mut blocker = w.h.db.connect().await;
-    let barrier = blocker.transaction().await.unwrap();
-    barrier
-        .batch_execute("LOCK TABLE fleet_attempts IN ACCESS EXCLUSIVE MODE")
+    let mut holder = w.h.db.connect().await;
+    let hold = holder.transaction().await.unwrap();
+    hold.execute("SELECT pg_advisory_xact_lock(811028)", &[])
         .await
         .unwrap();
+    let mut blocker = w.h.db.connect().await;
+    let barrier = blocker.transaction().await.unwrap();
     let observer = w.h.db.connect().await;
     let db = &observer;
-    let waiting = move || async move {
+    db.batch_execute("CREATE FUNCTION hold_thread_creation() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.kind = 'thread.created' THEN PERFORM pg_advisory_xact_lock(811028); END IF; RETURN NEW; END $$; CREATE TRIGGER hold_thread_creation BEFORE INSERT ON thread_events FOR EACH ROW EXECUTE FUNCTION hold_thread_creation();").await.unwrap();
+    let creation_held = move || async move {
+        db.query_one(
+            "SELECT EXISTS(SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND objid = 811028 AND NOT granted)",
+            &[],
+        )
+        .await
+        .unwrap()
+        .get::<_, bool>(0)
+    };
+    let fleet_waiters = move || async move {
         db.query_one(
             "SELECT count(*) FROM pg_locks WHERE relation = 'fleet_attempts'::regclass AND NOT granted",
             &[],
@@ -1423,12 +1436,34 @@ async fn a_late_spawn_cannot_replace_the_recovered_generations_handle() {
     );
     let recover_before_spawn = async {
         let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        while !creation_held().await {
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "creation must reach its thread.created event inside its transaction"
+            );
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let release_creation = async {
+            while fleet_waiters().await < 1 {
+                assert!(
+                    tokio::time::Instant::now() < deadline,
+                    "the exclusive lock must queue behind creation's transaction"
+                );
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            hold.commit().await.unwrap();
+        };
+        let (locked, ()) = tokio::join!(
+            barrier.batch_execute("LOCK TABLE fleet_attempts IN ACCESS EXCLUSIVE MODE"),
+            release_creation
+        );
+        locked.unwrap();
         let id: uuid::Uuid = loop {
             if let Some(row) = db
                 .query_opt("SELECT id FROM threads WHERE state = 'running'", &[])
                 .await
                 .unwrap()
-                && waiting().await >= 1
+                && fleet_waiters().await >= 1
             {
                 break row.get(0);
             }
@@ -1440,7 +1475,7 @@ async fn a_late_spawn_cannot_replace_the_recovered_generations_handle() {
         };
         db.execute("UPDATE threads SET lease_expires_at = clock_timestamp() - interval '1 second' WHERE id = $1", &[&id]).await.unwrap();
         let release = async {
-            while waiting().await < 2 {
+            while fleet_waiters().await < 2 {
                 assert!(
                     tokio::time::Instant::now() < deadline,
                     "recovery must take the lease, then stop before spawning its replacement"
