@@ -3,4 +3,5 @@ export { compileCandidate, inspectArtifact, approveArtifact, approvedArtifact, r
 export { createMintHarness, createServedHarness, createMcpServer } from './mcp.mjs';
 export { IntegrationError, diagnostic } from './errors.mjs';
 export { callArtifact } from './call.mjs';
+export { ApprovalJournal, ApprovalDesk, redeemReceipt, checkIntent, paymentApprovalTool, requestPaymentApproval } from './approval.mjs';
 export { createAskHarness, askChoice, askChoiceTool, canShowCard, choiceForm, answerForm, OTHER } from './ask.mjs';

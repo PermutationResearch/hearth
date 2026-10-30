@@ -30,12 +30,31 @@ Mint tools are browser_open, browser_snapshot, browser_fill, browser_click, brow
 
 ## Choice card (prototype)
 
-`node bin/hearth-integrations.mjs ask` serves one tool, `ask_choice`: a question with 2 to 6 options, and an optional `recommended` option. If the client declared `elicitation` when it connected, the server sends `elicitation/create` while the call is open, and the client shows the card. Unless `allow_other` is false, the card adds a last choice, "Something else (type it)", which opens a second card with one required text field. Each card has exactly one required field: Codex 0.163.0 would not submit a form while an optional text field was empty. Clients on 2025-11-25 get titled `oneOf` choices; older ones get `enum` + `enumNames`. The recommendation appears only in its label. It is never set as the default.
+`node bin/hearth-integrations.mjs ask` serves two tools. `ask_choice` asks a question with 2 to 6 options, and an optional `recommended` option. If the client declared `elicitation` when it connected, the server sends `elicitation/create` while the call is open, and the client shows the card. Unless `allow_other` is false, the card adds a last choice, "Something else (type it)", which opens a second card with one required text field. Each card has exactly one required field: Codex 0.163.0 would not submit a form while an optional text field was empty. Clients on 2025-11-25 get titled `oneOf` choices; older ones get `enum` + `enumNames`. The recommendation appears only in its label. It is never set as the default.
 
 The result is `{status, choice, answer, question, options, instruction}`. `status` is `chosen`, `answered` (typed text), `declined`, `cancelled`, `timed_out` (15 minutes) or `ask_in_chat`. `ask_in_chat` means the client has no card support or refused this card, and `instruction` tells the agent to ask in plain text. A choice that was not offered is refused. Cancelling the tool call withdraws the open card. Headless clients answer without showing anything (on 2026-10-29, `codex exec` 0.163.0 sent `decline` and `claude -p` 2.1.220 sent `cancel`), so `declined` and `cancelled` do not prove a person decided. A pick is a preference: it does not approve spending, signing or any other action.
 
 Every `tools/call` accepts the protocol's `_meta` field, which Claude Code and Codex send on each call.
 
+## Payment approval (prototype)
+
+The `ask` server also serves `request_payment_approval`: amount (decimal string), asset, network, recipient, optional recipient_label, memo and `expires_in_seconds` (60 to 3600, default 900). Hearth opens a page on `127.0.0.1` showing those exact details with Approve and Reject. The model gets only `{status, approval_id, expires_at, instruction}`; the link and its one-time token never pass through it. `status` is `approved`, `rejected`, `declined`, `cancelled`, `expired` or `unavailable`.
+
+The page reaches the person in one of two ways. A client connected on protocol 2025-11-25 or later that advertises `elicitation.url` gets a URL card and opens the page itself; Hearth then sends `notifications/elicitation/complete`. Every other client gets the page opened in the default browser by the server (`open` on macOS, `xdg-open` elsewhere, or `HEARTH_APPROVAL_OPENER`). On 2026-10-29 that covered both clients: Claude Code 2.1.220 has form cards only, and Codex 0.163.0 advertises URL cards on 2025-06-18 but declines each one without showing it.
+
+The page only answers requests with Host `127.0.0.1:<port>` and the request's token, refuses a cross-site `Origin` on the form post, and takes one decision. It sends `Referrer-Policy: same-origin`: under `no-referrer` Chrome posts the form with `Origin: null` and the page would refuse its own button. Approving signs a receipt with an Ed25519 key kept in the state directory (`ask --state DIR`, default `~/.hearth/payment-approvals`, key mode 0600) for exactly those details and appends it to `approvals.jsonl`. Each line of that journal carries the SHA-256 of the line before it, so an edited or removed line is detected. The journal keeps a hash of the token, never the token.
+
+Approving moves no money. `redeemReceipt(stateDir, approvalId, intent)` is the only way a payment executor may use an approval. It verifies the journal chain and the signature, requires the exact same details and an unexpired receipt, refuses one already redeemed, and records the redemption in the same locked journal write.
+
+No executor exists yet. When one is built it must:
+- spend only when it holds a valid, unredeemed receipt for the exact intent, and never on a model request or tool call alone;
+- run as a never-replayed step that the model cannot start or retry;
+- keep wallet keys and provider credentials out of the guest, under a short-lived grant;
+- journal the attempt and its outcome, and treat an interrupted or unconfirmed spend as uncertain, never re-sent: a second spend needs a new decision and a new receipt;
+- not treat an HTTP 200 or a chain "submitted" status as settlement;
+- come with red proofs that spending without a valid unredeemed receipt, and re-sending an uncertain spend, both fail.
+
+## Durable contract
 
 `root/<id>/<candidate-sha>/` is a preserved version, never an overwritten mutable approved slot:
 

@@ -92,7 +92,7 @@ export function createMcpServer(harness, { input = process.stdin, output = proce
   let outgoingSerial = 0;
   let stopping = false;
   let initialized = false;
-  const peer = { protocolVersion: undefined, capabilities: {}, request: requestClient };
+  const peer = { protocolVersion: undefined, capabilities: {}, request: requestClient, notify: (method, params) => write({ jsonrpc: '2.0', method, params }) };
   const write = message => { if (!output.destroyed) output.write(`${JSON.stringify(message)}\n`); };
   const reply = (id, result) => write({ jsonrpc: '2.0', id, result });
   const rpcError = (id, code, message) => write({ jsonrpc: '2.0', id, error: { code, message } });

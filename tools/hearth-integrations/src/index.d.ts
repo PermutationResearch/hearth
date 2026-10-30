@@ -10,7 +10,7 @@ export function approveArtifact(directory: string, expectedDigest: string, opera
 export function runArtifact(directory: string, input: unknown, options?: RunOptions): Promise<unknown>;
 export function generateWrapper(plan: IntegrationPlan): string;
 export function clientConfig(directory: string, id: string): unknown;
-export interface McpPeer { protocolVersion?: string; capabilities: Record<string, unknown>; request(method: string, params: unknown, options?: {signal?: AbortSignal}): Promise<unknown> }
+export interface McpPeer { protocolVersion?: string; capabilities: Record<string, unknown>; request(method: string, params: unknown, options?: {signal?: AbortSignal}): Promise<unknown>; notify(method: string, params: unknown): void }
 export interface Harness { tools: unknown[]; call(name: string, args: unknown, context?: {signal?: AbortSignal; peer?: McpPeer}): Promise<unknown>; close(): Promise<void> }
 export function createMintHarness(options: {root: string; origins: string[]; executablePath?: string}): Harness;
 export function createServedHarness(directory: string, options?: RunOptions): Promise<Harness>;
@@ -31,4 +31,13 @@ export function canShowCard(peer?: McpPeer): boolean;
 export function choiceForm(ask: { question: string; options: string[]; recommended?: string; allowOther: boolean }, protocolVersion?: string): Record<string, unknown>;
 export function answerForm(ask: { question: string }, protocolVersion?: string): Record<string, unknown>;
 export const OTHER: string;
-export function createAskHarness(options?: { timeout?: number }): Harness;
+export function createAskHarness(options?: { timeout?: number; stateDir?: string; approvalTtlMs?: number; opener?: string }): Harness;
+export interface PaymentIntentInput { amount: string; asset: string; network: string; recipient: string; recipient_label?: string; memo?: string; expires_in_seconds?: number }
+export interface PaymentIntent { amount: string; asset: string; network: string; recipient: string; recipient_label: string | null; memo: string | null }
+export interface PaymentApprovalResult { status: 'approved' | 'rejected' | 'declined' | 'cancelled' | 'expired' | 'unavailable'; approval_id: string; expires_at: string; instruction: string }
+export const paymentApprovalTool: { name: 'request_payment_approval'; description: string; inputSchema: Record<string, unknown>; outputSchema: Record<string, unknown> };
+export function checkIntent(args: unknown): { intent: PaymentIntent; ttlSeconds: number };
+export class ApprovalJournal { constructor(directory: string); entries(): Promise<Record<string, unknown>[]> }
+export class ApprovalDesk { constructor(options: { directory: string; ttlMs?: number }); shutdown(): Promise<void> }
+export function requestPaymentApproval(args: PaymentIntentInput, options: { peer?: McpPeer; signal?: AbortSignal; desk: ApprovalDesk; opener?: string }): Promise<PaymentApprovalResult>;
+export function redeemReceipt(directory: string, approvalId: string, intent: PaymentIntentInput, options?: { now?: Date }): Promise<{ approval_id: string; intent_hash: string; intent: PaymentIntent }>;

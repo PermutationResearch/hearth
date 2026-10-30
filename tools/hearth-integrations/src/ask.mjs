@@ -1,4 +1,5 @@
 import { IntegrationError, fail } from './errors.mjs';
+import { ApprovalDesk, paymentApprovalTool, requestPaymentApproval } from './approval.mjs';
 
 const ASK_TIMEOUT_MS = 15 * 60 * 1000;
 const MAX_OPTIONS = 6;
@@ -145,13 +146,18 @@ export async function askChoice(args, { peer, signal, timeout = ASK_TIMEOUT_MS }
   }
 }
 
+// stateDir holds the payment approval journal and receipt key.
 export function createAskHarness(options = {}) {
+  let desk;
   return {
-    tools: [askChoiceTool],
+    tools: [askChoiceTool, paymentApprovalTool],
     async call(name, args, { signal, peer } = {}) {
-      if (name !== askChoiceTool.name) fail('TOOL_UNKNOWN', 'Unknown ask tool');
-      return askChoice(args, { peer, signal, timeout: options.timeout });
+      if (name === askChoiceTool.name) return askChoice(args, { peer, signal, timeout: options.timeout });
+      if (name !== paymentApprovalTool.name) fail('TOOL_UNKNOWN', 'Unknown ask tool');
+      if (!options.stateDir) fail('APPROVALS_DISABLED', 'Payment approvals need a state directory');
+      desk ??= new ApprovalDesk({ directory: options.stateDir, ttlMs: options.approvalTtlMs });
+      return requestPaymentApproval(args, { peer, signal, desk, opener: options.opener });
     },
-    async close() {},
+    async close() { await desk?.shutdown(); },
   };
 }
