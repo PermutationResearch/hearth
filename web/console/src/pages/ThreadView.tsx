@@ -11,6 +11,7 @@ import {
   PanelRight,
   Search,
   ShieldAlert,
+  SquareTerminal,
   X,
 } from "lucide-react";
 import {
@@ -54,6 +55,7 @@ import {
   useThreads,
 } from "../queries";
 import {
+  type CommandState,
   type Item,
   type NativePermissionItem,
   type NativeScope,
@@ -441,6 +443,7 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
               files={changes?.snapshot.repo ? statusEntries(changes.snapshot.status ?? []).map((f) => f.path) : []}
               login={me.data?.login ?? "Account not reported"}
               onSend={(text) => actions.send.mutateAsync(text)}
+              onCommand={(command) => actions.command.mutateAsync(command)}
               onStop={() => actions.cancel.mutate()}
               onMode={(mode) => actions.mode.mutate(mode)}
               modeBusy={actions.mode.isPending}
@@ -620,6 +623,39 @@ function CallRow({ item, steer, team }: { item: CallItem; steer: boolean; team: 
   );
 }
 
+const COMMAND_STATE: Record<CommandState, string> = {
+  asked: "Waiting for the machine",
+  running: "Running",
+  ended: "Ran",
+  cancelled: "Cancelled",
+  uncertain: "Outcome unknown",
+  not_run: "Did not run",
+  failed: "Failed",
+};
+
+/** A command the person ran themselves: theirs, never one of the agent's calls. */
+function CommandRow({ item }: { item: Extract<Item, { kind: "command" }> }) {
+  const exit = /^exit (\d+)\n/.exec(item.output)?.[1];
+  const bad = item.state === "uncertain" || item.state === "failed" || item.state === "not_run" || (exit !== undefined && exit !== "0");
+  return (
+    <li className={`j-note j-command${bad ? " error" : ""}`} data-search-key={itemKey(item)}>
+      <SquareTerminal size={15} strokeWidth={STROKE} aria-hidden="true" />
+      <span>
+        You ran <span className="mono">{item.command}</span> · {COMMAND_STATE[item.state]}
+        {exit !== undefined && item.state === "ended" ? ` (exit ${exit})` : ""}
+        {item.output && (
+          <details>
+            <summary>Output</summary>
+            <pre className="work-output" tabIndex={0} aria-label="Output of your command">
+              {item.output}
+            </pre>
+          </details>
+        )}
+      </span>
+    </li>
+  );
+}
+
 function JournalItem({ item, steer, team, onChanges }: { item: Item } & ItemProps) {
   switch (item.kind) {
     case "user":
@@ -693,6 +729,8 @@ function JournalItem({ item, steer, team, onChanges }: { item: Item } & ItemProp
           </span>
         </li>
       );
+    case "command":
+      return <CommandRow item={item} />;
     case "waiting":
       return (
         <li className="j-note" data-search-key={itemKey(item)}>

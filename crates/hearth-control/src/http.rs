@@ -338,6 +338,7 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             get(show_thread::<R, P>).patch(patch_thread::<R, P>),
         )
         .route("/api/v1/threads/{id}/messages", post(post_message::<R, P>))
+        .route("/api/v1/threads/{id}/commands", post(post_command::<R, P>))
         .route("/api/v1/threads/{id}/cancel", post(cancel_thread::<R, P>))
         .route(
             "/api/v1/threads/{id}/configuration/reload",
@@ -2164,6 +2165,31 @@ async fn post_message<R: HostRpc, P: IdentityProvider>(
         .message(&app.control, &who, id, &req.text)
         .await?;
     Ok(StatusCode::ACCEPTED)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CommandBody {
+    command: String,
+    /// Seconds before the command is killed: 120 by default, at most 1800.
+    timeout_secs: Option<u64>,
+}
+
+/// The thread's starter runs a command on its machine, as themselves
+/// (docs/plans/person-commands.md). Accepted once journaled; the result
+/// arrives on the thread's events as `command.result`.
+async fn post_command<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+    Json(req): Json<CommandBody>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let seq = app
+        .threads
+        .run_command(&app.control, &who, id, &req.command, req.timeout_secs)
+        .await?;
+    Ok((StatusCode::ACCEPTED, Json(json!({"seq": seq}))))
 }
 
 #[derive(Deserialize)]

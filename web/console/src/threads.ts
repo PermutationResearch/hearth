@@ -34,6 +34,9 @@ export type Item =
       rule?: HeldRule;
     }
   | { kind: "verify"; seq: number; command: string; passed: boolean; output: string; exit?: number | null }
+  /** A command the thread's starter ran on its machine themselves
+   * (docs/plans/person-commands.md): its state until `command.result`. */
+  | { kind: "command"; seq: number; command: string; state: CommandState; output: string }
   | { kind: "waiting"; seq: number; agent: string; title: string; call: string; what: string; rule?: HeldRule }
   | { kind: "end"; seq: number; outcome: "completed" | "failed" | "cancelled" | "stopped"; reason?: string }
   | { kind: "changes"; seq: number; files: number; repo: boolean }
@@ -144,6 +147,16 @@ export function callDetail(tool: string, args: unknown): string {
   return JSON.stringify(args ?? {}, null, 2);
 }
 
+/** Where a person's command is: asked, sent to the machine, or ended as
+ * `command.result` says (`not_run`: it never reached the machine). */
+export type CommandState = "asked" | "running" | "ended" | "cancelled" | "uncertain" | "not_run" | "failed";
+
+/** A composer text that asks to run a command: `!` and the command. */
+export function commandOf(text: string): string | null {
+  const m = /^\s*!([\s\S]*)$/.exec(text);
+  return m && m[1].trim() ? m[1].trim() : null;
+}
+
 export function timeline(events: ThreadEvent[]): Item[] {
   const items: Item[] = [];
   const calls = new Map<string, Extract<Item, { kind: "call" }>>();
@@ -166,9 +179,26 @@ export function timeline(events: ThreadEvent[]): Item[] {
     }
     return s;
   };
+  let command: Extract<Item, { kind: "command" }> | null = null;
   for (const e of events) {
     const p = e.payload;
     switch (e.kind) {
+      case "user.command":
+        command = { kind: "command", seq: e.seq, command: str(p.command), state: "asked", output: "" };
+        items.push(command);
+        break;
+      case "command.started":
+        if (command) command.state = "running";
+        break;
+      case "command.result": {
+        if (command) {
+          const state = str(p.state);
+          command.state = (["ended", "cancelled", "uncertain", "not_run"].includes(state) ? state : "failed") as CommandState;
+          command.output = str(p.output);
+          command = null;
+        }
+        break;
+      }
       case "fleet.ready":
       case "agents.ready":
         ended = false;
@@ -397,10 +427,19 @@ export function timeline(events: ThreadEvent[]): Item[] {
         break;
       case "turn.failed":
         ended = true;
+        // A command's run that failed before recording its result.
+        if (command) {
+          command.state = "failed";
+          command = null;
+        }
         items.push({ kind: "end", seq: e.seq, outcome: "failed", reason: str(p.error) });
         break;
       case "turn.cancelled":
         ended = true;
+        if (command) {
+          command.state = "cancelled";
+          command = null;
+        }
         items.push({ kind: "end", seq: e.seq, outcome: "cancelled" });
         break;
       case "turn.stopped":

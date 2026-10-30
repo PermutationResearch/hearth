@@ -77,6 +77,8 @@ impl Threads {
             .await?
             .map(|row| (row.get(0), row.get(1)))
             .ok_or_else(|| Error::Internal(format!("turn {turn} has no message before it")))?;
+        // The ask as the run made it: with what the person ran before it.
+        let ask = self.ask_at(&*client, id, message_seq, &ask).await?;
         drop(client);
 
         // The run: its events after the turn started, up to its end.

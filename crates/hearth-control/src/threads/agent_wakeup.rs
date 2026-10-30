@@ -49,7 +49,7 @@ impl Threads {
                     AND (SELECT kind FROM thread_events WHERE thread_id = p.id AND kind = ANY($1)
                           ORDER BY seq DESC LIMIT 1) = 'turn.completed'
                   ORDER BY 1",
-                &[&TERMINAL.as_slice()],
+                &[&TURN_ENDS.as_slice()],
             )
             .await?;
         let mut woken = 0;
@@ -90,7 +90,7 @@ impl Threads {
                     AND NOT requires_workspace_migration AND NOT requires_verify_review
                     AND (SELECT kind FROM thread_events WHERE thread_id = t.id AND kind = ANY($2)
                           ORDER BY seq DESC LIMIT 1) = 'turn.completed'",
-                &[&parent, &TERMINAL.as_slice()],
+                &[&parent, &TURN_ENDS.as_slice()],
             )
             .await?
         else {

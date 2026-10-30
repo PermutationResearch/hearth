@@ -48,7 +48,7 @@ impl Threads {
                  AND NOT EXISTS(SELECT 1 FROM fleet_attempts WHERE worker_thread=t.id OR id=t.id)
                  AND (SELECT kind FROM thread_events WHERE thread_id=t.id
                       AND kind=ANY($5) ORDER BY seq DESC LIMIT 1)='turn.completed'",
-                &[&id,&user,&team,&machine,&&TERMINAL[..]]).await? else {continue};
+                &[&id,&user,&team,&machine,&&TURN_ENDS[..]]).await? else {continue};
             if self.inner.models.get(&thread.get::<_, String>(0)).is_none() {
                 continue;
             }

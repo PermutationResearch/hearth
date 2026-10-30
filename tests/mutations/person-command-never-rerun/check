@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Guard: a person's command cut short by a restart becomes uncertain and is never run again
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first),
+# with the release profile and opt-level 0 for hearth-control that the other
+# VM verification runs use, so they share one build cache on the VM's disk.
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --release --locked --offline -j 1 \
+  --config profile.release.package.hearth-control.opt-level=0 -p hearth-control --test person_commands -- --exact a_command_cut_short_by_a_restart_is_uncertain_and_never_runs_again --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

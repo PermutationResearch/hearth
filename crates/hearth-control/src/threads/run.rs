@@ -38,6 +38,12 @@ impl Threads {
     ) -> Result<Ending> {
         let thread = self.thread(id).await?;
         self.checked_binding(&thread)?;
+        // A person's command runs the same way whatever the provider.
+        if let Some(run) = self.open_run(id).await?
+            && run.kind == "user.command"
+        {
+            return self.drive_command(&thread, &run, cancelled).await;
+        }
         if matches!(thread.provider.as_str(), "codex" | "claude_agent") {
             return self.drive_native(&thread, cancelled).await;
         }
@@ -950,12 +956,15 @@ impl Threads {
                 "stopped",
             ),
         };
-        if thread.execution_block_reason().is_some() {
-            // Such a turn leaves nothing in memory; the journal says so, so
+        let run = self.open_run(id).await?;
+        // A person's command reaches the agent through the next ask, never
+        // as a turn of its own ([`person_commands`]).
+        let command = run.as_ref().is_some_and(|r| r.kind == "user.command");
+        if thread.execution_block_reason().is_some() || command {
+            // Such a run leaves nothing in memory; the journal says so, so
             // the log stays a function of the journal.
             payload["memory"] = json!(false);
         }
-        let run = self.open_run(id).await?;
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
         lock_ancestry(&tx, id).await?;
@@ -1047,6 +1056,7 @@ impl Threads {
         }
         if let Some(run) = &run
             && thread.execution_block_reason().is_none()
+            && !command
         {
             // The person said it, and what the agent did happened: the
             // memory keeps it even without an answer.
