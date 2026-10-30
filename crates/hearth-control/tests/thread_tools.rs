@@ -2499,11 +2499,26 @@ async fn a_read_cut_short_by_a_restart_stops_when_a_deny_rule_arrived_meanwhile(
         hearth_control::approval_rules::add(&c, team, &rule, None)
             .await
             .unwrap();
+        let active = hearth_control::approval_rules::active(&c, team)
+            .await
+            .unwrap();
+        assert!(
+            active.iter().any(
+                |r| r.decision == hearth_control::approval_rules::Decision::Deny
+                    && r.tool == "read_file"
+            ),
+            "the deny rule must be visible before recovery: {active:?}"
+        );
     }
     let next = take_over(&w, &id).await;
     next.idle_for_tests().await;
-    assert_eq!(held(&log), 1, "the replay was refused before it ran");
-    assert_eq!(w.call_state(&id, "r1").await, "denied");
+    let kinds = w.kinds(&id).await;
+    assert_eq!(
+        held(&log),
+        1,
+        "the replay was refused before it ran; events: {kinds:?}"
+    );
+    assert_eq!(w.call_state(&id, "r1").await, "denied", "events: {kinds:?}");
     assert!(
         payloads(&w, &id, "tool.replayed").await.is_empty(),
         "a refused replay is not a replay"
