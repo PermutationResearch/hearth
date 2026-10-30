@@ -21,6 +21,9 @@
 # this run a profile granting it user namespaces (Ubuntu 24.04 and later),
 # `off` passes --no-sandbox.
 #
+# HEARTH_E2E_RENDER_BASE (default /run) is where the renderer's root is
+# copied for the run.
+#
 # Needs what smoke-console.sh needs, and systemd. Shares ports 8080 and 5556
 # and root SSH enrollment, so never run it beside another smoke test.
 set -euo pipefail
@@ -56,7 +59,10 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 # The renderer, as committed in deploy/systemd, under its own names and
 # socket. The control plane here runs as this user, so the socket's group is
 # this user's.
-RENDER_RUN=/run/hearth-render-e2e-$$
+# The renderer's root (Chromium and its libraries, ~600 MB) lives under
+# /run by default; HEARTH_E2E_RENDER_BASE puts it on a disk instead when
+# /run is a small tmpfs (a 4 GiB VM gets a ~390 MB /run). Root-owned.
+RENDER_RUN=${HEARTH_E2E_RENDER_BASE:-/run}/hearth-render-e2e-$$
 RENDER_SOCKET_UNIT=/run/systemd/system/hearth-render-e2e-$$.socket
 RENDER_SERVICE_UNIT=/run/systemd/system/hearth-render-e2e-$$@.service
 RENDER_PROFILE=""

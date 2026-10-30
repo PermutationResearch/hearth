@@ -133,3 +133,24 @@ host means installing system packages and running a host setup there,
 which needs the owner's OK. Playwright also has no browser in the VM; the
 staged Chromium could be passed as its executable. The smoke remains
 **rewritten but never run**.
+
+**Update 2026-10-30: attempted on fcnest, blocked by systemd 255.** fcnest
+was made a host (Firecracker and jailer, tun/zfs/vhost_vsock, the fixed
+appliance from the gunzipped 24.04 kernel, `hearth.slice`, Dex, the
+Chromium root, Node 24.22.1, `/etc/hearth/host.env` plus
+`/etc/hearth/filesystem-runtime` as on the live host) and given a release
+build of `integrate/final-2026-10-30` (2c4fb8e). The run reached
+`image import`, and the filesystem helper's `systemd-run` refused its own
+unit: `Unknown assignment: PrivatePIDs=yes`. `PrivatePIDs=` needs systemd
+257; Ubuntu 24.04 ships 255. No e2e smoke can import an image there.
+
+Two script changes came out of the attempt: Playwright drives the staged
+Chromium (`HEARTH_E2E_CHROME`), and `HEARTH_E2E_RENDER_BASE` puts the
+renderer's ~600 MB root on disk when `/run` is a small tmpfs (fcnest's is
+391 MB and filled to 0 bytes). The failed import left a 192 KiB e2e pool
+and root (`hearthe2ec6d917…`) in fcnest; per `hearth-host`, `filesystem
+reconcile` runs only after a host reboot.
+
+The smoke still needs a systemd 257+ host: the live `hearth` VM (Ubuntu
+26.04, systemd 259) or a 26.04 test VM.
+
