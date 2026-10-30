@@ -1,0 +1,17 @@
+diff --git a/web/console/src/components/Pictures.tsx b/web/console/src/components/Pictures.tsx
+index 4c06a7a..06bf8d9 100644
+--- a/web/console/src/components/Pictures.tsx
++++ b/web/console/src/components/Pictures.tsx
+@@ -149,7 +149,11 @@ function Picture({ src, alt, onShown }: { src: string | null; alt: string; onSho
+   const next = src && src !== shown && src !== bad ? src : null;
+   return (
+     <>
+-      {shown ? <img src={shown} alt={alt} /> : <p className="dim small">Drawing…</p>}
++      {shown ? (
++        <span role="img" aria-label={alt} dangerouslySetInnerHTML={{ __html: decodeURIComponent(shown.slice(shown.indexOf(",") + 1)) }} />
++      ) : (
++        <p className="dim small">Drawing…</p>
++      )}
+       {next && (
+         <img
+           src={next}

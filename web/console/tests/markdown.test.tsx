@@ -161,8 +161,8 @@ describe("a picture in a card", () => {
     for (const img of container.querySelectorAll("img[hidden]")) fireEvent.load(img);
     const card = container.querySelector("figure.picture-card") as HTMLElement;
     const shown = card.querySelector(".picture-body img:not([hidden])") as HTMLImageElement | null;
-    expect(shown?.getAttribute("src")?.startsWith("data:image/svg+xml"), "drawn as a data: image").toBe(true);
     expect(card.querySelector("svg:not([aria-hidden])"), "no SVG in the page's own DOM").toBeNull();
     expect(card.querySelector("script, image, [onload]"), "none of the picture's markup is live").toBeNull();
+    expect(shown?.getAttribute("src")?.startsWith("data:image/svg+xml"), "drawn as a data: image").toBe(true);
   });
 });
