@@ -1,0 +1,4 @@
+CAUGHT    render-snapshot-never-keeps-a-script
+CAUGHT    render-snapshot-links-take-the-theme
+regression-mutation-check: all 2 defects caught
+exit 0

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/renders.rs b/crates/hearth-control/src/renders.rs
+index c64b46f..a0bffd8 100644
+--- a/crates/hearth-control/src/renders.rs
++++ b/crates/hearth-control/src/renders.rs
+@@ -36,7 +36,7 @@ pub const CSP: &str = "sandbox; default-src 'none'; frame-ancestors 'self'";
+ /// The CSP of a snapshot: no script, nothing loaded but `data:` images and
+ /// fonts, and links may open a new tab outside the sandbox.
+ pub const STATIC_CSP: &str = "sandbox allow-popups allow-popups-to-escape-sandbox; \
+-default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; \
++default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src * data:; \
+ font-src data:; frame-ancestors 'self'";
+ 
+ /// d3 v7.9.0 (ISC), unchanged from npm (assets/d3/README.md).

@@ -18,6 +18,8 @@ export default defineConfig({
     baseURL: process.env.HEARTH_URL ?? "http://127.0.0.1:8080",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    // A host with no Playwright download drives a staged Chromium instead.
+    launchOptions: process.env.HEARTH_E2E_CHROME ? { executablePath: process.env.HEARTH_E2E_CHROME } : {},
   },
   projects: [
     {

@@ -1,0 +1,6 @@
+Oct 30 03:58:34 lima-hearth systemd[1]: Started hearth-render@0-4100-5781_1580-0.service - Hearth page renderer (one page) (PID 5781/UID 0).
+Oct 30 03:58:34 lima-hearth systemd[1]: hearth-render@0-4100-5781_1580-0.service: Main process exited, code=exited, status=1/FAILURE
+Oct 30 03:58:34 lima-hearth systemd[1]: hearth-render@0-4100-5781_1580-0.service: Failed with result 'exit-code'.
+Oct 30 03:58:34 lima-hearth systemd[1]: Started hearth-render@1-8194-5792_1584-0.service - Hearth page renderer (one page) (PID 5792/UID 0).
+Oct 30 03:58:34 lima-hearth systemd[1]: hearth-render@1-8194-5792_1584-0.service: Main process exited, code=exited, status=1/FAILURE
+Oct 30 03:58:34 lima-hearth systemd[1]: hearth-render@1-8194-5792_1584-0.service: Failed with result 'exit-code'.

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Guard: a snapshot's CSP stops every load, so even a page the sanitizer let through cannot reach the network
+# Runs P3 of e2e/static-render.spec.ts ON THE MAC, in Google Chrome: it needs
+# a browser, which the Lima VM lacks. The spec reads STATIC_CSP from
+# renders.rs, so the patched source is what the browser enforces. Needs the
+# console's node_modules on the Mac (npm ci in web/console).
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+chrome="${HEARTH_E2E_CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
+out=$(cd web/console && HEARTH_E2E_CHROME="$chrome" npx playwright test e2e/static-render.spec.ts \
+  --project desktop -g "with the sandbox and the CSP, nothing runs and nothing loads" --reporter line 2>&1)
+status=$?
+out=$(printf '%s\n' "$out" | perl -pe 's/\e\[[0-9;]*m//g')
+printf '%s\n' "$out"
+grep -Eq '[1-9][0-9]* (passed|failed)' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

@@ -152,4 +152,17 @@ describe("a picture in a card", () => {
     expect(screen.getByRole("button", { name: "Picture" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Copy the SVG source" })).toBeTruthy();
   });
+
+  it("is only ever an image, so its script cannot run and its links cannot load", () => {
+    const hostile =
+      '<svg viewBox="0 0 10 10" onload="alert(1)"><script>fetch("https://x.test/s")</script>' +
+      '<image href="https://x.test/p.png" width="4" height="4"/><rect width="4" height="4"/></svg>';
+    const { container } = render(<AgentText text={`${fence}svg\n${hostile}\n${fence}`} />);
+    for (const img of container.querySelectorAll("img[hidden]")) fireEvent.load(img);
+    const card = container.querySelector("figure.picture-card") as HTMLElement;
+    const shown = card.querySelector(".picture-body img:not([hidden])") as HTMLImageElement | null;
+    expect(card.querySelector("svg:not([aria-hidden])"), "no SVG in the page's own DOM").toBeNull();
+    expect(card.querySelector("script, image, [onload]"), "none of the picture's markup is live").toBeNull();
+    expect(shown?.getAttribute("src")?.startsWith("data:image/svg+xml"), "drawn as a data: image").toBe(true);
+  });
 });

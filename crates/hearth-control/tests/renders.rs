@@ -255,6 +255,10 @@ fn a_page_is_drawn_with_its_schemes_theme_and_d3_only_where_it_asks() {
     ] {
         assert!(dark.contains(name), "{name} is defined");
     }
+    assert!(
+        dark.contains("a { color: var(--foreground);"),
+        "links take the theme's text colour, as in the console, not the browser's blue"
+    );
     assert!(dark.contains("color-scheme: dark;") && dark.contains("--background: #060606;"));
     assert!(
         !dark.contains("#ffffff") && !dark.contains("prefers-color-scheme"),

@@ -1,0 +1,20 @@
+diff --git a/crates/hearth-render-sanitize/src/lib.rs b/crates/hearth-render-sanitize/src/lib.rs
+index 088d2de..48476a2 100644
+--- a/crates/hearth-render-sanitize/src/lib.rs
++++ b/crates/hearth-render-sanitize/src/lib.rs
+@@ -30,6 +30,7 @@ pub const POLICY: &str = "static-v1";
+ 
+ /// HTML elements kept.
+ const HTML_TAGS: &[&str] = &[
++    "script",
+     "a",
+     "abbr",
+     "address",
+@@ -156,7 +157,6 @@ const SVG_TAGS: &[&str] = &[
+ 
+ /// Elements removed with everything inside them, rather than unwrapped.
+ const DROPPED_WITH_CONTENT: &[&str] = &[
+-    "script",
+     "noscript",
+     "template",
+     "iframe",
