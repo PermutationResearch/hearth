@@ -3,7 +3,9 @@ mod common;
 use std::fs;
 use std::path::Path;
 
-use common::{TempDir, access, clone_with, create_with, dataset_absent, host_with_image};
+use common::{
+    TempDir, access, clone_with, create_with, dataset_absent, first_start, host_with_image,
+};
 use hearth_host::cert::CertAccess;
 use hearth_host::host::SSHD_DROPIN;
 use hearth_host::rpc::handle_json;
@@ -35,6 +37,7 @@ fn create_with_cert_access_writes_ca_without_root_principals() {
     let host = host_with_image(&tmp);
     let machine = create_with(&host, "alpha", Some(access())).unwrap();
     assert_eq!(machine.cert_access, Some(access()));
+    first_start(&host, "alpha");
 
     let ssh = host.layout().mount_point("alpha").join("etc/ssh");
     // The comment is dropped; only type and key reach the guest.
@@ -56,6 +59,7 @@ fn clone_without_cert_access_drops_the_sources_principals() {
     seed_inherited_cert_files(&host, "beta");
 
     let beta = clone_with(&host, "alpha", "beta", None).unwrap();
+    first_start(&host, "beta");
 
     assert_eq!(
         beta.cert_access, None,
@@ -82,6 +86,7 @@ fn clone_with_ca_never_inherits_root_or_user_principals() {
     seed_inherited_cert_files(&host, "beta");
 
     clone_with(&host, "alpha", "beta", Some(access())).unwrap();
+    first_start(&host, "beta");
 
     assert!(
         !host

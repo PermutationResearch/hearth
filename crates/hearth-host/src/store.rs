@@ -83,6 +83,12 @@ impl Layout {
         self.machine_dir(name).join("accounts-incomplete")
     }
 
+    /// The identity a machine's disk still needs (private host key included):
+    /// written at create or clone, applied with the first start's accounts.
+    pub fn identity_pending(&self, name: &str) -> PathBuf {
+        self.machine_dir(name).join("identity-pending")
+    }
+
     pub fn vm_config(&self, name: &str) -> PathBuf {
         self.machine_dir(name).join("vm.json")
     }

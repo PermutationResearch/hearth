@@ -109,6 +109,13 @@ pub fn clone(host: &Host<FakeSys>, src: &str, dst: &str) -> hearth_host::Result<
     clone_with(host, src, dst, None)
 }
 
+/// Start `name` for the first time: a new or cloned disk gets its identity
+/// written then, before the VM boots, not at create or clone.
+pub fn first_start(host: &Host<FakeSys>, name: &str) {
+    host.start(name)
+        .unwrap_or_else(|e| panic!("first start {name}: {e}"));
+}
+
 pub fn access() -> CertAccess {
     CertAccess {
         user_ca:

@@ -127,6 +127,12 @@ impl<S: Sys> Host<S> {
         if let Some(found) = self.find_checkpoint(name, id)? {
             return Ok(found);
         }
+        // A disk without its identity is not a state to keep either.
+        if !machine.is_running() {
+            self.write_pending_identity(&machine)?;
+        } else if self.pending_identity(&machine)?.is_some() {
+            bail!("machine {name} is running without its identity written; stop it first");
+        }
         let consistency = if !machine.is_running() && self.require_idle_disk(&machine).is_ok() {
             Consistency::Stopped
         } else {

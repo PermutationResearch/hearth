@@ -1,0 +1,11 @@
+--- a/scripts/hearth-filesystem-helper.py
++++ b/scripts/hearth-filesystem-helper.py
+@@ -149,7 +149,7 @@
+             # it consumes a file because guestfs.command has no request stdin.
+             response = guest.command([work + "/worker", work + "/request.json"])
+             result = checked_reply(response, request["token"])
+-            expected = "accounts" if action in ("accounts", "personalize_accounts") else "done"
++            expected = "accounts" if action == "accounts" else "done"
+             if result["status"] != expected:
+                 raise ValueError("unexpected worker result")
+             guest.rm(work + "/worker")

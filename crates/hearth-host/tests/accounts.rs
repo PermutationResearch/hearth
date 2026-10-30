@@ -8,7 +8,7 @@ use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 
-use common::{TempDir, access, create_with, host_with_image};
+use common::{TempDir, access, create_with, first_start, host_with_image};
 use hearth_host::host::accounts::{self, Account, GuestOs};
 use hearth_host::rpc;
 
@@ -356,12 +356,62 @@ fn a_nixos_disk_that_never_booted_gets_its_account_files() {
     assert!(err.contains("no /etc/passwd"), "{err}");
 }
 
+/// The appliance sessions in `calls` (each boots a whole helper VM).
+fn sessions(calls: &[String]) -> Vec<&str> {
+    calls
+        .iter()
+        .filter(|c| c.starts_with("guestfs ") && !c.starts_with("guestfs complete "))
+        .map(String::as_str)
+        .collect()
+}
+
+#[test]
+fn a_first_start_writes_identity_and_accounts_in_one_appliance_session() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    host.sys().clear_calls();
+    create_with(&host, "alpha", Some(access())).unwrap();
+    assert!(
+        sessions(&host.sys().calls()).is_empty(),
+        "create boots no appliance: {:?}",
+        host.sys().calls()
+    );
+    let mnt = seed_disk(&host, "alpha");
+    host.start_with("alpha", Some(&[person("alice", 2000)]))
+        .unwrap();
+    assert_eq!(
+        sessions(&host.sys().calls()),
+        ["guestfs personalize_accounts /dev/zvol/tank/machines/alpha"],
+        "one appliance session from create to first boot"
+    );
+    assert_eq!(
+        fs::read_to_string(mnt.join("etc/machine-id"))
+            .unwrap()
+            .len(),
+        33
+    );
+    assert!(mnt.join("etc/ssh/ssh_host_ed25519_key").exists());
+    assert!(!host.layout().identity_pending("alpha").exists());
+
+    host.stop("alpha").unwrap();
+    host.sys().clear_calls();
+    host.start_with("alpha", Some(&[person("alice", 2000)]))
+        .unwrap();
+    assert_eq!(
+        sessions(&host.sys().calls()),
+        ["guestfs accounts /dev/zvol/tank/machines/alpha"],
+        "a later start writes only the accounts"
+    );
+}
+
 #[test]
 fn a_start_writes_accounts_before_the_vm_boots() {
     let tmp = TempDir::new();
     let host = host_with_image(&tmp);
     create_with(&host, "alpha", Some(access())).unwrap();
     let mnt = seed_disk(&host, "alpha");
+    first_start(&host, "alpha");
+    host.stop("alpha").unwrap();
     host.sys().clear_calls();
     let (_, applied) = host
         .start_with("alpha", Some(&[person("alice", 2000)]))
@@ -487,6 +537,7 @@ fn certificate_access_without_root_principals_trusts_the_ca_only() {
     let host = host_with_image(&tmp);
     let ca_only = access();
     create_with(&host, "alpha", Some(ca_only)).unwrap();
+    first_start(&host, "alpha");
     let mnt = host.layout().mount_point("alpha");
     assert!(mnt.join("etc/ssh/hearth_user_ca.pub").exists());
     assert!(mnt.join("etc/ssh/sshd_config.d/hearth.conf").exists());

@@ -60,6 +60,7 @@ def read_request(path=REQUEST):
             "action", "machine", "os", "operator", "machine_id", "private_key", "public_key"
         },
         "accounts": {"action", "machine", "os", "operator", "accounts"},
+        "personalize_accounts": {"action", "identity", "accounts"},
     }
     action = operation.get("action")
     if not isinstance(action, str) or action not in keys or set(operation) != keys[action]:
@@ -148,7 +149,7 @@ def apply(request, factory, hypervisor, request_path=REQUEST):
             # it consumes a file because guestfs.command has no request stdin.
             response = guest.command([work + "/worker", work + "/request.json"])
             result = checked_reply(response, request["token"])
-            expected = "accounts" if action == "accounts" else "done"
+            expected = "accounts" if action in ("accounts", "personalize_accounts") else "done"
             if result["status"] != expected:
                 raise ValueError("unexpected worker result")
             guest.rm(work + "/worker")

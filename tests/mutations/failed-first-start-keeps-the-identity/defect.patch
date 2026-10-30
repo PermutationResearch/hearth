@@ -1,0 +1,12 @@
+--- a/crates/hearth-host/src/host.rs
++++ b/crates/hearth-host/src/host.rs
+@@ -256,6 +256,9 @@
+                 self.require_idle_disk(&machine)?;
+                 let identity = self.pending_identity(&machine)?;
+                 let writes_identity = identity.is_some();
++                if writes_identity {
++                    self.identity_written(name)?;
++                }
+                 let marker = self.layout.accounts_incomplete(name);
+                 replace_file(&marker, "account reconciliation incomplete\n", 0o600)?;
+                 // A first start writes the identity in the same appliance

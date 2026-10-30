@@ -1,14 +1,12 @@
-diff --git a/crates/hearth-host/src/host/checkpoint.rs b/crates/hearth-host/src/host/checkpoint.rs
-index c59ab61..2f54a80 100644
 --- a/crates/hearth-host/src/host/checkpoint.rs
 +++ b/crates/hearth-host/src/host/checkpoint.rs
-@@ -124,9 +124,6 @@ impl<S: Sys> Host<S> {
+@@ -124,9 +124,6 @@
          self.require_complete_accounts(name)?;
          self.require_complete_growth(name)?;
          let snapshot = format!("{}@checkpoint-{id}", self.machine_dataset(name));
 -        if let Some(found) = self.find_checkpoint(name, id)? {
 -            return Ok(found);
 -        }
-         let consistency = if !machine.is_running() && self.require_idle_disk(&machine).is_ok() {
-             Consistency::Stopped
-         } else {
+         // A disk without its identity is not a state to keep either.
+         if !machine.is_running() {
+             self.write_pending_identity(&machine)?;

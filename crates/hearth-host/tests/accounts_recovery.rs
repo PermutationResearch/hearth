@@ -481,6 +481,47 @@ fn marker_creation_failure_prevents_account_mutation() {
     assert_blocked(&host);
 }
 
+#[test]
+fn a_failed_first_start_keeps_the_identity_until_a_later_start_writes_it() {
+    let tmp = TempDir::new();
+    let host = setup(&tmp);
+    assert!(host.layout().identity_pending("alpha").exists());
+    host.sys()
+        .other
+        .fail_next("guestfs complete ", "scripted completion failure", 1);
+    let error = host
+        .start_with("alpha", Some(&[alice()]))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("scripted completion failure"), "{error}");
+    assert!(
+        host.layout().identity_pending("alpha").exists(),
+        "an unconfirmed session must not forget the identity"
+    );
+    assert_blocked(&host);
+
+    reboot_for_repair(&host);
+    host.sys().other.clear_calls();
+    host.start_with("alpha", Some(&[alice()]))
+        .expect("the retry writes identity and accounts");
+    assert!(
+        host.sys()
+            .other
+            .calls()
+            .iter()
+            .any(|c| c == "guestfs personalize_accounts /dev/zvol/tank/machines/alpha"),
+        "{:?}",
+        host.sys().other.calls()
+    );
+    assert!(!host.layout().identity_pending("alpha").exists());
+    assert_eq!(
+        fs::read_to_string(host.layout().mount_point("alpha").join("etc/machine-id"))
+            .unwrap()
+            .len(),
+        33
+    );
+}
+
 fn reboot_for_repair(host: &Host<RecoverySys>) {
     assert!(host.layout().filesystem_incomplete().exists());
     let workspace = host.sys().workspaces.borrow().last().unwrap().clone();
