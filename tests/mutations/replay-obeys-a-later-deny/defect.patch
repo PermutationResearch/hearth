@@ -1,0 +1,8 @@
+diff --git a/crates/hearth-control/src/threads/calls.rs b/crates/hearth-control/src/threads/calls.rs
+--- a/crates/hearth-control/src/threads/calls.rs
++++ b/crates/hearth-control/src/threads/calls.rs
+@@ -511,3 +511,3 @@
+-            if let Some(rule) = crate::approval_rules::first(
++            if false && let Some(rule) = crate::approval_rules::first(
+                 &rules,
+                 crate::approval_rules::Decision::Deny,

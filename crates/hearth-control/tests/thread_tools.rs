@@ -2462,3 +2462,50 @@ async fn a_normal_command_exit_does_not_release_detached_descendant_protection()
         "only qualified stop can retire the unresolved hold"
     );
 }
+
+#[tokio::test]
+async fn a_read_cut_short_by_a_restart_stops_when_a_deny_rule_arrived_meanwhile() {
+    let w = world(
+        vec![
+            Reply::tool("r1", "read_file", json!({"path": "held.txt"})),
+            Reply::text("understood"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    std::fs::write(w.sshd.work().join("held.txt"), "deny me\n").unwrap();
+    let (hold, log) = hold_commands_naming(&w, "held.txt");
+    let id = w.start("read it", json!({})).await;
+    until_held(&log, 1).await;
+    w.h.app.threads.crash_for_tests().await;
+    std::fs::remove_file(&hold).unwrap();
+    // The rule lands while the control plane is down: the next call, replay
+    // included, must read the rules again.
+    {
+        let c = w.h.db.pool.get().await.unwrap();
+        let thread = uuid::Uuid::parse_str(&id).unwrap();
+        let team: uuid::Uuid = c
+            .query_one("SELECT team_id FROM threads WHERE id=$1", &[&thread])
+            .await
+            .unwrap()
+            .get(0);
+        let rule = hearth_control::approval_rules::Rule {
+            id: 0,
+            decision: hearth_control::approval_rules::Decision::Deny,
+            tool: "read_file".into(),
+            command: None,
+            reason: "the read must stop".into(),
+        };
+        hearth_control::approval_rules::add(&c, team, &rule, None)
+            .await
+            .unwrap();
+    }
+    let next = take_over(&w, &id).await;
+    next.idle_for_tests().await;
+    assert_eq!(held(&log), 1, "the replay was refused before it ran");
+    assert_eq!(w.call_state(&id, "r1").await, "denied");
+    assert!(
+        payloads(&w, &id, "tool.replayed").await.is_empty(),
+        "a refused replay is not a replay"
+    );
+}

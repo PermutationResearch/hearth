@@ -528,6 +528,25 @@ impl Threads {
             if let Some(ending) = starter_access(&tx, thread).await? {
                 return Ok(Some(ending));
             }
+            // A replay is a call: the team's rules are read again, so a deny
+            // added while this control plane was down stops it before it runs.
+            // An `ask` rule on a read-only replay is deliberately unchanged
+            // (docs/plans/approval-rules.md records that scope).
+            let rules = crate::approval_rules::active(&tx, thread.team_id).await?;
+            if let Some(rule) = crate::approval_rules::first(
+                &rules,
+                crate::approval_rules::Decision::Deny,
+                tool,
+                arguments,
+            ) {
+                let events = refuse_by_rule(&tx, thread, call_id, tool, rule).await?;
+                tx.commit().await?;
+                for event in events {
+                    self.publish(thread.id, Live::Event(event));
+                }
+                tracing::Span::current().record("hearth.tool.outcome", "denied");
+                return Ok(None);
+            }
             tx.execute(
                 "UPDATE thread_tool_calls SET started_at = clock_timestamp()
                   WHERE thread_id = $1 AND call_id = $2",
