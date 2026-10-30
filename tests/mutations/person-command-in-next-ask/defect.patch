@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/mod.rs b/crates/hearth-control/src/threads/mod.rs
+index 04dc4bf..e9ec3c0 100644
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -2439,7 +2439,7 @@ impl Threads {
+         let text = if kind == "user.command" {
+             String::new()
+         } else {
+-            self.ask_at(&*client, id, message_seq, &text).await?
++            text
+         };
+         let started_seq: Option<i64> = client
+             .query_opt(

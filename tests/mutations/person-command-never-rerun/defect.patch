@@ -1,0 +1,16 @@
+diff --git a/crates/hearth-control/src/threads/person_commands.rs b/crates/hearth-control/src/threads/person_commands.rs
+index f0bf6db..557deab 100644
+--- a/crates/hearth-control/src/threads/person_commands.rs
++++ b/crates/hearth-control/src/threads/person_commands.rs
+@@ -241,11 +241,6 @@ impl Threads {
+             (row.get(0), row.get(1))
+         };
+         let since = self.events(id, run.message_seq).await?;
+-        if since.iter().any(|e| e.kind == "command.started") {
+-            return self
+-                .end_command(id, "uncertain", UNCERTAIN_COMMAND, None)
+-                .await;
+-        }
+         // Only the runner the request started may send it. Any other took
+         // the run over before `command.started`: it never reached the machine.
+         if payload["runner"].as_str() != Some(runner(&self.run_owner()).as_str()) {
