@@ -232,8 +232,10 @@ All of these are new except where marked. Unit and property tests go in the
 7. **Anchored edit over SSH.** `read_file`, then an anchored edit. Check that
    the file has the expected bytes and the `FileChange` has before and after
    hashes, as `writes_and_edits_record_the_file_before_and_after` does today.
-8. **Arguments.** Both `old` and `anchors`, neither, a malformed anchor or a
+8. **Arguments.** Both `old` and `anchors`, a malformed anchor or a
    non-contiguous list are each an argument error, and the file isn't read.
+   Neither, or an empty `anchors`, writes nothing and returns a fresh bounded
+   read (owner decision 2026-10-29).
 9. **Whole-line cap.** Read a file over `RESULT_CHARS`. Every line in the
    output parses as an anchor and matches the file, the gap marker names the
    right line range, and `start_line`/`end_line` reach the cut lines
