@@ -74,6 +74,8 @@ html { background: var(--background); color: var(--foreground); font-family: var
 html::-webkit-scrollbar { display: none; }
 body { margin: 0; }
 code, kbd, pre, samp { font-family: var(--font-mono); }
+a { color: var(--foreground); text-decoration: underline; text-decoration-color: var(--input); text-underline-offset: 2px; }
+a:hover { text-decoration-color: var(--muted-foreground); }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 </style>
 "#
