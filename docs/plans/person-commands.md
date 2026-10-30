@@ -1,7 +1,7 @@
 # Commands a person runs from a thread
 
-Status: built on `feat/person-commands` (from `slice-2/control-plane`
-`1fc621c`); not merged, not deployed. Drafted 2026-10-29. The owner chose
+Status: built and tested on `feat/person-commands` (from
+`slice-2/control-plane` `1fc621c`); not merged, not deployed. Drafted 2026-10-29. The owner chose
 the person-run path (PC-D1 to PC-D3) on 2026-10-29; PC-D4 to PC-D8 are this
 plan's defaults, which the owner may change.
 
@@ -129,3 +129,28 @@ sshd:
 Unit tests in `threads/person_commands.rs` cover the ask's wording and
 `console/tests/threads.test.ts` the timeline. Red proofs are under
 `tests/mutations/person-command-*` and `console-person-command-timeline`.
+
+## As verified, 2026-10-29
+
+At `c210057`, in fcnest (release, `hearth-control` at opt-level 0, `-j 1`,
+the VM's Postgres), through a private copy of `scripts/lima-dev.sh` whose
+guest tree was `~/hearth-pc`:
+
+- `hearth-control --lib`: 86 passed, including the five
+  `threads::person_commands` unit tests.
+- `tests/person_commands.rs`: 6 passed. The first run caught a bug:
+  a Stop was recorded `uncertain`, because a killed `bash` call always
+  reports `reconciliation_required`. Fixed in `c210057`.
+- Existing suites the run-input change touches, unchanged and green:
+  `threads` 21, `thread_tools` 39, `optchat_journal` 17 (2 ignored),
+  `subagents` 7, `subagent_wakes` 4, `fleet_wakeup` 8, `eval_cases` 5,
+  `ahp` 7, `multi_instance` 5.
+- Red proofs, each applied, run on its own test and reverted: all six Rust
+  ones caught, each failing on the assertion it guards (not on a compile
+  error, one test ran each). `console-person-command-timeline` caught on
+  macOS with Vitest.
+- Console on macOS: `tsc --noEmit` for both projects clean;
+  `tests/threads.test.ts` 19 passed.
+
+Not run: the full control suite, clippy, a console visual check, and a live
+run on a real machine.
