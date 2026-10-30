@@ -1,0 +1,38 @@
+node: v24.22.1
+debs/chromium-headless-shell.deb: OK
+chromium-headless-shell 156.0.8078.73-1~deb13u1 (60751216 bytes)
+debs/chromium-common.deb: OK
+chromium-common 156.0.8078.73-1~deb13u1 (36729468 bytes)
+debs/libjpeg62-turbo.deb: OK
+libjpeg62-turbo 1:2.1.5-4 (172784 bytes)
+missing before Ubuntu libs: libXNVCtrl.so.0
+libXcomposite.so.1
+libXdamage.so.1
+libXfixes.so.3
+libXrandr.so.2
+libasound.so.2
+libatk-1.0.so.0
+libatspi.so.0
+libdav1d.so.7
+libdouble-conversion.so.3
+libgbm.so.1
+libharfbuzz-subset.so.0
+libharfbuzz.so.0
+liblcms2.so.2
+libminizip.so.1
+libogg.so.0
+libopenjp2.so.7
+libopus.so.0
+libpulse.so.0
+ubuntu packages: at-spi2-common fonts-croscore fonts-freefont-otf fonts-freefont-ttf fonts-liberation fonts-noto-core fonts-noto-mono fonts-texgyre fonts-urw-base35 libasound2-data libasound2t64 libasyncns0 libatk1.0-0t64 libatspi2.0-0t64 libdav1d7 libdouble-conversion3 libflac12t64 libfontenc1 libgbm1 libgl1 libgl1-mesa-dri libglvnd0 libglx-mesa0 libglx0 libgraphite2-3 libharfbuzz-subset0 libharfbuzz0b libice6 liblcms2-2 libllvm20 libminizip1t64 libmp3lame0 libmpg123-0t64 libogg0 libopenjp2-7 libopus0 libpulse0 libsm6 libsndfile1 libvorbis0a libvorbisenc2 libvulkan1 libx11-xcb1 libxaw7 libxcb-dri3-0 libxcb-glx0 libxcb-present0 libxcb-randr0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcomposite1 libxdamage1 libxfixes3 libxft2 libxi6 libxinerama1 libxkbfile1 libxmu6 libxnvctrl0 libxrandr2 libxrender1 libxshmfence1 libxt6t64 libxtst6 libxv1 libxxf86dga1 libxxf86vm1 lsb-base mesa-libgallium x11-common x11-utils xdg-utils xfonts-encodings xfonts-utils
+debs/libflac14.deb: OK
+libflac14 1.5.0+ds-2 (179768 bytes)
+debs/libopenh264-8.deb: OK
+libopenh264-8 2.6.0+dfsg-2 (335852 bytes)
+debs/libharfbuzz0b.deb: OK
+libharfbuzz0b 10.2.0-1+deb13u1 (441932 bytes)
+debs/libharfbuzz-subset0.deb: OK
+libharfbuzz-subset0 10.2.0-1+deb13u1 (508584 bytes)
+missing libs: 0
+chromium: Chromium 156.0.8078.73
+601M	root

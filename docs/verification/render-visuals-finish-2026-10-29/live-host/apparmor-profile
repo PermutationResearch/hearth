@@ -1,0 +1,5 @@
+abi <abi/4.0>,
+include <tunables/global>
+profile hearth-render-chromium /opt/hearth-render/chromium/usr/lib/chromium/chromium-headless-shell flags=(unconfined) {
+  userns,
+}

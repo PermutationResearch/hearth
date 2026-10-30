@@ -52,10 +52,15 @@ itself is PostgreSQL's `archive_command`.
 
   Without it Chromium refuses to start ("No usable sandbox!"). The fallback
   is `Environment=HEARTH_RENDER_NO_SANDBOX=1`, which leaves the unit as the
-  only boundary around the page's process. Verified with the staged
-  Debian binary in `fcnest`
-  (`docs/verification/render-snapshot-linux-2026-10-28/`); the path above
-  is Debian's package layout and was not itself tested.
+  only boundary around the page's process. Verified installed this way on
+  an Ubuntu 26.04 host, with Debian's Chromium unpacked at
+  `/opt/hearth-render/chromium` and named by a drop-in
+  (`HEARTH_RENDER_CHROMIUM`, `LD_LIBRARY_PATH`, `FONTCONFIG_FILE`) and the
+  profile written for that path: refused without the profile, sandboxed
+  and with no network with it (`tests/render-egress/host-path.sh`,
+  `docs/verification/render-visuals-finish-2026-10-29/`). The
+  `/usr/lib/chromium` path above is Debian's package layout and was not
+  itself tested; write the profile for the binary your host runs.
 
 ```bash
 sudo useradd --system --home /var/lib/hearth-control --shell /usr/sbin/nologin hearth

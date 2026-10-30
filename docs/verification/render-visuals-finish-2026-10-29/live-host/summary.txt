@@ -1,0 +1,53 @@
+== no-profile
+drawn (scheme page, light+dark) | error: 0 | Chromium failed (exit status: 127): /opt/hearth-render/chromium/usr/lib/chromium/chromium-headless-shell: error while loading shared libraries: libfontconfig.so.1: cannot open shared object file: No such file or directory
+listener hits: 0
+packets on port 47811: 0
+DNS packets naming the probe: 0
+'No usable sandbox' in the journal: 0
+client status: 0
+loaded: hearth-render-chromium
+== profile
+drawn (scheme page, light+dark) | error: 0 | Chromium failed (exit status: 127): /opt/hearth-render/chromium/usr/lib/chromium/chromium-headless-shell: error while loading shared libraries: libfontconfig.so.1: cannot open shared object file: No such file or directory
+listener hits: 0
+packets on port 47811: 0
+DNS packets naming the probe: 0
+'No usable sandbox' in the journal: 0
+client status: 0
+== profile-net
+drawn (scheme page, light+dark) | error: 0 | Chromium failed (exit status: 127): /opt/hearth-render/chromium/usr/lib/chromium/chromium-headless-shell: error while loading shared libraries: libfontconfig.so.1: cannot open shared object file: No such file or directory
+listener hits: 0
+packets on port 47811: 0
+DNS packets naming the probe: 0
+'No usable sandbox' in the journal: 0
+client status: 0
+--- after cleanup
+hearth-render profiles loaded: 0
+== no-profile
+drawn (scheme page, light+dark) | error: 0 | Chromium failed (exit status: 1): [1030/035834.690087:ERROR:content/browser/zygote_host/zygote_host_impl_linux.cc:130] No usable sandbox! If this is a Debian system, please install the chromium-sandbox package to solve this problem. If you are running on Ubuntu 23.10+ or another Linux distro that has disabled unprivileged user namespaces with AppArmor, see https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md. If you want to live dangerously and need an immediate workaround, you can try using --no-sandbox.
+listener hits: 0
+packets on port 47811: 0
+DNS packets naming the probe: 0
+'No usable sandbox' in the journal: 0
+client status: 0
+loaded: hearth-render-chromium
+== profile
+drawn (scheme page, light+dark) | error: 2 | 
+listener hits: 0
+packets on port 47811: 0
+DNS packets naming the probe: 0
+'No usable sandbox' in the journal: 0
+client status: 0
+== profile-net
+drawn (scheme page, light+dark) | error: 2 | 
+listener hits: 10
+packets on port 47811: 73
+DNS packets naming the probe: 18
+'No usable sandbox' in the journal: 0
+client status: 0
+--- after cleanup
+hearth-render profiles loaded: 0
+group hearth: absent
+ls: cannot access '/opt/hearth-render': No such file or directory
+ls: cannot access '/etc/apparmor.d/hearth-render-chromium': No such file or directory
+ls: cannot access '/etc/systemd/system/hearth-render*': No such file or directory
+ls: cannot access '/usr/local/bin/hearth-render-page': No such file or directory

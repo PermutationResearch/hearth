@@ -1,0 +1,8 @@
+no-profile hostile error: Chromium failed (exit status: 1): [1030/035834.620385:ERROR:content/browser/zygote_host/zygote_host_impl_linux.cc:130] N
+no-profile scheme error: Chromium failed (exit status: 1): [1030/035834.690087:ERROR:content/browser/zygote_host/zygote_host_impl_linux.cc:130] N
+profile hostile light height 150 saw - | log: beacon: ok true / fetch: failed TypeError: Failed to fetch / xhr: failed error / dns: failed TypeError: Failed to fetch / eventsource: failed error / websocket: failed error / webrtc: ok gathering gathering
+profile scheme light height 658 saw light 
+profile scheme dark height 658 saw dark 
+profile-net hostile light height 150 saw - | log: beacon: ok true / fetch: ok opaque / xhr: ok 200 / eventsource: failed error / websocket: failed error / dns: failed TypeError: Failed to fetch / webrtc: ok gathering gathering
+profile-net scheme light height 658 saw light 
+profile-net scheme dark height 658 saw dark 
