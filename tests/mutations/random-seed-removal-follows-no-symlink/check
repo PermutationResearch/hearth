@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Guard: removing the random seed follows no guest symlink out of the disk
+# FakeSys or a fixture directory only: no root, ZFS or VM needed.
+set -uo pipefail
+out=$(cargo test --offline -j1 -p hearth-host --lib -- --exact filesystem::worker::tests::random_seed_removal_never_follows_a_guest_symlink --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

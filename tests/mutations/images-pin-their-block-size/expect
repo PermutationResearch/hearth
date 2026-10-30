@@ -1,0 +1,1 @@
+zfs create -s -V 2G -o hearth:import=.* tank/images/ubuntu

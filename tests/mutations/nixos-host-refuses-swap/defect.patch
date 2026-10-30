@@ -1,0 +1,13 @@
+diff --git a/deploy/nixos/host.nix b/deploy/nixos/host.nix
+index 0a236f2..0c4a748 100644
+--- a/deploy/nixos/host.nix
++++ b/deploy/nixos/host.nix
+@@ -242,7 +242,7 @@ in
+       {
+         # Firecracker's production host setup: swapped-out guest memory stays
+         # on disk after the guest is gone.
+-        assertion = config.swapDevices == [ ] && !config.zramSwap.enable;
++        assertion = !config.zramSwap.enable;
+         message = "services.hearth.host: a Hearth host has no swap (swapDevices and zramSwap); guest memory must never be written to disk.";
+       }
+       {

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/host.rs b/crates/hearth-host/src/host.rs
+index d5b0674..f08ff64 100644
+--- a/crates/hearth-host/src/host.rs
++++ b/crates/hearth-host/src/host.rs
+@@ -714,8 +714,6 @@ impl<S: Sys> Host<S> {
+             size,
+             "-o",
+             property,
+-            "-o",
+-            VOLBLOCKSIZE,
+         ];
+         args.extend(VOLUME_OPTIONS);
+         args.push(dataset);

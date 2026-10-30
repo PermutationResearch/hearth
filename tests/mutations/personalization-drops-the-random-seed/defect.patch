@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-host/src/filesystem/worker.rs b/crates/hearth-host/src/filesystem/worker.rs
+index a8345b3..1020f1f 100644
+--- a/crates/hearth-host/src/filesystem/worker.rs
++++ b/crates/hearth-host/src/filesystem/worker.rs
+@@ -125,7 +125,6 @@ fn write_identity(
+         0o644,
+     )?;
+     replace_file(&etc.join("machine-id"), &format!("{machine_id}\n"), 0o444)?;
+-    remove_random_seed(root)?;
+     let ssh = real_dir(root, "etc/ssh")?;
+     remove_host_keys(&ssh)?;
+     replace_file(&ssh.join("ssh_host_ed25519_key"), private_key, 0o600)?;

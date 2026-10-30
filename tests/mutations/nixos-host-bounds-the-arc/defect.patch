@@ -1,0 +1,12 @@
+diff --git a/deploy/nixos/host.nix b/deploy/nixos/host.nix
+index 0a236f2..7dd025f 100644
+--- a/deploy/nixos/host.nix
++++ b/deploy/nixos/host.nix
+@@ -250,7 +250,6 @@ in
+         message = "services.hearth.host: set arcMaxMiB (at least 128) to bound the ZFS ARC below the memory guests need.";
+       }
+     ];
+-    boot.kernelParams = lib.optional (cfg.arcMaxMiB != null) "zfs.zfs_arc_max=${toString (cfg.arcMaxMiB * 1024 * 1024)}";
+ 
+     boot.supportedFilesystems = [ "zfs" ];
+     boot.kernelModules = [

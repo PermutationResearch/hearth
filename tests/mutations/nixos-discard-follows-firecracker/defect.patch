@@ -1,0 +1,13 @@
+diff --git a/deploy/nixos/host.nix b/deploy/nixos/host.nix
+index 0a236f2..7d44677 100644
+--- a/deploy/nixos/host.nix
++++ b/deploy/nixos/host.nix
+@@ -65,7 +65,7 @@ let
+     HEARTH_JAIL_PIDS_MAX = toString cfg.jail.pidsMax;
+     # Firecracker takes a drive's `discard` from v1.17.0 and refuses a config
+     # file naming it before. nixpkgs 26.05's is 1.15.1.
+-    HEARTH_BLOCK_DISCARD = if lib.versionAtLeast (lib.getVersion cfg.firecracker) "1.17.0" then "1" else "0";
++    HEARTH_BLOCK_DISCARD = "1";
+     HEARTH_FILESYSTEM_SYSTEMD_RUN = "${config.systemd.package}/bin/systemd-run";
+     HEARTH_FILESYSTEM_SYSTEMCTL = "${config.systemd.package}/bin/systemctl";
+     HEARTH_FILESYSTEM_PYTHON = "${pkgs.python3}/bin/python3";

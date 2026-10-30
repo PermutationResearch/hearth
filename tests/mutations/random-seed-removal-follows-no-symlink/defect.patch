@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/filesystem/worker.rs b/crates/hearth-host/src/filesystem/worker.rs
+index a8345b3..90e45f1 100644
+--- a/crates/hearth-host/src/filesystem/worker.rs
++++ b/crates/hearth-host/src/filesystem/worker.rs
+@@ -151,7 +151,7 @@ fn remove_random_seed(root: &Path) -> Result<()> {
+     let mut path = root.to_path_buf();
+     for component in parents {
+         path.push(component);
+-        match fs::symlink_metadata(&path) {
++        match fs::metadata(&path) {
+             Ok(meta) if meta.is_dir() => {}
+             Ok(_) => return Ok(()),
+             Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(()),

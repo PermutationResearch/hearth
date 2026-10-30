@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-host/src/host.rs b/crates/hearth-host/src/host.rs
+index d5b0674..5bffd07 100644
+--- a/crates/hearth-host/src/host.rs
++++ b/crates/hearth-host/src/host.rs
+@@ -698,7 +698,6 @@ impl<S: Sys> Host<S> {
+     /// parent dataset, not from its origin.
+     fn clone_volume(&self, snapshot: &str, dataset: &str) -> Result<()> {
+         let mut args = vec!["clone"];
+-        args.extend(VOLUME_OPTIONS);
+         args.extend([snapshot, dataset]);
+         self.sh("zfs", &args)?;
+         Ok(())

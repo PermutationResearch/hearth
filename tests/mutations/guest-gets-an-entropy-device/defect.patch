@@ -1,0 +1,11 @@
+diff --git a/crates/hearth-host/src/firecracker.rs b/crates/hearth-host/src/firecracker.rs
+index 2001842..689c86c 100644
+--- a/crates/hearth-host/src/firecracker.rs
++++ b/crates/hearth-host/src/firecracker.rs
+@@ -71,6 +71,5 @@ pub fn vm_config(
+             "guest_cid": crate::vsock::GUEST_CID,
+             "uds_path": vsock,
+         },
+-        "entropy": {},
+     })
+ }

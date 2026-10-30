@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Guard: the host's discard setting reaches the config Firecracker boots from
+# FakeSys or a fixture directory only: no root, ZFS or VM needed.
+set -uo pipefail
+out=$(cargo test --offline -j1 -p hearth-host --test lifecycle -- --exact the_written_vm_config_follows_the_hosts_discard_setting --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

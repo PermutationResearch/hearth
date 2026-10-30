@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/host.rs b/crates/hearth-host/src/host.rs
+index d5b0674..8cbde0a 100644
+--- a/crates/hearth-host/src/host.rs
++++ b/crates/hearth-host/src/host.rs
+@@ -308,7 +308,7 @@ impl<S: Sys> Host<S> {
+             &image.kernel_path,
+             &self.device(&dataset),
+             &vsock,
+-            self.discard,
++            firecracker::BlockDiscard::Off,
+         );
+         write_json_atomic(&self.layout.vm_config(name), &config)?;
+         let api = self.layout.api_socket(name);

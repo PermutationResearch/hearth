@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/host.rs b/crates/hearth-host/src/host.rs
+index d5b0674..9a31fbb 100644
+--- a/crates/hearth-host/src/host.rs
++++ b/crates/hearth-host/src/host.rs
+@@ -47,7 +47,7 @@ const DEVICE_TIMEOUT: Duration = Duration::from_secs(10);
+ /// keeps the host kernel from reading a partition table a guest writes onto
+ /// its own disk; Hearth's root disks have none. `compression=lz4` applies to
+ /// blocks written from then on.
+-pub const VOLUME_OPTIONS: [&str; 4] = ["-o", "volmode=dev", "-o", "compression=lz4"];
++pub const VOLUME_OPTIONS: [&str; 4] = ["-o", "volmode=default", "-o", "compression=lz4"];
+ 
+ /// The block size of a new image volume, which ZFS fixes at creation; a clone
+ /// keeps its origin's. OpenZFS 2.2 makes 16K the default; stating it keeps a

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Guard: every guest's config has the virtio-rng entropy device
+# FakeSys or a fixture directory only: no root, ZFS or VM needed.
+set -uo pipefail
+out=$(cargo test --offline -j1 -p hearth-host --test net_and_config -- --exact every_guest_gets_an_entropy_device --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"
