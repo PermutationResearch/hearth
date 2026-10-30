@@ -71,7 +71,8 @@ each part is off until enabled.
   is v1.17.0 or later, which takes a drive's `discard`; nixpkgs 26.05's is
   1.15.1, so it is `0`. The guest must still trim: the NixOS guest image runs
   `fstrim` daily (persistent); other images need their own `fstrim.timer` or
-  the `discard` mount option.
+  the `discard` mount option. The Firecracker CI Ubuntu 24.04 rootfs has neither:
+  `fstrim.timer` is installed but not enabled.
 - **Binaries.**
   - `hearth-host` and a wrapper `hearth-host-env`, which loads
     `/etc/hearth/host.env`: pool, root, static Firecracker and jailer, jail

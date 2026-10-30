@@ -1,0 +1,32 @@
+
+== image import (real zfs create with the new options)
+volmode	dev compression	lz4 volblocksize	16K 
+
+== create alpha and beta (real zfs clone with the new options)
+volmode	dev compression	lz4 volblocksize	16K 
+host partition nodes for the pool's zvols: alpha beta 
+
+== beta as an old volume: ZFS defaults, then start it (catch-up)
+volmode	default compression	off volblocksize	16K 
+{"ok":true,"error":null}
+volmode	dev compression	lz4 volblocksize	16K 
+beta answers over SSH after the catch-up
+
+== alpha with discard on
+{"ok":true,"error":null}
+{"discard":true,"drive_id":"rootfs","io_engine":"Sync","is_read_only":false,"is_root_device":true,"path_on_host":"/dev/zvol/hhst571471fc0bfe/machines/alpha"}
+{}
+
+== alpha: guest view, write 400 MiB, delete it
+discard_max_bytes=134217728 rng=virtio_rng.0 smccc_trng 
+rw,relatime,discard
+alpha referenced MiB: before=180 written=524 deleted=180
+
+== beta: guest view, write 400 MiB, delete it
+discard_max_bytes=0 rng=virtio_rng.0 smccc_trng 
+rw,relatime,discard
+beta referenced MiB: before=180 written=413 deleted=568
+
+== cleanup
+pool destroyed
+cleanup done
