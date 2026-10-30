@@ -1,0 +1,23 @@
+created: dev lz4 
+
+== 6 idle rounds
+round 1 (idle): start={"ok":true,"error":null} 21.9s props=[dev lz4 ] jail=e6:10 live=e6:10 ssh=yes
+round 2 (idle): start={"ok":true,"error":null} 18.9s props=[dev lz4 ] jail=e6:10 live=e6:10 ssh=yes
+round 3 (idle): start={"ok":true,"error":null} 19.7s props=[dev lz4 ] jail=e6:10 live=e6:10 ssh=yes
+round 4 (idle): start={"ok":true,"error":null} 20.5s props=[dev lz4 ] jail=e6:10 live=e6:10 ssh=yes
+round 5 (idle): start={"ok":true,"error":null} 19.8s props=[dev lz4 ] jail=e6:10 live=e6:10 ssh=yes
+round 6 (idle): start={"ok":true,"error":null} 18.5s props=[dev lz4 ] jail=e6:10 live=e6:10 ssh=yes
+
+== 6 rounds under load (4 busy loops + fsync writer)
+round 1 (load): start={"ok":true,"error":null} 39.6s props=[dev lz4 ] jail=e6:10 live=e6:10 ssh=yes
+round 2 (load): start={"ok":true,"error":null} 41.6s props=[dev lz4 ] jail=e6:10 live=e6:10 ssh=yes
+round 3 (load): start={"ok":true,"error":null} 41.7s props=[dev lz4 ] jail=e6:10 live=e6:10 ssh=yes
+round 4 (load): start={"ok":true,"error":null} 43.3s props=[dev lz4 ] jail=e6:10 live=e6:10 ssh=yes
+round 5 (load): start={"ok":true,"error":null} 55.8s props=[dev lz4 ] jail=e6:10 live=e6:10 ssh=yes
+round 6 (load): start={"ok":true,"error":null} 58.9s props=[dev lz4 ] jail=e6:10 live=e6:10 ssh=yes
+
+summary: starts ok=12 failed=0 props_not_caught_up=0 jail_node_mismatch=0 no_ssh=0
+
+== cleanup
+pool destroyed
+exit=0

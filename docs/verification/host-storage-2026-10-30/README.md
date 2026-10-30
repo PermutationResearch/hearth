@@ -37,10 +37,64 @@ both. Output: [`discard-trial.log`](discard-trial.log).
 
 ## Not shown
 
-- Whether `zfs set volmode` recreated `beta`'s device node: the catch-up waited
-  for the node and the boot succeeded; the image has no partition table, so
-  hidden partitions were not observable either way.
+- Whether `zfs set volmode` recreated `beta`'s device node: answered by the
+  merged-tree run below (it does, keeping its device number).
 - Random-seed removal inside a booted guest (the seed file is root-only; the
   fixture test covers the removal).
 - The NixOS guest image's daily `fstrim` (evaluation only).
 - Physical host, udev/LVM probing of zvols, Firecracker 1.15.1 with discard off.
+
+## Merged tree `0195d39` on hearthtest
+
+slice-2 at `0195d39` (this branch merged with the one-appliance-session cold
+start), source copied with `git archive`. Same host, ZFS 2.4.1-1ubuntu5.1,
+Linux 7.0.0-28, Firecracker v1.17.0.
+
+**Linux `hearth-host` suite** (same command, target `~/hearth-target`, `-j2`):
+217 passed, 0 failed, 0 ignored, including the random-seed, catch-up,
+partition, discard and entropy tests.
+
+**What `zfs set volmode=dev` does to an existing zvol**
+([`volmode-t0.py`](volmode-t0.py), polling `/dev/zvol/<ds>` every ~0.2 ms after
+`zfs set` returns, as `Path::exists` would):
+
+| | Idle, 30 rounds ([log](volmode-t0-idle.log)) | 4 busy loops + fsync writer, 30 rounds ([log](volmode-t0-load.log)) |
+|---|---|---|
+| Device present when `zfs set` returned | 0 | 30 |
+| Device removed, then re-added | 30/30; gone at 0.01–0.04 ms, back at 2.0–7.8 ms | not seen: the sampler, starved for CPU, slept through the gap |
+| Device number after | 230:0 each time (the same) | 230:0 each time |
+
+Separately, under the same load, a GPT partition node on a `volmode=default`
+volume was gone within 1 s of `volmode=dev`. In 10 rounds where another zvol
+was created at the same moment as the `volmode` change, the new volume never
+took the changed volume's device number (it got 230:16; the changed one kept
+230:0).
+
+So ZFS does recreate the node, and `zfs set` can return before it does.
+`catch_up_volume`'s `wait_for_path` checks only that the path exists, so on a
+loaded host it can return while the old node is still there; a device access
+during the following few-millisecond gap would fail that start. No case was
+seen where the node came back with another device number, so a jail node
+staged from the old one still named this volume.
+
+**Real-stack catch-up trial** ([`catchup-trial.sh`](catchup-trial.sh),
+[log](catchup-trial.log)): one machine whose volume was set back to
+`volmode=default compression=off` before each of 12 starts, release
+`hearth-host` and static `hearth-fs-worker` from `0195d39`, root-owned inputs.
+
+| | Idle (6) | Under load (6) |
+|---|---|---|
+| Starts ok | 6 | 6 |
+| Properties after start | `dev lz4` every time | `dev lz4` every time |
+| Jail rootfs node = live zvol device number | 6/6 (230:16) | 6/6 (230:16) |
+| Guest answers SSH | 6/6 | 6/6 |
+| Start time | 18.5–21.9 s | 39.6–58.9 s |
+
+A first attempt with the kernel and rootfs under the user's home directory was
+refused before any volume was made ("filesystem appliance paths require
+root-owned non-writable ancestry") and left no pool, state root or marker.
+
+Still not shown: physical host; a start racing the recreation gap (0 of 12
+here); whether waiting for the node to be replaced (for example a new inode), not
+just present, is worth adding to `catch_up_volume`.
+
