@@ -20,30 +20,47 @@ use super::*;
 /// The memory log the journal implies. A turn is the latest run input
 /// after the previous end (as `open_run` finds it); its own events start
 /// after its first `turn.started`, and its entries are appended when it ends,
-/// unless the end says the turn left no memory.
+/// unless the end says the turn left no memory. A person's command leaves
+/// no entries of its own: it is in the next turn's ask, as the runtime
+/// builds it ([`person_commands::ask`]).
 pub(super) fn rebuild_entries(events: &[StoredEvent]) -> Vec<LogEntry> {
-    struct Open<'a> {
-        text: &'a str,
+    struct Open {
+        text: String,
         at: i64,
+        command: bool,
         started: bool,
         events: Vec<StoredEvent>,
     }
     let mut entries = Vec::new();
     let mut open: Option<Open> = None;
+    // Command events since the last input that started a turn: what the
+    // person ran before the next one.
+    let mut since_turn: Vec<StoredEvent> = Vec::new();
     for event in events {
         let kind = event.kind.as_str();
         if RUN_INPUTS.contains(&kind) {
+            let command = kind == "user.command";
+            let text = event.payload["text"].as_str().unwrap_or_default();
+            let text = if command {
+                String::new()
+            } else {
+                let ran = person_commands::ran(&since_turn);
+                since_turn.clear();
+                person_commands::ask(text, &ran)
+            };
             open = Some(Open {
-                text: event.payload["text"].as_str().unwrap_or_default(),
+                text,
                 at: event.at_unix,
+                command,
                 started: false,
                 events: Vec::new(),
             });
         } else if TERMINAL.contains(&kind) {
             if let Some(turn) = open.take()
+                && !turn.command
                 && event.payload["memory"] != json!(false)
             {
-                entries.extend(turn_entries(turn.text, turn.at, &turn.events));
+                entries.extend(turn_entries(&turn.text, turn.at, &turn.events));
             }
         } else if let Some(turn) = &mut open {
             if kind == "turn.started" && !turn.started {
@@ -52,6 +69,9 @@ pub(super) fn rebuild_entries(events: &[StoredEvent]) -> Vec<LogEntry> {
             } else {
                 turn.events.push(event.clone());
             }
+        }
+        if person_commands::KINDS.contains(&kind) {
+            since_turn.push(event.clone());
         }
     }
     entries

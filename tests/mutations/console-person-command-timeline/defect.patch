@@ -1,0 +1,12 @@
+diff --git a/web/console/src/threads.ts b/web/console/src/threads.ts
+index 2c50be4..4fe3f93 100644
+--- a/web/console/src/threads.ts
++++ b/web/console/src/threads.ts
+@@ -185,7 +185,6 @@ export function timeline(events: ThreadEvent[]): Item[] {
+     switch (e.kind) {
+       case "user.command":
+         command = { kind: "command", seq: e.seq, command: str(p.command), state: "asked", output: "" };
+-        items.push(command);
+         break;
+       case "command.started":
+         if (command) command.state = "running";

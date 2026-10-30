@@ -74,6 +74,7 @@ mod loops;
 mod memory_check;
 mod native_runtime;
 mod note_tool;
+mod person_commands;
 mod progress;
 mod providers;
 mod questions;
@@ -470,11 +471,28 @@ pub struct StartTask {
     pub workdir: Option<String>,
 }
 
-/// Inputs that start a built-in turn, including durable system notifications.
-const RUN_INPUTS: [&str; 3] = ["user.message", "fleet.ready", "agents.ready"];
+/// Inputs that start a run, including durable system notifications. A
+/// person's command (`user.command`) runs without the model; the others start
+/// a built-in turn ([`person_commands`]).
+const RUN_INPUTS: [&str; 4] = [
+    "user.message",
+    "fleet.ready",
+    "agents.ready",
+    "user.command",
+];
 
 /// Terminal journal kinds: a run ends with exactly one.
-const TERMINAL: [&str; 4] = [
+const TERMINAL: [&str; 5] = [
+    "turn.completed",
+    "turn.failed",
+    "turn.cancelled",
+    "turn.stopped",
+    "command.result",
+];
+
+/// How a model turn ends: [`TERMINAL`] without a command's end, so a
+/// command run after a turn leaves that turn's ending in place.
+const TURN_ENDS: [&str; 4] = [
     "turn.completed",
     "turn.failed",
     "turn.cancelled",
@@ -648,6 +666,10 @@ impl Ending {
 /// The run in progress: the message that started it and, once the view was
 /// built, everything recorded since.
 struct OpenRun {
+    /// The input's kind ([`RUN_INPUTS`]).
+    kind: String,
+    /// The ask: the input's text after what the person ran since the turn
+    /// before ([`person_commands::ask`]); empty for a command.
     text: String,
     /// The person's message: its place in the journal and its time.
     message_seq: i64,
@@ -2399,7 +2421,7 @@ impl Threads {
         let client = self.inner.pool.get().await?;
         let Some(message) = client
             .query_opt(
-                "SELECT seq, payload->>'text', extract(epoch FROM at)::bigint FROM thread_events
+                "SELECT seq, payload->>'text', extract(epoch FROM at)::bigint, kind FROM thread_events
                   WHERE thread_id = $1 AND kind = ANY($3)
                     AND seq > coalesce((SELECT max(seq) FROM thread_events
                                          WHERE thread_id = $1 AND kind = ANY($2)), 0)
@@ -2413,6 +2435,12 @@ impl Threads {
         let message_seq: i64 = message.get(0);
         let text: String = message.get::<_, Option<String>>(1).unwrap_or_default();
         let at: i64 = message.get(2);
+        let kind: String = message.get(3);
+        let text = if kind == "user.command" {
+            String::new()
+        } else {
+            self.ask_at(&*client, id, message_seq, &text).await?
+        };
         let started_seq: Option<i64> = client
             .query_opt(
                 "SELECT min(seq) FROM thread_events
@@ -2426,6 +2454,7 @@ impl Threads {
             None => Vec::new(),
         };
         Ok(Some(OpenRun {
+            kind,
             text,
             message_seq,
             at,

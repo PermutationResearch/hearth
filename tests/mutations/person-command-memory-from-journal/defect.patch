@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/memory_check.rs b/crates/hearth-control/src/threads/memory_check.rs
+index cb60f26..b558faf 100644
+--- a/crates/hearth-control/src/threads/memory_check.rs
++++ b/crates/hearth-control/src/threads/memory_check.rs
+@@ -46,7 +46,7 @@ pub(super) fn rebuild_entries(events: &[StoredEvent]) -> Vec<LogEntry> {
+             } else {
+                 let ran = person_commands::ran(&since_turn);
+                 since_turn.clear();
+-                person_commands::ask(text, &ran)
++                person_commands::ask(text, &ran[..0])
+             };
+             open = Some(Open {
+                 text,

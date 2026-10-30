@@ -4,6 +4,7 @@ import {
   addDelta,
   addEvent,
   callRow,
+  commandOf,
   conversationMatches,
   describeCall,
   emptyLive,
@@ -112,6 +113,44 @@ describe("timeline", () => {
     expect(items[2]).toMatchObject({ kind: "waiting", agent: "child", what: "bash: rm -rf build" });
     expect(items[3]).toMatchObject({ kind: "verify", passed: false, exit: 101 });
     expect(items[4]).toMatchObject({ kind: "end", outcome: "stopped", reason: "the thread used its token budget" });
+  });
+});
+
+describe("a person's commands", () => {
+  it("follows each command from the ask to its result, apart from the agent's calls", () => {
+    seq = 0;
+    expect(
+      timeline([
+        ev("user.command", { command: "cargo test" }),
+        ev("command.started", { call: "person-command-1" }),
+        ev("command.result", { state: "ended", output: "exit 0\nok\n" }),
+        ev("user.command", { command: "make" }),
+        ev("command.started", {}),
+        ev("command.result", { state: "uncertain", output: "lost" }),
+        ev("user.command", { command: "ls" }),
+        ev("turn.failed", { error: "database down" }),
+      ]),
+    ).toEqual([
+      { kind: "command", seq: 1, command: "cargo test", state: "ended", output: "exit 0\nok\n" },
+      { kind: "command", seq: 4, command: "make", state: "uncertain", output: "lost" },
+      { kind: "command", seq: 7, command: "ls", state: "failed", output: "" },
+      { kind: "end", seq: 8, outcome: "failed", reason: "database down" },
+    ]);
+  });
+
+  it("shows a command still running", () => {
+    seq = 0;
+    expect(timeline([ev("user.command", { command: "sleep 9" }), ev("command.started", {})])).toEqual([
+      { kind: "command", seq: 1, command: "sleep 9", state: "running", output: "" },
+    ]);
+  });
+
+  it("reads a command from a composer text that opens with !", () => {
+    expect(commandOf("!cargo test")).toBe("cargo test");
+    expect(commandOf("  ! ls -la\n")).toBe("ls -la");
+    expect(commandOf("!")).toBeNull();
+    expect(commandOf("run !this")).toBeNull();
+    expect(commandOf("hello")).toBeNull();
   });
 });
 

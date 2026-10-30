@@ -3,7 +3,7 @@ import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from "rea
 import { useNavigate } from "react-router";
 import { ModeControl } from "../components/ModeControl";
 import { useTeammates } from "../queries";
-import { acceptsMessages } from "../threads";
+import { acceptsMessages, commandOf } from "../threads";
 import type { Thread, ThreadMode } from "../types";
 import { ExecutionContext } from "./ExecutionContext";
 
@@ -18,7 +18,9 @@ function typingMention(text: string): string | null {
 /** The composer (C2-D5): Enter sends, Shift+Enter starts a new line, Stop
  * ends the turn. A message that opens with @handle goes to teammates, so it
  * can be sent while this agent works (TM-D8); typing @ suggests them, and
- * Enter or Tab takes the first. */
+ * Enter or Tab takes the first. With `onCommand`, a text that opens with `!`
+ * runs on the machine as the person while the thread is idle, and the agent
+ * reads it on its next turn (docs/plans/person-commands.md). */
 export function Composer({
   t,
   text,
@@ -26,6 +28,7 @@ export function Composer({
   files,
   login,
   onSend,
+  onCommand,
   onStop,
   onMode,
   modeBusy,
@@ -36,6 +39,7 @@ export function Composer({
   files: string[];
   login: string;
   onSend: (text: string) => Promise<unknown>;
+  onCommand?: (command: string) => Promise<unknown>;
   onStop: () => void;
   onMode: (mode: ThreadMode) => void;
   modeBusy: boolean;
@@ -52,7 +56,8 @@ export function Composer({
   const addressed = /^\s*@[a-z]/.test(text);
   const busy = t.state === "running" || t.state === "waiting_approval";
   const localUsage = text.trim() === "/usage";
-  const open = localUsage || acceptsMessages(t.state) || addressed;
+  const command = onCommand ? commandOf(text) : null;
+  const open = command !== null ? t.state === "idle" : localUsage || acceptsMessages(t.state) || addressed;
   const typing = typingMention(text);
   const suggestions =
     typing === null
@@ -76,7 +81,7 @@ export function Composer({
     pending.current = true;
     setSending(true);
     try {
-      await onSend(text);
+      await (command !== null && onCommand ? onCommand(command) : onSend(text));
       setText("");
     } catch {
       // The mutation's error is displayed by Loaded; retain the unsent draft.
@@ -126,7 +131,7 @@ export function Composer({
         rows={2}
         value={text}
         disabled={sending}
-        placeholder={busy ? "Working… @handle hands a message to a teammate" : "Ask anything, or @handle a teammate"}
+        placeholder={busy ? "Working… @handle hands a message to a teammate" : onCommand ? "Ask anything, @handle a teammate, or !command to run it yourself" : "Ask anything, or @handle a teammate"}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKey}
       />
@@ -162,13 +167,15 @@ export function Composer({
       </details>
       <div className="composer-foot">
         <ModeControl mode={t.mode} disabled={modeBusy} onChange={onMode} />
-        <span className="composer-status" />
+        <span className="composer-status small dim" role="status">
+          {command !== null && (t.state === "idle" ? "Runs on the machine as you; the agent reads it next turn." : "A command runs once the thread is idle.")}
+        </span>
         {busy && (
           <button type="button" className="round stop" aria-label="Stop" title="Stop" onClick={onStop}>
             <Square size={11} strokeWidth={0} fill="currentColor" aria-hidden="true" />
           </button>
         )}
-        <button type="submit" className="round send" aria-label="Send" title="Send" disabled={!open || !text.trim() || sending}>
+        <button type="submit" className="round send" aria-label={command !== null ? "Run" : "Send"} title={command !== null ? "Run" : "Send"} disabled={!open || !text.trim() || sending}>
           <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
         </button>
       </div>

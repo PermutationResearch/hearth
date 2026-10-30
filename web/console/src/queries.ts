@@ -390,6 +390,8 @@ export function useThreadActions(id: string) {
   const one = <V,>(fn: (v: V) => Promise<unknown>) => useMutation({ mutationFn: fn, onSettled: settle });
   return {
     send: one((text: string) => api.post(`${threadPath(id)}/messages`, { text })),
+    /** Run a command on the machine as the starter (docs/plans/person-commands.md). */
+    command: one((command: string) => api.post(`${threadPath(id)}/commands`, { command })),
     approve: one((call: string) => api.post(`${threadPath(id)}/tool-calls/${p(call)}/approve`)),
     deny: one((call: string) => api.post(`${threadPath(id)}/tool-calls/${p(call)}/deny`)),
     answer: one(({ call, answers }: { call: string; answers: Answer[] }) =>

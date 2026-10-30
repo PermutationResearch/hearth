@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/person_commands.rs b/crates/hearth-control/src/threads/person_commands.rs
+index f0bf6db..7084760 100644
+--- a/crates/hearth-control/src/threads/person_commands.rs
++++ b/crates/hearth-control/src/threads/person_commands.rs
+@@ -160,7 +160,7 @@ impl Threads {
+     ) -> Result<i64> {
+         // MessageThread admits only the starter: the account it runs as.
+         let thread = self
+-            .authorized(control, who, id, Action::MessageThread)
++            .authorized(control, who, id, Action::ViewThread)
+             .await?;
+         control
+             .require_on(who, Action::Ssh, thread.team_id, thread.machine_id)

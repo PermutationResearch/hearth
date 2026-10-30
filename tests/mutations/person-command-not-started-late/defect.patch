@@ -1,0 +1,14 @@
+diff --git a/crates/hearth-control/src/threads/person_commands.rs b/crates/hearth-control/src/threads/person_commands.rs
+index f0bf6db..f85eff0 100644
+--- a/crates/hearth-control/src/threads/person_commands.rs
++++ b/crates/hearth-control/src/threads/person_commands.rs
+@@ -248,9 +248,6 @@ impl Threads {
+         }
+         // Only the runner the request started may send it. Any other took
+         // the run over before `command.started`: it never reached the machine.
+-        if payload["runner"].as_str() != Some(runner(&self.run_owner()).as_str()) {
+-            return self.end_command(id, "not_run", NOT_STARTED, None).await;
+-        }
+         let Some(person) = person else {
+             return self
+                 .end_command(id, "not_run", "no person asked for it", None)

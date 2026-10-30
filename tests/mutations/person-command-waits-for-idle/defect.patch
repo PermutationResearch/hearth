@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/person_commands.rs b/crates/hearth-control/src/threads/person_commands.rs
+index f0bf6db..818e514 100644
+--- a/crates/hearth-control/src/threads/person_commands.rs
++++ b/crates/hearth-control/src/threads/person_commands.rs
+@@ -183,7 +183,7 @@ impl Threads {
+             .query_one("SELECT state FROM threads WHERE id = $1", &[&id])
+             .await?
+             .get(0);
+-        if state != "idle" {
++        if state == "never" {
+             return Err(Error::Conflict(format!(
+                 "a command runs only while the thread is idle; it is {state}"
+             )));
