@@ -1,0 +1,12 @@
+diff --git a/images/nixos/guest.nix b/images/nixos/guest.nix
+index 4ba535b..292f648 100644
+--- a/images/nixos/guest.nix
++++ b/images/nixos/guest.nix
+@@ -28,7 +28,6 @@
+     enable = true;
+     interval = "daily";
+   };
+-  systemd.timers.fstrim.timerConfig.Persistent = true;
+ 
+   # The image's store paths are registered with the Nix database on first boot,
+   # so nix and nixos-rebuild work inside the machine.

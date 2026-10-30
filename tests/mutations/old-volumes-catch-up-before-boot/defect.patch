@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-host/src/host.rs b/crates/hearth-host/src/host.rs
+index 604ac71..e615121 100644
+--- a/crates/hearth-host/src/host.rs
++++ b/crates/hearth-host/src/host.rs
+@@ -301,7 +301,6 @@ impl<S: Sys> Host<S> {
+         };
+         self.require_idle_disk(&machine)?;
+         let dataset = self.machine_dataset(name);
+-        self.catch_up_volume(&dataset)?;
+         let vsock = self.layout.vsock_socket(name);
+         let _ = fs::remove_file(&vsock);
+         let config = firecracker::vm_config(

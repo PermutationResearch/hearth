@@ -1,0 +1,13 @@
+diff --git a/deploy/nixos/host.nix b/deploy/nixos/host.nix
+index 8853389..3a06f44 100644
+--- a/deploy/nixos/host.nix
++++ b/deploy/nixos/host.nix
+@@ -252,7 +252,7 @@ in
+     ];
+     # A warning, not a refusal, so a host configured before the option still
+     # builds; set it before the host runs guests near its memory.
+-    warnings = lib.optional (cfg.arcMaxMiB == null)
++    warnings = lib.optional false
+       "services.hearth.host: arcMaxMiB is unset, so the ZFS ARC may grow into the memory guests need.";
+     boot.kernelParams = lib.optional (cfg.arcMaxMiB != null) "zfs.zfs_arc_max=${toString (cfg.arcMaxMiB * 1024 * 1024)}";
+ 

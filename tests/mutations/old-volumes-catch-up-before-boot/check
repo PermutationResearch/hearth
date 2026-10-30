@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Guard: a machine volume made before the volume options gets them at its next start, before boot
+# FakeSys or a fixture directory only: no root, ZFS or VM needed.
+set -uo pipefail
+out=$(cargo test --offline -j1 -p hearth-host --test lifecycle -- --exact a_volume_made_before_the_options_catches_up_before_it_boots --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"
