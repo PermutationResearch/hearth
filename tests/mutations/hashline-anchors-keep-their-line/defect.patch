@@ -1,0 +1,17 @@
+diff --git a/crates/hearth-hashline/src/lib.rs b/crates/hearth-hashline/src/lib.rs
+index 36d7ca7..c7b24c5 100644
+--- a/crates/hearth-hashline/src/lib.rs
++++ b/crates/hearth-hashline/src/lib.rs
+@@ -279,8 +279,10 @@ pub struct Stale(pub String);
+ /// join two lines.
+ pub fn apply(text: &str, range: &AnchorRange, new: &str) -> Result<Applied, Stale> {
+     let lines = Lines::new(text);
+-    let first = range.first.get();
+-    let last = range.last();
++    let first = (1..=lines.len())
++        .find(|&n| LineHash::of(lines.get(n)) == range.hashes[0])
++        .unwrap_or(range.first.get());
++    let last = first + range.hashes.len() - 1;
+     let window = |why: String| {
+         let shown = if lines.is_empty() {
+             "[empty file]".to_owned()

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/tools.rs b/crates/hearth-control/src/tools.rs
+index a1e3c34..a7de6c2 100644
+--- a/crates/hearth-control/src/tools.rs
++++ b/crates/hearth-control/src/tools.rs
+@@ -1734,7 +1734,7 @@ async fn edit_file(
+             workdir,
+             path,
+             applied.text.into_bytes(),
+-            Some(&expected),
++            None,
+             cancel,
+         )
+         .await

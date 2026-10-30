@@ -1,0 +1,15 @@
+diff --git a/crates/hearth-control/src/tools.rs b/crates/hearth-control/src/tools.rs
+index a1e3c34..33f2f21 100644
+--- a/crates/hearth-control/src/tools.rs
++++ b/crates/hearth-control/src/tools.rs
+@@ -1495,8 +1495,8 @@ async fn read_file(
+     };
+     match read_raw(key, target, workdir, path, cancel).await {
+         Ok(bytes) => match String::from_utf8(bytes) {
+-            Ok(text) => match hashline::render(&text, range, RESULT_CHARS) {
+-                Ok(shown) => Outcome::ok(shown),
++            Ok(text) => match hashline::render(&text, range, usize::MAX) {
++                Ok(shown) => Outcome::ok(hearth_optchat::cap_text(&shown, RESULT_CHARS)),
+                 Err(why) => Outcome::error(why),
+             },
+             Err(_) => Outcome::error(format!("{path} is not UTF-8 text")),

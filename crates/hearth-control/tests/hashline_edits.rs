@@ -229,6 +229,54 @@ async fn reads_can_name_the_lines_they_show() {
     assert_eq!(shown, ["b", "c"], "{out:?}");
 }
 
+/// Test 9: a read over `RESULT_CHARS` is cut on whole lines. Every line it
+/// shows is a valid anchor for the file, and the one gap names the lines it
+/// cut, which a ranged read gives back.
+#[tokio::test]
+async fn long_reads_are_cut_on_whole_lines() {
+    let m = Machine::start().await;
+    let file: Vec<String> = (1..=3_000).map(|n| format!("line number {n}")).collect();
+    m.write("long.txt", &(file.join("\n") + "\n"));
+    let out = m.run("read_file", json!({"path": "long.txt"})).await;
+    assert!(!out.is_error, "{out:?}");
+    assert!(out.text.chars().count() <= tools::RESULT_CHARS);
+
+    let mut shown = Vec::new();
+    let mut gaps = Vec::new();
+    for line in out.text.split('\n') {
+        if line.starts_with("[lines ") {
+            gaps.push(line);
+            continue;
+        }
+        let (anchor, rest) = line.split_once(' ').unwrap_or((line, ""));
+        let anchor: hearth_hashline::Anchor = anchor
+            .parse()
+            .unwrap_or_else(|e| panic!("{line:?} is not an anchored line: {e}"));
+        let n = anchor.line.get();
+        assert_eq!(rest, file[n - 1], "line {n} shows other text");
+        assert_eq!(hearth_hashline::LineHash::of(rest), anchor.hash, "{line:?}");
+        shown.push(n);
+    }
+    let [gap] = gaps[..] else {
+        panic!("one gap marker expected: {gaps:?}");
+    };
+    let at = shown.windows(2).position(|w| w[1] != w[0] + 1).unwrap();
+    let (cut_from, cut_to) = (shown[at] + 1, shown[at + 1] - 1);
+    assert_eq!(
+        gap,
+        format!("[lines {cut_from}–{cut_to} cut; read them with start_line/end_line]")
+    );
+    assert_eq!((shown[0], *shown.last().unwrap()), (1, file.len()));
+
+    let middle = m
+        .run(
+            "read_file",
+            json!({"path": "long.txt", "start_line": cut_from, "end_line": cut_from + 1}),
+        )
+        .await;
+    assert!(middle.text.ends_with(&file[cut_from]), "{middle:?}");
+}
+
 /// A03 for the anchor form: editors racing with one read's anchor for the
 /// same line. Exactly one lands; the rest refuse.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
