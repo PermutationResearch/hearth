@@ -653,7 +653,16 @@ impl Threads {
                 Err(err) => Outcome::uncertain(format!("fleet execution binding refused: {err}")),
                 Ok(None) => match self.reach(thread, call_id, cancelled).await? {
                     Reach::Ready(mut session) => {
-                        let mut outcome = if self.detaches(tool, pinned) {
+                        let mut outcome = if tool == tools::machine_status::NAME {
+                            self.machine_status(
+                                thread,
+                                arguments,
+                                &session.key,
+                                &session.target,
+                                &mut session.flag,
+                            )
+                            .await
+                        } else if self.detaches(tool, pinned) {
                             tools::run_detached_bash(
                                 &session.key,
                                 &session.target,
@@ -684,6 +693,15 @@ impl Threads {
                             )
                             .await
                         };
+                        self.nudge_on_disk_trouble(
+                            thread,
+                            tool,
+                            &mut outcome,
+                            &session.key,
+                            &session.target,
+                            &mut session.flag,
+                        )
+                        .await;
                         if session.ticket.require_activity().await.is_err() {
                             outcome.reconciliation_required = true;
                             outcome.is_error = true;

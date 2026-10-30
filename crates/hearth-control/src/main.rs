@@ -644,7 +644,8 @@ async fn serve(config: &Config) -> Result<()> {
             config.routine_min_interval_secs,
         ))
         .with_background_compaction(config.background_compaction)
-        .with_tool_setup(config.tools.clone());
+        .with_tool_setup(config.tools.clone())
+        .with_assumed_disk_gib(config.placement.assumed_disk_gib);
     let threads = match &fleet_runtime {
         Some(runtime) => threads.with_fleet_tools(runtime.clone()),
         None => threads,

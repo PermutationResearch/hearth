@@ -89,6 +89,7 @@ mod runtime;
 mod search;
 mod sessions;
 mod specs;
+mod status;
 mod successors;
 mod teammates;
 mod telemetry;
@@ -609,6 +610,10 @@ struct Inner {
     checkpointed: StdMutex<HashMap<Uuid, Uuid>>,
     /// The page renderer; `None`: `html_render` is not offered (`[render]`).
     renderer: Option<crate::renders::Renderer>,
+    /// What placement counts for a machine created without a disk size
+    /// (`[placement] assumed_disk_gib`): `machine_status` shows quota headroom
+    /// the way placement decides it.
+    assumed_disk_gib: u32,
 }
 
 tokio::task_local! {
@@ -719,6 +724,7 @@ impl Threads {
                 checkpoint_keep: None,
                 checkpointed: StdMutex::new(HashMap::new()),
                 renderer: None,
+                assumed_disk_gib: crate::placement::Policy::default().assumed_disk_gib,
             }),
         }
     }
@@ -758,6 +764,12 @@ impl Threads {
     /// The programs machine tools may start (`[tools]` in the config).
     pub fn with_tool_setup(self, setup: tools::ToolSetup) -> Self {
         self.configure(|i| i.tool_setup = setup)
+    }
+
+    /// The placement policy's disk size for a machine created without one
+    /// (`[placement] assumed_disk_gib`).
+    pub fn with_assumed_disk_gib(self, gib: u32) -> Self {
+        self.configure(|i| i.assumed_disk_gib = gib)
     }
 
     /// Summarize idle threads after each turn (`background_compaction`).

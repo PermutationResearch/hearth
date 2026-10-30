@@ -1,6 +1,7 @@
 //! `{"op":"usage"}`: what each machine uses now, read on the host. A running
 //! machine reports its VMM's CPU time, start and resident memory; every
-//! machine its volume's written space; the host its build.
+//! machine its volume's written space; the host its build and its pool's
+//! free space.
 mod common;
 
 use common::{TempDir, create, host_with_image};
@@ -11,6 +12,7 @@ use hearth_host::sys::{ProcessUsage, parse_process_usage};
 use serde_json::Value;
 
 const SPACE: &str = "zfs get -H -p -t volume -o name,value -r used tank/machines";
+const POOL_FREE: &str = "zfs get -H -p -o value available tank";
 
 #[test]
 fn a_running_machine_reports_its_vmm_and_every_machine_its_disk() {
@@ -73,12 +75,29 @@ fn a_process_that_cannot_be_read_gives_no_figures_rather_than_zeros() {
 }
 
 #[test]
+fn the_report_carries_the_pools_free_space_or_none_when_it_cannot_be_read() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    host.sys()
+        .set_output(SPACE, "tank/machines/alpha\t1073741824\n");
+    host.sys().set_output(POOL_FREE, "53687091200\n");
+    assert_eq!(host.usage().unwrap().pool_available_bytes, Some(50 << 30));
+    // Anything but a number is no figure, and the report still succeeds.
+    host.sys().set_output(POOL_FREE, "-\n");
+    let report = host.usage().unwrap();
+    assert_eq!(report.pool_available_bytes, None);
+    assert_eq!(report.machines[0].disk_used_bytes, Some(1 << 30));
+}
+
+#[test]
 fn a_host_without_machines_reports_none_and_asks_zfs_nothing() {
     let tmp = TempDir::new();
     let host = host_with_image(&tmp);
     host.sys().clear_calls();
     let report = host.usage().unwrap();
     assert!(report.machines.is_empty());
+    assert_eq!(report.pool_available_bytes, None);
     assert!(
         !host.sys().calls().iter().any(|c| c.starts_with("zfs get")),
         "{:?}",

@@ -51,7 +51,16 @@ impl Threads {
     ) -> Outcome {
         let (signal, mut flag) = watch::channel(cancelled.borrow().is_some());
         let run = async {
-            if pinned {
+            let mut outcome = if tool == tools::machine_status::NAME {
+                self.machine_status(
+                    thread,
+                    arguments,
+                    bound.command.as_ref(),
+                    &bound.target,
+                    &mut flag,
+                )
+                .await
+            } else if pinned {
                 tools::run_pinned_bash(
                     bound.command.as_ref(),
                     &bound.target,
@@ -71,7 +80,17 @@ impl Threads {
                     &mut flag,
                 )
                 .await
-            }
+            };
+            self.nudge_on_disk_trouble(
+                thread,
+                tool,
+                &mut outcome,
+                bound.command.as_ref(),
+                &bound.target,
+                &mut flag,
+            )
+            .await;
+            outcome
         };
         tokio::pin!(run);
         let mut outcome = tokio::select! {

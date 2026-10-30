@@ -166,9 +166,17 @@ impl<R: HostRpc> Control<R> {
         let build = report["build"]
             .as_str()
             .filter(|b| !b.is_empty() && b.len() <= 100);
+        // The pool's free space only when the report has it: a report without
+        // it keeps the last figure and its time, so the level can tell how old
+        // it is.
+        let pool_available = report["pool_available_bytes"].as_i64().filter(|b| *b >= 0);
         tx.execute(
-            "UPDATE hosts SET build = $2 WHERE id = $1",
-            &[&host, &build],
+            "UPDATE hosts SET build = $2,
+                    pool_available_bytes = coalesce($3, pool_available_bytes),
+                    pool_sampled_at = CASE WHEN $3::bigint IS NULL THEN pool_sampled_at
+                                           ELSE clock_timestamp() END
+              WHERE id = $1",
+            &[&host, &build, &pool_available],
         )
         .await?;
         let host_ms = report["sampled_at_ms"].as_i64().unwrap_or_default();

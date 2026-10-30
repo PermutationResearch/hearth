@@ -1,7 +1,9 @@
 //! What each machine uses now, as `{"op":"usage"}` reports it: CPU time and
 //! resident memory of its VMM process, and the space written to its volume.
 //! Counters, not rates: the control plane keeps the previous sample and
-//! divides, so the host keeps nothing between calls.
+//! divides, so the host keeps nothing between calls. The report also carries
+//! the pool's free space, from which the control plane tells an agent how
+//! full its host is (docs/plans/machine-aware-tools.md).
 
 use std::collections::HashMap;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -20,6 +22,10 @@ pub struct UsageReport {
     /// When the host read these, in milliseconds since the epoch: the clock
     /// rates are computed against.
     pub sampled_at_ms: u64,
+    /// The pool's `available`, in bytes. `None` when the host has no
+    /// machines (it asks ZFS nothing then) or the figure could not be read:
+    /// a usage report never fails for it.
+    pub pool_available_bytes: Option<u64>,
     pub machines: Vec<MachineUsage>,
 }
 
@@ -40,10 +46,10 @@ pub struct MachineUsage {
 impl<S: Sys> Host<S> {
     pub fn usage(&self) -> Result<UsageReport> {
         let machines = self.list()?;
-        let used = if machines.is_empty() {
-            HashMap::new()
+        let (used, pool_available_bytes) = if machines.is_empty() {
+            (HashMap::new(), None)
         } else {
-            self.volume_space()?
+            (self.volume_space()?, self.pool_available())
         };
         let sampled_at_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -75,8 +81,29 @@ impl<S: Sys> Host<S> {
         Ok(UsageReport {
             build: crate::BUILD,
             sampled_at_ms,
+            pool_available_bytes,
             machines,
         })
+    }
+
+    /// The pool's `available`, or `None` when `zfs get` fails or prints
+    /// something else.
+    fn pool_available(&self) -> Option<u64> {
+        let out = self
+            .sh(
+                "zfs",
+                &[
+                    "get",
+                    "-H",
+                    "-p",
+                    "-o",
+                    "value",
+                    "available",
+                    &self.cfg.pool,
+                ],
+            )
+            .ok()?;
+        out.trim().parse().ok()
     }
 
     /// `used` of every machine volume, by dataset, in one `zfs get`.

@@ -32,6 +32,7 @@ mod executor;
 mod fleet;
 mod integration;
 mod lsp;
+pub mod machine_status;
 mod spec_catalog;
 pub mod specs;
 
@@ -160,6 +161,9 @@ pub struct ToolSetup {
     /// channel, so one cut short by a control-plane restart is collected
     /// rather than left uncertain (docs/plans/detached-tool-calls.md).
     pub detached_bash: bool,
+    /// When `machine_status` calls something low
+    /// (docs/plans/machine-aware-tools.md, choice 2).
+    pub machine_status: machine_status::Thresholds,
 }
 
 impl Default for ToolSetup {
@@ -186,6 +190,7 @@ impl Default for ToolSetup {
             debug_adapter: Some("gdb -q -i=dap".to_owned()),
             integration_factory: None,
             detached_bash: false,
+            machine_status: machine_status::Thresholds::default(),
         }
     }
 }
@@ -958,6 +963,7 @@ pub fn builtin() -> Vec<Spec> {
         },
         // html_render is offered only with a renderer: html_render_spec.
     ];
+    specs.push(machine_status::spec());
     specs.extend(fleet::specs());
     specs.extend(spec_catalog::definitions());
     specs.push(integration::spec());

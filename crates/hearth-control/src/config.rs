@@ -266,6 +266,7 @@ impl Config {
             .map_err(|e| Error::Invalid(format!("{}: {e}", path.display())))?;
         config.placement.validate()?;
         config.redaction.validate()?;
+        config.tools.machine_status.validate()?;
         Ok(config)
     }
 

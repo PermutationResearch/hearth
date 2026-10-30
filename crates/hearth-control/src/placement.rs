@@ -254,6 +254,19 @@ pub async fn lock_team(
 ) -> Result<(Quota, Amount)> {
     tx.query_one("SELECT 1 FROM teams WHERE id = $1 FOR UPDATE", &[&team])
         .await?;
+    team_holdings(tx, policy.assumed_disk_gib, team, except).await
+}
+
+/// A team's quota and what its machines hold, leaving `except` out, read
+/// without the team lock: right for showing, not for deciding a placement
+/// ([`lock_team`]). A machine created without a disk size counts as
+/// `assumed_disk_gib`, as placement counts it.
+pub async fn team_holdings(
+    tx: &impl GenericClient,
+    assumed_disk_gib: u32,
+    team: Uuid,
+    except: Option<Uuid>,
+) -> Result<(Quota, Amount)> {
     let quota = tx
         .query_opt(
             "SELECT max_machines::bigint, max_vcpus::bigint, max_mem_mib, max_disk_gib
@@ -275,7 +288,7 @@ pub async fn lock_team(
                FROM machines WHERE team_id = $1 AND id IS DISTINCT FROM $3",
             &[
                 &team,
-                &i32::try_from(policy.assumed_disk_gib).unwrap_or(i32::MAX),
+                &i32::try_from(assumed_disk_gib).unwrap_or(i32::MAX),
                 &except,
             ],
         )

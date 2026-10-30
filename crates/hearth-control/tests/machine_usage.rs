@@ -201,6 +201,36 @@ async fn a_hosts_counters_become_usage_and_two_readings_a_rate() {
 }
 
 #[tokio::test]
+async fn a_report_keeps_the_pools_free_space_and_one_without_it_keeps_the_last() {
+    let w = World::new().await;
+    let name = running(&w).await;
+    let mut first = report("b1", 1_000, reading(&name, 1_000, "7"));
+    first["pool_available_bytes"] = json!(5_i64 << 30);
+    sample(&w, first).await;
+    let pool = || async {
+        let client = w.db.connect().await;
+        let row = client
+            .query_one(
+                "SELECT pool_available_bytes, pool_sampled_at FROM hosts",
+                &[],
+            )
+            .await
+            .unwrap();
+        (
+            row.get::<_, Option<i64>>(0),
+            row.get::<_, Option<std::time::SystemTime>>(1),
+        )
+    };
+    let (bytes, at) = pool().await;
+    assert_eq!(bytes, Some(5 << 30), "the report's figure is stored");
+    assert!(at.is_some(), "with when it was read");
+    // A report without the figure (an older host build) keeps the last one
+    // and its time, so its age still shows.
+    sample(&w, report("b1", 2_000, reading(&name, 2_000, "7"))).await;
+    assert_eq!(pool().await, (Some(5 << 30), at));
+}
+
+#[tokio::test]
 async fn two_instances_ask_a_host_once_per_interval() {
     let w = World::new().await;
     running(&w).await;
