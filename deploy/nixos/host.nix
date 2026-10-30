@@ -164,7 +164,7 @@ in
       default = null;
       example = 16384;
       description = ''
-        Upper bound for the ZFS ARC, in MiB; mandatory. Unbounded, the ARC
+        Upper bound for the ZFS ARC, in MiB. Unset, evaluation warns: the ARC
         grows into the memory guests are started with, and with no swap the
         kernel then kills a VMM. ZFS ignores a bound below its minimum
         (zfs_arc_min, by default 1/32 of RAM), so keep it above that.
@@ -246,10 +246,14 @@ in
         message = "services.hearth.host: a Hearth host has no swap (swapDevices and zramSwap); guest memory must never be written to disk.";
       }
       {
-        assertion = cfg.arcMaxMiB != null && cfg.arcMaxMiB >= 128;
-        message = "services.hearth.host: set arcMaxMiB (at least 128) to bound the ZFS ARC below the memory guests need.";
+        assertion = cfg.arcMaxMiB == null || cfg.arcMaxMiB >= 128;
+        message = "services.hearth.host: arcMaxMiB must be at least 128.";
       }
     ];
+    # A warning, not a refusal, so a host configured before the option still
+    # builds; set it before the host runs guests near its memory.
+    warnings = lib.optional (cfg.arcMaxMiB == null)
+      "services.hearth.host: arcMaxMiB is unset, so the ZFS ARC may grow into the memory guests need.";
     boot.kernelParams = lib.optional (cfg.arcMaxMiB != null) "zfs.zfs_arc_max=${toString (cfg.arcMaxMiB * 1024 * 1024)}";
 
     boot.supportedFilesystems = [ "zfs" ];

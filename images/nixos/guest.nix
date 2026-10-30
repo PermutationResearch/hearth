@@ -20,6 +20,15 @@
     device = "/dev/vda";
     fsType = "ext4";
   };
+  # The root disk is a sparse zvol: blocks a guest deletes return to the host
+  # pool only when the guest trims them and the host passes discards on
+  # (HEARTH_BLOCK_DISCARD, Firecracker v1.17.0+). Persistent, so a machine that
+  # was stopped when a run was due trims soon after its next start.
+  services.fstrim = {
+    enable = true;
+    interval = "daily";
+  };
+  systemd.timers.fstrim.timerConfig.Persistent = true;
 
   # The image's store paths are registered with the Nix database on first boot,
   # so nix and nixos-rebuild work inside the machine.

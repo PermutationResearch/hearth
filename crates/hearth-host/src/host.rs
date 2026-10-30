@@ -301,6 +301,7 @@ impl<S: Sys> Host<S> {
         };
         self.require_idle_disk(&machine)?;
         let dataset = self.machine_dataset(name);
+        self.catch_up_volume(&dataset)?;
         let vsock = self.layout.vsock_socket(name);
         let _ = fs::remove_file(&vsock);
         let config = firecracker::vm_config(
@@ -702,6 +703,48 @@ impl<S: Sys> Host<S> {
         args.extend([snapshot, dataset]);
         self.sh("zfs", &args)?;
         Ok(())
+    }
+
+    /// Give a stopped machine's volume any of [`VOLUME_OPTIONS`] it lacks,
+    /// before it boots: a volume made before they existed has ZFS's defaults.
+    /// It runs after every check that refuses a start, so a refused start
+    /// still runs no command. A changed `volmode` makes ZFS recreate the
+    /// device node, so wait for it.
+    fn catch_up_volume(&self, dataset: &str) -> Result<()> {
+        let wanted: Vec<(&str, &str)> = VOLUME_OPTIONS
+            .iter()
+            .skip(1)
+            .step_by(2)
+            .filter_map(|pair| pair.split_once('='))
+            .collect();
+        let names: Vec<&str> = wanted.iter().map(|(name, _)| *name).collect();
+        let out = self.sh(
+            "zfs",
+            &["get", "-H", "-o", "value", &names.join(","), dataset],
+        )?;
+        let current: Vec<&str> = out.lines().map(str::trim).collect();
+        if current.len() != wanted.len() {
+            bail!(
+                "zfs get printed {} values for {}",
+                current.len(),
+                names.join(",")
+            );
+        }
+        let missing: Vec<String> = wanted
+            .iter()
+            .zip(&current)
+            .filter(|((_, want), have)| want != *have)
+            .map(|((name, want), _)| format!("{name}={want}"))
+            .collect();
+        if missing.is_empty() {
+            return Ok(());
+        }
+        let mut args = vec!["set"];
+        args.extend(missing.iter().map(String::as_str));
+        args.push(dataset);
+        self.sh("zfs", &args)?;
+        self.sys
+            .wait_for_path(&self.device(dataset), DEVICE_TIMEOUT)
     }
 
     /// A sparse volume of `size` with the caller's `property`,

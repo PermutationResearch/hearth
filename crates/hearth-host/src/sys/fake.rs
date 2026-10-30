@@ -416,6 +416,15 @@ impl Sys for FakeSys {
                     self.origins
                         .borrow_mut()
                         .insert(dataset.into(), snapshot.into());
+                    let mut properties = HashMap::new();
+                    for pair in args.windows(2).filter(|pair| pair[0] == "-o") {
+                        if let Some((key, value)) = pair[1].split_once('=') {
+                            properties.insert(key.to_string(), value.to_string());
+                        }
+                    }
+                    self.properties
+                        .borrow_mut()
+                        .insert(dataset.into(), properties);
                 }
                 // `zfs promote`: the clone takes over its origin's snapshots
                 // up to the one it was made from, and the origin becomes its
@@ -492,6 +501,44 @@ impl Sys for FakeSys {
                     }
                     for value in origins.values_mut() {
                         *value = rename(value);
+                    }
+                }
+                // Native volume properties, by name, as `zfs get -H -o value`
+                // prints them; ZFS's defaults for a volume that never set one.
+                Some("get")
+                    if args[args.len() - 2]
+                        .split(',')
+                        .all(|p| matches!(p, "volmode" | "compression")) =>
+                {
+                    let properties = self.properties.borrow();
+                    let set = properties.get(dataset);
+                    let stdout = args[args.len() - 2]
+                        .split(',')
+                        .map(|property| {
+                            let default = if property == "volmode" {
+                                "default"
+                            } else {
+                                "off"
+                            };
+                            let value = set
+                                .and_then(|p| p.get(property))
+                                .map_or(default, String::as_str);
+                            format!("{value}\n")
+                        })
+                        .collect();
+                    return Ok(Output {
+                        code: 0,
+                        stdout,
+                        stderr: String::new(),
+                    });
+                }
+                Some("set") if !args[1].starts_with("volsize=") => {
+                    let mut properties = self.properties.borrow_mut();
+                    let entry = properties.entry(dataset.into()).or_default();
+                    for pair in &args[1..args.len() - 1] {
+                        if let Some((key, value)) = pair.split_once('=') {
+                            entry.insert(key.to_string(), value.to_string());
+                        }
                     }
                 }
                 Some("set") if args[1].starts_with("volsize=") => {

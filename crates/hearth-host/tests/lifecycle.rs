@@ -5,6 +5,7 @@ use hearth_host::firecracker::BlockDiscard;
 use hearth_host::host::{CreateRequest, Resize, RootfsSource, StopOutcome};
 use hearth_host::model::{Power, StopKind};
 use hearth_host::names;
+use hearth_host::sys::Sys;
 
 #[test]
 fn machines_get_distinct_addresses_that_survive_stop_and_start() {
@@ -187,6 +188,48 @@ fn every_volume_hides_its_partitions_from_the_host() {
         creates[0].contains(" -o volblocksize=16K "),
         "{}",
         creates[0]
+    );
+}
+
+#[test]
+fn a_volume_made_before_the_options_catches_up_before_it_boots() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    // ZFS's defaults, as on a volume created before the options existed.
+    host.sys()
+        .run(
+            "zfs",
+            &[
+                "set",
+                "volmode=default",
+                "compression=off",
+                "tank/machines/alpha",
+            ],
+        )
+        .unwrap();
+    host.sys().clear_calls();
+    host.start("alpha").unwrap();
+    let calls = host.sys().calls();
+    let set = calls
+        .iter()
+        .position(|c| c == "zfs set volmode=dev compression=lz4 tank/machines/alpha");
+    let boot = calls
+        .iter()
+        .position(|c| c.starts_with("spawn firecracker"));
+    assert!(
+        matches!((set, boot), (Some(set), Some(boot)) if set < boot),
+        "an old volume must get the options before it boots: {calls:#?}"
+    );
+
+    // Once caught up, a start changes nothing.
+    host.stop("alpha").unwrap();
+    host.sys().clear_calls();
+    host.start("alpha").unwrap();
+    let calls = host.sys().calls();
+    assert!(
+        !calls.iter().any(|c| c.starts_with("zfs set")),
+        "{calls:#?}"
     );
 }
 

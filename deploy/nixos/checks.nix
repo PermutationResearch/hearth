@@ -11,6 +11,7 @@
 let
   has = sub: s: lib.hasInfix sub s;
   failedAssertions = cfg: map (a: a.message) (lib.filter (a: !a.assertion) cfg.assertions);
+  hearthWarnings = cfg: lib.filter (has "services.hearth.host") cfg.warnings;
   rootKey = builtins.head host.users.users.root.openssh.authorizedKeys.keys;
   hostEnv = host.environment.etc."hearth/host.env".text;
   wg = host.networking.wireguard.interfaces.hearth0;
@@ -88,11 +89,11 @@ let
     "host: no swap and a bounded ZFS ARC" =
       host.swapDevices == [ ] && !host.zramSwap.enable
       && lib.elem "zfs.zfs_arc_max=8589934592" host.boot.kernelParams;
-    "broken host: refused for swap and an unbounded ARC" =
-      let
-        messages = failedAssertions broken;
-      in
-      lib.any (has "has no swap") messages && lib.any (has "arcMaxMiB") messages;
+    "broken host: refused for swap" = lib.any (has "has no swap") (failedAssertions broken);
+    "broken host: an unbounded ARC warns but does not refuse" =
+      lib.any (has "arcMaxMiB is unset") (hearthWarnings broken)
+      && !(lib.any (has "arcMaxMiB") (failedAssertions broken));
+    "host: a bounded ARC gives no warning" = hearthWarnings host == [ ];
     "host: guest discard only for a Firecracker that takes it" =
       lib.versionOlder (lib.getVersion host.services.hearth.host.firecracker) "1.17.0"
       && has "HEARTH_BLOCK_DISCARD=0\n" hostEnv

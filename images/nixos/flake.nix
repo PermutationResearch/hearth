@@ -35,6 +35,28 @@
     {
       nixosModules.guest = ./guest.nix;
 
+      # What the guest module must produce, checked by evaluation alone:
+      # `nix eval .#evalChecks.aarch64-linux --json` prints {"checked":…,"failures":[],"ok":true}.
+      evalChecks = forAllSystems (
+        system:
+        let
+          config = (guestSystem system).config;
+          timer = config.systemd.timers.fstrim.timerConfig;
+          checks = {
+            "guest: the root disk is trimmed daily, catching up after a stop" =
+              config.services.fstrim.enable
+              && config.services.fstrim.interval == "daily"
+              && (timer.Persistent or false);
+          };
+          failures = builtins.attrNames (nixpkgs.lib.filterAttrs (_: ok: !ok) checks);
+        in
+        {
+          ok = failures == [ ];
+          inherit failures;
+          checked = builtins.length (builtins.attrNames checks);
+        }
+      );
+
       packages = forAllSystems (
         system:
         let
