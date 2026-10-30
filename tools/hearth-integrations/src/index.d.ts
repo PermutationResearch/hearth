@@ -10,7 +10,8 @@ export function approveArtifact(directory: string, expectedDigest: string, opera
 export function runArtifact(directory: string, input: unknown, options?: RunOptions): Promise<unknown>;
 export function generateWrapper(plan: IntegrationPlan): string;
 export function clientConfig(directory: string, id: string): unknown;
-export interface Harness { tools: unknown[]; call(name: string, args: unknown, context?: {signal?: AbortSignal}): Promise<unknown>; close(): Promise<void> }
+export interface McpPeer { protocolVersion?: string; capabilities: Record<string, unknown>; request(method: string, params: unknown, options?: {signal?: AbortSignal}): Promise<unknown> }
+export interface Harness { tools: unknown[]; call(name: string, args: unknown, context?: {signal?: AbortSignal; peer?: McpPeer}): Promise<unknown>; close(): Promise<void> }
 export function createMintHarness(options: {root: string; origins: string[]; executablePath?: string}): Harness;
 export function createServedHarness(directory: string, options?: RunOptions): Promise<Harness>;
 export function createMcpServer(harness: Harness, options?: {input?: unknown; output?: unknown; maxJobs?: number}): {close(): Promise<void>; done: Promise<void>};
@@ -22,3 +23,12 @@ export function checkAction(action: unknown, plan: IntegrationPlan): unknown;
 export function checkRequest(url: string, method: string, origins: string[]): URL;
 export const LIMITS: Readonly<Record<string, number>>;
 export function callArtifact(directory: string, input: unknown, options?: { signal?: AbortSignal; timeout?: number }): Promise<unknown>;
+export interface AskChoiceInput { question: string; options: string[]; recommended?: string; allow_other?: boolean }
+export interface AskChoiceResult { status: 'chosen' | 'answered' | 'declined' | 'cancelled' | 'timed_out' | 'ask_in_chat'; choice: string | null; answer: string | null; question: string; options: string[]; instruction: string | null }
+export const askChoiceTool: { name: 'ask_choice'; description: string; inputSchema: Record<string, unknown>; outputSchema: Record<string, unknown> };
+export function askChoice(args: AskChoiceInput, options?: { peer?: McpPeer; signal?: AbortSignal; timeout?: number }): Promise<AskChoiceResult>;
+export function canShowCard(peer?: McpPeer): boolean;
+export function choiceForm(ask: { question: string; options: string[]; recommended?: string; allowOther: boolean }, protocolVersion?: string): Record<string, unknown>;
+export function answerForm(ask: { question: string }, protocolVersion?: string): Record<string, unknown>;
+export const OTHER: string;
+export function createAskHarness(options?: { timeout?: number }): Harness;

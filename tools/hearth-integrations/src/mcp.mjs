@@ -2,7 +2,7 @@ import { createInterface } from 'node:readline';
 import { BrowserSession } from './browser.mjs';
 import { checkPlan, checkOrigins, keys, checkSelector } from './guardian.mjs';
 import { compileCandidate, approvedArtifact, runArtifact } from './artifact.mjs';
-import { fail, diagnostic, cancelled } from './errors.mjs';
+import { IntegrationError, fail, diagnostic, cancelled } from './errors.mjs';
 
 const schema = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 const selectorSchema = { oneOf: [schema({ testId: { type: 'string', minLength: 1, maxLength: 160 } }), schema({ role: { type: 'string' }, name: { type: 'string', minLength: 1, maxLength: 160 } })] };
@@ -87,12 +87,40 @@ export async function createServedHarness(directory, options = {}) {
 // Small stdio JSON-RPC transport: protocol I/O stays on stdout; no model runtime.
 export function createMcpServer(harness, { input = process.stdin, output = process.stdout, maxJobs = 2 } = {}) {
   const jobs = new Map();
+  // Requests this server sends to the client (elicitation), keyed by our own id.
+  const outgoing = new Map();
+  let outgoingSerial = 0;
   let stopping = false;
   let initialized = false;
+  const peer = { protocolVersion: undefined, capabilities: {}, request: requestClient };
   const write = message => { if (!output.destroyed) output.write(`${JSON.stringify(message)}\n`); };
   const reply = (id, result) => write({ jsonrpc: '2.0', id, result });
   const rpcError = (id, code, message) => write({ jsonrpc: '2.0', id, error: { code, message } });
+  function requestClient(method, params, { signal } = {}) {
+    cancelled(signal);
+    if (stopping) fail('SESSION_CLOSED', 'Server shutting down');
+    const id = `hearth-${++outgoingSerial}`;
+    return new Promise((resolve, reject) => {
+      const abort = () => {
+        outgoing.delete(id);
+        write({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: id, reason: 'tool call stopped' } });
+        reject(new IntegrationError('CANCELLED', 'Client request cancelled', { possiblyDispatched: true }));
+      };
+      signal?.addEventListener('abort', abort, { once: true });
+      const settle = then => value => { signal?.removeEventListener('abort', abort); then(value); };
+      outgoing.set(id, { resolve: settle(resolve), reject: settle(reject) });
+      write({ jsonrpc: '2.0', id, method, params });
+    });
+  }
+  function receiveReply(message) {
+    const pending = outgoing.get(message.id);
+    if (!pending) return;
+    outgoing.delete(message.id);
+    if (message.error) pending.reject(new IntegrationError('CLIENT_REQUEST_FAILED', String(message.error.message ?? 'Client request failed').slice(0, 2000), { rpcCode: message.error.code }));
+    else pending.resolve(message.result);
+  }
   async function handle(message) {
+    if (message?.jsonrpc === '2.0' && message.method === undefined && message.id !== undefined && ('result' in message || 'error' in message)) return receiveReply(message);
     if (!message || message.jsonrpc !== '2.0' || typeof message.method !== 'string') return rpcError(message?.id ?? null, -32600, 'Invalid request');
     const { id, method, params = {} } = message;
     if (method === 'notifications/cancelled') { jobs.get(params.requestId)?.controller.abort(); return; }
@@ -101,7 +129,9 @@ export function createMcpServer(harness, { input = process.stdin, output = proce
     if (method === 'initialize') {
       initialized = true;
       const versions = ['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25'];
-      return reply(id, { protocolVersion: versions.includes(params.protocolVersion) ? params.protocolVersion : '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'hearth-integrations', version: '0.1.0' } });
+      peer.protocolVersion = versions.includes(params.protocolVersion) ? params.protocolVersion : '2025-11-25';
+      peer.capabilities = params.capabilities && typeof params.capabilities === 'object' ? params.capabilities : {};
+      return reply(id, { protocolVersion: peer.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'hearth-integrations', version: '0.1.0' } });
     }
     if (!initialized) return rpcError(id, -32002, 'Initialize first');
     if (method === 'ping') return reply(id, {});
@@ -113,8 +143,9 @@ export function createMcpServer(harness, { input = process.stdin, output = proce
     jobs.set(id, job);
     job.promise = (async () => {
       try {
-        keys(params, ['name'], ['arguments'], 'tool call');
-        const result = await harness.call(params.name, params.arguments ?? {}, { signal: controller.signal });
+        // Clients such as Claude Code send _meta (progress tokens) on every call.
+        keys(params, ['name'], ['arguments', '_meta'], 'tool call');
+        const result = await harness.call(params.name, params.arguments ?? {}, { signal: controller.signal, peer });
         cancelled(controller.signal);
         reply(id, { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result });
       } catch (error) {
@@ -140,6 +171,8 @@ export function createMcpServer(harness, { input = process.stdin, output = proce
     closing = (async () => {
       reader.close();
       for (const job of jobs.values()) job.controller.abort();
+      for (const pending of outgoing.values()) pending.reject(new IntegrationError('SESSION_CLOSED', 'Server shutting down'));
+      outgoing.clear();
       await Promise.allSettled([...jobs.values()].map(job => job.promise));
       await harness.close();
       resolveDone();
