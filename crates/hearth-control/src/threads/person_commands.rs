@@ -100,6 +100,12 @@ pub(super) fn ask(text: &str, ran: &[Ran]) -> String {
     ask
 }
 
+/// Which runner may send a command: a digest of the lease owner its request
+/// claimed, so the journal names the generation without holding its id.
+fn runner(owner: &str) -> String {
+    hex(&Sha256::digest(owner.as_bytes()))
+}
+
 /// A command a person asks to run: one line or a script, at most 16 KiB.
 fn check_command(command: &str) -> Result<()> {
     if command.trim().is_empty() {
@@ -188,22 +194,29 @@ impl Threads {
             id,
             who,
             "user.command",
-            json!({"command": command, "timeout_secs": timeout}),
+            json!({"command": command, "timeout_secs": timeout, "runner": runner(&owner)}),
         )
         .await?;
-        tx.commit().await?;
         let seq = event.seq;
-        self.publish(id, Live::Event(event));
-        self.spawn_run(id, owner).await?;
+        // With the request, so a command never runs unaudited (last before
+        // commit: the row takes the audit chain's lock).
         control
-            .record_ok(
+            .audit_in(
+                &tx,
                 who,
                 Action::Ssh,
-                Some(thread.team_id),
-                Some(thread.machine_id),
+                crate::audit::Outcome::Ok,
+                crate::service::Target {
+                    team: Some(thread.team_id),
+                    machine: Some(thread.machine_id),
+                    host: None,
+                },
                 json!({"thread": id, "command": seq}),
             )
             .await?;
+        tx.commit().await?;
+        self.publish(id, Live::Event(event));
+        self.spawn_run(id, owner).await?;
         Ok(seq)
     }
 
@@ -233,7 +246,9 @@ impl Threads {
                 .end_command(id, "uncertain", UNCERTAIN_COMMAND, None)
                 .await;
         }
-        if since.iter().any(|e| e.kind == "turn.resumed") {
+        // Only the runner the request started may send it. Any other took
+        // the run over before `command.started`: it never reached the machine.
+        if payload["runner"].as_str() != Some(runner(&self.run_owner()).as_str()) {
             return self.end_command(id, "not_run", NOT_STARTED, None).await;
         }
         let Some(person) = person else {
@@ -250,8 +265,14 @@ impl Threads {
         let call = format!("person-command-{}", run.message_seq);
         let mut session = match self.reach_as(thread, &who, &call, cancelled).await? {
             Reach::Ready(session) => session,
+            // A Stop before the machine was reached is a cancel; it did not run.
             Reach::Unreachable(outcome) => {
-                return self.end_command(id, "not_run", &outcome.text, None).await;
+                let state = if outcome.cancelled {
+                    "cancelled"
+                } else {
+                    "not_run"
+                };
+                return self.end_command(id, state, &outcome.text, None).await;
             }
             Reach::AccessLost(why) => return self.end_command(id, "not_run", &why, None).await,
         };
@@ -432,6 +453,13 @@ now fix it";
                 result: "It did not run: no machine".into(),
             }]
         );
+    }
+
+    #[test]
+    fn a_runner_is_its_lease_owner() {
+        assert_eq!(runner("control-a:1"), runner("control-a:1"));
+        assert_ne!(runner("control-a:1"), runner("control-b:1"));
+        assert!(!runner("control-a:1").contains("control"));
     }
 
     #[test]

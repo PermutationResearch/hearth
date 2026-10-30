@@ -27,8 +27,9 @@ the thread: `POST /api/v1/threads/{id}/commands {"command", "timeout_secs"?}`,
 or `!command` in the console's composer.
 
 1. **Request.** The thread must be `idle`. The request journals
-   `user.command` (actor: the person) and claims the thread's lease the way
-   a message does, in one transaction. The thread is `running` while the
+   `user.command` (actor: the person), claims the thread's lease the way a
+   message does and writes its audit row, in one transaction. The event
+   names its runner: a SHA-256 of the lease owner it claimed. The thread is `running` while the
    command runs, so a message, an approval or a second command waits.
 2. **Run.** The runner reaches the machine with `reach_as` as the person
    (their account, a per-call certificate, the same seam as changes
@@ -38,7 +39,8 @@ or `!command` in the console's composer.
    output caps and the list of files it wrote.
 3. **Result.** `command.result` ends the run, releases the lease and leaves
    the thread `idle`, in one transaction. Its `state` is `ended`,
-   `cancelled`, `uncertain` or `not_run`.
+   `cancelled`, `uncertain` or `not_run`. A Stop before the machine was
+   reached is `cancelled`; the command did not run.
 4. **The agent sees it.** The next turn's ask begins with each command the
    person ran since the previous turn and its result, marked as the person's
    own action. Then comes their message. The builtin model, native
@@ -52,8 +54,10 @@ command's run open:
 
 - `command.started` journaled: the command may have run. The result is
   `uncertain`, and Hearth never sends it again.
-- No `command.started`: it never reached the machine. The result is
-  `not_run`. Hearth does not start it late (PC-D6).
+- No `command.started`: it never reached the machine. Only the runner the
+  request named may send it, so any other runner records `not_run` and does
+  not start it late (PC-D6). This does not depend on recovery writing
+  `turn.resumed`, which it skips for a blocked thread.
 
 Either way the next ask tells the agent so.
 
@@ -70,7 +74,8 @@ Either way the next ask tells the agent so.
 - **PC-D4: who.** Only the thread's starter (the person a thread acts as),
   holding `machine.ssh` on its machine. Anyone else could run the command
   over SSH under their own account, but it would land in someone else's
-  thread. Audited as `machine.ssh`, with the thread and the command's `seq`.
+  thread. Audited as `machine.ssh`, with the thread and the command's `seq`,
+  in the request's transaction: a command never runs unaudited.
 - **PC-D5: approval rules do not apply.** The rules decide what an agent may
   do. Here the person is the one deciding, as on the Terminal page.
 - **PC-D6: never started late.** A command that had not reached the machine
