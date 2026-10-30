@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/tools.rs b/crates/hearth-control/src/tools.rs
+index cafcbd6..5f5974f 100644
+--- a/crates/hearth-control/src/tools.rs
++++ b/crates/hearth-control/src/tools.rs
+@@ -108,7 +108,7 @@ async fn run_helper(
+             "{what} needs python3 on the machine"
+         )));
+     }
+-    if output.timed_out || output.dropped != 0 || output.status != ends.finished() {
++    if output.timed_out || output.dropped != 0 || output.status != Some(0) {
+         let detail = format!(
+             "{what} did not complete reliably (exit {:?}, timed out: {}, dropped bytes: {})",
+             output.status, output.timed_out, output.dropped

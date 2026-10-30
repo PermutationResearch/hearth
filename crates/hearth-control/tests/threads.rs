@@ -1384,6 +1384,12 @@ async fn recovery_fences_a_live_old_runner_without_aborting_its_task() {
     assert_eq!(w.settled(&id).await["state"], "idle");
 }
 
+/// Creation commits the thread and its audit together, then starts the run.
+/// Every run start first reads `fleet_attempts`, so holding that table stops
+/// the creating request between the two: its work is durable and running,
+/// its run not yet spawned. Recovery then takes the run over and stops at the
+/// same place after committing its lease. Whichever spawn goes first once the
+/// table is free, the old generation's must find the lease gone.
 #[tokio::test]
 async fn a_late_spawn_cannot_replace_the_recovered_generations_handle() {
     let w = world(
@@ -1395,11 +1401,20 @@ async fn a_late_spawn_cannot_replace_the_recovered_generations_handle() {
     let mut blocker = w.h.db.connect().await;
     let barrier = blocker.transaction().await.unwrap();
     barrier
-        .execute("SELECT pg_advisory_xact_lock(811028)", &[])
+        .batch_execute("LOCK TABLE fleet_attempts IN ACCESS EXCLUSIVE MODE")
         .await
         .unwrap();
-    let db = w.h.db.connect().await;
-    db.batch_execute("CREATE FUNCTION hold_thread_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action = 'thread.create' THEN PERFORM pg_advisory_xact_lock(811028); END IF; RETURN NEW; END $$; CREATE TRIGGER hold_thread_audit BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION hold_thread_audit();").await.unwrap();
+    let observer = w.h.db.connect().await;
+    let db = &observer;
+    let waiting = move || async move {
+        db.query_one(
+            "SELECT count(*) FROM pg_locks WHERE relation = 'fleet_attempts'::regclass AND NOT granted",
+            &[],
+        )
+        .await
+        .unwrap()
+        .get::<_, i64>(0)
+    };
     let create = w.call(
         &w.alice,
         "POST",
@@ -1413,17 +1428,29 @@ async fn a_late_spawn_cannot_replace_the_recovered_generations_handle() {
                 .query_opt("SELECT id FROM threads WHERE state = 'running'", &[])
                 .await
                 .unwrap()
+                && waiting().await >= 1
             {
                 break row.get(0);
             }
             assert!(
                 tokio::time::Instant::now() < deadline,
-                "creation must persist runnable work before audit"
+                "creation must commit runnable work, then stop before spawning its run"
             );
             tokio::time::sleep(Duration::from_millis(10)).await;
         };
         db.execute("UPDATE threads SET lease_expires_at = clock_timestamp() - interval '1 second' WHERE id = $1", &[&id]).await.unwrap();
-        assert_eq!(w.h.app.threads.recover().await.unwrap(), 1);
+        let release = async {
+            while waiting().await < 2 {
+                assert!(
+                    tokio::time::Instant::now() < deadline,
+                    "recovery must take the lease, then stop before spawning its replacement"
+                );
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            barrier.commit().await.unwrap();
+        };
+        let (resumed, ()) = tokio::join!(w.h.app.threads.recover(), release);
+        assert_eq!(resumed.unwrap(), 1);
         while w.chat.requests().is_empty() {
             assert!(
                 tokio::time::Instant::now() < deadline,
@@ -1431,7 +1458,6 @@ async fn a_late_spawn_cannot_replace_the_recovered_generations_handle() {
             );
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
-        barrier.commit().await.unwrap();
     };
     let ((status, body), ()) = tokio::join!(create, recover_before_spawn);
     assert_eq!(status, StatusCode::CREATED, "{body}");

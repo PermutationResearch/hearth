@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/mod.rs b/crates/hearth-control/src/threads/mod.rs
+index f9aa1e4..9029b2b 100644
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -2336,7 +2336,7 @@ impl Threads {
+                 "SELECT coalesce(state = 'running' AND lease_owner = $2 AND lease_expires_at > clock_timestamp(), false) FROM threads WHERE id = $1",
+                 &[&id, &owner],
+             ).await?.get(0);
+-            if !owns {
++            if !owns && false {
+                 // Recovery (or completion) won before this late spawn. Never
+                 // replace the current generation's local cancellation handle.
+                 return Ok(());

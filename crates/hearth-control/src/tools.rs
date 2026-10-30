@@ -38,6 +38,28 @@ pub mod specs;
 pub use executor::MachineCommand;
 pub use lsp::apply_edits;
 
+/// How a helper that finished its work ends, which is the only exit status
+/// [`run_helper`] takes as complete.
+#[derive(Clone, Copy)]
+enum HelperEnd {
+    /// It prints its answer and exits 0 (`lsp_helper.py`).
+    Exits,
+    /// It prints its answer, then kills its own process group, itself
+    /// included, so nothing the session started outlives the call
+    /// (`dap_helper.py`). `setsid -w` in [`group_script`] reports that as
+    /// exit 9, the raw wait status of a SIGKILL.
+    KillsItsGroup,
+}
+
+impl HelperEnd {
+    fn finished(self) -> Option<i32> {
+        match self {
+            HelperEnd::Exits => Some(0),
+            HelperEnd::KillsItsGroup => Some(9),
+        }
+    }
+}
+
 /// Run a Python helper on the machine (sent on stdin to `python3 -`, with
 /// `request` as its argument) and return the JSON line it prints, or the
 /// outcome to give instead. Used by the tools that start a program for one
@@ -52,6 +74,7 @@ async fn run_helper(
     timeout: Duration,
     what: &str,
     may_have_effects: bool,
+    ends: HelperEnd,
     cancel: &mut watch::Receiver<bool>,
 ) -> Result<Value, Outcome> {
     let script = format!("exec python3 - {}", quote(&request.to_string()));
@@ -85,7 +108,7 @@ async fn run_helper(
             "{what} needs python3 on the machine"
         )));
     }
-    if output.timed_out || output.dropped != 0 || output.status != Some(0) {
+    if output.timed_out || output.dropped != 0 || output.status != ends.finished() {
         let detail = format!(
             "{what} did not complete reliably (exit {:?}, timed out: {}, dropped bytes: {})",
             output.status, output.timed_out, output.dropped

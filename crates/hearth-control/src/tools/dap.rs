@@ -103,6 +103,7 @@ pub(super) async fn debug(
         Duration::from_secs(timeout + 15),
         "the debugger",
         true,
+        super::HelperEnd::KillsItsGroup,
         cancel,
     )
     .await

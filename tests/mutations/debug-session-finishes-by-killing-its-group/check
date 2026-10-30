@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Guard: the debug helper ends every finished session by killing its own
+# process group, which `setsid -w` reports as exit 9. That status, and only
+# for the debugger, is a finished session; requiring 0 instead makes every
+# debug call "did not complete reliably". Runs in the Lima VM through
+# scripts/lima-dev.sh; a run that executes zero tests is refused, so a filter
+# typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --locked --offline -j 1 \
+  -p hearth-control --test machine_command \
+  a_debug_session_finishes_by_killing_its_own_group -- --exact 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

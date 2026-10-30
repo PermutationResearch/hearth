@@ -178,6 +178,37 @@ async fn incomplete_helper_results_cannot_be_accepted_as_success() {
     }
 }
 
+/// The debug helper prints its answer and then kills its own process group,
+/// so `setsid -w` reports 9 for a session that finished. Only that status
+/// counts as finished for it: a 0 means the group kill never ran. The
+/// language server helper exits normally, so a 9 from it is a kill.
+#[tokio::test]
+async fn a_debug_session_finishes_by_killing_its_own_group() {
+    let debug = json!({"program":"./app","breakpoints":[{"path":"main.rs","line":1}]});
+    let find = json!({"path":"main.rs","line":1,"symbol":"x","kind":"definition"});
+    for (name, args, status, finished) in [
+        ("debug", &debug, Some(9), true),
+        ("debug", &debug, Some(0), false),
+        ("lsp_find", &find, Some(9), false),
+    ] {
+        let transport = Transport::new([Output {
+            stdout: b"{\"ok\":true,\"places\":[],\"stops\":[],\"ended\":\"program exited\"}\n"
+                .to_vec(),
+            status,
+            group_started: true,
+            ..Output::default()
+        }]);
+        let (_send, mut cancel) = watch::channel(false);
+        let outcome =
+            run_machine_tool(&transport, &target(), "/workspace", name, args, &mut cancel).await;
+        assert_eq!(
+            !outcome.is_error, finished,
+            "{name} ending with {status:?}: {}",
+            outcome.text
+        );
+    }
+}
+
 #[tokio::test]
 async fn successful_helper_result_is_accepted() {
     let transport = Transport::new([Output {
