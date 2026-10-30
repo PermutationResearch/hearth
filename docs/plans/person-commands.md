@@ -1,9 +1,12 @@
 # Commands a person runs from a thread
 
-Status: built and tested on `feat/person-commands` (from
-`slice-2/control-plane` `1fc621c`); not merged, not deployed. Drafted 2026-10-29. The owner chose
-the person-run path (PC-D1 to PC-D3) on 2026-10-29; PC-D4 to PC-D8 are this
-plan's defaults, which the owner may change.
+Status: built, tested and **merged** into `slice-2/control-plane` at `c210057`
+(an ancestor of `80acc79`); the `feat/person-commands` branch also holds it.
+Not deployed, and not yet qualified on a live machine: the check in
+[Live-machine check](#live-machine-check--owed) has not run. Drafted
+2026-10-29. The owner chose the person-run path (PC-D1 to PC-D3) on
+2026-10-29; PC-D4 to PC-D8 are this plan's defaults, which the owner may
+change.
 
 Prompted by Claude Code, where a person can run a command in the chat and the
 session sees its output on the next turn. There the output is just context:
@@ -130,6 +133,21 @@ Unit tests in `threads/person_commands.rs` cover the ask's wording and
 `console/tests/threads.test.ts` the timeline. Red proofs are under
 `tests/mutations/person-command-*` and `console-person-command-timeline`.
 
+The six Rust red proofs, each named for the guarantee it removes, with the
+matched text in its `expect` file:
+
+| Proof | Removing the guard makes the test fail with |
+|---|---|
+| `person-command-never-rerun` | `it ran once` / `uncertain` |
+| `person-command-not-started-late` | `never started late` / `not_run` |
+| `person-command-only-starter` | `a viewer` / `nothing was journaled` |
+| `person-command-waits-for-idle` | `CONFLICT` / `409` / `during` (a second command while one runs) |
+| `person-command-in-next-ask` | `the ask carries the command as the person's` |
+| `person-command-memory-from-journal` | `memory is still a function of the journal` |
+
+The console proof is `tests/mutations/console-person-command-timeline`
+(Vitest), guarding the `!command` entry in the thread timeline.
+
 ## As verified, 2026-10-29
 
 At `c210057`, in fcnest (release, `hearth-control` at opt-level 0, `-j 1`,
@@ -154,3 +172,28 @@ guest tree was `~/hearth-pc`:
 
 Not run: the full control suite, clippy, a console visual check, and a live
 run on a real machine.
+
+## Live-machine check — owed
+
+`scripts/smoke-person-commands.sh --kernel … --rootfs-squashfs …` on a real
+Firecracker machine. Over a real guest it asserts:
+
+- the command is accepted (`202`) and `command.started` is journaled exactly
+  once;
+- the thread is `running` while the command runs, and the command writes its
+  marker as the starter;
+- the control plane is then killed with `SIGKILL`; after restart and lease
+  expiry, recovery records `command.result` with state `uncertain`;
+- the marker still holds one line, and both `command.started` and
+  `command.result` are still single events after ten more seconds — it never
+  ran again and was never started late;
+- a later short command ends `ended` and writes its own marker;
+- the thread is `idle` again.
+
+Not run as of 2026-10-30. fcnest was made a host that day (ZFS, Firecracker,
+the appliance, Dex), but it runs Ubuntu 24.04 with systemd 255, and the
+filesystem helper's unit needs `PrivatePIDs=` (systemd 257): `image import`
+fails there before any machine exists. The check needs a systemd 257+ host,
+such as the live `hearth` VM (26.04) or a 26.04 test VM. Until this check passes on a real machine, the feature is
+**not qualified**: the behaviour above is proven against the real test sshd,
+which is not a guest.
