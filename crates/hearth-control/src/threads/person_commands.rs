@@ -296,10 +296,12 @@ impl Threads {
         )
         .await;
         session.close().await;
-        let state = if outcome.reconciliation_required {
-            "uncertain"
-        } else if outcome.cancelled {
+        // A Stop is the person's own: `cancelled`, even though a killed
+        // command may have done part of its work (the output says so).
+        let state = if outcome.cancelled {
             "cancelled"
+        } else if outcome.reconciliation_required {
+            "uncertain"
         } else {
             "ended"
         };
