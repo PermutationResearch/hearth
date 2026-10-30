@@ -1,6 +1,6 @@
 mod common;
 
-use common::{TempDir, clone, create, host_with_image};
+use common::{TempDir, clone, create, first_start, host_with_image};
 use hearth_host::firecracker::BlockDiscard;
 use hearth_host::host::{CreateRequest, Resize, RootfsSource, StopOutcome};
 use hearth_host::model::{Power, StopKind};
@@ -443,6 +443,7 @@ fn identity_writes_never_follow_symlinks_out_of_the_guest_disk() {
     std::os::unix::fs::symlink(&outside, mnt.join("root/.ssh")).unwrap();
 
     create(&host, "alpha");
+    first_start(&host, "alpha");
 
     assert_eq!(
         std::fs::read_to_string(outside.join("hosts")).unwrap(),
@@ -474,10 +475,11 @@ fn identity_writes_never_follow_symlinks_out_of_the_guest_disk() {
 }
 
 #[test]
-fn identity_disk_updates_complete_in_the_isolated_helper() {
+fn identity_disk_updates_complete_in_the_isolated_helper_before_the_first_boot() {
     let tmp = TempDir::new();
     let host = host_with_image(&tmp);
     create(&host, "alpha");
+    first_start(&host, "alpha");
     let calls = host.sys().calls();
     let apply = calls
         .iter()
@@ -487,7 +489,11 @@ fn identity_disk_updates_complete_in_the_isolated_helper() {
         .iter()
         .position(|c| c == "guestfs complete /dev/zvol/tank/machines/alpha")
         .expect("identity helper finished");
-    assert!(apply < complete, "{calls:?}");
+    let spawn = calls
+        .iter()
+        .position(|c| c.starts_with("spawn firecracker"))
+        .expect("booted");
+    assert!(apply < complete && complete < spawn, "{calls:?}");
     assert!(
         !calls.iter().any(
             |c| ["mount ", "umount ", "e2fsck ", "resize2fs ", "unsquashfs "]

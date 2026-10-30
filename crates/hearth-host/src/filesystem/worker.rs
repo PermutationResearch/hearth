@@ -7,40 +7,37 @@
 use std::fs;
 use std::path::Path;
 
-use super::{Operation, Reply};
+use super::{Identity, Operation, Reply};
 use crate::host::accounts;
 use crate::host::{SSHD_DROPIN, real_dir, remove_entry, remove_host_keys, replace_file};
-use crate::model::Machine;
 use crate::{Result, bail, names};
 
 /// Apply an identity/account operation without executing any guest program.
 /// `chown` is injected so trusted directory fixtures never need host root.
+/// Every input is validated before the first guest file changes.
 pub fn apply(root: &Path, operation: &Operation, chown: accounts::Chown<'_>) -> Result<Reply> {
     let metadata = fs::symlink_metadata(root)?;
     if !root.is_absolute() || !metadata.is_dir() || metadata.file_type().is_symlink() {
         bail!("filesystem worker root must be a trusted absolute directory");
     }
     match operation {
-        Operation::Personalize {
-            machine,
-            os,
-            operator,
-            machine_id,
-            private_key,
-            public_key,
-        } => {
-            validate_identity(machine, operator, machine_id, private_key, public_key)?;
-            write_identity(
-                root,
-                machine,
-                *os,
-                operator,
-                machine_id,
-                private_key,
-                public_key,
-                chown,
-            )?;
+        Operation::Personalize(identity) => {
+            validate_identity(identity)?;
+            write_identity(root, identity, chown)?;
             Ok(Reply::Done)
+        }
+        Operation::PersonalizeAccounts { identity, accounts } => {
+            validate_identity(identity)?;
+            accounts::validate(accounts)?;
+            write_identity(root, identity, chown)?;
+            Ok(Reply::Accounts(accounts::apply(
+                root,
+                &identity.machine.name,
+                identity.os,
+                accounts,
+                &identity.operator,
+                chown,
+            )?))
         }
         Operation::Accounts {
             machine,
@@ -59,13 +56,15 @@ pub fn apply(root: &Path, operation: &Operation, chown: accounts::Chown<'_>) -> 
     }
 }
 
-fn validate_identity(
-    machine: &Machine,
-    operator: &str,
-    machine_id: &str,
-    private_key: &str,
-    public_key: &str,
-) -> Result<()> {
+fn validate_identity(identity: &Identity) -> Result<()> {
+    let Identity {
+        machine,
+        operator,
+        machine_id,
+        private_key,
+        public_key,
+        ..
+    } = identity;
     names::validate("machine", &machine.name)?;
     if machine.is_running() {
         bail!("filesystem identity requires a stopped machine");
@@ -103,17 +102,15 @@ fn validate_identity(
     Ok(())
 }
 
-#[allow(clippy::too_many_arguments)]
-fn write_identity(
-    root: &Path,
-    machine: &Machine,
-    os: accounts::GuestOs,
-    operator: &str,
-    machine_id: &str,
-    private_key: &str,
-    public_key: &str,
-    chown: accounts::Chown<'_>,
-) -> Result<()> {
+fn write_identity(root: &Path, identity: &Identity, chown: accounts::Chown<'_>) -> Result<()> {
+    let Identity {
+        machine,
+        os,
+        operator,
+        machine_id,
+        private_key,
+        public_key,
+    } = identity;
     let etc = real_dir(root, "etc")?;
     replace_file(&etc.join("hostname"), &format!("{}\n", machine.name), 0o644)?;
     replace_file(
@@ -134,7 +131,7 @@ fn write_identity(
         &format!("{}\n", public_key.trim_end()),
         0o644,
     )?;
-    accounts::write_shutdown_access(root, os, operator, chown)?;
+    accounts::write_shutdown_access(root, *os, operator, chown)?;
     write_cert_access(root, machine)
 }
 
@@ -161,7 +158,7 @@ fn remove_random_seed(root: &Path) -> Result<()> {
     remove_entry(&path.join(file))
 }
 
-fn write_cert_access(root: &Path, machine: &Machine) -> Result<()> {
+fn write_cert_access(root: &Path, machine: &crate::model::Machine) -> Result<()> {
     let ssh = real_dir(root, "etc/ssh")?;
     let principals_dir = real_dir(root, "etc/ssh/hearth_principals")?;
     let dropins = real_dir(root, "etc/ssh/sshd_config.d")?;
@@ -190,7 +187,7 @@ mod tests {
     use super::*;
     use crate::cert::CertAccess;
     use crate::host::accounts::{Account, GuestOs};
-    use crate::model::Power;
+    use crate::model::{Machine, Power};
     use crate::net::Slot;
     use std::os::unix::fs::PermissionsExt;
     use std::path::PathBuf;
@@ -217,8 +214,8 @@ mod tests {
     const PUBLIC: &str = "ssh-ed25519 QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE= fixture";
     const PRIVATE: &str = "-----BEGIN OPENSSH PRIVATE KEY-----\nQUFBQUFBQUFBQUFBQUFBQUFB\n-----END OPENSSH PRIVATE KEY-----\n";
 
-    fn personalize(cert_access: Option<CertAccess>) -> Operation {
-        Operation::Personalize {
+    fn identity(cert_access: Option<CertAccess>) -> Identity {
+        Identity {
             machine: Machine {
                 name: "dev".into(),
                 image: "nixos".into(),
@@ -237,6 +234,10 @@ mod tests {
             private_key: PRIVATE.into(),
             public_key: PUBLIC.into(),
         }
+    }
+
+    fn personalize(cert_access: Option<CertAccess>) -> Operation {
+        Operation::Personalize(identity(cert_access))
     }
 
     #[test]
@@ -303,10 +304,10 @@ mod tests {
     fn invalid_identity_is_rejected_before_any_guest_files_change() {
         let fixture = Fixture::new();
         let mut operation = personalize(None);
-        let Operation::Personalize { machine_id, .. } = &mut operation else {
+        let Operation::Personalize(identity) = &mut operation else {
             unreachable!()
         };
-        *machine_id = "not-a-machine-identity".into();
+        identity.machine_id = "not-a-machine-identity".into();
         assert!(apply(&fixture.0, &operation, &|_, _, _| Ok(())).is_err());
         assert_eq!(fs::read_dir(&fixture.0).unwrap().count(), 0);
     }
@@ -405,5 +406,48 @@ mod tests {
             "owned work"
         );
         assert!(!fixture.0.join("etc/ssh/hearth_principals/alice").exists());
+    }
+
+    #[test]
+    fn one_session_writes_the_identity_and_the_accounts() {
+        let fixture = Fixture::new();
+        let operation = Operation::PersonalizeAccounts {
+            identity: identity(None),
+            accounts: vec![Account {
+                name: "alice".into(),
+                uid: 2000,
+            }],
+        };
+        let Reply::Accounts(applied) = apply(&fixture.0, &operation, &|_, _, _| Ok(())).unwrap()
+        else {
+            panic!("accounts reply expected")
+        };
+        assert_eq!(applied.active, ["alice"]);
+        assert_eq!(
+            fs::read_to_string(fixture.0.join("etc/machine-id")).unwrap(),
+            "0123456789abcdef0123456789abcdef\n"
+        );
+        assert_eq!(
+            fs::read_to_string(fixture.0.join("etc/ssh/ssh_host_ed25519_key")).unwrap(),
+            PRIVATE
+        );
+        assert_eq!(
+            fs::read_to_string(fixture.0.join("etc/ssh/hearth_principals/alice")).unwrap(),
+            "dev.alice\n"
+        );
+    }
+
+    #[test]
+    fn invalid_accounts_stop_the_session_before_the_identity_is_written() {
+        let fixture = Fixture::new();
+        let operation = Operation::PersonalizeAccounts {
+            identity: identity(None),
+            accounts: vec![Account {
+                name: "root".into(),
+                uid: 2000,
+            }],
+        };
+        assert!(apply(&fixture.0, &operation, &|_, _, _| Ok(())).is_err());
+        assert_eq!(fs::read_dir(&fixture.0).unwrap().count(), 0);
     }
 }

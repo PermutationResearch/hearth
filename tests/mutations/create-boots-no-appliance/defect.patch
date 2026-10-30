@@ -1,0 +1,10 @@
+--- a/crates/hearth-host/src/host/filesystem.rs
++++ b/crates/hearth-host/src/host/filesystem.rs
+@@ -172,6 +172,7 @@
+         )?;
+         replace_file(&self.layout.known_hosts(&machine.name), &known, 0o600)?;
+         fs::remove_dir_all(keys)?;
++        self.write_pending_identity(machine)?;
+         Ok(())
+     }
+ 

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Guard: the controller accepts only an accounts reply for identity + accounts in one session.
+# Benign parser fixtures only; never a VM, guestfs or privilege transition.
+set -uo pipefail
+out=$(PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=scripts python3 -B -m unittest test_filesystem_helper.ControllerTests.test_identity_and_accounts_run_in_one_appliance_and_need_an_accounts_reply 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -q 'Ran 1 test' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

@@ -1,0 +1,10 @@
+--- a/crates/hearth-host/src/filesystem/worker.rs
++++ b/crates/hearth-host/src/filesystem/worker.rs
+@@ -28,7 +28,6 @@
+         }
+         Operation::PersonalizeAccounts { identity, accounts } => {
+             validate_identity(identity)?;
+-            accounts::validate(accounts)?;
+             write_identity(root, identity, chown)?;
+             Ok(Reply::Accounts(accounts::apply(
+                 root,

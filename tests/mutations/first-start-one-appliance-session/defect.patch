@@ -1,0 +1,10 @@
+--- a/crates/hearth-host/src/host.rs
++++ b/crates/hearth-host/src/host.rs
+@@ -254,6 +254,7 @@
+                 let os = accounts::GuestOs::from_image(&image.os);
+                 self.require_filesystem_ready()?;
+                 self.require_idle_disk(&machine)?;
++                self.write_pending_identity(&machine)?;
+                 let identity = self.pending_identity(&machine)?;
+                 let writes_identity = identity.is_some();
+                 let marker = self.layout.accounts_incomplete(name);

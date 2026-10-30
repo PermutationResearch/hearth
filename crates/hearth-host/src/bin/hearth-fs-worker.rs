@@ -61,7 +61,9 @@ fn run() -> Response {
     let token = request.token.clone();
     if !matches!(
         request.operation,
-        Operation::Personalize { .. } | Operation::Accounts { .. }
+        Operation::Personalize(_)
+            | Operation::PersonalizeAccounts { .. }
+            | Operation::Accounts { .. }
     ) {
         return failure(token);
     }

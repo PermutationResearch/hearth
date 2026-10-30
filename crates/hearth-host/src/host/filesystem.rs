@@ -1,6 +1,8 @@
 //! Durable ownership of the separate-kernel filesystem helper.
 use super::{Host, path_str, replace_file};
-use crate::filesystem::{MAX_REQUEST_BYTES, Operation, Reply, Request, VERSION, valid_token};
+use crate::filesystem::{
+    Identity, MAX_REQUEST_BYTES, Operation, Reply, Request, VERSION, valid_token,
+};
 use crate::model::Machine;
 use crate::sys::Sys;
 use crate::{Error, Result, bail};
@@ -119,10 +121,15 @@ impl<S: Sys> Host<S> {
         Ok(reply)
     }
 
-    pub(super) fn personalize(&self, machine: &Machine) -> Result<()> {
+    /// Give a new disk its identity without touching the disk: the host key
+    /// is pinned in `known_hosts` now, and the identity is written by the first
+    /// start's appliance session, with the accounts ([`Self::pending_identity`]).
+    pub(super) fn stage_identity(&self, machine: &Machine) -> Result<()> {
         self.require_idle_disk(machine)?;
+        // Fail now, not at the first start, when the disk or helper is unusable.
         self.require_filesystem_ready()?;
-        let operator = self.operator_public_key()?;
+        let dev = self.device(&self.machine_dataset(&machine.name));
+        self.sys.wait_for_path(&dev, super::DEVICE_TIMEOUT)?;
         fs::create_dir_all(self.layout.tmp_dir())?;
         let keys = self
             .layout
@@ -152,24 +159,84 @@ impl<S: Sys> Host<S> {
             bail!("generated host key malformed");
         }
         let known = format!("{} {} {}\n", machine.slot.guest_ip(), fields[0], fields[1]);
-        let dev = self.device(&self.machine_dataset(&machine.name));
-        self.sys.wait_for_path(&dev, super::DEVICE_TIMEOUT)?;
-        self.apply_filesystem(
-            &dev,
-            Operation::Personalize {
-                machine: machine.clone(),
-                os: crate::host::accounts::GuestOs::from_image(
-                    &self.load_image(&machine.image)?.os,
-                ),
-                operator,
-                machine_id: self.sys.random_hex(16)?,
-                private_key,
-                public_key,
-            },
-            &self.layout.mount_point(&machine.name),
+        let pending = PendingIdentity {
+            version: VERSION,
+            machine_id: self.sys.random_hex(16)?,
+            private_key,
+            public_key,
+        };
+        replace_file(
+            &self.layout.identity_pending(&machine.name),
+            &serde_json::to_string(&pending)?,
+            0o600,
         )?;
         replace_file(&self.layout.known_hosts(&machine.name), &known, 0o600)?;
         fs::remove_dir_all(keys)?;
         Ok(())
     }
+
+    /// The identity `machine`'s disk still needs, if it has never been written.
+    pub(super) fn pending_identity(&self, machine: &Machine) -> Result<Option<Identity>> {
+        let path = self.layout.identity_pending(&machine.name);
+        let metadata = match fs::symlink_metadata(&path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e.into()),
+            Ok(metadata) => metadata,
+        };
+        if !metadata.is_file() || metadata.len() > 32 * 1024 {
+            bail!("invalid pending identity for {}", machine.name);
+        }
+        let mut bytes = Vec::new();
+        File::open(&path)?
+            .take(32 * 1024 + 1)
+            .read_to_end(&mut bytes)?;
+        let pending: PendingIdentity = serde_json::from_slice(&bytes)
+            .map_err(|_| Error::msg(format!("invalid pending identity for {}", machine.name)))?;
+        if pending.version != VERSION {
+            bail!("invalid pending identity for {}", machine.name);
+        }
+        Ok(Some(Identity {
+            machine: machine.clone(),
+            os: crate::host::accounts::GuestOs::from_image(&self.load_image(&machine.image)?.os),
+            operator: self.operator_public_key()?,
+            machine_id: pending.machine_id,
+            private_key: pending.private_key,
+            public_key: pending.public_key,
+        }))
+    }
+
+    /// The identity is on the disk: forget the copy, durably.
+    pub(super) fn identity_written(&self, name: &str) -> Result<()> {
+        fs::remove_file(self.layout.identity_pending(name))?;
+        File::open(self.layout.machine_dir(name))?.sync_all()?;
+        Ok(())
+    }
+
+    /// Write a pending identity now, alone (a checkpoint of a never-started
+    /// machine must not keep a disk without one).
+    pub(super) fn write_pending_identity(&self, machine: &Machine) -> Result<()> {
+        let Some(identity) = self.pending_identity(machine)? else {
+            return Ok(());
+        };
+        self.require_idle_disk(machine)?;
+        let dev = self.device(&self.machine_dataset(&machine.name));
+        self.sys.wait_for_path(&dev, super::DEVICE_TIMEOUT)?;
+        self.apply_filesystem(
+            &dev,
+            Operation::Personalize(identity),
+            &self.layout.mount_point(&machine.name),
+        )?;
+        self.identity_written(&machine.name)
+    }
+}
+
+/// What [`Host::stage_identity`] keeps until the first start. No Debug: it
+/// holds the guest's private host key, as the disk itself will.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PendingIdentity {
+    version: u32,
+    machine_id: String,
+    private_key: String,
+    public_key: String,
 }

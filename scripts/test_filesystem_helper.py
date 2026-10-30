@@ -77,6 +77,28 @@ class ControllerTests(unittest.TestCase):
         self.assertIn(("command", ([work + "/worker", work + "/request.json"],), {}), guest.calls)
         self.assertLess([entry[0] for entry in guest.calls].index("mkdir"), [entry[0] for entry in guest.calls].index("upload"))
 
+    def test_identity_and_accounts_run_in_one_appliance_and_need_an_accounts_reply(self):
+        req = request("personalize_accounts", identity={}, accounts=[])
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "request.json"
+            path.write_text(json.dumps(req))
+            self.assertEqual(helper.read_request(path), req)
+            for missing in ["identity", "accounts"]:
+                partial = {**req, "operation": {k: v for k, v in req["operation"].items() if k != missing}}
+                path.write_text(json.dumps(partial))
+                with self.subTest(missing=missing), self.assertRaises(ValueError):
+                    helper.read_request(path)
+        guest = Appliance()
+        guest.output = json.dumps({"version": 1, "token": TOKEN, "result": {"status": "accounts", "accounts": {}}})
+        guest, result = self.apply(req, guest)
+        self.assertEqual(1, [entry[0] for entry in guest.calls].count("launch"))
+        self.assertEqual(1, [entry[0] for entry in guest.calls].count("command"))
+        self.assertEqual("accounts", result["result"]["status"])
+        done = Appliance()
+        with self.assertRaises(ValueError):
+            self.apply(req, done)
+        self.assertTrue(done.closed)
+
     def test_worker_guard_matches_static_binary_and_replaces_stale_marker(self):
         guest, _ = self.apply(request("personalize"))
         sentinel = "/.hearth-fs-appliance-worker"

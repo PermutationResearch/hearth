@@ -38,6 +38,18 @@ pub struct Request {
     pub operation: Operation,
 }
 
+/// A machine's own identity on its disk. No Debug: it holds a private host key.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Identity {
+    pub machine: Machine,
+    pub os: GuestOs,
+    pub operator: String,
+    pub machine_id: String,
+    pub private_key: String,
+    pub public_key: String,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Operation {
@@ -45,13 +57,12 @@ pub enum Operation {
     ImportSquashfs {
         source: PathBuf,
     },
-    Personalize {
-        machine: Machine,
-        os: GuestOs,
-        operator: String,
-        machine_id: String,
-        private_key: String,
-        public_key: String,
+    Personalize(Identity),
+    /// A first start's identity and accounts in one appliance session: the
+    /// appliance's boot, not the edits, is the cost of each session.
+    PersonalizeAccounts {
+        identity: Identity,
+        accounts: Vec<Account>,
     },
     Accounts {
         machine: String,
@@ -86,7 +97,8 @@ impl Request {
         match self.operation {
             Operation::Grow {} => "grow",
             Operation::ImportSquashfs { .. } => "import_squashfs",
-            Operation::Personalize { .. } => "personalize",
+            Operation::Personalize(_) => "personalize",
+            Operation::PersonalizeAccounts { .. } => "personalize_accounts",
             Operation::Accounts { .. } => "accounts",
         }
     }
@@ -98,28 +110,35 @@ impl Request {
     }
     pub fn validate_reply(&self, reply: &Reply) -> Result<()> {
         match (&self.operation, reply) {
-            (Operation::Accounts { accounts, .. }, Reply::Accounts(applied)) => {
-                let mut expected: Vec<_> = accounts.iter().map(|a| a.name.clone()).collect();
-                expected.sort();
-                if applied.policy != crate::host::accounts::POLICY
-                    || applied.active != expected
-                    || applied.homes_created.iter().any(|n| !expected.contains(n))
-                    || applied.locked.iter().any(|n| {
-                        !crate::host::accounts::valid_name(n)
-                            || crate::host::accounts::is_reserved(n)
-                            || expected.contains(n)
-                    })
-                {
-                    bail!("invalid filesystem account response");
-                }
-            }
-            (Operation::Accounts { .. }, _) | (_, Reply::Accounts(_)) => {
+            (
+                Operation::Accounts { accounts, .. }
+                | Operation::PersonalizeAccounts { accounts, .. },
+                Reply::Accounts(applied),
+            ) => validate_applied(accounts, applied),
+            (Operation::Accounts { .. } | Operation::PersonalizeAccounts { .. }, _)
+            | (_, Reply::Accounts(_)) => {
                 bail!("unexpected filesystem response kind")
             }
-            (_, Reply::Done) => {}
+            (_, Reply::Done) => Ok(()),
         }
-        Ok(())
     }
+}
+
+fn validate_applied(accounts: &[Account], applied: &Applied) -> Result<()> {
+    let mut expected: Vec<_> = accounts.iter().map(|a| a.name.clone()).collect();
+    expected.sort();
+    if applied.policy != crate::host::accounts::POLICY
+        || applied.active != expected
+        || applied.homes_created.iter().any(|n| !expected.contains(n))
+        || applied.locked.iter().any(|n| {
+            !crate::host::accounts::valid_name(n)
+                || crate::host::accounts::is_reserved(n)
+                || expected.contains(n)
+        })
+    {
+        bail!("invalid filesystem account response");
+    }
+    Ok(())
 }
 
 pub fn valid_token(token: &str) -> bool {

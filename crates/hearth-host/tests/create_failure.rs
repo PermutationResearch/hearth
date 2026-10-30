@@ -326,107 +326,32 @@ fn device_timeout_rolls_back_without_committing_a_machine() {
 }
 
 #[test]
-fn identity_helper_failure_retains_the_dataset_and_owned_state() {
-    let tmp = TempDir::new();
-    let host = setup(&tmp);
-    host.sys().other.clear_calls();
-    host.sys().other.fail_next(
-        "guestfs personalize ",
-        "scripted identity helper failure",
-        1,
-    );
-    let err = host.create(&request(None)).unwrap_err();
-    assert!(err.message().contains("identity helper failure"), "{err}");
-    assert!(host.sys().contains("tank/machines/alpha"));
-    assert!(host.layout().machine_dir("alpha").exists());
-    assert!(host.layout().filesystem_incomplete().exists());
-    assert!(
-        !host
-            .sys()
-            .other
-            .calls()
-            .iter()
-            .any(|call| call.starts_with("zfs destroy ")),
-        "an uncertain helper must prevent rollback destroy"
-    );
-    assert!(
-        host.create(&request(None)).is_err(),
-        "uncertainty must not release the name"
-    );
-}
-
-#[test]
-fn identity_helper_completion_failure_requires_reboot_before_cleanup() {
+fn create_boots_no_disk_helper_so_a_helper_failure_cannot_strand_it() {
     let tmp = TempDir::new();
     let host = setup(&tmp);
     host.sys().other.clear_calls();
     host.sys()
         .other
-        .fail_next("guestfs complete ", "scripted helper completion failure", 1);
-    let err = host.create(&request(None)).unwrap_err();
-    assert!(err.message().contains("helper completion failure"), "{err}");
-    assert!(host.sys().contains("tank/machines/alpha"));
-    assert!(host.layout().filesystem_incomplete().exists());
+        .fail_next("guestfs ", "scripted helper failure", 1);
+    host.create(&request(None))
+        .expect("create writes nothing into the disk");
     assert!(
         !host
             .sys()
             .other
             .calls()
             .iter()
-            .any(|call| call.starts_with("zfs destroy "))
+            .any(|call| call.starts_with("guestfs ")),
+        "the identity is written at the first start: {:?}",
+        host.sys().other.calls()
     );
-    let workspace = host.sys().workspaces.borrow().last().unwrap().clone();
-    assert!(workspace.is_dir(), "failed helper workspace retained");
-    assert!(
-        host.reconcile_filesystem().is_err(),
-        "same boot cannot prove the old writer is absent"
-    );
-    host.sys().other.simulate_reboot();
-    host.sys().helper_active.set(false);
-    host.reconcile_filesystem()
-        .expect("reboot establishes old helper absence");
     assert!(!host.layout().filesystem_incomplete().exists());
+    assert!(host.layout().identity_pending("alpha").exists());
+    let known = fs::read_to_string(host.layout().known_hosts("alpha")).unwrap();
     assert!(
-        workspace.is_dir(),
-        "reboot reconciliation keeps helper evidence"
+        known.contains(" ssh-ed25519 "),
+        "host key pinned at create: {known}"
     );
-    assert!(
-        host.sys().contains("tank/machines/alpha"),
-        "reconciliation must not destroy unrecorded guest data"
-    );
-    assert!(host.layout().machine_dir("alpha").exists());
-    assert!(
-        host.create(&request(None)).is_err(),
-        "unrecorded owned state still needs explicit operator cleanup"
-    );
-}
-
-#[test]
-fn uncertain_helper_teardown_preserves_the_guest_files_and_source_image() {
-    let tmp = TempDir::new();
-    let host = setup(&tmp);
-    host.sys().other.clear_calls();
-    host.sys()
-        .other
-        .fail_next("guestfs complete ", "scripted helper teardown denied", 1);
-    let err = host.create(&request(None)).unwrap_err();
-    assert!(err.message().contains("helper teardown denied"), "{err}");
-    assert!(host.sys().contains("tank/machines/alpha"));
-    assert!(host.sys().contains("tank/images/ubuntu"));
-    assert_eq!(
-        fs::read_to_string(host.layout().mount_point("alpha").join("etc/hostname")).unwrap(),
-        "alpha\n"
-    );
-    let calls = host.sys().other.calls();
-    assert!(
-        !calls
-            .iter()
-            .any(|call| ["zfs destroy ", "mount ", "umount "]
-                .iter()
-                .any(|prefix| call.starts_with(prefix))),
-        "uncertain teardown must not trigger host filesystem cleanup: {calls:?}"
-    );
-    assert!(host.layout().filesystem_incomplete().exists());
 }
 
 #[test]

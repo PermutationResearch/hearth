@@ -1,10 +1,8 @@
-diff --git a/crates/hearth-host/src/host/checkpoint.rs b/crates/hearth-host/src/host/checkpoint.rs
-index c59ab61..ab39d7f 100644
 --- a/crates/hearth-host/src/host/checkpoint.rs
 +++ b/crates/hearth-host/src/host/checkpoint.rs
-@@ -127,7 +127,7 @@ impl<S: Sys> Host<S> {
-         if let Some(found) = self.find_checkpoint(name, id)? {
-             return Ok(found);
+@@ -133,7 +133,7 @@
+         } else if self.pending_identity(&machine)?.is_some() {
+             bail!("machine {name} is running without its identity written; stop it first");
          }
 -        let consistency = if !machine.is_running() && self.require_idle_disk(&machine).is_ok() {
 +        let consistency = if true {

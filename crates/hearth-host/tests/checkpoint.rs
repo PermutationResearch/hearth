@@ -39,6 +39,33 @@ fn a_stopped_machine_checkpoints_its_disk_at_rest() {
 }
 
 #[test]
+fn a_checkpoint_of_a_never_started_machine_keeps_its_identity() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    host.sys().clear_calls();
+    host.checkpoint("alpha", ID).unwrap();
+    let calls = host.sys().calls();
+    let identity = calls
+        .iter()
+        .position(|c| c == "guestfs personalize /dev/zvol/tank/machines/alpha")
+        .expect("the pending identity is written first");
+    let snapshot = calls
+        .iter()
+        .position(|c| c.starts_with("zfs snapshot "))
+        .expect("snapshot taken");
+    assert!(identity < snapshot, "{calls:?}");
+    assert!(!host.layout().identity_pending("alpha").exists());
+    host.sys().clear_calls();
+    host.start("alpha").unwrap();
+    assert!(
+        !host.sys().calls().iter().any(|c| c.starts_with("guestfs ")),
+        "the identity is written once: {:?}",
+        host.sys().calls()
+    );
+}
+
+#[test]
 fn a_running_machine_checkpoint_is_only_crash_consistent() {
     let tmp = TempDir::new();
     let host = host_with_image(&tmp);

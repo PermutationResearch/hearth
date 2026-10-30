@@ -238,7 +238,7 @@ impl<S: Sys> Host<S> {
             if disk_gib > image.size_gib {
                 self.grow_disk(&dataset, disk_gib)?;
             }
-            self.personalize(&machine)?;
+            self.stage_identity(&machine)?;
             self.save(&machine)
         })();
         if let Err(err) = built {
@@ -275,27 +275,42 @@ impl<S: Sys> Host<S> {
                 let os = accounts::GuestOs::from_image(&image.os);
                 self.require_filesystem_ready()?;
                 self.require_idle_disk(&machine)?;
+                let identity = self.pending_identity(&machine)?;
+                let writes_identity = identity.is_some();
                 let marker = self.layout.accounts_incomplete(name);
                 replace_file(&marker, "account reconciliation incomplete\n", 0o600)?;
-                let reply = self.apply_filesystem(
-                    &self.device(&self.machine_dataset(name)),
-                    Operation::Accounts {
+                // A first start writes the identity in the same appliance
+                // session: one appliance boot instead of two.
+                let operation = match identity {
+                    Some(identity) => Operation::PersonalizeAccounts {
+                        identity,
+                        accounts: list.to_vec(),
+                    },
+                    None => Operation::Accounts {
                         machine: name.into(),
                         os,
                         accounts: list.to_vec(),
                         operator: self.operator_public_key()?,
                     },
+                };
+                let reply = self.apply_filesystem(
+                    &self.device(&self.machine_dataset(name)),
+                    operation,
                     &self.layout.mount_point(name),
                 )?;
                 let Reply::Accounts(applied) = reply else {
                     bail!("unexpected account response");
                 };
+                if writes_identity {
+                    self.identity_written(name)?;
+                }
                 fs::remove_file(&marker)?;
                 File::open(self.layout.machine_dir(name))?.sync_all()?;
                 Some(applied)
             }
             None => {
                 self.require_complete_accounts(name)?;
+                self.write_pending_identity(&machine)?;
                 None
             }
         };
@@ -543,7 +558,7 @@ impl<S: Sys> Host<S> {
             snapshot_created = true;
             self.clone_volume(&snapshot, &dataset)?;
             cloned = true;
-            self.personalize(&machine)?;
+            self.stage_identity(&machine)?;
             self.save(&machine)
         })();
         if let Err(err) = built {

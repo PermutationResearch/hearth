@@ -1,0 +1,10 @@
+commit: unknown
+date: 2026-10-30T16:06:50+00:00
+cpu: -
+cpus: 4  memory: 3 GiB
+kernel: 7.0.0-28-generic
+zfs-2.4.1-1ubuntu5.1
+Firecracker v1.17.0
+guest image: ubuntu 512 MiB, 105398272 bytes squashfs
+network: loopback (control plane) and host TAP
+iterations: 10, warm-up discarded: 1
