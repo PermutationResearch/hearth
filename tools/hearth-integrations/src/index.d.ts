@@ -29,5 +29,6 @@ export const askChoiceTool: { name: 'ask_choice'; description: string; inputSche
 export function askChoice(args: AskChoiceInput, options?: { peer?: McpPeer; signal?: AbortSignal; timeout?: number }): Promise<AskChoiceResult>;
 export function canShowCard(peer?: McpPeer): boolean;
 export function choiceForm(ask: { question: string; options: string[]; recommended?: string; allowOther: boolean }, protocolVersion?: string): Record<string, unknown>;
-export function readReply(ask: { question: string; options: string[]; allowOther: boolean }, reply: unknown): AskChoiceResult;
+export function answerForm(ask: { question: string }, protocolVersion?: string): Record<string, unknown>;
+export const OTHER: string;
 export function createAskHarness(options?: { timeout?: number }): Harness;

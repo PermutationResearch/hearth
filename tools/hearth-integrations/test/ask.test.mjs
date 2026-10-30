@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mcpClient } from './helpers.mjs';
-import { askChoice } from '../src/index.mjs';
+import { askChoice, OTHER } from '../src/index.mjs';
 
 const pool = { question: 'Which pool should get the 0.05 SOL entry?', options: ['MU / USDC', 'SKHY / USDC', 'SPCX / USDC'], recommended: 'MU / USDC' };
 const until = async (check, what) => {
@@ -25,23 +25,37 @@ test('a 2025-11-25 client gets a titled card with the recommendation labelled, n
   assert.equal(card.method, 'elicitation/create');
   assert.equal(card.params.mode, 'form');
   assert.equal(card.params.message, pool.question);
-  assert.deepEqual(card.params.requestedSchema.properties.choice.oneOf.map(option => option.title), ['MU / USDC (recommended)', 'SKHY / USDC', 'SPCX / USDC']);
+  assert.deepEqual(card.params.requestedSchema.properties.choice.oneOf.map(option => option.title), ['MU / USDC (recommended)', 'SKHY / USDC', 'SPCX / USDC', OTHER]);
+  // Codex 0.163.0 cannot submit a form while an optional text field is empty.
+  assert.deepEqual(Object.keys(card.params.requestedSchema.properties), ['choice'], 'the pick card has no optional fields');
+  assert.deepEqual(card.params.requestedSchema.required, ['choice']);
   assert.equal(card.params.requestedSchema.properties.choice.default, undefined, 'recommendation must not be a default');
   assert.equal(result.isError, undefined);
   assert.equal(result.structuredContent.status, 'chosen');
   assert.equal(result.structuredContent.choice, 'SKHY / USDC');
 });
 
-test('a 2025-06-18 client gets enum names and can type its own answer', async t => {
+test('a 2025-06-18 client gets enum names; picking the typed option opens a required text card', async t => {
   const { client, result } = await asked(t, {
     capabilities: { elicitation: {} },
-    onRequest: () => ({ result: { action: 'accept', content: { other: '  smaller: 0.02 SOL  ' } } }),
+    onRequest: request => ({ result: { action: 'accept', content: request.params.requestedSchema.properties.choice ? { choice: OTHER } : { answer: '  smaller: 0.02 SOL  ' } } }),
   });
-  const card = client.serverRequests[0].params;
-  assert.equal(card.mode, undefined, '2025-06-18 has no mode field');
-  assert.deepEqual(card.requestedSchema.properties.choice.enum, pool.options);
-  assert.equal(card.requestedSchema.properties.choice.enumNames[0], 'MU / USDC (recommended)');
-  assert.deepEqual([result.structuredContent.status, result.structuredContent.answer], ['answered', 'smaller: 0.02 SOL']);
+  const [pick, typed] = client.serverRequests.map(request => request.params);
+  assert.equal(pick.mode, undefined, '2025-06-18 has no mode field');
+  assert.deepEqual(pick.requestedSchema.properties.choice.enum, [...pool.options, OTHER]);
+  assert.equal(pick.requestedSchema.properties.choice.enumNames[0], 'MU / USDC (recommended)');
+  assert.deepEqual(typed.requestedSchema.required, ['answer']);
+  assert.equal(typed.requestedSchema.properties.answer.minLength, 1);
+  assert.deepEqual([result.structuredContent.status, result.structuredContent.choice, result.structuredContent.answer], ['answered', null, 'smaller: 0.02 SOL']);
+});
+
+test('closing the text card is reported, not treated as a pick', async t => {
+  const { client, result } = await asked(t, {
+    capabilities: { elicitation: {} },
+    onRequest: request => ({ result: request.params.requestedSchema.properties.choice ? { action: 'accept', content: { choice: OTHER } } : { action: 'cancel' } }),
+  });
+  assert.equal(client.serverRequests.length, 2);
+  assert.deepEqual([result.structuredContent.status, result.structuredContent.choice], ['cancelled', null]);
 });
 
 test('a client without elicitation gets the question back to ask in chat', async t => {
@@ -88,9 +102,11 @@ test('a tool call carrying _meta is accepted', async t => {
 });
 
 test('bad questions are refused before any card is sent', async t => {
-  const { client, result } = await asked(t, { capabilities: { elicitation: {} }, args: { ...pool, recommended: 'NOT / LISTED' } });
-  assert.equal(result.structuredContent.error.code, 'INPUT_INVALID');
-  assert.equal(client.serverRequests.length, 0);
+  for (const args of [{ ...pool, recommended: 'NOT / LISTED' }, { ...pool, options: ['MU / USDC', OTHER] }]) {
+    const { client, result } = await asked(t, { capabilities: { elicitation: {} }, args });
+    assert.equal(result.structuredContent.error.code, 'INPUT_INVALID');
+    assert.equal(client.serverRequests.length, 0);
+  }
 });
 
 test('cancelling the tool call withdraws the open card and the server exits cleanly', async t => {
